@@ -3755,7 +3755,7 @@ Decided on the owner's instruction of 16 November 2026 ("use your best judgement
 After A9 in `06_Plan.md`'s *Owner actions*. A10 to A13 are Part D's, restated.
 
 - **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F.
-- **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F.
+- **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. The one-PC checks also run on GitHub's Windows machine (P9.9a, `.github/workflows/windows-acceptance.yml`), with Defender on and OneDrive simulated (its variables, folders and registry keys; no OneDrive client); a real OneDrive client and the two-PC part stay the owner's.
 - **A12** Have a solicitor confirm the privacy notice's wording for each way, the position on iCloud Drive, and that the guide should ask for a business cloud account with a data-processing agreement.
 - **A13** An Apple Developer ID, before 9G.
 - **A14** (new) A NAS to test on, before 9D is switched on: an x86-64 Synology "Plus" (DS224+ class), which can later run H6.
