@@ -23,7 +23,7 @@ import type { CivilDate } from '@shared/domain/dates'
 import type { DeadlineKind } from '@shared/domain/deadlines'
 import type { ContactRole, DeclarationStatus, FilingRoute, IncomeSourceKind, LinkKind, PayrollFrequency, PayrollStatus, RtiStatus, SaStatus, ClientType } from '@shared/contracts/clients'
 import type { ClientStatus } from '@shared/domain/client-status'
-import type { ImportIssueSeverity } from '@shared/contracts/import'
+import type { ImportExclusion, ImportIssueSeverity } from '@shared/contracts/import'
 import type { IssueStatus } from '@shared/contracts/aml'
 import type { WorkbookLoginRow } from '@shared/contracts/references'
 
@@ -180,8 +180,8 @@ export interface CanonicalBundle {
   issues: CanonicalIssue[]
   /** Problems found while reading (bad dates, rows that don't join…). */
   findings: CanonicalIssue[]
-  /** Data deliberately not imported, with counts. */
-  excluded: Array<{ what: string; count: number; reason: string }>
+  /** Data deliberately not imported, with counts, and where it comes in later if it does. */
+  excluded: ImportExclusion[]
   /** Source columns the adapter did not map (should be empty). */
   unmappedColumns: Array<{ sheet: string; column: string }>
   warnings: string[]

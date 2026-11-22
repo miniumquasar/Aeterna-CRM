@@ -102,6 +102,8 @@ export interface ImportExclusion {
   what: string
   count: number
   reason: string
+  /** Where and how the data comes in later, when it does (P3.111a); absent for data left out for good. */
+  later?: string
 }
 
 export interface ImportInsight {

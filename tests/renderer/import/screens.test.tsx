@@ -209,6 +209,41 @@ describe('the Import screen', () => {
     })
   })
 
+  it('shows what is held for later apart from what is left out, with where it comes in, and no action in the fold', async () => {
+    const later = 'Import → The workbook’s passwords'
+    installBridge({
+      'import.status': () => ok(status()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () =>
+        ok({
+          ...preview(),
+          report: report({
+            excluded: [
+              { what: 'Passwords', count: 4, reason: 'Loaded into the vault afterwards.', later },
+              { what: 'Historic periods', count: 2, reason: 'Kept out so they don’t show as overdue.' }
+            ]
+          })
+        })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    const fold = await screen.findByTestId('import-report-excluded')
+    await user.click(within(fold).getByRole('button', { name: /Not imported, and why/ }))
+    const held = within(fold).getByTestId('import-report-held')
+    const leftOut = within(fold).getByTestId('import-report-left-out')
+    expect(within(held).getByText('Held for later')).toBeTruthy()
+    expect(within(held).getByText('Passwords')).toBeTruthy()
+    expect(held.textContent).toContain(`Loaded later: ${later}`)
+    expect(within(leftOut).getByText('Left out')).toBeTruthy()
+    expect(within(leftOut).getByText('Historic periods')).toBeTruthy()
+    expect(leftOut.textContent).not.toContain('Loaded later')
+    expect(within(held).queryByText('Historic periods')).toBeNull()
+    // The fold's only button is its own toggle: no action inside it.
+    expect(within(fold).getAllByRole('button')).toHaveLength(1)
+    expect(within(fold).queryAllByRole('link')).toHaveLength(0)
+  })
+
   it('with an import in place, waits for the report before showing the passwords', async () => {
     let fail = true
     let release: () => void = () => undefined
