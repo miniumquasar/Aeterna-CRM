@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/hmrc-specs`, from the integration branch at `728507f`; the app's code is as at `c9d6310` · **Last recorded pass:** 246, on `cefa025` (the Installer pass that closes Phases 1 and 2, P2.53; the full check is 244 and 245, the green GitHub `Build` on the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/import-read-once`, from the integration branch at `b58afef`; the app's code is as at `954d45a` · **Last recorded pass:** 246, on `cefa025` (the Installer pass that closes Phases 1 and 2, P2.53; the full check is 244 and 245, the green GitHub `Build` on the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 26 of 221 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 27 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 54 of 112 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **672 of 1040 done** |
+| **All** | | **673 of 1040 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -224,7 +224,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (16 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (63 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (64 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 40 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (135 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -3616,7 +3616,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `docs(import): say in ImportScreen's header that the passwords can load before Import`
   - Note: a comment only (`git diff` shows nothing else). Ticked in the record after its branch's merge, as rule 4's exception allows (P3.94m names it in rule 6), its gates being pass 43's full check on the same code, so that one state of the code takes one pass.
 
-- [ ] P3.94l Parse the same bytes the workbook's hash was taken from
+- [x] P3.94l Parse the same bytes the workbook's hash was taken from — 954d45a
   - Why: pass 32 left it, and pass 34 confirmed it by a run. `describeFile` hashes the bytes on disk (`src/main/import/core/xlsx.ts:33-43`); `load` then parses the file again by path (`xlsx.ts:26-30`) and caches the parse under the first read's hash (`src/main/import/adapters/master-workbook.ts:62-67`). A workbook saved between the two reads is reported under a hash its bytes don't have; saved back before Import, it passes the commit's check (`src/main/import/service.ts:114-118`) and the cached parse is imported. TRD §5.8 says a workbook changed after its report is refused. A fix: it completes P3.94b's guarantee, which OD-57 counts as a fix
   - Files: `src/main/import/core/xlsx.ts`, `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
   - Depends on: P3.94b
@@ -3624,6 +3624,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/main/import`
   - Branch: `fix/import-read-once`, from the integration branch
   - Commit: `fix(import): parse the same bytes the workbook's hash was taken from`
+  - Note: readWorkbook reads the file once and hashes and parses that one buffer, refusing bytes that don't give the described hash with the existing conflict; detect and sheets pass the conflict on rather than reporting an unrecognised file, and the cache's comment says when it is forgotten. Gates on 954d45a: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/import (90 tests, P3.94b's ipc tests unchanged) pass. The message string now sits in both core/xlsx.ts and service.ts; service.ts was outside this task's three files.
 
 - [ ] P3.94m Bring the plan's tick, stage and decision lists in line with how the work has run
   - Why: the alignment review (pass 40). Rule 6 says a task is ticked straight after its commit, but P3.94d, done on pass 34's branch, was ticked in the record after its merge (`61e572c`), as rule 4's exception allows, so the two rules disagree; P3.94d had no task check of its own (its *Verify* holds: `git show --stat d01a13b` lists only `docs/06_Plan.md`). The header's "the app's code is as at `93e9d33`" outlived the code commits of P3.94f, P3.94g and P3.94h, since no rule says a tick keeps it current (pass 40's record corrects it). `docs/PASSES.md:30` says the commits are on the integration branch, but a task check names its task branch's commits, which reach it only when that branch merges: passes 44 and 45 name P3.94t's and P3.94u's commits on `fix/screens-from-pass-43` (as passes 36 to 39 named `fix/screens-from-pass-33`'s, until `46a5d5f`). The stage table's Stage 0 row says the document tasks pass 34 found need nothing, where P1.16d needs the owner's wording and P1.16f waits for OD-59 and OD-60 (the Stage 0 bullet says so). Rule 6's OD-29 (b) bullet and the Stage 2 row's *Starts* cell name the first group as "P3.94a to P3.111b", which build-order rule 1 reads as a range in the plan's order (P3.95 to P3.111 in, P1.2a to P1.2c out). The Stage 2 bullet lists every done task under "The import-report corrections". *Decisions in the order they're needed* leaves out OD-46, OD-57 and OD-58. P1.16c's *Acceptance* fixes "the six code commits" since `8a01ebf`, eleven at `60e3944`. P8.106b's *Why* misses that P3.94l cites OD-57

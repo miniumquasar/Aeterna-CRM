@@ -22,7 +22,7 @@ import { nameKey } from '../../records/clients'
 import type { AdapterContext, CanonicalBundle, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
 import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yearEnd, yesNo, type CellValue, type Checked } from '../core/normalise'
 import { rulesWontMake } from '../core/project'
-import { readSheet, readWorkbook, type SheetData, type SheetRecord } from '../core/xlsx'
+import { readSheet, readWorkbook, WorkbookChangedError, type SheetData, type SheetRecord } from '../core/xlsx'
 import * as V from './master-workbook.vocab'
 
 /** Columns read or deliberately ignored per sheet (calculated ones come from Data_Dictionary). */
@@ -64,15 +64,23 @@ const SHEET_ENTITY: Record<string, string> = {
   Email_Directory: 'client_contact'
 }
 
+/**
+ * The last workbook parsed, under the SHA-256 of the very bytes it was parsed
+ * from (readWorkbook refuses bytes that don't give the file's hash), so a file
+ * saved between its description and its read is never found under the old
+ * hash. Forgotten when a file is chosen, when a preview or commit finds the
+ * file changed, and by tests; otherwise it is replaced by the next file read.
+ */
 let cache: { sha: string; wb: ExcelJS.Workbook } | null = null
 async function load(file: SourceFile): Promise<ExcelJS.Workbook> {
   if (cache?.sha === file.sha256) return cache.wb
-  const wb = await readWorkbook(file.path)
+  cache = null
+  const wb = await readWorkbook(file)
   cache = { sha: file.sha256, wb }
   return wb
 }
 
-/** Forgets the cached workbook (tests, and after a commit). */
+/** Forgets the cached workbook (when a file is chosen, when it is found changed, and in tests). */
 export function forgetWorkbook(): void {
   cache = null
 }
@@ -261,7 +269,9 @@ export const masterWorkbook: ImportAdapter = {
       const names = wb.worksheets.map((w) => w.name)
       if (!REQUIRED_SHEETS.every((s) => names.includes(s))) return 0
       return readSheet(wb, 'Clients', 'CLIENT_ID') ? 1 : 0
-    } catch {
+    } catch (err) {
+      // A file saved since it was described is the conflict it is, not an unrecognised file.
+      if (err instanceof WorkbookChangedError) throw err
       return 0
     }
   },
@@ -269,7 +279,8 @@ export const masterWorkbook: ImportAdapter = {
   async sheets(file) {
     try {
       return (await load(file)).worksheets.map((w) => w.name)
-    } catch {
+    } catch (err) {
+      if (err instanceof WorkbookChangedError) throw err
       return []
     }
   },

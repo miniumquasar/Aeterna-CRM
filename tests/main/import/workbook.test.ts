@@ -6,18 +6,19 @@
  * changes nothing and keeps CRM edits, the undo leaves a clean database,
  * and the passwords reach the vault only through the references domain.
  */
+import { readFileSync, writeFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setSetting } from '@main/db/settings'
 import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
-import { masterWorkbook } from '@main/import/adapters/master-workbook'
-import { commitPreviewed, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
+import { forgetWorkbook, masterWorkbook } from '@main/import/adapters/master-workbook'
+import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
 import { SEALED } from '@main/records/clients'
 import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines } from '@main/records/compliance'
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
-import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeVat, staleFixtureSheets, withRows } from '../../fixtures/workbook'
+import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeVat, staleFixtureSheets, withRows, writeFixtureWorkbook } from '../../fixtures/workbook'
 import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
 import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
 import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
@@ -112,6 +113,53 @@ describe('the adapter', () => {
       ['workbook:ISS-0002', 'info', 'waived', 'C0001'],
       ['workbook:ISS-0003', 'warning', 'resolved', null]
     ])
+  })
+})
+
+/**
+ * P3.94l: the workbook parsed is always the one whose bytes give the hash it
+ * is cached and checked under. A file saved between its description and its
+ * read is the existing conflict, never its new content under the old hash and
+ * never an unrecognised file.
+ */
+describe('a workbook saved between its hash and its read', () => {
+  const CHANGED = 'The workbook has changed since it was previewed. Preview it again.'
+  const withoutC0007 = () => withRows('Clients', (rows) => rows.filter((r) => r[0] !== 'C0007'))
+
+  it('is refused as changed, and its new content is found only under its own hash', async () => {
+    const before = await fixtureFile()
+    await writeFixtureWorkbook(before.path, { sheets: withoutC0007() })
+    await expect(masterWorkbook.detect(before)).rejects.toThrow(CHANGED)
+    await expect(masterWorkbook.sheets(before)).rejects.toThrow(CHANGED)
+    await expect(masterWorkbook.extract(before, { today: TODAY })).rejects.toThrow(CHANGED)
+    const { db } = freshDb()
+    await expect(previewImport(db, before, { today: TODAY }, NOW)).rejects.toThrow(CHANGED)
+
+    const after = await describeFile(before.path)
+    expect(after.sha256).not.toBe(before.sha256)
+    expect((await masterWorkbook.extract(after, { today: TODAY })).clients.map((c) => c.key)).not.toContain('C0007')
+    // The new content is now cached, under its own hash only.
+    await expect(masterWorkbook.extract(before, { today: TODAY })).rejects.toThrow(CHANGED)
+  })
+
+  it('saved back before the read, is the previewed workbook again', async () => {
+    const before = await fixtureFile()
+    const bytes = readFileSync(before.path)
+    await writeFixtureWorkbook(before.path, { sheets: withoutC0007() })
+    await expect(masterWorkbook.extract(before, { today: TODAY })).rejects.toThrow(CHANGED)
+    writeFileSync(before.path, bytes)
+    expect((await masterWorkbook.extract(before, { today: TODAY })).clients.map((c) => c.key)).toContain('C0007')
+  })
+
+  it('refuses a commit whose read finds bytes other than the previewed ones', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    forgetWorkbook()
+    await writeFixtureWorkbook(file.path, { sheets: withoutC0007() })
+    await expect(commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)).rejects.toThrow(CHANGED)
+    expect(count(db, 'clients')).toBe(0)
+    expect(count(db, 'import_batches')).toBe(0)
   })
 })
 
