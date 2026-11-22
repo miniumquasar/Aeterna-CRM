@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 54 of 112 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 30 of 33 done |
-| **All** | | **674 of 1042 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 31 of 33 done |
+| **All** | | **675 of 1042 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -226,7 +226,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (64 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 42 (39 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
+| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 42 (40 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (135 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -10568,7 +10568,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Commit: `docs(plan): record the owner's answers of 22 Nov 2026`
   - Note: The seven decisions are recorded with the owner's words of 22 Nov 2026; eleven steps that waited for practice data or a release are ticked closed, each with its decision; A17 added; CLAUDE.md and .cursorrules give OD-116 (a)'s ground; docs/OD-54_SIGN-OFF.md lists all fourteen readings with the engine's examples. Gates on adb5bce: typecheck and lint pass; order.py clean.
 
-- [ ] P9.40c Record the owner's acceptance of the recommended options (OD-18 to OD-24, OD-56, OD-115)
+- [x] P9.40c Record the owner's acceptance of the recommended options (OD-18 to OD-24, OD-56, OD-115) — 9a1860c
   - Why: the owner's answer of 22 Nov 2026, "accept the recommended ones"; OD-14 and OD-17 have no recommendation and stay open
   - Files: `docs/06_Plan.md` (documentation only)
   - Depends on: P9.40b
@@ -10576,6 +10576,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `python3 tools/plan-runner/order.py`
   - Branch: `docs/owner-answers-22-nov`
   - Commit: `docs(plan): record the owner's acceptance of the recommended options`
+  - Note: OD-18 to OD-24, OD-56 and OD-115 recorded as decided on 22 Nov 2026; OD-14 and OD-17 await the owner. order.py clean.
 
 - [x] P9.41 Read the PC folder and the PC's data-mode file (unused) — e8523fc
   - Why: §57.2, §56.2; OD-101. A version 2 pointer would stop older builds starting (`src/main/app/paths.ts:64`), and tests could not reach ways 2 to 4 (`AETERNA_DATA_DIR` overrides the pointer, `paths.ts:116-117`)
