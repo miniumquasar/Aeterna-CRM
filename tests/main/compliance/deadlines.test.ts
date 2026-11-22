@@ -1742,4 +1742,31 @@ describe('treating a period as live work, or as history (setHistoric, 07 §6)', 
     expect(setHistoric(p.db, manager, { id: vatId, historic: false }, NOW)).toMatchObject({ id: vatId, historic: false })
     expect(audits()).toEqual([])
   })
+
+  it('clears the flag when a historic row is filed or not needed, in the done list, and a reopen leaves it cleared (P5.14)', async () => {
+    const at = NOW.toISOString()
+    const insert = p.db.prepare(
+      `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, rule, status, historic, assignee_id, created_at, updated_at)
+       VALUES (?, 'accounts', ?, ?, 'From the workbook', 'imported', 'workbook', 'open', 1, ?, ?, ?)`
+    )
+    const filedId = Number(insert.run(alder, '2023-03-31', '2023-12-31', staff.id, at, at).lastInsertRowid)
+    const skippedId = Number(insert.run(alder, '2022-03-31', '2022-12-31', staff.id, at, at).lastInsertRowid)
+    const filed = await p.ok('partner', 'deadlines.markFiled', { id: filedId, doneOn: '2023-12-01' })
+    expect(filed.deadline).toMatchObject({ id: filedId, status: 'filed', historic: false })
+    expect(historicOf(filedId)).toBe(0)
+    const skipped = await p.ok('partner', 'deadlines.markNotNeeded', { id: skippedId, reason: 'The company was dormant' })
+    expect(skipped.deadline).toMatchObject({ id: skippedId, status: 'not_needed', historic: false })
+    expect(historicOf(skippedId)).toBe(0)
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(file.done.filter((r) => [filedId, skippedId].includes(r.id)).map((r) => [r.id, r.status, r.historic])).toEqual(
+      expect.arrayContaining([
+        [filedId, 'filed', false],
+        [skippedId, 'not_needed', false]
+      ])
+    )
+    expect(file.historic?.some((r) => [filedId, skippedId].includes(r.id))).toBe(false)
+    await p.ok('partner', 'deadlines.reopen', { id: filedId })
+    expect(p.db.prepare('SELECT status, historic FROM deadlines WHERE id = ?').get(filedId)).toEqual({ status: 'open', historic: 0 })
+    expect(openIds(partner)).toContain(filedId)
+  })
 })

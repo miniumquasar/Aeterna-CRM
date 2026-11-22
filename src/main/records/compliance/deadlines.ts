@@ -1599,9 +1599,10 @@ export function markFiled(db: Db, actor: Actor, req: MarkFiledInput | undefined,
     const reference = optionalText(body.reference, 'reference', 'The reference', { max: LIMITS.reference })
     const note = optionalText(body.note, 'note', 'The note', { max: LIMITS.note })
     const at = now.toISOString()
+    // A filed row has a known outcome, so it is no longer history (07 §6): the flag is cleared in the same update.
     // A confirmation statement's period end becomes the date it was made up to, before anything works the client's deadlines out again.
     db.prepare(
-      "UPDATE deadlines SET status = 'filed', period_end = ?, done_on = ?, reference = ?, note = ?, not_needed_reason = NULL, done_by = ?, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ?"
+      "UPDATE deadlines SET status = 'filed', historic = 0, period_end = ?, done_on = ?, reference = ?, note = ?, not_needed_reason = NULL, done_by = ?, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ?"
     ).run(madeUpTo ?? before.period_end, doneOn, reference, note ?? before.note, actor.id, at, at, actor.id, id)
     let logged: number | null = null
     if (body.submission !== undefined && body.submission !== null) {
@@ -1663,7 +1664,7 @@ export function markNotNeeded(db: Db, actor: Actor, req: MarkNotNeededInput | un
     const before = deadlineFor(db, actor, id)
     refuseUnlessOpen(before)
     const at = now.toISOString()
-    db.prepare("UPDATE deadlines SET status = 'not_needed', not_needed_reason = ?, done_on = NULL, done_by = ?, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
+    db.prepare("UPDATE deadlines SET status = 'not_needed', historic = 0, not_needed_reason = ?, done_on = NULL, done_by = ?, done_at = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
       reason,
       actor.id,
       at,
