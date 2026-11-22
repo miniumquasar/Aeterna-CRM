@@ -23,7 +23,7 @@ import { DEFAULT_APPEARANCE, normaliseAppearance, type AppearancePrefs } from '@
 import { PALETTES } from '@shared/theme/palettes'
 import { hexToChannels } from '@shared/theme/variables'
 import { App, queryClient } from '@renderer/App'
-import { AppShell } from '@renderer/components/layout/AppShell'
+import { AppShell, PartBoundary } from '@renderer/components/layout/AppShell'
 import { RootBoundary } from '@renderer/components/layout/RootBoundary'
 import { ScreenBoundary } from '@renderer/components/layout/ScreenBoundary'
 import { Sidebar } from '@renderer/components/layout/Sidebar'
@@ -416,7 +416,8 @@ describe('what the boundaries report', () => {
   it.each([
     ['the screen boundary', (child: JSX.Element) => <ScreenBoundary resetKey="clients">{child}</ScreenBoundary>],
     ['a root boundary', (child: JSX.Element) => <RootBoundary part="Sign-in">{child}</RootBoundary>],
-    ['a quiet root boundary', (child: JSX.Element) => <RootBoundary part="Dialogs" fallback="none">{child}</RootBoundary>]
+    ['a quiet root boundary', (child: JSX.Element) => <RootBoundary part="Dialogs" fallback="none">{child}</RootBoundary>],
+    ['a shell part’s boundary', (child: JSX.Element) => <PartBoundary part="The sidebar" place="panel">{child}</PartBoundary>]
   ])('%s sends the error once with the route id and no params', async (_name, wrap) => {
     const b = reportingBridge()
     window.aeterna = b

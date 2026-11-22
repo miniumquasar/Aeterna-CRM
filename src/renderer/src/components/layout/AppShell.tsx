@@ -13,13 +13,15 @@
  * the idle warning with its sign-in-again host) sits in its own
  * PartBoundary (GAP-AF-01): a part that throws while drawing shows a short
  * message with Try again in its own place, and the screen and the other
- * parts keep working.
+ * parts keep working. The error is saved as a crash report on this PC with
+ * the route id only (reportError, P3.10).
  */
 import { Component, Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import { CircleAlert, RefreshCw } from 'lucide-react'
 import type { Actor } from '@shared/domain/roles'
 import { useApiEvent } from '../../lib/api'
 import { useHotkey } from '../../lib/hooks'
+import { reportError } from '../../lib/reportError'
 import { canOpen } from '../../navigation/nav'
 import { ROUTE_BY_ID } from '../../navigation/routes'
 import { installHashSync, recallRoute, rememberRoute, useRoute, useRouter } from '../../stores/router'
@@ -70,6 +72,7 @@ export class PartBoundary extends Component<PartBoundaryProps, PartBoundaryState
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(`${this.props.part} failed to draw`, error, info.componentStack)
+    void reportError('boundary', error, `/${useRouter.getState().location.id}`)
   }
 
   private readonly retry = (): void => {
