@@ -328,6 +328,13 @@ Routing is an in-app store: `navigate('clientFile', { clientId: 42 })`, back and
 last route remembered per user. Every route is declared once in `navigation/routes.ts` with id,
 title, group, icon, minimum role and a lazily loaded screen.
 
+Each screen is split into a presenter (`*View.tsx`, JSX only, visual hooks only: OD-2 strict),
+a screen hook (`use<Screen>.ts`, which owns queries, mutations, form and UI state and the screen's
+own store) and a container (the default export, which picks the loading, problem, empty or view
+state). A screen's store sits beside its hook (`screens/<area>/…State.ts`) and is never imported by
+a presenter. `WriteButton` and `ReadOnlyNote` are small containers and stay connected. The full
+rules are in `docs/03_UI_Spec.md` §7.1.
+
 ### The design system — `components/ui/`
 
 Screens use these and nothing else for surfaces and controls, so the theme reaches everything:
