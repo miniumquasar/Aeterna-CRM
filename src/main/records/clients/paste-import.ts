@@ -18,7 +18,6 @@ import {
   CLIENT_TYPE_LABELS,
   CLIENT_TYPES,
   MAX_IMPORT_ROWS,
-  VAT_STAGGER_LABELS,
   codeProblem,
   emailProblem,
   parseClientType,
@@ -30,6 +29,7 @@ import {
   type ImportPreviewRow,
   type ImportResult
 } from '@shared/contracts/clients'
+import { VAT_STAGGER_LABELS } from '@shared/domain/clients'
 import { CLIENT_STATUS_LABELS, parseClientStatus, type ClientStatus } from '@shared/domain/client-status'
 import { checkCompanyNumber, checkUtr, checkVatNumber, keptAsEntered, type ReferenceResult } from '@shared/domain/references'
 import { parseVatStagger } from '@shared/domain/vat-stagger'
