@@ -2703,7 +2703,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(design): say when a Go to search fails`
-  - Note: Go to… now shows "{noun} couldn’t be searched just now" under a failed provider's heading (with any shortcuts a SearchFailed carries) while the others' results still show; the providers stop swallowing their failures in P3.15a and P3.15b, split off under plan rule 2. Gates on 76b0830: npm run gate (typecheck, lint, related tests) and smoke pass.
+  - Note: Go to… now shows "{noun} couldn’t be searched just now" under a failed provider's heading (with any shortcuts a SearchFailed carries) while the others' results still show; the providers stop swallowing their failures in P3.15a and P3.15c (P3.15b keeps SearchFailed out of an import cycle), split off under plan rule 2. Gates on 76b0830: npm run gate (typecheck, lint, related tests) and smoke pass.
 
 - [x] P3.15a Let the client and reference searches say when they fail — 90c6104
   - Why: GAP-AF-06. P3.15 made Go to… say when a provider's search fails, but `screens/clients/searchProvider.ts` and `screens/practice/searchProvider.ts` still catch a failed `clients.search` or `references.lookup` and return no results, so a failing search still reads "Nothing matches …". Split off P3.15 under plan rule 2 (the palette, the provider contract and the palette's test were its three files).
