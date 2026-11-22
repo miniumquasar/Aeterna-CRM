@@ -7,13 +7,15 @@
  *   node scripts/release/asar-tamper-check.mjs release/win-unpacked
  *
  * 1. Control: the untouched build is started with a fresh, empty data folder
- *    (AETERNA_DATA_DIR). The app's own code writes logs/startup.log there as
- *    its first step, so the log appearing proves the code ran. The app is then
- *    stopped.
+ *    (AETERNA_DATA_DIR). The app's own code writes logs/startup.log as its
+ *    first step and prints each start-up step ("step 1/9 …: started"). Either
+ *    one proves the code ran: an installed copy ignores AETERNA_DATA_DIR and
+ *    keeps its log in its own data folder, so there only the printed steps
+ *    show. The app is then stopped.
  * 2. A copy is made, one letter inside out/main/index.js in the copy's app.asar
  *    is changed (a harmless one, in the product's name), and the copy is
- *    started the same way. The app's code must never run: no log appears, and
- *    Electron reports the failed integrity check.
+ *    started the same way. The app's code must never run: no log appears, no
+ *    start-up step is printed, and Electron reports the failed integrity check.
  *
  * Windows and macOS only: Linux has no asar integrity check, so there the
  * edited copy runs and the result is reported as not applicable.
@@ -82,6 +84,11 @@ function findApp(dir) {
   return { exe: join(dir, exe), asar }
 }
 
+/** True when the output holds one of the app's own start-up step lines, which only its code prints. */
+export function codeRan(output) {
+  return /\bstep \d+\/\d+ [^\n:]+: started\b/.test(output)
+}
+
 /** Starts the app with an empty data folder and reports whether its own code ran (the start-up log appeared), how it ended, and what it logged. */
 function launch(exe, seconds = 45) {
   return new Promise((done) => {
@@ -96,7 +103,7 @@ function launch(exe, seconds = 45) {
     child.stderr.on('data', (d) => (out += d))
     let ran = false
     const poll = setInterval(() => {
-      if (existsSync(log)) {
+      if (existsSync(log) || codeRan(out)) {
         ran = true
         clearInterval(poll)
         setTimeout(() => child.kill(), 500)
@@ -106,7 +113,7 @@ function launch(exe, seconds = 45) {
     child.on('exit', (code, signal) => {
       clearTimeout(timer)
       clearInterval(poll)
-      ran = ran || existsSync(log)
+      ran = ran || existsSync(log) || codeRan(out)
       rmSync(dataDir, { recursive: true, force: true })
       done({ ran, code, signal, integrityMessage: /integrity check failed/i.test(out), log: out })
     })

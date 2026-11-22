@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { APP_ID, PRODUCT_NAME } from '@shared/product'
 // @ts-expect-error — plain .mjs scripts, used here for their helpers
-import { asarEntry, locateInAsar, tamper } from '../../../scripts/release/asar-tamper-check.mjs'
+import { asarEntry, codeRan, locateInAsar, tamper } from '../../../scripts/release/asar-tamper-check.mjs'
 // @ts-expect-error — a plain .mjs script
 import { writeChecksums } from '../../../scripts/release/checksums.mjs'
 // @ts-expect-error — a plain .mjs script
@@ -399,6 +399,14 @@ describe('the tamper check', () => {
     expect(asarEntry(a, 'node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node')).toEqual({ unpacked: true, size: 2_280_960 })
     expect(asarEntry(a, 'node_modules/missing.node')).toBeNull()
     expect(() => locateInAsar(a, 'node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node')).toThrow(/unpacked/)
+  })
+
+  it('counts the app as started only when its own start-up steps are printed', () => {
+    expect(codeRan('2026-11-22T12:50:12.991Z step 3/9 Database: started\n')).toBe(true)
+    expect(codeRan('AETERNA_DATA_DIR is set but ignored\n2026-11-22T12:50:13.199Z step 4/9 Conversion of older sealed values: started')).toBe(true)
+    expect(codeRan('[1234:ERROR:asar_util.cc] Integrity check failed for asar archive (abc vs def)\n')).toBe(false)
+    expect(codeRan('step 3/9 Database: done in 208 ms')).toBe(false)
+    expect(codeRan('')).toBe(false)
   })
 })
 
