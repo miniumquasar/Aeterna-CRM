@@ -62,6 +62,7 @@ function deadline(over: Partial<DeadlineRow>): DeadlineRow {
     dueDate: '2026-10-29',
     daysLeft: 2,
     status: 'open',
+    historic: false,
     urgency: 'soon',
     basis: 'Nine months after the year end.',
     origin: 'generated',

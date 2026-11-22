@@ -5,6 +5,7 @@ import {
   clearDeadlineFiledListeners,
   clearDeadlineLinkSources,
   countOpenDeadlines,
+  deadlineSubjectKey,
   deadlineSummary,
   openDeadlines,
   recordApiSubmission,
@@ -14,9 +15,10 @@ import {
   type ClosedDeadline
 } from '@main/records/compliance'
 import { notify } from '@main/access/notify'
-import { afterDeadlineClosed } from '@main/records/compliance/deadlines'
+import { afterDeadlineClosed, setHistoric } from '@main/records/compliance/deadlines'
 import { deadlineHealth } from '@main/records/compliance/health'
 import { searchWords } from '@main/db/sql'
+import { refreshNotifications } from '@main/services/scheduler'
 import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import { addDays, daysBetween } from '@shared/domain/dates'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, type DeadlineKind } from '@shared/domain/deadlines'
@@ -520,6 +522,63 @@ describe('the one open-deadline list', () => {
     const next = byDefault.rows.find((r) => r.client.id === theirs && r.kind === 'vat_return')
     expect(next).toMatchObject({ periodEnd: '2026-10-31', dueDate: '2026-12-07', daysLeft: 41 })
     expect((await p.ok('partner', 'deadlines.list', { due: 'month' })).rows.some((r) => r.id === next!.id)).toBe(false)
+  })
+
+  it('leaves a historic row out of every open list, count, the summary, the notifications scan and Home, and lists it on the client file (07 §6)', async () => {
+    const at = NOW.toISOString()
+    const insert = p.db.prepare(
+      `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, rule, status, historic, assignee_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'From the workbook', 'imported', 'workbook', 'open', ?, ?, ?, ?)`
+    )
+    const openIds = (): number[] => openDeadlines(p.db, partner, { includeOverdue: true, now: NOW }).map((r) => r.id)
+    const before = { ids: openIds(), summary: deadlineSummary(p.db, partner, NOW), home: (await p.ok('partner', 'home.summary', undefined)).deadlines }
+    // Two kept as history on Alder (one long overdue, one due in two days, both on the staff member) and one live row beside them.
+    const later = Number(insert.run(mine, 'other', '2024-03-31', addDays(TODAY, 2), 1, staff.id, at, at).lastInsertRowid)
+    const older = Number(insert.run(mine, 'accounts', '2023-03-31', '2023-12-31', 1, staff.id, at, at).lastInsertRowid)
+    const live = Number(insert.run(mine, 'other', '2024-06-30', addDays(TODAY, 3), 0, staff.id, at, at).lastInsertRowid)
+    const historic = [older, later]
+
+    const opts = [{ includeOverdue: true }, { includeOverdue: false }, { includeOverdue: true, withinDays: 7 }, { includeOverdue: true, clientId: mine }, { includeOverdue: true, assignee: staff.id }]
+    for (const o of opts) {
+      for (const who of [partner, manager, staff]) {
+        const list = openDeadlines(p.db, who, { ...o, now: NOW })
+        expect(list.some((r) => historic.includes(r.id))).toBe(false)
+        expect(countOpenDeadlines(p.db, who, { ...o, now: NOW })).toBe(list.length)
+      }
+    }
+    expect(openIds()).toEqual(expect.arrayContaining([...before.ids, live]))
+    expect(openIds()).toHaveLength(before.ids.length + 1)
+    // The worklist, in every due window, and its counts.
+    for (const due of DUE_WINDOWS) {
+      const list = await p.ok('partner', 'deadlines.list', { due })
+      expect(list.rows.some((r) => historic.includes(r.id)), due).toBe(false)
+      expect(list.total, due).toBe(list.facets.due[due])
+    }
+    // Home's figures and the summary count only the live row (due in three days).
+    const summary = deadlineSummary(p.db, partner, NOW)
+    expect(summary).toEqual({ ...before.summary, dueThisWeek: before.summary.dueThisWeek + 1, dueIn30Days: before.summary.dueIn30Days + 1, next: summary.next })
+    expect(summary.overdue).toBe(before.summary.overdue)
+    const home = await p.ok('partner', 'home.summary', undefined)
+    expect(home.deadlines.overdue).toBe(before.home.overdue)
+    expect(home.deadlines.dueThisWeek).toBe(before.home.dueThisWeek + 1)
+    expect(home.priorities.some((i) => i.kind === 'deadline' && historic.includes(i.id))).toBe(false)
+    // The notifications scan tells no one about a historic row, but does about the live one.
+    refreshNotifications(p.db, NOW)
+    const told = (id: number): number => (p.db.prepare('SELECT count(*) AS n FROM notifications WHERE subject_key = ?').get(deadlineSubjectKey(id)) as { n: number }).n
+    expect(historic.map(told)).toEqual([0, 0])
+    expect(told(live)).toBe(1)
+
+    // The client file: not in its open list, in its own historic list, oldest first, historic and with no urgency.
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: mine })
+    expect(file.open.some((r) => historic.includes(r.id))).toBe(false)
+    expect(file.open.map((r) => r.id)).toContain(live)
+    expect(file.open.every((r) => r.historic === false)).toBe(true)
+    expect(file.done.some((r) => historic.includes(r.id))).toBe(false)
+    expect(file.historic?.map((r) => [r.id, r.status, r.historic, r.urgency])).toEqual([
+      [older, 'open', true, null],
+      [later, 'open', true, null]
+    ])
+    expect((await p.ok('partner', 'deadlines.forClient', { clientId: theirs })).historic).toEqual([])
   })
 
   it('gives the Deadlines screen chips with counts, search, and the done view', async () => {
@@ -1595,5 +1654,119 @@ describe('what compliance tells the other domains', () => {
   it('registers the background deadline check', () => {
     practice()
     expect(registeredJobs()).toContain('compliance.deadlines')
+  })
+})
+
+describe('treating a period as live work, or as history (setHistoric, 07 §6)', () => {
+  let p: Practice
+  let alder: number
+  let vatId: number
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'vat'])
+    vatId = p.deadlines(alder).find((r) => r.kind === 'vat_return')!.id
+  })
+
+  const refusal = (fn: () => unknown): { code: string; message: string } => {
+    try {
+      fn()
+    } catch (e) {
+      return e as { code: string; message: string }
+    }
+    throw new Error('It was allowed, but should have been refused.')
+  }
+  const openIds = (who: Actor): number[] => openDeadlines(p.db, who, { includeOverdue: true, now: NOW }).map((r) => r.id)
+  const historicOf = (id: number): number => (p.db.prepare('SELECT historic FROM deadlines WHERE id = ?').get(id) as { historic: number }).historic
+  const audits = (): Array<{ summary: string; before: unknown; after: unknown; client_id: number }> =>
+    (p.db.prepare("SELECT summary, before_json, after_json, client_id FROM audit_log WHERE action = 'deadlines.setHistoric' ORDER BY id").all() as Array<{
+      summary: string
+      before_json: string
+      after_json: string
+      client_id: number
+    }>).map((r) => ({ summary: r.summary, before: JSON.parse(r.before_json), after: JSON.parse(r.after_json), client_id: r.client_id }))
+
+  it('treats an open live row as history: off every open list and count at once, audited with before and after', () => {
+    const count = countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW })
+    const row = setHistoric(p.db, manager, { id: vatId, historic: true }, NOW)
+    expect(row).toMatchObject({ id: vatId, status: 'open', historic: true, urgency: null })
+    expect(historicOf(vatId)).toBe(1)
+    expect(openIds(partner)).not.toContain(vatId)
+    expect(countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW })).toBe(count - 1)
+    expect(audits()).toEqual([
+      {
+        summary: 'Treated the VAT return (period ending 30 Sep 2026) for Alder Bakeries Ltd as history: it is off the worklist',
+        before: { historic: false },
+        after: { historic: true },
+        client_id: alder
+      }
+    ])
+  })
+
+  it('treats a historic row as live work: on the open lists at once, overdue if it is', () => {
+    const at = NOW.toISOString()
+    const old = Number(
+      p.db
+        .prepare(
+          `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, rule, status, historic, assignee_id, created_at, updated_at)
+           VALUES (?, 'accounts', '2023-03-31', '2023-12-31', 'From the workbook', 'imported', 'workbook', 'open', 1, ?, ?, ?)`
+        )
+        .run(alder, staff.id, at, at).lastInsertRowid
+    )
+    expect(openIds(partner)).not.toContain(old)
+    const row = setHistoric(p.db, partner, { id: old, historic: false }, NOW)
+    expect(row).toMatchObject({ id: old, status: 'open', historic: false, urgency: 'overdue' })
+    expect(openIds(partner)).toContain(old)
+    expect(openIds(staff)).toContain(old)
+    expect(countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW })).toBe(openIds(partner).length)
+    expect(deadlineSummary(p.db, partner, NOW).overdue).toBeGreaterThan(0)
+    expect(audits().map((a) => [a.before, a.after])).toEqual([[{ historic: true }, { historic: false }]])
+  })
+
+  it('refuses staff, and a row that is not open, changing nothing', async () => {
+    expect(refusal(() => setHistoric(p.db, staff, { id: vatId, historic: true }, NOW)).code).toBe('forbidden')
+    expect(historicOf(vatId)).toBe(0)
+    await p.ok('staff', 'deadlines.markFiled', { id: vatId, doneOn: '2026-10-26' })
+    const filed = refusal(() => setHistoric(p.db, manager, { id: vatId, historic: true }, NOW))
+    expect(filed.code).toBe('conflict')
+    expect(filed.message).toContain('already marked filed')
+    expect(historicOf(vatId)).toBe(0)
+    expect(audits()).toEqual([])
+  })
+
+  it('checks what it is given, and needs the client to be on file', () => {
+    expect(refusal(() => setHistoric(p.db, manager, { id: vatId } as never, NOW)).code).toBe('invalid')
+    expect(refusal(() => setHistoric(p.db, manager, { id: 999_999, historic: true }, NOW)).code).toBe('not_found')
+  })
+
+  it('writes nothing when the row is already as asked', () => {
+    expect(setHistoric(p.db, manager, { id: vatId, historic: false }, NOW)).toMatchObject({ id: vatId, historic: false })
+    expect(audits()).toEqual([])
+  })
+
+  it('clears the flag when a historic row is filed or not needed, in the done list, and a reopen leaves it cleared (P5.14)', async () => {
+    const at = NOW.toISOString()
+    const insert = p.db.prepare(
+      `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, rule, status, historic, assignee_id, created_at, updated_at)
+       VALUES (?, 'accounts', ?, ?, 'From the workbook', 'imported', 'workbook', 'open', 1, ?, ?, ?)`
+    )
+    const filedId = Number(insert.run(alder, '2023-03-31', '2023-12-31', staff.id, at, at).lastInsertRowid)
+    const skippedId = Number(insert.run(alder, '2022-03-31', '2022-12-31', staff.id, at, at).lastInsertRowid)
+    const filed = await p.ok('partner', 'deadlines.markFiled', { id: filedId, doneOn: '2023-12-01' })
+    expect(filed.deadline).toMatchObject({ id: filedId, status: 'filed', historic: false })
+    expect(historicOf(filedId)).toBe(0)
+    const skipped = await p.ok('partner', 'deadlines.markNotNeeded', { id: skippedId, reason: 'The company was dormant' })
+    expect(skipped.deadline).toMatchObject({ id: skippedId, status: 'not_needed', historic: false })
+    expect(historicOf(skippedId)).toBe(0)
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(file.done.filter((r) => [filedId, skippedId].includes(r.id)).map((r) => [r.id, r.status, r.historic])).toEqual(
+      expect.arrayContaining([
+        [filedId, 'filed', false],
+        [skippedId, 'not_needed', false]
+      ])
+    )
+    expect(file.historic?.some((r) => [filedId, skippedId].includes(r.id))).toBe(false)
+    await p.ok('partner', 'deadlines.reopen', { id: filedId })
+    expect(p.db.prepare('SELECT status, historic FROM deadlines WHERE id = ?').get(filedId)).toEqual({ status: 'open', historic: 0 })
+    expect(openIds(partner)).toContain(filedId)
   })
 })

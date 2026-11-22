@@ -11,6 +11,8 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ClientDeadlines, DeadlineList, DeadlineRow, DeadlineSummary, GapsWorklist, HmrcList, HmrcSubmission } from '@shared/contracts/compliance'
 import ClientDeadlinesTab from '@renderer/screens/compliance/ClientDeadlinesTab'
+import { DeadlineDialog } from '@renderer/screens/compliance/DeadlineDialog'
+import { DeadlineTable } from '@renderer/screens/compliance/DeadlineTable'
 import DeadlinesScreen from '@renderer/screens/compliance/DeadlinesScreen'
 import HmrcTab from '@renderer/screens/compliance/HmrcTab'
 import OnboardingGapsScreen from '@renderer/screens/compliance/OnboardingGapsScreen'
@@ -36,6 +38,7 @@ function deadline(over: Partial<DeadlineRow>): DeadlineRow {
     dueDate: '2026-11-07',
     daysLeft: 11,
     status: 'open',
+    historic: false,
     urgency: 'soon',
     basis: 'VAT return for the quarter ending 30 Sep 2026: 1 month and 7 days after the quarter end',
     origin: 'generated',
@@ -345,6 +348,7 @@ describe('the client file’s Deadlines tab', () => {
       client: CLIENT,
       open: [vat],
       done: [{ ...accounts, status: 'filed', doneOn: '2026-10-20', reference: 'X1Y2Z3', urgency: null }],
+      historic: [],
       cannotWorkOut: [{ service: 'pension', serviceLabel: 'Auto-enrolment', kind: 'pension_redeclaration', need: 'Add the workplace pension, with its duties start date, under Registers to work out the re-declaration deadlines.', fix: 'registers' }],
       noLonger: false,
       hasDeadlineServices: true,
@@ -358,14 +362,111 @@ describe('the client file’s Deadlines tab', () => {
     expect(screen.getByRole('heading', { name: 'Open deadlines' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Filed and not needed' })).toBeTruthy()
     expect(screen.getByText('Filed 20 Oct 2026')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Historic periods' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Open Registers' }))
     expect(useRouter.getState().location).toEqual({ id: 'clientFile', params: { clientId: 1, tab: 'registers' } })
   })
 
   it('says so for a client the practice no longer acts for', async () => {
-    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
+    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], historic: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'No deadlines: former client' })).toBeTruthy()
+  })
+
+  const past = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
+
+  it('lists the periods kept as history in their own card, and opens one in the deadline dialog', async () => {
+    const forClient: ClientDeadlines = { client: CLIENT, open: [vat], done: [], historic: [past], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
+    installBridge({ 'deadlines.forClient': () => ok(forClient), 'deadlines.get': () => ok(past) })
+    const user = userEvent.setup()
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    const heading = await screen.findByRole('heading', { name: 'Historic periods' })
+    expect(screen.getByText('Periods the master workbook listed with no outcome. They are not on the worklist.')).toBeTruthy()
+    const table = screen.getByRole('table', { name: 'Historic periods' })
+    expect(within(table).getByText('No filing date recorded')).toBeTruthy()
+    expect(within(screen.getByRole('table', { name: 'Open deadlines' })).queryByText('31 Mar 2019', { exact: false })).toBeNull()
+    expect(heading).toBeTruthy()
+    await user.click(within(table).getByRole('row', { name: /Open VAT return for Alder Bakeries Ltd/ }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('shows the historic periods for a client the practice no longer acts for too', async () => {
+    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], historic: [past], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByRole('heading', { name: 'Historic periods' })).toBeTruthy()
+    expect(within(screen.getByRole('table', { name: 'Historic periods' })).getByText('No filing date recorded')).toBeTruthy()
+  })
+})
+
+describe('a historic period', () => {
+  const historic = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
+
+  it('reads "Historic" in the neutral tone, says no filing date is recorded, never looks overdue and sorts after the open rows', () => {
+    installBridge({})
+    renderWithApp(<DeadlineTable caption="Deadlines" rows={[historic, vat, accounts]} today={TODAY} onOpen={() => undefined} />)
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(rows.map((r) => r.textContent?.includes('31 Mar 2019'))).toEqual([false, false, true])
+    const last = rows[2]
+    const pill = within(last).getByText('Historic').closest('span.rounded-full') as HTMLElement
+    expect(pill.className).toContain('text-fg-muted')
+    expect(pill.className).not.toContain('danger')
+    expect(pill.querySelector('[aria-hidden]')?.className).not.toContain('danger')
+    const due = within(last).getByText('No filing date recorded')
+    expect(due.className).not.toContain('text-danger')
+    expect(last.textContent).not.toMatch(/overdue/i)
+    expect(within(rows[0]).getByText('7 days overdue').className).toContain('text-danger')
+  })
+})
+
+describe('the deadline dialog’s history actions', () => {
+  const historic = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
+
+  it('offers Treat as live work on a historic row beside Mark filed and Not needed, asks first, and calls deadlines.setHistoric', async () => {
+    const bridge = installBridge({ 'deadlines.get': () => ok(historic), 'people.directory': () => ok([]), 'deadlines.setHistoric': () => ok({ ...historic, historic: false, urgency: 'overdue' }) })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <DeadlineDialog deadline={historic} onClose={() => undefined} />
+        <Toaster />
+      </>
+    )
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Mark filed…' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Not needed…' })).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Treat as history' })).toBeNull()
+    expect(dialog.textContent).not.toMatch(/overdue/i)
+    await user.click(within(dialog).getByRole('button', { name: 'Treat as live work' }))
+    const ask = await screen.findByRole('alertdialog')
+    expect(within(ask).getByText(/goes back on the worklist, as overdue/)).toBeTruthy()
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }))
+    expect(callsTo(bridge, 'deadlines.setHistoric')).toHaveLength(0)
+    await user.click(within(dialog).getByRole('button', { name: 'Treat as live work' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Treat as live work' }))
+    await waitFor(() => expect(callsTo(bridge, 'deadlines.setHistoric')).toEqual([{ id: 12, historic: false }]))
+    expect(await screen.findByText('VAT return back on the worklist')).toBeTruthy()
+  })
+
+  it('offers Treat as history on an open live row to managers and partners, and calls deadlines.setHistoric after asking', async () => {
+    const bridge = installBridge({ 'deadlines.get': () => ok(vat), 'people.directory': () => ok([]), 'deadlines.setHistoric': () => ok({ ...vat, historic: true, urgency: null }) })
+    const user = userEvent.setup()
+    renderWithApp(<DeadlineDialog deadline={vat} onClose={() => undefined} />)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: 'Treat as live work' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Treat as history' }))
+    const ask = await screen.findByRole('alertdialog')
+    expect(within(ask).getByText(/leaves the worklist and the overdue count/)).toBeTruthy()
+    await user.click(within(ask).getByRole('button', { name: 'Treat as history' }))
+    await waitFor(() => expect(callsTo(bridge, 'deadlines.setHistoric')).toEqual([{ id: 10, historic: true }]))
+  })
+
+  it('offers neither to staff, nor on a filed row', () => {
+    installBridge({ 'deadlines.get': (req) => ok((req as { id: number }).id === 10 ? { ...vat, can: { change: true, assign: false } } : { ...accounts, status: 'filed', doneOn: '2026-10-20', urgency: null, can: { change: true, assign: false } }) })
+    renderWithApp(<DeadlineDialog deadline={{ ...vat, can: { change: true, assign: false } }} onClose={() => undefined} />)
+    expect(screen.queryByRole('button', { name: /Treat as/ })).toBeNull()
+    cleanup()
+    renderWithApp(<DeadlineDialog deadline={{ ...accounts, status: 'filed', doneOn: '2026-10-20', urgency: null, can: { change: true, assign: false } }} onClose={() => undefined} />)
+    expect(screen.getByRole('button', { name: 'Reopen' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Treat as/ })).toBeNull()
   })
 })
 

@@ -30,6 +30,7 @@ function deadline(over: Partial<DeadlineRow>): DeadlineRow {
     dueDate: '2026-11-07',
     daysLeft: 11,
     status: 'open',
+    historic: false,
     urgency: 'soon',
     basis: 'VAT return for the quarter ending 30 Sep 2026: 1 month and 7 days after the quarter end',
     origin: 'generated',
@@ -57,7 +58,7 @@ const saRunning = deadline({ id: 21, kind: 'self_assessment', kindLabel: 'Self A
 const cisRunning = deadline({ id: 30, kind: 'cis_return', kindLabel: 'CIS monthly return', period: 'Tax month to 5 Nov 2026', periodEnd: '2026-11-05', dueDate: '2026-11-19', daysLeft: 23, urgency: 'soon', submissionKind: 'cis_return' })
 
 function forClient(open: DeadlineRow[]): ClientDeadlines {
-  return { client: CLIENT, open, done: [], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
+  return { client: CLIENT, open, done: [], historic: [], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
 }
 
 function saved(over: Partial<HmrcSubmission>): { submission: HmrcSubmission; note: null } {

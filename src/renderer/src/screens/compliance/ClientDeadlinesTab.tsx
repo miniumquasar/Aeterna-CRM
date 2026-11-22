@@ -1,8 +1,8 @@
 /**
  * The client file's Deadlines tab: the client's open deadlines with the
  * basis for each, what can't be worked out yet (and where to put it
- * right), and the filed and not-needed ones. Owned by the compliance
- * domain.
+ * right), the periods kept as history (07 §6), and the filed and
+ * not-needed ones. Owned by the compliance domain.
  */
 import { useState } from 'react'
 import { CalendarCheck2, CalendarClock, CircleHelp, ListPlus, RefreshCw } from 'lucide-react'
@@ -29,6 +29,12 @@ export default function ClientDeadlinesTab({ clientId }: ClientFileTabProps): JS
   const toTab = (tab: string): void => navigate('clientFile', { clientId, tab }, { replace: true })
   const dialog = open && <DeadlineDialog deadline={open.deadline} mode={open.mode} onClose={() => setOpen(null)} />
   const openRow = (deadline: DeadlineRow, mode: DeadlineDialogMode): void => setOpen({ deadline, mode })
+  // Open with no known outcome, kept as history (07 §6): shown whether or not the practice still acts for the client.
+  const historicCard = d.historic.length > 0 && (
+    <GlassCard title="Historic periods" subtitle="Periods the master workbook listed with no outcome. They are not on the worklist." padding="sm">
+      <DeadlineTable caption="Historic periods" rows={d.historic} today={d.today} showClient={false} onOpen={openRow} keepOrder />
+    </GlassCard>
+  )
 
   if (d.noLonger) {
     return (
@@ -38,6 +44,7 @@ export default function ClientDeadlinesTab({ clientId }: ClientFileTabProps): JS
           title={`No deadlines: ${d.client.noLonger?.toLowerCase() ?? 'no longer a client'}`}
           body="Deadlines are worked out only for clients the practice acts for now. Any closed ones are kept below."
         />
+        {historicCard}
         {d.done.length > 0 && (
           <GlassCard title="Filed and not needed" subtitle={plural(d.done.length, 'deadline')} padding="sm">
             <DeadlineTable caption="Filed and not needed" rows={d.done} today={d.today} showClient={false} onOpen={openRow} keepOrder />
@@ -111,6 +118,8 @@ export default function ClientDeadlinesTab({ clientId }: ClientFileTabProps): JS
           <DeadlineTable caption="Open deadlines" rows={d.open} today={d.today} showClient={false} onOpen={openRow} />
         )}
       </GlassCard>
+
+      {historicCard}
 
       {d.done.length > 0 && (
         <GlassCard title="Filed and not needed" subtitle={`${plural(d.done.length, 'deadline')}, newest first`} padding="sm">

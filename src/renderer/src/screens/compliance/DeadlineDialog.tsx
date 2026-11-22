@@ -2,15 +2,17 @@
  * One deadline: why it is due when it is, who has it, and how it was
  * closed; with Mark filed (the date, a reference, optionally logging the
  * HMRC submission), Not needed (with a reason), Reopen, and, for managers
- * and partners, who it is with. Owned by the compliance domain.
+ * and partners, who it is with and Treat as history or Treat as live work
+ * (07 §6: an open period kept off the worklist, or put back on it).
+ * Owned by the compliance domain.
  */
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, Ban, Check, FolderOpen, RotateCcw, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Ban, Check, FolderOpen, History, ListTodo, RotateCcw, TriangleAlert } from 'lucide-react'
 import { DEADLINE_KIND_INFO, SUBMISSION_OUTCOMES, SUBMISSION_OUTCOME_LABELS, doneWord, dueInWords, type DeadlineRow, type SubmissionOutcome } from '@shared/contracts/compliance'
-import { Checkbox, DateInput, Field, GlassButton, GlassModal, MoneyInput, Reference, Segmented, Select, TextArea, TextInput, toast } from '@renderer/components/ui'
+import { Checkbox, DateInput, Field, GlassButton, GlassModal, MoneyInput, Reference, Segmented, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
-import { useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatDate, formatDateTime, formatMoney } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
@@ -60,10 +62,38 @@ function Fact({ label, children, wide = false }: { label: string; children: Reac
   )
 }
 
+/**
+ * Treat an open period as history (off the worklist) or as live work again,
+ * after asking; managers and partners only (`can.assign`, which main checks too).
+ */
+function useSetHistoric(d: DeadlineRow): { pending: boolean; run: (historic: boolean) => Promise<void> } {
+  const confirm = useConfirm()
+  const save = useApiMutation('deadlines.setHistoric', { invalidates: COMPLIANCE_QUERIES })
+  const what = `${d.kindLabel}, ${d.period}`
+  const run = async (historic: boolean): Promise<void> => {
+    const yes = await confirm(
+      historic
+        ? { title: 'Treat it as history?', body: `${what} leaves the worklist and the overdue count, and stays on ${d.client.name}’s file as history. It can be treated as live work again at any time.`, confirmLabel: 'Treat as history' }
+        : { title: 'Treat it as live work?', body: `${what} goes back on the worklist${d.daysLeft < 0 ? ', as overdue' : ''}, so it can be marked filed or not needed there.`, confirmLabel: 'Treat as live work' }
+    )
+    if (!yes) return
+    save.mutate(
+      { id: d.id, historic },
+      {
+        onSuccess: () => toast.success(historic ? `${d.kindLabel} treated as history` : `${d.kindLabel} back on the worklist`, { description: `${d.client.name} · ${d.period}.` }),
+        onError: (e) => toast.error(historic ? 'It wasn’t treated as history' : 'It wasn’t put back on the worklist', { description: errorMessage(e) })
+      }
+    )
+  }
+  return { pending: save.isPending, run }
+}
+
 function Details({ deadline: d, onClose, onFile, onNotNeeded, showClientLink }: { deadline: DeadlineRow; onClose: () => void; onFile: () => void; onNotNeeded: () => void; showClientLink: boolean }): JSX.Element {
   const today = useToday()
   const actions = useDeadlineActions()
+  const setHistoric = useSetHistoric(d)
   const open = d.status === 'open'
+  const historic = open && d.historic
   const word = doneWord(d.kind)
   return (
     <GlassModal
@@ -89,6 +119,18 @@ function Details({ deadline: d, onClose, onFile, onNotNeeded, showClientLink }: 
           )}
           {open ? (
             <>
+              {d.can.assign && (
+                <WriteButton
+                  variant="ghost"
+                  icon={historic ? ListTodo : History}
+                  loading={setHistoric.pending}
+                  onClick={() => {
+                    void setHistoric.run(!historic)
+                  }}
+                >
+                  {historic ? 'Treat as live work' : 'Treat as history'}
+                </WriteButton>
+              )}
               <WriteButton icon={Ban} onClick={onNotNeeded}>
                 Not needed…
               </WriteButton>
@@ -115,7 +157,7 @@ function Details({ deadline: d, onClose, onFile, onNotNeeded, showClientLink }: 
           <DeadlineStatusBadge deadline={d} size="md" />
           <span className="tabular text-sm text-fg-muted">
             Due {formatDate(d.dueDate, 'weekday')}
-            {open ? ` · ${dueInWords(d.dueDate, today)}` : ''}
+            {open && !historic ? ` · ${dueInWords(d.dueDate, today)}` : ''}
           </span>
         </div>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">

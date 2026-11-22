@@ -99,7 +99,9 @@ export interface DeadlineRow {
   /** Days from today to the due date: below zero when overdue. */
   daysLeft: number
   status: DeadlineStatus
-  /** For an open deadline; null once filed or not needed. */
+  /** Open with no known outcome, kept as history: in no open list, and with no urgency (07 §6). */
+  historic: boolean
+  /** For an open deadline that is not historic; null once filed or not needed, and for a historic one. */
   urgency: DeadlineUrgency | null
   /** Why it is due then: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end…'. */
   basis: string
@@ -195,6 +197,8 @@ export interface ClientDeadlines {
   open: DeadlineRow[]
   /** Filed and not needed, newest first. */
   done: DeadlineRow[]
+  /** Open with no known outcome, kept as history (07 §6): oldest first, in no open list. */
+  historic: DeadlineRow[]
   /** Services whose deadlines can't be worked out yet. */
   cannotWorkOut: DeadlinePlanNote[]
   /** The practice no longer acts for the client: no deadlines are worked out. */
@@ -584,6 +588,8 @@ export interface ComplianceContract {
   'deadlines.markNotNeeded': ChannelSpec<MarkNotNeededInput, DeadlineChangeResult>
   /** Back to open (undo, or a filing that has to be redone). */
   'deadlines.reopen': ChannelSpec<{ id: number }, DeadlineChangeResult>
+  /** An open period treated as history (off the worklist) or as live work again (managers and partners). */
+  'deadlines.setHistoric': ChannelSpec<{ id: number; historic: boolean }, DeadlineRow>
   'deadlines.assign': ChannelSpec<AssignDeadlinesInput, { changed: number }>
   /** Works deadlines out again (they follow every change on their own; this is for after a rule changes). */
   'deadlines.recheck': ChannelSpec<{ clientId?: number | null }, RecheckDeadlinesResult>
@@ -611,6 +617,7 @@ export const complianceChannels = {
   'deadlines.markFiled': { kind: 'write' },
   'deadlines.markNotNeeded': { kind: 'write' },
   'deadlines.reopen': { kind: 'write' },
+  'deadlines.setHistoric': { kind: 'write' },
   'deadlines.assign': { kind: 'write' },
   'deadlines.recheck': { kind: 'write' },
   'deadlines.health': { kind: 'read' },

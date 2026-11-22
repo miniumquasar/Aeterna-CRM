@@ -834,6 +834,53 @@ describe('the pipeline', () => {
  * client fed by HMRC is recorded in the ledger under `import`, not under the
  * six-hourly check. HMRC's answers are written by the test; nothing reaches HMRC.
  */
+describe('archived open periods come in as history (P5.5, OD-21 (b))', () => {
+  afterEach(() => {
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+  })
+
+  it('are imported as open historic deadlines, held for later in the report and kept off the overdue insight', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    const archivedOpen = preview.bundle.periods.filter((p) => p.archived && p.status === 'open').map((p) => p.key).sort()
+    expect(archivedOpen).toEqual(expect.arrayContaining(['CS-0004', 'RET-0003']))
+
+    // The ordinary deadlines intent, flagged historic; every other deadline intent says 0.
+    const intents = preview.projection.intents.filter((i) => i.table === 'deadlines')
+    for (const key of archivedOpen) {
+      expect(intents.find((i) => i.key === key)?.values).toMatchObject({ historic: 1, origin: 'imported', rule: 'workbook', status: 'open', done_at: null })
+    }
+    expect(intents.filter((i) => i.values.historic === 1).map((i) => i.key).sort()).toEqual(archivedOpen)
+
+    // Held for later, not left out; and no rule finding for them.
+    const line = preview.report.excluded.find((e) => e.what === 'Historic periods')!
+    expect(line).toMatchObject({ count: archivedOpen.length })
+    expect(line.reason).toContain('Imported as history on each client’s file, hidden from the worklist')
+    expect(line.later).toBeTruthy()
+    const held = preview.markdown.split('### Held for later')[1]?.split('### Left out')[0] ?? ''
+    expect(held).toContain('**Historic periods**')
+    const ruleFindings = preview.projection.findings.filter((f) => f.kind === 'due_date_differs_from_rule').map((f) => f.key)
+    for (const key of archivedOpen) expect(ruleFindings).not.toContain(`due_rule:${key}`)
+
+    // The overdue insight counts only live open periods, never the historic ones.
+    const overdueWanted = preview.projection.periods.filter((p) => p.status === 'open' && !p.archived && p.dueDate < TODAY && preview.bundle.clients.some((c) => c.key === p.clientKey && !['former_client', 'ceased', 'dissolved'].includes(c.status) && c.companyStatus !== 'dissolved')).length
+    const historicPast = preview.projection.periods.filter((p) => p.archived && p.status === 'open' && p.dueDate < TODAY).length
+    expect(historicPast).toBeGreaterThan(0)
+    expect(preview.report.insights.find((i) => i.title === 'Open deadlines already past their due date')?.count).toBe(overdueWanted)
+
+    // Committed: in deadlines, open, historic, with no outcome.
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const stored = db.prepare("SELECT d.status, d.origin, d.rule, d.done_at, d.historic FROM deadlines d JOIN clients c ON c.id = d.client_id WHERE d.historic = 1 ORDER BY d.id").all()
+    expect(stored).toHaveLength(archivedOpen.length)
+    for (const r of stored) expect(r).toEqual({ status: 'open', origin: 'imported', rule: 'workbook', done_at: null, historic: 1 })
+    const ret = clientByLegacy(db, 'C0006')
+    expect(count(db, 'deadlines', "client_id = ? AND kind = 'self_assessment' AND tax_year = '2023-24' AND historic = 1 AND origin = 'imported'", ret.id)).toBe(1)
+    expect(count(db, 'data_issues', "kind = 'due_date_differs_from_rule' AND title LIKE '%2023%' AND client_id = ?", ret.id)).toBe(0)
+  }, 60_000)
+})
+
 describe('a plan held after an import', () => {
   afterEach(() => {
     clearDeadlineFactSources()
