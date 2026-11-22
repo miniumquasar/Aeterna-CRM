@@ -10,13 +10,16 @@
  *   backups   for partners and managers: the last automatic backup failed, none
  *             for days, or the backup folder's drive unplugged
  *
- * Nothing at all when there is nothing to say (or the status can't be read:
- * the banner never stands in a screen's way). Owned by the backup domain; the
- * shell renders it.
+ * Nothing at all when there is nothing to say. A status that can't be read
+ * says nothing either, at first: the banner never stands in a screen's way.
+ * Only after three checks in a row have failed does a quiet line say the
+ * status couldn't be checked, with Check again (GAP-AF-13), since a failing
+ * check could otherwise hide "Changes can't be saved just now". Owned by the
+ * backup domain; the shell renders it.
  */
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { DatabaseBackup, DatabaseZap, HardDrive, Info, TriangleAlert } from 'lucide-react'
+import { DatabaseBackup, DatabaseZap, HardDrive, Info, RefreshCw, TriangleAlert } from 'lucide-react'
 import type { StatusNotice } from '@shared/contracts/system'
 import { useApiEvent, useApiQuery } from '../../lib/api'
 import { navigate, useRoute } from '../../stores/router'
@@ -24,6 +27,8 @@ import { GlassButton } from '../ui'
 import { Banner } from './Banner'
 
 const DISMISSED_KEY = 'aeterna.system.dismissedNotices'
+/** Failed checks in a row before the banner says the status couldn't be checked. */
+const FAILURES_BEFORE_SAYING = 3
 
 function readDismissed(): string[] {
   try {
@@ -52,12 +57,26 @@ export function DatabaseStatusBanner(): JSX.Element | null {
   useApiEvent('system.statusChanged', refresh)
   useApiEvent('backup.changed', refresh)
 
+  // Each failed check counts once; a check that answers starts the count
+  // again. Worked out while rendering, from when the query last failed and
+  // last answered, so no effect has to set it afterwards.
+  const [tally, setTally] = useState({ errorAt: 0, dataAt: 0, failedInRow: 0 })
+  if (status.errorUpdatedAt !== tally.errorAt || status.dataUpdatedAt !== tally.dataAt) {
+    const failedAgain = status.errorUpdatedAt !== tally.errorAt && status.errorUpdatedAt > status.dataUpdatedAt
+    const answered = status.dataUpdatedAt !== tally.dataAt
+    setTally({
+      errorAt: status.errorUpdatedAt,
+      dataAt: status.dataUpdatedAt,
+      failedInRow: failedAgain ? (answered ? 1 : tally.failedInRow + 1) : answered ? 0 : tally.failedInRow
+    })
+  }
+  const unchecked = tally.failedInRow >= FAILURES_BEFORE_SAYING
+
   const s = status.data
-  if (!s) return null
-  const notices = s.notices.filter((n) => !dismissed.includes(n.id))
+  const notices = s ? s.notices.filter((n) => !dismissed.includes(n.id)) : []
   const onBackups = route.id === 'settings' && route.params.section === 'backups'
-  const backupProblem = onBackups ? null : s.backup?.problem
-  if (s.health === 'ok' && !notices.length && !backupProblem) return null
+  const backupProblem = onBackups ? null : s?.backup?.problem
+  if (!unchecked && (!s || (s.health === 'ok' && !notices.length && !backupProblem))) return null
 
   const dismiss = (n: StatusNotice): void => {
     const next = [...dismissed, n.id]
@@ -67,7 +86,20 @@ export function DatabaseStatusBanner(): JSX.Element | null {
 
   return (
     <div className="flex flex-col gap-3" data-database-status>
-      {s.health !== 'ok' && s.healthMessage && (
+      {unchecked && (
+        <Banner
+          tone="info"
+          icon={RefreshCw}
+          label="Database status"
+          title="The database’s status couldn’t be checked"
+          actions={
+            <GlassButton size="sm" onClick={() => void status.refetch()} loading={status.isFetching}>
+              Check again
+            </GlassButton>
+          }
+        />
+      )}
+      {s && s.health !== 'ok' && s.healthMessage && (
         <Banner
           tone={s.health === 'low_space' ? 'warning' : 'danger'}
           icon={s.health === 'locked' ? DatabaseZap : HardDrive}

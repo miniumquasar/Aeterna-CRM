@@ -40,6 +40,7 @@ import { roleAtLeast } from '@shared/domain/roles'
 import type { TaskRow } from '@shared/contracts/work'
 import { Amount, Avatar, EmptyState, GlassBadge, GlassButton, GlassPanel, LoadProblem, PageHeader, Skeleton, StatTile, type BadgeTone } from '@renderer/components/ui'
 import { useApiEvent, useApiQuery } from '@renderer/lib/api'
+import { ROUTE_BY_ID } from '@renderer/navigation/routes'
 import { cx } from '@renderer/lib/cx'
 import { formatCount, formatRelative, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
@@ -313,7 +314,8 @@ function RecentActivity({ items }: { items: ActivityItem[] }): JSX.Element {
   )
 }
 
-function StatusLine({ icon: Icon, tone, title, text, action, onAction }: { icon: LucideIcon; tone: 'ok' | 'attention' | 'problem'; title: string; text: string; action: string; onAction: () => void }): JSX.Element {
+/** A status line; `action` and `onAction` are left out when the person can't open the screen it would lead to. */
+function StatusLine({ icon: Icon, tone, title, text, action, onAction }: { icon: LucideIcon; tone: 'ok' | 'attention' | 'problem'; title: string; text: string; action?: string; onAction?: () => void }): JSX.Element {
   const dot = { ok: 'bg-success', attention: 'bg-warning', problem: 'bg-danger' }[tone]
   const words = { ok: 'Working', attention: 'Needs a look', problem: 'Needs attention now' }[tone]
   return (
@@ -331,14 +333,17 @@ function StatusLine({ icon: Icon, tone, title, text, action, onAction }: { icon:
         </p>
         <p className="text-[13px] leading-5 text-fg-muted">{text}</p>
       </div>
-      <GlassButton size="sm" variant="ghost" onClick={onAction} className="-mr-1">
-        {action}
-      </GlassButton>
+      {action && onAction && (
+        <GlassButton size="sm" variant="ghost" onClick={onAction} className="-mr-1">
+          {action}
+        </GlassButton>
+      )}
     </li>
   )
 }
 
-function Status({ s }: { s: HomeSummary }): JSX.Element {
+/** `security`: whether the person's role can open Security, so the Database line offers it (OD-3: managers and partners only). */
+function Status({ s, security }: { s: HomeSummary; security: boolean }): JSX.Element {
   const l = s.licence
   const licenceTone = !l ? 'attention' : l.readOnly || l.state === 'grace' ? 'problem' : l.remind ? 'attention' : 'ok'
   const licenceText = !l
@@ -364,8 +369,8 @@ function Status({ s }: { s: HomeSummary }): JSX.Element {
           tone={h.health === 'ok' ? 'ok' : h.health === 'low_space' ? 'attention' : 'problem'}
           title="Database"
           text={h.message ?? 'Encrypted and saved on this PC.'}
-          action="Security"
-          onAction={() => navigate('security')}
+          action={security ? 'Security' : undefined}
+          onAction={security ? () => navigate('security') : undefined}
         />
         <StatusLine
           icon={TriangleAlert}
@@ -456,6 +461,7 @@ export default function HomeScreen(): JSX.Element {
   const auth = useAuthStatus()
   const manager = roleAtLeast(actor?.role, 'manager')
   const partner = roleAtLeast(actor?.role, 'partner')
+  const security = roleAtLeast(actor?.role, ROUTE_BY_ID.security.minRole)
   const queryClient = useQueryClient()
   const summary = useApiQuery('home.summary', undefined, { staleTime: 10_000, refetchOnMount: 'always', refetchInterval: 5 * 60_000 })
   const invalidate = (): void => void queryClient.invalidateQueries({ queryKey: ['home.summary'] })
@@ -491,7 +497,7 @@ export default function HomeScreen(): JSX.Element {
       ) : s.firstDay ? (
         <div className="flex flex-col gap-[var(--gap-section)]">
           <FirstDay partner={partner} />
-          <Status s={s} />
+          <Status s={s} security={security} />
         </div>
       ) : (
         <div className="flex flex-col gap-[var(--gap-section)]" data-testid="home">
@@ -506,7 +512,7 @@ export default function HomeScreen(): JSX.Element {
             <MyTasks s={s} today={s.today} />
             <div className="flex flex-col gap-[var(--gap-section)]">
               <RecentActivity items={s.recentActivity} />
-              <Status s={s} />
+              <Status s={s} security={security} />
             </div>
           </div>
         </div>

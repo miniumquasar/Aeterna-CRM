@@ -3,8 +3,8 @@
  * The insights screens with a fake main process: Home (the figures, the
  * priorities, the first-day state, the error state), Activity →
  * Notifications (the list, Done, the empty state), the bell (the count,
- * the panel, Mark all done), the calendar (the month, moving by keyboard,
- * a day's list) and Settings → Notifications. Made-up data only.
+ * the panel, Mark all done, a problem with Try again), the calendar (the month, moving by keyboard,
+ * a day's list, the days drawn loading, a problem with Try again) and Settings → Notifications. Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -20,7 +20,7 @@ import { useCalendarState } from '@renderer/screens/calendar/calendarState'
 import HomeScreen from '@renderer/screens/home/HomeScreen'
 import NotificationsSection from '@renderer/screens/settings/NotificationsSection'
 import { useRouter } from '@renderer/stores/router'
-import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
+import { PARTNER, callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'
 const CLIENT = { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd' }
@@ -196,6 +196,28 @@ describe('Home', () => {
     await screen.findByText('No open data issues.')
   })
 
+  it('offers Security on the Database line only to the roles its route admits (OD-3)', async () => {
+    const asRole = (role: 'partner' | 'manager' | 'staff') => () =>
+      ok({ setupNeeded: false, setupComplete: true, signedIn: true, actor: { ...PARTNER, id: role === 'partner' ? 1 : 3, name: role === 'partner' ? 'Pat Partner' : 'Sam Staff', role }, firmName: 'Alder & Birch LLP' })
+    for (const role of ['partner', 'manager'] as const) {
+      installBridge({ 'auth.status': asRole(role), 'home.summary': () => ok(home()), 'licence.status': () => ok({ readOnly: false }) })
+      renderWithApp(<HomeScreen />)
+      const status = await screen.findByRole('region', { name: 'This PC and the practice' })
+      await userEvent.click(await within(status).findByRole('button', { name: 'Security' }))
+      expect(useRouter.getState().location.id).toBe('security')
+      cleanup()
+      useRouter.getState().reset()
+    }
+    installBridge({ 'auth.status': asRole('staff'), 'home.summary': () => ok(home()), 'licence.status': () => ok({ readOnly: false }) })
+    renderWithApp(<HomeScreen />)
+    await screen.findByRole('heading', { level: 1, name: /Sam$/ })
+    const status = screen.getByRole('region', { name: 'This PC and the practice' })
+    expect(within(status).getByText('Database')).toBeTruthy()
+    expect(within(status).queryByRole('button', { name: 'Security' })).toBeNull()
+    expect(within(status).getByRole('button', { name: 'Licence' })).toBeTruthy()
+    expect(within(status).getByRole('button', { name: 'Data issues' })).toBeTruthy()
+  })
+
   it('walks a new practice through its first day', async () => {
     installBridge({ 'home.summary': () => ok(home({ firstDay: true, clients: { live: 0, noLonger: 0, mine: 0 } })), 'licence.status': () => ok({ readOnly: false }) })
     renderWithApp(<HomeScreen />)
@@ -277,6 +299,29 @@ describe('the bell', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
+
+  it('shows a problem with Try again when the panel’s list can’t be read', async () => {
+    let readable = false
+    const bridge = installBridge({
+      'notifications.count': () => ok(counts({ open: 1, unread: 1, urgent: 1 })),
+      'notifications.settings': () => ok(settings()),
+      'notifications.list': () => (readable ? ok([notification({})]) : refuse('unavailable', 'The database is busy.')),
+      'notifications.refresh': () => ok({ ...counts({ open: 1 }), created: [], resolved: 0 }),
+      'notifications.markRead': () => ok(counts({ open: 1 }))
+    })
+    renderWithApp(<NotificationBell />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications: 1 needs attention, 1 urgent' }))
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' })
+    const problem = await within(panel).findByRole('alert')
+    expect(within(problem).getByText('The notifications couldn’t be read')).toBeTruthy()
+    expect(within(problem).getByText('The database is busy.')).toBeTruthy()
+    const before = callsTo(bridge, 'notifications.list').length
+    readable = true
+    await userEvent.click(within(problem).getByRole('button', { name: 'Try again' }))
+    await within(panel).findByText('VAT return overdue: Alder Bakeries Ltd')
+    expect(within(panel).queryByRole('alert')).toBeNull()
+    expect(callsTo(bridge, 'notifications.list').length).toBeGreaterThan(before)
+  })
 })
 
 describe('the calendar', () => {
@@ -298,6 +343,37 @@ describe('the calendar', () => {
     await screen.findByText('November 2026')
     await userEvent.click(screen.getByRole('radio', { name: 'Week' }))
     await screen.findByText(/^Week of /)
+  })
+
+  it('draws the days loading, not empty, until the range is read', async () => {
+    const range: CalendarRange = { from: '2026-09-28', to: '2026-11-01', today: TODAY, deadlines: [deadline({})], tasks: [] }
+    let answer: (value: unknown) => void = () => undefined
+    installBridge({ 'calendar.range': () => new Promise((resolve) => (answer = resolve)), 'licence.status': () => ok({ readOnly: false }) })
+    renderWithApp(<CalendarScreen params={{}} />)
+    await screen.findByText('Reading the deadlines and tasks…')
+    const day = screen.getByTestId('calendar-day-2026-10-29')
+    expect(day.getAttribute('data-loading')).toBe('true')
+    expect(day.getAttribute('aria-label')).toBe('Thursday 29 October 2026')
+    expect(screen.getByRole('table').getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByText('Nothing falls due on this day')).toBeNull()
+    expect(screen.getByText('Reading this day’s deadlines and tasks…')).toBeTruthy()
+    answer(ok(range))
+    await screen.findByText('1 deadline this month.')
+    expect(screen.getByTestId('calendar-day-2026-10-29').getAttribute('data-loading')).toBeNull()
+    expect(screen.getByTestId('calendar-day-2026-10-29').getAttribute('aria-label')).toBe('Thursday 29 October 2026: 1 deadline')
+    expect(screen.getByRole('table').getAttribute('aria-busy')).toBe('false')
+  })
+
+  it('says when the range can’t be read, with Try again', async () => {
+    let fail = true
+    const range: CalendarRange = { from: '2026-09-28', to: '2026-11-01', today: TODAY, deadlines: [], tasks: [] }
+    installBridge({ 'calendar.range': () => (fail ? refuse('internal', 'Something went wrong.') : ok(range)), 'licence.status': () => ok({ readOnly: false }) })
+    renderWithApp(<CalendarScreen params={{}} />)
+    await screen.findByText('The calendar couldn’t be read')
+    expect(screen.queryByTestId(`calendar-day-${TODAY}`)).toBeNull()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText('Nothing open falls due this month.')
   })
 })
 

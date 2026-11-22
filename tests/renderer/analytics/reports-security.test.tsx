@@ -252,7 +252,7 @@ function auditPage(over: Partial<AuditPage> = {}): AuditPage {
 const EMPTY_AUDIT: AuditPage = { entries: [], total: 0, nextBeforeId: null, people: [], systemEntries: 0, actions: [], entities: [] }
 
 describe('Security', () => {
-  it('gives partners and managers the Overview and Audit log tabs, and staff the overview alone', async () => {
+  it('gives the Overview and Audit log tabs, the only view its route admits', async () => {
     installBridge({ 'security.overview': () => ok(overview()), 'security.signIns': () => ok(SIGN_INS), 'audit.list': () => ok(auditPage()), 'audit.check': () => ok(INTACT) })
     const { unmount } = renderWithApp(<SecurityScreen params={{}} />)
     const tabs = await screen.findByRole('tablist', { name: 'Security' })
@@ -264,14 +264,8 @@ describe('Security', () => {
 
     renderWithApp(<SecurityScreen params={{ tab: 'audit' }} />)
     expect(await screen.findByTestId('audit-log')).toBeTruthy()
-    cleanup()
-
-    installBridge({ 'auth.status': signedInAs('staff'), 'security.overview': () => ok(overview({ backups: null, recovery: null, vault: null, audit: null, people: null })), 'security.signIns': () => ok(SIGN_INS) })
-    renderWithApp(<SecurityScreen params={{ tab: 'audit' }} />)
-    expect(await screen.findByText('The database, the licence and your own sign-ins')).toBeTruthy()
-    expect(await screen.findByTestId('security-attention')).toBeTruthy()
-    expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.queryByTestId('audit-log')).toBeNull()
+    // The route admits managers and partners only (OD-3), so there is no staff view to draw (P3.18a).
+    expect(screen.queryByText('The database, the licence and your own sign-ins')).toBeNull()
   })
 })
 

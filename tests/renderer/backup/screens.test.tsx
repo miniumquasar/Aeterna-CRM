@@ -224,6 +224,23 @@ describe('the database status banner', () => {
     await waitFor(() => expect(callsTo(window.aeterna as never, 'system.databaseStatus')).toHaveLength(1))
     expect(container.textContent).toBe('')
   })
+  it('says nothing after one failed check, says so after three in a row, and checks again', async () => {
+    let answer: unknown = refuse('internal', 'The status couldn’t be read.')
+    const bridge = installBridge({ 'system.databaseStatus': () => answer })
+    const { container } = renderWithApp(<DatabaseStatusBanner />)
+    await waitFor(() => expect(callsTo(bridge, 'system.databaseStatus')).toHaveLength(1))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(container.textContent).toBe('')
+    bridge.fire('system.statusChanged', { at: new Date().toISOString() })
+    await waitFor(() => expect(callsTo(bridge, 'system.databaseStatus')).toHaveLength(2))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(container.textContent).toBe('')
+    bridge.fire('system.statusChanged', { at: new Date().toISOString() })
+    expect(await screen.findByText('The database’s status couldn’t be checked')).toBeTruthy()
+    answer = ok({ health: 'ok', healthMessage: null, freeBytes: 1e11, notices: [], backup: null, checkedAt: new Date().toISOString() })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Check again' }))
+    await waitFor(() => expect(container.textContent).toBe(''))
+  })
 })
 
 describe('the unlock page', () => {

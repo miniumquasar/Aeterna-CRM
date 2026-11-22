@@ -1,19 +1,23 @@
 /**
  * Go to… (Ctrl+K): type part of a client's name or code, or a screen's
  * name; ↑ ↓ to move, Enter to open, Escape to close. Results come from the
- * providers in navigation/searchProviders.ts, in their order.
+ * providers in navigation/searchProviders.ts, in their order. A provider
+ * whose search fails says so under its heading ("Clients couldn’t be
+ * searched just now") and the others' results still show (GAP-AF-06).
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
 import { cx } from '../../lib/cx'
-import { SEARCH_PROVIDERS, type SearchContext, type SearchResult } from '../../navigation/searchProviders'
+import { SEARCH_PROVIDERS, SearchFailed, type SearchContext, type SearchResult } from '../../navigation/searchProviders'
 import { navigate } from '../../stores/router'
 import { Dialog, Kbd } from '../ui'
 
 interface Group {
   heading: string
   results: readonly SearchResult[]
+  /** Set when the provider's search failed: the line shown under the heading. */
+  problem?: string
 }
 
 export interface CommandPaletteProps {
@@ -45,13 +49,13 @@ function PaletteBody({ onClose, role }: { onClose: () => void; role: Role }): JS
       providers.map(async (p) => {
         try {
           return { heading: p.heading, results: await p.search(query, ctx) }
-        } catch {
-          return { heading: p.heading, results: [] }
+        } catch (error) {
+          return { heading: p.heading, results: error instanceof SearchFailed ? error.partial : [], problem: `${p.noun ?? p.heading} couldn’t be searched just now` }
         }
       })
-    ).then((found) => {
+    ).then((found: Group[]) => {
       if (!live) return
-      setGroups(found.filter((g) => g.results.length > 0))
+      setGroups(found.filter((g) => g.results.length > 0 || g.problem))
       setActive(0)
     })
     return () => {
@@ -104,7 +108,7 @@ function PaletteBody({ onClose, role }: { onClose: () => void; role: Role }): JS
         <Kbd>Esc</Kbd>
       </div>
       <div id={listId} role="listbox" aria-label="Results" className="max-h-[55vh] overflow-y-auto p-2">
-        {flat.length === 0 && (
+        {groups.length === 0 && (
           <p className="px-3 py-10 text-center text-sm text-fg-muted">
             {query.trim() ? `Nothing matches “${query.trim()}”. Try part of a name, a client code or a company number.` : 'Start typing a client’s name or code, or the name of a screen.'}
           </p>
@@ -114,6 +118,11 @@ function PaletteBody({ onClose, role }: { onClose: () => void; role: Role }): JS
             <p className="px-3 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-muted" aria-hidden>
               {g.heading}
             </p>
+            {g.problem && (
+              <p className="px-3 pb-2 text-sm text-fg-muted" data-testid="palette-problem">
+                {g.problem}
+              </p>
+            )}
             {g.results.map((r, ri) => {
               const i = offsets[gi] + ri
               const selected = i === active

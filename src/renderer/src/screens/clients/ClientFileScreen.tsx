@@ -3,18 +3,20 @@
  * looks after them and their partner, the key references with copy buttons
  * (sealed ones masked until shown) and quick actions — then the tabs every
  * domain fills (clientFileTabs.ts). A client that isn't there, or isn't the
- * person's, says so calmly; the tabs stay, each saying the same. The route's
+ * person's, says so calmly; the tabs stay, each saying the same. With no
+ * client in the route, an empty state points to the client list and Go to….
+ * The route's
  * `edit` param opens the edit dialog at that group on arrival (the HMRC
  * tab's **Open the client's details** sends `edit: 'references'`, where the
  * VAT number is); closing the dialog takes the param out of the route.
  */
 import { Suspense, useState } from 'react'
-import { ArrowLeft, FolderOpen, ListPlus, Mail, Pencil, Phone, TriangleAlert, UserCog } from 'lucide-react'
+import { ArrowLeft, FolderOpen, FolderSearch, ListPlus, Mail, Pencil, Phone, TriangleAlert, UserCog } from 'lucide-react'
 import { CLIENT_TYPE_LABELS, hasCompanyRecord, isPerson, type Client } from '@shared/contracts/clients'
 import { companyStatusLabel, companyStatusNeedsLook } from '@shared/domain/client-status'
 import { formatAccountsOfficeReference, formatUtr, formatVatNumber } from '@shared/domain/references'
 import { roleAtLeast } from '@shared/domain/roles'
-import { GlassBadge, GlassButton, GlassPanel, Loading, PageHeader, Skeleton, Tabs } from '@renderer/components/ui'
+import { EmptyState, GlassBadge, GlassButton, GlassPanel, Loading, PageHeader, Skeleton, Tabs } from '@renderer/components/ui'
 import { useReadOnly } from '@renderer/components/licence/useLicence'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { ApiCallError, useApiQuery } from '@renderer/lib/api'
@@ -53,12 +55,29 @@ export default function ClientFileScreen({ params }: ScreenProps): JSX.Element {
     </GlassButton>
   )
 
-  // No tab is open while the person signed in is still being read (or has just signed out).
-  if (clientId === null || !current) {
+  if (clientId === null) {
     return (
       <>
         <PageHeader title="Client file" icon={FolderOpen} actions={back} />
-        <GlassPanel className="text-sm text-fg-muted">Open a client from the client list, or find one with Go to… (Ctrl+K).</GlassPanel>
+        <EmptyState
+          icon={FolderSearch}
+          title="No client chosen"
+          body="Open a client from the client list, or find one with Go to… (Ctrl+K)."
+          action={
+            <GlassButton variant="primary" onClick={() => navigate('clients')}>
+              Open the client list
+            </GlassButton>
+          }
+        />
+      </>
+    )
+  }
+  // No tab is open while the person signed in is still being read (or has just signed out).
+  if (!current) {
+    return (
+      <>
+        <PageHeader title="Client file" icon={FolderOpen} actions={back} />
+        <Loading />
       </>
     )
   }

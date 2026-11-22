@@ -2,7 +2,8 @@
 /**
  * The work screens with a fake main process: Tasks (groups with counts,
  * the quick add, Done with Undo, the empty state), Work in progress (the
- * totals and Bill), Billing (the tiles, the invoice chips, an issued
+ * totals and Bill), Billing (the tiles, a problem in their place with Try
+ * again, the invoice chips, an issued
  * invoice's details and Record a receipt), the client file's Work tab and
  * Go to…. Made-up data only.
  */
@@ -262,6 +263,29 @@ describe('the Tasks screen', () => {
     expect(useRouter.getState().location).toEqual({ id: 'tasks', params: {} })
     expect(await screen.findByRole('heading', { name: 'Nothing to do' })).toBeTruthy()
   })
+
+  it('says it is opening a task from a link, shows a problem with Try again if it can’t be read, then opens it', async () => {
+    let answer: (v: unknown) => void = () => undefined
+    let asked = 0
+    const bridge = installBridge({
+      'tasks.list': () => ok(taskList([late])),
+      'tasks.summary': () => ok(taskSummary),
+      'people.directory': () => ok([ME, SAM]),
+      'tasks.get': () => (asked++ === 0 ? new Promise((r) => (answer = r)) : ok(late))
+    })
+    const user = userEvent.setup()
+    renderWithApp(<TasksScreen params={{ task: 10 }} />)
+    const opening = await screen.findByRole('dialog', { name: 'Task' })
+    expect(within(opening).getByText('Opening the task…')).toBeTruthy()
+    answer(refuse('unavailable', 'The database is busy.'))
+    const problem = await within(await screen.findByRole('dialog', { name: 'Task' })).findByRole('alert')
+    expect(within(problem).getByText('The task couldn’t be opened')).toBeTruthy()
+    expect(within(problem).getByText('The database is busy.')).toBeTruthy()
+    await user.click(within(problem).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByDisplayValue('Chase the bank statements')).toBeTruthy()
+    expect(screen.queryByText('The task couldn’t be opened')).toBeNull()
+    expect(callsTo(bridge, 'tasks.get')).toEqual([{ id: 10 }, { id: 10 }])
+  })
 })
 
 describe('Work in progress', () => {
@@ -324,6 +348,26 @@ describe('Billing', () => {
     expect(table.getByText('26 days overdue')).toBeTruthy()
     expect(table.getByRole('button', { name: 'Open the draft for Alder Bakeries Ltd to issue it' })).toBeTruthy()
     expect(screen.getByRole('img', { name: '1 to 30 days: £700.00' })).toBeTruthy()
+  })
+
+  it('shows a problem with Try again in place of the totals when they can’t be worked out, and the tabs still work', async () => {
+    let answered = 0
+    const bridge = installBridge({
+      'billing.summary': () => (answered++ === 0 ? refuse('unavailable', 'The database is busy.') : ok(summary)),
+      'invoices.list': () => ok(invoiceList([invoice({})]))
+    })
+    const user = userEvent.setup()
+    renderWithApp(<BillingScreen params={{}} />)
+    const problem = await screen.findByRole('alert')
+    expect(within(problem).getByText('The totals couldn’t be worked out')).toBeTruthy()
+    expect(within(problem).getByText('The database is busy.')).toBeTruthy()
+    expect(screen.queryByText('Held on account')).toBeNull()
+    expect(screen.queryByText('Unbilled work')).toBeNull()
+    expect(within(screen.getByRole('table', { name: 'Invoices' })).getByText('INV-0005')).toBeTruthy()
+    await user.click(within(problem).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('£700.00 owed by 1 client · £700.00 overdue on 1 invoice')).toBeTruthy()
+    expect(screen.queryByText('The totals couldn’t be worked out')).toBeNull()
+    expect(callsTo(bridge, 'billing.summary')).toHaveLength(2)
   })
 
   it('opens an invoice from a link, shows its lines and what is owed, and records a receipt against it', async () => {

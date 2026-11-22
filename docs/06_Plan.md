@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/database-close`, from the integration branch at `697e54c`; the app's code is as at `9a3157a` · **Last recorded pass:** 264, on `5d0ff10` (the full check of `fix/error-boundaries`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/screen-states`, from the integration branch at `697e54c`; the app's code is as at `46b6260` · **Last recorded pass:** 264, on `5d0ff10` (the full check of `fix/error-boundaries`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 49 of 222 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 62 of 226 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 63 of 112 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **723 of 1046 done** |
+| **All** | | **736 of 1050 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 207 (34 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 211 (47 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -2665,7 +2665,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Commit: `fix(design): report shell part errors to the app log`
   - Note: The shell's PartBoundary reports its caught error through reportError with the route id only, as the other boundaries do. Gates on e7b3422: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P3.12 Show a problem in place of Billing's totals
+- [x] P3.12 Show a problem in place of Billing's totals — 8c25193
   - Why: GAP-AF-03 (`BillingScreen.tsx:41,99-102`: `billing.summary` has no error branch; tiles load for ever)
   - Files: `src/renderer/src/screens/work/BillingScreen.tsx`, `tests/renderer/work/screens.test.tsx`
   - Depends on: P2.53
@@ -2673,8 +2673,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(work): show a problem instead of endless totals on Billing`
+  - Note: When billing.summary fails, Billing's tiles give way to LoadProblem size="sm" "The totals couldn’t be worked out" with Try again, and the tabs keep working; a test fails the summary once and checks the tabs and Try again. Gates on 8c25193: npm run gate (typecheck, lint, related tests), electron-vite build and smoke pass.
 
-- [ ] P3.13 Show a problem in place of Data issues' totals
+- [x] P3.13 Show a problem in place of Data issues' totals — 67b06cc
   - Why: GAP-AF-04 (`IssuesScreen.tsx:45,61-69`)
   - Files: `src/renderer/src/screens/data/IssuesScreen.tsx`, `tests/renderer/aml/screens.test.tsx`
   - Depends on: P3.12
@@ -2682,8 +2683,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(aml): show a problem instead of endless totals on Data issues`
+  - Note: When issues.summary fails, Data issues' tiles give way to LoadProblem size="sm" "The totals couldn’t be worked out" with Try again, and the list, search and filters keep working; a test fails the summary once and checks the list and Try again. Gates on 67b06cc: npm run gate (typecheck, lint, related tests) and smoke pass; electron-vite build left to the branch's Full check.
 
-- [ ] P3.14 Give the bell's error a Try again
+- [x] P3.14 Give the bell's error a Try again — 2232a22
   - Why: GAP-AF-05
   - Files: `src/renderer/src/components/notifications/NotificationBell.tsx`, `tests/renderer/insights/screens.test.tsx`
   - Depends on: P3.13
@@ -2691,17 +2693,49 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/insights`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(insights): let the bell try again after a problem`
+  - Note: When notifications.list fails, the bell's panel shows LoadProblem size="sm" "The notifications couldn’t be read" with the message and Try again calling list.refetch(); a test fails the list until Try again and checks the notification then shows, and 02_AppFlow's panel row reads current. Gates on 2232a22: npm run gate (typecheck, lint, related tests) and smoke pass; electron-vite build left to the branch's Full check.
 
-- [ ] P3.15 Say when a Go to… provider fails
+- [x] P3.15 Say when a Go to… provider fails — 76b0830
   - Why: GAP-AF-06 (a failing provider reads "Nothing matches …")
-  - Files: `src/renderer/src/components/layout/CommandPalette.tsx`, `tests/renderer/design/shell.test.tsx`
+  - Files: `src/renderer/src/components/layout/CommandPalette.tsx`, `src/renderer/src/navigation/searchProviders.ts` (the provider's `noun` and `SearchFailed`), `tests/renderer/design/shell.test.tsx`; the providers stop swallowing their failures in P3.15a and P3.15c
   - Depends on: P3.14
   - Acceptance: a failed provider shows "Clients couldn’t be searched just now" (or its own noun) under its heading; other providers' results still show.
   - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(design): say when a Go to search fails`
+  - Note: Go to… now shows "{noun} couldn’t be searched just now" under a failed provider's heading (with any shortcuts a SearchFailed carries) while the others' results still show; the providers stop swallowing their failures in P3.15a and P3.15c (P3.15b keeps SearchFailed out of an import cycle), split off under plan rule 2. Gates on 76b0830: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P3.16 Show loading and problem states for a task opened by link
+- [x] P3.15a Let the client and reference searches say when they fail — 90c6104
+  - Why: GAP-AF-06. P3.15 made Go to… say when a provider's search fails, but `screens/clients/searchProvider.ts` and `screens/practice/searchProvider.ts` still catch a failed `clients.search` or `references.lookup` and return no results, so a failing search still reads "Nothing matches …". Split off P3.15 under plan rule 2 (the palette, the provider contract and the palette's test were its three files).
+  - Files: `src/renderer/src/screens/clients/searchProvider.ts`, `src/renderer/src/screens/practice/searchProvider.ts`, `tests/renderer/design/shell.test.tsx`
+  - Depends on: P3.15
+  - Acceptance: a failed `clients.search` or `references.lookup` lets the error through (no catch that returns `[]`); the references provider's `noun` is "References"; a palette test with the real providers and a bridge whose `clients.search` and `references.lookup` fail shows "Clients couldn’t be searched just now" and "References couldn’t be searched just now", with the Screens results still shown.
+  - Verify: `npm test -- tests/renderer/design tests/renderer/references tests/renderer/clients`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/screen-states`
+  - Commit: `fix(clients): let Go to… say when the client search fails`
+  - Note: The client and reference providers let a failed clients.search or references.lookup through, so Go to… says Clients or References couldn’t be searched just now; the references provider's noun is References. Gates on 90c6104: npm run gate (typecheck, lint, related tests) and smoke pass.
+
+- [x] P3.15b Keep SearchFailed out of the Go to… provider list's import cycle — 258bb2e
+  - Why: GAP-AF-06. P3.15 put `SearchFailed` in `navigation/searchProviders.ts`, which imports every provider; a provider that imports the class from there closes an import cycle, and when the provider's file loads first `SEARCH_PROVIDERS` holds `undefined` in its place (found while building the deadline and work providers' half). Split off P3.15 under plan rule 2.
+  - Files: `src/renderer/src/navigation/searchFailed.ts` (new; no run-time imports), `src/renderer/src/navigation/searchProviders.ts` (re-exports it), `tests/renderer/slots.test.tsx`
+  - Depends on: P3.15a
+  - Acceptance: `SearchFailed` lives in `navigation/searchFailed.ts`, re-exported by `searchProviders.ts`; a test that loads each provider's file first, in a fresh module graph, finds all five providers in `SEARCH_PROVIDERS` in order.
+  - Verify: `npm test -- tests/renderer/slots.test.tsx tests/renderer/design`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/screen-states`
+  - Commit: `refactor(design): keep the failed-search error out of an import cycle`
+  - Note: SearchFailed moved to navigation/searchFailed.ts (no run-time imports), re-exported by searchProviders.ts; a slots test loads each provider's file first in a fresh module graph and finds all five providers. Gates on 258bb2e: npm run gate (typecheck, lint, related tests) pass; no screen changed, so no smoke.
+
+- [x] P3.15c Let the deadline and work searches say when they fail, keeping their shortcuts — 25f5dd2
+  - Why: GAP-AF-06. `screens/compliance/searchProvider.ts` and `screens/work/searchProvider.ts` catch a failed `deadlines.list`, `invoices.list` or `tasks.list` and return only their shortcuts, so the failure is silent. Split off P3.15 under plan rule 2.
+  - Files: `src/renderer/src/screens/compliance/searchProvider.ts`, `src/renderer/src/screens/work/searchProvider.ts`, `tests/renderer/design/shell.test.tsx`
+  - Depends on: P3.15b
+  - Acceptance: on a failed call each throws `new SearchFailed(shortcuts, { cause })`, imported from `navigation/searchFailed.ts`; a palette test with the real providers and a bridge whose `deadlines.list` and `invoices.list` fail shows "Deadlines couldn’t be searched just now" with the "My deadlines" shortcut and "Tasks and invoices couldn’t be searched just now" with the "My tasks" shortcut.
+  - Verify: `npm test -- tests/renderer/design tests/renderer/compliance tests/renderer/work`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/screen-states`
+  - Commit: `fix(work): let Go to… say when the deadline and work searches fail`
+  - Note: The deadline and work providers throw a SearchFailed carrying their shortcuts when their channels fail, so Go to… keeps My deadlines and My tasks and says the search couldn’t be done just now. Gates on 25f5dd2: npm run gate (typecheck, lint, related tests) and smoke pass.
+
+- [x] P3.16 Show loading and problem states for a task opened by link — 0d59981
   - Why: GAP-AF-07 (`TasksScreen.tsx`, `TaskById`)
   - Files: `src/renderer/src/screens/work/TasksScreen.tsx`, `tests/renderer/work/screens.test.tsx`
   - Depends on: P3.15
@@ -2709,8 +2743,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/work`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(work): show progress and problems when a task opens by link`
+  - Note: TaskById now shows a "Task" modal with Loading "Opening the task…" and, on failure, LoadProblem with the message and Try again, as InvoiceDialog does; 02_AppFlow's Tasks row is now current. Gates on 0d59981: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P3.17 Show an empty state when the client file has no client
+- [x] P3.17 Show an empty state when the client file has no client — 8a1f485
   - Why: GAP-AF-10
   - Files: `src/renderer/src/screens/clients/ClientFileScreen.tsx`, `tests/renderer/clients/screens.test.tsx`
   - Depends on: P3.16
@@ -2718,8 +2753,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(clients): show an empty state when no client is chosen`
+  - Note: The client file with no client in the route shows the EmptyState "No client chosen" with Open the client list and the Go to… hint; while the signed-in person is still being read it shows Loading instead. Gates on 8a1f485: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P3.18 Offer Security on Home only to people it is open to
+- [x] P3.18 Offer Security on Home only to people it is open to — b99f2ec
   - Why: GAP-AF-08 (`HomeScreen.tsx:367` offers Security to every role; `SecurityScreen` has an unreachable staff branch)
   - Files: `src/renderer/src/screens/home/HomeScreen.tsx`, `src/renderer/src/screens/security/SecurityScreen.tsx`, `tests/renderer/insights/screens.test.tsx`
   - Depends on: P1.51, P3.5, P3.17
@@ -2727,8 +2763,19 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/insights tests/renderer/analytics`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(insights): offer Security only to the roles it is open to`
+  - Note: Home's Database status line offers Security only to roles that meet the route's minRole (managers and partners, OD-3 (a)); staff see the line without the button, with a test for each role. The unreachable staff branch in SecurityScreen is split off to P3.18a (its test would be a fourth code file). Gates on b99f2ec: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P3.19 Show loading day cells on the calendar
+- [x] P3.18a Remove Security's staff view, which no role can reach — 8d8911c
+  - Why: GAP-AF-08 and OD-3 (a): `security.minRole` is `manager`, so `SecurityScreen`'s branch for non-managers (the overview alone, with its own subtitle) is never drawn; split off P3.18 under plan rule 2, since `tests/renderer/analytics/reports-security.test.tsx` asserts that branch and would be a fourth code file
+  - Files: `src/renderer/src/screens/security/SecurityScreen.tsx`, `tests/renderer/analytics/reports-security.test.tsx`
+  - Depends on: P3.18
+  - Acceptance: `SecurityScreen` always draws the Overview and Audit log tabs, with no role check and no staff subtitle; its test no longer renders it for staff; `02_AppFlow.md` §11.13 drops its GAP-AF-08 note.
+  - Verify: `npm test -- tests/renderer/analytics`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/screen-states`
+  - Commit: `fix(analytics): drop Security's unreachable staff view`
+  - Note: SecurityScreen always draws the Overview and Audit log tabs, with no role check or staff subtitle, since the route admits managers and partners only (OD-3 (a)); its test no longer renders it for staff. Gates on 8d8911c: npm run gate (typecheck, lint, related tests) and smoke pass. OverviewTab and SignInHistory still carry non-manager branches the route can't reach; left for a later task.
+
+- [x] P3.19 Show loading day cells on the calendar — a75b66e
   - Why: GAP-AF-11 (an unread range shows empty days)
   - Files: `src/renderer/src/screens/calendar/CalendarScreen.tsx`, `tests/renderer/insights/screens.test.tsx`
   - Depends on: P3.18
@@ -2736,8 +2783,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/insights`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(insights): show the calendar loading instead of empty`
+  - Note: Day cells draw in a quiet loading style with a Skeleton (no count in their label, the table aria-busy) until calendar.range is read, including a new month or week behind its placeholder; a chosen day shows Loading instead of its empty state, and an error keeps LoadProblem with Try again; 02_AppFlow §11.3 Loading row is now current. Gates on a75b66e: npm run gate (typecheck, lint, related tests) and smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P3.20 Say when the database status cannot be checked
+- [x] P3.20 Say when the database status cannot be checked — 46b6260
   - Why: GAP-AF-13 (a failed `system.databaseStatus` hides the banner, and with it "Changes can’t be saved just now")
   - Files: `src/renderer/src/components/system/DatabaseStatusBanner.tsx`, `tests/renderer/backup/screens.test.tsx`
   - Depends on: P3.19
@@ -2745,6 +2793,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/backup`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(backup): say when the database status can’t be checked`
+  - Note: The database status banner now counts failed checks in a row and, after three, shows a quiet line "The database’s status couldn’t be checked" with Check again; one failure still shows nothing, and an answered check resets the count. Gates on 46b6260: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/backup and smoke pass.
 
 - [ ] P3.21 Show the support phone number in a way that works
   - Why: GAP-AF-09 (`AboutScreen.tsx:23` builds a `tel:` link; `src/main/app/external-links.ts` allows `https:`, `mailto:` and `wa.me` only, so it is refused and logged)

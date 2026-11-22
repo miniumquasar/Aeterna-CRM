@@ -12,17 +12,14 @@ import type { SearchProvider, SearchResult } from '@renderer/navigation/searchPr
 export const referencesSearchProvider: SearchProvider = {
   id: 'references',
   heading: 'Whose reference is this?',
+  noun: 'References',
   minQueryLength: LOOKUP_MIN_LENGTH,
   async search(query): Promise<readonly SearchResult[]> {
     const text = query.trim()
     if (text.replace(/[\s.\-/]+/g, '').length < LOOKUP_MIN_LENGTH) return []
-    let found
-    try {
-      found = await call('references.lookup', { query: text, limit: 8 })
-    } catch {
-      // Signed out, or the main process is busy: Go to… shows the other providers' results.
-      return []
-    }
+    // A failed lookup (signed out, the main process busy) throws, so Go to…
+    // says "References couldn’t be searched just now" under the heading.
+    const found = await call('references.lookup', { query: text, limit: 8 })
     return found.map((m) =>
       m.owner.kind === 'client'
         ? {

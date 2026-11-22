@@ -523,7 +523,7 @@ Providers asked in order (`navigation/searchProviders.ts`); results show in this
 | work | Tasks and invoices | 2 | `invoices.list`, `tasks.list` | Shortcuts → `tasks { assignee: 'me' }`, `billing { tab: 'owed' }`, `wip`; an invoice → `billing { tab: 'invoices', invoice }`; a task → `tasks { task }` |
 | screens | Screens | 0 | none | Every route the person can open that needs no parameter |
 
-A provider that throws is treated as having no results (GAP-AF-06).
+A provider whose search fails throws (a `SearchFailed`, from `navigation/searchFailed.ts`, carrying its shortcuts, when it has some); Go to… then shows "{noun} couldn’t be searched just now" under its heading (the provider's `noun`, or its heading), with any shortcuts, and the other providers' results still show. "Nothing matches …" shows only when every provider answered and none found anything (GAP-AF-06, P3.15; the providers stop swallowing their failures in P3.15a and P3.15c).
 
 ---
 
@@ -656,12 +656,12 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Aspect | Detail | Status |
 |---|---|---|
 | Channels | `home.summary` (10 s stale, refetch on mount, every 5 min; re-read on `notifications.changed`, `backup.changed`, `system.statusChanged`); Quick actions: `backup.create` (managers), and the dialogs' channels (`QuickAddDialog`: `clients.nextCode`, `clients.filterOptions`, `clients.search`, `clients.quickAdd`; `TaskDialog`: `tasks.save`, `tasks.delete`, `deadlines.forClient`) | current |
-| Actions | Header quick actions (not on the first day): **Add a client**, **New task**, **Log a call**, **Back up now** (managers). Section buttons **All deadlines**, **All tasks**, **Activity**; status lines **Licence**, **Backups**, **Security**, **Data issues** (the open data issues and how many need fixing, P3.94f) | current |
+| Actions | Header quick actions (not on the first day): **Add a client**, **New task**, **Log a call**, **Back up now** (managers). Section buttons **All deadlines**, **All tasks**, **Activity**; status lines **Licence**, **Backups**, **Security** (managers and partners, the roles the route admits; OD-3, P3.18), **Data issues** (the open data issues and how many need fixing, P3.94f) | current |
 | Transitions | `deadlines { due: 'week' \| 'overdue' \| 'month' }`, `clients` (staff: `{ assignee: 'me' }`), `tasks { assignee: 'me' }`, `wip`, `billing { tab: 'owed' }`, `aml`, `onboardingGaps`, `activity`, `clientFile { clientId }`, `calendar { month }`, `licence`, `settings { section: 'backups' }`, `security`, `issues`, `import`; Log a call → `communications { clientId, log: 'call' }` | current |
 | Loading | `HomeSkeleton` (`Skeleton` blocks) | current |
 | Empty | First day: `EmptyState` "Welcome to AETERNA CRM" with **Import the master workbook** (partners) and the quick actions. Sections: "Nothing pressing", "No open tasks for you", "Nothing recorded yet" | current |
 | Error | `LoadProblem` "Home couldn’t be loaded" with Try again | current |
-| Gap | The Database status line offers **Security** to staff, whose role can't open it (GAP-AF-08) | gap |
+| Note | The Database status line offers **Security** only to managers and partners, the roles `security.minRole` admits (GAP-AF-08, closed by P3.18; OD-3) | current |
 
 ### 11.2 `tasks` — Tasks
 
@@ -673,7 +673,7 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Loading | Table `loading` | current |
 | Empty | `EmptyState` "Nothing to do" (no open tasks, no filters) with **New task**; "Nothing matches"; "Nothing closed yet" | current |
 | Error | `LoadProblem` "The tasks couldn’t be loaded" with Try again | current |
-| Gap | A task opened by link (`task`) draws nothing while it loads and on failure closes with a toast only (GAP-AF-07) | gap |
+| Task by link | A task opened by link (`task`) shows a modal "Task" with `Loading` "Opening the task…" while `tasks.get` answers, then the task dialog; on failure `LoadProblem size="sm"` "The task couldn’t be opened" with the message and **Try again** (`refetch()`), as `InvoiceDialog` does (GAP-AF-07, P3.16) | current |
 
 ### 11.3 `calendar` — Calendar
 
@@ -682,7 +682,7 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Channels | `calendar.range`; dialogs: `DeadlineDialog` (§13.2), `TaskDialog` | current |
 | Actions | Month / Week segments, previous / **Today** / next, arrow keys, Home / End within a week; per item **Open** and **Mark filed** | current |
 | Transitions | Opens dialogs in place | current |
-| Loading | Summary line "Reading the deadlines and tasks…"; the grid draws without items | gap (GAP-AF-11) |
+| Loading | Until `calendar.range` is read (the first read, or another month's or week's while the last one's is kept as a placeholder): summary line "Reading the deadlines and tasks…", the table `aria-busy`, each day cell in a quiet style with a `Skeleton` and no count in its label, and a chosen day shows `Loading` "Reading this day’s deadlines and tasks…" instead of its empty state (GAP-AF-11, P3.19) | current |
 | Empty | Chosen day: `EmptyState` "Nothing falls due on this day" | current |
 | Error | `LoadProblem` "The calendar couldn’t be read" with Try again | current |
 
@@ -815,7 +815,6 @@ Every client's AML standing (`AmlTab.tsx`, the aml domain's) under the page head
 | Loading | Overview `Skeleton`; "Checking the audit log…"; "Reading the audit log…"; sign-ins table `loading` | current |
 | Empty | "No entries match" / "Nothing recorded yet"; "No failed attempts in this time" / "No sign-ins in this time" | current |
 | Error | "The overview couldn’t be read"; "The log couldn’t be checked"; "The audit log couldn’t be read"; "The sign-ins couldn’t be read" — with Try again | current |
-| Note | The screen has a branch for non-managers (`OverviewTab` only), unreachable while the route's `minRole` is `manager` (GAP-AF-08) | gap |
 
 ### 11.14 `activity` — Activity
 
@@ -1328,7 +1327,7 @@ stateDiagram-v2
 | Count | `notifications.count` (every 5 min, 60 s stale); red when one is urgent; tooltip and label from `countWords` | current |
 | Push | `notifications.changed` → re-read; `notifications.raised` → update counts and, unless toasts are off (`notifications.settings.personal.toasts`) or the panel is open, a toast per item (8 s) with **Open** when it has a route | current |
 | Opening the panel | `notifications.refresh`, then `notifications.markRead`; focus goes to the panel itself | current |
-| Panel list | `notifications.list { view: 'open', limit: 8 }`; loading "Reading your notifications…"; empty "You’re all caught up."; error "The notifications couldn’t be read. {message}" (no retry: GAP-AF-05) | gap |
+| Panel list | `notifications.list { view: 'open', limit: 8 }`; loading "Reading your notifications…"; empty "You’re all caught up."; error `LoadProblem size="sm"` "The notifications couldn’t be read" with the message and **Try again** (`list.refetch()`; GAP-AF-05, P3.14) | current |
 | Open | `openNotification(n)` navigates to `n.route` with `n.routeParams` when the id is a known route; otherwise toast "This notification doesn’t open a screen" | current |
 | Full list | **See all notifications** → `activity { tab: 'notifications' }` (§11.14) | current |
 | Licence reminders | In-app for partners and managers (audience `managers`) ("The licence ends on {date}" …); desktop once a day; desktop click → `licence` via `licence.reminderOpened` | current |
@@ -1364,7 +1363,7 @@ stateDiagram-v2
 | GAP-AF-05 | `components/notifications/NotificationBell.tsx` | The panel's error is a line of text with no retry. | `LoadProblem size="sm"` with Try again (`list.refetch()`). |
 | GAP-AF-06 | `components/layout/CommandPalette.tsx` | A provider that throws returns no results, so a failing search reads "Nothing matches …". | A failed provider shows a short line under its heading ("Clients couldn’t be searched just now") while the other providers' results still show. |
 | GAP-AF-07 | `screens/work/TasksScreen.tsx` (`TaskById`) | Opening a task by link draws nothing while it loads; on failure only a toast. | A modal with `Loading` "Opening the task…" and `LoadProblem` with Try again, as `InvoiceDialog` does. |
-| GAP-AF-08 | `screens/home/HomeScreen.tsx` line 367; `screens/security/SecurityScreen.tsx`; `routes.ts` | Home offers **Security** to every role, but `security.minRole` is `manager`, so staff land on "Security isn’t open to you". `SecurityScreen` contains a staff branch that cannot be reached. | Decide one rule and make both agree: either `security.minRole` = `staff` with the staff overview, or Home shows the Security action to managers only and the dead branch goes. |
+| GAP-AF-08 | `screens/home/HomeScreen.tsx` line 367; `screens/security/SecurityScreen.tsx`; `routes.ts` | Home offers **Security** to every role, but `security.minRole` is `manager`, so staff land on "Security isn’t open to you". `SecurityScreen` contains a staff branch that cannot be reached. | Decide one rule and make both agree: either `security.minRole` = `staff` with the staff overview, or Home shows the Security action to managers only and the dead branch goes. **Closed** by P3.18 and P3.18a under OD-3 (a): Home offers Security only to the roles the route admits, and the staff branch is gone. |
 | GAP-AF-09 | `screens/about/AboutScreen.tsx` (`PHONE_LINK`); `src/main/app/external-links.ts` | The support phone is a `tel:` link (`AboutScreen.tsx:23`, `:232`); the allow-list accepts only `mailto:` and `https:`, so a `tel:` URL that reaches `openExternalIfAllowed` is refused and logged. That Electron routes the click through `will-navigate` is inferred from the handlers, not exercised (unverified). | Either add `tel:` to the allow-list (with a test) or show the number as copyable text only. |
 | GAP-AF-10 | `screens/clients/ClientFileScreen.tsx` | With no `clientId` the file shows a plain panel of text. | `EmptyState` "No client chosen" with **Open the client list** and the Go to… hint. |
 | GAP-AF-11 | `screens/calendar/CalendarScreen.tsx` | While `calendar.range` loads only the summary line changes ("Reading the deadlines and tasks…"); the grid shows days with no items, which reads as empty. | Day cells in a loading style (or `Skeleton`) until the range is read. |

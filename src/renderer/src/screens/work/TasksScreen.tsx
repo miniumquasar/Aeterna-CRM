@@ -15,7 +15,7 @@ import { keepPreviousData } from '@tanstack/react-query'
 import { Check, ListChecks, ListPlus, Plus, SearchX, UserRound, X } from 'lucide-react'
 import { TASK_GROUPS, TASK_GROUP_LABELS, TASK_PRIORITIES, TASK_PRIORITY_LABELS, type TaskGroup, type TaskRow } from '@shared/contracts/work'
 import { roleAtLeast } from '@shared/domain/roles'
-import { EmptyState, GlassButton, Kbd, LoadProblem, PageHeader, SearchInput, Segmented, Select, TextInput, dialogOpen, toast, type RowKey } from '@renderer/components/ui'
+import { EmptyState, GlassButton, GlassModal, Kbd, LoadProblem, Loading, PageHeader, SearchInput, Segmented, Select, TextInput, dialogOpen, toast, type RowKey } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useReadOnly } from '@renderer/components/licence/useLicence'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
@@ -339,15 +339,26 @@ function mergeSelection(current: ReadonlySet<RowKey>, groupRows: readonly TaskRo
   return next
 }
 
-/** A task opened by its id (a link from Go to… or a notification). */
-function TaskById({ id, onClose }: { id: number; onClose: () => void }): JSX.Element | null {
+/**
+ * A task opened by its id (a link from Go to… or a notification): a modal
+ * that says it is opening the task, then a problem with Try again if it
+ * can't be read, as the invoice dialog does (GAP-AF-07).
+ */
+function TaskById({ id, onClose }: { id: number; onClose: () => void }): JSX.Element {
   const q = useApiQuery('tasks.get', { id })
-  useEffect(() => {
-    if (q.isError) {
-      toast.error('That task couldn’t be opened', { description: q.error.message })
-      onClose()
-    }
-  }, [q.isError, q.error, onClose])
-  if (!q.data) return null
+  if (q.isError) {
+    return (
+      <GlassModal open onClose={onClose} title="Task">
+        <LoadProblem size="sm" title="The task couldn’t be opened" error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} />
+      </GlassModal>
+    )
+  }
+  if (!q.data) {
+    return (
+      <GlassModal open onClose={onClose} title="Task">
+        <Loading label="Opening the task…" />
+      </GlassModal>
+    )
+  }
   return <TaskDialog task={q.data} onClose={onClose} showClientLink />
 }

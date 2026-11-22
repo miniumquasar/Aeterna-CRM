@@ -38,10 +38,24 @@ export interface SearchProvider {
   id: string
   /** The heading over its results. */
   heading: string
+  /**
+   * What it searches, for the line Go to… shows when the search fails
+   * ("Clients couldn’t be searched just now"); the heading when left out.
+   */
+  noun?: string
   /** Characters needed before it is asked (0: it answers an empty query too). */
   minQueryLength: number
+  /**
+   * Throws when the search fails (signed out, the main process busy), so Go
+   * to… can say so under the heading instead of "Nothing matches …"; a
+   * provider with results it can still show (its shortcuts) throws a
+   * SearchFailed (navigation/searchFailed.ts) carrying them.
+   */
   search(query: string, ctx: SearchContext): readonly SearchResult[] | Promise<readonly SearchResult[]>
 }
+
+/** A provider imports it from './searchFailed', never from here (that would be an import cycle). */
+export { SearchFailed } from './searchFailed'
 
 function score(text: string, query: string): number {
   const t = text.toLowerCase()

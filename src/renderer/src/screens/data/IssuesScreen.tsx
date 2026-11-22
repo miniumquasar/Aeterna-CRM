@@ -18,7 +18,7 @@ import {
   type IssueSeverity,
   type IssueView
 } from '@shared/contracts/aml'
-import { EmptyState, GlassButton, LoadProblem, PageHeader, SearchInput, Segmented, Select, StatTile, type RowKey } from '@renderer/components/ui'
+import { EmptyState, GlassButton, GlassCard, LoadProblem, PageHeader, SearchInput, Segmented, Select, StatTile, type RowKey } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
 import { formatCount, plural } from '@renderer/lib/format'
 import { useDebounced } from '@renderer/lib/hooks'
@@ -87,23 +87,29 @@ export default function IssuesScreen({ params }: ScreenProps): JSX.Element {
   return (
     <>
       <PageHeader title="Data issues" subtitle={subtitle} icon={TriangleAlert}>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-print="hide">
-          <StatTile label="Open" value={formatCount(s?.open, '0')} hint="Not yet picked up" icon={CircleHelp} tone={(s?.open ?? 0) > 0 ? 'warning' : 'neutral'} loading={!s} onClick={() => setView('open')} />
-          <StatTile label="In progress" value={formatCount(s?.inProgress, '0')} hint="Someone is on it" icon={Timer} tone={(s?.inProgress ?? 0) > 0 ? 'info' : 'neutral'} loading={!s} onClick={() => setView('open')} />
-          <StatTile
-            label="Need fixing"
-            value={formatCount(s?.needFixing, '0')}
-            hint="Open, marked as errors"
-            icon={ShieldX}
-            tone={(s?.needFixing ?? 0) > 0 ? 'danger' : 'neutral'}
-            loading={!s}
-            onClick={() => {
-              setView('open')
-              setSeverity('error')
-            }}
-          />
-          <StatTile label="Resolved this month" value={formatCount(s?.resolvedRecently, '0')} hint={`${formatCount(s?.waived, '0')} waived in all`} icon={CircleCheck} tone={(s?.resolvedRecently ?? 0) > 0 ? 'success' : 'neutral'} loading={!s} onClick={() => setView('resolved')} />
-        </div>
+        {summary.isError && !s ? (
+          <GlassCard data-print="hide">
+            <LoadProblem size="sm" title="The totals couldn’t be worked out" error={summary.error} onRetry={() => void summary.refetch()} retrying={summary.isFetching} />
+          </GlassCard>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-print="hide">
+            <StatTile label="Open" value={formatCount(s?.open, '0')} hint="Not yet picked up" icon={CircleHelp} tone={(s?.open ?? 0) > 0 ? 'warning' : 'neutral'} loading={!s} onClick={() => setView('open')} />
+            <StatTile label="In progress" value={formatCount(s?.inProgress, '0')} hint="Someone is on it" icon={Timer} tone={(s?.inProgress ?? 0) > 0 ? 'info' : 'neutral'} loading={!s} onClick={() => setView('open')} />
+            <StatTile
+              label="Need fixing"
+              value={formatCount(s?.needFixing, '0')}
+              hint="Open, marked as errors"
+              icon={ShieldX}
+              tone={(s?.needFixing ?? 0) > 0 ? 'danger' : 'neutral'}
+              loading={!s}
+              onClick={() => {
+                setView('open')
+                setSeverity('error')
+              }}
+            />
+            <StatTile label="Resolved this month" value={formatCount(s?.resolvedRecently, '0')} hint={`${formatCount(s?.waived, '0')} waived in all`} icon={CircleCheck} tone={(s?.resolvedRecently ?? 0) > 0 ? 'success' : 'neutral'} loading={!s} onClick={() => setView('resolved')} />
+          </div>
+        )}
       </PageHeader>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3" data-print="hide">

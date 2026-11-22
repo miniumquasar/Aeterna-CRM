@@ -22,7 +22,7 @@ import { useApiEvent, useApiMutation, useApiQuery } from '../../lib/api'
 import { cx } from '../../lib/cx'
 import { navigate } from '../../stores/router'
 import { useActor } from '../../stores/session'
-import { GlassButton, GlassPanel, Loading, Tooltip, toast } from '../ui'
+import { GlassButton, GlassPanel, LoadProblem, Loading, Tooltip, toast } from '../ui'
 import { NotificationItem } from './NotificationItem'
 import { NOTIFICATION_QUERIES, countWords, openNotification, useBellStore } from './kit'
 
@@ -145,10 +145,8 @@ export function NotificationBell(): JSX.Element {
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          {list.isError ? (
-            <p role="alert" className="px-2 py-4 text-center text-sm text-danger">
-              The notifications couldn’t be read. {list.error.message}
-            </p>
+          {list.isError && !items ? (
+            <LoadProblem size="sm" title="The notifications couldn’t be read" error={list.error} onRetry={() => void list.refetch()} retrying={list.isFetching} />
           ) : !items ? (
             <Loading label="Reading your notifications…" size="sm" className="py-6" />
           ) : items.length === 0 ? (

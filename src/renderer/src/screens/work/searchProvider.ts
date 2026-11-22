@@ -10,6 +10,7 @@ import { INVOICE_KIND_LABELS, INVOICE_STANDING_LABELS, taskDueWords } from '@sha
 import { formatCivilDate } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
 import { call } from '@renderer/lib/api'
+import { SearchFailed } from '@renderer/navigation/searchFailed'
 import type { SearchProvider, SearchResult } from '@renderer/navigation/searchProviders'
 
 const SHORTCUTS: Array<{ match: RegExp; title: string; subtitle: string; perform: SearchResult['perform']; icon: SearchResult['icon'] }> = [
@@ -32,9 +33,10 @@ export const workSearchProvider: SearchProvider = {
     let tasks: Awaited<ReturnType<typeof call<'tasks.list'>>> | null = null
     try {
       ;[invoices, tasks] = await Promise.all([call('invoices.list', { filter: 'all', search: text, limit: 5 }), call('tasks.list', { search: text, limit: 5 })])
-    } catch {
-      // Signed out, or the main process is busy: Go to… shows the other providers' results.
-      return shortcuts
+    } catch (cause) {
+      // Signed out, or the main process is busy: Go to… says so under the
+      // heading, keeps the shortcuts and shows the other providers' results.
+      throw new SearchFailed(shortcuts, { cause })
     }
     return [
       ...shortcuts,

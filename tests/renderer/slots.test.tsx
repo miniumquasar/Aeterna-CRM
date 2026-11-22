@@ -86,6 +86,20 @@ describe('pre-wired slots', () => {
     }
   })
 
+  it.each([
+    ['clients', '@renderer/screens/clients/searchProvider'],
+    ['references', '@renderer/screens/practice/searchProvider'],
+    ['deadlines', '@renderer/screens/compliance/searchProvider'],
+    ['work', '@renderer/screens/work/searchProvider']
+  ])('lists the %s provider in Go to… even when its file loads first (no import cycle)', async (id, file) => {
+    vi.resetModules()
+    await import(/* @vite-ignore */ file)
+    const { SEARCH_PROVIDERS: fresh } = await import('@renderer/navigation/searchProviders')
+    expect(fresh.every(Boolean)).toBe(true)
+    expect(fresh.map((p) => p.id)).toEqual(['clients', 'references', 'deadlines', 'work', 'screens'])
+    expect(fresh.find((p) => p.id === id)).toBeTruthy()
+  })
+
   it('opens the unlock page only at #/unlock', () => {
     expect(isUnlockPage('#/unlock')).toBe(true)
     expect(isUnlockPage('#/unlock?problem=missing_key')).toBe(true)
