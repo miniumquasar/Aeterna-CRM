@@ -84,7 +84,7 @@ export interface Projection {
   dueDates: ImportDueDateStat[]
   /** Resolved periods (due date and basis) for the report's insights. */
   periods: Array<CanonicalPeriod & { dueDate: CivilDate; basis: string }>
-  excluded: Array<{ what: string; count: number; reason: string }>
+  excluded: Array<{ what: string; count: number; reason: string; later?: string }>
   people: { matched: string[]; unknown: string[] }
 }
 
@@ -253,10 +253,8 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
         waivedReason: null
       })
     }
-    if (p.archived && p.status === 'open') {
-      historic += 1
-      continue
-    }
+    // An archived, open period comes in as history (OD-21 (b)): open, outcome unknown, hidden from the worklist.
+    if (p.archived && p.status === 'open') historic += 1
     const dueDate = src ?? rule
     if (!dueDate) {
       findings.push({ key: `no_due:${p.key}`, source: p.source, clientKey: p.clientKey, severity: 'warning', kind: 'missing_input', entity: 'deadline', field: 'DUE_DATE', title: `${DEADLINE_KIND_INFO[p.kind].label} for the period ending ${formatCivilDate(p.periodEnd)} has no due date and no rule to work one out, so it was not imported`, detail: 'Add the due date in the workbook.', status: 'open', resolvedAt: null, waivedReason: null })
@@ -273,7 +271,14 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
             : `Recorded in ${where}; no rule applies.`
     resolved.push({ ...p, dueDate, basis })
   }
-  if (historic) excluded.push({ what: 'Historic periods', count: historic, reason: 'Register rows the workbook’s calendar no longer lists as live work, with no filing date: kept out so they don’t show as overdue.' })
+  if (historic) {
+    excluded.push({
+      what: 'Historic periods',
+      count: historic,
+      reason: 'Imported as history on each client’s file, hidden from the worklist: register rows the workbook’s calendar no longer lists as live work, with no filing date, so they don’t show as overdue.',
+      later: 'Each client’s file, under Historic periods: open one as live work there if it still needs doing'
+    })
+  }
 
   // ── Clients ─────────────────────────────────────────────────────────────
   const refOf = (column: string, entity: ReferenceEntity, what: string, result: ReferenceResult | null): IntentReference | null => (result ? { column, entity, what, result } : null)
@@ -374,6 +379,7 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
       reference: p.reference,
       not_needed_reason: p.status === 'not_needed' ? 'Not applicable in the master workbook' : null,
       done_at: p.status === 'open' ? null : `${doneOn ?? p.dueDate}T00:00:00.000Z`,
+      historic: p.archived && p.status === 'open' ? 1 : 0,
       note: notes.length ? notes.join(' · ') : null
     }
     add({

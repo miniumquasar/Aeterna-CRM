@@ -102,7 +102,7 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
   const activeCos = bundle.clients.filter((c) => c.status === 'active' && (c.companyStatus === 'active' || c.companyStatus === null) && (c.type === 'company' || c.type === 'llp'))
   const noCode = activeCos.filter((c) => !withCode.has(c.key))
   const in60 = addDays(today, 60)
-  const csSoon = noCode.filter((c) => projection.periods.some((p) => p.clientKey === c.key && p.kind === 'confirmation_statement' && p.status === 'open' && p.dueDate >= today && p.dueDate <= in60))
+  const csSoon = noCode.filter((c) => projection.periods.some((p) => p.clientKey === c.key && p.kind === 'confirmation_statement' && p.status === 'open' && !p.archived && p.dueDate >= today && p.dueDate <= in60))
   insights.push({
     title: 'Director identity verification',
     count: noCode.length,
@@ -110,8 +110,9 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
   })
 
   const overdue = new Map<string, number>()
+  // A historic period (archived and open) is on the client's file as history, not on the worklist: it is not overdue work.
   for (const p of projection.periods) {
-    if (p.status === 'open' && p.dueDate < today && liveClient.get(p.clientKey)) overdue.set(p.kind, (overdue.get(p.kind) ?? 0) + 1)
+    if (p.status === 'open' && !p.archived && p.dueDate < today && liveClient.get(p.clientKey)) overdue.set(p.kind, (overdue.get(p.kind) ?? 0) + 1)
   }
   const overdueTotal = [...overdue.values()].reduce((a, b) => a + b, 0)
   insights.push({
