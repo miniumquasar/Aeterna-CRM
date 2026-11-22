@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Design-system behaviour beyond the core tests: choice cards and tabs by
- * keyboard, the room a line tab strip keeps for the focus ring and its fade under the arrows, the stat
+ * keyboard, the room a tab strip and a segmented track keep for the focus ring and its fade under the arrows, the stat
  * tile's once-per-session count-up (and none under reduced motion) and the
  * subgrid that keeps a row of tiles in line, a card's actions on its title's line, money and
  * references for screen readers, the table's Space to tick, and Escape hiding a hint.
@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
+import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, Segmented, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
 import { figureAt, readFigure, resetCounted } from '@renderer/components/ui/countUp'
 import { stripMask } from '@renderer/components/ui/Tabs'
 
@@ -91,9 +91,24 @@ describe('Tabs', () => {
     expect(strip.parentElement?.className).toContain('border-b')
     expect(screen.getByRole('tab', { name: 'Overview' }).className).toContain('focus-visible:outline-offset-2')
     cleanup()
-    // The pill's 3px padding holds the ring 1px out.
+    // The pill track's 4px padding holds the whole ring with its 2px gap, at either end of the strip.
     render(<Tabs label="View" value="a" onChange={() => undefined} tabs={tabs} variant="pill" />)
-    expect(screen.getByRole('tab', { name: 'Overview' }).className).toContain('focus-visible:outline-offset-1')
+    expect(screen.getByRole('tablist').className.split(' ')).toEqual(expect.arrayContaining(['glass-sunken', 'p-1']))
+    expect(screen.getByRole('tablist').className).not.toContain('p-[3px]')
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab.className).toContain('focus-visible:outline-offset-2')
+      expect(tab.className).not.toContain('outline-offset-1')
+    }
+  })
+
+  it('give a segment the same room: the track holds the whole ring with its 2px gap', () => {
+    render(<Segmented label="Theme mode" value="day" onChange={() => undefined} options={[{ value: 'day', label: 'Day' }, { value: 'night', label: 'Night' }]} />)
+    expect(screen.getByRole('radiogroup').className.split(' ')).toEqual(expect.arrayContaining(['glass-sunken', 'p-1']))
+    expect(screen.getByRole('radiogroup').className).not.toContain('p-[3px]')
+    for (const segment of screen.getAllByRole('radio')) {
+      expect(segment.className).toContain('focus-visible:outline-offset-2')
+      expect(segment.className).not.toContain('outline-offset-1')
+    }
   })
   it('keep the chosen tab clear of the fade when the strip is made narrower, but not when it is scrolled', () => {
     const resized: Array<() => void> = []

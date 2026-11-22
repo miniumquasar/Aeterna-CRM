@@ -57,7 +57,7 @@ export function Segmented<V extends string>({ value, onChange, options, label, i
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={cx('glass-sunken inline-flex gap-0.5 rounded-xl p-[3px]', fullWidth && 'flex w-full', className)}>
+    <div role="radiogroup" aria-label={label} className={cx('glass-sunken inline-flex gap-0.5 rounded-xl p-1', fullWidth && 'flex w-full', className)}>
       {options.map((o, i) => {
         const selected = i === current
         const Icon = o.icon
@@ -77,7 +77,8 @@ export function Segmented<V extends string>({ value, onChange, options, label, i
             onKeyDown={(e) => move(e, i)}
             className={cx(
               'inline-flex items-center justify-center gap-1.5 rounded-[9px] font-medium transition duration-150 ease-glass',
-              'focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-40',
+              // The track's 4px padding holds the 2px ring with its 2px gap, at either end.
+              'focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40',
               size === 'sm' ? 'h-7 text-xs' : 'h-8 text-[13px]',
               iconOnly ? (fullWidth ? 'w-full' : size === 'sm' ? 'w-8' : 'w-9') : size === 'sm' ? 'px-2.5' : 'px-3.5',
               fullWidth && 'flex-1',
