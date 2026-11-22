@@ -66,6 +66,27 @@ describe('Home', () => {
     expect(home.notifications).toEqual({ open: 0, unread: 0, urgent: 0 })
   })
 
+  it('keeps slots for the next 7 days however much is overdue, and leaves history out', async () => {
+    const p = practice()
+    const alpha = await p.client('Alpha Ltd')
+    for (let i = 1; i <= 20; i++) p.deadline(alpha, 'vat_return', -i)
+    const historic = p.deadline(alpha, 'ct600', -400)
+    p.db.prepare('UPDATE deadlines SET historic = 1 WHERE id = ?').run(historic)
+    const soon = p.deadline(alpha, 'accounts', 3)
+    const later = p.deadline(alpha, 'confirmation_statement', 6)
+    p.deadline(alpha, 'self_assessment', 20)
+
+    const home = homeSummary(p.db, partner, NOW, facts())
+    expect(home.priorities).toHaveLength(12)
+    expect(home.priorities.filter((x) => x.daysLeft < 0)).toHaveLength(10)
+    expect(home.priorities.map((x) => x.id)).toEqual(expect.arrayContaining([soon, later]))
+    expect(home.priorities.map((x) => x.id)).not.toContain(historic)
+    // Overdue first (most overdue at the top), then the coming week.
+    expect(home.priorities.slice(-2).map((x) => x.daysLeft)).toEqual([3, 6])
+    expect(home.priorities[0].daysLeft).toBe(-20)
+    expect(home.priorities.every((x) => x.daysLeft <= 7)).toBe(true)
+  })
+
   it('shows a member of staff their own clients only, and no backup tile', async () => {
     const p = practice()
     const alpha = await p.client('Alpha Ltd', { assignedToId: staff.id })

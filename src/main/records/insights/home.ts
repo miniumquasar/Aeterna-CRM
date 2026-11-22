@@ -22,6 +22,8 @@ import { notificationCounts } from './notifications'
 
 export const PRIORITY_DAYS = 7
 export const MAX_PRIORITIES = 12
+/** Slots of Home's priorities kept for what falls due today or in the next 7 days, however much is overdue (C6.16, 07 §24 item 13). */
+export const NEXT_WEEK_SLOTS = 6
 export const MAX_MY_TASKS = 8
 export const MONTHS_AHEAD = 12
 
@@ -54,6 +56,20 @@ export function deadlinesByMonth(rows: ReadonlyArray<{ dueDate: CivilDate; daysL
   return [...buckets.values()]
 }
 
+/**
+ * The first MAX_PRIORITIES of `sorted`, in its order, with up to
+ * NEXT_WEEK_SLOTS of them kept for items due today or later, so a backlog of
+ * overdue rows never pushes the coming week off Home. Historic rows never
+ * reach here: openDeadlines() leaves them out (P5.10).
+ */
+export function keepNextWeekSlots<T extends { daysLeft: number }>(sorted: readonly T[], max = MAX_PRIORITIES, kept = NEXT_WEEK_SLOTS): T[] {
+  const upcoming = sorted.filter((x) => x.daysLeft >= 0)
+  const overdue = sorted.filter((x) => x.daysLeft < 0)
+  const takenOverdue = overdue.slice(0, max - Math.min(upcoming.length, kept, max))
+  const chosen = new Set<T>([...takenOverdue, ...upcoming.slice(0, max - takenOverdue.length)])
+  return sorted.filter((x) => chosen.has(x))
+}
+
 export function homeSummary(db: Db, actor: Actor, now: Date, facts: HealthDeps): HomeSummary {
   const today = todayInLondon(now)
   const scope = clientScopeSql(actor, 'c')
@@ -75,7 +91,7 @@ export function homeSummary(db: Db, actor: Actor, now: Date, facts: HealthDeps):
   const allOpen = openDeadlines(db, actor, { includeOverdue: true, now })
   const soonDeadlines = allOpen.filter((d) => d.daysLeft <= PRIORITY_DAYS)
   const soonTasks = openTasks(db, actor, { withinDays: PRIORITY_DAYS, includeOverdue: true, now })
-  const priorities: PriorityItem[] = [
+  const candidates: PriorityItem[] = [
     ...soonDeadlines.map(
       (d): PriorityItem => ({
         key: `deadline:${d.id}`,
@@ -112,7 +128,7 @@ export function homeSummary(db: Db, actor: Actor, now: Date, facts: HealthDeps):
       )
   ]
     .sort((a, b) => Number(b.mine) - Number(a.mine) || a.daysLeft - b.daysLeft || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title, 'en-GB'))
-    .slice(0, MAX_PRIORITIES)
+  const priorities = keepNextWeekSlots(candidates)
 
   const myTasks = openTasks(db, actor, { assignee: 'me', now }).slice(0, MAX_MY_TASKS)
   const manager = roleAtLeast(actor.role, 'manager')
