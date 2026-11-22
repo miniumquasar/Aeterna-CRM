@@ -5,7 +5,9 @@
  * cached for the next start — and the shell around it: the splash (short,
  * skippable, none under reduced motion) and the sidebar's folding groups,
  * remembered for each person on this PC — and the application menu's typed
- * events, which open a screen or Go to… in the shell.
+ * events, which open a screen or Go to… in the shell, and where a screen
+ * opens: at the top for another route, where it was for the same route's
+ * params.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -228,5 +230,33 @@ describe('the menu events', () => {
     expect(screen.queryByRole('dialog', { name: 'Go to a client or a screen' })).toBeNull()
     act(() => fire('menu.openGoTo', { at: '2026-11-14T09:00:00Z' }))
     await screen.findByRole('dialog', { name: 'Go to a client or a screen' })
+  })
+})
+
+describe('where a screen opens', () => {
+  it('opens another route at the top and keeps the scroll for a change of the same route’s params', async () => {
+    window.aeterna = bridge()
+    act(() => useRouter.getState().navigate('settings'))
+    const actor = { id: 7, username: 'pat', name: 'Pat Partner', role: 'partner' as const }
+    const { container } = render(withTheme(<AppShell actor={actor} firmName="Test Practice" />))
+    const scroller = container.querySelector<HTMLElement>('[data-main-scroll]')
+    expect(scroller).not.toBeNull()
+    if (!scroller) return
+
+    // A section of the same screen chosen while scrolled keeps the scroll.
+    scroller.scrollTop = 640
+    act(() => useRouter.getState().navigate('settings', { section: 'appearance' }))
+    expect(useRouter.getState().location.params).toEqual({ section: 'appearance' })
+    expect(scroller.scrollTop).toBe(640)
+
+    // Another screen opens at the top.
+    act(() => useRouter.getState().navigate('home'))
+    expect(scroller.scrollTop).toBe(0)
+
+    // And so does going back to the one before.
+    scroller.scrollTop = 320
+    act(() => useRouter.getState().goBack())
+    expect(useRouter.getState().location.id).toBe('settings')
+    expect(scroller.scrollTop).toBe(0)
   })
 })

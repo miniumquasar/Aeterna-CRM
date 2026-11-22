@@ -4,9 +4,12 @@
  * the current screen — with Go to… on Ctrl+K and back / forward on
  * Alt+← / Alt+→ and the mouse's side buttons. The main panel carries the
  * pointer highlight (Full effects only). The application menu's typed
- * events (menu.goTo, menu.openGoTo) open a screen or Go to….
+ * events (menu.goTo, menu.openGoTo) open a screen or Go to…. The main
+ * panel is one scrolling box around every screen, so opening another route
+ * puts it back at the top; a change of the same route's params (a tab, a
+ * section, a filter) keeps the scroll.
  */
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Actor } from '@shared/domain/roles'
 import { useApiEvent } from '../../lib/api'
 import { useHotkey } from '../../lib/hooks'
@@ -32,6 +35,7 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
   const location = useRoute()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const panel = useRef<HTMLElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   const lit = useSpecular(panel)
 
   // Where this person was last time, unless the address already names a route.
@@ -84,6 +88,11 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
     document.title = `${route.title} · AETERNA CRM`
   }, [route.title])
 
+  // Another screen opens at the top, before it paints; the last one's offset would otherwise carry over.
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0
+  }, [location.id])
+
   return (
     <div className="relative flex h-full flex-col" data-app-shell>
       <div className="app-backdrop" aria-hidden />
@@ -104,7 +113,7 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
         <main ref={panel} id="main" tabIndex={-1} className="glass-panel min-w-0 flex-1 overflow-hidden rounded-panel outline-none" data-route={location.id} data-print-flow>
           {lit && <span className="specular" aria-hidden />}
           {/* The scrollbar's track stops 12px short of each end, inside the panel's 24px corners, which would cut the thumb. */}
-          <div className="h-full overflow-y-auto [scrollbar-gutter:stable] [&::-webkit-scrollbar-track]:my-3" data-print-flow>
+          <div ref={scroller} className="h-full overflow-y-auto [scrollbar-gutter:stable] [&::-webkit-scrollbar-track]:my-3" data-main-scroll data-print-flow>
             <div className="mx-auto w-full max-w-[1360px] px-8 pb-10 pt-7" data-print-flow>
               <div className="mb-4 flex flex-col gap-3 empty:hidden">
                 <LicenceBanner />
