@@ -5,6 +5,7 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
+import { builtinRules } from 'eslint/use-at-your-own-risk'
 
 const noRecovered = {
   group: ['**/recovered-from-claude-chat/**'],
@@ -75,6 +76,38 @@ export default tseslint.config(
         {
           selector: "MemberExpression[object.name='window'][property.name='aeterna']",
           message: 'Use lib/api.ts (invoke, useApiQuery, useApiMutation, onEvent); screens never touch window.aeterna.'
+        }
+      ]
+    }
+  },
+  // Presenters (docs/03_UI_Spec.md §7.1, OD-2 strict): a *View.tsx and the
+  // design system take props in and give callbacks out, so they reach for no
+  // API, store or query library, and hold no state or effects. A warning for
+  // now (R-06); the rules run under their own names so the renderer's errors
+  // above keep their severity in these files.
+  {
+    files: ['src/renderer/src/**/*View.tsx', 'src/renderer/src/components/ui/**/*.{ts,tsx}'],
+    plugins: { presenter: { rules: { 'no-restricted-imports': builtinRules.get('no-restricted-imports'), 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') } } },
+    rules: {
+      'presenter/no-restricted-imports': [
+        'warn',
+        {
+          paths: [
+            { name: '@renderer/lib/api', message: 'A presenter takes data as props; the screen hook calls lib/api.ts.' },
+            { name: 'zustand', message: 'A presenter holds no store; the screen hook owns it.' },
+            { name: '@tanstack/react-query', message: 'A presenter takes data as props; the screen hook runs the queries.' }
+          ],
+          patterns: [
+            { group: ['@renderer/stores/*'], message: 'A presenter holds no store; the container or screen hook reads it.' },
+            { group: ['**/*State', '!**/EmptyState'], message: 'A screen store lives beside its hook and is never imported by a presenter.' }
+          ]
+        }
+      ],
+      'presenter/no-restricted-syntax': [
+        'warn',
+        {
+          selector: "CallExpression:matches([callee.name=/^use(State|Effect)$/], [callee.property.name=/^use(State|Effect)$/])",
+          message: 'A presenter holds no state or effects (OD-2 strict); move it into the screen hook and pass it in as props.'
         }
       ]
     }
