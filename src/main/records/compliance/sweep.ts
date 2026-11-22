@@ -22,7 +22,13 @@
  *       matched, not in changed), so only historic changes it. A row whose
  *       due date would be on or before its period's end (the filing guard,
  *       DC-19) is left open the same way.
- *       It doesn't work the client's deadlines out again or tell the
+ *       Each swept row's import issues are resolved through resolveIssue:
+       every open data_issues row with source 'import', entity 'deadline'
+       and the row's workbook id (its import_links external key) as
+       entity_id, on the same client or on none (the workbook's
+       "passed with no filing date" findings point at the same rows). The
+       summary entry counts them; a preview resolves nothing.
+       It doesn't work the client's deadlines out again or tell the
  *       filed listeners: these periods are long past, and the rules'
  *       next periods are already on file.
  */
@@ -32,6 +38,7 @@ import { addDays, formatCivilDate, todayInLondon, type CivilDate } from '@shared
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, deadlinePeriod, doneWord, earlyFiling, type DeadlineKind } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
+import { resolveIssue } from '../../access/issues'
 import { completeSubject } from '../../access/notify'
 import { requireRole } from '../../access/policy'
 import type { Db } from '../../db/connection'
@@ -118,6 +125,15 @@ export function sweepDeadlines(db: Db, actor: Actor, req: SweepDeadlinesInput | 
         WHERE id = ? AND status = 'open'`
     )
     const historicRow = db.prepare("UPDATE deadlines SET historic = 1, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'")
+    // The import issues that point at a swept row, by its workbook id (07 §6.4).
+    const rowIssues = db.prepare(
+      `SELECT i.dedupe_key FROM data_issues i
+         JOIN import_links l ON l.entity_table = 'deadlines' AND l.entity_id = ? AND i.entity_id = l.external_key
+        WHERE i.source = 'import' AND i.entity = 'deadline' AND i.status IN ('open', 'in_progress')
+          AND (i.client_id IS NULL OR i.client_id = ?)
+        ORDER BY i.id`
+    )
+    let issuesResolved = 0
     for (const r of chosen) {
       const filing = action === 'file_on_due_date'
       if (filing) fileRow.run(actor.id, at, at, actor.id, r.id)
@@ -140,6 +156,9 @@ export function sweepDeadlines(db: Db, actor: Actor, req: SweepDeadlinesInput | 
         now
       )
       if (filing) completeSubject(db, deadlineSubjectKey(r.id), now)
+      for (const { dedupe_key } of rowIssues.all(r.id, r.client_id) as Array<{ dedupe_key: string }>) {
+        if (resolveIssue(db, dedupe_key, actor.id, now)) issuesResolved += 1
+      }
     }
     const leftOpen = result.matched - result.changed
     recordChange(
@@ -150,8 +169,8 @@ export function sweepDeadlines(db: Db, actor: Actor, req: SweepDeadlinesInput | 
         entity: 'deadline',
         entityId: null,
         clientId: null,
-        summary: `Swept the ${DEADLINE_KIND_INFO[kind].label} rows from the workbook due before ${formatCivilDate(before)}: ${result.changed} ${ACTION_WORDS[action]}${leftOpen ? `, ${leftOpen} left open` : ''}`,
-        after: { kind, olderThanDays, action, matched: result.matched, changed: result.changed, leftOpen }
+        summary: `Swept the ${DEADLINE_KIND_INFO[kind].label} rows from the workbook due before ${formatCivilDate(before)}: ${result.changed} ${ACTION_WORDS[action]}${leftOpen ? `, ${leftOpen} left open` : ''}${issuesResolved ? `; ${issuesResolved} import ${issuesResolved === 1 ? 'issue' : 'issues'} resolved` : ''}`,
+        after: { kind, olderThanDays, action, matched: result.matched, changed: result.changed, leftOpen, issuesResolved }
       },
       now
     )

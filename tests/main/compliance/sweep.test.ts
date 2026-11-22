@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { raiseIssue } from '@main/access/issues'
 import { sweepDeadlines } from '@main/records/compliance/sweep'
 import { SWEEP_LIMIT, type SweepDeadlinesInput } from '@shared/contracts/compliance'
 import type { DeadlineKind } from '@shared/domain/deadlines'
@@ -199,6 +200,57 @@ describe('sweeping old open imported periods (sweepDeadlines, 07 §6.4)', () => 
     expect(refusal(() => sweep({ kind: 'accounts', olderThanDays: 1.5, action: 'historic' })).code).toBe('invalid')
     expect(refusal(() => sweep({ kind: 'accounts', olderThanDays: 30, action: 'delete' as never })).code).toBe('invalid')
     expect(refusal(() => sweep({ kind: 'accounts', olderThanDays: 30, action: 'historic', preview: false as never })).code).toBe('invalid')
+  })
+
+  it('resolves the import issues that point at each swept row; a preview resolves nothing (07 §6.4)', () => {
+    const link = (deadlineId: number, workbookId: string): void => {
+      p.db
+        .prepare(
+          `INSERT INTO import_links (source_system, entity_table, external_key, entity_id, snapshot_json, created_at, updated_at)
+           VALUES ('master_workbook', 'deadlines', ?, ?, '{}', ?, ?)`
+        )
+        .run(workbookId, deadlineId, at, at)
+    }
+    const issue = (key: string, entityId: string, extra: { entity?: string; source?: string; clientId?: number | null } = {}): string => {
+      raiseIssue(
+        p.db,
+        {
+          dedupeKey: key,
+          source: extra.source ?? 'import',
+          kind: 'workbook_accounts',
+          title: 'The deadline has passed with no filing date recorded',
+          clientId: extra.clientId === undefined ? alder : extra.clientId,
+          entity: extra.entity ?? 'deadline',
+          entityId
+        },
+        NOW
+      )
+      return key
+    }
+    const status = (key: string): { status: string; resolved_by: number | null } =>
+      p.db.prepare('SELECT status, resolved_by FROM data_issues WHERE dedupe_key = ?').get(key) as { status: string; resolved_by: number | null }
+
+    const swept = add(alder, 'accounts', '2022-03-31', '2022-12-31')
+    const notSwept = add(alder, 'accounts', '2025-12-31', '2026-09-30') // too recent
+    link(swept, 'ACC-0001')
+    link(notSwept, 'ACC-0002')
+    const mine = issue('import:due_rule:ACC-0001', 'ACC-0001')
+    const noClient = issue('import:no_filing:ACC-0001', 'ACC-0001', { clientId: null })
+    const otherRow = issue('import:due_rule:ACC-0002', 'ACC-0002')
+    const otherEntity = issue('import:client:ACC-0001', 'ACC-0001', { entity: 'client' })
+    const otherSource = issue('utr:ACC-0001', 'ACC-0001', { source: 'reference_check' })
+    const otherClient = issue('import:due_rule:ACC-0001:birch', 'ACC-0001', { clientId: birch })
+
+    expect(sweep({ kind: 'accounts', olderThanDays: 30, action: 'file_on_due_date', preview: true })).toEqual({ matched: 1, changed: 1 })
+    expect(status(mine).status).toBe('open')
+
+    expect(sweep({ kind: 'accounts', olderThanDays: 30, action: 'file_on_due_date' })).toEqual({ matched: 1, changed: 1 })
+    expect(status(mine)).toEqual({ status: 'resolved', resolved_by: partner.id })
+    expect(status(noClient).status).toBe('resolved')
+    for (const key of [otherRow, otherEntity, otherSource, otherClient]) expect(status(key).status).toBe('open')
+    const summary = audits().at(-1)!
+    expect(summary.after).toMatchObject({ issuesResolved: 2 })
+    expect(summary.summary).toContain('2 import issues resolved')
   })
 
   it('writes no summary when nothing matches', () => {
