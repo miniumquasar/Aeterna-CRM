@@ -263,6 +263,29 @@ describe('the Tasks screen', () => {
     expect(useRouter.getState().location).toEqual({ id: 'tasks', params: {} })
     expect(await screen.findByRole('heading', { name: 'Nothing to do' })).toBeTruthy()
   })
+
+  it('says it is opening a task from a link, shows a problem with Try again if it can’t be read, then opens it', async () => {
+    let answer: (v: unknown) => void = () => undefined
+    let asked = 0
+    const bridge = installBridge({
+      'tasks.list': () => ok(taskList([late])),
+      'tasks.summary': () => ok(taskSummary),
+      'people.directory': () => ok([ME, SAM]),
+      'tasks.get': () => (asked++ === 0 ? new Promise((r) => (answer = r)) : ok(late))
+    })
+    const user = userEvent.setup()
+    renderWithApp(<TasksScreen params={{ task: 10 }} />)
+    const opening = await screen.findByRole('dialog', { name: 'Task' })
+    expect(within(opening).getByText('Opening the task…')).toBeTruthy()
+    answer(refuse('unavailable', 'The database is busy.'))
+    const problem = await within(await screen.findByRole('dialog', { name: 'Task' })).findByRole('alert')
+    expect(within(problem).getByText('The task couldn’t be opened')).toBeTruthy()
+    expect(within(problem).getByText('The database is busy.')).toBeTruthy()
+    await user.click(within(problem).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByDisplayValue('Chase the bank statements')).toBeTruthy()
+    expect(screen.queryByText('The task couldn’t be opened')).toBeNull()
+    expect(callsTo(bridge, 'tasks.get')).toEqual([{ id: 10 }, { id: 10 }])
+  })
 })
 
 describe('Work in progress', () => {

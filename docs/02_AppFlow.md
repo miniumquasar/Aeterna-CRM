@@ -672,7 +672,7 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Loading | Table `loading` | current |
 | Empty | `EmptyState` "Nothing to do" (no open tasks, no filters) with **New task**; "Nothing matches"; "Nothing closed yet" | current |
 | Error | `LoadProblem` "The tasks couldn’t be loaded" with Try again | current |
-| Gap | A task opened by link (`task`) draws nothing while it loads and on failure closes with a toast only (GAP-AF-07) | gap |
+| Task by link | A task opened by link (`task`) shows a modal "Task" with `Loading` "Opening the task…" while `tasks.get` answers, then the task dialog; on failure `LoadProblem size="sm"` "The task couldn’t be opened" with the message and **Try again** (`refetch()`), as `InvoiceDialog` does (GAP-AF-07, P3.16) | current |
 
 ### 11.3 `calendar` — Calendar
 
