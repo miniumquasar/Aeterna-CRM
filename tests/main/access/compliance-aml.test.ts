@@ -142,6 +142,8 @@ proveClientScoping({
     },
     shows: 'refused'
   },
+  // An open deadline of the client, treated as history: managers and partners only.
+  'deadlines.setHistoric': { arrange: async (k) => ({ id: await accounts(k), historic: true }), shows: 'refused', minRole: 'manager' },
   'deadlines.assign': { arrange: async (k) => ({ ids: [await accounts(k)], userId: actorFor('partner').id }), shows: 'refused', minRole: 'manager' },
   'deadlines.recheck': {
     arrange: async (k) => {
@@ -333,6 +335,29 @@ describe('a recheck of the onboarding gaps', () => {
         expect({ settled: r.marksSettled, marks, noted }, who).toEqual({ settled: 1, marks: 0, noted: who === 'manager' ? new Date(SCOPE_AT).toISOString() : null })
         expect(day.items.some((i) => i.client?.id === k.clientId), who).toBe(true)
       }
+    }
+  })
+})
+
+describe('treating a deadline as history', () => {
+  it('leaves the row as it was when the outsider or a member of staff is refused, and a manager’s call changes it', async () => {
+    for (const who of ['outsider', 'staff', 'manager'] as const) {
+      registerAllForTest()
+      const k = scopeKit()
+      const id = await accounts(k)
+      k.signInAs(who)
+      const r = await k.ipc.call('deadlines.setHistoric', { id, historic: true })
+      const row = k.db.prepare('SELECT historic, updated_at FROM deadlines WHERE id = ?').get(id) as { historic: number; updated_at: string }
+      if (who === 'manager') {
+        expect(r.ok && r.data.historic, who).toBe(true)
+        expect(row.historic, who).toBe(1)
+      } else {
+        expect(r.ok ? 'ok' : r.error.code, who).toBe('forbidden')
+        expect(row.historic, who).toBe(0)
+      }
+      clearHandlers()
+      clearJobs()
+      clearSessionBindings()
     }
   })
 })

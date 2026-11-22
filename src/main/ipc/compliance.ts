@@ -33,7 +33,8 @@ import {
   markNotNeeded,
   recheckDeadlines,
   regenerateAllDeadlines,
-  reopenDeadline
+  reopenDeadline,
+  setHistoric
 } from '../records/compliance/deadlines'
 import { DEADLINE_CHECK_LAST_RUN, deadlineHealth } from '../records/compliance/health'
 import { deleteSubmission, getSubmission, listSubmissions, saveSubmission } from '../records/compliance/hmrc'
@@ -110,6 +111,7 @@ export function registerComplianceHandlers(): void {
   handle('deadlines.markFiled', (req, ctx) => markFiled(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.markNotNeeded', (req, ctx) => markNotNeeded(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.reopen', (req, ctx) => reopenDeadline(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.setHistoric', (req, ctx) => setHistoric(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.assign', (req, ctx) => assignDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.recheck', (req, ctx) => recheckDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.health', (_req, ctx) => {

@@ -588,6 +588,8 @@ export interface ComplianceContract {
   'deadlines.markNotNeeded': ChannelSpec<MarkNotNeededInput, DeadlineChangeResult>
   /** Back to open (undo, or a filing that has to be redone). */
   'deadlines.reopen': ChannelSpec<{ id: number }, DeadlineChangeResult>
+  /** An open period treated as history (off the worklist) or as live work again (managers and partners). */
+  'deadlines.setHistoric': ChannelSpec<{ id: number; historic: boolean }, DeadlineRow>
   'deadlines.assign': ChannelSpec<AssignDeadlinesInput, { changed: number }>
   /** Works deadlines out again (they follow every change on their own; this is for after a rule changes). */
   'deadlines.recheck': ChannelSpec<{ clientId?: number | null }, RecheckDeadlinesResult>
@@ -615,6 +617,7 @@ export const complianceChannels = {
   'deadlines.markFiled': { kind: 'write' },
   'deadlines.markNotNeeded': { kind: 'write' },
   'deadlines.reopen': { kind: 'write' },
+  'deadlines.setHistoric': { kind: 'write' },
   'deadlines.assign': { kind: 'write' },
   'deadlines.recheck': { kind: 'write' },
   'deadlines.health': { kind: 'read' },
