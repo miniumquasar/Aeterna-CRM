@@ -505,7 +505,7 @@ export function codeProblem(value: string | null | undefined): string | null {
 
 // ── Pasting a list from a spreadsheet ───────────────────────────────────────
 
-export const IMPORT_FIELDS = ['name', 'tradingName', 'type', 'status', 'code', 'email', 'phone', 'companyNumber', 'utr', 'vatNumber', 'postcode', 'notes'] as const
+export const IMPORT_FIELDS = ['name', 'tradingName', 'type', 'status', 'code', 'email', 'phone', 'companyNumber', 'utr', 'vatNumber', 'vatStagger', 'postcode', 'notes'] as const
 export type ImportField = (typeof IMPORT_FIELDS)[number]
 
 export const IMPORT_FIELD_LABELS: Record<ImportField, string> = {
@@ -519,6 +519,7 @@ export const IMPORT_FIELD_LABELS: Record<ImportField, string> = {
   companyNumber: 'Company number',
   utr: 'UTR',
   vatNumber: 'VAT number',
+  vatStagger: 'VAT periods',
   postcode: 'Postcode',
   notes: 'Notes'
 }
@@ -535,6 +536,7 @@ export const IMPORT_HEADINGS: Record<ImportField, readonly string[]> = {
   companyNumber: ['company number', 'company no', 'crn', 'reg no', 'registration number', 'company reg'],
   utr: ['utr', 'sa utr', 'tax reference', 'unique taxpayer reference'],
   vatNumber: ['vat', 'vat number', 'vat no', 'vat reg', 'vat registration'],
+  vatStagger: ['vat periods', 'vat period', 'vat period ends', 'vat stagger', 'stagger', 'vat quarters', 'vat quarter ends', 'vat return periods'],
   postcode: ['postcode', 'post code', 'zip'],
   notes: ['notes', 'note', 'comments', 'remarks']
 }

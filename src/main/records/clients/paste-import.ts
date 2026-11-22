@@ -8,6 +8,9 @@
  * References are checked the same way as everywhere: one that fails is
  * added as entered and flagged under Issues. An email or phone number that
  * can't be right is left out with a note rather than stopping the row.
+ * A VAT periods column is read with the one stagger reader the workbook
+ * import uses (C6.1a); a text it can't read, or one that could mean more
+ * than one stagger, sets none and says so.
  * Adding runs the same preview again and adds exactly the rows it marks
  * ready, all in one go.
  */
@@ -15,6 +18,7 @@ import {
   CLIENT_TYPE_LABELS,
   CLIENT_TYPES,
   MAX_IMPORT_ROWS,
+  VAT_STAGGER_LABELS,
   codeProblem,
   emailProblem,
   parseClientType,
@@ -28,6 +32,7 @@ import {
 } from '@shared/contracts/clients'
 import { CLIENT_STATUS_LABELS, parseClientStatus, type ClientStatus } from '@shared/domain/client-status'
 import { checkCompanyNumber, checkUtr, checkVatNumber, keptAsEntered, type ReferenceResult } from '@shared/domain/references'
+import { parseVatStagger } from '@shared/domain/vat-stagger'
 import type { Actor } from '@shared/domain/roles'
 import { requireRole } from '../../access/policy'
 import type { Db } from '../../db/connection'
@@ -153,6 +158,16 @@ function plan(db: Db, req: ImportInput | undefined): { planned: Planned[]; assig
         else if (seenNumbers.has(tidy)) skip(`The same company number as row ${(seenNumbers.get(tidy) ?? 0) + 1}.`)
         else seenNumbers.set(tidy, index)
       }
+    }
+
+    const periods = cell(row, 'vatStagger')
+    if (periods) {
+      const reading = parseVatStagger(periods)
+      if (reading?.kind === 'stagger') values.vatStagger = reading.stagger
+      else if (reading?.kind === 'ambiguous') {
+        const could = reading.candidates.map((s) => VAT_STAGGER_LABELS[s].toLowerCase()).join(', or ')
+        notes.push(`“${periods.slice(0, 60)}” could mean ${could}, so the VAT periods were left for you to choose.`)
+      } else notes.push(`“${periods.slice(0, 60)}” doesn’t say which VAT periods, so they were left for you to choose.`)
     }
 
     const trading = cell(row, 'tradingName')
