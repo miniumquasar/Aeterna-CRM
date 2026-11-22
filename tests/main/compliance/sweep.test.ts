@@ -108,6 +108,31 @@ describe('sweeping old open imported periods (sweepDeadlines, 07 §6.4)', () => 
     expect(row(recent).historic).toBe(1)
   })
 
+  it('when filing, also selects historic rows of either origin, such as the gap P7.12 fills as history (C6.12a)', () => {
+    const gap = add(alder, 'accounts', '2023-03-31', '2023-12-31', { origin: 'generated', historic: 1 })
+    const importedHistory = add(alder, 'accounts', '2022-03-31', '2022-12-31', { historic: 1 })
+    const live = add(alder, 'accounts', '2021-03-31', '2021-12-31')
+    const generatedLive = add(alder, 'accounts', '2020-03-31', '2020-12-31', { origin: 'generated' })
+    const manualHistory = add(alder, 'accounts', '2019-03-31', '2019-12-31', { origin: 'manual', historic: 1 })
+    const recentGap = add(alder, 'accounts', '2025-12-31', '2026-09-30', { origin: 'generated', historic: 1 })
+    const formerGap = add(former, 'accounts', '2023-03-31', '2023-12-31', { origin: 'generated', historic: 1 })
+    const vatGap = add(birch, 'vat_return', '2023-03-31', '2023-05-07', { origin: 'generated', historic: 1 })
+    // Treating as history leaves the rows already history alone.
+    expect(sweep({ kind: 'accounts', olderThanDays: 30, action: 'historic', preview: true })).toEqual({ matched: 1, changed: 1 })
+    expect(sweep({ kind: 'accounts', olderThanDays: 30, action: 'file_on_due_date', preview: true })).toEqual({ matched: 3, changed: 3 })
+    expect(sweep({ kind: 'accounts', olderThanDays: 30, action: 'file_on_due_date' })).toEqual({ matched: 3, changed: 3 })
+    expect(row(gap)).toMatchObject({ status: 'filed', done_on: '2023-12-31', reference: null, historic: 0, done_by: partner.id })
+    expect(row(importedHistory)).toMatchObject({ status: 'filed', historic: 0 })
+    expect(row(live)).toMatchObject({ status: 'filed', historic: 0 })
+    for (const id of [manualHistory, recentGap, formerGap]) expect(row(id)).toMatchObject({ status: 'open', historic: 1 })
+    expect(row(generatedLive)).toMatchObject({ status: 'open', historic: 0 })
+    const entry = audits().find((a) => a.entity_id === String(gap))!
+    expect(entry).toMatchObject({ before: { status: 'open', historic: true }, after: { status: 'filed', historic: false } })
+    // OD-52 still holds: a historic VAT row of a client with a VAT number is matched but left open.
+    expect(sweep({ kind: 'vat_return', olderThanDays: 30, action: 'file_on_due_date' })).toEqual({ matched: 1, changed: 0 })
+    expect(row(vatGap)).toMatchObject({ status: 'open', historic: 1 })
+  })
+
   it('a preview only counts, writing nothing', () => {
     const a = add(alder, 'accounts', '2022-03-31', '2022-12-31')
     add(alder, 'accounts', '2021-03-31', '2021-12-31')

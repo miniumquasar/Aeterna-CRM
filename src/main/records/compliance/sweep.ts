@@ -7,7 +7,10 @@
  *   sweepDeadlines(db, actor, { kind, olderThanDays, action, preview? }, now)
  *       Partners only. Selects the open, non-historic rows of `kind` with
  *       origin 'imported' whose due date is more than `olderThanDays` days
- *       before today (London), on live clients (liveClientsSql), and
+ *       before today (London), on live clients (liveClientsSql); when
+ *       filing, also the open historic rows of either origin, imported or
+ *       generated (C6.12a: the gap since the workbook, filled as history by
+ *       the planner, can be settled the same way). Then
  *         file_on_due_date  marks each filed, done on its due date, with no
  *                           reference (its notifications are marked done);
  *         historic          treats each as history (off the worklist, on
@@ -103,10 +106,11 @@ export function sweepDeadlines(db: Db, actor: Actor, req: SweepDeadlinesInput | 
         `SELECT d.id, d.client_id, c.name AS client_name, d.kind, d.period_end, d.period_start, d.tax_year, d.title, d.due_date,
                 d.status, d.done_on, d.reference, d.historic, c.vat_number
            FROM deadlines d JOIN clients c ON c.id = d.client_id
-          WHERE d.kind = ? AND d.status = 'open' AND d.historic = 0 AND d.origin = 'imported' AND d.due_date < ? AND ${liveClientsSql('c')}
+          WHERE d.kind = ? AND d.status = 'open' AND d.due_date < ? AND ${liveClientsSql('c')}
+            AND ((d.historic = 0 AND d.origin = 'imported') OR (? = 1 AND d.historic = 1 AND d.origin IN ('imported', 'generated')))
           ORDER BY d.due_date, d.id`
       )
-      .all(kind, before) as SweptRow[]
+      .all(kind, before, action === 'file_on_due_date' ? 1 : 0) as SweptRow[]
     const eligible = action === 'file_on_due_date' ? rows.filter((r) => !leftOpenWhenFiling(r, today)) : rows
     const chosen = eligible.slice(0, SWEEP_LIMIT)
     const result: SweepDeadlinesResult = { matched: rows.length, changed: chosen.length }
@@ -163,7 +167,7 @@ export function sweepDeadlines(db: Db, actor: Actor, req: SweepDeadlinesInput | 
         entity: 'deadline',
         entityId: null,
         clientId: null,
-        summary: `Swept the ${DEADLINE_KIND_INFO[kind].label} rows from the workbook due before ${formatCivilDate(before)}: ${result.changed} ${ACTION_WORDS[action]}${leftOpen ? `, ${leftOpen} left open` : ''}${issuesResolved ? `; ${issuesResolved} import ${issuesResolved === 1 ? 'issue' : 'issues'} resolved` : ''}`,
+        summary: `Swept the old open ${DEADLINE_KIND_INFO[kind].label} rows due before ${formatCivilDate(before)}: ${result.changed} ${ACTION_WORDS[action]}${leftOpen ? `, ${leftOpen} left open` : ''}${issuesResolved ? `; ${issuesResolved} import ${issuesResolved === 1 ? 'issue' : 'issues'} resolved` : ''}`,
         after: { kind, olderThanDays, action, matched: result.matched, changed: result.changed, leftOpen, issuesResolved }
       },
       now
