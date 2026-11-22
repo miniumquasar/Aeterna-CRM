@@ -617,7 +617,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `test(release): make the line-ending and uninstaller-path tests independent of the checkout`
   - Note: The migration-rules edit test now compares from an LF base so its CRLF case is a true CRLF copy on any checkout, and the uninstaller-path test compares with path.join so it holds with Windows separators. Gates on 3526e96: npm run gate (typecheck, lint, related tests) passes; the Windows job is checked in the next Build run (P1.5).
 
-- [ ] P1.5l Give the real-disk sync-folder test the host's platform
+- [x] P1.5l Give the real-disk sync-folder test the host's platform — d844dd2
   - Why: R-01; GAP-TRD-21. Pass 241 (run 45019137143): after P1.5a–P1.5k, 1 of 4,712 tests still fails on `windows-latest`. It builds its probe with `platform: 'linux'` but real Windows paths, so the recogniser splits them with POSIX rules and never finds the home folder.
   - Files: `tests/main/app/sync-folders.test.ts`
   - Depends on: P1.5i
@@ -626,6 +626,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm run gate`; the Windows job of the next `Build` run (P1.5)
   - Branch: `ci/windows-tests`
   - Commit: `test(app): give the real-disk sync-folder probe the platform it runs on`
+  - Note: The real-disk probe now takes process.platform, so Windows paths are split with Windows rules. Gates on d844dd2: npm run gate (typecheck, lint, related tests) passes; the Windows job is checked in the next Build run (P1.5).
 
 - [ ] P1.5 Get one green CI run and record it
   - Why: R-01; GAP-TRD-21; PRD GAP-12
