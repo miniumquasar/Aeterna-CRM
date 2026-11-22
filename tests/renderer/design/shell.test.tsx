@@ -550,6 +550,19 @@ describe('Go to… when a search fails', () => {
     }
   })
 
+  it('says so for the real client and reference searches when their channels fail', async () => {
+    // The test bridge answers clients.search and references.lookup with a failure.
+    window.aeterna = bridge()
+    render(withTheme(<CommandPalette open onClose={() => undefined} role="partner" />))
+    await userEvent.type(screen.getByTestId('palette-input'), 'settings')
+    const clients = await screen.findByRole('group', { name: 'Clients' })
+    expect(clients.textContent).toContain('Clients couldn’t be searched just now')
+    const references = await screen.findByRole('group', { name: 'Whose reference is this?' })
+    expect(references.textContent).toContain('References couldn’t be searched just now')
+    expect(within(screen.getByRole('group', { name: 'Screens' })).getByRole('option', { name: /Settings/ })).toBeTruthy()
+    expect(screen.queryByText(/Nothing matches/)).toBeNull()
+  })
+
   it('still says “Nothing matches …” when every search worked and found nothing', async () => {
     window.aeterna = bridge()
     for (const p of SEARCH_PROVIDERS) vi.spyOn(p, 'search').mockResolvedValue([])

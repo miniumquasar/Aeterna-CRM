@@ -16,13 +16,9 @@ export const clientsSearchProvider: SearchProvider = {
   async search(query): Promise<readonly SearchResult[]> {
     const text = query.trim()
     if (!text) return []
-    let found
-    try {
-      found = await call('clients.search', { query: text, limit: 8 })
-    } catch {
-      // Signed out, or the main process is busy: Go to… shows the other providers' results.
-      return []
-    }
+    // A failed search (signed out, the main process busy) throws, so Go to…
+    // says so under the heading and still shows the other providers' results.
+    const found = await call('clients.search', { query: text, limit: 8 })
     return found.map((c) => ({
       id: `clients:${c.id}`,
       title: c.name,
