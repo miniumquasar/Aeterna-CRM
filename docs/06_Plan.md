@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `bd06916`; the app's code is as at `f25f4be` · **Last recorded pass:** 253, on `bd06916` (the full check of `feat/historic-periods`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/deadline-sweep`, from the integration branch at `6510bac`; the app's code is as at `7463004` · **Last recorded pass:** 253, on `bd06916` (the full check of `feat/historic-periods`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -40,12 +40,12 @@
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 37 of 221 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 12 of 61 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 13 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 54 of 112 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 32 of 34 done |
-| **All** | | **698 of 1045 done** |
+| **All** | | **699 of 1045 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (41 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 206 (10 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 206 (11 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -5087,7 +5087,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Commit: `fix(compliance): clear the historic flag when a period is filed or not needed`
   - Note: markFiled and markNotNeeded clear historic in the same UPDATE, and a reopen leaves it 0; a test files and skips historic rows, sees them in the client file's done list with the flag cleared, and reopens one. Gates on f25f4be: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/compliance pass.
 
-- [ ] P5.15 Sweep the old open periods in bulk: the service
+- [x] P5.15 Sweep the old open periods in bulk: the service — 7463004
   - Why: §6.4; 343 open imported periods already past due in the real preview; OD-52
   - Files: `src/main/records/compliance/sweep.ts` (new), `src/shared/contracts/compliance.ts` (the request and result types; no channel yet), `tests/main/compliance/sweep.test.ts` (new)
   - Depends on: P5.14
@@ -5095,6 +5095,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/compliance`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/deadline-sweep`
   - Commit: `feat(compliance): sweep old open imported periods in bulk`
+  - Note: Built sweepDeadlines (src/main/records/compliance/sweep.ts) with the contract's SweepDeadlinesInput and SweepDeadlinesResult: partner only, open non-historic imported rows of one kind on live clients due more than olderThanDays ago, file on the due date or treat as history, per-row and summary audit entries, a 5,000-row cap and OD-52's left-open rule (also a row failing the filing guard is left open). Gates on 7463004: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/compliance pass.
 
 - [ ] P5.15a Resolve the matching import issues after a sweep
   - Why: §6.4; the workbook's own "passed with no filing date" issues point at the same rows
