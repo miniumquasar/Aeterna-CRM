@@ -2697,12 +2697,30 @@ Small connected components that exist to read one value everywhere — `WriteBut
 
 - [ ] P3.15 Say when a Go to… provider fails
   - Why: GAP-AF-06 (a failing provider reads "Nothing matches …")
-  - Files: `src/renderer/src/components/layout/CommandPalette.tsx`, `tests/renderer/design/shell.test.tsx`
+  - Files: `src/renderer/src/components/layout/CommandPalette.tsx`, `src/renderer/src/navigation/searchProviders.ts` (the provider's `noun` and `SearchFailed`), `tests/renderer/design/shell.test.tsx`; the providers stop swallowing their failures in P3.15a and P3.15b
   - Depends on: P3.14
   - Acceptance: a failed provider shows "Clients couldn’t be searched just now" (or its own noun) under its heading; other providers' results still show.
   - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(design): say when a Go to search fails`
+
+- [ ] P3.15a Let the client and reference searches say when they fail
+  - Why: GAP-AF-06. P3.15 made Go to… say when a provider's search fails, but `screens/clients/searchProvider.ts` and `screens/practice/searchProvider.ts` still catch a failed `clients.search` or `references.lookup` and return no results, so a failing search still reads "Nothing matches …". Split off P3.15 under plan rule 2 (the palette, the provider contract and the palette's test were its three files).
+  - Files: `src/renderer/src/screens/clients/searchProvider.ts`, `src/renderer/src/screens/practice/searchProvider.ts`, `tests/renderer/design/shell.test.tsx`
+  - Depends on: P3.15
+  - Acceptance: a failed `clients.search` or `references.lookup` lets the error through (no catch that returns `[]`); the references provider's `noun` is "References"; a palette test with the real providers and a bridge whose `clients.search` and `references.lookup` fail shows "Clients couldn’t be searched just now" and "References couldn’t be searched just now", with the Screens results still shown.
+  - Verify: `npm test -- tests/renderer/design tests/renderer/references tests/renderer/clients`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/screen-states`
+  - Commit: `fix(clients): let Go to… say when the client search fails`
+
+- [ ] P3.15b Let the deadline and work searches say when they fail, keeping their shortcuts
+  - Why: GAP-AF-06. `screens/compliance/searchProvider.ts` and `screens/work/searchProvider.ts` catch a failed `deadlines.list`, `invoices.list` or `tasks.list` and return only their shortcuts, so the failure is silent. Split off P3.15 under plan rule 2.
+  - Files: `src/renderer/src/screens/compliance/searchProvider.ts`, `src/renderer/src/screens/work/searchProvider.ts`, `tests/renderer/design/shell.test.tsx`
+  - Depends on: P3.15a
+  - Acceptance: on a failed call each throws `new SearchFailed(shortcuts, { cause })`; a palette test with the real providers and a bridge whose `deadlines.list` and `invoices.list` fail shows "Deadlines couldn’t be searched just now" with the "My deadlines" shortcut and "Tasks and invoices couldn’t be searched just now" with the "My tasks" shortcut.
+  - Verify: `npm test -- tests/renderer/design tests/renderer/compliance tests/renderer/work`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `fix/screen-states`
+  - Commit: `fix(work): let Go to… say when the deadline and work searches fail`
 
 - [ ] P3.16 Show loading and problem states for a task opened by link
   - Why: GAP-AF-07 (`TasksScreen.tsx`, `TaskById`)

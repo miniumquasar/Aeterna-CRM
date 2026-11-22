@@ -12,7 +12,8 @@
  * AETERNA CRM instead of an empty window (GAP-AF-01) — and the shell's
  * own parts: a throw in the title bar, the sidebar, a banner, Go to… or the
  * idle warning shows a message in that part's place and leaves the screen
- * usable (GAP-AF-01).
+ * usable (GAP-AF-01) — and Go to… when a provider's search fails: a line
+ * under its heading, the other providers' results still shown (GAP-AF-06).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -26,6 +27,8 @@ import { App, queryClient } from '@renderer/App'
 import { AppShell, PartBoundary } from '@renderer/components/layout/AppShell'
 import { RootBoundary } from '@renderer/components/layout/RootBoundary'
 import { ScreenBoundary } from '@renderer/components/layout/ScreenBoundary'
+import { CommandPalette } from '@renderer/components/layout/CommandPalette'
+import { SEARCH_PROVIDERS, SearchFailed, type SearchResult } from '@renderer/navigation/searchProviders'
 import { Sidebar } from '@renderer/components/layout/Sidebar'
 import { useRouter } from '@renderer/stores/router'
 import type * as TitleBarModule from '@renderer/components/layout/TitleBar'
@@ -491,5 +494,68 @@ describe('the boundaries around the shell’s parts', () => {
     await userEvent.click(within(box as HTMLElement).getByRole('button', { name: /Try again/ }))
     expect(await screen.findByTestId('title-bar')).toBeTruthy()
     expect(container.querySelector('[data-part-boundary]')).toBeNull()
+  })
+})
+
+describe('Go to… when a search fails', () => {
+  const byId = (id: string): (typeof SEARCH_PROVIDERS)[number] => {
+    const found = SEARCH_PROVIDERS.find((p) => p.id === id)
+    if (!found) throw new Error(`no provider ${id}`)
+    return found
+  }
+  const result = (id: string, title: string): SearchResult => ({ id, title, perform: () => undefined })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('says under the heading that a provider couldn’t search, and still shows the others’ results', async () => {
+    window.aeterna = bridge()
+    vi.spyOn(byId('clients'), 'search').mockRejectedValue(new Error('signed out'))
+    vi.spyOn(byId('references'), 'search').mockResolvedValue([])
+    vi.spyOn(byId('deadlines'), 'search').mockRejectedValue(new SearchFailed([result('deadlines:My deadlines', 'My deadlines')]))
+    vi.spyOn(byId('work'), 'search').mockResolvedValue([result('work:task:1', 'Chase the bank statements')])
+    render(withTheme(<CommandPalette open onClose={() => undefined} role="partner" />))
+    await userEvent.type(screen.getByTestId('palette-input'), 'my')
+
+    const clients = await screen.findByRole('group', { name: 'Clients' })
+    expect(clients.textContent).toContain('Clients couldn’t be searched just now')
+    const deadlines = screen.getByRole('group', { name: 'Deadlines' })
+    expect(deadlines.textContent).toContain('Deadlines couldn’t be searched just now')
+    expect(within(deadlines).getByRole('option', { name: /My deadlines/ })).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: 'Tasks and invoices' })).getByRole('option', { name: /Chase the bank statements/ })).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Whose reference is this?' })).toBeNull()
+    expect(screen.getAllByTestId('palette-problem')).toHaveLength(2)
+    expect(screen.queryByText(/Nothing matches/)).toBeNull()
+  })
+
+  it('uses the provider’s own noun, and says so instead of “Nothing matches …” when nothing else is found', async () => {
+    window.aeterna = bridge()
+    const references = byId('references')
+    vi.spyOn(references, 'search').mockRejectedValue(new Error('busy'))
+    vi.spyOn(byId('clients'), 'search').mockResolvedValue([])
+    vi.spyOn(byId('deadlines'), 'search').mockResolvedValue([])
+    vi.spyOn(byId('work'), 'search').mockResolvedValue([])
+    vi.spyOn(byId('screens'), 'search').mockReturnValue([])
+    const noun = references.noun
+    references.noun = 'References'
+    try {
+      render(withTheme(<CommandPalette open onClose={() => undefined} role="partner" />))
+      await userEvent.type(screen.getByTestId('palette-input'), '1234567')
+      const group = await screen.findByRole('group', { name: 'Whose reference is this?' })
+      expect(group.textContent).toContain('References couldn’t be searched just now')
+      expect(screen.queryByText(/Nothing matches/)).toBeNull()
+    } finally {
+      references.noun = noun
+    }
+  })
+
+  it('still says “Nothing matches …” when every search worked and found nothing', async () => {
+    window.aeterna = bridge()
+    for (const p of SEARCH_PROVIDERS) vi.spyOn(p, 'search').mockResolvedValue([])
+    render(withTheme(<CommandPalette open onClose={() => undefined} role="partner" />))
+    await userEvent.type(screen.getByTestId('palette-input'), 'zz')
+    expect(await screen.findByText('Nothing matches “zz”. Try part of a name, a client code or a company number.')).toBeTruthy()
+    expect(screen.queryByTestId('palette-problem')).toBeNull()
   })
 })

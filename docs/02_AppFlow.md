@@ -522,7 +522,7 @@ Providers asked in order (`navigation/searchProviders.ts`); results show in this
 | work | Tasks and invoices | 2 | `invoices.list`, `tasks.list` | Shortcuts → `tasks { assignee: 'me' }`, `billing { tab: 'owed' }`, `wip`; an invoice → `billing { tab: 'invoices', invoice }`; a task → `tasks { task }` |
 | screens | Screens | 0 | none | Every route the person can open that needs no parameter |
 
-A provider that throws is treated as having no results (GAP-AF-06).
+A provider whose search fails throws (a `SearchFailed` carrying its shortcuts, when it has some); Go to… then shows "{noun} couldn’t be searched just now" under its heading (the provider's `noun`, or its heading), with any shortcuts, and the other providers' results still show. "Nothing matches …" shows only when every provider answered and none found anything (GAP-AF-06, P3.15; the providers stop swallowing their failures in P3.15a and P3.15b).
 
 ---
 
