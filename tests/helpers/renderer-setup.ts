@@ -9,7 +9,7 @@
  */
 import { afterEach } from 'vitest'
 
-const TOAST_MODULE = '@renderer/components/ui/Toast'
+const TOAST_MODULE = '@renderer/stores/toast'
 
 if ('document' in globalThis) {
   afterEach(async () => {
