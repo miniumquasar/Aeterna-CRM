@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/hmrc-specs`, from the integration branch at `728507f`; the app's code is as at `c9d6310` · **Last recorded pass:** 246, on `cefa025` (the Installer pass that closes Phases 1 and 2, P2.53; the full check is 244 and 245, the green GitHub `Build` on the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-acceptance`, from the integration branch at `b58afef`; the app's code is as at `cf7ede4` · **Last recorded pass:** 246, on `cefa025` (the Installer pass that closes Phases 1 and 2, P2.53; the full check is 244 and 245, the green GitHub `Build` on the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 54 of 112 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 32 done |
-| **All** | | **672 of 1041 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 30 of 32 done |
+| **All** | | **673 of 1041 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -226,7 +226,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (63 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 41 (38 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
+| **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 41 (39 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (135 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 204 | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -10445,7 +10445,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Commit: `fix(backup): leave stored documents alone in a synced backup folder`
   - Note: Built tidyStoredDocuments in src/main/backup/service.ts: with syncFolderGuard on, both tidies of stored documents (after the daily backup and after a deletion) ask syncFolderOf first (the deep look for a chosen folder, not the app's own), and a folder a sync program keeps, or one it can't judge, keeps every stored document, the result's reason naming the program; off, nothing is looked at. A third code file, src/shared/several-pcs.ts, changed only in its comments (the backup tidy is the second call that passes the switch's value); 07 §40.6 records what was built. Gates on f8a913b: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/backup (54 tests) pass; the existing tidy tests unedited; no screen changed, so no smoke.
 
-- [ ] P9.9a Run A11's single-PC Installer checks on GitHub's Windows machine
+- [x] P9.9a Run A11's single-PC Installer checks on GitHub's Windows machine — cf7ede4
   - Why: A11 (07 §64): the owner has no Windows PC, so P9.10's and P9.32's Installer passes wait. GitHub's `windows-latest` runner is a real Windows Server machine with Defender on, so the single-PC part can run there on every push of the branches that switch 9A and 9B on. What it can't do stays with the owner: OneDrive there is simulated (its environment variables, folders under the profile and, for a SharePoint library, the registry keys the app reads; no OneDrive client syncs anything), and the two-PC part (two PCs sharing one OneDrive folder, for the cloud gate and 9F) needs two real PCs. A pass of this workflow is evidence for A11's single-PC part, not the whole of it
   - Files: `.github/workflows/windows-acceptance.yml` (new), `scripts/release/windows-acceptance.mjs` (new), `tests/main/release/windows-acceptance.test.ts` (new)
   - Depends on: P9.9
@@ -10453,6 +10453,7 @@ The guard against a live database in a folder a sync program keeps, the audit lo
   - Verify: `npm run gate`; `npm test -- tests/main/release/windows-acceptance.test.ts`; a run of the workflow on `ci/windows-acceptance`
   - Branch: `ci/windows-acceptance`
   - Commit: `ci(release): run A11's single-PC checks on GitHub's Windows machine`
+  - Note: Built .github/workflows/windows-acceptance.yml (by hand and on a push to ci/windows-acceptance, feat/several-pcs-stage-1-on and feat/database-close: build.yml's Windows build without signing, Defender's real-time protection turned on, then the checks; the report, screenshots and logs kept with if: always()), scripts/release/windows-acceptance.mjs (silent install, the installed copy driven over Chromium's remote debugging port with Playwright's connectOverCDP, the guard's message boxes through UI Automation; base checks, P9.32's when the packaged app.asar holds the closing controller, P9.10's when both switches are true, against a simulated OneDrive; exit 1 on an applicable failure) and tests/main/release/windows-acceptance.test.ts (10 tests of the pure helpers). Gates on cf7ede4: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/release/windows-acceptance.test.ts pass; no screen changed, so no smoke. The workflow's run on ci/windows-acceptance is the Verify's last step.
 
 - [x] P6.9a Ask first whether the practice already uses the app — 8496f06
   - Why: the owner's request of 15 Nov 2026; 07 §41, §56.1; OD-89
