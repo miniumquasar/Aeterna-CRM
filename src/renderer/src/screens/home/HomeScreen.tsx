@@ -3,9 +3,9 @@
  * the date; today's priorities (overdue and due this week, yours first,
  * each opening its record); the practice's real figures, each linking to
  * the screen it comes from; open deadlines by month; your tasks; recent
- * activity; the licence, backups and this PC; and quick actions. On the
- * first day, before any client exists, it walks the practice through
- * importing the workbook or adding clients. Staff see their own clients'
+ * activity; the licence, backups, this PC and the data issues; and quick
+ * actions. On the first day, before any client exists, it walks the
+ * practice through importing the workbook or adding clients. Staff see their own clients'
  * figures; partners and managers the whole practice.
  *
  * Every figure comes from the domain that owns it, through home.summary,
@@ -371,13 +371,25 @@ function Status({ s }: { s: HomeSummary }): JSX.Element {
           icon={TriangleAlert}
           tone={s.issues.needFixing ? 'attention' : 'ok'}
           title="Data issues"
-          text={s.issues.open ? `${plural(s.issues.open, 'open data issue')}${s.issues.needFixing ? `, ${formatCount(s.issues.needFixing)} to fix` : ''}.` : 'No open data issues.'}
+          text={issuesText(s.issues)}
           action="Data issues"
           onAction={() => navigate('issues')}
         />
       </ul>
     </Section>
   )
+}
+
+/**
+ * The Data issues line: the open issues (not yet picked up) and how many
+ * need fixing (open or in-progress errors), the counts of the Data issues
+ * screen's Open and Need fixing tiles. The to-fix count shows whenever
+ * there is one, even with nothing open; the all-clear only when neither.
+ */
+function issuesText({ open, needFixing }: HomeSummary['issues']): string {
+  if (open) return `${plural(open, 'open data issue')}${needFixing ? `, ${formatCount(needFixing)} to fix` : ''}.`
+  if (needFixing) return `${plural(needFixing, 'data issue')} to fix, all in progress.`
+  return 'No open data issues.'
 }
 
 function FirstDay({ partner }: { partner: boolean }): JSX.Element {

@@ -178,6 +178,23 @@ describe('Home', () => {
     expect(screen.getByText('Open deadlines due in the next 12 months, by month. Choose a month to open it.')).toBeTruthy()
   })
 
+  it('gives the to-fix count on the Data issues line whenever there is one', async () => {
+    let issues: HomeSummary['issues'] = { open: 0, needFixing: 2 }
+    installBridge({ 'home.summary': () => ok(home({ issues })), 'licence.status': () => ok({ readOnly: false }) })
+    renderWithApp(<HomeScreen />)
+    // None open, two errors in progress: the count still shows, not the all-clear.
+    await screen.findByText('2 data issues to fix, all in progress.')
+    expect(screen.queryByText('No open data issues.')).toBeNull()
+    cleanup()
+    issues = { open: 2, needFixing: 1 }
+    renderWithApp(<HomeScreen />)
+    await screen.findByText('2 open data issues, 1 to fix.')
+    cleanup()
+    issues = { open: 0, needFixing: 0 }
+    renderWithApp(<HomeScreen />)
+    await screen.findByText('No open data issues.')
+  })
+
   it('walks a new practice through its first day', async () => {
     installBridge({ 'home.summary': () => ok(home({ firstDay: true, clients: { live: 0, noLonger: 0, mine: 0 } })), 'licence.status': () => ok({ readOnly: false }) })
     renderWithApp(<HomeScreen />)
