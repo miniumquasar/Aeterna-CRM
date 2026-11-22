@@ -417,7 +417,7 @@ function moduleOf(fromFile: string, specifier: string): string | null {
 }
 
 describe('who uses it', () => {
-  it('is imported by nothing in src yet', () => {
+  it('is imported by start-up alone (P9.32 switches it on)', () => {
     const files = sources('src')
     expect(files).toContain(`${MODULE}.ts`)
     expect(moduleOf('src/main/index.ts', './startup/auto-close')).toBe(MODULE)
@@ -426,6 +426,6 @@ describe('who uses it', () => {
         .preProcessFile(readFileSync(join(ROOT, file), 'utf8'), true, true)
         .importedFiles.some((f) => moduleOf(file, f.fileName) === MODULE)
     )
-    expect(importers).toEqual([])
+    expect(importers).toEqual(['src/main/index.ts'])
   })
 })
