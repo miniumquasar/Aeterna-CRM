@@ -9,10 +9,13 @@
  * opens: at the top for another route, where it was for the same route's
  * params — and the boundaries above the screen: a render error in the Gate,
  * sign-in or setup shows a plain message with Try again and Restart
- * AETERNA CRM instead of an empty window (GAP-AF-01).
+ * AETERNA CRM instead of an empty window (GAP-AF-01) — and the shell's
+ * own parts: a throw in the title bar, the sidebar, a banner, Go to… or the
+ * idle warning shows a message in that part's place and leaves the screen
+ * usable (GAP-AF-01).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AeternaBridge } from '@shared/ipc/bridge'
@@ -24,9 +27,40 @@ import { AppShell } from '@renderer/components/layout/AppShell'
 import { RootBoundary } from '@renderer/components/layout/RootBoundary'
 import { Sidebar } from '@renderer/components/layout/Sidebar'
 import { useRouter } from '@renderer/stores/router'
+import type * as TitleBarModule from '@renderer/components/layout/TitleBar'
+import type * as SidebarModule from '@renderer/components/layout/Sidebar'
+import type * as CommandPaletteModule from '@renderer/components/layout/CommandPalette'
+import type * as LicenceBannerModule from '@renderer/components/licence/LicenceBanner'
+import type * as IdleWarningModule from '@renderer/components/session/IdleWarning'
 import { ThemeProvider, useTheme } from '@renderer/theme'
 
-const failing = vi.hoisted(() => ({ signIn: false, setup: false }))
+const failing = vi.hoisted(() => ({ signIn: false, setup: false, chrome: new Set<string>() }))
+
+function failWhen(part: string): void {
+  if (failing.chrome.has(part)) throw new Error(`${part} broke`)
+}
+
+// Each chrome part draws as itself until a test makes it throw.
+vi.mock('@renderer/components/layout/TitleBar', async (load) => {
+  const real = await load<typeof TitleBarModule>()
+  return { ...real, TitleBar: (props: Parameters<typeof real.TitleBar>[0]): JSX.Element => (failWhen('titleBar'), <real.TitleBar {...props} />) }
+})
+vi.mock('@renderer/components/layout/Sidebar', async (load) => {
+  const real = await load<typeof SidebarModule>()
+  return { ...real, Sidebar: (props: Parameters<typeof real.Sidebar>[0]): JSX.Element => (failWhen('sidebar'), <real.Sidebar {...props} />) }
+})
+vi.mock('@renderer/components/layout/CommandPalette', async (load) => {
+  const real = await load<typeof CommandPaletteModule>()
+  return { ...real, CommandPalette: (props: Parameters<typeof real.CommandPalette>[0]): JSX.Element => (failWhen('palette'), <real.CommandPalette {...props} />) }
+})
+vi.mock('@renderer/components/licence/LicenceBanner', async (load) => {
+  const real = await load<typeof LicenceBannerModule>()
+  return { ...real, LicenceBanner: (): JSX.Element => (failWhen('licence'), <real.LicenceBanner />) }
+})
+vi.mock('@renderer/components/session/IdleWarning', async (load) => {
+  const real = await load<typeof IdleWarningModule>()
+  return { ...real, IdleWarning: (): JSX.Element => (failWhen('idle'), <real.IdleWarning />) }
+})
 
 vi.mock('@renderer/screens/auth/SignInScreen', () => ({
   SignInScreen: (): JSX.Element => {
@@ -350,5 +384,52 @@ describe('the boundaries above the screen', () => {
     await userEvent.click(screen.getByRole('button', { name: /Restart AETERNA CRM/ }))
     expect(restart).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Notifications ran into a problem')).toBeNull()
+  })
+})
+
+describe('the boundaries around the shell’s parts', () => {
+  const actor = { id: 7, username: 'pat', name: 'Pat Partner', role: 'partner' as const }
+
+  let quiet: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+  afterEach(() => {
+    quiet.mockRestore()
+    failing.chrome.clear()
+  })
+
+  it.each([
+    ['titleBar', 'The title bar'],
+    ['sidebar', 'The sidebar'],
+    ['licence', 'The licence notice'],
+    ['palette', 'Go to…'],
+    ['idle', 'The idle warning']
+  ])('a throw in %s shows its message in its place and keeps the screen', async (key, part) => {
+    failing.chrome.add(key)
+    window.aeterna = bridge()
+    act(() => useRouter.getState().navigate('settings'))
+    const { container } = render(withTheme(<AppShell actor={actor} firmName="Test Practice" />))
+    const box = container.querySelector(`[data-part-boundary="${part}"]`)
+    expect(box).not.toBeNull()
+    expect(box?.textContent).toContain(`${part} couldn’t be shown`)
+    // The screen and the other parts are still there.
+    expect(container.querySelector('main[data-route="settings"]')).not.toBeNull()
+    expect(container.querySelector('[data-main-scroll]')?.textContent).not.toContain('This screen ran into a problem')
+    expect(container.querySelectorAll('[data-part-boundary]')).toHaveLength(1)
+    if (key !== 'titleBar') expect(screen.getByTestId('title-bar')).toBeTruthy()
+    if (key !== 'sidebar') expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy()
+  })
+
+  it('keeps the title bar a drag region, and Try again draws the part afresh', async () => {
+    failing.chrome.add('titleBar')
+    window.aeterna = bridge()
+    const { container } = render(withTheme(<AppShell actor={actor} firmName="Test Practice" />))
+    const box = container.querySelector('[data-part-boundary="The title bar"]')
+    expect(box?.classList.contains('titlebar')).toBe(true)
+    failing.chrome.clear()
+    await userEvent.click(within(box as HTMLElement).getByRole('button', { name: /Try again/ }))
+    expect(await screen.findByTestId('title-bar')).toBeTruthy()
+    expect(container.querySelector('[data-part-boundary]')).toBeNull()
   })
 })

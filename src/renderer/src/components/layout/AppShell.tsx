@@ -8,8 +8,15 @@
  * panel is one scrolling box around every screen, so opening another route
  * puts it back at the top; a change of the same route's params (a tab, a
  * section, a filter) keeps the scroll.
+ *
+ * Each part of the chrome (the title bar, the sidebar, each banner, Go to…,
+ * the idle warning with its sign-in-again host) sits in its own
+ * PartBoundary (GAP-AF-01): a part that throws while drawing shows a short
+ * message with Try again in its own place, and the screen and the other
+ * parts keep working.
  */
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Component, Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
+import { CircleAlert, RefreshCw } from 'lucide-react'
 import type { Actor } from '@shared/domain/roles'
 import { useApiEvent } from '../../lib/api'
 import { useHotkey } from '../../lib/hooks'
@@ -20,11 +27,77 @@ import { LicenceBanner } from '../licence/LicenceBanner'
 import { RecoveryPrompt } from '../recovery/RecoveryPrompt'
 import { IdleWarning } from '../session/IdleWarning'
 import { DatabaseStatusBanner } from '../system/DatabaseStatusBanner'
-import { EmptyState, Loading, dialogOpen, useSpecular } from '../ui'
+import { EmptyState, GlassButton, LoadProblem, Loading, dialogOpen, useSpecular } from '../ui'
 import { CommandPalette } from './CommandPalette'
 import { ScreenBoundary } from './ScreenBoundary'
 import { Sidebar } from './Sidebar'
 import { TitleBar } from './TitleBar'
+
+interface PartBoundaryProps {
+  /** The part, as the message names it: "The title bar", "Go to…". */
+  part: string
+  /**
+   * Where the message goes: 'titlebar' keeps a title bar (still the window's
+   * drag region), 'panel' a sidebar-sized glass panel, 'inline' a row in the
+   * banners, 'floating' a card at the window's lower left (for an overlay),
+   * 'floating-above' the same card one row higher, so two never overlap.
+   */
+  place: 'titlebar' | 'panel' | 'inline' | 'floating' | 'floating-above'
+  children: ReactNode
+}
+
+interface PartBoundaryState {
+  failed: boolean
+  /** Bumped by Try again, so the part is drawn from scratch. */
+  attempt: number
+}
+
+const PART_PLACE: Record<PartBoundaryProps['place'], string> = {
+  titlebar: 'titlebar relative z-20 flex shrink-0 items-center gap-2 pl-5 pr-3',
+  panel: 'glass-panel relative z-10 flex w-[244px] shrink-0 flex-col justify-center rounded-panel',
+  inline: 'glass flex items-center gap-2 rounded-2xl px-4 py-2.5',
+  floating: 'glass fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl px-4 py-2.5 shadow-raised',
+  'floating-above': 'glass fixed bottom-[4.5rem] left-4 z-50 flex items-center gap-2 rounded-2xl px-4 py-2.5 shadow-raised'
+}
+
+/** Catches a throw in one part of the chrome and shows a short message with Try again in that part's place. */
+export class PartBoundary extends Component<PartBoundaryProps, PartBoundaryState> {
+  override state: PartBoundaryState = { failed: false, attempt: 0 }
+
+  static getDerivedStateFromError(): Partial<PartBoundaryState> {
+    return { failed: true }
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error(`${this.props.part} failed to draw`, error, info.componentStack)
+  }
+
+  private readonly retry = (): void => {
+    this.setState((s) => ({ failed: false, attempt: s.attempt + 1 }))
+  }
+
+  override render(): ReactNode {
+    if (!this.state.failed) return <Fragment key={this.state.attempt}>{this.props.children}</Fragment>
+    const { part, place } = this.props
+    const title = `${part} couldn’t be shown`
+    if (place === 'panel') {
+      return (
+        <div className={PART_PLACE.panel} data-part-boundary={part}>
+          <LoadProblem size="sm" title={title} message="The rest of the app still works. Try again; if it keeps happening, restart AETERNA CRM." onRetry={this.retry} />
+        </div>
+      )
+    }
+    return (
+      <div role="alert" className={PART_PLACE[place]} data-part-boundary={part}>
+        <CircleAlert size={15} strokeWidth={1.8} className="shrink-0 text-danger" aria-hidden />
+        <span className="min-w-0 truncate text-[13px] text-fg-muted">{title}. The rest of the app still works.</span>
+        <GlassButton variant="ghost" size="sm" icon={RefreshCw} onClick={this.retry}>
+          Try again
+        </GlassButton>
+      </div>
+    )
+  }
+}
 
 export interface AppShellProps {
   actor: Actor
@@ -107,18 +180,28 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
       >
         Skip to the screen
       </a>
-      <TitleBar firmName={firmName} onOpenPalette={() => setPaletteOpen(true)} />
+      <PartBoundary part="The title bar" place="titlebar">
+        <TitleBar firmName={firmName} onOpenPalette={() => setPaletteOpen(true)} />
+      </PartBoundary>
       <div className="relative z-10 flex min-h-0 flex-1 gap-3 px-3 pb-3">
-        <Sidebar actor={actor} />
+        <PartBoundary part="The sidebar" place="panel">
+          <Sidebar actor={actor} />
+        </PartBoundary>
         <main ref={panel} id="main" tabIndex={-1} className="glass-panel min-w-0 flex-1 overflow-hidden rounded-panel outline-none" data-route={location.id} data-print-flow>
           {lit && <span className="specular" aria-hidden />}
           {/* The scrollbar's track stops 12px short of each end, inside the panel's 24px corners, which would cut the thumb. */}
           <div ref={scroller} className="h-full overflow-y-auto [scrollbar-gutter:stable] [&::-webkit-scrollbar-track]:my-3" data-main-scroll data-print-flow>
             <div className="mx-auto w-full max-w-[1360px] px-8 pb-10 pt-7" data-print-flow>
               <div className="mb-4 flex flex-col gap-3 empty:hidden">
-                <LicenceBanner />
-                <DatabaseStatusBanner />
-                <RecoveryPrompt />
+                <PartBoundary part="The licence notice" place="inline">
+                  <LicenceBanner />
+                </PartBoundary>
+                <PartBoundary part="The database notice" place="inline">
+                  <DatabaseStatusBanner />
+                </PartBoundary>
+                <PartBoundary part="The recovery reminder" place="inline">
+                  <RecoveryPrompt />
+                </PartBoundary>
               </div>
               <ScreenBoundary resetKey={routeKey}>
                 <Suspense fallback={<Loading label={`Opening ${route.title}…`} />}>
@@ -134,8 +217,12 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
           </div>
         </main>
       </div>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} role={actor.role} />
-      <IdleWarning />
+      <PartBoundary part="Go to…" place="floating">
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} role={actor.role} />
+      </PartBoundary>
+      <PartBoundary part="The idle warning" place="floating-above">
+        <IdleWarning />
+      </PartBoundary>
     </div>
   )
 }
