@@ -36,6 +36,7 @@ function deadline(over: Partial<DeadlineRow>): DeadlineRow {
     dueDate: '2026-11-07',
     daysLeft: 11,
     status: 'open',
+    historic: false,
     urgency: 'soon',
     basis: 'VAT return for the quarter ending 30 Sep 2026: 1 month and 7 days after the quarter end',
     origin: 'generated',
@@ -345,6 +346,7 @@ describe('the client file’s Deadlines tab', () => {
       client: CLIENT,
       open: [vat],
       done: [{ ...accounts, status: 'filed', doneOn: '2026-10-20', reference: 'X1Y2Z3', urgency: null }],
+      historic: [],
       cannotWorkOut: [{ service: 'pension', serviceLabel: 'Auto-enrolment', kind: 'pension_redeclaration', need: 'Add the workplace pension, with its duties start date, under Registers to work out the re-declaration deadlines.', fix: 'registers' }],
       noLonger: false,
       hasDeadlineServices: true,
@@ -363,7 +365,7 @@ describe('the client file’s Deadlines tab', () => {
   })
 
   it('says so for a client the practice no longer acts for', async () => {
-    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
+    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], historic: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'No deadlines: former client' })).toBeTruthy()
   })
