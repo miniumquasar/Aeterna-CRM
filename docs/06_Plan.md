@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/decision-blocks`, from the integration branch at `236afdc`; the app's code is as at `c9d6310` · **Last recorded pass:** 246, on `cefa025` (the Installer pass that closes Phases 1 and 2, P2.53; the full check is 244 and 245, the green GitHub `Build` on the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/hmrc-specs`, from the integration branch at `728507f`; the app's code is as at `c9d6310` · **Last recorded pass:** 246, on `cefa025` (the Installer pass that closes Phases 1 and 2, P2.53; the full check is 244 and 245, the green GitHub `Build` on the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -43,9 +43,9 @@
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 2 of 59 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 31 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 54 of 112 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 324 of 336 done |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 29 of 31 done |
-| **All** | | **671 of 1040 done** |
+| **All** | | **672 of 1040 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -222,7 +222,7 @@ This is the order to take every task in, with the owner's actions and the checks
 
 | Stage | What | Tasks | Starts | Ends (recorded) |
 |---|---|---|---|---|
-| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (15 done) | Now | Never a gate; runs alongside everything |
+| **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing | 18 (16 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (63 done) | P8.107 (the first group, P3.94a to P3.111b, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
@@ -10331,7 +10331,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Note: `.cursorrules` is outside `docs/**` and not `*.md`, so under "How to use this plan" rule 2 it counts as one code file.
   - Note: CLAUDE.md, then .cursorrules, name the deadline corrections of OD-29 (a) and OD-55 (a) by task id as the second exception to the freeze, beside OD-64's. Applied in the main session: a build agent may not change the rules file. Documents and rules only; no gate needed.
 
-- [ ] P8.108 Record the new HMRC and compliance paths in `DOMAINS.md`
+- [x] P8.108 Record the new HMRC and compliance paths in `DOMAINS.md` — e71607e
   - Why: C14.8; 07 §26 (the integrations domain owns `src/main/integrations/hmrc/**`), §36
   - Files: `docs/DOMAINS.md` — documentation only
   - Depends on: none
@@ -10339,6 +10339,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `git diff --name-only` lists only `docs/DOMAINS.md`
   - Branch: `docs/hmrc-specs`
   - Commit: `docs(domains): record the HMRC and compliance paths`
+  - Note: DOMAINS.md records the HMRC paths under integrations, the deadline-plan, accounting-period, manual, stop and periods files and accounting_periods under compliance, and ceased_on under clients. Documents only.
 
 ---
 
