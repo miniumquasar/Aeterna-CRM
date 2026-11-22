@@ -137,7 +137,7 @@ import type { Db } from '../../db/connection'
 import type { DeadlinesRow } from '../../db/schema.generated'
 import { wordsMatchSql } from '../../db/sql'
 import { conflict, invalid, notFound } from '../../ipc/errors'
-import { oneOf, optionalDate, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
+import { oneOf, optionalBoolean, optionalDate, optionalInteger, optionalOneOf, optionalPence, optionalText, record, requiredDate, requiredId, requiredText } from '../../ipc/input'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, checkTriggerFor, clientFactsRow, deadlineFacts, loadFacts, type ClientFacts, type ClientFactsRow } from './facts'
 
 /** New deadlines are added when due no more than CREATE_LOOKBACK_DAYS ago; under rule (a), when due within CREATE_HORIZON_DAYS ahead (the plan's rules). */
@@ -1773,6 +1773,47 @@ export function reopenDeadline(db: Db, actor: Actor, req: { id: number } | undef
       now
     )
     return { deadline: toRow(after, actor, todayInLondon(now)), note: notes.join(' ') || null }
+  })()
+}
+
+/**
+ * Treats an open deadline as live work, or as history (07 §6, managers and
+ * partners). Clearing the flag puts the row on the worklist and in every
+ * open list and count at once (overdue if it is); setting it takes the row
+ * off them and onto the client file's Historic periods card. Only an open
+ * row can change: a filed or not-needed one has a known outcome.
+ */
+export function setHistoric(db: Db, actor: Actor, req: { id: number; historic: boolean } | undefined, now: Date): DeadlineRow {
+  requireRole(actor, 'manager', 'treat a deadline as live work or as history')
+  const body = record(req)
+  const id = requiredId(body.id, 'id', 'The deadline')
+  const historic = optionalBoolean(body.historic, 'historic', 'Whether it is history')
+  if (historic === null) throw invalid('Say whether to treat the deadline as history or as live work.', 'historic')
+  return db.transaction((): DeadlineRow => {
+    const before = deadlineFor(db, actor, id)
+    refuseUnlessOpen(before)
+    const today = todayInLondon(now)
+    if ((before.historic === 1) === historic) return toRow(before, actor, today)
+    const at = now.toISOString()
+    db.prepare("UPDATE deadlines SET historic = ?, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'").run(historic ? 1 : 0, at, actor.id, id)
+    const after = deadlineDbRow(db, id)!
+    recordChange(
+      db,
+      actor,
+      {
+        action: 'deadlines.setHistoric',
+        entity: 'deadline',
+        entityId: id,
+        clientId: before.client_id,
+        summary: historic
+          ? `Treated the ${what(before)} for ${before.client_name} as history: it is off the worklist`
+          : `Treated the ${what(before)} for ${before.client_name} as live work: it is back on the worklist`,
+        before: { historic: before.historic === 1 },
+        after: { historic: after.historic === 1 }
+      },
+      now
+    )
+    return toRow(after, actor, today)
   })()
 }
 
