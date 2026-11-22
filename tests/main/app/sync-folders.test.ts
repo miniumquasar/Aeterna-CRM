@@ -402,7 +402,7 @@ describe('this PC as the recogniser sees it', () => {
   })
 
   it('answers null for a path or file that is not there, and resolves real links', () => {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'aeterna-sync-')))
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'aeterna-sync-')))
     scratches.push(dir)
     const home = join(dir, 'home')
     mkdirSync(join(home, 'Dropbox', 'Practice'), { recursive: true })
