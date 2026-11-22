@@ -4,8 +4,9 @@
  * due first, tiles, chips, Record a check), the client file's AML tab (the
  * standing, the retention rule, the check dialog's enhanced due diligence
  * rule), Data issues (bulk resolve, waiving with a reason, the dialog's
- * record link) and the audit log (changed fields in words, the detail, the
- * chain check). Made-up data only.
+ * record link, a problem with Try again in place of the totals) and the
+ * audit log (changed fields in words, the detail, the chain check).
+ * Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -357,6 +358,27 @@ describe('the Data issues screen', () => {
     await waitFor(() => expect(callsTo(bridge, 'issues.setNote')).toEqual([{ id: 7, note: 'Asked the client for the HMRC letter.' }]))
     await user.click(within(dialog).getByRole('button', { name: 'Open the client' }))
     expect(useRouter.getState().location).toMatchObject({ id: 'clientFile', params: { clientId: 1, tab: 'overview' } })
+  })
+
+  it('shows a problem with Try again in place of the totals when they can’t be worked out, and the list still works', async () => {
+    let answered = 0
+    const bridge = installBridge({
+      'issues.list': () => ok(issues([issue()])),
+      'issues.summary': () => (answered++ === 0 ? refuse('unavailable', 'The database is busy.') : ok(issueSummary))
+    })
+    const user = userEvent.setup()
+    renderWithApp(<IssuesScreen params={{}} />)
+    const problem = await screen.findByRole('alert')
+    expect(within(problem).getByText('The totals couldn’t be worked out')).toBeTruthy()
+    expect(within(problem).getByText('The database is busy.')).toBeTruthy()
+    expect(screen.queryByText('Need fixing')).toBeNull()
+    expect(screen.queryByText('Resolved this month')).toBeNull()
+    expect(await screen.findByRole('row', { name: /Open the issue “The UTR doesn’t pass its check”/ })).toBeTruthy()
+    await user.click(within(problem).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('2 issues open · 1 needs fixing')).toBeTruthy()
+    expect(screen.getByText('Resolved this month')).toBeTruthy()
+    expect(screen.queryByText('The totals couldn’t be worked out')).toBeNull()
+    expect(callsTo(bridge, 'issues.summary')).toHaveLength(2)
   })
 
   it('celebrates an empty register', async () => {
