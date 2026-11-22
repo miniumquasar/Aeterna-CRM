@@ -3,7 +3,8 @@
  * sign-in screen, the setup wizard, the dialog and toast hosts. Instead of an
  * empty window it shows a plain message with Try again, which draws the part
  * afresh, and Restart AETERNA CRM, which reloads the window as the main
- * process does after a crash (src/main/app/window.ts).
+ * process does after a crash (src/main/app/window.ts). The error is saved as
+ * a crash report on this PC with the route id only (reportError, P3.10).
  *
  * `fallback="none"` is for a host that has nothing to show on its own (the
  * dialog and toast hosts): it logs the error and draws nothing, so the rest
@@ -12,6 +13,8 @@
 import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react'
 import { RefreshCw, RotateCcw } from 'lucide-react'
 import { PRODUCT_NAME } from '@shared/product'
+import { reportError } from '../../lib/reportError'
+import { useRouter } from '../../stores/router'
 import { GlassButton, LoadProblem } from '../ui'
 import { FullScreen } from './FullScreen'
 
@@ -44,6 +47,7 @@ export class RootBoundary extends Component<Props, State> {
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(`${this.props.part} failed to draw`, error, info.componentStack)
+    void reportError('boundary', error, `/${useRouter.getState().location.id}`)
   }
 
   private readonly retry = (): void => {

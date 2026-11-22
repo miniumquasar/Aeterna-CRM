@@ -25,6 +25,7 @@ import { hexToChannels } from '@shared/theme/variables'
 import { App, queryClient } from '@renderer/App'
 import { AppShell } from '@renderer/components/layout/AppShell'
 import { RootBoundary } from '@renderer/components/layout/RootBoundary'
+import { ScreenBoundary } from '@renderer/components/layout/ScreenBoundary'
 import { Sidebar } from '@renderer/components/layout/Sidebar'
 import { useRouter } from '@renderer/stores/router'
 import type * as TitleBarModule from '@renderer/components/layout/TitleBar'
@@ -384,6 +385,64 @@ describe('the boundaries above the screen', () => {
     await userEvent.click(screen.getByRole('button', { name: /Restart AETERNA CRM/ }))
     expect(restart).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Notifications ran into a problem')).toBeNull()
+  })
+})
+
+describe('what the boundaries report', () => {
+  function reportingBridge(): AeternaBridge & { reports: unknown[] } {
+    const base = bridge()
+    const reports: unknown[] = []
+    return {
+      ...base,
+      reports,
+      invoke: (async (channel: string, req: unknown) => {
+        if (channel === 'system.reportRendererError') {
+          reports.push(req)
+          return { ok: true, data: { saved: true } }
+        }
+        return base.invoke(channel as never, req as never)
+      }) as AeternaBridge['invoke']
+    }
+  }
+
+  let quiet: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+  afterEach(() => {
+    quiet.mockRestore()
+  })
+
+  it.each([
+    ['the screen boundary', (child: JSX.Element) => <ScreenBoundary resetKey="clients">{child}</ScreenBoundary>],
+    ['a root boundary', (child: JSX.Element) => <RootBoundary part="Sign-in">{child}</RootBoundary>],
+    ['a quiet root boundary', (child: JSX.Element) => <RootBoundary part="Dialogs" fallback="none">{child}</RootBoundary>]
+  ])('%s sends the error once with the route id and no params', async (_name, wrap) => {
+    const b = reportingBridge()
+    window.aeterna = b
+    act(() => useRouter.getState().navigate('clients', { search: 'Ackroyd Holdings' }))
+    const thrown = new Error('drawing broke')
+    const Broken = (): JSX.Element => {
+      throw thrown
+    }
+    render(wrap(<Broken />))
+    await waitFor(() => expect(b.reports).toHaveLength(1))
+    expect(b.reports[0]).toEqual({ kind: 'boundary', message: 'drawing broke', stack: thrown.stack, route: '/clients' })
+    expect(JSON.stringify(b.reports[0])).not.toContain('Ackroyd')
+  })
+
+  it('keeps the message on screen when the report can’t be sent', async () => {
+    window.aeterna = {
+      ...bridge(),
+      invoke: (async () => {
+        throw new Error('the bridge is gone')
+      }) as AeternaBridge['invoke']
+    }
+    const Broken = (): JSX.Element => {
+      throw new Error('broke')
+    }
+    render(<ScreenBoundary resetKey="home"><Broken /></ScreenBoundary>)
+    expect(await screen.findByText('This screen ran into a problem')).toBeTruthy()
   })
 })
 
