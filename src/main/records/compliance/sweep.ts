@@ -1,0 +1,160 @@
+/**
+ * The sweep of old open imported periods (07 §6.4): the practice's workbook
+ * brings hundreds of periods that are long past due but were never marked
+ * done (343 in the real preview). A partner settles one kind at a time.
+ * Owned by the compliance domain.
+ *
+ *   sweepDeadlines(db, actor, { kind, olderThanDays, action, preview? }, now)
+ *       Partners only. Selects the open, non-historic rows of `kind` with
+ *       origin 'imported' whose due date is more than `olderThanDays` days
+ *       before today (London), on live clients (liveClientsSql), and
+ *         file_on_due_date  marks each filed, done on its due date, with no
+ *                           reference (its notifications are marked done);
+ *         historic          treats each as history (off the worklist, on
+ *                           the client file's Historic periods card).
+ *       One audit entry per row changed (deadlines.sweep, before and after)
+ *       and one summary entry with the counts. At most SWEEP_LIMIT rows
+ *       change in one call, soonest due first; the rest wait for the next.
+ *       `preview: true` only counts and writes nothing.
+ *       OD-52: a VAT return or MTD update of a client with a VAT number is
+ *       never marked filed by a sweep, since HMRC closes it later with the
+ *       real received date; file_on_due_date leaves it open (counted in
+ *       matched, not in changed), so only historic changes it. A row whose
+ *       due date would be on or before its period's end (the filing guard,
+ *       DC-19) is left open the same way.
+ *       It doesn't work the client's deadlines out again or tell the
+ *       filed listeners: these periods are long past, and the rules'
+ *       next periods are already on file.
+ */
+import { SWEEP_ACTIONS, SWEEP_LIMIT, type SweepAction, type SweepDeadlinesInput, type SweepDeadlinesResult } from '@shared/contracts/compliance'
+import { liveClientsSql } from '@shared/domain/client-status'
+import { addDays, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { DEADLINE_KINDS, DEADLINE_KIND_INFO, deadlinePeriod, doneWord, earlyFiling, type DeadlineKind } from '@shared/domain/deadlines'
+import type { Actor } from '@shared/domain/roles'
+import { recordChange } from '../../access/audit'
+import { completeSubject } from '../../access/notify'
+import { requireRole } from '../../access/policy'
+import type { Db } from '../../db/connection'
+import { invalid } from '../../ipc/errors'
+import { oneOf, optionalBoolean, record, requiredInteger } from '../../ipc/input'
+import { deadlineSubjectKey } from './deadlines'
+
+/** The kinds HMRC closes with the real received date once it is connected (OD-52). */
+const HMRC_CLOSES: readonly DeadlineKind[] = ['vat_return', 'mtd_update']
+
+/** The longest look-back a sweep takes, in days (about 50 years). */
+const MAX_OLDER_THAN_DAYS = 18_262
+
+interface SweptRow {
+  id: number
+  client_id: number
+  client_name: string
+  kind: DeadlineKind
+  period_end: CivilDate
+  period_start: CivilDate | null
+  tax_year: string | null
+  title: string | null
+  due_date: CivilDate
+  status: string
+  done_on: string | null
+  reference: string | null
+  historic: number
+  vat_number: string | null
+}
+
+const ACTION_WORDS: Record<SweepAction, string> = { file_on_due_date: 'marked filed on the due date', historic: 'treated as history' }
+
+const lowerFirst = (text: string): string => (/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text)
+
+/** 'VAT return (period ending 30 Sep 2026)', for the audit log's sentences. */
+const what = (r: SweptRow): string =>
+  r.kind === 'other' && r.title
+    ? r.title
+    : `${DEADLINE_KIND_INFO[r.kind].label} (${lowerFirst(deadlinePeriod({ kind: r.kind, periodEnd: r.period_end, periodStart: r.period_start, taxYear: r.tax_year, title: r.title }))})`
+
+const auditable = (r: { status: string; done_on: string | null; reference: string | null; historic: number }): Record<string, unknown> => ({
+  status: r.status,
+  done_on: r.done_on,
+  reference: r.reference,
+  historic: r.historic === 1
+})
+
+/** True when a sweep may not mark the row filed: HMRC closes it (OD-52), or its due date fails the filing guard. */
+function leftOpenWhenFiling(r: SweptRow, today: CivilDate): boolean {
+  if (HMRC_CLOSES.includes(r.kind) && !!r.vat_number?.trim()) return true
+  return earlyFiling(r.kind, r.period_end, r.due_date, today) !== null
+}
+
+export function sweepDeadlines(db: Db, actor: Actor, req: SweepDeadlinesInput | undefined, now: Date): SweepDeadlinesResult {
+  requireRole(actor, 'partner', 'sweep old open periods')
+  const body = record(req)
+  const kind = oneOf(body.kind, DEADLINE_KINDS, 'kind', 'The kind of deadline')
+  const olderThanDays = requiredInteger(body.olderThanDays, 'olderThanDays', 'The number of days', { min: 0, max: MAX_OLDER_THAN_DAYS })
+  const action = oneOf(body.action, SWEEP_ACTIONS, 'action', 'What to do with them')
+  const preview = optionalBoolean(body.preview, 'preview', 'Whether it is a preview')
+  if (preview === false) throw invalid('Leave preview out to sweep, or send true to count only.', 'preview')
+  const today = todayInLondon(now)
+  const before = addDays(today, -olderThanDays)
+
+  return db.transaction((): SweepDeadlinesResult => {
+    const rows = db
+      .prepare(
+        `SELECT d.id, d.client_id, c.name AS client_name, d.kind, d.period_end, d.period_start, d.tax_year, d.title, d.due_date,
+                d.status, d.done_on, d.reference, d.historic, c.vat_number
+           FROM deadlines d JOIN clients c ON c.id = d.client_id
+          WHERE d.kind = ? AND d.status = 'open' AND d.historic = 0 AND d.origin = 'imported' AND d.due_date < ? AND ${liveClientsSql('c')}
+          ORDER BY d.due_date, d.id`
+      )
+      .all(kind, before) as SweptRow[]
+    const eligible = action === 'file_on_due_date' ? rows.filter((r) => !leftOpenWhenFiling(r, today)) : rows
+    const chosen = eligible.slice(0, SWEEP_LIMIT)
+    const result: SweepDeadlinesResult = { matched: rows.length, changed: chosen.length }
+    if (preview || chosen.length === 0) return result
+
+    const at = now.toISOString()
+    const fileRow = db.prepare(
+      `UPDATE deadlines SET status = 'filed', historic = 0, done_on = due_date, reference = NULL, not_needed_reason = NULL,
+              done_by = ?, done_at = ?, updated_at = ?, updated_by = ?
+        WHERE id = ? AND status = 'open'`
+    )
+    const historicRow = db.prepare("UPDATE deadlines SET historic = 1, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'open'")
+    for (const r of chosen) {
+      const filing = action === 'file_on_due_date'
+      if (filing) fileRow.run(actor.id, at, at, actor.id, r.id)
+      else historicRow.run(at, actor.id, r.id)
+      const after = filing ? { status: 'filed', done_on: r.due_date, reference: null, historic: 0 } : { ...r, historic: 1 }
+      recordChange(
+        db,
+        actor,
+        {
+          action: 'deadlines.sweep',
+          entity: 'deadline',
+          entityId: r.id,
+          clientId: r.client_id,
+          summary: filing
+            ? `Swept the ${what(r)} for ${r.client_name}: marked ${doneWord(r.kind)} on its due date, ${formatCivilDate(r.due_date)}`
+            : `Swept the ${what(r)} for ${r.client_name}: treated as history, it is off the worklist`,
+          before: auditable(r),
+          after: auditable(after)
+        },
+        now
+      )
+      if (filing) completeSubject(db, deadlineSubjectKey(r.id), now)
+    }
+    const leftOpen = result.matched - result.changed
+    recordChange(
+      db,
+      actor,
+      {
+        action: 'deadlines.sweep',
+        entity: 'deadline',
+        entityId: null,
+        clientId: null,
+        summary: `Swept the ${DEADLINE_KIND_INFO[kind].label} rows from the workbook due before ${formatCivilDate(before)}: ${result.changed} ${ACTION_WORDS[action]}${leftOpen ? `, ${leftOpen} left open` : ''}`,
+        after: { kind, olderThanDays, action, matched: result.matched, changed: result.changed, leftOpen }
+      },
+      now
+    )
+    return result
+  })()
+}
