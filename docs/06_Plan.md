@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-tests`, from the integration branch at `ad4412a`; the app's code is as at `3526e96` · **Last recorded pass:** 242, on `fb14b64` (the third GitHub `Build` run: every test passes on Windows; the packaged-app tamper check fails its control, filed as P1.5m; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-tests`, from the integration branch at `ad4412a`; the app's code is as at `3526e96` · **Last recorded pass:** 243, on `1640c7d` (the first green GitHub `Build` run, Windows included, on `ci/windows-tests`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
