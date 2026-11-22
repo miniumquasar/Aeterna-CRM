@@ -1041,6 +1041,48 @@ describe('old open rows come in as history (P7.13, OD-41)', () => {
   }, 60_000)
 })
 
+/**
+ * C6.13 (P7.13a), 07 §24 item 12: rows imported before `historic` existed have
+ * link snapshots without it. A re-import of the same workbook turns an old,
+ * untouched open row into history; a row someone changed since keeps
+ * historic = 0, and the workbook's 1 is listed under Kept as is.
+ */
+describe('a re-import fills a column the last import did not have (P7.13a)', () => {
+  it('makes an untouched old open row history, and keeps a row changed here as it is', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const first = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, first.report.fingerprint, { today: TODAY }, NOW)
+    const cutoff = addDays(TODAY, -HISTORY_AFTER_DAYS)
+    const old = db
+      .prepare(
+        `SELECT d.id, l.external_key FROM deadlines d JOIN import_links l ON l.entity_table = 'deadlines' AND l.entity_id = d.id
+         WHERE d.origin = 'imported' AND d.status = 'open' AND d.historic = 1 AND d.due_date < ? ORDER BY d.due_date, d.id`
+      )
+      .all(cutoff) as Array<{ id: number; external_key: string }>
+    expect(old.length).toBeGreaterThan(1)
+    // As the rows stood when imported before the column existed: historic at its default, and no historic in the snapshot.
+    for (const r of old) {
+      db.prepare('UPDATE deadlines SET historic = 0 WHERE id = ?').run(r.id)
+      const link = db.prepare("SELECT snapshot_json FROM import_links WHERE entity_table = 'deadlines' AND external_key = ?").get(r.external_key) as { snapshot_json: string }
+      const snap = JSON.parse(link.snapshot_json) as Record<string, unknown>
+      delete snap.historic
+      db.prepare("UPDATE import_links SET snapshot_json = ? WHERE entity_table = 'deadlines' AND external_key = ?").run(JSON.stringify(snap), r.external_key)
+    }
+    // A person changed one of them since its import.
+    const [edited, ...untouched] = old
+    db.prepare("UPDATE deadlines SET reference = 'Changed here', updated_at = ? WHERE id = ?").run(NOW.toISOString(), edited!.id)
+
+    const again = await previewImport(db, file, { today: TODAY }, NOW)
+    const kept = again.report.conflicts.filter((c) => c.table === 'deadlines' && c.column === 'historic')
+    expect(kept.map((c) => [c.key, c.crm, c.source])).toEqual([[edited!.external_key, '0', '1']])
+    await commitPreviewed(db, partner, file, again.report.fingerprint, { today: TODAY }, NOW)
+    const historic = (id: number) => (db.prepare('SELECT historic FROM deadlines WHERE id = ?').get(id) as { historic: number }).historic
+    for (const r of untouched) expect(historic(r.id), r.external_key).toBe(1)
+    expect(historic(edited!.id)).toBe(0)
+  }, 60_000)
+})
+
 describe('a plan held after an import', () => {
   afterEach(() => {
     clearDeadlineFactSources()

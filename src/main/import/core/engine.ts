@@ -132,6 +132,32 @@ function columnsOf(db: Db, table: string): Set<string> {
   return new Set((db.prepare(`PRAGMA table_info(${q(table)})`).all() as Array<{ name: string }>).map((r) => r.name))
 }
 
+/**
+ * A schema default as a value: a number or a quoted string. NULL, no default
+ * and an expression (CURRENT_TIMESTAMP, datetime('now')) give null, which
+ * leaves the column on the merge's rule for a column the base lacks (fill
+ * a blank, else keep what is here).
+ */
+export function defaultValue(sql: string | null): Scalar {
+  if (sql === null) return null
+  const t = sql.trim()
+  if (/^[-+]?\d+(\.\d+)?$/.test(t)) return Number(t)
+  const m = /^'((?:[^']|'')*)'$/.exec(t)
+  return m ? (m[1] ?? '').replace(/''/g, "'") : null
+}
+
+function defaultsOf(db: Db, table: string): Map<string, Scalar> {
+  const out = new Map<string, Scalar>()
+  for (const r of db.prepare(`PRAGMA table_info(${q(table)})`).all() as Array<{ name: string; dflt_value: string | null }>) {
+    const d = defaultValue(r.dflt_value)
+    if (!blank(d)) out.set(r.name, d) // a blank default leaves the column on the blank-filling rule
+  }
+  return out
+}
+
+/** Columns the app writes for itself on every save; they never count as a person's change. */
+const BOOKKEEPING = new Set(['created_at', 'created_by', 'updated_at', 'updated_by', 'last_seen_at'])
+
 /** The row's stored value as the merge sees it: a sealed column opens to the mark of its value. */
 function rowValueFor(row: Row, col: string, context: string | null): Scalar {
   const ours = row[col]
@@ -177,6 +203,15 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): 
     links.set(`${r.entity_table}:${r.external_key}`, { entity_id: r.entity_id, snapshot: JSON.parse(r.snapshot_json) as Record<string, Scalar> })
   }
   const rowById = (table: string, id: number): Row | undefined => db.prepare(`SELECT * FROM ${q(table)} WHERE id = ?`).get(id) as Row | undefined
+  const defaults = new Map<string, Map<string, Scalar>>()
+  const defaultsFor = (t: string): Map<string, Scalar> => {
+    let d = defaults.get(t)
+    if (!d) {
+      d = defaultsOf(db, t)
+      defaults.set(t, d)
+    }
+    return d
+  }
 
   const ops: PlannedOp[] = []
   const skipped: Plan['skipped'] = []
@@ -193,6 +228,16 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): 
     const set: Record<string, CellIn> = {}
     const conflicts: PlannedOp['conflicts'] = []
     const take = new Set(base ? [] : (i.takeOnFirstMatch?.(row) ?? []))
+    /** Whether a column the last import wrote no longer holds that import's value: someone changed the row since (C6.13). */
+    let touched: boolean | undefined
+    const changedSinceImport = (): boolean => {
+      touched ??= Object.entries(base ?? {}).some(([col, was]) => {
+        if (BOOKKEEPING.has(col) || !(col in row)) return false
+        const now = values[col]
+        return !same(rowValueFor(row, col, now !== undefined && isSealed(now) ? now.$sealed.context : null), was)
+      })
+      return touched
+    }
     if (i.policy === 'sync') {
       for (const [col, theirsIn] of Object.entries(values)) {
         if (isParent(theirsIn)) {
@@ -207,6 +252,13 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): 
         else if (base && col in base) {
           if (same(ours, base[col])) set[col] = theirsIn
           else if (!same(theirs, base[col])) conflicts.push({ column: col, crm: context ? '(sealed)' : ours, source: context ? '(sealed)' : theirs })
+        } else if (base && defaultsFor(i.table).has(col)) {
+          // A column the last import did not have (added to the schema since): its default stands in for the base (C6.13).
+          const was = defaultsFor(i.table).get(col)
+          if (same(ours, was)) {
+            if (changedSinceImport()) conflicts.push({ column: col, crm: context ? '(sealed)' : ours, source: context ? '(sealed)' : theirs })
+            else set[col] = theirsIn
+          } else if (!same(theirs, was)) conflicts.push({ column: col, crm: context ? '(sealed)' : ours, source: context ? '(sealed)' : theirs })
         } else if (blank(ours)) set[col] = theirsIn
         else if (!blank(theirs)) conflicts.push({ column: col, crm: context ? '(sealed)' : ours, source: context ? '(sealed)' : theirs })
       }
@@ -605,7 +657,6 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date): Un
   const all = db.prepare('SELECT * FROM import_changes WHERE batch_id = ? ORDER BY id DESC').all(batchId) as ChangeRow[]
   const changes = all.filter((ch) => tableNow.has(ch.entity_table))
   const rowById = (table: string, id: number): Row | undefined => db.prepare(`SELECT * FROM ${q(table)} WHERE id = ?`).get(id) as Row | undefined
-  const BOOKKEEPING = new Set(['updated_at', 'updated_by', 'last_seen_at'])
   const changed = (before: Row, after: Row): string[] => Object.keys(after).filter((k) => !BOOKKEEPING.has(k) && !same(before[k], after[k]))
 
   const insertedBy = new Map<string, Set<number>>()
