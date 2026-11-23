@@ -81,7 +81,7 @@ export function UpdateFromCompaniesHouseDialog({ clientId, clientName, onClose }
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/10 align-top">
+                <tbody className="hairline divide-y align-top">
                   {preview.data.fields.map((f) => (
                     <tr key={f.field} className={f.changes ? '' : 'text-fg-muted'}>
                       <td className="py-2 pr-2">

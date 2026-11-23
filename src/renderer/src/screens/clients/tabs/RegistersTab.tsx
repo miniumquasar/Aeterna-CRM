@@ -111,7 +111,7 @@ const AddButton = ({ children, onClick }: { children: ReactNode; onClick: () => 
 /** A list of rows, each a button that opens it. */
 function RowList<T>({ items, label, render, onOpen }: { items: readonly T[]; label: (item: T) => string; render: (item: T) => ReactNode; onOpen: (item: T) => void }): JSX.Element {
   return (
-    <ul className="-my-1 divide-y divide-line/10">
+    <ul className="hairline -my-1 divide-y">
       {items.map((item, i) => (
         <li key={i}>
           <button
@@ -378,7 +378,7 @@ function Links({ registers, onOpen }: { registers: ClientRegisters; onOpen: OnOp
       {registers.links.length === 0 ? (
         <QuietEmpty icon={Link2} title="No links yet" body="Link directors to their companies, spouses, group companies and trusts, so each client’s file shows the others." />
       ) : (
-        <ul className="-my-1 divide-y divide-line/10">
+        <ul className="hairline -my-1 divide-y">
           {registers.links.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
               <span className="min-w-0">

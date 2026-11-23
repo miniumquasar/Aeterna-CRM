@@ -201,7 +201,7 @@ function Conversation({ ready, conversationId, client, onClient, onStarted, onPr
         )}
         {mine ? (
           <form
-            className="flex flex-col gap-3 border-t border-line/10 pt-3"
+            className="hairline flex flex-col gap-3 border-t pt-3"
             onSubmit={(e) => {
               e.preventDefault()
               send()
@@ -246,7 +246,7 @@ function Conversation({ ready, conversationId, client, onClient, onStarted, onPr
             <p className="text-xs text-fg-subtle">Enter sends; Shift and Enter starts a new line. The assistant makes at most three look-ups for one question.</p>
           </form>
         ) : (
-          <p className="border-t border-line/10 pt-3 text-[13px] text-fg-muted">Another person’s conversation: you can read it, not carry it on. Start your own with New conversation.</p>
+          <p className="hairline border-t pt-3 text-[13px] text-fg-muted">Another person’s conversation: you can read it, not carry it on. Start your own with New conversation.</p>
         )}
       </div>
     </GlassCard>

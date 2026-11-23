@@ -176,7 +176,7 @@ export default function ForecastScreen(): JSX.Element {
                   </thead>
                   <tbody>
                     {w.wip.byPerson.map((j) => (
-                      <tr key={j.person?.id ?? 'nobody'} className="border-t border-line/60">
+                      <tr key={j.person?.id ?? 'nobody'} className="hairline border-t">
                         <th scope="row" className="py-1.5 text-left font-normal text-fg">
                           {j.person?.name ?? 'Nobody yet'}
                         </th>

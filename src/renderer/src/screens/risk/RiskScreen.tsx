@@ -246,7 +246,7 @@ export default function RiskScreen(): JSX.Element {
 
         <GlassPanel padding="sm" className="px-5" data-testid="risk-list">
           {!data ? (
-            <ul className="divide-y divide-line/60" aria-busy="true">
+            <ul className="hairline divide-y" aria-busy="true">
               {[0, 1, 2].map((i) => (
                 <li key={i} className="h-12 animate-pulse" />
               ))}
@@ -255,7 +255,7 @@ export default function RiskScreen(): JSX.Element {
             <EmptyState size="sm" icon={filtered ? SearchX : CircleCheck} tone={filtered ? 'accent' : 'success'} title={filtered ? 'Nothing matches' : 'Nothing found for any client'} body={filtered ? 'No client matches the search and filters.' : 'No reason applies to any client just now.'} action={filtered ? <GlassButton onClick={clear}>Clear the search and filters</GlassButton> : <GlassButton onClick={() => setShowClear(true)}>Show every client</GlassButton>} />
           ) : (
             <>
-              <ul className="divide-y divide-line/60">
+              <ul className="hairline divide-y">
                 {(all ? shown : shown.slice(0, FIRST_ROWS)).map((r) => (
                   <RiskRow key={r.client.id} r={r} expanded={expanded.has(r.client.id)} onToggle={() => toggle(r.client.id)} />
                 ))}

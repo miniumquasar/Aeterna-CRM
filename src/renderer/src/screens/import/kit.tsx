@@ -236,7 +236,7 @@ export function BatchList({ batches, emptyIcon, compact = false }: { batches: Im
   }
   if (batches.length === 0) return <QuietEmpty icon={emptyIcon} title="No imports yet" body="Once the master workbook has been imported, each import is listed here and the most recent one can be undone." />
   return (
-    <ul className="divide-y divide-line/60">
+    <ul className="hairline divide-y">
       {batches.slice(0, compact ? 3 : 50).map((b) => (
         <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm" data-testid={`import-batch-${b.id}`}>
           <span className="min-w-0 flex-1">

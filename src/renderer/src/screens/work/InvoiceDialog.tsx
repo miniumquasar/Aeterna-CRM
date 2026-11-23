@@ -242,7 +242,7 @@ function Details({ invoice: d, onClose, showClientLink }: { invoice: InvoiceDeta
               <h3 id={`inv-receipts-${d.id}`} className="mb-2 text-[13px] font-semibold text-fg">
                 Receipts for this invoice
               </h3>
-              <ul className="divide-y divide-line/10 rounded-xl bg-fg/[0.03] px-3">
+              <ul className="hairline divide-y rounded-xl bg-fg/[0.03] px-3">
                 {d.receipts.map((r) => (
                   <li key={r.id}>
                     <button type="button" onClick={() => setEditReceipt(r)} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
@@ -263,7 +263,7 @@ function Details({ invoice: d, onClose, showClientLink }: { invoice: InvoiceDeta
               <h3 id={`inv-credits-${d.id}`} className="mb-2 text-[13px] font-semibold text-fg">
                 Credit notes against it
               </h3>
-              <ul className="divide-y divide-line/10 rounded-xl bg-fg/[0.03] px-3">
+              <ul className="hairline divide-y rounded-xl bg-fg/[0.03] px-3">
                 {d.creditNotes.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                     <span className="flex items-center gap-2 text-fg-muted">

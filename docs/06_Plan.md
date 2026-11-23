@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `482e6b7`; the app's code is as at `d3aea1e` · **Last recorded pass:** 284, on `482e6b7` (the full check of `ci/hmrc-sandbox-regression`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/rule-strengths`, from the integration branch at `0bd044a`, with the integration branch at `482e6b7` merged in; the app's code is as at `68cb5c5` · **Last recorded pass:** 284, on `482e6b7` (the full check of `ci/hmrc-sandbox-regression`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 101 of 236 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 115 of 242 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 91 of 118 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **803 of 1066 done** |
+| **All** | | **817 of 1072 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 227 (114 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 233 (128 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -3091,7 +3091,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Commit: `fix(auth): apply the serif rule to the setup heading`
   - Note: The setup wizard's h1 now uses the serif at text-unlock-title (its page title, like Unlock's); 03_UI_Spec.md §4.3, §4.4 and GAP-UI-14 record it. Gates on 5031550: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/auth and smoke pass; npx electron-vite build runs at the branch's Full check.
 
-- [ ] P3.37a Draw the figure tables' rules at the strength OD-61 sets
+- [x] P3.37a Draw the figure tables' rules at the strength OD-61 sets — a2dac0a
   - Why: the alignment review (pass 40), from pass 39's list; GAP-UI-17 (P3.94s records it). The chart kit's figures table (`src/renderer/src/components/charts/Charts.tsx`, where P3.47 moves it; `screens/forecast/charts/Charts.tsx:233` today), Forecast's table by person (`src/renderer/src/screens/forecast/ForecastScreen.tsx:180`) and Reports' heading and top-owing rules (`src/renderer/src/screens/reports/ReportsScreen.tsx:23`, `:169`) draw at `border-line/60`, 6 to 7.5 times the hairline token, beside `.hairline` rules elsewhere.
   - Files: `src/renderer/src/components/charts/Charts.tsx`, `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `src/renderer/src/screens/reports/ReportsScreen.tsx`
   - Depends on: P3.37, P3.47, OD-61
@@ -3099,8 +3099,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-forecast.png, night-forecast.png, day-reports.png and night-reports.png
   - Branch: `fix/rule-strengths`, from the integration branch
   - Commit: `fix(design): draw the figure tables' rules at the agreed strength`
+  - Note: The figures table, Forecast's table by person and Reports' heading lines and top-owing table now rule their rows with .hairline instead of border-line/60; no line/40 to line/60 is left in the three files. Gates on a2dac0a: npm run gate (typecheck, lint, related tests) and smoke (after a fresh electron-vite build) pass; day/night forecast and reports screenshots looked at.
 
-- [ ] P3.37b Draw Risk's, the audit log's and the import list's dividers at the strength OD-61 sets
+- [x] P3.37b Draw Risk's, the audit log's and the import list's dividers at the strength OD-61 sets — 9646de9
   - Why: the alignment review (pass 40); GAP-UI-17, as P3.37a: Risk's client rows (`src/renderer/src/screens/risk/RiskScreen.tsx:249`, `:258`, `divide-line/60`, beside the `.hairline` rule P3.94h gave a client's reasons), the audit log's changed fields, column header, entries and footer (`src/renderer/src/screens/security/AuditLogTab.tsx:157`, `:308`, `:314`, `:319`; the footer beside `GlassCard`'s `.hairline` footer) and the list of imports (`src/renderer/src/screens/import/kit.tsx:226`)
   - Files: `src/renderer/src/screens/risk/RiskScreen.tsx`, `src/renderer/src/screens/security/AuditLogTab.tsx`, `src/renderer/src/screens/import/kit.tsx`
   - Depends on: P3.37a
@@ -3108,8 +3109,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-risk.png, night-risk.png and the Security and Import screenshots
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): draw Risk's, the audit log's and the import list's dividers at the agreed strength`
+  - Note: Risk's client rows, the audit log's changed fields, column header, entries and footer, and the list of imports now rule with .hairline instead of line/60; no line/40 to line/60 is left in the three files. Gates on 9646de9: npm run gate (typecheck, lint, related tests) and smoke (after a fresh electron-vite build) pass; day/night risk, security and import screenshots looked at.
 
-- [ ] P3.37c Draw Communications' dividers at the strength OD-61 sets
+- [x] P3.37c Draw Communications' dividers at the strength OD-61 sets — 2c8da8a
   - Why: the alignment review (pass 40); GAP-UI-17, as P3.37a: the *To follow up* list and the compose dialog's suggestions are divided at `divide-line/40` (`src/renderer/src/screens/comms/CommunicationsScreen.tsx:112`, `src/renderer/src/screens/comms/ComposeDialog.tsx:248`), where the app's other divided lists use `divide-line/10`
   - Files: `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/renderer/src/screens/comms/ComposeDialog.tsx`
   - Depends on: P3.37b
@@ -3117,8 +3119,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-communications.png and night-communications.png
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): draw Communications' dividers at the agreed strength`
+  - Note: The To follow up list and the compose dialog's suggestions now take .hairline in place of divide-line/40, so their dividers draw at the hairline token; the acceptance grep over P3.37a to P3.37c's files prints nothing. Gates on 2c8da8a: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke pass; the smoke run's Communications lists are empty, so the dividers are not visible in its screenshots.
 
-- [ ] P3.37d Divide the clients' and Companies House lists at the hairline
+- [x] P3.37d Divide the clients' and Companies House lists at the hairline — 063b15d
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the client file's overview and registers (`src/renderer/src/screens/clients/tabs/OverviewTab.tsx:188`, `src/renderer/src/screens/clients/tabs/RegistersTab.tsx:114`, `:381`) and the Companies House kit (`src/renderer/src/screens/companies-house/kit.tsx:58`)
   - Files: `src/renderer/src/screens/clients/tabs/OverviewTab.tsx`, `src/renderer/src/screens/clients/tabs/RegistersTab.tsx`, `src/renderer/src/screens/companies-house/kit.tsx`
   - Depends on: P3.37c, P3.94n, OD-61
@@ -3126,8 +3129,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the client file's tabs)
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): divide the clients' and Companies House lists at the hairline`
+  - Note: The client file's overview and registers lists and the Companies House kit's list of changes now take .hairline in place of divide-line/10, so their dividers draw at the hairline token in every mode, Reduce transparency included. Gates on 063b15d: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the smoke client has no services or register entries, so the dividers are not visible in its screenshots.
 
-- [ ] P3.37e Divide the Companies House update, onboarding gaps and setup lists at the hairline
+- [x] P3.37e Divide the Companies House update, onboarding gaps and setup lists at the hairline — a9e8374
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the Companies House update dialog (`src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx:84`), the onboarding gaps (`src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx:194`) and the setup's last step (`src/renderer/src/screens/setup/DoneStep.tsx:48`)
   - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`, `src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx`, `src/renderer/src/screens/setup/DoneStep.tsx`
   - Depends on: P3.37d
@@ -3135,8 +3139,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the onboarding gaps; setup-done.png)
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): divide the Companies House update, onboarding gaps and setup lists at the hairline`
+  - Note: The Companies House update dialog's field table, the onboarding gaps list and the setup's last step now take .hairline in place of divide-line/10, so their dividers draw at the hairline token in Day, Night and Reduce transparency. Gates on a9e8374: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 pass) and smoke pass; setup-done.png and the onboarding gaps screenshots checked.
 
-- [ ] P3.37f Divide the Settings lists at the hairline
+- [x] P3.37f Divide the Settings lists at the hairline — 4e626e8
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: Settings → Account, Appearance and People (`src/renderer/src/screens/settings/AccountSection.tsx:184`, `src/renderer/src/screens/settings/AppearanceSection.tsx:72`, `src/renderer/src/screens/settings/PeopleSection.tsx:159`)
   - Files: `src/renderer/src/screens/settings/AccountSection.tsx`, `src/renderer/src/screens/settings/AppearanceSection.tsx`, `src/renderer/src/screens/settings/PeopleSection.tsx`
   - Depends on: P3.37e
@@ -3144,8 +3149,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the Settings sections)
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): divide the Settings lists at the hairline`
+  - Note: The Settings lists in Account, Appearance and People now take .hairline in place of divide-line/10, so their dividers draw at the hairline token in every mode, Reduce transparency included. Gates on 4e626e8: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the Appearance list and the Account and People lists sit below the fold or past the smoke user's data, so the dividers are not visible in its screenshots.
 
-- [ ] P3.37g Divide the invoice, work-in-progress and design gallery lists at the hairline
+- [x] P3.37g Divide the invoice, work-in-progress and design gallery lists at the hairline — 75f088f
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the invoice dialog (`src/renderer/src/screens/work/InvoiceDialog.tsx:245`, `:266`), work in progress (`src/renderer/src/screens/work/WipScreen.tsx:212`) and the design gallery, which shows the components as the app draws them (`src/renderer/src/screens/system/DesignGallery.tsx:155`, `:200`, `:327`, `:363`, `:484`, `:658`)
   - Files: `src/renderer/src/screens/work/InvoiceDialog.tsx`, `src/renderer/src/screens/work/WipScreen.tsx`, `src/renderer/src/screens/system/DesignGallery.tsx`
   - Depends on: P3.37f
@@ -3153,8 +3159,59 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (work in progress; the design gallery)
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): divide the invoice, work-in-progress and design gallery lists at the hairline`
+  - Note: The invoice dialog's lists, work in progress and the design gallery's lists now take .hairline in place of divide-line/10, so their dividers draw at the hairline token in Day, Night and Reduce transparency. Gates on 75f088f: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the smoke data has no work in progress and the design gallery has no screenshot, so the dividers are not visible in the screenshots. The acceptance grep still finds lists written after pass 40 (the Companies House watch and HMRC screens), split off as P3.37ga to P3.37ge; it prints nothing once P3.37ge is done.
 
-- [ ] P3.37h Draw the Assistant's rules and two separators at the hairline
+- [x] P3.37ga Divide the Companies House watch list and the HMRC identity and VAT filer lists at the hairline — a4787e4
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: the Companies House watch screen's list of clients that differ (`src/renderer/src/screens/companies-house/WatchScreen.tsx:139`), the HMRC identity view's matches and table (`src/renderer/src/screens/hmrc/client/IdentityView.tsx:72`, `:159`) and the VAT filer view (`src/renderer/src/screens/hmrc/client/VatFilerView.tsx:40`)
+  - Files: `src/renderer/src/screens/companies-house/WatchScreen.tsx`, `src/renderer/src/screens/hmrc/client/IdentityView.tsx`, `src/renderer/src/screens/hmrc/client/VatFilerView.tsx`
+  - Depends on: P3.37g
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did).
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the Companies House watch screen; the client file's HMRC tab)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the Companies House watch list and the HMRC identity and VAT filer lists at the hairline`
+  - Note: The Companies House watch screen's list of clients that differ, the HMRC identity view's matches and table, and the VAT filer view's list now take .hairline in place of divide-line/10. Gates on a4787e4: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37gb Divide the HMRC suggestions, authorisation and VAT number check lists at the hairline — b02c089
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: the HMRC suggestions (`src/renderer/src/screens/hmrc/client/SuggestionsView.tsx:58`), authorisation (`src/renderer/src/screens/hmrc/client/AuthorisationView.tsx:144`) and VAT number check (`src/renderer/src/screens/hmrc/vat/VatNumberCheckView.tsx:77`) lists
+  - Files: `src/renderer/src/screens/hmrc/client/SuggestionsView.tsx`, `src/renderer/src/screens/hmrc/client/AuthorisationView.tsx`, `src/renderer/src/screens/hmrc/vat/VatNumberCheckView.tsx`
+  - Depends on: P3.37ga
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did).
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the client file's HMRC tab)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the HMRC suggestions, authorisation and VAT number check lists at the hairline`
+  - Note: The HMRC suggestions, authorisation and VAT number check lists now take .hairline in place of divide-line/10. Gates on b02c089: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37gc Divide the HMRC VAT payments, obligations and Income Tax lists at the hairline — 73262d2
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: the VAT liabilities and payments (`src/renderer/src/screens/hmrc/vat/LiabilitiesPaymentsView.tsx:56`, `:119`, `:131`), the VAT obligations (`src/renderer/src/screens/hmrc/vat/ObligationsView.tsx:58`) and the Income Tax view (`src/renderer/src/screens/hmrc/itsa/IncomeTaxView.tsx:105`, `:213`, `:286`, `:381`, `:407`)
+  - Files: `src/renderer/src/screens/hmrc/vat/LiabilitiesPaymentsView.tsx`, `src/renderer/src/screens/hmrc/vat/ObligationsView.tsx`, `src/renderer/src/screens/hmrc/itsa/IncomeTaxView.tsx`
+  - Depends on: P3.37gb
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did).
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the client file's HMRC tab)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the HMRC VAT payments, obligations and Income Tax lists at the hairline`
+  - Note: The VAT liabilities and payments, the VAT obligations and the Income Tax view's lists now take .hairline in place of divide-line/10. Gates on 73262d2: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37gd Divide the HMRC shadow, diagnostics and report lists at the hairline — dd4081e
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: Settings → HMRC's What HMRC would change (`src/renderer/src/screens/hmrc/settings/ShadowView.tsx:172`, `:265`, `:362`), Diagnostics (`src/renderer/src/screens/hmrc/settings/DiagnosticsView.tsx:102`, `:181`, `:246`, `:280`) and the report (`src/renderer/src/screens/hmrc/settings/ReportView.tsx:208`), all at `divide-line/60`
+  - Files: `src/renderer/src/screens/hmrc/settings/ShadowView.tsx`, `src/renderer/src/screens/hmrc/settings/DiagnosticsView.tsx`, `src/renderer/src/screens/hmrc/settings/ReportView.tsx`
+  - Depends on: P3.37gc
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did).
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (Settings → HMRC)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the HMRC shadow, diagnostics and report lists at the hairline`
+  - Note: Settings → HMRC's What HMRC would change, Diagnostics and report lists now take .hairline in place of divide-line/60. Gates on dd4081e: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37ge Divide the HMRC API log at the hairline — 620e497
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: Settings → HMRC's API log (`src/renderer/src/screens/hmrc/settings/ApiLogView.tsx:90`, `divide-line/60`), the last list the grep finds
+  - Files: `src/renderer/src/screens/hmrc/settings/ApiLogView.tsx`
+  - Depends on: P3.37gd
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did); after it, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` prints nothing, which completes P3.37g's acceptance.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (Settings → HMRC)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the HMRC API log at the hairline`
+  - Note: Settings → HMRC's API log now takes .hairline in place of divide-line/60; grep -rn 'divide-line/' src/renderer/src --include=*.tsx now prints nothing, completing P3.37g's acceptance. Gates on 620e497: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37h Draw the Assistant's rules and two separators at the hairline — 0c3b5b3
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). The Assistant's rules above its form and above another person's conversation (`src/renderer/src/screens/assistant/AssistantScreen.tsx:204`, `:249`) are `border-line/10`, and the thin separators in the title bar and the clients list's bulk bar are 1 px fills at `bg-line/25` and `bg-line/20` (`src/renderer/src/components/layout/TitleBar.tsx:31`, `src/renderer/src/screens/clients/ClientsScreen.tsx:424`), rules drawn as fills rather than the fills OD-61 leaves; none follows Reduce transparency
   - Files: `src/renderer/src/screens/assistant/AssistantScreen.tsx`, `src/renderer/src/components/layout/TitleBar.tsx`, `src/renderer/src/screens/clients/ClientsScreen.tsx`
   - Depends on: P3.37g
@@ -3162,6 +3219,17 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-assistant.png, night-assistant.png and the clients screenshots
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): draw the Assistant's rules and two separators at the hairline`
+  - Note: The Assistant's rules above its form and above another person's conversation take .hairline, and the title bar's and the clients bulk bar's separators fill with var(--hairline). Gates on 0c3b5b3: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the HMRC API log's header and footer rules (border-line/60) were left for P3.37ha, a fourth file under plan rule 2.
+
+- [x] P3.37ha Draw the HMRC API log's header and footer rules at the hairline — 68cb5c5
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37h's acceptance asks that, after P3.37a to P3.37h, the only `line` opacities left in `src/renderer/src` be box and control borders, but Settings → HMRC's API log still rules off its column header and its paging footer at a fixed `border-line/60` (`src/renderer/src/screens/hmrc/settings/ApiLogView.tsx:84`, `:95`), above and below a list that P3.37ge already divides at `.hairline`; split from P3.37h under plan rule 2, as a fourth file
+  - Files: `src/renderer/src/screens/hmrc/settings/ApiLogView.tsx`
+  - Depends on: P3.37h
+  - Acceptance: the header's bottom rule and the footer's top rule take `.hairline` in place of `border-line/60`, so they draw at the token in every mode, like the list between them; with it, P3.37h's acceptance holds: the `line` opacities left in `src/renderer/src` are box and control borders only.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of Settings → HMRC's API log
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): draw the HMRC API log's header and footer rules at the hairline`
+  - Note: The API log's column header and paging footer rules take .hairline in place of border-line/60; with it the line opacities left in src/renderer/src are box and control borders only, completing P3.37h's acceptance. Gates on 68cb5c5: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the smoke's API log is empty, so the two rules are not in its screenshot.
 
 - [ ] P3.38 Add a text money formatter with bracket negatives
   - Why: GAP-UI-06 (text figures read `-£12.50`; `<Amount>` shows `(£12.50)`)

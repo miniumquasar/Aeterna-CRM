@@ -205,7 +205,7 @@ function Coverage({ r }: { r: HmrcReportReady }): JSX.Element {
           </li>
         </ul>
         {r.missing.length > 0 && (
-          <ul className="flex flex-col divide-y divide-line/60" aria-label="Clients missing a latest or next period">
+          <ul className="flex flex-col hairline divide-y" aria-label="Clients missing a latest or next period">
             {r.missing.map((m) => (
               <MissingRow key={m.client.id} m={m} r={r} />
             ))}

@@ -169,7 +169,7 @@ function Ledger({ s }: { s: HmrcShadowReady }): JSX.Element {
         {ledger.length === 0 ? (
           <p className="text-[13px] text-fg-muted">No shadow look has run yet. The ledger fills as HMRC is asked about each client.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line/60" aria-label="Shadow ledger">
+          <ul className="flex flex-col hairline divide-y" aria-label="Shadow ledger">
             {ledger.map((row) => (
               <LedgerRow key={row.client.id} row={row} s={s} />
             ))}
@@ -262,7 +262,7 @@ function Differences({ s }: { s: HmrcShadowReady }): JSX.Element {
       {s.clients.length === 0 ? (
         <EmptyState size="sm" title={s.unexplainedOnly ? 'Every difference is explained' : 'No shadow look yet'} body={s.unexplainedOnly ? undefined : 'While HMRC may not update deadlines, each look records here what it would have changed.'} />
       ) : (
-        <ul className="flex flex-col divide-y divide-line/60" aria-label="What HMRC would change, client by client">
+        <ul className="flex flex-col hairline divide-y" aria-label="What HMRC would change, client by client">
           {s.clients.map((c) => (
             <ClientDifferences key={c.client.id} c={c} s={s} />
           ))}
@@ -359,7 +359,7 @@ function Held({ s }: { s: HmrcShadowReady }): JSX.Element {
       {held.length === 0 ? (
         <EmptyState size="sm" icon={PauseCircle} title="Nothing is held" />
       ) : (
-        <ul className="flex flex-col divide-y divide-line/60" aria-label="Held changes">
+        <ul className="flex flex-col hairline divide-y" aria-label="Held changes">
           {held.map((h) => (
             <HeldClient key={h.client.id} c={h} s={s} />
           ))}

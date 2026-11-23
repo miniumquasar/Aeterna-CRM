@@ -74,7 +74,7 @@ function CheckResult({ result }: { result: HmrcVatNumberCheckResult }): JSX.Elem
           {result.outcome === 'match' ? 'Matches the record' : 'Differs from the record'}
         </GlassBadge>
       </div>
-      <dl className="flex flex-col divide-y divide-line/10 text-[13px]">
+      <dl className="flex flex-col hairline divide-y text-[13px]">
         <CheckRow label="Name" testId="client-vat-check-name" value={result.name} record={cmp.recordName} companiesHouse={cmp.companiesHouseName} />
         <CheckRow label="Postcode" testId="client-vat-check-postcode" value={result.address.postcode} record={cmp.recordPostcode} companiesHouse={cmp.companiesHousePostcode} />
       </dl>

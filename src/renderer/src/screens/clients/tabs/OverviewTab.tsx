@@ -185,7 +185,7 @@ function Overview({ client: c }: { client: Client }): JSX.Element {
         ) : running.length === 0 && ended.length === 0 ? (
           <QuietEmpty icon={BadgePoundSterling} title="No services yet" body="Add what the practice does for this client, with the fees. Deadlines and expected billing follow them." />
         ) : (
-          <ul className="-my-1 divide-y divide-line/10">
+          <ul className="hairline -my-1 divide-y">
             {[...running, ...ended].map((s) => (
               <li key={s.id}>
                 <button type="button" onClick={() => setService(s)} className="flex w-full items-center justify-between gap-4 rounded-lg px-2 py-2 text-left text-sm hover:bg-fg/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
