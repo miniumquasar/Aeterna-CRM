@@ -190,6 +190,57 @@ export type HeldRowKind = 'email' | 'login'
 /** A held row's state: the sealed value exists only while it is `held`. */
 export type HeldRowStatus = 'held' | 'attributed' | 'discarded' | 'expired'
 
+/** The kinds and states, in the order the screen shows them. */
+export const HELD_ROW_KINDS = ['email', 'login'] as const satisfies readonly HeldRowKind[]
+export const HELD_ROW_STATUSES = ['held', 'attributed', 'discarded', 'expired'] as const satisfies readonly HeldRowStatus[]
+
+/** The logins the last passwords preview waits on (07 §4.2's *Logins waiting* tile), never a value. */
+export interface HeldLoginsWaiting {
+  /** Rows waiting for their client's permission to be recorded. */
+  needsPermission: number
+  /** Rows whose CLIENT_ID names no client the import knows. */
+  noClient: number
+  /** Rows waiting because storing government sign-ins is switched off. */
+  switchOff: number
+}
+
+/** What the import holds back, in counts (07 §7.3, `import.heldSummary`). */
+export interface HeldSummary {
+  /** How many rows of each kind are in each state. */
+  counts: Record<HeldRowKind, Record<HeldRowStatus, number>>
+  /** The soonest day a held row's value is deleted (07 §7.4), or null when nothing is held. */
+  nextExpiry: CivilDate | null
+  /** From the last passwords preview, while a chosen file holds one; null otherwise. */
+  loginsWaiting: HeldLoginsWaiting | null
+}
+
+/** Which held rows to list: one kind, optionally one state, optionally a search. */
+export interface HeldListQuery {
+  kind: HeldRowKind
+  status?: HeldRowStatus | null
+  /** Matches where the row came from, the workbook's CLIENT_ID and an email address's domain; nothing else. */
+  search?: string | null
+}
+
+/** One held row as the screen lists it: never the value, only its masked form. */
+export interface HeldRow {
+  id: number
+  kind: HeldRowKind
+  /** Where in the workbook: "Email_Directory row 212 (EM-0457)". */
+  sourceRef: string
+  /** The workbook's CLIENT_ID as written; not a key. */
+  clientRef: string | null
+  /** MATCH_STATUS as written. */
+  matchWords: string | null
+  status: HeldRowStatus
+  /** The day the value is deleted while the row is held. */
+  expiresOn: CivilDate
+  resolvedAt: string | null
+  resolvedBy: PersonRef | null
+  /** Masked in the main process ('j•••@example.org'; 'ab•••' for a user ID); null when the row no longer holds a value or it can't be opened. */
+  masked: string | null
+}
+
 export interface ImportBatch {
   id: number
   fileName: string
