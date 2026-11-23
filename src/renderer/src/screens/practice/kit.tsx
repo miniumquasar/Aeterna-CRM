@@ -6,7 +6,7 @@
  * and a secret shown for 30 seconds with Copy (the clipboard is cleared 30
  * seconds after copying). Owned by the references domain.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Copy, Eye, EyeOff, LockKeyhole, LockKeyholeOpen } from 'lucide-react'
 import type { AgentAuthorisation, VaultStatus } from '@shared/contracts/references'
@@ -24,7 +24,7 @@ import {
 } from '@shared/domain/reference-types'
 import type { Channel } from '@shared/ipc/contract'
 import { PasswordField } from '@renderer/components/session/PasswordField'
-import { Field, GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
+import { Field, FormProblem, GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
@@ -92,15 +92,8 @@ export function LoginFlagBadges({ flags }: { flags: readonly LoginFlag[] }): JSX
   )
 }
 
-/** A label above a value, for a facts list (the References tab's rows). */
-export function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }): JSX.Element {
-  return (
-    <div className={cx('min-w-0', className)}>
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{label}</dt>
-      <dd className="mt-0.5 break-words text-sm leading-6 text-fg">{children}</dd>
-    </div>
-  )
-}
+/** The design system's fact, for a facts list (the References tab's rows) (D-05). */
+export { Fact } from '@renderer/components/ui'
 
 /** A section heading inside a card or dialog. */
 export function SectionTitle({ children }: { children: string }): JSX.Element {
@@ -316,14 +309,9 @@ export function SecretReveal({ load, what, blocked, seconds = SECRET_SHOWN_SECON
   )
 }
 
-/** A form's refusal that names no field, shown above the buttons. */
+/** A form's refusal that names no field, shown above the buttons: the design system's form problem without the mark or the gap (D-05). */
 export function Problem({ id, message }: { id: string; message: string | null }): JSX.Element | null {
-  if (!message) return null
-  return (
-    <p id={id} role="alert" className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] leading-5 text-danger">
-      {message}
-    </p>
-  )
+  return <FormProblem id={id} message={message} icon={false} spaced={false} />
 }
 
 export { Field }

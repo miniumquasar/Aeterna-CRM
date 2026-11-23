@@ -133,15 +133,8 @@ export function WhenCell({ at, under }: { at: string; under?: ReactNode }): JSX.
   )
 }
 
-/** A label above a value, for a facts list. */
-export function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }): JSX.Element {
-  return (
-    <div className={cx('min-w-0', className)}>
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{label}</dt>
-      <dd className="mt-0.5 break-words text-sm leading-6 text-fg">{children}</dd>
-    </div>
-  )
-}
+/** The design system's fact, under the name this kit's screens use (D-05). */
+export { Fact } from '@renderer/components/ui'
 
 /** A value, or a quiet dash when there is none. */
 export function orDash(value: string | null | undefined): ReactNode {
