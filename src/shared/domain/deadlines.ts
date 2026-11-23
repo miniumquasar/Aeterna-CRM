@@ -42,6 +42,8 @@
  *   filingOpensOn(kind, periodEnd)              the first day it can be filed: the day after the period ends for accounts,
  *                                               CT600, VAT, SA100, SA800, SA900 and P11D; null for kinds that can be done early
  *   earlyFiling(kind, periodEnd, filedOn, today) why it can't be filed on that day yet, or null (the filing guard)
+ *   nearDuplicate(candidate, stored)            the stored deadline of the same kind a new one added by hand nearly repeats
+ *                                               (period end within 10 days), which needs a confirmation (07 §36.6)
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
 import { periodsOfAccount, type PeriodOfAccount } from './accounting-periods'
@@ -1581,6 +1583,30 @@ export function earlyFiling(kind: DeadlineKind, periodEnd: CivilDate, filedOn: C
   if (compareDates(today, opens) < 0) return { running: true, message: `This period ends on ${d(periodEnd)}; it can’t be filed yet.` }
   if (compareDates(filedOn, opens) < 0) return { running: false, message: `This period ended on ${d(periodEnd)}, so it can only have been filed after that.` }
   return null
+}
+
+// ── Deadlines added by hand ─────────────────────────────────────────────────
+
+/** A deadline added by hand whose period ends within this many days of another of its kind needs a confirmation (07 §36.6, the §27.1 slot). */
+export const NEAR_DUPLICATE_DAYS = 10
+
+/**
+ * The stored deadline a new one added by hand nearly repeats, or null: the
+ * same kind, with a period ending within NEAR_DUPLICATE_DAYS of the new
+ * one's (the nearest when there are several), in any status. The exact key
+ * (kind, period end and source) is refused before this is asked, so a row
+ * on it is not counted here.
+ */
+export function nearDuplicate<T extends { kind: DeadlineKind; periodEnd: CivilDate; source: string }>(candidate: { kind: DeadlineKind; periodEnd: CivilDate; source: string }, stored: readonly T[]): T | null {
+  let best: { row: T; days: number } | null = null
+  for (const row of stored) {
+    if (row.kind !== candidate.kind) continue
+    if (row.periodEnd === candidate.periodEnd && row.source === candidate.source) continue
+    const days = Math.abs(daysBetween(row.periodEnd, candidate.periodEnd))
+    if (days > NEAR_DUPLICATE_DAYS) continue
+    if (!best || days < best.days) best = { row, days }
+  }
+  return best?.row ?? null
 }
 
 // ── How a deadline reads ────────────────────────────────────────────────────

@@ -15,6 +15,9 @@
  * and next period of each kind, or a stated reason (coverage, 07 §29.7);
  * managers and partners only.
  *
+ * Deadlines can also be added, changed and removed by hand (07 §36.6):
+ * see AddDeadlineInput and EditDeadlineInput.
+ *
  * Staff see only their own clients' deadlines, submissions and gaps;
  * managers and partners see everyone's. Only partners delete an HMRC
  * submission (a record the practice must keep).
@@ -277,6 +280,47 @@ export interface DeadlineChangeResult {
   note: string | null
 }
 
+/**
+ * A deadline added by hand (07 §36.6; who may, OD-53 and §30.7): anyone who
+ * may work on the client may add one; giving it to someone other than the
+ * client's person, or a date other than the one the rules give for the
+ * same key, needs a manager or a partner.
+ */
+export interface AddDeadlineInput {
+  clientId: number
+  kind: DeadlineKind
+  /** Required for *other*: what it is (at most 120 characters). */
+  title?: string | null
+  /** The period end, or the tax year for a kind that has one (left out for *other*: the due date). */
+  periodEnd?: CivilDate | null
+  taxYear?: string | null
+  periodStart?: CivilDate | null
+  /** At most five years ahead; a past date is allowed and said to be overdue. */
+  dueDate: CivilDate
+  /** Why it is added (or, for an override, why its date differs). */
+  why?: string | null
+  /** Left out: the client's person. */
+  assigneeId?: number | null
+  /** Add it although another of its kind ends within 10 days. */
+  confirmNearDuplicate?: boolean
+}
+
+/**
+ * A deadline changed by hand: a manual row's title, due date, period and
+ * why; an open generated or imported row's due date only, by a manager or a
+ * partner with a reason (it becomes an override).
+ */
+export interface EditDeadlineInput {
+  id: number
+  title?: string | null
+  dueDate?: CivilDate | null
+  periodEnd?: CivilDate | null
+  periodStart?: CivilDate | null
+  taxYear?: string | null
+  /** For a manual row, its why; for an override, the reason, which is required. */
+  why?: string | null
+}
+
 export interface AssignDeadlinesInput {
   ids: number[]
   /** null: nobody. */
@@ -345,6 +389,8 @@ export const DEADLINE_HEALTH_CHECKS = [
   'H16',
   'H17',
   'H18',
+  'H12',
+  'H13',
   'deadline_check_late',
   'vat_no_valid_vrn',
   'vat_number_shared',
@@ -665,6 +711,14 @@ export interface ComplianceContract {
   'deadlines.health': ChannelSpec<void, DeadlineHealth>
   /** Sweeps the old open periods the workbook brought, one kind at a time (partners; 07 §6.4): counts only with `preview: true`. */
   'deadlines.sweep': ChannelSpec<SweepDeadlinesInput, SweepDeadlinesResult>
+  /** Adds a deadline by hand (07 §36.6): staff for their own clients, managers and partners for any. */
+  'deadlines.add': ChannelSpec<AddDeadlineInput, DeadlineChangeResult>
+  /** Changes a deadline by hand; a generated or imported row's due date only by a manager or a partner, with a reason. */
+  'deadlines.edit': ChannelSpec<EditDeadlineInput, DeadlineChangeResult>
+  /** "Undo the override" (managers and partners): the rules' date again, or the workbook's. */
+  'deadlines.revertToRules': ChannelSpec<{ id: number }, DeadlineChangeResult>
+  /** Removes an open deadline added by hand, with no HMRC submission: the person who added it, a manager or a partner. */
+  'deadlines.remove': ChannelSpec<{ id: number }, { removed: number }>
 
   'hmrc.list': ChannelSpec<HmrcListQuery, HmrcList>
   'hmrc.get': ChannelSpec<{ id: number }, HmrcSubmission>
@@ -692,6 +746,10 @@ export const complianceChannels = {
   'deadlines.recheck': { kind: 'write' },
   'deadlines.health': { kind: 'read' },
   'deadlines.sweep': { kind: 'write' },
+  'deadlines.add': { kind: 'write' },
+  'deadlines.edit': { kind: 'write' },
+  'deadlines.revertToRules': { kind: 'write' },
+  'deadlines.remove': { kind: 'write' },
 
   'hmrc.list': { kind: 'read' },
   'hmrc.get': { kind: 'read' },

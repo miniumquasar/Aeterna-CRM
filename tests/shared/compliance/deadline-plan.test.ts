@@ -1922,3 +1922,72 @@ describe('planDeadlineChanges: HMRC’s received date over a filing date the swe
     expect(planDeadlineChanges({ client: ALDER_CLIENT, facts: frozen, stored: [swept(), ...others()], today: '2026-11-10' }).steps.filter((x) => x.action === 'refile')).toEqual([])
   })
 })
+
+describe('planDeadlineChanges: manual rows are noted, never changed (P7.37)', () => {
+  const TODAY = '2026-10-27'
+  const ACCOUNTS_RULE = 'accounts.private.9m@2026.13'
+  /** Alder's accounts to 31 Mar 2026 (id 1), its date changed by a manager: due 31 Jan 2027, where the rules give 31 Dec 2026. */
+  const overridden = (dueDate = '2027-01-31'): StoredDeadline[] =>
+    changed(ALDER_ROWS_NOW, { 1: { origin: 'manual', rule: `manual:override:generated:${ACCOUNTS_RULE}`, dueDate, basis: 'Changed by Pat Partner: Companies House extension' } })
+  const plan = (rows: StoredDeadline[], facts: DeadlineFacts = ALDER_FACTS, client: DeadlinePlanInput['client'] = ALDER_CLIENT): DeadlinePlan =>
+    planDeadlineChanges({ client, facts, stored: rows, today: TODAY })
+  const notesOf = (p: DeadlinePlan): Array<[string, number, string | null, boolean]> => p.manualNotes.map((n) => [n.code, n.deadlineId, n.rulesDueDate, n.override])
+  /** The steps that name a row, or add one on a key, of the rows given. */
+  const touching = (p: DeadlinePlan, rows: StoredDeadline[]): DeadlineStep[] => {
+    const ids = new Set(rows.map((r) => r.id))
+    const keys = new Set(rows.map((r) => `${r.kind}|${r.periodEnd}|${r.source}`))
+    return p.steps.filter((s) => (s.action === 'insert' ? keys.has(`${s.kind}|${s.periodEnd}|${s.source}`) : ids.has(s.id)))
+  }
+
+  it('notes an override whose key the rules give with another due date (override_stale), and leaves it as it is', () => {
+    const rows = overridden()
+    const p = plan(rows)
+    expect(p.steps).toEqual([])
+    expect(notesOf(p)).toEqual([['override_stale', 1, '2026-12-31', true]])
+    expect(p.manualNotes[0]).toMatchObject({ kind: 'accounts', periodEnd: '2026-03-31', dueDate: '2027-01-31' })
+    expect(p.manualNotes[0].message).toBe(
+      'Kept by hand as due 31 Jan 2027; the rules give this Annual accounts for Year ending 31 Mar 2026 as due 31 Dec 2026. Check the date, or undo the override.'
+    )
+  })
+
+  it('notes nothing for a manual row the rules give with the same due date', () => {
+    expect(plan(overridden('2026-12-31')).manualNotes).toEqual([])
+  })
+
+  it('notes an override whose key the rules no longer give (manual_off_rules) and never removes or retires it, though the generated rows around it go', () => {
+    const rows = overridden()
+    const p = plan(rows, NO_VAT_NO_ACCOUNTS)
+    expect(notesOf(p)).toEqual([['manual_off_rules', 1, null, true]])
+    expect(p.manualNotes[0].message).toBe('Kept by hand: the rules don’t give this Annual accounts for Year ending 31 Mar 2026. Check the client’s services and dates, or mark it not needed if it no longer applies.')
+    expect(touching(p, rows.filter((r) => r.id === 1))).toEqual([])
+    expect(p.steps.some((s) => s.action === 'remove' || s.action === 'retire')).toBe(true)
+  })
+
+  it('notes a statutory row added by hand that the rules don’t give, and an override of a row the rules give again, but never an *other* row or a closed one', () => {
+    const rows = [
+      ...ALDER_ROWS_NOW,
+      row(20, 'self_assessment', '2026-04-05', '2027-01-31', 'manual', 'Added by Sam Staff on 1 Oct 2026: director’s return', { origin: 'manual', taxYear: '2025-26' }),
+      row(21, 'other', '2026-12-31', '2027-01-15', 'manual', 'Added by Sam Staff on 1 Oct 2026: grant claim', { origin: 'manual', source: 'manual:1' }),
+      row(22, 'self_assessment', '2025-04-05', '2026-01-31', 'manual', 'Added by hand', { origin: 'manual', taxYear: '2024-25', status: 'filed' })
+    ]
+    const p = plan(rows)
+    expect(notesOf(p)).toEqual([['manual_off_rules', 20, null, false]])
+    expect(touching(p, rows.slice(-3))).toEqual([])
+  })
+
+  it('asks the rules about a manual row’s own period end, however far ahead it is, and adds nothing beside it', () => {
+    const far = row(30, 'vat_return', '2031-03-31', '2031-05-10', 'manual', 'Added by hand', { origin: 'manual' })
+    const p = plan([...ALDER_ROWS_NOW, far])
+    expect(p.manualNotes.map((n) => [n.code, n.deadlineId, n.rulesDueDate, n.override])).toEqual([['override_stale', 30, '2031-05-07', false]])
+    expect(p.manualNotes[0].message.endsWith('as due 7 May 2031. Check the date.')).toBe(true)
+    expect(touching(p, [far])).toEqual([])
+    expect(plan([...ALDER_ROWS_NOW, { ...far, dueDate: '2031-05-07' }]).manualNotes).toEqual([])
+  })
+
+  it('notes nothing for a client the practice no longer acts for', () => {
+    expect(plan(overridden(), ALDER_FACTS, { ...ALDER_CLIENT, status: 'former_client' }).manualNotes).toEqual([])
+  })
+})
+
+/** Alder with only its confirmation statements: the rules give no accounts, Corporation Tax or VAT. */
+const NO_VAT_NO_ACCOUNTS: DeadlineFacts = { ...ALDER_FACTS, services: [service('confirmation_statement')] }

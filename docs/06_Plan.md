@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `6201e94`; the app's code is as at `63b6b20` · **Last recorded pass:** 275, on `6201e94` (the full check of `feat/deadline-later-window`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/manual-deadlines`, from the integration branch at `451b600`; the app's code is as at `cc03fba` · **Last recorded pass:** 275, on `6201e94` (the full check of `feat/deadline-later-window`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 71 of 115 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 76 of 116 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **754 of 1059 done** |
+| **All** | | **759 of 1060 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 220 (65 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 221 (70 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -6760,7 +6760,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
 
 ### 7C. OD-46: deadlines by hand, stopping deadlines, accounting periods (C15.14–C15.33)
 
-- [ ] P7.34 Add the manual deadline service: add, edit, override, undo the override and remove
+- [x] P7.34 Add the manual deadline service: add, edit, override, undo the override and remove — 5b9a679
   - Why: C15.14; 07 §36.6; OD-46 part 4 (add a deadline or change a due date by hand); roles OD-53 (§30.7)
   - Files: `src/main/records/compliance/manual.ts` (new, proposed name), `src/shared/domain/deadlines.ts`, `tests/main/compliance/manual.test.ts` (new, proposed name)
   - Depends on: P2.53, P7.23, P7.24
@@ -6768,8 +6768,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/manual.test.ts tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/manual-deadlines`
   - Commit: `feat(compliance): add, override and remove deadlines by hand`
+  - Note: Built src/main/records/compliance/manual.ts (addDeadline, editDeadline, revertToRules, removeDeadline: client-scoped, audited before and after, roles per §30.7) and pure nearDuplicate() in src/shared/domain/deadlines.ts, with tests/main/compliance/manual.test.ts covering each path, the refusals and an override kept through two rechecks. Gates on 5b9a679: npm run gate (typecheck, lint, related tests) passes; tests/shared/compliance/deadlines.test.ts passes. The channels come with P7.35; the full npm test and the app build run at the branch's merge.
 
-- [ ] P7.35 Declare, handle and classify the manual deadline channels
+- [x] P7.35 Declare, handle and classify the manual deadline channels — c285381
   - Why: C15.15; 07 §36.6, §33 (channels rule); OD-53
   - Files: `src/shared/contracts/compliance.ts`, `src/main/ipc/compliance.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P2.53, P7.34, P1.42
@@ -6777,8 +6778,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/manual-deadlines`
   - Commit: `feat(compliance): add the manual deadline channels`
+  - Note: Declared deadlines.add, .edit, .revertToRules and .remove in the compliance contract (with AddDeadlineInput and EditDeadlineInput) as writes refused while read-only, handled through P7.34's manual service, with the handler header listing them; being client-scoped, they are classified by proveClientScoping() fixtures in tests/main/access/compliance-aml.test.ts (the access matrix's rule since P1.47a, so that file replaces the listed tests/main/access-matrix.test.ts, which passes unchanged with tests/contract.test.ts). Gates on c285381: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke. manual.ts still carries its own copies of the two input types (changing it would be a fourth file).
 
-- [ ] P7.35a Test the manual deadline handlers
+- [x] P7.35a Test the manual deadline handlers — fd19853
   - Why: C15.15a; 07 §36.6, §33 (handler tests are the lettered task)
   - Files: `tests/main/compliance/manual-handlers.test.ts` (new, proposed name)
   - Depends on: P2.53, P7.35
@@ -6786,6 +6788,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/manual-handlers.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/manual-deadlines`
   - Commit: `test(compliance): cover the manual deadline handlers`
+  - Note: Added tests/main/compliance/manual-handlers.test.ts: the four manual deadline channels through the real registry, each allowed for its roles and refused for staff on another person's client, staff choosing another assignee, staff overriding a rules date and staff reverting; each refused while read-only with nothing changed or audited; staff adding another date on a key the rules give get the §36.6 message. Gates on fd19853: npm run gate (typecheck, lint, related tests) passes; the new test passes (12 tests); no screen changed, so no smoke.
 
 - [ ] P7.36 Build the deadline editor: hook, presenter and container wiring
   - Why: C15.16; 07 §36.6; OD-46 part 4
@@ -6806,15 +6809,25 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `feat(compliance): add the manual actions to the deadline dialog`
   - Note: 07 lists only the presenter and the test; the hook is added so the calls stay out of the presenter (`CLAUDE.md`).
 
-- [ ] P7.37 Add the plan notes for manual rows and health checks H12 and H13
+- [x] P7.37 Add the plan notes for manual rows and health checks H12 and H13 — 8e55485
   - Why: C15.17; 07 §36.6, §36.9
-  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Files: `src/shared/domain/deadline-plan.ts`, `src/main/records/compliance/manual.ts` (takes the override prefix from the planner), `tests/shared/compliance/deadline-plan.test.ts`; split under plan rule 2, as the planner lives in `deadline-plan.ts` (P7.22), not in `deadlines.ts`, and the health checks need the contract's ids as a fourth file: H12 and H13 are P7.37a
   - Depends on: P2.53, P7.34, P7.18
-  - Acceptance: the plan carries `manual_off_rules` (a manual statutory row whose key the rules no longer give) and `override_stale` (an open manual statutory row whose key the rules give with a different due date, overrides included); the rules never insert beside, update or remove a manual row; `deadlineHealth()` gains H12 (manual rows off the rules) and H13 (manual statutory rows whose due date differs from the rules, overrides included), with tests.
-  - Verify: `npm test -- tests/main/compliance/health.test.ts tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
-  - Note: the planner lives in `src/shared/domain/deadline-plan.ts` after P7.22; 07 lists `deadlines.ts` here, so the notes may need that file instead, which would be a fourth file.
+  - Acceptance: the plan carries `manualNotes`: `manual_off_rules` (an open manual statutory row whose key the rules no longer give) and `override_stale` (an open manual statutory row whose key the rules give with a different due date, overrides included), from a pure `manualRowNotes(stored, facts)` that asks the rules about each row's own period end; the rules never insert beside, update or remove a manual row, with tests; P7.37a adds H12 and H13 to `deadlineHealth()`.
+  - Verify: `npm test -- tests/shared/compliance/deadline-plan.test.ts tests/main/compliance/manual.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/manual-deadlines`
   - Commit: `feat(compliance): note manual rows off the rules in the plan and the health check`
+  - Note: The planner carries manualNotes from a pure manualRowNotes(stored, facts): manual_off_rules and override_stale for open manual statutory rows, asking the rules about each row's own period end and changing nothing; tests prove the rules never insert beside, update or remove a manual row, and manual.ts takes the override prefix from the planner. Split under plan rule 2: H12 and H13 are P7.37a. Gates on 8e55485: npm run gate (typecheck, lint, related tests) pass; no screen changed, so no smoke.
+
+- [x] P7.37a Add health checks H12 and H13 for manual rows the rules disagree with — cc03fba
+  - Why: P7.37 split under plan rule 2 (the contract's check ids are its fourth file); C15.17; 07 §36.6, §36.9 (H12, H13)
+  - Files: `src/shared/contracts/compliance.ts` (the ids `H12` and `H13`), `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P2.53, P7.37
+  - Acceptance: `deadlineHealth()` gains H12 (open manual statutory rows off the rules: `manual_off_rules`) and H13 (open manual statutory rows whose due date differs from the rules, overrides included: `override_stale`), both read through `manualRowNotes()` so they count exactly what the plan notes, for live clients, unit `deadlines`, by kind, after H8's section's existing checks and before `deadline_check_late`; tests prove each count and that a manual row the rules give with the same date, an *other* row, a closed row and a former client's rows are not counted.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/manual-deadlines`
+  - Commit: `feat(compliance): count manual rows the rules disagree with in the health check`
+  - Note: deadlineHealth() gains H12 (open manual statutory rows off the rules) and H13 (those the rules give another due date, overrides included), unit deadlines, by kind, after H18, both read through manualRowNotes() so they count what the plan notes; the contract gains the ids, with tests. Gates on cc03fba: npm run gate (typecheck, lint, related tests) and smoke pass.
 
 - [ ] P7.38 Add `ceased_on` and `trading_ceased_on` to clients (clients migration 0415)
   - Why: C15.18; 07 §36.5 (two dates, not one); OD-46 part 4

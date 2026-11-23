@@ -518,6 +518,66 @@ describe('the deadline health check', () => {
     })
   })
 
+  describe('H12 and H13: deadlines kept by hand that the rules disagree with (07 §36.6, §36.9, C15.17)', () => {
+    const marchYearEnd = { year_end_month: 3, year_end_day: 31, incorporation_date: '2015-06-01' }
+    /** A company with a March year end and the services given (running unless `active` is 0). */
+    const company = (services: string[], values: Record<string, Value> = {}, active = 1): number => {
+      const id = client({ ...marchYearEnd, ...values })
+      for (const s of services) service(id, s, active)
+      return id
+    }
+    const OVERRIDE = { origin: 'manual', rule: 'manual:override:generated:accounts.private.9m@2026.13' } as const
+    const BY_HAND = { origin: 'manual', rule: 'manual' } as const
+
+    it('counts manual statutory rows off the rules (H12) and those the rules give another due date (H13), overrides included, by kind', () => {
+      // The rules give accounts to 31 March 2026 due 31 December 2026: kept by hand with that date, nothing to say.
+      deadline(company(['accounts']), 'accounts', '2026-03-31', '2026-12-31', OVERRIDE)
+      // An *other* row, a filed row and a former client's row are never counted.
+      const quiet = company(['accounts'])
+      deadline(quiet, 'other', '2026-12-31', '2027-01-15', { ...BY_HAND, source: 'manual:1' })
+      deadline(quiet, 'self_assessment', '2025-04-05', '2026-01-31', { ...BY_HAND, status: 'filed' })
+      deadline(company(['accounts'], { status: 'former_client' }), 'accounts', '2026-03-31', '2027-01-31', OVERRIDE)
+      // Generated and imported rows are the plan's own business, not these checks'.
+      deadline(company(['accounts']), 'accounts', '2026-03-31', '2027-01-31', { origin: 'generated', rule: 'accounts.private.9m@2026.13' })
+      expect(check('H12')).toMatchObject({ unit: 'deadlines', count: 0, parts: [] })
+      expect(check('H13')).toMatchObject({ unit: 'deadlines', count: 0, parts: [] })
+
+      // A month's extension by hand: the rules still give 31 December.
+      deadline(company(['accounts']), 'accounts', '2026-03-31', '2027-01-31', OVERRIDE)
+      // A VAT return added by hand years ahead, a few days off the rules' date: the rules are asked about its own period end.
+      deadline(company(['vat'], { vat_stagger: '1' }), 'vat_return', '2031-03-31', '2031-05-10', BY_HAND)
+      // A Self Assessment return added by hand for a company: the rules give none.
+      deadline(company(['accounts']), 'self_assessment', '2026-04-05', '2027-01-31', BY_HAND)
+      // An override whose service has stopped: the rules no longer give its key.
+      deadline(company(['accounts'], {}, 0), 'accounts', '2026-03-31', '2027-01-31', OVERRIDE)
+      expect(check('H12')).toMatchObject({
+        unit: 'deadlines',
+        count: 2,
+        parts: [
+          { kind: 'accounts', count: 1 },
+          { kind: 'self_assessment', count: 1 }
+        ]
+      })
+      expect(check('H13')).toMatchObject({
+        unit: 'deadlines',
+        count: 2,
+        parts: [
+          { kind: 'accounts', count: 1 },
+          { kind: 'vat_return', count: 1 }
+        ]
+      })
+    })
+
+    it('counts exactly what the plan notes: the row put back on the rules’ date, or marked not needed, passes', () => {
+      const id = deadline(company(['accounts']), 'accounts', '2026-03-31', '2027-01-31', OVERRIDE)
+      const off = deadline(company(['accounts']), 'self_assessment', '2026-04-05', '2027-01-31', BY_HAND)
+      expect([check('H12').count, check('H13').count]).toEqual([1, 1])
+      db.prepare("UPDATE deadlines SET due_date = '2026-12-31' WHERE id = ?").run(id)
+      db.prepare("UPDATE deadlines SET status = 'not_needed', not_needed_reason = 'Not needed', done_at = '2026-10-27T12:00:00.000Z' WHERE id = ?").run(off)
+      expect([check('H12').count, check('H13').count]).toEqual([0, 0])
+    })
+  })
+
   it('writes nothing, and gives counts and the workbook’s VAT periods texts, never a name or a code', () => {
     const names: string[] = []
     const named = (values: Record<string, Value>): number => {

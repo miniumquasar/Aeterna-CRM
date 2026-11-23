@@ -1248,7 +1248,7 @@ Opened by **Request authorisation…** on a service row of the client file's HMR
 
 ### 13.8 Add, edit and remove a deadline by hand (target)
 
-07 §36.6; OD-53; tasks C15.14 to C15.16a. Channels `deadlines.add`, `deadlines.edit`, `deadlines.revertToRules`, `deadlines.remove` (proposed): writes, client-scoped, refused while read-only, audited with before and after values.
+07 §36.6; OD-53; tasks C15.14 to C15.16a. Channels `deadlines.add`, `deadlines.edit`, `deadlines.revertToRules`, `deadlines.remove` (declared and handled by P7.35, in `src/shared/contracts/compliance.ts` and `src/main/ipc/compliance.ts`): writes, client-scoped, refused while read-only, audited with before and after values.
 
 | Dialog or action | Behaviour | Status |
 |---|---|---|
