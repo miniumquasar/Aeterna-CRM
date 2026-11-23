@@ -7094,7 +7094,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Why: C15.26a; 07 §36.7 (examples)
   - Files: `tests/shared/compliance/deadlines.test.ts`
   - Depends on: P2.53, P7.46
-  - Acceptance: the §36.7 examples hold (extended 1 Apr 2026 – 30 Jun 2027: accounts 31 Mar 2028, both CT600s 30 Jun 2028, payments 1 Jan 2028 and 1 Apr 2028; extended first period incorporated 1 Jan 2026 to 30 Jun 2027: accounts 1 Oct 2027; first period shortened to 31 Mar 2027 by notice on 1 Sep 2027: 1 Dec 2027; shortened 1 Apr – 31 Dec 2026 with notice on 15 Oct 2026: 30 Sep 2027); the 30-month administration-extended period gives the three CT periods, CT600s, payments and accounts date of §36.7.
+  - Acceptance: the §36.7 examples hold (extended 1 Apr 2026 – 30 Jun 2027: accounts 31 Mar 2028, both CT600s 30 Jun 2028, payments 1 Jan 2028 and 1 Apr 2028; extended first period incorporated 1 Jan 2026 to 30 Jun 2027: accounts 1 Oct 2027; first period incorporated 15 Apr 2026 (reference date 30 Apr 2027) shortened to 31 Mar 2027 by notice on 1 Sep 2027: 31 Dec 2027, by notice on 1 Dec 2027: 1 Mar 2028; shortened 1 Apr – 31 Dec 2026 with notice on 15 Oct 2026: 30 Sep 2027); the 30-month administration-extended period gives the three CT periods, CT600s, payments and accounts date of §36.7.
   - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/accounting-periods`
   - Commit: `test(compliance): cover due dates for recorded accounting periods`
