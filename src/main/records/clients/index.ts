@@ -21,6 +21,13 @@
  *   clientDisplayName({ name, code }), isNoLongerClient(…), noLongerLabel(…)
  *       From @shared/domain/client-status, for both processes.
  *
+ *   setClientStatus(db, actor, { ids, status }, now)
+ *   setStopDates(db, actor, { clientId, ceasedOn?, tradingCeasedOn? }, now)
+ *       For compliance's Stop deadlines… and its undo (07 §36.5): the status
+ *       a stop changes and puts back, and the two stop dates, which
+ *       clients.update refuses. Both are validated, audited and announced,
+ *       and join the caller's transaction.
+ *
  *   SEALED
  *       The field-crypto contexts the client's sealed columns use (the
  *       import domain seals NI numbers and authentication codes with them).
@@ -40,6 +47,7 @@ export {
   type ClientChangeListener,
   type ClientRegister
 } from './hooks'
+export { setClientStatus, setStopDates } from './clients'
 export { SEALED, clientLabel } from './rows'
 export { nameKey, searchText } from './search'
 export { liveClientsSql, currentClientSql, noLongerClientSql, clientViewSql, clientDisplayName, isNoLongerClient, noLongerLabel } from '@shared/domain/client-status'

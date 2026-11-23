@@ -6858,6 +6858,15 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(clients): set the stop dates only through setStopDates`
 
+- [ ] P7.39b Carry the stop dates on `Client`, read-only
+  - Why: C15.19; 07 §36.5. Split off P7.39 under plan rule 2: `Client` reading both dates needs the hand-written `ClientRow` and `toClient()` in `rows.ts` and the renderer tests' `Client` fixture, a fourth and fifth code file.
+  - Files: `src/shared/contracts/clients.ts`, `src/main/records/clients/rows.ts`, `tests/renderer/clients/kit.tsx`
+  - Depends on: P2.53, P7.39
+  - Acceptance: `Client` carries `ceasedOn` and `tradingCeasedOn` (civil dates or null), read from `clients.ceased_on` and `clients.trading_ceased_on` by `toClient()`; `ClientRow` lists both columns; `ClientInput` still refuses them (P7.39); the renderer fixture's client has both null.
+  - Verify: `npm test -- tests/main/clients tests/renderer/clients`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(clients): show the stop dates on the client, read-only`
+
 - [ ] P7.39a Test the stop-date guard and `setStopDates`
   - Why: C15.19a; 07 §36.5
   - Files: `tests/main/clients/clients.test.ts`
