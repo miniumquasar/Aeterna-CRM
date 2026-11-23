@@ -5,20 +5,27 @@
  * loaded through the vault; the commit held to the file its report was made
  * from; what a partner leaves out of an import (07 §5): refused when it
  * names a sheet the import needs, held to the preview at commit, and carried
- * by the result and the list of imports; the data explorer's channels.
+ * by the result and the list of imports; the data explorer's channels; one
+ * held value shown in clear through `import.revealHeld`, only to a partner
+ * who has confirmed their password in the last REAUTH_MINUTES (07 §4.4), the
+ * look recorded without the value (07 §7.5, P5.17b).
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setBackupPlatform } from '@main/backup/platform'
 import { REQUIRED_SHEETS } from '@main/import/adapters/master-workbook'
+import { HELD_PAYLOAD_CONTEXT } from '@main/import/core/project'
 import { setImportPlatform } from '@main/import/platform'
 import { clearSelections } from '@main/import/selections'
 import { OMIT_MAX_CLIENT_KEYS, OMIT_MAX_SHEETS } from '@main/import/service'
-import type { ImportOmissionRequest, ImportReport } from '@shared/contracts/import'
+import { encryptField } from '@main/security/field-crypto'
+import type { Db } from '@main/db/connection'
+import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { HELD_REVEAL_ACTIONS, type HeldRowKind, type ImportOmissionRequest, type ImportReport } from '@shared/contracts/import'
 import { setupProgressStates } from '@main/auth/setup-state'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
-import { createTestDb } from '../../helpers/db'
+import { createTestDb, TEST_PASSWORD } from '../../helpers/db'
 import { fixtureSheets, writeFixtureWorkbook } from '../../fixtures/workbook'
 import { changes, count, fixtureFile, NOW, tempDir } from './helpers'
 
@@ -343,5 +350,109 @@ describe('import handlers', () => {
     expect(page.total).toBe(3)
     expect(page.columns.map((c) => c.name)).not.toContain('password_hash')
     expect(await ipc.call('data.rows', { table: 'credential_secrets' })).toMatchObject({ ok: false, error: { code: 'not_found' } })
+  })
+})
+
+/**
+ * The reveal's recent-password rule, through the real registry (07 §4.4,
+ * P5.17a's handler): actor, then partners only, then a proof from
+ * `auth.reauth` (or signing in) no older than REAUTH_MINUTES, then the
+ * service opens the value and records the look. The held rows are made by
+ * hand, sealed as the import seals them; no real client data.
+ */
+describe('import.revealHeld: a held value shown only after a recent password (P5.17b)', () => {
+  const ADDRESS = 'jane.made-up@example.org'
+  const NAME = 'Jane Madeup'
+  const LOGIN_ID = 'ab-made-up-77'
+
+  function hold(db: Db, kind: HeldRowKind, sourceId: string, row: number, payload: Record<string, unknown>): number {
+    const r = db
+      .prepare(
+        `INSERT INTO import_held_rows (source_system, external_key, kind, source_sheet, source_row, source_id, payload_enc, status, expires_on)
+         VALUES ('test-source', ?, ?, ?, ?, ?, ?, 'held', '2027-01-18')`
+      )
+      .run(`${kind}:${sourceId}`, kind, kind === 'email' ? 'Email_Directory' : 'Credentials', row, sourceId, encryptField(JSON.stringify(payload), HELD_PAYLOAD_CONTEXT))
+    return Number(r.lastInsertRowid)
+  }
+
+  /** A practice on a clock the test moves, with one held email address and one held user ID. */
+  function heldPractice(): { ipc: TestIpc; db: Db; email: number; login: number; advance(ms: number): void } {
+    const { db } = createTestDb()
+    let at = NOW
+    const ipc = createTestIpc(db, { now: () => at })
+    const email = hold(db, 'email', 'EM-0457', 212, { address: ADDRESS, nameOnRecord: NAME, matchedTo: null, action: null, source: 'Inbox', notes: 'Met at the made-up fair' })
+    const login = hold(db, 'login', 'CRED-0005', 6, { platform: 'HMRC', loginId: LOGIN_ID, lastVerified: null, notes: null })
+    return { ipc, db, email, login, advance: (ms) => void (at = new Date(at.getTime() + ms)) }
+  }
+
+  const askedFor = (kind: HeldRowKind): { ok: false; error: { code: 'forbidden'; message: string; field: string } } => ({
+    ok: false,
+    error: { code: 'forbidden', message: `For your security, enter your password again to ${HELD_REVEAL_ACTIONS[kind]}.`, field: REAUTH_REQUIRED_FIELD }
+  })
+  const looks = (db: Db): number => count(db, 'audit_log', "action = 'import.revealHeld'")
+  const stillSealed = (db: Db): number => count(db, 'import_held_rows', "status = 'held' AND payload_enc IS NOT NULL")
+
+  it('refuses a partner without a proof with exactly forbidden, field reauth, naming what the row holds, and opens and records nothing', async () => {
+    const { ipc, db, email, login } = heldPractice()
+    ipc.signInAs('partner')
+    const before = ipc.auditCount()
+    const refused = await ipc.call('import.revealHeld', { id: email })
+    expect(refused).toEqual(askedFor('email'))
+    expect(await ipc.call('import.revealHeld', { id: login })).toEqual(askedFor('login'))
+    expect(REAUTH_REQUIRED_FIELD).toBe('reauth')
+    expect(HELD_REVEAL_ACTIONS).toEqual({ email: 'show a held email address', login: 'show a held user ID' })
+    // Nothing of the value reached the refusal, the log or the rows.
+    expect(JSON.stringify(refused)).not.toContain('made-up')
+    expect(ipc.auditCount()).toBe(before)
+    expect(looks(db)).toBe(0)
+    expect(stillSealed(db)).toBe(2)
+  })
+
+  it('shows the value after auth.reauth, does not ask again while the proof lasts, and asks again once it has lapsed', async () => {
+    const { ipc, db, email, login, advance } = heldPractice()
+    ipc.signInAs('partner')
+    expect(await ipc.call('import.revealHeld', { id: email })).toEqual(askedFor('email'))
+    await ipc.ok('auth.reauth', { password: TEST_PASSWORD })
+    expect(await ipc.ok('import.revealHeld', { id: email })).toEqual({
+      id: email,
+      sourceRef: 'Email_Directory row 212 (EM-0457)',
+      value: { kind: 'email', address: ADDRESS, nameOnRecord: NAME, matchedTo: null, action: null, source: 'Inbox', notes: 'Met at the made-up fair' }
+    })
+    expect(looks(db)).toBe(1)
+    // A further Show in the same window, inside REAUTH_MINUTES, does not ask again (07 §4.4).
+    advance(REAUTH_MINUTES * 60_000 - 1_000)
+    expect(await ipc.ok('import.revealHeld', { id: login })).toEqual({ id: login, sourceRef: 'Credentials row 6 (CRED-0005)', value: { kind: 'login', platform: 'HMRC', loginId: LOGIN_ID, lastVerified: null, notes: null } })
+    expect(looks(db)).toBe(2)
+    // Once the proof has lapsed the password is asked for again, and nothing more is recorded.
+    advance(2_000)
+    const before = ipc.auditCount()
+    expect(await ipc.call('import.revealHeld', { id: email })).toEqual(askedFor('email'))
+    expect(ipc.auditCount()).toBe(before)
+    // Each look is recorded with where the row came from and the kind word, never the value (07 §7.5).
+    const recorded = db.prepare("SELECT summary, before_json, after_json FROM audit_log WHERE action = 'import.revealHeld' ORDER BY id").all() as Array<{ summary: string; before_json: string | null; after_json: string }>
+    expect(recorded.map((r) => r.summary)).toEqual(['Looked at the held email address from Email_Directory row 212 (EM-0457)', 'Looked at the held user ID from Credentials row 6 (CRED-0005)'])
+    const logged = JSON.stringify(recorded)
+    for (const value of [ADDRESS, 'jane.made-up', NAME, 'made-up fair', LOGIN_ID]) expect(logged).not.toContain(value)
+    // A look changes nothing: both rows are still held, their values still sealed.
+    expect(stillSealed(db)).toBe(2)
+  })
+
+  it('refuses staff and managers forbidden before the password is asked for, even with a fresh proof, and records nothing', async () => {
+    const { ipc, db, email, login } = heldPractice()
+    const partnersOnly = { ok: false, error: { code: 'forbidden', message: 'Only a partner can see what the import held back.' } }
+    for (const role of ['staff', 'manager'] as const) {
+      ipc.signInAs(role)
+      // Without a proof the refusal is the role's, with no reauth field: the password dialog never opens.
+      expect(await ipc.call('import.revealHeld', { id: email })).toEqual(partnersOnly)
+      expect(await ipc.call('import.revealHeld', { id: login })).toEqual(partnersOnly)
+      // A password confirmed does not open it either.
+      await ipc.ok('auth.reauth', { password: TEST_PASSWORD })
+      const before = ipc.auditCount()
+      expect(await ipc.call('import.revealHeld', { id: email })).toEqual(partnersOnly)
+      expect(await ipc.call('import.revealHeld', { id: login })).toEqual(partnersOnly)
+      expect(ipc.auditCount()).toBe(before)
+    }
+    expect(looks(db)).toBe(0)
+    expect(stillSealed(db)).toBe(2)
   })
 })
