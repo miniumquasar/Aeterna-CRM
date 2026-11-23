@@ -79,7 +79,7 @@ function Details({ invoice: d, onClose, showClientLink }: { invoice: InvoiceDeta
   const pdf = useApiMutation('invoices.savePdf')
   const kind = INVOICE_KIND_LABELS[d.kind]
   const received = d.kind === 'invoice' ? d.grossPence - d.owedPence : 0
-  const credited = d.creditNotes.filter((c) => c.status !== 'cancelled' && c.status !== 'draft').reduce((s, c) => s + c.grossPence, 0)
+  const credited = d.creditedPence
 
   const lineColumns: Array<Column<InvoiceDetail['lines'][number]>> = [
     { id: 'description', header: 'Description', cell: (l) => <span className="text-fg">{l.description}</span> },

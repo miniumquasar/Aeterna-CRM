@@ -399,6 +399,22 @@ describe('Billing', () => {
     expect(callsTo(bridge, 'receipts.save')[0]).toMatchObject({ values: { clientId: 1, invoiceId: 5, amountPence: 70000 } })
     expect(await screen.findByText('£700.00 recorded')).toBeTruthy()
   })
+
+  it('shows the credited total main works out, not a sum of the credit notes it lists', async () => {
+    // The only credit note listed is a draft, which a sum in the screen would leave out; main's £200.00 is shown.
+    const draftNote = invoice({ id: 6, number: 'CN-0001', kind: 'credit_note', status: 'draft', grossPence: 30000, owedPence: 0, creditsInvoice: { id: 5, number: 'INV-0005' } })
+    installBridge({
+      'billing.summary': () => ok(summary),
+      'invoices.list': () => ok(invoiceList([invoice({})])),
+      'invoices.get': () => ok({ ...detail, owedPence: 50000, creditNotes: [draftNote], creditedPence: 20000 }),
+      'clients.get': () => ok({ id: 1, name: 'Alder Bakeries Ltd', code: 'CL0001' })
+    })
+    renderWithApp(<BillingScreen params={{ tab: 'invoices', invoice: 5 }} />)
+    const dialog = await screen.findByRole('dialog', { name: 'Invoice INV-0005' })
+    expect(within(dialog).getByText('Credited')).toBeTruthy()
+    expect(within(dialog).getByText('minus £200.00')).toBeTruthy()
+    expect(within(dialog).getByText('minus £500.00')).toBeTruthy()
+  })
 })
 
 describe('the client file’s Work tab', () => {
