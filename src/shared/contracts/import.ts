@@ -203,6 +203,8 @@ export interface ImportBatch {
   undoneBy: PersonRef | null
   totals: ImportTableStats
   clientMatching: ImportClientMatching | null
+  /** What the import left out on purpose, as its batch recorded it (07 §5): empty lists when nothing was, or for an import made before that was recorded. */
+  omitted: ImportLeftOut
   /** The most recent import still in place, which a partner can undo. */
   canUndo: boolean
 }

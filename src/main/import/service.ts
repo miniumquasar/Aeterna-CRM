@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import type { ImportBatch, ImportClientMatching, ImportCommitResult, ImportFileToken, ImportPasswordsPreview, ImportPreview, ImportSaveReportResult, ImportStatus, ImportTableStats, ImportUndoResult } from '@shared/contracts/import'
+import type { ImportBatch, ImportClientMatching, ImportCommitResult, ImportFileToken, ImportLeftOut, ImportPasswordsPreview, ImportPreview, ImportSaveReportResult, ImportStatus, ImportTableStats, ImportUndoResult } from '@shared/contracts/import'
 import type { WorkbookLoginLoadResult } from '@shared/contracts/references'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -32,8 +32,25 @@ import { forgetSelection, rememberSelection, selectionFor } from './selections'
 
 const emptyTotals = (): ImportTableStats => ({ insert: 0, update: 0, unchanged: 0, link: 0, conflicts: 0 })
 
+const textsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [])
+
+/**
+ * What a batch left out on purpose, from its statistics (`stats_json.omitted`,
+ * 07 §5): empty lists for an import made before that was recorded, or whose
+ * statistics can't be read.
+ */
+function leftOutOf(value: unknown): ImportLeftOut {
+  const body: Record<string, unknown> = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+  const cascade: ImportLeftOut['cascade'] = []
+  for (const c of Array.isArray(body.cascade) ? (body.cascade as unknown[]) : []) {
+    const row: Record<string, unknown> = typeof c === 'object' && c !== null ? (c as Record<string, unknown>) : {}
+    if (typeof row.table === 'string' && typeof row.label === 'string' && typeof row.count === 'number') cascade.push({ table: row.table, label: row.label, count: row.count })
+  }
+  return { clientKeys: textsOf(body.clientKeys), sheets: textsOf(body.sheets), cascade }
+}
+
 function toBatch(r: Record<string, unknown>, latestCommittedId: number | null, canCommit: boolean): ImportBatch {
-  let stats: { totals?: ImportTableStats; clientMatching?: ImportClientMatching } = {}
+  let stats: { totals?: ImportTableStats; clientMatching?: ImportClientMatching; omitted?: unknown } = {}
   try {
     stats = JSON.parse(String(r.stats_json ?? '{}')) as typeof stats
   } catch {
@@ -54,6 +71,7 @@ function toBatch(r: Record<string, unknown>, latestCommittedId: number | null, c
     undoneBy: typeof r.undone_by === 'number' && typeof r.undone_by_name === 'string' ? { id: r.undone_by, name: r.undone_by_name } : null,
     totals: stats.totals ?? emptyTotals(),
     clientMatching: stats.clientMatching ?? null,
+    omitted: leftOutOf(stats.omitted),
     canUndo: canCommit && status === 'committed' && id === latestCommittedId
   }
 }

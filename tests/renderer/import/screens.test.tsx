@@ -66,6 +66,7 @@ function batch(over: Partial<ImportBatch> = {}): ImportBatch {
     undoneBy: null,
     totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 },
     clientMatching: null,
+    omitted: { clientKeys: [], sheets: [], cascade: [] },
     canUndo: true,
     ...over
   }
