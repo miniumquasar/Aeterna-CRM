@@ -154,7 +154,7 @@ function EntryRow({ e, open, onToggle }: { e: AuditEntry; open: boolean; onToggl
               </thead>
               <tbody>
                 {e.changed.map((c) => (
-                  <tr key={c.field} className="border-t border-line/60">
+                  <tr key={c.field} className="hairline border-t">
                     <td className="py-1 pr-3 text-fg">{c.label}</td>
                     <td className="py-1 pr-3 font-mono text-fg-muted">{shortValue(c.before)}</td>
                     <td className="py-1 font-mono text-fg">{shortValue(c.after)}</td>
@@ -305,18 +305,18 @@ export default function AuditLogTab(): JSX.Element {
         <EmptyState size="sm" icon={filtered ? SearchX : ScrollText} title={filtered ? 'No entries match' : 'Nothing recorded yet'} body={filtered ? 'No entry matches the days, person, action, record, client and words chosen.' : 'Every change made in the app will be listed here.'} action={filtered ? <GlassButton onClick={clear}>Clear the choices</GlassButton> : undefined} />
       ) : (
         <GlassPanel padding="none" className={cx('px-5 transition-opacity', first.isFetching && 'opacity-70')} aria-busy={first.isFetching}>
-          <div className="hidden gap-4 border-b border-line/60 py-2 pl-10 text-xs text-fg-muted md:flex" aria-hidden>
+          <div className="hidden gap-4 hairline border-b py-2 pl-10 text-xs text-fg-muted md:flex" aria-hidden>
             <span className="w-36">When</span>
             <span className="w-36">Who</span>
             <span className="flex-1">What</span>
             <span className="w-56">Client or record</span>
           </div>
-          <ul className="divide-y divide-line/60" aria-label="Audit entries" data-testid="audit-entries">
+          <ul className="hairline divide-y" aria-label="Audit entries" data-testid="audit-entries">
             {entries.map((e) => (
               <EntryRow key={e.id} e={e} open={opened.has(e.id)} onToggle={() => toggle(e.id)} />
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 py-3 text-[13px] text-fg-muted">
+          <div className="flex flex-wrap items-center justify-between gap-3 hairline border-t py-3 text-[13px] text-fg-muted">
             <span>
               Showing {formatCount(entries.length)} of {plural(data.total, 'entry', 'entries')}.
             </span>
