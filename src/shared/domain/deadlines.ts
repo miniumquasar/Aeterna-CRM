@@ -12,7 +12,8 @@
  *
  *   periodsOfAccount(inputs, range)            (accounting-periods.ts) the periods of account, from the accounts on file
  *                                               (accountsOnFile), the year end and incorporation
- *   accountsDue(periodEnd, { incorporated })   9 months (corresponding date); first accounts longer than 12 months: 21 / 3 months
+ *   accountsDue(periodEnd, { incorporated })   9 months (corresponding date); first accounts longer than 12 months: the later of
+ *                                               9 months from the first anniversary of incorporation and 3 months (s442(3))
  *   ct600Due(periodEnd)                         12 months
  *   ctPaymentDue(periodEnd)                     9 months and 1 day
  *   vatReturnDue(periodEnd)                     1 month and 7 days
@@ -67,8 +68,13 @@ import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, 
  * (`accountsOnFile`); after the last, the period runs to the next year end,
  * taken as shortened (`period_change_assumed`) when the year end changed;
  * Corporation Tax splits any period of account over 12 months.
+ * 2026.14: first accounts over 12 months are due 9 months from the first
+ * anniversary of incorporation, not 21 months from incorporation, when that
+ * is later than 3 months after the period end (CA 2006 s442(3), OD-54,
+ * C15.7). It differs only for an incorporation on 28 February, where the
+ * anniversary is a month end and the incorporation is not, or the reverse.
  */
-export const DEADLINE_RULES_VERSION = '2026.13'
+export const DEADLINE_RULES_VERSION = '2026.14'
 
 // ── Kinds of deadline ───────────────────────────────────────────────────────
 
@@ -207,14 +213,25 @@ export function taxYearOf(date: CivilDate): string {
 
 /**
  * Private company and LLP accounts to Companies House (Companies Act 2006
- * s442): 9 months after the accounting reference date, to the
- * corresponding date. First accounts covering more than 12 months: the
- * later of 21 months after incorporation and 3 months after the period end.
+ * s442(2)): 9 months after the accounting reference date, to the
+ * corresponding date (s443). First accounts covering more than 12 months,
+ * whether set at incorporation, extended or shortened (s442(3)): the later
+ * of 9 months from the first anniversary of incorporation and 3 months
+ * after the period end. The 9 months run from the anniversary itself, so an
+ * anniversary on a month end ends on a month end: incorporated 28 Feb 2024,
+ * the anniversary 28 Feb 2025 gives 30 Nov 2025; incorporated 28 Feb 2023,
+ * the anniversary 28 Feb 2024 gives 28 Nov 2024. A 29 February
+ * incorporation's anniversary is 28 February.
  */
 export function accountsDue(periodEnd: CivilDate, options: { incorporated?: CivilDate | null } = {}): CivilDate {
   const inc = options.incorporated ?? null
-  if (inc && isLongFirstPeriod(periodEnd, inc)) return later(monthsOn(inc, 21), monthsOn(periodEnd, 3))
+  if (inc && isLongFirstPeriod(periodEnd, inc)) return later(monthsOn(firstAnniversary(inc), 9), monthsOn(periodEnd, 3))
   return monthsOn(periodEnd, 9)
+}
+
+/** The first anniversary of incorporation: the same day a year on, 29 February falling on the 28th. */
+function firstAnniversary(incorporated: CivilDate): CivilDate {
+  return addMonths(incorporated, 12)
 }
 
 /** A charity's annual return and accounts to the Charity Commission: 10 months after the year end. */
@@ -1118,7 +1135,7 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
           basis: checked(
             end,
             long
-              ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 21 months after incorporation and 3 months after the period end (Companies House)`
+              ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 9 months from the first anniversary of incorporation and 3 months after the period end (Companies House)`
               : first
                 ? `First accounts, for ${d(inc!)} to ${d(end)}: 9 months after the period end (${who}, Companies House)`
                 : p.problem

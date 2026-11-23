@@ -62,16 +62,37 @@ describe('statutory rules', () => {
     expect(accountsDue(end)).toBe(due)
   })
 
-  it('gives a long first period the later of 21 months from incorporation and 3 months from the period end', () => {
-    // Incorporated 2 Jun 2025, first year end 30 Jun 2026 (13 months).
+  it('gives a long first period the later of 9 months from the first anniversary of incorporation and 3 months after the period end (CA 2006 s442(3))', () => {
+    // Incorporated 2 Jun 2025, first year end 30 Jun 2026 (13 months): 9 months from 2 Jun 2026.
     expect(isFirstPeriod('2026-06-30', '2025-06-02')).toBe(true)
     expect(accountsDue('2026-06-30', { incorporated: '2025-06-02' })).toBe('2027-03-02')
     // A short first period (2 Jun 2025 to 31 Mar 2026) is 9 months after its end.
     expect(accountsDue('2026-03-31', { incorporated: '2025-06-02' })).toBe('2026-12-31')
-    // An 18-month first period: 3 months after the end is later.
+    // An 18-month first period (1 Jul 2025 to 31 Dec 2026): 9 months from the first anniversary, 1 Apr 2027, is a day later
+    // than 3 months after the end, 31 Mar 2027.
     expect(accountsDue('2026-12-31', { incorporated: '2025-07-01' })).toBe('2027-04-01')
+    // Extended to 18 months from a month-end incorporation (31 Jan 2025 to 31 Jul 2026): 3 months after the end, 31 Oct 2026,
+    // is the same day as 9 months from the first anniversary, 31 Jan 2026.
+    expect(accountsDue('2026-07-31', { incorporated: '2025-01-31' })).toBe('2026-10-31')
     // Not the first period: plain 9 months.
     expect(accountsDue('2027-06-30', { incorporated: '2025-06-02' })).toBe('2028-03-31')
+  })
+
+  it('runs the 9 months from the first anniversary itself, so only an incorporation on 28 February differs from 21 months after incorporation (s442(3), s443)', () => {
+    // Incorporated 28 Feb 2024 (not a month end, 2024 being a leap year), first period to 28 Feb 2025 (s391(4)): the
+    // anniversary, 28 Feb 2025, is a month end, so 9 months from it end on 30 Nov 2025. 21 months from incorporation gave 28 Nov.
+    expect(accountsDue('2025-02-28', { incorporated: '2024-02-28' })).toBe('2025-11-30')
+    // Incorporated 28 Feb 2023 (a month end), first period to 29 Feb 2024: the anniversary, 28 Feb 2024, is not a month end,
+    // so 28 Nov 2024. 21 months from incorporation gave 30 Nov.
+    expect(accountsDue('2024-02-29', { incorporated: '2023-02-28' })).toBe('2024-11-28')
+    // Incorporated 29 Feb 2024, first period to 31 Mar 2025: the anniversary is 28 Feb 2025, a month end as 29 Feb is, so
+    // 30 Nov 2025, the same as before.
+    expect(accountsDue('2025-03-31', { incorporated: '2024-02-29' })).toBe('2025-11-30')
+    // Any other day gives what 21 months after incorporation gave: a month end (30 Apr), the 30th of a month whose
+    // ninth month on is February (30 May, s443(4)), and the 1st.
+    expect(accountsDue('2026-04-30', { incorporated: '2025-04-30' })).toBe('2027-01-31')
+    expect(accountsDue('2026-05-31', { incorporated: '2025-05-30' })).toBe('2027-02-28')
+    expect(accountsDue('2026-03-31', { incorporated: '2025-03-01' })).toBe('2026-12-01')
   })
 
   it('gives a charity’s annual return 10 months', () => {
@@ -184,7 +205,7 @@ describe('deadlines from a client’s facts', () => {
       ['2026-06-30', '2027-03-02'],
       ['2027-06-30', '2028-03-31']
     ])
-    expect(pick(list, 'accounts')[0].basis).toContain('First accounts, for 2 Jun 2025 to 30 Jun 2026: the later of 21 months after incorporation')
+    expect(pick(list, 'accounts')[0].basis).toContain('First accounts, for 2 Jun 2025 to 30 Jun 2026: the later of 9 months from the first anniversary of incorporation and 3 months after the period end')
     expect(pick(list, 'ct600').map((o) => [o.periodStart, o.periodEnd, o.dueDate])).toEqual([
       ['2025-06-02', '2026-06-01', '2027-06-01'],
       ['2026-06-02', '2026-06-30', '2027-06-30'],
@@ -606,9 +627,10 @@ describe('deadlines from a client’s facts', () => {
       expect(o.opensOn <= o.periodEnd).toBe(true)
     }
     // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c);
-    // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54); 2026.13 for periods of account from anchors (P7.26).
-    expect(DEADLINE_RULES_VERSION).toBe('2026.13')
-    expect(everything.every((o) => o.rule.endsWith('@2026.13'))).toBe(true)
+    // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54); 2026.13 for periods of account from anchors (P7.26);
+    // 2026.14 for first accounts over 12 months from the first anniversary of incorporation (s442(3), P7.27).
+    expect(DEADLINE_RULES_VERSION).toBe('2026.14')
+    expect(everything.every((o) => o.rule.endsWith('@2026.14'))).toBe(true)
   })
 
   it('gives the same deadlines, field by field, when the accounts on file follow the year end (P7.26, the metamorphic check)', () => {
