@@ -124,6 +124,61 @@ describe('workload', () => {
   })
 })
 
+describe('the year in progress (C15.8b, OD-46)', () => {
+  const vatRows = (p: Practice, clientId: number): string[][] =>
+    (p.db.prepare("SELECT period_end, due_date FROM deadlines WHERE client_id = ? AND kind = 'vat_return' ORDER BY period_end").all(clientId) as Array<{ period_end: string; due_date: string }>).map((r) => [r.period_end, r.due_date])
+
+  it('leaves the forecast for 3, 6 and 12 months as it was', async () => {
+    const p = practice()
+    // Year end 31 Mar: the year to 31 Mar 2027 has started, so its accounts (due 31 Dec 2027), CT payment (1 Jan 2028) and CT600 (31 Mar 2028) are stored now (P7.28).
+    const alder = await p.client('Alder Ltd', { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', companyNumber: '01234567', vatStagger: '1', assignedToId: staff.id }, ['accounts', 'ct600', 'vat', 'confirmation_statement'])
+    const yearInProgress = "FROM deadlines WHERE client_id = ? AND period_end = '2027-03-31' AND kind IN ('accounts', 'ct_payment', 'ct600')"
+    expect(p.db.prepare(`SELECT kind, due_date ${yearInProgress} ORDER BY due_date`).all(alder)).toEqual([
+      { kind: 'accounts', due_date: '2027-12-31' },
+      { kind: 'ct_payment', due_date: '2028-01-01' },
+      { kind: 'ct600', due_date: '2028-03-31' }
+    ])
+    const workload = (months: 3 | 6 | 12): unknown => forecast(p.db, partner, { months }, NOW).workload
+    const before = { 3: workload(3), 6: workload(6), 12: workload(12) }
+    // Twelve months from October 2026: four VAT quarters, this year's accounts, CT payment and CT600, and the confirmation statement.
+    expect(forecast(p.db, partner, { months: 12 }, NOW).workload.byMonth).toEqual([0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 0])
+    expect(forecast(p.db, partner, { months: 3 }, NOW).workload.byMonth).toEqual([0, 1, 1])
+    expect(p.db.prepare(`DELETE ${yearInProgress}`).run(alder).changes).toBe(3)
+    expect({ 3: workload(3), 6: workload(6), 12: workload(12) }).toEqual(before)
+  })
+
+  it('keeps quarterly, monthly and annual VAT to the rows due within a year', async () => {
+    const p = practice()
+    const quarterly = await p.client('Cedar Ltd', { vatStagger: '1' }, ['vat'])
+    const monthly = await p.client('Elm Ltd', { vatStagger: 'monthly' }, ['vat'])
+    // The VAT year follows the year end: the year to 30 Sep 2027 has started, but its return (due 30 Nov 2027) is more than a year away, so it is not stored.
+    const annual = await p.client('Fir Ltd', { vatStagger: 'annual', yearEnd: { month: 9, day: 30 } }, ['vat'])
+    expect(vatRows(p, quarterly)).toEqual([
+      ['2026-09-30', '2026-11-07'],
+      ['2026-12-31', '2027-02-07'],
+      ['2027-03-31', '2027-05-07'],
+      ['2027-06-30', '2027-08-07']
+    ])
+    // From the month to 31 Aug 2026 (due 7 Oct, 20 days ago) to the month to 31 Aug 2027 (due 7 Oct 2027); the month to 30 Sep 2027 is due after 27 Oct 2027.
+    expect(vatRows(p, monthly)).toEqual([
+      ['2026-08-31', '2026-10-07'],
+      ['2026-09-30', '2026-11-07'],
+      ['2026-10-31', '2026-12-07'],
+      ['2026-11-30', '2027-01-07'],
+      ['2026-12-31', '2027-02-07'],
+      ['2027-01-31', '2027-03-07'],
+      ['2027-02-28', '2027-04-07'],
+      ['2027-03-31', '2027-05-07'],
+      ['2027-04-30', '2027-06-07'],
+      ['2027-05-31', '2027-07-07'],
+      ['2027-06-30', '2027-08-07'],
+      ['2027-07-31', '2027-09-07'],
+      ['2027-08-31', '2027-10-07']
+    ])
+    expect(vatRows(p, annual)).toEqual([['2026-09-30', '2026-11-30']])
+  })
+})
+
 describe('fees', () => {
   let p: Practice
   beforeEach(() => {
