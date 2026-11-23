@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/stop-deadlines`, from the integration branch at `fc5e3cf`; the app's code is as at `673724b` · **Last recorded pass:** 276, on `9c01ff9` (the full check of `feat/manual-deadlines`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/stop-deadlines`, from the integration branch at `fc5e3cf`; the app's code is as at `27edd64` · **Last recorded pass:** 276, on `9c01ff9` (the full check of `feat/manual-deadlines`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 84 of 117 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 85 of 118 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **767 of 1061 done** |
+| **All** | | **768 of 1062 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 222 (78 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 223 (79 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -6909,7 +6909,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `feat(compliance): check stopped and winding-down clients in the health check`
   - Note: Adds health checks H9 (generated rows opening after ceased_on), H9a (open HMRC rows flagged hmrc_after_stop), H9b (imported or manual rows after ceased_on), H10 (winding-down clients with no ceased_on) and H11 (former clients with hidden open rows) after H13, with their ids in the compliance contract and a test seeding each case. Gates on 673724b: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P7.41b Return the stop dates and hidden open rows in the client-deadlines result
+- [x] P7.41b Return the stop dates and hidden open rows in the client-deadlines result — 27edd64
   - Why: C15.21b; 07 §36.3 (client file), §36.5
   - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
   - Depends on: P2.53, P7.41
@@ -6917,6 +6917,16 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(compliance): return stop dates and hidden rows for the client file`
+  - Note: deadlines.forClient now returns stoppedOn, tradingStoppedOn and hiddenOpen (a former client's hidden open, non-historic rows); optional in the contract until P7.41ba, split off under rule 2 because the renderer fixtures would have been a fourth and fifth code file. Gates on 27edd64: npm run gate (typecheck, lint, related tests) passes; tests/main/compliance/deadlines.test.ts 67/67; no screen changed, so no smoke.
+
+- [ ] P7.41ba Make the client-deadlines stop fields required
+  - Why: C15.21b; 07 §36.3 (client file), §36.5. Split off P7.41b under plan rule 2: the renderer tests build `ClientDeadlines` by hand, so making `stoppedOn`, `tradingStoppedOn` and `hiddenOpen` required in the same commit as main's result would have made a fourth and fifth code file; P7.41b added them as optional, main always gives them.
+  - Files: `src/shared/contracts/compliance.ts`, `tests/renderer/compliance/screens.test.tsx`, `tests/renderer/compliance/submission-dialog.test.tsx`
+  - Depends on: P2.53, P7.41b
+  - Acceptance: `stoppedOn`, `tradingStoppedOn` and `hiddenOpen` are required fields of `ClientDeadlines` (the "Optional until P7.41ba" notes go); the renderer fixtures give them (`null`, `null`, `0` for a current client; the former-client fixture a non-zero `hiddenOpen`); `npm run typecheck` passes with no other change.
+  - Verify: `npm test -- tests/renderer/compliance/screens.test.tsx tests/renderer/compliance/submission-dialog.test.tsx tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `refactor(compliance): require the client-deadlines stop fields`
 
 - [ ] P7.41c Cover winding-down clients in the risk report's deadline reasons
   - Why: C15.21c; 07 §36.5 (`analytics/risk.ts:247`)
