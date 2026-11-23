@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Copy, Eye, EyeOff, LockKeyhole, LockKeyholeOpen } from 'lucide-react'
+import { LockKeyhole, LockKeyholeOpen } from 'lucide-react'
 import type { AgentAuthorisation, VaultStatus } from '@shared/contracts/references'
 import {
   AUTHORISATION_STATUS_TONES,
@@ -24,7 +24,7 @@ import {
 } from '@shared/domain/reference-types'
 import type { Channel } from '@shared/ipc/contract'
 import { PasswordField } from '@renderer/components/session/PasswordField'
-import { Field, FormProblem, GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
+import { Field, FormProblem, GlassBadge, GlassButton, SealedValue, Tooltip, toast } from '@renderer/components/ui'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
@@ -246,7 +246,7 @@ export interface SecretRevealProps {
   seconds?: number
 }
 
-/** A secret kept hidden until asked for, shown for a while with Copy and Hide, then hidden again. */
+/** A secret kept hidden until asked for, shown for a while with Copy and Hide, then hidden again; drawn by the design system's sealed value (D-05). */
 export function SecretReveal({ load, what, blocked, seconds = SECRET_SHOWN_SECONDS }: SecretRevealProps): JSX.Element {
   const [value, setValue] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -274,37 +274,24 @@ export function SecretReveal({ load, what, blocked, seconds = SECRET_SHOWN_SECON
   }
 
   if (blocked) return <span className="text-[13px] text-fg-muted">{blocked}</span>
-  if (value === null) {
-    return (
-      <GlassButton size="sm" variant="ghost" icon={Eye} loading={busy} onClick={() => void show()} aria-label={`Show the ${what.toLowerCase()} (recorded in the audit log)`} data-print="hide">
-        Show
-      </GlassButton>
-    )
-  }
   return (
     <span className="inline-flex max-w-full flex-col gap-1">
-      <span className="flex flex-wrap items-center gap-1.5">
-        <Reference className="select-all whitespace-pre-wrap break-all rounded-lg bg-surface px-2 py-1 text-sm">{value}</Reference>
-        <Tooltip content={`Copy the ${what.toLowerCase()}`} describe={false}>
-          <GlassButton size="sm" variant="ghost" iconOnly icon={Copy} aria-label={`Copy the ${what.toLowerCase()}`} onClick={() => void copySecret(value, what)} />
-        </Tooltip>
-        <Tooltip content="Hide" describe={false}>
-          <GlassButton
-            size="sm"
-            variant="ghost"
-            iconOnly
-            icon={EyeOff}
-            aria-label={`Hide the ${what.toLowerCase()}`}
-            onClick={() => {
-              setValue(null)
-              setDraining(false)
-            }}
-          />
-        </Tooltip>
-      </span>
-      <span aria-hidden className="block h-0.5 w-full overflow-hidden rounded bg-fg/[0.08]">
-        <span className="block h-full bg-accent/60 motion-reduce:hidden" style={{ width: draining ? '0%' : '100%', transition: draining ? `width ${seconds}s linear` : 'none' }} />
-      </span>
+      <SealedValue
+        label={what}
+        revealed={value}
+        busy={busy}
+        onReveal={() => void show()}
+        onHide={() => {
+          setValue(null)
+          setDraining(false)
+        }}
+        onCopy={value === null ? undefined : () => void copySecret(value, what)}
+      />
+      {value !== null && (
+        <span aria-hidden className="block h-0.5 w-full overflow-hidden rounded bg-fg/[0.08]">
+          <span className="block h-full bg-accent/60 motion-reduce:hidden" style={{ width: draining ? '0%' : '100%', transition: draining ? `width ${seconds}s linear` : 'none' }} />
+        </span>
+      )}
     </span>
   )
 }
