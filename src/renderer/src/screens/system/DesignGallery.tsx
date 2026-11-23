@@ -171,7 +171,7 @@ function Chip({ name, cssVar, alpha }: { name: string; cssVar: string; alpha?: s
 function TokensCard(): JSX.Element {
   return (
     <GlassCard title="Tokens" subtitle="The colour theme’s tokens as they are on screen now, at the chosen glass level" headingLevel={2}>
-      <div className="divide-y divide-line/10">
+      <div className="hairline divide-y">
         <Row label="Field and glass">
           <Chip name="Backdrop from" cssVar="--backdrop-1" />
           <Chip name="Backdrop via" cssVar="--backdrop-2" />
@@ -216,7 +216,7 @@ function TokensCard(): JSX.Element {
 function TypeCard(): JSX.Element {
   return (
     <GlassCard title="Type" subtitle="Inter for the interface and every figure; Source Serif 4 for page titles, client file headers and empty-state headlines" headingLevel={2}>
-      <div className="divide-y divide-line/10">
+      <div className="hairline divide-y">
         <Row label="Page title">
           <p className="font-serif text-[30px] font-semibold leading-tight tracking-[-0.015em] text-fg">Alder &amp; Beech Ltd</p>
         </Row>
@@ -343,7 +343,7 @@ function ButtonsCard(): JSX.Element {
   const icon = { primary: Send, secondary: FileText, ghost: undefined, danger: Trash2 } as const
   return (
     <GlassCard title="Buttons" subtitle="Primary is the accent gradient; in Night every button lifts instead of lightening" headingLevel={2}>
-      <div className="divide-y divide-line/10">
+      <div className="hairline divide-y">
         {VARIANTS.map((v) => (
           <Row key={v} label={v.charAt(0).toUpperCase() + v.slice(1)}>
             {SIZES.map((s) => (
@@ -379,7 +379,7 @@ function ButtonsCard(): JSX.Element {
 function BadgesCard(): JSX.Element {
   return (
     <GlassCard title="Badges and status" subtitle="A status is a dot and its word in a soft pill — never colour alone, never a coloured row" headingLevel={2}>
-      <div className="divide-y divide-line/10">
+      <div className="hairline divide-y">
         <Row label="Status pills">
           {TONES.map((t) => (
             <GlassBadge key={t} tone={t} dot>
@@ -500,7 +500,7 @@ function ChoiceCard(): JSX.Element {
   const [card, setCard] = useState<'mailto' | 'smtp' | 'm365'>('mailto')
   return (
     <GlassCard title="Choices" subtitle="Segmented controls, tabs and choice cards: arrow keys move, Tab leaves" headingLevel={2}>
-      <div className="divide-y divide-line/10">
+      <div className="hairline divide-y">
         <Row label="Segmented">
           <Segmented
             label="Calendar view"
@@ -674,7 +674,7 @@ function OverlaysCard(): JSX.Element {
   const confirm = useConfirm()
   return (
     <GlassCard title="Dialogs, questions, messages and hints" subtitle="Dialogs hold the keyboard until they close; a danger question starts on Cancel" headingLevel={2}>
-      <div className="divide-y divide-line/10">
+      <div className="hairline divide-y">
         <Row label="Dialog">
           <GlassButton icon={Users} onClick={() => setOpen(true)}>
             Edit a contact
@@ -960,7 +960,7 @@ const NI_NUMBER = 'QQ 12 34 56 C'
 function SealedValuesSample(): JSX.Element {
   const [shown, setShown] = useState(false)
   return (
-    <div className="divide-y divide-line/10">
+    <div className="hairline divide-y">
       <Row label="Press the eye">
         <SealedValue label="NI number" revealed={shown ? NI_NUMBER : null} onReveal={() => setShown(true)} onHide={() => setShown(false)} onCopy={() => pressed('Copy')} />
       </Row>

@@ -208,7 +208,7 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
           ) : data.byClient.length === 0 ? (
             <p className="px-2 py-2 text-[13px] text-fg-muted">Nothing is waiting to be billed.</p>
           ) : (
-            <ul className="divide-y divide-line/10">
+            <ul className="hairline divide-y">
               {data.byClient.map((c) => (
                 <li key={c.client.id} className="flex items-center gap-3 px-2 py-2.5">
                   <button type="button" onClick={() => state.set({ clientId: clientId === c.client.id ? null : c.client.id })} aria-pressed={clientId === c.client.id} className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
