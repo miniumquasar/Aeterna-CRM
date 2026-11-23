@@ -1,20 +1,25 @@
 /**
  * One deadline, drawn: why it is due when it is, who has it, and how it was
  * closed; with Mark filed (the date, a reference, optionally logging the
- * HMRC submission), Not needed (with a reason), Reopen, and, for managers
- * and partners, who it is with and Treat as history or Treat as live work.
+ * HMRC submission; a confirmation statement's Made up to), Not needed (with
+ * a reason), Reopen, and, for managers and partners, who it is with and
+ * Treat as history or Treat as live work. The actions by hand (07 §36.6):
+ * Edit, Change the due date, Undo the override and Remove, as the row
+ * offers them; Edit and Change the due date draw the deadline editor
+ * (DeadlineEditorView) in the dialog's place while it is open.
  * Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it
  * shows and does comes from useDeadlineDialog(). Owned by the compliance
  * domain.
  */
 import type { ReactNode } from 'react'
-import { ArrowLeft, Ban, Check, FolderOpen, History, ListTodo, RotateCcw, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Ban, CalendarClock, Check, FolderOpen, History, ListTodo, Pencil, RotateCcw, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { DEADLINE_KIND_INFO, SUBMISSION_OUTCOMES, SUBMISSION_OUTCOME_LABELS, dueInWords, type DeadlineRow } from '@shared/contracts/compliance'
 import { Checkbox, DateInput, Field, GlassButton, GlassModal, MoneyInput, Reference, Segmented, Select, TextArea, TextInput } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatAmountText, formatDate, formatDateTime } from '@renderer/lib/format'
 import { DeadlineStatusBadge } from './kit'
+import { DeadlineEditorView } from './manual/DeadlineEditorView'
 import type { DeadlineDialogState } from './useDeadlineDialog'
 
 export interface DeadlineDialogViewProps extends DeadlineDialogState {
@@ -35,6 +40,7 @@ const OUTCOME_OPTIONS = SUBMISSION_OUTCOMES.map((o) => ({ value: o, label: SUBMI
 const description = (d: DeadlineRow): string => `${d.period} · ${d.client.name} (${d.client.code})`
 
 export function DeadlineDialogView(props: DeadlineDialogViewProps): JSX.Element {
+  if (props.editor.open) return <DeadlineEditorView {...props.editor} />
   if (props.view === 'file') return <MarkFiledView {...props} />
   if (props.view === 'notNeeded') return <NotNeededView {...props} />
   return <DetailsView {...props} />
@@ -142,8 +148,39 @@ function DetailsView({ deadline: d, details, today, word, onClose, showClientLin
             </Fact>
           )}
         </dl>
+        <ByHand details={details} />
       </div>
     </GlassModal>
+  )
+}
+
+/** Edit, Change the due date, Undo the override and Remove (07 §36.6), each only as the row offers it. */
+function ByHand({ details }: Pick<DeadlineDialogViewProps, 'details'>): JSX.Element | null {
+  const { edit, changeDate, revert, remove } = details
+  if (!edit && !changeDate && !revert && !remove) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-line/15 pt-4" role="group" aria-label="Change by hand">
+      {edit && (
+        <WriteButton size="sm" variant="ghost" icon={Pencil} onClick={edit}>
+          Edit…
+        </WriteButton>
+      )}
+      {changeDate && (
+        <WriteButton size="sm" variant="ghost" icon={CalendarClock} onClick={changeDate}>
+          Change the due date…
+        </WriteButton>
+      )}
+      {revert && (
+        <WriteButton size="sm" variant="ghost" icon={Undo2} loading={details.reverting} onClick={revert}>
+          Undo the override
+        </WriteButton>
+      )}
+      {remove && (
+        <WriteButton size="sm" variant="ghost" icon={Trash2} loading={details.removing} onClick={remove} className="ml-auto text-danger">
+          Remove…
+        </WriteButton>
+      )}
+    </div>
   )
 }
 
@@ -186,6 +223,11 @@ function MarkFiledView({ deadline: d, file: f, today, word, back, backLabel }: D
           <Field label={word === 'paid' ? 'Paid on' : 'Filed on'} required error={f.errors.doneOn ?? null}>
             <DateInput value={f.doneOn} onChange={f.setDoneOn} max={today} autoFocus />
           </Field>
+          {f.madeUpTo && (
+            <Field label="Made up to" required hint="The confirmation date used; the next statement runs a year from it." error={f.errors.madeUpTo ?? null}>
+              <DateInput value={f.madeUpTo.value} onChange={f.madeUpTo.onChange} max={f.madeUpTo.max ?? undefined} />
+            </Field>
+          )}
           <Field label="Reference" optional error={f.errors.reference ?? null}>
             <TextInput value={f.reference} onChange={(e) => f.setReference(e.target.value)} className="ref-figures" placeholder={AUTHORITY_REFERENCE[info.authority]} autoComplete="off" spellCheck={false} maxLength={100} />
           </Field>

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { regenerateDeadlines } from '@main/records/compliance'
+import { getDeadline } from '@main/records/compliance/deadlines'
 import { addDeadline, editDeadline, removeDeadline, revertToRules } from '@main/records/compliance/manual'
 import { NEAR_DUPLICATE_DAYS, nearDuplicate } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
@@ -273,6 +274,42 @@ describe('deadlines added and changed by hand', () => {
       const linked = add(staff, { kind: 'other', title: 'Linked', dueDate: '2026-12-20', why: 'x' }).deadline.id
       p.db.prepare("INSERT INTO hmrc_submission_log (client_id, kind, submitted_on, deadline_id) VALUES (?, 'other', '2026-10-20', ?)").run(alder, linked)
       expect(refusal(() => removeDeadline(p.db, staff, { id: linked }, NOW)).message).toBe('An HMRC submission is linked to this deadline, so it can’t be removed.')
+    })
+  })
+
+  describe('what each deadline says it offers (can)', () => {
+    const can = (actor: Actor, id: number) => {
+      const c = getDeadline(p.db, actor, id, NOW).can
+      return { edit: c.edit, changeDate: c.changeDate, revert: c.revert, remove: c.remove }
+    }
+    const none = { edit: false, changeDate: false, revert: false, remove: false }
+
+    it('offers a row added by hand to anyone to edit, and to remove to its creator or a manager', () => {
+      const mine = add(staff, { kind: 'other', title: 'Claim', dueDate: '2027-02-15', why: 'x' }).deadline.id
+      expect(can(staff, mine)).toEqual({ edit: true, changeDate: false, revert: false, remove: true })
+      expect(can(manager, mine)).toEqual({ edit: true, changeDate: false, revert: false, remove: true })
+      const managers = add(manager, { kind: 'other', title: 'Claim', dueDate: '2027-02-15', why: 'x' }).deadline.id
+      expect(can(staff, managers)).toEqual({ edit: true, changeDate: false, revert: false, remove: false })
+      expect(refusal(() => removeDeadline(p.db, staff, { id: managers }, NOW)).code).toBe('forbidden')
+    })
+
+    it('offers a worked-out row’s due date to managers only, and an override’s undo to managers only', () => {
+      const accounts = find('accounts', '2026-03-31')
+      expect(can(staff, accounts.id)).toEqual(none)
+      expect(can(manager, accounts.id)).toEqual({ edit: false, changeDate: true, revert: false, remove: false })
+      editDeadline(p.db, manager, { id: accounts.id, dueDate: '2027-03-31', why: 'Extension' }, NOW)
+      expect(can(staff, accounts.id)).toEqual(none)
+      expect(can(partner, accounts.id)).toEqual({ edit: false, changeDate: true, revert: true, remove: false })
+      expect(refusal(() => removeDeadline(p.db, manager, { id: accounts.id }, NOW)).message).toContain('undo the override')
+    })
+
+    it('offers nothing on a filed row, and no removal with an HMRC submission linked', async () => {
+      const filed = add(staff, { kind: 'other', title: 'Claim', dueDate: '2026-10-20', why: 'x' }).deadline.id
+      await p.ok('staff', 'deadlines.markFiled', { id: filed, doneOn: '2026-10-20' })
+      expect(can(manager, filed)).toEqual(none)
+      const linked = add(staff, { kind: 'other', title: 'Linked', dueDate: '2026-12-20', why: 'x' }).deadline.id
+      p.db.prepare("INSERT INTO hmrc_submission_log (client_id, kind, submitted_on, deadline_id) VALUES (?, 'other', '2026-10-20', ?)").run(alder, linked)
+      expect(can(manager, linked)).toEqual({ edit: true, changeDate: false, revert: false, remove: false })
     })
   })
 })
