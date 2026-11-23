@@ -15,6 +15,7 @@ describe('the assistant’s words', () => {
     expect(aiStateText({ state: 'no_model', model: 'phi3' })).toBe('Ollama is running, but the model “phi3” isn’t on this computer yet.')
     expect(aiStateText({ state: 'not_running', model: 'x' })).toBe('Ollama is installed on this computer, but it isn’t running.')
     expect(aiStateText({ state: 'not_installed', model: 'x' })).toBe('The assistant runs on Ollama, which isn’t installed on this computer yet.')
+    expect(aiStateText({ state: 'not_verified', model: 'x' })).toBe('A program is answering on the assistant’s address, but it couldn’t be confirmed as Ollama, so nothing is sent to it.')
   })
 
   it('writes sizes and download progress as people read them', () => {
