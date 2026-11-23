@@ -77,14 +77,20 @@ export async function previewImport(db: Db, file: SourceFile, opts: ImportRunOpt
   return { adapter, bundle, projection, plan, report, markdown: renderMarkdown(report) }
 }
 
-/** Commits exactly the previewed plan, with the omission it was previewed with (or refuses with FingerprintMismatchError), then works out the deadlines. */
+/**
+ * Commits exactly the previewed plan, with the omission it was previewed with
+ * (or refuses with FingerprintMismatchError), then works out the deadlines.
+ * What leaving the clients out also left out, as the projector counted it for
+ * this run, goes to the batch and the audit entry with the omission, and the
+ * result carries what the batch recorded.
+ */
 export async function commitPreviewed(db: Db, actor: Actor, file: SourceFile, expectedFingerprint: string, opts: ImportRunOptions, now: Date = new Date()): Promise<ImportCommitResult> {
   const { adapter, bundle, projection, today } = await extractAndProject(db, file, opts, now)
   return db.transaction((): ImportCommitResult => {
-    const done = commitImport(db, actor, bundle.sourceSystem, projection.intents, expectedFingerprint, { adapter: { id: adapter.id, version: adapter.version }, file: bundle.file, today, omitted: opts.omit }, now)
+    const done = commitImport(db, actor, bundle.sourceSystem, projection.intents, expectedFingerprint, { adapter: { id: adapter.id, version: adapter.version }, file: bundle.file, today, omitted: opts.omit, cascade: projection.leftOut.cascade }, now)
     const touched = new Set(done.clientIds)
     const deadlines = touched.size ? regenerateAllDeadlines(db, { actor, now, trigger: 'import' }, (row) => touched.has(row.id)) : { clients: 0, added: 0, removed: 0, updated: 0 }
-    return { batchId: done.batchId, totals: done.totals, clientMatching: done.clientMatching, deadlines: { clients: deadlines.clients, added: deadlines.added } }
+    return { batchId: done.batchId, totals: done.totals, clientMatching: done.clientMatching, deadlines: { clients: deadlines.clients, added: deadlines.added }, omitted: done.omitted }
   })()
 }
 

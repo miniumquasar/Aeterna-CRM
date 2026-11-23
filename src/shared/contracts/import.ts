@@ -215,6 +215,8 @@ export interface ImportCommitResult {
   clientMatching: ImportClientMatching
   /** Deadlines worked out by compliance for the clients written. */
   deadlines: { clients: number; added: number }
+  /** What the import left out on purpose, as its batch recorded it (07 §5): empty lists when nothing was. */
+  omitted: ImportLeftOut
 }
 
 export interface ImportUndoResult {

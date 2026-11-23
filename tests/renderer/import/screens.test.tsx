@@ -81,7 +81,7 @@ const preview = (): ImportPreview => ({ token: 'tok', fingerprint: 'a'.repeat(64
 /** A recognised workbook behind the given token. */
 const workbook = (token = 'tok'): ImportFileToken => ({ token, fileName: 'master.xlsx', size: 240_000, adapter: { id: 'master-workbook-v2', label: 'Master client workbook (v2)' }, sheets: [] })
 
-const committed = (batchId = 1): ImportCommitResult => ({ batchId, totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 }, clientMatching: report().clientMatching, deadlines: { clients: 120, added: 40 } })
+const committed = (batchId = 1): ImportCommitResult => ({ batchId, totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 }, clientMatching: report().clientMatching, deadlines: { clients: 120, added: 40 }, omitted: { clientKeys: [], sheets: [], cascade: [] } })
 
 /** An import in place, as import.status says it. */
 const inPlace = (): ImportStatus => status({ imported: true, latest: batch(), batches: [batch()], clients: { total: 120, imported: 120 } })
