@@ -3,8 +3,8 @@
  * chosen in the main process, dry run, commit of exactly the previewed
  * plan, undo, the report saved), the workbook's passwords handed to the
  * vault, the rows the import held back (counted and listed masked, one
- * shown in clear after a recent password, one attached to a client), and the
- * data explorer. The rules live in src/main/import/.
+ * shown in clear after a recent password, one attached to a client, some
+ * discarded), and the data explorer. The rules live in src/main/import/.
  *
  * Registering also tells the setup wizard whether an import has been made
  * and tells auth which imports name a person.
@@ -14,7 +14,7 @@ import { requireRole } from '../access/policy'
 import { registerPersonLinkCheck, registerSetupProbe, requireRecentReauth } from '../auth'
 import type { Db } from '../db/connection'
 import { catalogue, readRegister } from '../import/explorer'
-import { attributeHeld, heldList, heldSummary, revealHeld } from '../import/held'
+import { attributeHeld, discardHeld, heldList, heldSummary, revealHeld } from '../import/held'
 import { lastPasswordsCounts } from '../import/selections'
 import { chooseFile, commit, countImportsBy, importDone, importStatus, loadPasswords, preview, previewPasswords, saveReport, undo } from '../import/service'
 import { companiesHouseWatch } from '../integrations'
@@ -82,6 +82,8 @@ export function registerImportHandlers(): void {
   })
   // Partners only, on a client they may work on (assertClientAccess); the service adds the contact through the clients domain (07 §7.3).
   handle('import.attributeHeld', (req, ctx) => attributeHeld(ctx.db, ctx.requireActor(), req, ctx.now()))
+  // Partners only; each row still held loses its value, and the discard is recorded without it (07 §7.3, §7.5).
+  handle('import.discardHeld', (req, ctx) => discardHeld(ctx.db, ctx.requireActor(), req, ctx.now()))
 
   handle('data.catalogue', (_req, ctx) => catalogue(ctx.db, ctx.requireActor()))
   handle('data.rows', (req, ctx) => readRegister(ctx.db, ctx.requireActor(), req))

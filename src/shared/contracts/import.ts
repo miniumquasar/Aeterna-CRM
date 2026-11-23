@@ -482,6 +482,12 @@ export interface ImportContract {
    * keeps no value, and the attachment is recorded without it (§7.5).
    */
   'import.attributeHeld': ChannelSpec<HeldAttributeInput, HeldAttribution>
+  /**
+   * Partners only: 1 to HELD_DISCARD_MAX held rows discarded, each value
+   * deleted (07 §7.3); rows no longer held are skipped and counted. One audit
+   * entry per row plus a summary with the counts, never a value (§7.5).
+   */
+  'import.discardHeld': ChannelSpec<HeldDiscardInput, HeldDiscardResult>
 
   'data.catalogue': ChannelSpec<void, RegisterCatalogue>
   'data.rows': ChannelSpec<RegisterQuery, RegisterPage>
@@ -504,6 +510,8 @@ export const importChannels = {
   'import.revealHeld': { kind: 'write' },
   // Refused while read-only (07 §10): it adds a contact to a client.
   'import.attributeHeld': { kind: 'write' },
+  // Deleting held personal data; refused while read-only until P5.23 allows it.
+  'import.discardHeld': { kind: 'write' },
 
   'data.catalogue': { kind: 'read' },
   'data.rows': { kind: 'read' }
