@@ -55,7 +55,7 @@ export function ObligationsView(props: ClientVatState): JSX.Element {
       {props.periods.length === 0 ? (
         <EmptyState size="sm" icon={CalendarClock} title="No VAT periods yet" body="HMRC’s VAT periods for this client appear here once they have been read from HMRC." />
       ) : (
-        <ol className="flex flex-col divide-y divide-line/10">
+        <ol className="flex flex-col hairline divide-y">
           {props.periods.map((row) => (
             <li key={row.key}>
               <PeriodRow row={row} s={props} />
