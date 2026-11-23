@@ -159,6 +159,14 @@ export interface ImportPreview {
 
 export type ImportBatchStatus = 'committed' | 'undone'
 
+// ── Held rows (07 §7) ───────────────────────────────────────────────────────
+
+/** What an `import_held_rows` row holds back: an unmatched email address, or a login whose client is unknown (never its password). */
+export type HeldRowKind = 'email' | 'login'
+
+/** A held row's state: the sealed value exists only while it is `held`. */
+export type HeldRowStatus = 'held' | 'attributed' | 'discarded' | 'expired'
+
 export interface ImportBatch {
   id: number
   fileName: string

@@ -1087,3 +1087,69 @@ describe("the shape of new instants in core, auth, licence and backup", () => {
     expect(fresh.lines.filter((l) => l.includes("Migration 0302_instant_shape:"))).toEqual([expect.stringMatching(/ INFO Migration 0302_instant_shape: 0 existing row\(s\)/)])
   })
 })
+
+/**
+ * docs/07_Onboarding_Corrections.md §7.1 (P5.1, import migration 1003): a row
+ * the import held back keeps its value sealed only while it is held, is
+ * resolved with a time, is held once per source row and goes with its client.
+ */
+describe('a row the import held back', () => {
+  const SEALED = 'v1:sealed-value'
+  const RESOLVED = '2026-11-23T10:00:00.000Z'
+  const insert = (db: Db, values: { key?: string; kind?: string; status?: string; payload?: string | null; resolvedAt?: string | null; clientId?: number | null } = {}): number =>
+    Number(
+      db
+        .prepare(
+          `INSERT INTO import_held_rows (source_system, external_key, kind, source_sheet, source_row, source_id, payload_enc, status, expires_on, client_id, resolved_at)
+           VALUES ('master_workbook', ?, ?, 'Email_Directory', 212, 'EM-0457', ?, ?, '2027-02-21', ?, ?)`
+        )
+        .run(values.key ?? 'email:EM-0457', values.kind ?? 'email', values.payload === undefined ? SEALED : values.payload, values.status ?? 'held', values.clientId ?? null, values.resolvedAt ?? null).lastInsertRowid
+    )
+
+  it('takes each kind and state its CHECKs allow, and refuses any other', () => {
+    const { db } = createTestDb()
+    insert(db, { key: 'email:EM-1', kind: 'email' })
+    insert(db, { key: 'login:CR-1', kind: 'login' })
+    for (const status of ['attributed', 'discarded', 'expired']) insert(db, { key: `email:${status}`, status, payload: null, resolvedAt: RESOLVED })
+    expect(() => insert(db, { key: 'phone:1', kind: 'phone' })).toThrow(/CHECK/)
+    expect(() => insert(db, { key: 'email:EM-2', status: 'pending' })).toThrow(/CHECK/)
+    expect(() => insert(db, { key: 'email:EM-3', payload: 'plain@example.test' })).toThrow(/CHECK/)
+    expect(() => db.prepare("INSERT INTO import_held_rows (source_system, external_key, kind, source_sheet, source_row, source_id, payload_enc, expires_on) VALUES ('master_workbook', 'email:EM-4', 'email', 'Email_Directory', 1, 'EM-4', ?, '2027-02-30')").run(SEALED)).toThrow(/CHECK/)
+    expect(db.prepare('SELECT count(*) FROM import_held_rows').pluck().get()).toBe(5)
+  })
+
+  it('keeps the sealed value and no resolution time exactly while the row is held', () => {
+    const { db } = createTestDb()
+    expect(() => insert(db, { key: 'email:a', payload: null })).toThrow(/CHECK/)
+    expect(() => insert(db, { key: 'email:b', status: 'attributed', payload: SEALED, resolvedAt: RESOLVED })).toThrow(/CHECK/)
+    expect(() => insert(db, { key: 'email:c', resolvedAt: RESOLVED })).toThrow(/CHECK/)
+    expect(() => insert(db, { key: 'email:d', status: 'discarded', payload: null, resolvedAt: null })).toThrow(/CHECK/)
+    // Resolving a held row takes the value away and records the time in one change; either alone is refused.
+    const id = insert(db, { key: 'email:e' })
+    expect(() => db.prepare("UPDATE import_held_rows SET status = 'discarded' WHERE id = ?").run(id)).toThrow(/CHECK/)
+    expect(() => db.prepare("UPDATE import_held_rows SET status = 'discarded', payload_enc = NULL WHERE id = ?").run(id)).toThrow(/CHECK/)
+    expect(() => db.prepare("UPDATE import_held_rows SET status = 'discarded', resolved_at = ? WHERE id = ?").run(RESOLVED, id)).toThrow(/CHECK/)
+    db.prepare("UPDATE import_held_rows SET status = 'discarded', payload_enc = NULL, resolved_at = ? WHERE id = ?").run(RESOLVED, id)
+    expect(db.prepare('SELECT status, payload_enc, resolved_at FROM import_held_rows WHERE id = ?').get(id)).toEqual({ status: 'discarded', payload_enc: null, resolved_at: RESOLVED })
+  })
+
+  it('holds a source row once', () => {
+    const { db } = createTestDb()
+    insert(db, { key: 'email:EM-0457' })
+    expect(() => insert(db, { key: 'email:EM-0457' })).toThrow(/UNIQUE/)
+    expect(() => insert(db, { key: 'email:EM-0457', status: 'expired', payload: null, resolvedAt: RESOLVED })).toThrow(/UNIQUE/)
+    insert(db, { key: 'login:EM-0457', kind: 'login' })
+    expect(db.prepare('SELECT count(*) FROM import_held_rows').pluck().get()).toBe(2)
+  })
+
+  it('goes with its client, and leaves other clients’ rows and unattributed ones alone', () => {
+    const { db } = createTestDb()
+    const gone = addClient(db, { name: 'Alder Ltd' })
+    const kept = addClient(db, { name: 'Birch Ltd' })
+    insert(db, { key: 'email:1', status: 'attributed', payload: null, resolvedAt: RESOLVED, clientId: gone })
+    insert(db, { key: 'email:2', status: 'attributed', payload: null, resolvedAt: RESOLVED, clientId: kept })
+    insert(db, { key: 'email:3' })
+    db.prepare('DELETE FROM clients WHERE id = ?').run(gone)
+    expect(db.prepare('SELECT external_key FROM import_held_rows ORDER BY external_key').pluck().all()).toEqual(['email:2', 'email:3'])
+  })
+})

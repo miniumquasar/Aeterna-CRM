@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `142c2f3`; the app's code is as at `8451602` · **Last recorded pass:** 309, on `142c2f3` (the full check of `fix/reimport-manual-rows`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/held-rows-schema`, from the integration branch at `af1a9ad`; the app's code is as at `dd5c7ad` · **Last recorded pass:** 309, on `142c2f3` (the full check of `fix/reimport-manual-rows`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -40,12 +40,12 @@
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 153 of 258 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 18 of 62 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **867 of 1091 done** |
+| **All** | | **870 of 1092 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (43 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 251 (177 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 252 (180 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -249,7 +249,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.5, P5.10–P5.15b, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
   - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42a, P3.50, P3.51, P3.52, P3.60, P3.60a, P3.61, P3.61a, P3.65, P3.65a, P3.72, P3.72a, P3.73, P3.73a, P3.92, P3.92a, P3.94, P3.94z, P3.109, P3.109a, P3.113, P3.113a, P3.116, P3.116a, P3.123, P3.123a, P3.126, P3.126a, P3.129, P3.129a, P3.141, P3.141a, P3.153, P3.153a, P3.155, P3.155a`.
   - **4D.** OD-46, with S4.3 once P7.28 and P7.28a are in: `P7.26b, P7.26ba, P7.28b, P7.29a–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.4.
-  - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
+  - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
   - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
@@ -5344,7 +5344,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
 
 ### 5A. Schema
 
-- [ ] P5.1 Add the `import_held_rows` table (import migration 1003) and describe it
+- [x] P5.1 Add the `import_held_rows` table (import migration 1003) and describe it — 2972be6
   - Why: §3.2, §7.1; PRD GAP-15; `CLAUDE.md` (*Schema changes only through migrations*: described in `05_Schema.md` and the import data dictionary in the same task), which `tests/main/import/explorer.test.ts:14-19` enforces for a new table
   - Files: `src/main/db/migrations/1000_import/1003_import_held_rows.ts` (new, proposed id), `src/main/db/migrations/1000_import/index.ts`, `src/shared/contracts/import-dictionary.ts`; `src/main/db/schema.generated.ts` (regenerated, not counted: OD-60); `docs/05_Schema.md` §4.1, §6.10.4, §7.3, §8.3 — the document edits are not code files
   - Depends on: P2.53, OD-20
@@ -5352,8 +5352,19 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-schema`
   - Commit: `feat(import): add and describe the import_held_rows table`
+  - Note: Import migration 1003 makes import_held_rows as 07 §7.1 (STRICT, kind/status CHECKs, payload_enc sealed only while held, expires_on dateCheck, the two table CHECKs, UNIQUE (source_system, external_key), client CASCADE, contact and person SET NULL, every key indexed, its own instant triggers), with its dictionary entry and 05 §4.1, §6.10.4, §7.3, §8.3; the generated schema carries ImportHeldRowsRow. One unit with P5.1b (OD-76): migrate.test.ts's 1000–1199 instant test and schema-enums.test.ts could not pass unchanged, as this entry assumed, so P5.1b adapts them. Gates on 0e71f7c (the pair's last commit): npm run gate (typecheck, lint, related tests) and npx electron-vite build pass.
 
-- [ ] P5.1a Pin the held-rows table's rules and how the explorer shows it
+- [x] P5.1b Type the held rows' kinds and states, and count the table's own instant triggers — 0e71f7c
+  - Why: P5.1 split under plan rule 2; one unit with it (OD-76: ticked with it, gates on this commit, nothing between). P5.1's acceptance says `tests/main/migrate.test.ts` passes unchanged, but its import-and-insights instant test lists the range's tables with an `*_at` column against `1103_instant_shape`'s fixed list, and `import_held_rows` (1003) makes its own pair, as `0505_accounting_periods` does; and `tests/main/schema-enums.test.ts` fails on a CHECK list with no counterpart, with MAIN_ONLY a ratchet that may not grow (rule 8), so `kind` and `status` need a shared type
+  - Files: `src/shared/contracts/import.ts` (`HeldRowKind`, `HeldRowStatus`), `tests/main/schema-enums.test.ts` (two UNIONS entries), `tests/main/migrate.test.ts` (the 1000–1199 instant test sets `import_held_rows` apart and checks its pair against `IMPORT_HELD_ROWS_INSTANTS`)
+  - Depends on: P5.1
+  - Acceptance: `import_held_rows.kind` and `.status` are compared with `HeldRowKind` and `HeldRowStatus` through `all<U>()`; MAIN_ONLY is unchanged; the 1000–1199 test still holds `RANGE_1000_1199_INSTANTS` to exactly 1103's tables, finds `import_held_rows` as the one table of the range with its own pair, with `resolved_at`, `created_at`, `updated_at`, and checks the full migration keeps every pair; migrate, schema, explorer and schema-enums tests pass.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema-enums.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-schema`
+  - Commit: `feat(import): type the held rows' kinds and states, and count the table's own instant triggers`
+  - Note: HeldRowKind and HeldRowStatus in the import contract, compared with the two CHECK lists in schema-enums (MAIN_ONLY unchanged); the 1000–1199 instant test counts import_held_rows' own pair against IMPORT_HELD_ROWS_INSTANTS. Gates on 0e71f7c: npm run gate (typecheck, lint, related tests) and npx electron-vite build pass.
+
+- [x] P5.1a Pin the held-rows table's rules and how the explorer shows it — dd5c7ad
   - Why: §7.1, §7.5; the lettered task carries P5.1's tests
   - Files: `tests/main/schema.test.ts`, `tests/main/import/explorer.test.ts`
   - Depends on: P5.1
@@ -5361,6 +5372,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/schema.test.ts tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-schema`
   - Commit: `test(import): pin the import_held_rows table and how the explorer shows it`
+  - Note: Schema tests pin import_held_rows' kind and status CHECKs, the sealed-value and date checks, the two table CHECKs tying the value and the resolution time to the held state (on insert and on resolving), UNIQUE (source_system, external_key) and the client cascade; an explorer test has a manager see payload_enc as "held", never the value, and staff neither list nor read the table; the 'never' list is unchanged. Gates on dd5c7ad: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
 
 - [x] P5.2 Add `deadlines.historic` (compliance migration 0503) — d204ef5
   - Why: §3.3 (b), §6; PRD KL-19

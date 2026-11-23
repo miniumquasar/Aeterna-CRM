@@ -131,6 +131,25 @@ describe('the explorer', () => {
     expect(page.rows.map((r) => r[at])).toEqual([1, 0])
   })
 
+  it('lets a manager browse the rows the import held back, showing each held value as "held" and never the value', () => {
+    const { db } = createTestDb()
+    const add = db.prepare(
+      "INSERT INTO import_held_rows (source_system, external_key, kind, source_sheet, source_row, source_id, client_ref, match_words, payload_enc, status, expires_on, resolved_at) VALUES ('master_workbook', ?, ?, ?, ?, ?, 'CL-0099', 'UNMATCHED', ?, ?, '2027-02-21', ?)"
+    )
+    add.run('email:EM-0457', 'email', 'Email_Directory', 212, 'EM-0457', 'v1:sealed-held-address', 'held', null)
+    add.run('login:CR-0031', 'login', 'Credentials', 31, 'CR-0031', null, 'discarded', '2026-11-23T10:00:00.000Z')
+    const page = readRegister(db, manager, { table: 'import_held_rows', sort: { column: 'source_row', direction: 'desc' } })
+    expect(page.total).toBe(2)
+    const at = page.columns.findIndex((c) => c.name === 'payload_enc')
+    expect(page.columns[at]).toMatchObject({ label: 'Held value (sealed)', treatment: 'sealed', sortable: false })
+    expect(page.rows.map((r) => r[at])).toEqual(['held', null])
+    expect(JSON.stringify(page)).not.toContain('sealed-held-address')
+    expect(page.columns.find((c) => c.name === 'external_key')?.label).toBe('Source row')
+    expect(catalogue(db, manager).domains.flatMap((d) => d.tables).find((t) => t.table === 'import_held_rows')?.rows).toBe(2)
+    expect(catalogue(db, staff).domains.flatMap((d) => d.tables).some((t) => t.table === 'import_held_rows')).toBe(false)
+    expect(() => readRegister(db, staff, { table: 'import_held_rows' })).toThrow(/isn’t available/)
+  })
+
   it('keeps staff to their own clients’ rows, including through a parent table, and refuses what they may not browse', () => {
     const { db } = createTestDb()
     const a = addClient(db, { name: 'Alder Ltd', assignedTo: 3 })

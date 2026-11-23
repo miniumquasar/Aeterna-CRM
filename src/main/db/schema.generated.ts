@@ -1264,6 +1264,49 @@ export const SCHEMA: readonly TableDescription[] = [
     ]
   },
   {
+    name: 'import_held_rows',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'source_system', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'external_key', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'kind', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'source_sheet', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'source_row', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'source_id', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_ref', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'match_words', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'payload_enc', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'status', type: 'TEXT', notNull: true, default: "'held'", primaryKey: 0 },
+      { name: 'expires_on', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'client_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'contact_id', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'resolved_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'resolved_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['contact_id'], table: 'client_contacts', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['resolved_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'import_held_rows_client', unique: false, origin: 'index', columns: ['client_id'], partial: true, sql: 'CREATE INDEX import_held_rows_client ON import_held_rows(client_id) WHERE client_id IS NOT NULL' },
+      { name: 'import_held_rows_contact', unique: false, origin: 'index', columns: ['contact_id'], partial: true, sql: 'CREATE INDEX import_held_rows_contact ON import_held_rows(contact_id) WHERE contact_id IS NOT NULL' },
+      { name: 'import_held_rows_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX import_held_rows_created_by ON import_held_rows(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'import_held_rows_expiry', unique: false, origin: 'index', columns: ['status', 'expires_on'], partial: false, sql: 'CREATE INDEX import_held_rows_expiry ON import_held_rows(status, expires_on)' },
+      { name: 'import_held_rows_resolved_by', unique: false, origin: 'index', columns: ['resolved_by'], partial: true, sql: 'CREATE INDEX import_held_rows_resolved_by ON import_held_rows(resolved_by) WHERE resolved_by IS NOT NULL' },
+      { name: 'import_held_rows_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX import_held_rows_updated_by ON import_held_rows(updated_by) WHERE updated_by IS NOT NULL' },
+      { name: 'sqlite_autoindex_import_held_rows_1', unique: true, origin: 'unique', columns: ['source_system', 'external_key'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'import_links',
     strict: true,
     withoutRowid: false,
@@ -3108,6 +3151,30 @@ export interface ImportChangesRow {
   created_at: string
 }
 
+/** A row of `import_held_rows`. */
+export interface ImportHeldRowsRow {
+  id: number
+  source_system: string
+  external_key: string
+  kind: string
+  source_sheet: string
+  source_row: number
+  source_id: string
+  client_ref: string | null
+  match_words: string | null
+  payload_enc: string | null
+  status: string
+  expires_on: string
+  client_id: number | null
+  contact_id: number | null
+  resolved_at: string | null
+  resolved_by: number | null
+  created_at: string
+  updated_at: string
+  created_by: number | null
+  updated_by: number | null
+}
+
 /** A row of `import_links`. */
 export interface ImportLinksRow {
   id: number
@@ -3775,6 +3842,7 @@ export interface Tables {
   hmrc_sync_runs: HmrcSyncRunsRow
   import_batches: ImportBatchesRow
   import_changes: ImportChangesRow
+  import_held_rows: ImportHeldRowsRow
   import_links: ImportLinksRow
   invites: InvitesRow
   invoice_lines: InvoiceLinesRow
