@@ -374,6 +374,9 @@ describe('the client file’s Deadlines tab', () => {
       historic: [],
       cannotWorkOut: [{ service: 'pension', serviceLabel: 'Auto-enrolment', kind: 'pension_redeclaration', need: 'Add the workplace pension, with its duties start date, under Registers to work out the re-declaration deadlines.', fix: 'registers' }],
       noLonger: false,
+      stoppedOn: null,
+      tradingStoppedOn: null,
+      hiddenOpen: 0,
       hasDeadlineServices: true,
       today: TODAY
     }
@@ -391,7 +394,7 @@ describe('the client file’s Deadlines tab', () => {
   })
 
   it('says so for a client the practice no longer acts for', async () => {
-    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], openGroups: openGroups([]), done: [], historic: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
+    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], openGroups: openGroups([]), done: [], historic: [], cannotWorkOut: [], noLonger: true, stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 3, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'No deadlines: former client' })).toBeTruthy()
   })
@@ -399,7 +402,7 @@ describe('the client file’s Deadlines tab', () => {
   const past = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
 
   it('lists the periods kept as history in their own card, and opens one in the deadline dialog', async () => {
-    const forClient: ClientDeadlines = { client: CLIENT, open: [vat], openGroups: openGroups([vat]), done: [], historic: [past], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
+    const forClient: ClientDeadlines = { client: CLIENT, open: [vat], openGroups: openGroups([vat]), done: [], historic: [past], cannotWorkOut: [], noLonger: false, stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 0, hasDeadlineServices: true, today: TODAY }
     installBridge({ 'deadlines.forClient': () => ok(forClient), 'deadlines.get': () => ok(past) })
     const user = userEvent.setup()
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
@@ -414,7 +417,7 @@ describe('the client file’s Deadlines tab', () => {
   })
 
   it('shows the historic periods for a client the practice no longer acts for too', async () => {
-    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], openGroups: openGroups([]), done: [], historic: [past], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
+    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], openGroups: openGroups([]), done: [], historic: [past], cannotWorkOut: [], noLonger: true, stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 3, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'Historic periods' })).toBeTruthy()
     expect(within(screen.getByRole('table', { name: 'Historic periods' })).getByText('No filing date recorded')).toBeTruthy()

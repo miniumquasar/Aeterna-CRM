@@ -241,17 +241,17 @@ export interface ClientDeadlines {
   /**
    * The day the business ceased (`ceased_on`, 07 §36.5): nothing whose period
    * opens after it is worked out, and the client file says "Deadlines stopped
-   * from {date}". Null when no stop is recorded. Optional until P7.41ba.
+   * from {date}". Null when no stop is recorded.
    */
-  stoppedOn?: CivilDate | null
-  /** The day trading stopped (`trading_ceased_on`); the company may still be on the register. Null when not recorded. Optional until P7.41ba. */
-  tradingStoppedOn?: CivilDate | null
+  stoppedOn: CivilDate | null
+  /** The day trading stopped (`trading_ceased_on`); the company may still be on the register. Null when not recorded. */
+  tradingStoppedOn: CivilDate | null
   /**
    * A former client's open deadlines (not historic) hidden from every list,
    * for "{n} open deadlines are hidden because {client} is a former client";
-   * 0 for any other client, whose open rows are all in `open`. Optional until P7.41ba.
+   * 0 for any other client, whose open rows are all in `open`.
    */
-  hiddenOpen?: number
+  hiddenOpen: number
   /** The client has services that give deadlines (or registers that do). */
   hasDeadlineServices: boolean
   today: CivilDate
