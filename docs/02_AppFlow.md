@@ -980,7 +980,7 @@ The `deadlines` tab's target additions (07 §30.5, §36.3, §36.5–§36.7; C15.
 | Transitions | `licence`, each guide's route (`screens/about/guides.ts`) | current |
 | Loading | "Reading this copy’s details" | current |
 | Error | `LoadProblem` with the default headline "This couldn’t be loaded" and Try again | current |
-| Gap | The phone link is `tel:07555221010` (built from `PRODUCT.supportPhone`); `isAllowedExternalUrl` accepts only `mailto:` and `https:`, so the click is refused and logged if it reaches the main window's navigation handler (inferred, not exercised; GAP-AF-09) | gap |
+| Gap | The phone link is `tel:07555221010` (built from `PRODUCT.supportPhone`); `isAllowedExternalUrl` accepts only `mailto:` and `https:`, so the click is refused and logged if it reaches the main window's navigation handler (inferred, not exercised; GAP-AF-09). OD-14 (b), decided 23 Nov 2026: the number becomes copyable text with a Copy button (P3.21) | gap |
 
 ### 11.24 `settings` — Settings
 

@@ -145,7 +145,7 @@ Real HMRC data can flow only after the sandbox credentials (S5.2, before P8.96) 
 
 **GitHub billing (OD-18, deferred).** GitHub Actions jobs don't start ("recent account payments have failed or your spending limit needs to be increased"), so every check runs locally. P1.5 and P8.96 (the weekly sandbox run) wait for this.
 
-**Decisions still open.** None of them blocks the path to HMRC. They are taken in the order of the plan's decision table when their stage comes: OD-2, OD-14, OD-17, OD-19, OD-20, OD-22 to OD-24, OD-28, OD-54 and OD-56. OD-1 (5.1.0), OD-10 (the folder kept, marked) and OD-11 (the OS key store) were decided on 11 November 2026, and OD-7 (password re-entry and manager or above for every reveal) on 12 November 2026, and OD-8 (services only), OD-12 (audit key in the OS key store, head anchored in backups), OD-13 (encrypt stored documents) and OD-15 (inline styles accepted) on 14 November 2026.
+**Decisions still open.** Only OD-54's signature (A17) is still to come: the readings are decided, and the signed sheet `docs/OD-54_SIGN-OFF.md` unblocks P7.27 and P7.46. The owner decided OD-2 (a), OD-19 to OD-24, OD-28 (b), OD-56 and OD-115 to OD-119 on 22 November 2026, and OD-14 (b, copyable text) and OD-17 (b, verify the assistant's local program; P3.21a and P3.21b) on 23 November 2026. OD-1 (5.1.0), OD-10 (the folder kept, marked) and OD-11 (the OS key store) were decided on 11 November 2026, and OD-7 (password re-entry and manager or above for every reveal) on 12 November 2026, and OD-8 (services only), OD-12 (audit key in the OS key store, head anchored in backups), OD-13 (encrypt stored documents) and OD-15 (inline styles accepted) on 14 November 2026.
 
 ## Loose ends
 
