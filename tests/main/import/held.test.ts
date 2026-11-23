@@ -4,15 +4,21 @@
  * last passwords preview's counts, the logins it waits on; the list gives a
  * held value only masked in the main process, never in clear, and its search
  * reaches the source ref, the workbook's CLIENT_ID and an email's domain,
- * nothing hidden; both are for partners only (OD-19 (a), OD-23). The rows are
- * made by hand, sealed as the import seals them; no real client data.
+ * nothing hidden; both are for partners only (OD-19 (a), OD-23). A chosen
+ * file keeps its last passwords preview's outcome counts, and the latest live
+ * one is what the summary's logins waiting counts (P5.16b). The rows are made
+ * by hand, sealed as the import seals them; no real client data.
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { HELD_PAYLOAD_CONTEXT } from '@main/import/core/project'
 import { heldList, heldSummary, maskEmail, maskUserId } from '@main/import/held'
+import { clearSelections, forgetSelection, lastPasswordsCounts, rememberSelection } from '@main/import/selections'
+import { previewPasswords } from '@main/import/service'
 import { encryptField } from '@main/security/field-crypto'
 import type { Db } from '@main/db/connection'
-import { freshDb, manager, NOW, partner, staff } from './helpers'
+import { IMPORT_TOKEN_MINUTES } from '@shared/contracts/import'
+import type { WorkbookLoginOutcome } from '@shared/contracts/references'
+import { fixtureFile, freshDb, manager, NOW, partner, staff } from './helpers'
 
 const ADDRESS = 'jane.made-up@example.org'
 const NAME = 'Jane Madeup'
@@ -164,5 +170,38 @@ describe('who may see what the import held back', () => {
       expect(() => heldSummary(db, actor)).toThrow(expect.objectContaining({ code: 'forbidden', message: 'Only a partner can see what the import held back.' }))
       expect(() => heldList(db, actor, { kind: 'email' })).toThrow(expect.objectContaining({ code: 'forbidden' }))
     }
+  })
+})
+
+describe('the last passwords preview, for the summary (P5.16b)', () => {
+  beforeEach(() => clearSelections())
+
+  const countsOf = (n: number): Record<WorkbookLoginOutcome, number> => ({ load: n, stored: 0, needs_permission: n, switch_off: 0, unknown_client: n, duplicate: 0 })
+  const someFile = { path: 'made-up.xlsx', name: 'made-up.xlsx', size: 1, sha256: 'a'.repeat(64) }
+
+  it('keeps a passwords preview’s counts on its chosen file, and the summary counts the logins it waits on', async () => {
+    const { db } = freshDb()
+    const s = rememberSelection(await fixtureFile(), NOW)
+    expect(lastPasswordsCounts(NOW)).toBeNull()
+    expect(heldSummary(db, partner, lastPasswordsCounts(NOW)).loginsWaiting).toBeNull()
+    const previewed = await previewPasswords(db, partner, { token: s.token }, NOW)
+    const counts = previewed.preview.counts
+    expect(lastPasswordsCounts(NOW)).toEqual(counts)
+    expect(heldSummary(db, partner, lastPasswordsCounts(NOW)).loginsWaiting).toEqual({ needsPermission: counts.needs_permission, noClient: counts.unknown_client, switchOff: counts.switch_off })
+  }, 60_000)
+
+  it('gives the later of two previews, none once its file is forgotten, and none after its token expires', () => {
+    const a = rememberSelection(someFile, NOW)
+    const b = rememberSelection(someFile, NOW)
+    a.passwords = { fingerprint: 'a', counts: countsOf(1), at: NOW.getTime() + 1_000 }
+    b.passwords = { fingerprint: 'b', counts: countsOf(2), at: NOW.getTime() }
+    expect(lastPasswordsCounts(NOW)).toEqual(countsOf(1))
+    forgetSelection(a.token)
+    expect(lastPasswordsCounts(NOW)).toEqual(countsOf(2))
+    b.passwords = null
+    expect(lastPasswordsCounts(NOW)).toBeNull()
+    const c = rememberSelection(someFile, NOW)
+    c.passwords = { fingerprint: 'c', counts: countsOf(3), at: NOW.getTime() }
+    expect(lastPasswordsCounts(new Date(NOW.getTime() + IMPORT_TOKEN_MINUTES * 60_000 + 1))).toBeNull()
   })
 })

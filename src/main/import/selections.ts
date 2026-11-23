@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { IMPORT_TOKEN_MINUTES } from '@shared/contracts/import'
+import type { WorkbookLoginOutcome } from '@shared/contracts/references'
 import type { CivilDate } from '@shared/domain/dates'
 import { UserFacingError } from '../ipc/errors'
 import type { SourceFile } from './core/canonical'
@@ -21,8 +22,12 @@ export interface Selection {
    * with, replayed at commit as `today` is.
    */
   preview: { fingerprint: string; today: CivilDate; omit: ImportOmission; markdown: string; sha256: string } | null
-  /** The last preview of its passwords, which a load must match. */
-  passwords: { fingerprint: string } | null
+  /**
+   * The last preview of its passwords, which a load must match, with its
+   * outcome counts (never a value) and when it was made, for the held-rows
+   * summary's logins waiting (07 §7.3).
+   */
+  passwords: { fingerprint: string; counts: Record<WorkbookLoginOutcome, number>; at: number } | null
 }
 
 const MAX_SELECTIONS = 20
@@ -50,6 +55,18 @@ export function selectionFor(token: unknown, now: Date = new Date()): Selection 
   if (!s) throw new UserFacingError('not_found', 'That file choice has expired. Choose the workbook again.')
   s.expires = now.getTime() + TTL_MS
   return s
+}
+
+/**
+ * The outcome counts of the most recent passwords preview a live selection
+ * holds, or null when none holds one (07 §7.3). It doesn't extend a
+ * selection's life.
+ */
+export function lastPasswordsCounts(now: Date = new Date()): Record<WorkbookLoginOutcome, number> | null {
+  purgeExpired(now.getTime())
+  let last: Selection['passwords'] = null
+  for (const s of selections.values()) if (s.passwords && (!last || s.passwords.at >= last.at)) last = s.passwords
+  return last ? { ...last.counts } : null
 }
 
 export function forgetSelection(token: string): void {

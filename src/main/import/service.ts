@@ -214,7 +214,7 @@ export async function previewPasswords(db: Db, actor: Actor, req: unknown, now: 
   s.file = current
   const { rows, unmatched } = await workbookLogins(db, s.file, {}, now)
   const preview = previewWorkbookLogins(db, actor, { sha256: s.file.sha256, rows }, now)
-  s.passwords = { fingerprint: preview.fingerprint }
+  s.passwords = { fingerprint: preview.fingerprint, counts: { ...preview.counts }, at: now.getTime() }
   return { token: s.token, preview, vault: vaultStatus(db, actor, now), unmatchedClientIds: unmatched }
 }
 
