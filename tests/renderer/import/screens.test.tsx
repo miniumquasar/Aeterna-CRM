@@ -3,14 +3,16 @@
  * The import domain's screens with a fake main process: the Import screen
  * (choose, the report, Import, the done notice, the workbook's passwords
  * before Import once an import is in place, earlier imports with Undo and
- * its refusal), the setup step, Settings → Import and the Data explorer
- * (registers by domain, a page with sealed values held back, search, sort,
- * opening a client). Made-up data only.
+ * its refusal), the setup step (with the two gates for the workbook's
+ * logins, and permission in one step), Settings → Import and the Data
+ * explorer (registers by domain, a page with sealed values held back,
+ * search, sort, opening a client). Made-up data only.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ImportBatch, ImportCommitResult, ImportFileToken, ImportPasswordsPreview, ImportPreview, ImportReport, ImportStatus, RegisterCatalogue, RegisterPage } from '@shared/contracts/import'
+import type { WorkbookLoginPreviewRow } from '@shared/contracts/references'
 import ImportScreen from '@renderer/screens/import/ImportScreen'
 import ImportStep from '@renderer/screens/setup/ImportStep'
 import ImportSection from '@renderer/screens/settings/ImportSection'
@@ -93,6 +95,17 @@ function passwords(token: string): ImportPasswordsPreview {
     vault: { setUp: true, unlocked: true, locksAt: null, keyVersion: 1, governmentSignIn: { allowed: true, changedBy: null, changedAt: null }, sheet: { availableUntil: null, last: null, outOfDate: false }, pausedUntil: null, counts: { logins: 0, clientsWithPermission: 0, toFollowUp: 0 }, can: { manage: true, setUp: false, administer: true } },
     unmatchedClientIds: []
   }
+}
+
+/** The same sheet with two clients' government sign-ins waiting only for their permission. */
+function passwordsWaiting(token: string): ImportPasswordsPreview {
+  const base = passwords(token)
+  const waiting = [
+    { id: 11, code: 'CL0011', name: 'Alder Bakeries Ltd', logins: 1 },
+    { id: 12, code: 'CL0012', name: 'Birch Joinery Ltd', logins: 1 }
+  ]
+  const rows: WorkbookLoginPreviewRow[] = waiting.map((c, i) => ({ index: i + 1, credId: `CR00${i + 1}`, client: { id: c.id, code: c.code, name: c.name }, clientRef: c.code, platform: 'HMRC Government Gateway', loginId: `gateway-${i + 1}`, kind: 'government_sign_in', flags: [], outcome: 'needs_permission' }))
+  return { ...base, preview: { ...base.preview, rows, rowsRead: 2, passwordRows: 2, counts: { ...base.preview.counts, needs_permission: 2 }, clientsNeedingPermission: waiting } }
 }
 
 /** Whether `later` comes after `first` in the page. */
@@ -410,6 +423,46 @@ describe('the setup step and Settings → Import', () => {
     await screen.findByTestId('import-done')
     expect(screen.getByText('The workbook’s passwords')).toBeTruthy()
     expect(screen.getByTestId('passwords-preview')).toBeTruthy()
+  })
+
+  it('the step and the passwords panel’s first line name both gates for loading logins, and permission is still recorded in one step (P6.23)', async () => {
+    let recorded = false
+    const bridge = installBridge({
+      'import.status': () => ok(inPlace()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok(preview()),
+      'import.commit': () => ok(committed(2)),
+      'import.previewPasswords': (req) => ok((recorded ? passwords : passwordsWaiting)((req as { token: string }).token)),
+      'vault.recordConsents': () => {
+        recorded = true
+        return ok({ recorded: 2, alreadyOnRecord: 0 })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportStep status={{ setupNeeded: false, setupComplete: false, signedIn: true, actor: { id: 1, username: 'pat', name: 'Pat', role: 'partner' }, firmName: 'Test LLP' }} draft={{ firmName: 'Test LLP' }} updateDraft={() => undefined} next={() => undefined} back={() => undefined} isFirst={false} />)
+    await screen.findByText('The workbook is in')
+    // The step's point: the logins are loaded in the same step, behind the practice's switch and each client's permission.
+    expect(screen.getByText('Passwords are loaded into the vault in the same step, once the practice’s switch is on and each client’s permission is recorded; they never go into the records.')).toBeTruthy()
+    expect(screen.queryByText(/Passwords never come in with the records/)).toBeNull()
+
+    await user.click(screen.getByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    await user.click(screen.getByTestId('import-commit'))
+    await screen.findByTestId('import-done')
+    // The passwords panel's first line names both gates, above Preview.
+    const gates = screen.getByText('Logins are loaded into the vault, after this practice’s switch is on and each client’s permission is on record. Both can be done here.')
+    expect(gates.parentElement?.firstElementChild).toBe(gates)
+    expect(follows(gates, screen.getByTestId('passwords-preview'))).toBe(true)
+
+    // Record permission for n clients stays the one-step path: one press, one call, every client waiting.
+    await user.click(screen.getByTestId('passwords-preview'))
+    await screen.findByTestId('passwords-permission')
+    expect(screen.getByTestId('passwords-record-permission').textContent).toContain('Record permission for 2 clients')
+    await user.click(screen.getByTestId('passwords-record-permission'))
+    await waitFor(() => expect(screen.queryByTestId('passwords-permission')).toBeNull())
+    const calls = callsTo(bridge, 'vault.recordConsents')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({ clientIds: [11, 12], method: 'signed_agreement' })
   })
 
   it('the settings section sums up the latest import and leads to the Import screen', async () => {
