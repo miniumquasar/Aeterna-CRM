@@ -74,6 +74,22 @@ export async function verifyResponder(): Promise<VerifyResult> {
 /** The words for a refusal: nothing was sent, and why. */
 export const notVerifiedText = (reason: string): string => `Nothing was sent to the assistant: the program on its address couldn’t be confirmed as Ollama. ${reason}`
 
+/**
+ * Why a refused request was refused, in words for the screen. The check fails
+ * the same way when nothing is listening as when a program can't be checked, so
+ * the address is asked for its version (which carries no practice data): no
+ * answer means Ollama isn't running, an answer means it isn't verified.
+ */
+async function refusalText(reason: string): Promise<string> {
+  try {
+    const v = await call('GET', '/api/version', undefined, 2500)
+    if (v.status > 0) return notVerifiedText(reason)
+  } catch {
+    // Nothing answered.
+  }
+  return OLLAMA_MISSING
+}
+
 /** The step that says what to do when the program isn't Ollama. */
 export const NOT_VERIFIED_STEP = 'Another program is answering on the assistant’s address; quit it and start Ollama.'
 
@@ -275,7 +291,7 @@ export function pullModel(model: string, onProgress: (p: AiPullProgress) => void
     // Nothing is asked of the address until its program is verified as Ollama.
     void verifyResponder().then((check) => {
       if (cancelled) finish({ status: 'Cancelled', error: null })
-      else if (!check.ok) finish({ status: 'Failed', error: notVerifiedText(check.reason) })
+      else if (!check.ok) void refusalText(check.reason).then((error) => finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Failed', error }))
       else start()
     })
   })
@@ -291,7 +307,7 @@ export function pullModel(model: string, onProgress: (p: AiPullProgress) => void
 /** The models downloaded to this computer, for the model choice in Settings. */
 export async function listModels(timeoutMs = 5000): Promise<{ ok: true; models: string[] } | { ok: false; error: string }> {
   const check = await verifyResponder()
-  if (!check.ok) return { ok: false, error: notVerifiedText(check.reason) }
+  if (!check.ok) return { ok: false, error: await refusalText(check.reason) }
   try {
     const t = await call('GET', '/api/tags', undefined, timeoutMs)
     const models = ((JSON.parse(t.text) as { models?: Array<{ name?: string }> }).models ?? []).flatMap((m) => (m.name ? [m.name] : [])).sort()
@@ -314,7 +330,7 @@ export class LocalAiError extends Error {
 export async function generate(model: string, prompt: string, timeoutMs = 90_000): Promise<string> {
   // The practice's context is in the prompt: it goes only to a verified Ollama.
   const check = await verifyResponder()
-  if (!check.ok) throw new LocalAiError(notVerifiedText(check.reason))
+  if (!check.ok) throw new LocalAiError(await refusalText(check.reason))
   let reply: { status: number; text: string }
   try {
     reply = await call('POST', '/api/generate', { model, prompt, stream: false }, timeoutMs)

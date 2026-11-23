@@ -248,7 +248,18 @@ describe('only a verified Ollama is asked anything (GAP-TRD-19)', () => {
     const pulled = await pullModel('llama3.1:8b', (p) => seen.push(p)).done
     expect(pulled).toMatchObject({ done: true, status: 'Failed', error: expect.stringContaining('Nothing was sent') })
     expect(seen).toHaveLength(1)
-    expect(asked).toEqual([])
+    // Only the version is asked, to word the refusal; no context, models or download.
+    expect(asked.every((p) => p === '/api/version')).toBe(true)
+  })
+
+  it('says Ollama isn’t running, not unverified, when nothing answers on the address', async () => {
+    setOllamaAddress('127.0.0.1', await closedPort())
+    setOllamaVerifier(async () => ({ ok: false, reason: 'No program could be found listening on the assistant’s address.' }))
+    const err = await generate('llama3.1:8b', 'the practice’s context').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(LocalAiError)
+    expect((err as Error).message).toBe(OLLAMA_MISSING)
+    expect(await listModels()).toEqual({ ok: false, error: OLLAMA_MISSING })
+    expect(await pullModel('llama3.1:8b', () => undefined).done).toMatchObject({ status: 'Failed', error: OLLAMA_MISSING })
   })
 
   it('a download cancelled before the check finishes asks nothing', async () => {
