@@ -5,13 +5,16 @@
  * date), only while it is fresh, nothing for a company not on the register
  * or never checked, registered with compliance by integrations so the
  * confirmation statement follows the register, and compliance never reading
- * ch_company_state itself. Profiles are the hand-written fixture; no network.
+ * ch_company_state itself. Also, for the accounting periods' cross-check and
+ * the stop preview (C15.32a), the next made-up-to date, the last accounting
+ * period and the cessation date. Profiles are the hand-written fixture, a
+ * response as Companies House records it; no network.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { parseProfile } from '@main/integrations/companies-house/client'
+import { parseAccountsPeriods, parseProfile } from '@main/integrations/companies-house/client'
 import { companiesHouseDeadlineFacts, COMPANIES_HOUSE_FACT_SOURCE } from '@main/integrations/companies-house/facts'
 import { recordProblem, recordProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
 import { regenerateDeadlines } from '@main/records/compliance'
@@ -22,7 +25,27 @@ import { NOW, TODAY, partner, practice, profileFixture, type Practice } from './
 const EARLY_STATEMENT = { next_due: '2027-02-03', overdue: false, next_made_up_to: '2027-01-20', last_made_up_to: '2026-01-20' }
 
 /** What the fixture's profile, made up early, gives. */
-const ALPHA_FACTS = { csMadeUpTo: '2026-01-20', chAccountsNextDue: '2027-12-31', chAccountingReferenceDate: { month: 3, day: 31 } }
+const ALPHA_FACTS = {
+  csMadeUpTo: '2026-01-20',
+  chAccountsNextDue: '2027-12-31',
+  chAccountingReferenceDate: { month: 3, day: 31 },
+  chAccountsNextMadeUpTo: '2027-03-31',
+  chLastAccountsPeriod: { startsOn: '2025-04-01', endsOn: '2026-03-31' }
+}
+
+/** Dissolved on 14 October 2026, its last accounts a shortened period to 31 December 2025, as Companies House records such a profile. */
+const DISSOLVED = {
+  company_status: 'dissolved',
+  date_of_cessation: '2026-10-14',
+  confirmation_statement: EARLY_STATEMENT,
+  accounts: {
+    accounting_reference_date: { day: '31', month: '12' },
+    next_due: '2026-09-30',
+    overdue: false,
+    next_accounts: { due_on: '2026-09-30', overdue: false, period_start_on: '2026-01-01', period_end_on: '2026-12-31' },
+    last_accounts: { made_up_to: '2025-12-31', type: 'dormant', period_start_on: '2025-04-01', period_end_on: '2025-12-31' }
+  }
+}
 
 const days = (n: number): number => n * 86_400_000
 
@@ -102,6 +125,40 @@ describe('Companies House facts for the deadline rules', () => {
     expect(companiesHouseDeadlineFacts(p.db, [p.alpha], TODAY).get(p.alpha)).toEqual({ csMadeUpTo: '2026-01-20', chAccountsNextDue: '2027-12-31' })
     // On a day before the statement was made up to, it can't be the last one.
     expect(companiesHouseDeadlineFacts(p.db, [p.alpha], '2026-01-19').get(p.alpha)).toEqual({ chAccountsNextDue: '2027-12-31' })
+  })
+
+  it('gives the next made-up-to date, the last accounting period and the cessation date', async () => {
+    const p = await withCompanies()
+    check(p, NOW, DISSOLVED)
+    // With no next_made_up_to, the next accounts' period end is the date they are made up to.
+    expect(companiesHouseDeadlineFacts(p.db, [p.alpha], TODAY).get(p.alpha)).toEqual({
+      csMadeUpTo: '2026-01-20',
+      chAccountsNextDue: '2026-09-30',
+      chAccountingReferenceDate: { month: 12, day: 31 },
+      chAccountsNextMadeUpTo: '2026-12-31',
+      chLastAccountsPeriod: { startsOn: '2025-04-01', endsOn: '2025-12-31' },
+      chCeasedOn: '2026-10-14'
+    })
+    // Compliance passes them on with the rest of what the source supplies, and applies none of them.
+    const facts = loadFacts(p.db, [clientFactsRow(p.db, p.alpha)!], NOW).get(p.alpha)!
+    expect(facts.supplied).toMatchObject({ chAccountsNextMadeUpTo: '2026-12-31', chLastAccountsPeriod: { startsOn: '2025-04-01', endsOn: '2025-12-31' }, chCeasedOn: '2026-10-14' })
+    expect(deadlineFacts(facts).stopsOn ?? null).toBeNull()
+    // Like the rest, only while fresh.
+    expect(companiesHouseDeadlineFacts(p.db, [p.alpha], '2026-11-26').size).toBe(0)
+  })
+
+  it('leaves out a period or date Companies House doesn’t give whole', () => {
+    // A last period with no start, only made up to a date, isn't a period.
+    expect(parseAccountsPeriods({ accounts: { last_accounts: { made_up_to: '2026-03-31' } } })).toEqual({ nextMadeUpTo: null, lastPeriod: null, ceasedOn: null })
+    // Made up to a date when period_end_on is missing; a period ending before it starts, or on an impossible day, is left out.
+    expect(parseAccountsPeriods({ accounts: { last_accounts: { made_up_to: '2026-03-31', period_start_on: '2025-04-01' } } }).lastPeriod).toEqual({ startsOn: '2025-04-01', endsOn: '2026-03-31' })
+    expect(parseAccountsPeriods({ accounts: { last_accounts: { period_start_on: '2026-04-01', period_end_on: '2026-03-31' } } }).lastPeriod).toBeNull()
+    expect(parseAccountsPeriods({ date_of_cessation: '2026-02-30', accounts: { next_made_up_to: '2026-13-01', last_accounts: { period_start_on: '2025-04-01', period_end_on: '2026-02-30' } } })).toEqual({
+      nextMadeUpTo: null,
+      lastPeriod: null,
+      ceasedOn: null
+    })
+    expect(parseAccountsPeriods(null)).toEqual({ nextMadeUpTo: null, lastPeriod: null, ceasedOn: null })
   })
 
   it('is the only way compliance learns them: compliance never reads ch_company_state', () => {

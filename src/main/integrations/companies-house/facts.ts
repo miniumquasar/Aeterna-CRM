@@ -14,6 +14,12 @@
  *         chAccountingReferenceDate  the accounting reference date, from the profile kept: the year end
  *                                    Companies House holds, which the rules use for a company with none
  *                                    on its record (yearEndInUse(), C6.8a)
+ *         chAccountsNextMadeUpTo     the date the next accounts are to be made up to, from the profile kept
+ *         chLastAccountsPeriod       the period the last accounts filed cover ({ startsOn, endsOn }), from the profile
+ *         chCeasedOn                 the company's `date_of_cessation`, from the profile: the date the stop
+ *                                    preview suggests as `ceased_on` (07 §36.5), never applied by itself
+ *       The last three are for the accounting periods' cross-check and the stop preview (07 §36.7,
+ *       C15.32a); the rules themselves don't read them, and compliance passes them on as supplied.
  *       Each only while the data is fresh on `today` (companiesHouseFresh(): checked, as a London
  *       day, fewer than 30 days before it), as the rules ask; a client with nothing fresh is left out.
  *
@@ -34,15 +40,27 @@ import { instantToLondonDate, parseCivilDate, type CivilDate } from '@shared/dom
 import { companiesHouseFresh, confirmationMadeUpTo } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 import type { DeadlineFactSource, SuppliedDeadlineFacts } from '../../records/compliance'
-import { parseProfile } from './client'
+import { parseAccountsPeriods, parseProfile, type CompanyAccountsPeriod } from './client'
 
 /**
  * What Companies House supplies for a client: `csMadeUpTo`,
  * `chAccountsNextDue` and `chAccountingReferenceDate` (a day and month as a
  * year end is held, 31 March: `{ month: 3, day: 31 }`), all facts the rules
- * take (DeadlineFacts).
+ * take (DeadlineFacts); and, for the cross-checks of 07 §36.7 and §36.5,
+ * the next made-up-to date, the last accounting period and the cessation
+ * date (CompaniesHousePeriodFacts).
  */
-export type CompaniesHouseDeadlineFacts = Pick<SuppliedDeadlineFacts, 'csMadeUpTo' | 'chAccountsNextDue' | 'chAccountingReferenceDate'>
+export type CompaniesHouseDeadlineFacts = Pick<SuppliedDeadlineFacts, 'csMadeUpTo' | 'chAccountsNextDue' | 'chAccountingReferenceDate'> & CompaniesHousePeriodFacts
+
+/** The periods and the cessation date Companies House holds, each left out when it gives none. */
+export interface CompaniesHousePeriodFacts {
+  /** The date the next accounts are to be made up to (`accounts.next_made_up_to`). */
+  chAccountsNextMadeUpTo?: CivilDate
+  /** The period the last accounts filed cover (`accounts.last_accounts`). */
+  chLastAccountsPeriod?: CompanyAccountsPeriod
+  /** The day the company ceased (`date_of_cessation`), once dissolved. */
+  chCeasedOn?: CivilDate
+}
 
 /** The parts of a ch_company_state row the facts come from. */
 interface StateRow {
@@ -65,15 +83,19 @@ function londonDayOf(instant: string): CivilDate | null {
   }
 }
 
-/** The accounting reference date in the profile Companies House sent, when it is a day the month has. */
-function referenceDate(state: StateRow): { month: number; day: number } | null {
-  if (!state.profile_json) return null
-  let raw: unknown
+/** The profile Companies House sent, as kept, or undefined for none (or one that isn't JSON). */
+function keptProfile(state: StateRow): unknown {
+  if (!state.profile_json) return undefined
   try {
-    raw = JSON.parse(state.profile_json)
+    return JSON.parse(state.profile_json) as unknown
   } catch {
-    return null
+    return undefined
   }
+}
+
+/** The accounting reference date in the profile Companies House sent, when it is a day the month has. */
+function referenceDate(raw: unknown, state: StateRow): { month: number; day: number } | null {
+  if (raw === undefined) return null
   const ard = parseProfile(raw, state.company_number).accounts.referenceDate
   return ard && ard.day <= maxYearEndDay(ard.month) ? { month: ard.month, day: ard.day } : null
 }
@@ -87,8 +109,15 @@ function factsFrom(state: StateRow, today: CivilDate): CompaniesHouseDeadlineFac
   const madeUpTo = confirmationMadeUpTo({ companiesHouse: { madeUpTo: state.cs_last_made_up_to, checkedOn } }, today)
   if (madeUpTo) facts.csMadeUpTo = madeUpTo
   if (state.accounts_next_due && parseCivilDate(state.accounts_next_due)) facts.chAccountsNextDue = state.accounts_next_due
-  const ard = referenceDate(state)
+  const raw = keptProfile(state)
+  const ard = referenceDate(raw, state)
   if (ard) facts.chAccountingReferenceDate = ard
+  if (raw !== undefined) {
+    const periods = parseAccountsPeriods(raw)
+    if (periods.nextMadeUpTo) facts.chAccountsNextMadeUpTo = periods.nextMadeUpTo
+    if (periods.lastPeriod) facts.chLastAccountsPeriod = periods.lastPeriod
+    if (periods.ceasedOn) facts.chCeasedOn = periods.ceasedOn
+  }
   return Object.keys(facts).length ? facts : null
 }
 
