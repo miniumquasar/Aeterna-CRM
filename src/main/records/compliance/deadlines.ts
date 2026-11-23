@@ -33,8 +33,10 @@
  *                overdue; open ones whose due date or basis changed are
  *                updated; and filed or not-needed ones are never touched. A
  *                change of the rules' version alone is one line for the
- *                whole run, not a "moved" on every client. Clients the
- *                practice no longer acts for are left alone. It runs on every
+ *                whole run, not a "moved" on every client. Former clients
+ *                are left alone; a winding-down one (isDeadlineClient) is
+ *                worked out still, but until the day it ceased is recorded
+ *                nothing opening after today is added (07 §36.5). It runs on every
  *                change to a client (listeners.ts), and once every few hours
  *                for the whole practice. What changes is planned by
  *                planDeadlineChanges() (src/shared/domain/deadline-plan.ts);
@@ -51,8 +53,9 @@
  *                countOpenDeadlines / deadlineSummary, built on it), and the
  *                Deadlines worklist (listDeadlines) searches, counts and
  *                pages its condition (openWhere) in SQL, so every count
- *                agrees. Current clients only, scoped to the person (staff:
- *                their own clients).
+ *                agrees. Current and winding-down clients
+ *                (deadlineClientsSql), never former ones, scoped to the
+ *                person (staff: their own clients).
  *   closing      Mark filed (date, reference, optionally logging the HMRC
  *                submission), Not needed (with a reason) and Reopen, each
  *                audited with the values before and after, and each marking
@@ -105,7 +108,7 @@ import {
   type MarkNotNeededInput,
   type RecheckDeadlinesResult
 } from '@shared/contracts/compliance'
-import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
+import { noLongerLabel, isNoLongerClient, type ClientStanding, type ClientStatus } from '@shared/domain/client-status'
 import { MONTHS_SHORT, addDays, addMonths, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import {
   CREATE_HORIZON_DAYS,
@@ -305,13 +308,39 @@ interface Where {
   params: unknown[]
 }
 
+// ── Whose deadlines are worked out and listed (07 §36.5, C15.21) ────────────
+
+/** The one status whose deadlines are hidden: the practice no longer acts for the client at all. */
+const FORMER_CLIENT: ClientStatus = 'former_client'
+
+/**
+ * Whether a client's deadlines are worked out and on the lists: one the
+ * practice acts for now, or one winding down (Ceased or Dissolved, or
+ * dissolved at Companies House, whether or not the day it ceased is
+ * recorded), whose final returns stay on every list and count until they
+ * are closed. Only a former client is left out. The twin of
+ * deadlineClientsSql().
+ */
+export function isDeadlineClient(c: ClientStanding): boolean {
+  return (c.status ?? '').trim().toLowerCase() !== FORMER_CLIENT
+}
+
+/** Winding down: no longer a current client, but its deadlines are still worked out and listed. */
+export const isWindingDown = (c: ClientStanding): boolean => isNoLongerClient(c) && isDeadlineClient(c)
+
+/** isDeadlineClient() as a SQL condition; `alias` is the clients table's alias in the query. */
+export function deadlineClientsSql(alias = 'c'): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(alias)) throw new Error(`Unsafe table alias: ${alias}`)
+  return `(lower(trim(coalesce(${alias}.status, ''))) <> '${FORMER_CLIENT}')`
+}
+
 /** Conditions joined with AND, their values kept in order. */
 const allOf = (...parts: Where[]): Where => ({ sql: parts.map((p) => p.sql).join(' AND '), params: parts.flatMap((p) => p.params) })
 
 function openWhere(actor: Actor, o: OpenDeadlineOptions, today: CivilDate): Where {
   const scope = clientScopeSql(actor, 'c')
   // A historic row (open, outcome unknown, kept as history) is in no open list or count (07 §6).
-  const parts = [`d.status = 'open'`, 'd.historic = 0', liveClientsSql('c'), scope.sql]
+  const parts = [`d.status = 'open'`, 'd.historic = 0', deadlineClientsSql('c'), scope.sql]
   const params: unknown[] = [...scope.params]
   if (!o.includeOverdue) {
     parts.push('d.due_date >= ?')
@@ -605,7 +634,8 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
   const row = clientFactsRow(db, clientId)
   if (!row) throw notFound('That client no longer exists.')
   const today = todayInLondon(now)
-  const noLonger = isNoLongerClient({ status: row.status, companyStatus: row.company_status })
+  // Only a former client's are hidden: a winding-down client's open rows stay until they are closed (C15.21).
+  const noLonger = !isDeadlineClient({ status: row.status, companyStatus: row.company_status })
   const facts = loadFacts(db, [row], now).get(clientId)!
   const open = noLonger
     ? []
@@ -964,6 +994,10 @@ const RETIRED_SQL =`status = 'not_needed' AND origin = 'generated' AND substr(ru
  */
 function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: JustClosed | null = null): RegenerateResult {
   const client = facts.client
+  const clientStanding = { status: client.status, companyStatus: client.company_status }
+  if (!isDeadlineClient(clientStanding)) return { ...NOTHING }
+  const windingDown = isWindingDown(clientStanding)
+  const today = todayInLondon(ctx.now)
   const rows = (
     db
       .prepare(
@@ -987,10 +1021,17 @@ function applyFacts(db: Db, facts: ClientFacts, ctx: ChangeContext, closed: Just
     })
   )
   const plan = planDeadlineChanges({
-    client: { status: client.status, companyStatus: client.company_status, assignedTo: client.assigned_to },
+    // The planner leaves a no-longer client alone; a winding-down one is planned for here (C15.21), so its standing goes as
+    // a current client's. Nothing opening after the day it ceased is added, and without that day, nothing opening after today.
+    client: {
+      status: windingDown ? null : client.status,
+      companyStatus: windingDown ? null : client.company_status,
+      assignedTo: client.assigned_to,
+      ceasedOn: (client.ceased_on as CivilDate | null) ?? (windingDown ? today : null)
+    },
     facts: deadlineFacts(facts),
     stored,
-    today: todayInLondon(ctx.now),
+    today,
     closed,
     fillGap: GAP_TRIGGERS.has(ctx.trigger ?? 'client_change')
   })
@@ -1342,7 +1383,7 @@ function noSuccessorBecause(f: DeadlineFacts, closed: ChainRow): string | null {
 /** The sentence afterDeadlineClosed() returns (see AfterClosed.next), read from what is stored once the rules have run. */
 function nextAfterClosed(db: Db, clientId: number, ctx: ClosedContext): string | null {
   const facts = clientFactsRow(db, clientId)
-  if (!facts || isNoLongerClient({ status: facts.status, companyStatus: facts.company_status })) return null
+  if (!facts || !isDeadlineClient({ status: facts.status, companyStatus: facts.company_status })) return null
   const columns = 'kind, period_end, period_start, tax_year, source, title, due_date, status, historic'
   const closed = db.prepare(`SELECT ${columns} FROM deadlines WHERE id = ? AND client_id = ?`).get(ctx.closed.id, clientId) as ChainRow | undefined
   if (!closed) return null
@@ -1449,10 +1490,10 @@ export function afterDeadlineClosed(db: Db, clientId: number, ctx: ClosedContext
   return db.inTransaction ? run() : db.transaction(run)()
 }
 
-/** Every current client's deadlines worked out again (the background check, and Recheck). */
+/** Every current or winding-down client's deadlines worked out again (the background check, and Recheck). */
 export function regenerateAllDeadlines(db: Db, ctx: ChangeContext, onlyFor?: (row: ClientFactsRow) => boolean): RecheckDeadlinesResult {
   return db.transaction((): RecheckDeadlinesResult => {
-    const rows = (db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${liveClientsSql('c')} ORDER BY c.id`).all() as ClientFactsRow[]).filter((r) => !onlyFor || onlyFor(r))
+    const rows = (db.prepare(`SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${deadlineClientsSql('c')} ORDER BY c.id`).all() as ClientFactsRow[]).filter((r) => !onlyFor || onlyFor(r))
     // The check itself (no trigger given) runs as a rules bump or a parser upgrade when either changed since the last one (07 §27.1).
     const trigger: DeadlineTrigger = ctx.trigger ?? (onlyFor ? null : checkTriggerFor(db)) ?? 'six_hourly_check'
     const facts = loadFacts(db, rows, ctx.now)
