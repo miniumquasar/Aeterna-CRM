@@ -40,7 +40,7 @@ const health: DeadlineHealth = {
 const emptyList: DeadlineList = {
   rows: [],
   total: 0,
-  facets: { due: { overdue: 0, week: 0, month: 0, quarter: 0, all: 0 }, kinds: [], people: [], mine: 0, unassigned: 0 },
+  facets: { due: { overdue: 0, week: 0, month: 0, quarter: 0, later: 0, all: 0 }, kinds: [], people: [], mine: 0, unassigned: 0 },
   today: TODAY,
   canAssign: true
 }

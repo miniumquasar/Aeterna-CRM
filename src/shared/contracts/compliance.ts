@@ -197,12 +197,8 @@ export const DEFAULT_DEADLINE_LIMIT = 500
 export const MAX_DEADLINE_LIMIT = 2000
 
 export interface DeadlineFacets {
-  /**
-   * Open deadlines in each due window, with the search, kind and assignee
-   * applied. Main always counts 'later' too; it is optional here for now, for
-   * the renderer fixtures that build whole facets.
-   */
-  due: Record<Exclude<DueWindow, 'later'>, number> & { later?: number }
+  /** Open deadlines in each due window, with the search, kind and assignee applied. */
+  due: Record<DueWindow, number>
   /** Kinds of deadline in the view, with how many, for the chips (the kind filter itself left out). */
   kinds: Array<{ kind: DeadlineKind; label: string; count: number }>
   /** People with deadlines in the view (the assignee filter left out). */

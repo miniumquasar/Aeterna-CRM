@@ -86,7 +86,7 @@ function list(rows: DeadlineRow[], over: Partial<DeadlineList> = {}): DeadlineLi
     rows,
     total: rows.length,
     facets: {
-      due: { overdue: 1, week: 1, month: 2, quarter: 2, all: 2 },
+      due: { overdue: 1, week: 1, month: 2, quarter: 2, later: 0, all: 2 },
       kinds: [
         { kind: 'accounts', label: 'Annual accounts', count: 1 },
         { kind: 'vat_return', label: 'VAT return', count: 1 }
@@ -252,7 +252,7 @@ describe('the Deadlines screen', () => {
   })
 
   it('says when there is nothing open', async () => {
-    installBridge({ 'deadlines.list': () => ok(list([], { facets: { ...list([]).facets, due: { overdue: 0, week: 0, month: 0, quarter: 0, all: 0 } } })), 'deadlines.summary': () => ok({ ...summary, overdue: 0, dueIn30Days: 0, next: null }) })
+    installBridge({ 'deadlines.list': () => ok(list([], { facets: { ...list([]).facets, due: { overdue: 0, week: 0, month: 0, quarter: 0, later: 0, all: 0 } } })), 'deadlines.summary': () => ok({ ...summary, overdue: 0, dueIn30Days: 0, next: null }) })
     renderWithApp(<DeadlinesScreen params={{}} />)
     expect(await screen.findByRole('heading', { name: 'No open deadlines' })).toBeTruthy()
   })
