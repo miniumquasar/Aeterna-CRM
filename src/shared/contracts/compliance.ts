@@ -69,24 +69,33 @@ export const ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS = ['over_18_months', 'align_grou
 export type AccountingPeriodLimitException = (typeof ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS)[number]
 
 /**
- * Which open deadlines to show by due date. 'overdue' is those past their due
- * date; 'week', 'month' and 'quarter' are those due from today to that many
- * days ahead, never the overdue ones (C6.14); 'all' is every open deadline.
+ * Which open deadlines to show by due date, in the order of the worklist's
+ * chips. 'overdue' is those past their due date; 'week', 'month' and
+ * 'quarter' are those due from today to that many days ahead, never the
+ * overdue ones (C6.14); 'later' is those due after 'quarter' ends, more than
+ * LATER_AFTER_DAYS ahead (07 §36.3); 'all' is every open deadline.
  */
-export const DUE_WINDOWS = ['overdue', 'week', 'month', 'quarter', 'all'] as const
+export const DUE_WINDOWS = ['overdue', 'week', 'month', 'quarter', 'later', 'all'] as const
 export type DueWindow = (typeof DUE_WINDOWS)[number]
 
 /** The window the Deadlines worklist opens on: the next 90 days (C6.14). */
 export const DEFAULT_DUE_WINDOW: DueWindow = 'quarter'
 
-/** How many days ahead each window reaches (null: no limit; overdue: none ahead). */
-export const DUE_WINDOW_DAYS: Record<DueWindow, number | null> = { overdue: -1, week: 7, month: 30, quarter: 90, all: null }
+/** 'later' is due more than this many days ahead: it starts where 'quarter', the widest window ahead, ends (07 §36.3). */
+export const LATER_AFTER_DAYS = 90
+
+/**
+ * How many days ahead each window reaches (null: no limit; overdue: none
+ * ahead). 'later' has no limit either, and starts after LATER_AFTER_DAYS.
+ */
+export const DUE_WINDOW_DAYS: Record<DueWindow, number | null> = { overdue: -1, week: 7, month: 30, quarter: LATER_AFTER_DAYS, later: null, all: null }
 
 export const DUE_WINDOW_LABELS: Record<DueWindow, string> = {
   overdue: 'Overdue',
   week: 'Next 7 days',
   month: 'Next 30 days',
   quarter: 'Next 90 days',
+  later: 'Later',
   all: 'All open'
 }
 
@@ -188,8 +197,12 @@ export const DEFAULT_DEADLINE_LIMIT = 500
 export const MAX_DEADLINE_LIMIT = 2000
 
 export interface DeadlineFacets {
-  /** Open deadlines in each due window, with the search, kind and assignee applied. */
-  due: Record<DueWindow, number>
+  /**
+   * Open deadlines in each due window, with the search, kind and assignee
+   * applied. Main always counts 'later' too; it is optional here for now, for
+   * the renderer fixtures that build whole facets.
+   */
+  due: Record<Exclude<DueWindow, 'later'>, number> & { later?: number }
   /** Kinds of deadline in the view, with how many, for the chips (the kind filter itself left out). */
   kinds: Array<{ kind: DeadlineKind; label: string; count: number }>
   /** People with deadlines in the view (the assignee filter left out). */
