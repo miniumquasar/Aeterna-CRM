@@ -260,20 +260,11 @@ export function PensionDialog({ clientId, pension, onClose }: { clientId: number
   const [status, setStatus] = useState<DeclarationStatus | ''>(pension?.declarationStatus ?? '')
   const [paid, setPaid] = useState<string | null>(pension?.lastPaymentDate ?? null)
   const [notes, setNotes] = useState(pension?.notes ?? '')
-  const form = useFormErrors()
-  const save = useApiMutation('clients.savePension', { invalidates: [...CLIENT_QUERIES] })
-  const remove = useApiMutation('clients.removePension', { invalidates: CLIENT_QUERIES })
-  const ask = useRemove(form, onClose, (done, fail) => pension && remove.mutate({ id: pension.id }, { onSuccess: done, onError: fail }))
+  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.savePension', remove: 'clients.removePension' }, onClose)
 
   const submit = (): void => {
     const values = { provider: t(provider), letterCode: t(letter), dutiesStartDate: duties, declarationDate: declared, declarationStatus: status || null, lastPaymentDate: paid, notes: t(notes) }
-    save.mutate(pension ? { clientId, id: pension.id, values } : { clientId, values }, {
-      onSuccess: () => {
-        toast.success(pension ? 'Workplace pension saved' : 'Workplace pension added')
-        onClose()
-      },
-      onError: (e) => form.fail(e)
-    })
+    save(pension ? { clientId, id: pension.id, values } : { clientId, values }, () => (pension ? 'Workplace pension saved' : 'Workplace pension added'))
   }
 
   return (
@@ -285,11 +276,11 @@ export function PensionDialog({ clientId, pension, onClose }: { clientId: number
       description="The re-declaration of compliance is due within five months of each third anniversary of the duties start date; the deadlines follow this date."
       size="lg"
       saveLabel={pension ? 'Save pension' : 'Add pension'}
-      saving={save.isPending}
+      saving={saving}
       onSave={submit}
-      onRemove={pension ? () => void ask({ title: 'Remove this workplace pension?', body: 'The re-declaration deadlines worked out from its duties start date are set aside.', confirmLabel: 'Remove pension', done: 'Workplace pension removed' }) : undefined}
+      onRemove={pension ? () => void remove({ id: pension.id }, { title: 'Remove this workplace pension?', body: 'The re-declaration deadlines worked out from its duties start date are set aside.', confirmLabel: 'Remove pension', done: 'Workplace pension removed' }) : undefined}
       removeLabel="Remove pension"
-      removing={remove.isPending}
+      removing={removing}
       problem={form.problem}
     >
       <Pair>
@@ -349,10 +340,7 @@ export function SaDialog({ clientId, sa, onClose }: { clientId: number; sa: SaRe
   const [last, setLast] = useState(sa?.lastYearOnFile ?? '')
   const [notes, setNotes] = useState(sa?.notes ?? '')
   const [local, setLocal] = useState<Record<string, string>>({})
-  const form = useFormErrors()
-  const save = useApiMutation('clients.saveSaRegistration', { invalidates: CLIENT_QUERIES })
-  const remove = useApiMutation('clients.removeSaRegistration', { invalidates: CLIENT_QUERIES })
-  const ask = useRemove(form, onClose, (done, fail) => remove.mutate({ clientId }, { onSuccess: done, onError: fail }))
+  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.saveSaRegistration', remove: 'clients.removeSaRegistration' }, onClose)
 
   const submit = (): void => {
     const problems: Record<string, string> = {}
@@ -362,16 +350,7 @@ export function SaDialog({ clientId, sa, onClose }: { clientId: number; sa: SaRe
     if (last.trim() && !l) problems.lastYearOnFile = 'The last year on file should be a tax year, like 2025-26.'
     setLocal(problems)
     if (Object.keys(problems).length) return
-    save.mutate(
-      { clientId, values: { utr: t(utr), status, registeredOn, businessDescription: t(trade), filingRoutes: routes, firstYearOnFile: f, lastYearOnFile: l, notes: t(notes) } },
-      {
-        onSuccess: () => {
-          toast.success('Self Assessment registration saved')
-          onClose()
-        },
-        onError: (e) => form.fail(e)
-      }
-    )
+    save({ clientId, values: { utr: t(utr), status, registeredOn, businessDescription: t(trade), filingRoutes: routes, firstYearOnFile: f, lastYearOnFile: l, notes: t(notes) } }, () => 'Self Assessment registration saved')
   }
   const err = (k: string): string | null => local[k] ?? form.errors[k] ?? null
 
@@ -383,11 +362,11 @@ export function SaDialog({ clientId, sa, onClose }: { clientId: number; sa: SaRe
       what="change Self Assessment registrations"
       size="lg"
       saveLabel="Save registration"
-      saving={save.isPending}
+      saving={saving}
       onSave={submit}
-      onRemove={sa ? () => void ask({ title: 'Remove the Self Assessment registration?', body: 'The sources of income stay on file.', confirmLabel: 'Remove registration', done: 'Registration removed' }) : undefined}
+      onRemove={sa ? () => void remove({ clientId }, { title: 'Remove the Self Assessment registration?', body: 'The sources of income stay on file.', confirmLabel: 'Remove registration', done: 'Registration removed' }) : undefined}
       removeLabel="Remove registration"
-      removing={remove.isPending}
+      removing={removing}
       problem={form.problem}
     >
       <Pair>
@@ -445,10 +424,7 @@ export function IncomeSourceDialog({ clientId, source, onClose }: { clientId: nu
   const [active, setActive] = useState(source?.active ?? true)
   const [notes, setNotes] = useState(source?.notes ?? '')
   const [missing, setMissing] = useState<string | null>(null)
-  const form = useFormErrors()
-  const save = useApiMutation('clients.saveIncomeSource', { invalidates: CLIENT_QUERIES })
-  const remove = useApiMutation('clients.removeIncomeSource', { invalidates: CLIENT_QUERIES })
-  const ask = useRemove(form, onClose, (done, fail) => source && remove.mutate({ id: source.id }, { onSuccess: done, onError: fail }))
+  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.saveIncomeSource', remove: 'clients.removeIncomeSource' }, onClose)
 
   const submit = (): void => {
     if (!kind) {
@@ -456,13 +432,7 @@ export function IncomeSourceDialog({ clientId, source, onClose }: { clientId: nu
       return
     }
     const values = { kind, detail: t(detail), active, notes: t(notes) }
-    save.mutate(source ? { clientId, id: source.id, values } : { clientId, values }, {
-      onSuccess: () => {
-        toast.success(source ? 'Source of income saved' : 'Source of income added')
-        onClose()
-      },
-      onError: (e) => form.fail(e)
-    })
+    save(source ? { clientId, id: source.id, values } : { clientId, values }, () => (source ? 'Source of income saved' : 'Source of income added'))
   }
 
   return (
@@ -472,10 +442,10 @@ export function IncomeSourceDialog({ clientId, source, onClose }: { clientId: nu
       title={source ? INCOME_SOURCE_LABELS[source.kind] : 'Add a source of income'}
       what="add or change sources of income"
       saveLabel={source ? 'Save' : 'Add source'}
-      saving={save.isPending}
+      saving={saving}
       onSave={submit}
-      onRemove={source ? () => void ask({ title: 'Remove this source of income?', body: 'To keep it on file, mark it as ended instead.', confirmLabel: 'Remove', done: 'Source of income removed' }) : undefined}
-      removing={remove.isPending}
+      onRemove={source ? () => void remove({ id: source.id }, { title: 'Remove this source of income?', body: 'To keep it on file, mark it as ended instead.', confirmLabel: 'Remove', done: 'Source of income removed' }) : undefined}
+      removing={removing}
       problem={form.problem}
     >
       <Field label="Kind of income" error={missing ?? form.errors.kind ?? null}>
