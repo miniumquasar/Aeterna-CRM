@@ -671,29 +671,31 @@ Both bundled fonts load from the app (`styles/fonts.css`, `font-display: swap`);
 
 ### 4.3 Type scale as used
 
-There is no named font-size scale in `tailwind.config.ts`; sizes are Tailwind defaults and arbitrary pixel values. The roles below are those the components fix.
+`tailwind.config.ts` names one `fontSize` per role (P3.35); each name carries the role's size, and its line height and tracking where the role fixes them. Weight and family are not part of the name: they stay with `font-medium`/`font-semibold` and `font-sans`/`font-serif` (§4.4). Tailwind's own `text-xs`…`text-2xl` are kept beside the names. Screens still write the sizes as Tailwind defaults and arbitrary pixel values; the presenters written in `06_Plan.md` Phases 3G and 3H use the names.
 
-| Role | Size / line height | Weight, tracking, family | Where |
-|---|---|---|---|
-| Page title (the screen's one `h1`) | 30px / 1.15 | 600, −0.015em, **serif** | `ui/PageHeader.tsx` |
-| Unlock page title | 26px / 32px | 600, −0.01em, serif | `components/recovery/UnlockApp.tsx:123` |
-| Empty-state and load-problem headline | md 22px / 32px; sm 17px / 24px | 600, −0.01em, serif | `ui/EmptyState.tsx`, `ui/LoadProblem.tsx` |
-| Stat figure | 30px / 1.1 | 600, −0.02em, sans | `ui/StatTile.tsx` |
-| Hero figures | 40px (About version); licence valid-until 44px (28px when `compact`); licence days left 28px (`text-xl` when `compact`) | 600, display, `tabular-nums` | `screens/about/AboutScreen.tsx:87`, `licence/LicenceSummary.tsx:51`, `:79` |
-| Dialog title | 18px (`text-lg`) / 28px | 600, −0.01em | `ui/GlassModal.tsx`, `ui/Confirm.tsx` |
-| Card title | 15px / 24px | 600, −0.005em | `ui/GlassPanel.tsx` (`GlassCard`) |
-| Body, inputs, md buttons | 14px (`text-sm`) | 400; buttons 500 | throughout |
-| Secondary text, labels, sm buttons, tabs | 13px | label 500 | `ui/Field.tsx`, `ui/Tabs.tsx`, `ui/GlassButton.tsx` |
-| Sidebar items | 13.5px | 500 | `components/layout/Sidebar.tsx` |
-| Hints, errors, badges (md), toasts' second line | 12px (`text-xs`) / 13px | | `ui/Field.tsx`, `ui/GlassBadge.tsx`, `ui/Toast.tsx` |
-| Eyebrow (above a title) | 11px, uppercase | 600, 0.16em | `PageHeader`, `GlassCard`, sidebar group headings |
-| Table column header | 11px, uppercase | 600, 0.08em, `fg-muted` | `ui/GlassTable.tsx` |
-| Small badges, key caps | 11px | 500 | `GlassBadge size="sm"`, `ui/Kbd.tsx` |
-| Product name in title bar | 12.5px | 600, 0.18em | `components/layout/TitleBar.tsx` |
+| Role | Name (`text-…`) | Size / line height, tracking | Weight, family | Where |
+|---|---|---|---|---|
+| Page title (the screen's one `h1`) | `page-title` | 30px / 1.15, −0.015em | 600, **serif** | `ui/PageHeader.tsx` |
+| Unlock page title | `unlock-title` | 26px / 32px, −0.01em | 600, serif | `components/recovery/UnlockApp.tsx:123` |
+| Empty-state and load-problem headline | `headline` (md), `headline-sm` (sm) | 22px / 32px; 17px / 24px; −0.01em | 600, serif | `ui/EmptyState.tsx`, `ui/LoadProblem.tsx` |
+| Stat figure | `stat` | 30px / 1.1, −0.02em | 600, sans | `ui/StatTile.tsx` |
+| Hero figures | `hero` (About version), `hero-lg` (licence valid-until), `hero-sm` (valid-until when `compact`, days left) | 40px; 44px / 1.1; 28px / 36px | 600, display, `tabular-nums` | `screens/about/AboutScreen.tsx:87`, `licence/LicenceSummary.tsx:51`, `:79` (days left when `compact` stays `text-xl`) |
+| Dialog title | `dialog-title` | 18px / 28px, −0.01em | 600 | `ui/GlassModal.tsx`, `ui/Confirm.tsx` |
+| Card title | `card-title` | 15px / 24px, −0.005em | 600 | `ui/GlassPanel.tsx` (`GlassCard`) |
+| Body, inputs, md buttons | `body` (= `text-sm`) | 14px / 20px | 400; buttons 500 | throughout |
+| Secondary text, labels, sm buttons, tabs | `secondary` | 13px (line height inherited; `leading-5` where set) | label 500 | `ui/Field.tsx`, `ui/Tabs.tsx`, `ui/GlassButton.tsx` |
+| Sidebar items | `nav` | 13.5px | 500 | `components/layout/Sidebar.tsx` |
+| Hints, errors, badges (md), toasts' second line | `hint` (= `text-xs`) | 12px / 16px | | `ui/Field.tsx`, `ui/GlassBadge.tsx`, `ui/Toast.tsx` |
+| Eyebrow (above a title) | `eyebrow` | 11px, 0.16em, uppercase | 600 | `PageHeader`, `GlassCard`, sidebar group headings |
+| Table column header | `column` | 11px, 0.08em, uppercase | 600, `fg-muted` | `ui/GlassTable.tsx` |
+| Small badges, key caps | `caption` | 11px | 500 | `GlassBadge size="sm"`, `ui/Kbd.tsx` |
+| Product name in title bar | `wordmark` | 12.5px, 0.18em | 600 | `components/layout/TitleBar.tsx` |
+
+The 5, 8, 10 and 11.5px sizes (the `BrandMark` monogram, chart and gallery labels) fill no role above and have no name.
 
 Weights in use: 400, 500 (`font-medium`, 207 uses), 600 (`font-semibold`, 154 uses). `font-bold` is not used.
 
-**GAP-UI-04 — no type-scale tokens.** At baseline the renderer uses `text-sm`, `text-xs`, `text-base`, `text-lg`, `text-xl`, `text-2xl` and seventeen arbitrary pixel sizes (`text-[13px]` 276 times, `text-[11px]` 56, `text-[15px]` 26, and 5, 8, 10, 11.5, 12, 12.5, 13.5, 17, 22, 26, 28, 30, 40 and 44px). **Required:** a named scale in `tailwind.config.ts` (`fontSize` with line heights) covering the roles above, and screens using the names.
+**GAP-UI-04 — no type-scale tokens.** Names in place (P3.35); screens not yet moved onto them. At baseline the renderer uses `text-sm`, `text-xs`, `text-base`, `text-lg`, `text-xl`, `text-2xl` and seventeen arbitrary pixel sizes (`text-[13px]` 276 times, `text-[11px]` 56, `text-[15px]` 26, and 5, 8, 10, 11.5, 12, 12.5, 13.5, 17, 22, 26, 28, 30, 40 and 44px). **Required:** a named scale in `tailwind.config.ts` (`fontSize` with line heights) covering the roles above, and screens using the names.
 
 ### 4.4 Serif rule
 
@@ -722,21 +724,28 @@ Tailwind's default 4px-based spacing scale is kept (only `extend.spacing` is add
 
 ### 5.2 Radii
 
-| Token (`tailwind.config.ts`) | Value | Used |
-|---|---|---|
-| `rounded-panel` | 24px | Sidebar, main panel, `GlassPanel radius="2xl"` |
-| `rounded-card` | 16px | **Not used** |
-| `rounded-control` | 12px | **Not used** |
+`tailwind.config.ts` names one radius per role (P3.35). Nested shapes keep the study's rule, inner radius = outer minus inset: a 12px segmented track with a 3px inset holds 9px segments.
 
-What components actually use: `rounded-2xl` (16px) for cards, tables, stat tiles, toasts and empty states; `rounded-xl` (12px) for md buttons, inputs, selects, segmented tracks; `rounded-[10px]` for sm buttons; `rounded-[14px]` for lg buttons and the page-header icon tile; `rounded-[9px]` for segments and pill tabs; `rounded-[22px]` for dialogs and the command palette; `rounded-full` for badges, avatars and switches; `rounded-[5px]` for tick boxes.
+| Token (`tailwind.config.ts`) | Value | Role | Used today |
+|---|---|---|---|
+| `rounded-panel` | 24px | Sidebar, main panel, `GlassPanel radius="2xl"` | Yes |
+| `rounded-dialog` | 22px | Dialogs, command palette | Not yet (`rounded-[22px]`) |
+| `rounded-card` | 16px | Cards, tables, stat tiles, toasts, empty states | Not yet (`rounded-2xl`) |
+| `rounded-control-lg` | 14px | lg buttons, page-header icon tile | Not yet (`rounded-[14px]`) |
+| `rounded-control` | 12px | md buttons, inputs, selects, segmented tracks | Not yet (`rounded-xl`) |
+| `rounded-control-sm` | 10px | sm buttons | Not yet (`rounded-[10px]`) |
+| `rounded-segment` | 9px | Segments, pill tabs | Not yet (`rounded-[9px]`) |
+| `rounded-tick` | 5px | Tick boxes | Not yet (`rounded-[5px]`) |
+| `rounded-full` (Tailwind) | 9999px | Badges, avatars, switches | Yes |
 
-**GAP-UI-03 — shape tokens defined but bypassed.** `rounded-card`, `rounded-control` and `shadow-glass` are defined and never used; the effective radius scale (24, 22, 16, 14, 12, 10, 9, 5px, full) lives in component classes. **Required:** name the scale in `tailwind.config.ts` and use the names, keeping the study's nesting rule (inner radius = outer minus inset).
+The presenters written in `06_Plan.md` Phases 3G and 3H use the names. What components use today: `rounded-2xl` (16px) for cards, tables, stat tiles, toasts and empty states; `rounded-xl` (12px) for md buttons, inputs, selects, segmented tracks; `rounded-[10px]` for sm buttons; `rounded-[14px]` for lg buttons and the page-header icon tile; `rounded-[9px]` for segments and pill tabs; `rounded-[22px]` for dialogs and the command palette; `rounded-full` for badges, avatars and switches; `rounded-[5px]` for tick boxes.
+
+**GAP-UI-03 — shape tokens defined but bypassed.** Scale named and the unused `shadow-glass` removed (P3.35); screens not yet moved onto the names. At baseline `rounded-card`, `rounded-control` and `shadow-glass` are defined and never used; the effective radius scale (24, 22, 16, 14, 12, 10, 9, 5px, full) lives in component classes. **Required:** name the scale in `tailwind.config.ts` and use the names, keeping the study's nesting rule (inner radius = outer minus inset).
 
 ### 5.3 Shadows
 
 | TW shadow | Value | Used |
 |---|---|---|
-| `shadow-glass` | `var(--inner-highlight), var(--glass-depth)` | Not used (the `.glass` classes set it) |
 | `shadow-raised` | `var(--inner-highlight), var(--elev-1), var(--elev-pop)` | Skip link and 2 other places |
 | `shadow-focus` | `0 0 0 2px rgb(var(--focus) / 0.9)` | Focus on non-button targets (e.g. badges wrapped for a tooltip in `system/backups/BackupTable.tsx`) |
 
