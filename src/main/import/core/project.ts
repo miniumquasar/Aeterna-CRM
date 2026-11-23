@@ -34,10 +34,10 @@ export interface SealedToken {
 }
 export type CellIn = Scalar | ClientToken | ParentToken | SealedToken
 
-export type EntityTable = 'clients' | 'client_services' | 'client_other_names' | 'client_contacts' | 'client_links' | 'deadlines' | 'payroll_schemes' | 'payroll_scheme_years' | 'pension_schemes' | 'sa_registrations' | 'client_income_sources' | 'data_issues'
+export type EntityTable = 'clients' | 'client_services' | 'client_other_names' | 'client_contacts' | 'client_links' | 'deadlines' | 'payroll_schemes' | 'payroll_scheme_years' | 'pension_schemes' | 'sa_registrations' | 'client_income_sources' | 'data_issues' | 'import_held_rows'
 
 /** Dependency order: parents before children. Commit follows it; undo reverses it. */
-export const TABLE_ORDER: readonly EntityTable[] = ['clients', 'client_services', 'client_other_names', 'client_contacts', 'client_links', 'deadlines', 'payroll_schemes', 'payroll_scheme_years', 'pension_schemes', 'sa_registrations', 'client_income_sources', 'data_issues']
+export const TABLE_ORDER: readonly EntityTable[] = ['clients', 'client_services', 'client_other_names', 'client_contacts', 'client_links', 'deadlines', 'payroll_schemes', 'payroll_scheme_years', 'pension_schemes', 'sa_registrations', 'client_income_sources', 'data_issues', 'import_held_rows']
 
 /** A reference on a row: checked here, kept as entered, flagged by the engine once the row's id is known. */
 export interface IntentReference {
@@ -214,6 +214,15 @@ function peopleMatcher(people: readonly ProjectPerson[]): (name: string | null) 
  * as history (`historic = 1`), not as overdue work (OD-41: N = 90; C6.13).
  */
 export const HISTORY_AFTER_DAYS = 90
+
+/**
+ * How many days after the import a held email address or login is kept for
+ * attribution before it is deleted (OD-20: 90, no per-row extension; 07 §7.4).
+ */
+export const HELD_RETENTION_DAYS = 90
+
+/** The field-crypto context of a held row's sealed value (07 §7.1). */
+export const HELD_PAYLOAD_CONTEXT = 'import_held_rows.payload'
 
 export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projection {
   const intents: RowIntent[] = []
@@ -500,6 +509,34 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
         field: i.field,
         resolved_at: i.resolvedAt ? `${i.resolvedAt}T00:00:00.000Z` : null,
         waived_reason: i.waivedReason
+      }
+    })
+  }
+
+  // ── Held rows: unattributed email addresses and orphan logins (07 §7.2) ──
+  // insert_only: a re-import never changes a held row, so a person's discard or
+  // attribution stands and a workbook change can't revive a discarded value.
+  const expiresOn = addDays(opts.today, HELD_RETENTION_DAYS)
+  const held = [...bundle.heldEmails.map((h) => ({ kind: 'email' as const, h, matchWords: h.matchWords })), ...bundle.heldLogins.map((h) => ({ kind: 'login' as const, h, matchWords: null }))]
+  for (const { kind, h, matchWords } of held) {
+    add({
+      table: 'import_held_rows',
+      key: h.key,
+      source: h.source,
+      match: ['source_system', 'external_key'],
+      policy: 'insert_only',
+      values: {
+        source_system: bundle.sourceSystem,
+        external_key: h.key,
+        kind,
+        source_sheet: h.source.sheet,
+        source_row: h.source.row,
+        source_id: h.source.id,
+        client_ref: h.clientRef,
+        match_words: matchWords,
+        payload_enc: sealed(HELD_PAYLOAD_CONTEXT, JSON.stringify(h.payload)),
+        status: 'held',
+        expires_on: expiresOn
       }
     })
   }

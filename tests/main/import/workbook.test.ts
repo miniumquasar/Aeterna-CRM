@@ -55,6 +55,32 @@ describe('the adapter', () => {
     ])
   })
 
+  it('holds the unattributed email addresses and the orphan login for triage, never a password (07 §7.2)', async () => {
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    // The counts and words the report shows are unchanged.
+    expect(bundle.excluded.map((e) => [e.what, e.count])).toEqual([
+      ['Passwords', 4],
+      ['Login IDs', 4],
+      ['Unattributed email addresses', 2]
+    ])
+    expect(bundle.heldEmails).toEqual([
+      { key: 'email:EM-0003', source: { sheet: 'Email_Directory', row: expect.any(Number), id: 'EM-0003' }, clientRef: null, matchWords: 'Unmatched', payload: { address: 'someone@nowhere.example', nameOnRecord: 'Unknown person', matchedTo: null, action: 'Review', source: 'Outlook', notes: null } },
+      { key: 'email:EM-0004', source: { sheet: 'Email_Directory', row: expect.any(Number), id: 'EM-0004' }, clientRef: null, matchWords: 'Unmatched', payload: { address: 'another@nowhere.example', nameOnRecord: null, matchedTo: null, action: 'Review', source: 'Outlook', notes: null } }
+    ])
+    // A held address is never also a contact.
+    expect(bundle.contacts.map((c) => c.email)).not.toContain('someone@nowhere.example')
+    expect(bundle.heldLogins).toEqual([
+      { key: 'login:CRED-0005', source: { sheet: 'Credentials', row: expect.any(Number), id: 'CRED-0005' }, clientRef: 'C0099', payload: { platform: 'HMRC Government Gateway', loginId: 'orphan', lastVerified: null, notes: 'Orphan row' } }
+    ])
+    // The orphan row still raises its finding, and is not in the vault loader's rows.
+    expect(bundle.findings.some((f) => f.kind === 'orphan_row' && f.source.id === 'CRED-0005')).toBe(true)
+    expect(bundle.logins.map((l) => l.credId)).not.toContain('CRED-0005')
+    // No password from the fixture's Credentials sheet reaches a held login.
+    const held = JSON.stringify(bundle.heldLogins)
+    for (const password of ['made-up-gateway-password', 'made-up-webfiling-password', 'made-up-password-no-user', 'made-up-orphan-password']) expect(held).not.toContain(password)
+    expect(held).not.toContain('made-up-')
+  })
+
   it('contacts: the phone’s leading zero restored, one primary kept, a director from the confirmation statement register with its personal code', async () => {
     const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
     const tom = bundle.contacts.find((c) => c.key === 'CT-0001')!

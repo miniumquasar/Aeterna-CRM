@@ -6,11 +6,15 @@
  * sealed values are sealed and compared without ever being written in
  * clear; codes come from the workbook when free, else the app's scheme;
  * undo puts everything back and is refused, naming the row, after an edit,
- * and naming HMRC when HMRC's record now holds an imported deadline.
+ * and naming HMRC when HMRC's record now holds an imported deadline; held
+ * rows are written sealed, triage on them never blocks an undo, and a
+ * re-import never adds or changes one already here (07 §7.2).
  */
 import { describe, expect, it } from 'vitest'
 import { commitImport, defaultValue, FingerprintMismatchError, planImport, UndoBlockedError, undoImport } from '@main/import/core/engine'
-import type { RowIntent } from '@main/import/core/project'
+import type { CanonicalBundle } from '@main/import/core/canonical'
+import { HELD_PAYLOAD_CONTEXT, HELD_RETENTION_DAYS, project, type RowIntent } from '@main/import/core/project'
+import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
 import { decryptField } from '@main/security/field-crypto'
 import { makeUtr } from '../../fixtures/workbook'
@@ -378,5 +382,110 @@ describe('commit and undo', () => {
     undoImport(db, partner, b.batchId, NOW)
     expect(count(db, 'clients')).toBe(0)
     expect(count(db, 'deadlines')).toBe(0)
+  })
+})
+
+describe('held rows', () => {
+  const ADDRESS = 'lost.person@nowhere.example'
+  const LOGIN_ID = 'user-77-held'
+  const bundle = (): CanonicalBundle => ({
+    adapter: { id: 't', label: 'Test', version: '1' },
+    sourceSystem: SYS,
+    file: META.file,
+    clients: [],
+    contacts: [],
+    periods: [],
+    payrollSchemes: [],
+    pensionSchemes: [],
+    saRegistrations: [],
+    links: [],
+    logins: [],
+    heldEmails: [
+      { key: 'email:EM-0003', source: { sheet: 'Email_Directory', row: 4, id: 'EM-0003' }, clientRef: 'C9999', matchWords: 'Unmatched', payload: { address: ADDRESS, nameOnRecord: 'Lost Person', matchedTo: null, action: null, source: 'Inbox', notes: null } },
+      { key: 'email:EM-0004', source: { sheet: 'Email_Directory', row: 5, id: 'EM-0004' }, clientRef: null, matchWords: 'Review', payload: { address: 'other@nowhere.example', nameOnRecord: null, matchedTo: null, action: null, source: null, notes: null } }
+    ],
+    heldLogins: [{ key: 'login:CRED-0005', source: { sheet: 'Credentials', row: 6, id: 'CRED-0005' }, clientRef: 'C8888', payload: { platform: 'HMRC', loginId: LOGIN_ID, lastVerified: null, notes: null } }],
+    issues: [],
+    findings: [],
+    excluded: [],
+    unmappedColumns: [],
+    warnings: []
+  })
+  const heldIntents = (): RowIntent[] => project(bundle(), { today: META.today, people: [] }).intents
+  const rows = (db: ReturnType<typeof freshDb>['db']) => db.prepare('SELECT * FROM import_held_rows ORDER BY external_key').all() as Array<Record<string, unknown>>
+
+  it('projects one insert-only intent per held row, with the value sealed and the retention date set', () => {
+    const held = heldIntents()
+    expect(held.map((i) => [i.table, i.key, i.policy])).toEqual([
+      ['import_held_rows', 'email:EM-0003', 'insert_only'],
+      ['import_held_rows', 'email:EM-0004', 'insert_only'],
+      ['import_held_rows', 'login:CRED-0005', 'insert_only']
+    ])
+    expect(held[0]).toMatchObject({ match: ['source_system', 'external_key'], values: { source_system: SYS, external_key: 'email:EM-0003', kind: 'email', source_sheet: 'Email_Directory', source_row: 4, source_id: 'EM-0003', client_ref: 'C9999', match_words: 'Unmatched', status: 'held', expires_on: addDays(META.today, HELD_RETENTION_DAYS) } })
+    expect(held[0].values.payload_enc).toEqual({ $sealed: { context: HELD_PAYLOAD_CONTEXT, value: expect.stringContaining(ADDRESS) } })
+    expect(held[2].values).toMatchObject({ kind: 'login', match_words: null })
+  })
+
+  it('writes the rows at commit, sealed, and keeps the values out of the plan, the fingerprint and the link snapshots', () => {
+    const { db } = freshDb()
+    const plan = planImport(db, SYS, heldIntents())
+    expect(plan.ops.map((o) => o.action)).toEqual(['insert', 'insert', 'insert'])
+    expect(JSON.stringify(plan.ops.map((o) => ({ set: Object.fromEntries(Object.entries(o.set).map(([k, v]) => [k, typeof v === 'object' && v && '$sealed' in v ? 'sealed' : v])) })))).not.toContain(ADDRESS)
+    const done = commitImport(db, partner, SYS, heldIntents(), plan.fingerprint, META, NOW)
+    expect(done.totals.insert).toBe(3)
+    const written = rows(db)
+    expect(written.map((r) => [r.kind, r.status, r.expires_on, r.client_id])).toEqual([
+      ['email', 'held', '2027-01-18', null],
+      ['email', 'held', '2027-01-18', null],
+      ['login', 'held', '2027-01-18', null]
+    ])
+    expect(String(written[0].payload_enc)).toMatch(/^v\d+:/)
+    expect(JSON.parse(decryptField(String(written[0].payload_enc), HELD_PAYLOAD_CONTEXT)!)).toMatchObject({ address: ADDRESS, nameOnRecord: 'Lost Person' })
+    expect(JSON.parse(decryptField(String(written[2].payload_enc), HELD_PAYLOAD_CONTEXT)!)).toMatchObject({ loginId: LOGIN_ID })
+    const stored = JSON.stringify(db.prepare("SELECT snapshot_json FROM import_links WHERE entity_table = 'import_held_rows'").all()) + JSON.stringify(db.prepare("SELECT after_json FROM import_changes WHERE entity_table = 'import_held_rows'").all())
+    expect(stored).not.toContain(ADDRESS)
+    expect(stored).not.toContain(LOGIN_ID)
+  })
+
+  it('undoes the import after a row was discarded and another attributed, and deletes them with the batch', () => {
+    const { db } = freshDb()
+    const b = commit(db, [...intents(), ...heldIntents()])
+    const clientId = (db.prepare("SELECT id FROM clients WHERE legacy_ref = 'C0001'").get() as { id: number }).id
+    const contactId = (db.prepare('SELECT id FROM client_contacts').get() as { id: number }).id
+    db.prepare("UPDATE import_held_rows SET status = 'discarded', payload_enc = NULL, resolved_at = ?, resolved_by = 1 WHERE external_key = 'email:EM-0003'").run(NOW.toISOString())
+    db.prepare("UPDATE import_held_rows SET status = 'attributed', payload_enc = NULL, client_id = ?, contact_id = ?, resolved_at = ?, resolved_by = 1 WHERE external_key = 'email:EM-0004'").run(clientId, contactId, NOW.toISOString())
+    undoImport(db, partner, b.batchId, NOW)
+    expect(count(db, 'import_held_rows')).toBe(0)
+    expect(count(db, 'clients')).toBe(0)
+    expect(count(db, 'import_links')).toBe(0)
+  })
+
+  it('still refuses the undo when something other than triage changed a held row', () => {
+    const { db } = freshDb()
+    const b = commit(db, heldIntents())
+    db.prepare("UPDATE import_held_rows SET client_ref = 'C0002' WHERE external_key = 'login:CRED-0005'").run()
+    expect(() => undoImport(db, partner, b.batchId, NOW)).toThrow(UndoBlockedError)
+    expect(count(db, 'import_held_rows')).toBe(3)
+  })
+
+  it('inserts nothing on a re-import for a row already held, discarded or attributed, and changes none of them', () => {
+    const { db } = freshDb()
+    commit(db, [...intents(), ...heldIntents()])
+    const clientId = (db.prepare("SELECT id FROM clients WHERE legacy_ref = 'C0001'").get() as { id: number }).id
+    db.prepare("UPDATE import_held_rows SET status = 'discarded', payload_enc = NULL, resolved_at = ?, resolved_by = 1 WHERE external_key = 'email:EM-0003'").run(NOW.toISOString())
+    db.prepare("UPDATE import_held_rows SET status = 'attributed', payload_enc = NULL, client_id = ?, resolved_at = ? WHERE external_key = 'login:CRED-0005'").run(clientId, NOW.toISOString())
+    const before = rows(db)
+    const later = { ...META, today: '2026-12-01' }
+    const again = [...intents(), ...project(bundle(), { today: later.today, people: [] }).intents]
+    const plan = planImport(db, SYS, again)
+    expect(plan.ops.filter((o) => o.table === 'import_held_rows').map((o) => [o.action, o.set])).toEqual([
+      ['unchanged', {}],
+      ['unchanged', {}],
+      ['unchanged', {}]
+    ])
+    const done = commitImport(db, partner, SYS, again, plan.fingerprint, later, NOW)
+    expect(done.totals.insert).toBe(0)
+    expect(rows(db)).toEqual(before)
+    expect(count(db, 'import_held_rows')).toBe(3)
   })
 })
