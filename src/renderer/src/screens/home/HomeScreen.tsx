@@ -53,7 +53,7 @@ import { TaskTable } from '@renderer/screens/work/TaskTable'
 import { QuickActions } from './QuickActions'
 
 // The shared chart kit (and recharts with it) loads only when the chart is first drawn, so Home's own chunk stays small (R-14).
-const StackedColumns = lazy(() => import('@renderer/screens/forecast/charts/Charts').then((m) => ({ default: m.StackedColumns })))
+const StackedColumns = lazy(() => import('@renderer/components/charts').then((m) => ({ default: m.StackedColumns })))
 
 const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
 

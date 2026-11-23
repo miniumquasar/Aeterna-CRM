@@ -7,7 +7,7 @@ import type { Forecast, ForecastWhose } from '@shared/contracts/analytics'
 import type { PersonRef } from '@shared/contracts/clients'
 import { formatPence } from '@shared/domain/money'
 import type { Role } from '@shared/domain/roles'
-import type { HeatRow } from './charts/Charts'
+import type { HeatRow } from '@renderer/components/charts'
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 export const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0)

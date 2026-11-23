@@ -18,8 +18,7 @@ import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { AssistantBriefing } from '@renderer/screens/assistant/AssistantBriefing'
-import { ColumnChart, FiguresTable, FiguresToggle, HeatTable } from './charts/Charts'
-import { compactPounds } from './charts/scale'
+import { ColumnChart, compactPounds, FiguresTable, FiguresToggle, HeatTable } from '@renderer/components/charts'
 import { headline, kindRows, personRows, sum, whoseOptions } from './words'
 
 const MONTH_OPTIONS = FORECAST_MONTH_CHOICES.map((m) => ({ value: String(m) as `${ForecastMonths}`, label: `${m} months` }))
