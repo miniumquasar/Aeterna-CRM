@@ -15,8 +15,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-/** 723 (in 192 files) when P3.171 landed, 719 after the split Issues screen imported its lists from @shared/domain; 0 is the goal (P3.172). Lower it, never raise it. */
-const BASELINE = 719
+/** 723 (in 192 files) when P3.171 landed, 719 after the split Issues screen imported its lists from @shared/domain, 718 after its table (P3.141); 0 is the goal (P3.172). Lower it, never raise it. */
+const BASELINE = 718
 
 const ROOT = join(__dirname, '..', '..')
 const CONTRACTS = join(ROOT, 'src', 'shared', 'contracts')
