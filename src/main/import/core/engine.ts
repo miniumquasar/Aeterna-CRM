@@ -608,8 +608,21 @@ export function commitImport(db: Db, actor: Actor, sourceSystem: string, intents
 const DERIVED_ROWS: Readonly<Record<string, string>> = {
   deadlines: "origin = 'generated' AND status = 'open'",
   data_issues: "source <> 'import' AND status = 'open' AND note IS NULL",
-  notifications: '1 = 1'
+  notifications: '1 = 1',
+  // Held rows go with their client whatever their state: attribution sets client_id (07 §7.1).
+  import_held_rows: '1 = 1'
 }
+
+/**
+ * Per table, columns a person's triage writes on a row the import inserted:
+ * they never make the row count as changed after the import, so discarding
+ * or attributing a held row doesn't stop the import being undone (07 §2 (5), §7.2).
+ */
+const TRIAGE_BOOKKEEPING: Readonly<Record<string, ReadonlySet<string>>> = {
+  import_held_rows: new Set(['status', 'payload_enc', 'client_id', 'contact_id', 'resolved_at', 'resolved_by'])
+}
+/** Tables whose rows no reference issue is ever raised for, so removing one settles none. */
+const NO_REFERENCE_ISSUES = new Set(['clients', 'data_issues', 'import_held_rows'])
 
 interface ChangeRow {
   id: number
@@ -677,8 +690,9 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date): Un
       if (ch.action === 'update') problems.push(`${rowName(ch.entity_table, after, ch.external_key)} was deleted after the import`)
       continue
     }
+    const triage = TRIAGE_BOOKKEEPING[ch.entity_table]
     const watch = ch.action === 'insert' ? Object.keys(after).filter((k) => !BOOKKEEPING.has(k)) : changed(JSON.parse(ch.before_json ?? '{}') as Row, after)
-    const edited = watch.filter((k) => !same(current[k], after[k]))
+    const edited = watch.filter((k) => !triage?.has(k) && !same(current[k], after[k]))
     if (edited.length) problems.push(`${rowName(ch.entity_table, current, ch.external_key)} was changed ${byHmrc(ch.entity_table, current) ? "by HMRC's record " : ''}after the import (${columnWords(edited)})`)
     if (ch.entity_table === 'clients' && ch.action === 'insert') {
       for (const d of clientDependants(db)) {
@@ -700,7 +714,7 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date): Un
         if (row) {
           if (ch.entity_table === 'deadlines') completeSubject(db, `deadline:${ch.entity_id}`, now)
           db.prepare(`DELETE FROM ${q(ch.entity_table)} WHERE id = ?`).run(ch.entity_id)
-          if (ch.entity_table !== 'clients' && ch.entity_table !== 'data_issues') settleRemovedRecord(db, ch.entity_table.replace(/s$/, '') as ReferenceEntity, ch.entity_id, now)
+          if (!NO_REFERENCE_ISSUES.has(ch.entity_table)) settleRemovedRecord(db, ch.entity_table.replace(/s$/, '') as ReferenceEntity, ch.entity_id, now)
           if (ch.entity_table !== 'clients' && typeof row.client_id === 'number') clientIds.add(row.client_id)
         }
       } else if (ch.action === 'update') {
