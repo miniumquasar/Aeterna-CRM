@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { VAULT_IDLE_MINUTES } from '@shared/domain/reference-types'
 import { setBackupPlatform } from '@main/backup/platform'
 import { personLinks } from '@main/auth'
 import { peekSecretForTest } from '@main/references/vault'
@@ -60,6 +61,41 @@ describe('the vault', () => {
     expect((await p.ok('manager', 'vault.status', undefined)).unlocked).toBe(false)
     expect(p.audit('vault.lock').at(-1)).toMatchObject({ actor_name: 'AETERNA CRM', summary: 'The vault locked itself after 15 minutes without use' })
     expect((await p.refused('manager', 'vault.unlock', { passphrase: '' })).field).toBe('passphrase')
+  })
+
+  it('keeps the vault open while the first-run wizard is open, and locks it after the idle time once setup.finish resumes the lock', async () => {
+    const idle = VAULT_IDLE_MINUTES * 60_000
+    const idleSummary = `The vault locked itself after ${VAULT_IDLE_MINUTES} minutes without use`
+    // The partner stays signed in through a long import (the window reports activity); nothing touches the vault.
+    const wait = async (ms: number): Promise<void> => {
+      p.advance(ms)
+      await p.ok('partner', 'auth.activity', undefined)
+    }
+    await p.setUpVault()
+    // A key already past its idle time is not kept by the wizard opening.
+    await wait(idle + 60_000)
+    expect((await p.ok('partner', 'setup.status', undefined)).complete).toBe(false)
+    expect((await p.ok('partner', 'vault.status', undefined)).unlocked).toBe(false)
+    expect(p.audit('vault.lock').map((a) => a.summary)).toEqual([idleSummary])
+
+    // Unlocked while the wizard is open: no lock after more than VAULT_IDLE_MINUTES, and the lock time keeps moving.
+    await p.ok('partner', 'vault.unlock', { passphrase: PASSPHRASE })
+    for (let i = 0; i < 4; i++) await wait(10 * 60_000)
+    expect(await p.ok('partner', 'vault.status', undefined)).toMatchObject({ unlocked: true, locksAt: new Date(p.now().getTime() + idle).toISOString() })
+    expect((await p.ok('partner', 'setup.progress', { at: 'import' })).complete).toBe(false)
+    await wait(idle + 60_000)
+    expect((await p.ok('partner', 'vault.status', undefined)).unlocked).toBe(true)
+    expect(p.audit('vault.lock')).toHaveLength(1)
+
+    // setup.finish resumes the lock, with the idle time counted from then.
+    await p.ok('partner', 'setup.finish', undefined)
+    const resumedAt = p.now().getTime()
+    expect((await p.ok('partner', 'setup.status', undefined)).complete).toBe(true)
+    await wait(idle - 60_000)
+    expect(await p.ok('partner', 'vault.status', undefined)).toMatchObject({ unlocked: true, locksAt: new Date(resumedAt + idle).toISOString() })
+    await wait(2 * 60_000)
+    expect((await p.ok('partner', 'vault.status', undefined)).unlocked).toBe(false)
+    expect(p.audit('vault.lock').map((a) => a.summary)).toEqual([idleSummary, idleSummary])
   })
 
   it('stores a client’s government sign-in only with the switch on and the client’s permission on record', async () => {
