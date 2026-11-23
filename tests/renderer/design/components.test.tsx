@@ -4,13 +4,15 @@
  * keyboard, the room a tab strip and a segmented track keep for the focus ring and its fade under the arrows, the stat
  * tile's once-per-session count-up (and none under reduced motion) and the
  * subgrid that keeps a row of tiles in line, a card's actions on its title's line, money and
- * references for screen readers, the table's Space to tick, and Escape hiding a hint.
+ * references for screen readers, the table's Space to tick, Escape hiding a hint, and
+ * the clear-search and toast-dismiss buttons' 24 px targets.
  */
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, Segmented, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
+import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, SearchInput, Segmented, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
+import { ToastStack } from '@renderer/components/ui/Toast'
 import { figureAt, readFigure, resetCounted } from '@renderer/components/ui/countUp'
 import { stripMask } from '@renderer/components/ui/Tabs'
 
@@ -374,5 +376,39 @@ describe('Tooltip', () => {
     expect(screen.getByRole('button', { name: 'Open' }).getAttribute('aria-describedby')).toBe(tip.id)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
+describe('Small icon buttons', () => {
+  // jsdom has no layout, so the sizes are read from the classes: Tailwind's
+  // h-6 and w-6 are 1.5rem, 24 CSS px, the WCAG 2.2 (2.5.8) minimum (GAP-UI-09).
+  function expectTarget(button: HTMLElement, iconSize: string): void {
+    const classes = button.className.split(' ')
+    expect(classes).toEqual(expect.arrayContaining(['h-6', 'w-6', 'items-center', 'justify-center']))
+    // No padding that would shrink the box back round the icon.
+    expect(button.className).not.toMatch(/(^|\s)p-/)
+    const icon = button.querySelector('svg')
+    expect(icon?.getAttribute('width')).toBe(iconSize)
+    expect(icon?.getAttribute('height')).toBe(iconSize)
+  }
+
+  it('give the search box a clear button with a 24 px target round its unchanged 14 px icon', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<SearchInput label="Search clients" value="acme" onChange={onChange} />)
+    const clear = screen.getByRole('button', { name: 'Clear the search' })
+    expectTarget(clear, '14')
+    await user.click(clear)
+    expect(onChange).toHaveBeenCalledWith('')
+  })
+
+  it('give a toast a dismiss button with a 24 px target round its unchanged 15 px icon', async () => {
+    const user = userEvent.setup()
+    const onDismiss = vi.fn()
+    render(<ToastStack items={[{ id: 7, tone: 'info', message: 'Client saved' }]} onDismiss={onDismiss} />)
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+    expectTarget(dismiss, '15')
+    await user.click(dismiss)
+    expect(onDismiss).toHaveBeenCalledWith(7)
   })
 })

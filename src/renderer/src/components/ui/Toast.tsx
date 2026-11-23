@@ -58,10 +58,11 @@ function ToastCard({ item, onDismiss: remove }: { item: ToastItem; onDismiss: (i
           </button>
         )}
       </div>
+      {/* A 24 px target round the 15 px icon (WCAG 2.2, 2.5.8; GAP-UI-09). */}
       <button
         type="button"
         aria-label="Dismiss"
-        className="rounded-lg p-1 text-fg-subtle transition-colors hover:bg-fg/[0.07] hover:text-fg"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-fg/[0.07] hover:text-fg"
         onClick={() => remove(item.id)}
       >
         <X size={15} aria-hidden />
