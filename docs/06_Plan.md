@@ -4685,12 +4685,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.134 Split the clients kit’s ui
   - Why: R-06 (346 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/clients/kit/ui.tsx`, `src/renderer/src/screens/clients/kit/ClientKitUiView.tsx` (new), `src/renderer/src/screens/clients/kit/useClientKitUi.ts` (new)
+  - Files: `src/renderer/src/screens/clients/kit/ClientKitUiView.tsx` (new), `src/renderer/src/screens/clients/kit/useClientKitUi.ts` (new); the kit's `ui.tsx` moves onto them in P3.134a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.130 and P3.155 found)
   - Depends on: P3.3, P3.49, P3.31
-  - Acceptance: the split acceptance in §3G; every component the kit exports keeps its name and props, so importers do not change; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useClientKitUi.ts` holds the kit's state and actions: `CLIENT_QUERIES`, `copyText` with its toasts, `refusedField`, `useCopyButton(value, what)` (the tick for a second and a half once copied), `useSealedReference(label, reveal)` (`clients.reveal` through `withReauth`, the same toasts, cancelling the password question not an error, the value kept until hidden, and copying it), `clientProblem(error)` (not found, not yours or another problem, with Open the client list and Show my clients) and `useFormDialog(onSave)` (Enter saves nothing while read-only); `ClientKitUiView.tsx` holds the drawn pieces (`StatusBadge`, `typeLabel`, `PersonChip`, `CopyButtonView`, `NoteMark`, `KeyReferenceView`, `SealedReferenceView`, `QuietEmpty`, `Facts` with `Fact`, `ClientProblemView`, and `FormDialogView` with `FormDialogProps`) with the same words, classes and props, and raises no presenter-lint warning; with P3.134a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-client-kit-ui`
   - Commit: `refactor(clients): split the clients kit’s ui into a hook and a presenter`
+
+- [ ] P3.134a Draw the clients kit’s ui from its hook and presenter
+  - Why: R-06; split off P3.134 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as `ui.tsx` stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/clients/kit/ui.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.134
+  - Acceptance: `ui.tsx` keeps its file name and every name it exported, with the same props (`CLIENT_QUERIES`, `StatusBadge`, `typeLabel`, `PersonChip`, `copyText`, `CopyButton`, `NoteMark`, `KeyReference`, `SealedReference`, `QuietEmpty`, `Fact`, `Facts`, `ClientProblem`, `refusedField`, `FormDialogProps`, `FormDialog`, `Pair`), so importers do not change; its `CopyButton`, `KeyReference`, `SealedReference`, `ClientProblem` and `FormDialog` take their state from `useClientKitUi.ts` and draw the presenters of `ClientKitUiView.tsx`, the rest are re-exported, and it no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the kit never called `useQueryClient()`); the existing renderer tests pass unchanged; the split acceptance in §3G holds for P3.134 and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-kit-ui`
+  - Commit: `refactor(clients): draw the clients kit’s ui from its hook and presenter`
 
 - [ ] P3.135 Split `screens/about/AboutScreen.tsx`
   - Why: R-06 (337 lines; 1 q, 0 m, 0 e, 0 c)
