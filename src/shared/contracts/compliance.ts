@@ -226,7 +226,7 @@ export interface ClientDeadlines {
    * within 12 months (overdue included), and due later (the periods under
    * way). The client file leaves an empty group out.
    */
-  openGroups?: ClientDeadlineGroup[]
+  openGroups: ClientDeadlineGroup[]
   /** Filed and not needed, newest first. */
   done: DeadlineRow[]
   /** Open with no known outcome, kept as history (07 §6): oldest first, in no open list. */
