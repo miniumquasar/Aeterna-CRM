@@ -157,7 +157,7 @@ function Chip({ name, cssVar, alpha }: { name: string; cssVar: string; alpha?: s
   return (
     <span className="flex w-[7.5rem] flex-col gap-1.5">
       <span
-        className="hairline block h-10 rounded-xl border shadow-[inset_0_1px_0_0_rgb(255_255_255/0.18)]"
+        className="hairline block h-10 rounded-xl border shadow-[inset_0_1px_0_0_rgb(var(--highlight)/0.18)]"
         style={{ backgroundColor: alpha ? `rgb(var(${cssVar}) / var(${alpha}))` : `rgb(var(${cssVar}))` }}
         aria-hidden
       />
