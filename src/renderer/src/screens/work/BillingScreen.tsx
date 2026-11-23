@@ -13,7 +13,7 @@ import { roleAtLeast } from '@shared/domain/roles'
 import { Amount, GlassButton, GlassCard, LoadProblem, PageHeader, StatTile, Tabs } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiQuery } from '@renderer/lib/api'
-import { formatCount, formatMoney, plural } from '@renderer/lib/format'
+import { formatAmountText, formatCount, plural } from '@renderer/lib/format'
 import type { ScreenProps } from '@renderer/navigation/routes'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
@@ -70,7 +70,7 @@ export default function BillingScreen({ params }: ScreenProps): JSX.Element {
   const subtitle = s
     ? s.owedPence === 0 && s.openInvoices === 0
       ? 'Invoices, receipts and what is owed'
-      : [`${formatMoney(s.owedPence)} owed by ${plural(s.clientsOwing, 'client')}`, s.overduePence > 0 ? `${formatMoney(s.overduePence)} overdue on ${plural(s.overdueInvoices, 'invoice')}` : 'nothing overdue'].join(' · ')
+      : [`${formatAmountText(s.owedPence)} owed by ${plural(s.clientsOwing, 'client')}`, s.overduePence > 0 ? `${formatAmountText(s.overduePence)} overdue on ${plural(s.overdueInvoices, 'invoice')}` : 'nothing overdue'].join(' · ')
     : 'Invoices, receipts and what is owed'
 
   return (
@@ -101,10 +101,10 @@ export default function BillingScreen({ params }: ScreenProps): JSX.Element {
         </GlassCard>
       ) : (
         <div className="mb-[var(--gap-section)] grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <StatTile label="Owed" value={s ? formatMoney(s.owedPence) : ''} loading={!s} icon={BadgePoundSterling} tone={s && s.owedPence > 0 ? 'accent' : 'neutral'} hint={s ? (s.openInvoices ? `${plural(s.openInvoices, 'open invoice')}${s.draftInvoices ? ` · ${plural(s.draftInvoices, 'draft')}` : ''}` : s.draftInvoices ? plural(s.draftInvoices, 'draft') : 'Every invoice is settled') : undefined} onClick={() => navigate('billing', { tab: 'invoices' })} />
-          <StatTile label="Overdue" value={s ? formatMoney(s.overduePence) : ''} loading={!s} icon={TriangleAlert} tone={s && s.overduePence > 0 ? 'danger' : 'success'} hint={s ? (s.overdueInvoices ? plural(s.overdueInvoices, 'invoice past its due date', 'invoices past their due date') : 'Nothing past its due date') : undefined} onClick={() => navigate('billing', { tab: 'owed' })} />
-          <StatTile label="Held on account" value={s ? formatMoney(s.creditPence) : ''} loading={!s} icon={PiggyBank} tone={s && s.creditPence > 0 ? 'info' : 'neutral'} hint={s ? (s.creditPence > 0 ? 'Received beyond what was owed' : `${formatMoney(s.receivedPence)} received in all`) : undefined} onClick={() => navigate('billing', { tab: 'receipts' })} />
-          <StatTile label="Unbilled work" value={s ? formatMoney(s.unbilledWipPence) : ''} loading={!s} icon={Hourglass} tone={s && s.unbilledWipPence > 0 ? 'warning' : 'neutral'} hint={s && s.unbilledWipPence > 0 ? 'Ready to put on an invoice' : 'Work in progress'} onClick={() => navigate('wip')} />
+          <StatTile label="Owed" value={s ? <Amount pence={s.owedPence} /> : ''} loading={!s} icon={BadgePoundSterling} tone={s && s.owedPence > 0 ? 'accent' : 'neutral'} hint={s ? (s.openInvoices ? `${plural(s.openInvoices, 'open invoice')}${s.draftInvoices ? ` · ${plural(s.draftInvoices, 'draft')}` : ''}` : s.draftInvoices ? plural(s.draftInvoices, 'draft') : 'Every invoice is settled') : undefined} onClick={() => navigate('billing', { tab: 'invoices' })} />
+          <StatTile label="Overdue" value={s ? <Amount pence={s.overduePence} /> : ''} loading={!s} icon={TriangleAlert} tone={s && s.overduePence > 0 ? 'danger' : 'success'} hint={s ? (s.overdueInvoices ? plural(s.overdueInvoices, 'invoice past its due date', 'invoices past their due date') : 'Nothing past its due date') : undefined} onClick={() => navigate('billing', { tab: 'owed' })} />
+          <StatTile label="Held on account" value={s ? <Amount pence={s.creditPence} /> : ''} loading={!s} icon={PiggyBank} tone={s && s.creditPence > 0 ? 'info' : 'neutral'} hint={s ? (s.creditPence > 0 ? 'Received beyond what was owed' : `${formatAmountText(s.receivedPence)} received in all`) : undefined} onClick={() => navigate('billing', { tab: 'receipts' })} />
+          <StatTile label="Unbilled work" value={s ? <Amount pence={s.unbilledWipPence} /> : ''} loading={!s} icon={Hourglass} tone={s && s.unbilledWipPence > 0 ? 'warning' : 'neutral'} hint={s && s.unbilledWipPence > 0 ? 'Ready to put on an invoice' : 'Work in progress'} onClick={() => navigate('wip')} />
         </div>
       )}
       {s && s.owedPence > 0 && <AgedCard aged={s.aged} total={s.owedPence} />}
@@ -125,7 +125,7 @@ function AgedCard({ aged, total }: { aged: AgedBuckets; total: number }): JSX.El
   const parts = AGED_BUCKETS.map((b, i) => ({ id: b, label: AGED_BUCKET_LABELS[b], pence: aged[b], colour: colours[Math.min(i, colours.length - 1)] })).filter((p) => p.pence > 0)
   return (
     <GlassCard title="What is owed, by age" subtitle="From each invoice’s due date, after receipts and credit notes" className="mb-[var(--gap-section)]">
-      <div className="flex h-3 w-full overflow-hidden rounded-full bg-fg/[0.06]" role="img" aria-label={parts.map((p) => `${p.label}: ${formatMoney(p.pence)}`).join('; ')}>
+      <div className="flex h-3 w-full overflow-hidden rounded-full bg-fg/[0.06]" role="img" aria-label={parts.map((p) => `${p.label}: ${formatAmountText(p.pence)}`).join('; ')}>
         {parts.map((p) => (
           <span key={p.id} style={{ width: `${(p.pence / total) * 100}%`, backgroundColor: p.colour }} className="h-full" />
         ))}
