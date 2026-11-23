@@ -7,7 +7,8 @@
  */
 import type { ReactNode } from 'react'
 import type { CivilDate } from '@shared/domain/dates'
-import { DEADLINE_KIND_INFO, doneWord, dueInWords, type DeadlineRow, type DeadlineUrgency } from '@shared/contracts/compliance'
+import type { DeadlineRow, DeadlineUrgency } from '@shared/contracts/compliance'
+import { DEADLINE_KIND_INFO, doneWord, dueInWords } from '@shared/domain/deadlines'
 import { GlassBadge, GlassButton, type BadgeTone } from '@renderer/components/ui'
 import { cx } from '@renderer/lib/cx'
 import { formatCount, formatDate } from '@renderer/lib/format'

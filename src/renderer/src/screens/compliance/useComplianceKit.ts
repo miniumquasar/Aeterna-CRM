@@ -13,7 +13,8 @@
  */
 import { useMemo } from 'react'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { doneWord, type DeadlineRow } from '@shared/contracts/compliance'
+import type { DeadlineRow } from '@shared/contracts/compliance'
+import { doneWord } from '@shared/domain/deadlines'
 import type { Channel } from '@shared/ipc/contract'
 import { toast } from '@renderer/components/ui'
 import { errorMessage, useApiMutation } from '@renderer/lib/api'
