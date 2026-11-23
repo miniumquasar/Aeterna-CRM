@@ -4,7 +4,8 @@
  * peak, and a scale whose ticks are always round and evenly spaced.
  */
 import { describe, expect, it } from 'vitest'
-import { compactNumber, compactPounds, heatFill, heatStep, inkOn, luminance, monthTick, niceScale, peakIndex } from '@renderer/screens/forecast/charts/scale'
+import { compactNumber, compactPounds, contrastRatio, heatFill, heatStep, inkOn, luminance, monthTick, niceScale, peakIndex } from '@renderer/screens/forecast/charts/scale'
+import { PALETTE_IDS, tokensFor } from '@shared/theme/palettes'
 
 const RAMP = ['#f5e1e8', '#e2a7bb', '#c9668b', '#9e2f5c', '#6a0f29']
 
@@ -24,13 +25,34 @@ describe('chart arithmetic', () => {
     expect(heatFill(3, ['#000'], 'day')).toBeNull()
   })
 
-  it('puts dark ink on a light fill and white on a dark one', () => {
+  it('puts the dark ink on a light fill and the light one on a dark fill, whichever order they come in', () => {
     expect(luminance('#ffffff')).toBeCloseTo(1, 5)
     expect(luminance('#000000')).toBe(0)
     expect(luminance('not a colour')).toBeNull()
-    expect(inkOn('#f5e1e8')).toBe('#111318')
-    expect(inkOn('#6a0f29')).toBe('#ffffff')
-    expect(inkOn('nonsense')).toBe('#ffffff')
+    expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 5)
+    expect(contrastRatio('#ffffff', 'nonsense')).toBeNull()
+    const dark = '#120f1a'
+    const light = '#eceff7'
+    expect(inkOn('#f5e1e8', [dark, light])).toBe(dark)
+    expect(inkOn('#f5e1e8', [light, dark])).toBe(dark)
+    expect(inkOn('#6a0f29', [dark, light])).toBe(light)
+    expect(inkOn('#6a0f29', [light, dark])).toBe(light)
+    expect(inkOn('nonsense', [dark, light])).toBe(dark)
+  })
+
+  it('takes heat-cell ink from the theme’s tokens, readable at 4.5:1 on every step of every palette in both modes', () => {
+    for (const id of PALETTE_IDS) {
+      for (const mode of ['day', 'night'] as const) {
+        const t = tokensFor(id, mode)
+        for (let step = 1; step <= 5; step++) {
+          const fill = heatFill(step, t.chartSequential, mode)
+          expect(fill).not.toBeNull()
+          const ink = inkOn(fill as string, [t.text, t.window])
+          expect([t.text, t.window]).toContain(ink)
+          expect(contrastRatio(fill as string, ink), `${id} ${mode} step ${step}`).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
   })
 
   it('writes axis numbers short, from a thousand up, and money in pounds', () => {

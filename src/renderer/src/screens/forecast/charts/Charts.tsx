@@ -389,7 +389,7 @@ export function HeatTable({ rows, months, rowHeader, caption, testId }: { rows: 
                 {r.byMonth.map((n, i) => {
                   const fill = heatFill(heatStep(n, max), tokens.chartSequential, mode)
                   return (
-                    <td key={months[i]?.key ?? i} className={cx('h-8 rounded-[4px] px-1 text-center tabular', !fill && 'bg-surface-sunken/60 text-fg-subtle')} style={fill ? { backgroundColor: fill, color: inkOn(fill) } : undefined} title={`${r.label}, ${months[i]?.label ?? ''}: ${n}`}>
+                    <td key={months[i]?.key ?? i} className={cx('h-8 rounded-[4px] px-1 text-center tabular', !fill && 'bg-surface-sunken/60 text-fg-subtle')} style={fill ? { backgroundColor: fill, color: inkOn(fill, [tokens.text, tokens.window]) } : undefined} title={`${r.label}, ${months[i]?.label ?? ''}: ${n}`}>
                       {n || ''}
                     </td>
                   )
