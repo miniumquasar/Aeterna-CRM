@@ -41,6 +41,7 @@
  * call these are declared by P7.43; the inputs are typed here until then.
  */
 import type { StopDatesInput } from '@shared/contracts/clients'
+import type { StopRow } from '@shared/contracts/compliance'
 import { CLIENT_STATUS_LABELS, type ClientStatus } from '@shared/domain/client-status'
 import { compareDates, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { RETIRED_RULE_PREFIX, deadlineKey } from '@shared/domain/deadline-plan'
@@ -90,18 +91,8 @@ export interface StopInput extends StopPreviewInput {
   status?: StopStatus | null
 }
 
-/** A deadline as the stop's preview and result list it. */
-export interface StopRow {
-  id: number
-  kind: DeadlineKind
-  /** 'VAT return · Period ending 31 Mar 2027'. */
-  label: string
-  periodEnd: CivilDate
-  dueDate: CivilDate
-  origin: DeadlinesRow['origin']
-  status: DeadlinesRow['status']
-  overdue: boolean
-}
+/** A deadline as the stop's preview and result list it: the shape the channel contract gives. */
+export type { StopRow }
 
 export interface StopPreview {
   clientId: number
@@ -156,19 +147,10 @@ export const stoppedReason = (from: CivilDate): string => `No longer applies: de
 /** What a kept imported or manual row's basis gains. */
 export const keptNote = (from: CivilDate, name: string): string => `Kept after the stop on ${formatCivilDate(from, 'long')} by ${name}`
 
-interface StoredRow {
-  id: number
+type StoredRow = Pick<DeadlinesRow, 'id' | 'period_start' | 'tax_year' | 'source' | 'basis' | 'rule' | 'origin' | 'status' | 'title'> & {
   kind: DeadlineKind
   period_end: CivilDate
-  period_start: CivilDate | null
-  tax_year: string | null
-  source: string
   due_date: CivilDate
-  basis: string
-  rule: string
-  origin: DeadlinesRow['origin']
-  status: DeadlinesRow['status']
-  title: string | null
 }
 
 const rowsOf = (db: Db, clientId: number): StoredRow[] =>
