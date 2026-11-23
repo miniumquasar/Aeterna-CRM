@@ -1,10 +1,11 @@
 /**
- * The chart arithmetic behind Forecast and Reports (screens/forecast/charts/scale.ts):
+ * The chart arithmetic behind Forecast and Reports (screens/forecast/charts/scale.ts,
+ * imported through the kit's entry point, components/charts):
  * heat steps and their fills, short axis numbers and money, month ticks, the
  * peak, and a scale whose ticks are always round and evenly spaced.
  */
 import { describe, expect, it } from 'vitest'
-import { compactNumber, compactPounds, contrastRatio, heatFill, heatStep, inkOn, luminance, monthTick, niceScale, peakIndex } from '@renderer/screens/forecast/charts/scale'
+import { compactNumber, compactPounds, contrastRatio, heatFill, heatStep, inkOn, luminance, monthTick, niceScale, peakIndex } from '@renderer/components/charts'
 import { PALETTE_IDS, tokensFor } from '@shared/theme/palettes'
 
 const RAMP = ['#f5e1e8', '#e2a7bb', '#c9668b', '#9e2f5c', '#6a0f29']
