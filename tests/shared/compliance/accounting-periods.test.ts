@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { PERIOD_CHANGE_ASSUMED, onYearEnd, periodsOfAccount, type PeriodInputs, type PeriodOfAccount } from '@shared/domain/accounting-periods'
+import {
+  PERIOD_CHANGE_ASSUMED,
+  accountsDueFor,
+  checkAccountingPeriod,
+  corporationTaxPeriods,
+  ct600DueFor,
+  onYearEnd,
+  periodsOfAccount,
+  type CtPeriod,
+  type PeriodCheckFacts,
+  type PeriodInputs,
+  type PeriodOfAccount,
+  type RecordedPeriod
+} from '@shared/domain/accounting-periods'
 import { addDays, addMonths } from '@shared/domain/dates'
-import { dayInYear } from '@shared/domain/deadlines'
+import { DEADLINE_RULES_VERSION, dayInYear, deadlineOccurrences, type DeadlineFacts } from '@shared/domain/deadlines'
 
 /**
- * The period generator (07 §36.7, *The generator*; C15.6a). Periods are
- * written [start, end, source, problem], with `first` checked where it
- * matters.
+ * The period generator (07 §36.7, *The generator*; C15.6a), and from C15.26
+ * the due dates of recorded periods, the Corporation Tax periods and
+ * checkAccountingPeriod() (07 §36.7, *Due dates* and *Validation*, as signed
+ * off under OD-54). Periods are written [start, end, source, problem], with
+ * `first` checked where it matters.
  */
 const brief = (list: PeriodOfAccount[]): Array<[string, string, string, string | null]> => list.map((p) => [p.start, p.end, p.source, p.problem])
 
@@ -129,5 +144,238 @@ describe('recorded periods', () => {
       ['2026-01-01', '2026-12-31', 'recorded', null],
       ['2027-01-01', '2027-03-31', 'worked_out', PERIOD_CHANGE_ASSUMED]
     ])
+  })
+})
+
+describe('recorded periods and their scope', () => {
+  it('leaves a Corporation Tax period out of the periods of account', () => {
+    const ct: RecordedPeriod = { scope: 'ct', startsOn: '2026-04-01', endsOn: '2026-12-31', change: 'final', origin: 'stop' }
+    expect(periodsOfAccount({ yearEnd: MARCH, incorporated: '2014-06-02', recorded: [ct] }, RANGE)).toEqual(periodsOfAccount({ yearEnd: MARCH, incorporated: '2014-06-02' }, RANGE))
+  })
+
+  it('carries a recorded period’s reference date and notice, and gives a worked-out one neither', () => {
+    const list = periodsOfAccount({ yearEnd: MARCH, incorporated: '2014-06-02', recorded: [{ startsOn: '2026-04-01', endsOn: '2027-04-04', change: 'one_off', referenceDate: '2027-03-31' }] }, RANGE)
+    expect(list.find((p) => p.source === 'recorded')).toMatchObject({ start: '2026-04-01', end: '2027-04-04', referenceDate: '2027-03-31', noticeOn: null })
+    expect(list.filter((p) => p.source !== 'recorded').every((p) => p.referenceDate === null && p.noticeOn === null)).toBe(true)
+  })
+})
+
+/** The recorded period of account ending on `end`. */
+const periodEnding = (inputs: PeriodInputs, end: string): PeriodOfAccount => periodsOfAccount(inputs, { from: end, to: end })[0]!
+
+const EXTENDED: PeriodInputs = { yearEnd: JUNE, incorporated: '2014-06-02', recorded: [{ startsOn: '2026-04-01', endsOn: '2027-06-30', change: 'extended', noticeOn: '2026-12-01' }] }
+const THIRTY_MONTHS: PeriodInputs = {
+  yearEnd: { month: 9, day: 30 },
+  incorporated: '2014-06-02',
+  recorded: [{ startsOn: '2026-04-01', endsOn: '2028-09-30', change: 'extended', noticeOn: '2026-12-01', limitException: 'administration' }]
+}
+
+describe('accounts due dates of recorded periods (CA 2006 s442, s390(3); 07 §36.7)', () => {
+  const due = (inputs: PeriodInputs, end: string): [string, string] => {
+    const p = periodEnding(inputs, end)
+    const r = accountsDueFor(p, inputs.incorporated)
+    return [r.dueDate, r.limb]
+  }
+
+  it('gives an extended period that is not the first 9 months after its end (s442(2))', () => {
+    expect(due(EXTENDED, '2027-06-30')).toEqual(['2028-03-31', 's442(2)'])
+    expect(due(THIRTY_MONTHS, '2028-09-30')).toEqual(['2029-06-30', 's442(2)'])
+  })
+
+  it('gives an extended first period the later of 9 months from the first anniversary and 3 months after its end (s442(3))', () => {
+    const first: PeriodInputs = { yearEnd: JUNE, incorporated: '2026-01-01', recorded: [{ startsOn: '2026-01-01', endsOn: '2027-06-30', change: 'extended', noticeOn: '2026-09-01' }] }
+    expect(periodEnding(first, '2027-06-30').first).toBe(true)
+    expect(due(first, '2027-06-30')).toEqual(['2027-10-01', 's442(3)'])
+  })
+
+  it('gives a shortened period the later of its base date and 3 months from the notice (s442(4))', () => {
+    // A first period (incorporated 15 Apr 2026, reference date 30 Apr 2027) shortened to 31 Mar 2027: not over 12 months, so 9 months after its end.
+    const shortenedFirst = (noticeOn: string): PeriodInputs => ({ yearEnd: MARCH, incorporated: '2026-04-15', recorded: [{ startsOn: '2026-04-15', endsOn: '2027-03-31', change: 'shortened', noticeOn }] })
+    expect(due(shortenedFirst('2027-09-01'), '2027-03-31')).toEqual(['2027-12-31', 's442(2)'])
+    expect(due(shortenedFirst('2027-12-01'), '2027-03-31')).toEqual(['2028-03-01', 's442(4)'])
+    const shortened: PeriodInputs = { yearEnd: { month: 12, day: 31 }, incorporated: '2014-06-02', recorded: [{ startsOn: '2026-04-01', endsOn: '2026-12-31', change: 'shortened', noticeOn: '2026-10-15' }] }
+    expect(due(shortened, '2026-12-31')).toEqual(['2027-09-30', 's442(2)'])
+  })
+
+  it('works from the reference date when the accounts are made up within 7 days of it (s390(3))', () => {
+    const p = periodEnding({ yearEnd: MARCH, incorporated: '2014-06-02', recorded: [{ startsOn: '2026-04-01', endsOn: '2027-04-04', change: 'one_off', referenceDate: '2027-03-31' }] }, '2027-04-04')
+    expect(accountsDueFor(p, '2014-06-02')).toMatchObject({ dueDate: '2027-12-31', from: '2027-03-31', limb: 's442(2)' })
+    expect(accountsDueFor({ ...p, referenceDate: null }, '2014-06-02').dueDate).toBe('2028-01-04')
+  })
+})
+
+describe('Corporation Tax periods and their CT600 dates (CTA 2009 s10(1)(a); FA 1998 Sch 18 para 14(1))', () => {
+  const brief30 = (list: CtPeriod[]): Array<[string, string, string, string, string]> =>
+    list.map((p) => {
+      const r = ct600DueFor(p, p.account)
+      return [p.start, p.end, p.part, r.dueDate, r.limb]
+    })
+  const ofRecorded = (inputs: PeriodInputs, range: { from: string; to: string }): CtPeriod[] => corporationTaxPeriods(inputs, range).filter((p) => p.account?.source === 'recorded')
+
+  it('splits a 30-month period into three, each CT600 on the latest limb (OD-54, row 12 as corrected)', () => {
+    expect(brief30(ofRecorded(THIRTY_MONTHS, { from: '2026-01-01', to: '2030-12-31' }))).toEqual([
+      ['2026-04-01', '2027-03-31', 'first', '2028-09-30', 'c'],
+      ['2027-04-01', '2028-03-31', 'next', '2029-03-31', 'a'],
+      ['2028-04-01', '2028-09-30', 'rest', '2029-09-30', 'a']
+    ])
+  })
+
+  it('gives both CT periods of a 15-month period their CT600 12 months after the period of account ends', () => {
+    expect(brief30(ofRecorded(EXTENDED, { from: '2026-01-01', to: '2028-12-31' }))).toEqual([
+      ['2026-04-01', '2027-03-31', 'first', '2028-06-30', 'b'],
+      ['2027-04-01', '2027-06-30', 'rest', '2028-06-30', 'a']
+    ])
+  })
+
+  it('moves the first CT600 of a 13-month first period to 12 months after the period of account (07 §36.1)', () => {
+    expect(brief30(corporationTaxPeriods({ yearEnd: JUNE, incorporated: '2025-06-02' }, { from: '2025-01-01', to: '2027-12-31' }))).toEqual([
+      ['2025-06-02', '2026-06-01', 'first', '2027-06-30', 'b'],
+      ['2026-06-02', '2026-06-30', 'rest', '2027-06-30', 'a'],
+      ['2026-07-01', '2027-06-30', 'whole', '2028-06-30', 'a']
+    ])
+  })
+
+  it('puts a recorded final CT period in place of the ones it covers, with nothing worked out after it (07 §36.5)', () => {
+    const stopped: PeriodInputs = { yearEnd: MARCH, incorporated: '2014-06-02', recorded: [{ scope: 'ct', startsOn: '2026-04-01', endsOn: '2026-12-31', change: 'final', origin: 'stop' }] }
+    expect(brief30(corporationTaxPeriods(stopped, { from: '2026-01-01', to: '2028-12-31' }))).toEqual([
+      ['2025-04-01', '2026-03-31', 'whole', '2027-03-31', 'a'],
+      ['2026-04-01', '2026-12-31', 'recorded', '2028-03-31', 'b']
+    ])
+    const dissolved: PeriodInputs = { yearEnd: { month: 12, day: 31 }, incorporated: '2014-06-02', recorded: [{ scope: 'ct', startsOn: '2026-01-01', endsOn: '2026-06-30', change: 'final', origin: 'stop' }] }
+    expect(brief30(corporationTaxPeriods(dissolved, { from: '2026-01-01', to: '2027-12-31' }))).toEqual([['2026-01-01', '2026-06-30', 'recorded', '2027-12-31', 'b']])
+  })
+
+  it('keeps what a recorded CT period leaves of the one it covers as a CT period of its own', () => {
+    const oneOff: PeriodInputs = { yearEnd: MARCH, incorporated: '2014-06-02', recorded: [{ scope: 'ct', startsOn: '2026-04-01', endsOn: '2026-09-30', change: 'one_off' }] }
+    expect(corporationTaxPeriods(oneOff, { from: '2026-06-01', to: '2027-12-31' }).map((p) => [p.start, p.end, p.part, p.account?.end])).toEqual([
+      ['2026-04-01', '2026-09-30', 'recorded', '2027-03-31'],
+      ['2026-10-01', '2027-03-31', 'beside', '2027-03-31']
+    ])
+  })
+})
+
+describe('deadlines from a recorded period (07 §36.7)', () => {
+  const company = (over: Partial<DeadlineFacts>): DeadlineFacts => ({
+    type: 'company',
+    yearEnd: JUNE,
+    incorporationDate: '2014-06-02',
+    companyNumber: '01234567',
+    vatStagger: null,
+    services: [
+      { service: 'accounts', startsOn: null, endsOn: null },
+      { service: 'ct600', startsOn: null, endsOn: null }
+    ],
+    payrollSchemes: [],
+    pensions: [],
+    sa: null,
+    ...over
+  })
+
+  it('keeps the period exactly, and each basis names its section', () => {
+    const list = deadlineOccurrences(company({ accountsOnFile: ['2026-03-31'], accountingPeriods: EXTENDED.recorded }), { from: '2027-01-01', to: '2027-12-31' })
+    const pick = (kind: string): typeof list => list.filter((o) => o.kind === kind)
+    expect(pick('accounts').map((o) => [o.periodStart, o.periodEnd, o.dueDate, o.rule])).toEqual([['2026-04-01', '2027-06-30', '2028-03-31', `accounts.private.9m@${DEADLINE_RULES_VERSION}`]])
+    expect(pick('accounts')[0]!.basis).toBe('Accounts for the period 1 Apr 2026 to 30 Jun 2027 (extended): 9 months after the period end (CA 2006 s442(2); private company, Companies House)')
+    expect(pick('ct600').map((o) => [o.periodStart, o.periodEnd, o.dueDate, o.rule])).toEqual([
+      ['2026-04-01', '2027-03-31', '2028-06-30', `ct600.account.12m@${DEADLINE_RULES_VERSION}`],
+      ['2027-04-01', '2027-06-30', '2028-06-30', `ct600.12m@${DEADLINE_RULES_VERSION}`]
+    ])
+    expect(pick('ct600')[0]!.basis).toBe(
+      'Corporation Tax return for 1 Apr 2026 to 31 Mar 2027 (the first twelve months of a longer period of accounts: CTA 2009 s10(1)(a)): 12 months after the period of accounts ends on 30 Jun 2027 (FA 1998 Sch 18 para 14(1)(b))'
+    )
+    expect(pick('ct600')[1]!.basis).toContain('12 months after the period end (FA 1998 Sch 18 para 14(1)(a))')
+    expect(pick('ct_payment').map((o) => [o.periodEnd, o.dueDate])).toEqual([
+      ['2027-03-31', '2028-01-01'],
+      ['2027-06-30', '2028-04-01']
+    ])
+    expect(pick('ct_payment').every((o) => o.basis.includes('TMA 1970 s59D') && o.opensOn === '2026-04-01')).toBe(true)
+  })
+})
+
+describe('checkAccountingPeriod() (07 §36.7, *Validation*)', () => {
+  const FACTS: PeriodCheckFacts = { yearEnd: MARCH, incorporated: '2014-06-02' }
+  const EXTENSION: RecordedPeriod = { startsOn: '2026-04-01', endsOn: '2027-06-30', change: 'extended', noticeOn: '2026-12-01' }
+  const codes = (period: RecordedPeriod, facts: PeriodCheckFacts = FACTS): string[] => checkAccountingPeriod(period, facts).errors.map((e) => e.code)
+  const warned = (period: RecordedPeriod, facts: PeriodCheckFacts = FACTS): string[] => checkAccountingPeriod(period, facts).warnings.map((w) => w.code)
+
+  it('refuses an end that is not after the start', () => {
+    expect(codes({ startsOn: '2026-04-01', endsOn: '2026-04-01', change: 'one_off' })).toEqual(['end_not_after_start'])
+    expect(codes({ startsOn: 'soon', endsOn: '2026-04-01', change: 'one_off' })).toEqual(['not_a_date'])
+  })
+
+  it('refuses an overlap within a scope, but not with the period being changed or with another scope', () => {
+    const recorded: RecordedPeriod[] = [
+      { id: 3, startsOn: '2026-04-01', endsOn: '2027-03-31', change: 'one_off' },
+      { id: 4, scope: 'ct', startsOn: '2027-04-01', endsOn: '2027-09-30', change: 'one_off' }
+    ]
+    const result = checkAccountingPeriod({ startsOn: '2027-01-01', endsOn: '2027-12-31', change: 'one_off' }, { ...FACTS, recorded })
+    expect(result.errors.map((e) => [e.code, e.periodId])).toEqual([['overlap', 3]])
+    expect(codes({ id: 3, startsOn: '2026-04-01', endsOn: '2027-06-30', change: 'one_off' }, { ...FACTS, recorded })).toEqual([])
+  })
+
+  it('asks for a filed accounts or CT600, or a paid CT payment, of any period it touches to be reopened first, naming the row', () => {
+    const rows: PeriodCheckFacts['rows'] = [
+      { id: 7, kind: 'accounts', periodEnd: '2027-03-31', status: 'filed' },
+      { id: 8, kind: 'ct_payment', periodEnd: '2027-03-31', status: 'filed' },
+      { id: 9, kind: 'ct600', periodEnd: '2027-03-31', status: 'open' },
+      { id: 10, kind: 'accounts', periodEnd: '2026-03-31', status: 'filed' }
+    ]
+    const result = checkAccountingPeriod(EXTENSION, { ...FACTS, rows })
+    expect(result.errors.map((e) => [e.code, e.rowId])).toEqual([
+      ['reopen_first', 7],
+      ['reopen_first', 8]
+    ])
+    expect(result.errors[0]!.message).toBe('Reopen it first: the accounts for the period ending 31 Mar 2027 are filed, and this change touches that period.')
+    expect(result.errors[1]!.message).toContain('the Corporation Tax payment for the period ending 31 Mar 2027 is marked paid')
+    // A Corporation Tax period touches only the Corporation Tax rows.
+    const final: RecordedPeriod = { scope: 'ct', startsOn: '2026-04-01', endsOn: '2026-12-31', change: 'final', origin: 'stop' }
+    expect(checkAccountingPeriod(final, { ...FACTS, rows }).errors.map((e) => e.rowId)).toEqual([8])
+  })
+
+  it('refuses a person’s period over 18 months without the administration exception (s392(5))', () => {
+    const long: RecordedPeriod = { startsOn: '2026-04-01', endsOn: '2027-12-31', change: 'extended', noticeOn: '2026-06-01' }
+    expect(codes(long)).toEqual(['over_18_months'])
+    expect(codes({ ...long, limitException: 'administration' })).toEqual([])
+    // The s392 errors are a person's shortened or extended change's only.
+    expect(codes({ ...long, change: 'correction' })).toEqual([])
+    expect(codes({ ...long, origin: 'companies_house', noticeOn: null })).toEqual([])
+  })
+
+  it('refuses a second extension within 5 years of an extended one, unless a partner records an exception with evidence (s392(3))', () => {
+    const facts: PeriodCheckFacts = { yearEnd: JUNE, incorporated: '2014-06-02', recorded: [{ id: 2, startsOn: '2022-04-01', endsOn: '2023-06-30', change: 'extended', noticeOn: '2022-10-01' }] }
+    const again: RecordedPeriod = { startsOn: '2025-07-01', endsOn: '2026-09-30', change: 'extended', noticeOn: '2026-01-15' }
+    expect(checkAccountingPeriod(again, facts).errors.map((e) => [e.code, e.periodId])).toEqual([['extended_within_5_years', 2]])
+    expect(codes({ ...again, limitException: 'align_group', evidence: 'Aligns with the parent company’s year end' }, facts)).toEqual([])
+    expect(codes({ ...again, limitException: 'align_group' }, facts)).toEqual(['extended_within_5_years'])
+  })
+
+  it('refuses a notice for a previous period given after its filing deadline, with no override (s392(4))', () => {
+    const late: RecordedPeriod = { startsOn: '2025-04-01', endsOn: '2025-12-31', change: 'shortened', noticeOn: '2027-01-15' }
+    const result = checkAccountingPeriod(late, FACTS)
+    expect(result.errors.map((e) => e.code)).toEqual(['notice_after_deadline'])
+    expect(result.errors[0]!.message).toContain('the period 1 Apr 2025 to 31 Mar 2026, 31 Dec 2026')
+    expect(result.errors[0]!.message).toContain('The year end was recorded wrongly')
+    expect(codes({ ...late, noticeOn: '2026-12-01' })).toEqual([])
+    expect(codes({ ...late, change: 'correction' })).toEqual([])
+    expect(codes({ ...late, origin: 'companies_house' })).toEqual([])
+  })
+
+  it('needs the AA01 date for a person’s shortened or extended change, and a reference date within 7 days', () => {
+    expect(codes({ startsOn: '2026-04-01', endsOn: '2026-12-31', change: 'shortened' })).toEqual(['notice_missing'])
+    expect(codes({ startsOn: '2026-04-01', endsOn: '2026-12-31', change: 'shortened', origin: 'companies_house' })).toEqual([])
+    expect(codes({ startsOn: '2026-04-01', endsOn: '2027-04-09', change: 'one_off', referenceDate: '2027-03-31' })).toEqual(['reference_date_too_far'])
+    expect(codes({ startsOn: '2026-04-01', endsOn: '2027-04-04', change: 'one_off', referenceDate: '2027-03-31' })).toEqual([])
+  })
+
+  it('warns of a first period of 6 months or less, an annual VAT client and a difference from Companies House', () => {
+    expect(warned({ startsOn: '2026-01-01', endsOn: '2026-06-30', change: 'first' }, { yearEnd: JUNE, incorporated: '2026-01-01' })).toEqual(['short_first'])
+    expect(warned({ startsOn: '2026-01-01', endsOn: '2026-07-01', change: 'first' }, { yearEnd: JUNE, incorporated: '2026-01-01' })).toEqual([])
+    expect(warned(EXTENSION, { ...FACTS, annualVat: true })).toEqual(['annual_vat'])
+    const ch: PeriodCheckFacts = { ...FACTS, companiesHouse: { lastMadeUpTo: '2026-03-31', nextMadeUpTo: '2027-03-31' } }
+    const differs = checkAccountingPeriod(EXTENSION, ch).warnings
+    expect(differs.map((w) => w.code)).toEqual(['companies_house_differs'])
+    expect(differs[0]!.message).toContain('made up to 31 Mar 2027, not 30 Jun 2027')
+    expect(warned({ startsOn: '2026-04-01', endsOn: '2027-03-31', change: 'one_off' }, ch)).toEqual([])
+    expect(warned({ startsOn: '2025-10-01', endsOn: '2026-09-30', change: 'one_off' }, ch)).toEqual(['companies_house_differs'])
   })
 })
