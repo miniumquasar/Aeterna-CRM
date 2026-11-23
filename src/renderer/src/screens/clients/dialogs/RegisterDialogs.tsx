@@ -54,6 +54,7 @@ import {
   type SaStatus
 } from '@shared/contracts/clients'
 import { todayInLondon } from '@shared/domain/dates'
+import { payeReferenceProblem, taxYearProblem, validateLinkInput } from '@shared/domain/registers'
 import { checkAccountsOfficeReference, checkLetterCode, checkNino, checkPayeReference, checkUtr, formatAccountsOfficeReference, formatUtr } from '@shared/domain/references'
 import { Checkbox, DateInput, Field, MoneyInput, RadioCards, Select, TextArea, TextInput, Toggle, toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation } from '@renderer/lib/api'
@@ -102,8 +103,9 @@ export function PayrollSchemeDialog({ clientId, scheme, contacts, onClose }: { c
   const ask = useRemove(form, onClose, (done, fail) => scheme && remove.mutate({ id: scheme.id }, { onSuccess: done, onError: fail }))
 
   const submit = (): void => {
-    if (!paye.trim()) {
-      setMissing('Enter the employer PAYE reference, like 123/AB45678.')
+    const problem = payeReferenceProblem(paye)
+    if (problem) {
+      setMissing(problem.message)
       return
     }
     const values = { payeReference: paye.trim(), accountsOfficeRef: t(ao), frequency: frequency || null, status, payrollContactId: contactId ? Number(contactId) : null, cisContractor: cis, notes: t(notes) }
@@ -205,7 +207,8 @@ export function PayrollYearDialog({ scheme, year, onClose }: { scheme: PayrollSc
   const submit = (): void => {
     const problems: Record<string, string> = {}
     const ty = normaliseTaxYear(taxYear)
-    if (!ty) problems.taxYear = 'Enter the tax year, like 2025-26.'
+    const yearProblem = taxYearProblem(ty)
+    if (yearProblem) problems[yearProblem.field] = yearProblem.message
     const e = count(employees)
     if (e === 'bad') problems.employees = 'The number of employees is a whole number.'
     const s = count(subs)
@@ -531,8 +534,7 @@ export function LinkDialog({ clientId, clientName, link, onClose }: { clientId: 
 
   const submit = (): void => {
     const problems: Record<string, string> = {}
-    if (!other) problems.otherClientId = 'Choose the other client.'
-    if (!kind) problems.kind = 'Choose how they are linked.'
+    for (const p of validateLinkInput({ otherClientId: other?.id ?? null, kind })) problems[p.field] = p.message
     setLocal(problems)
     if (!other || !kind) return
     const values = { otherClientId: other.id, kind, direction: symmetric ? ('outgoing' as const) : direction, basis: t(basis) }

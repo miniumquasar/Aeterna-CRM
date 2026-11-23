@@ -7,17 +7,22 @@
  * the VAT registration date entered and cleared, a refusal shown under its
  * field, an edit that changes what HMRC's identity rests on checked and
  * asked about before it is saved) and the client file (references, a
- * sealed value shown on request, a missing client), and every save held
+ * sealed value shown on request, a missing client), the register dialogs
+ * stopping a PAYE scheme, a tax year or a link with the sentences main's
+ * shared rules give (src/shared/domain/registers.ts), and every save held
  * back with a reason while AETERNA CRM is read-only. Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { PayrollScheme } from '@shared/contracts/clients'
 import type { HmrcIdentityChangeCheck } from '@shared/contracts/hmrc'
+import { payeReferenceProblem, taxYearProblem, validateLinkInput } from '@shared/domain/registers'
 import ClientFileScreen from '@renderer/screens/clients/ClientFileScreen'
 import ClientsScreen from '@renderer/screens/clients/ClientsScreen'
 import { ClientEditDialog } from '@renderer/screens/clients/ClientEditDialog'
 import { QuickAddDialog } from '@renderer/screens/clients/QuickAddDialog'
+import { LinkDialog, PayrollSchemeDialog, PayrollYearDialog } from '@renderer/screens/clients/dialogs/RegisterDialogs'
 import { useClientList } from '@renderer/screens/clients/listState'
 import { useRouter } from '@renderer/stores/router'
 import { licenceStatus } from '../licence/fixtures'
@@ -371,6 +376,38 @@ describe('the client file', () => {
     expect(callsTo(bridge, 'clients.get')).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Open the client list' }))
     expect(useRouter.getState().location.id).toBe('clients')
+  })
+})
+
+describe('the register dialogs', () => {
+  const scheme: PayrollScheme = { id: 5, clientId: 1, payeReference: '123/AB45678', accountsOfficeRef: null, frequency: null, status: 'running', payrollContact: null, cisContractor: false, notes: null, years: [], referenceNotes: {} }
+
+  it('stops a PAYE scheme with no employer reference with the sentence main gives, and sends nothing', async () => {
+    const bridge = installBridge({})
+    const user = userEvent.setup()
+    renderWithApp(<PayrollSchemeDialog clientId={1} scheme={null} contacts={[]} onClose={() => undefined} />)
+    await user.click(screen.getByRole('button', { name: 'Add scheme' }))
+    expect(await screen.findByText(payeReferenceProblem('')!.message)).toBeTruthy()
+    expect(callsTo(bridge, 'clients.savePayrollScheme')).toEqual([])
+  })
+
+  it('stops a tax year line with no tax year with the sentence main gives, and sends nothing', async () => {
+    const bridge = installBridge({})
+    const user = userEvent.setup()
+    renderWithApp(<PayrollYearDialog scheme={scheme} year={null} onClose={() => undefined} />)
+    await user.clear(screen.getByRole('textbox', { name: /Tax year/ }))
+    await user.click(screen.getByRole('button', { name: 'Add tax year' }))
+    expect(await screen.findByText(taxYearProblem(null)!.message)).toBeTruthy()
+    expect(callsTo(bridge, 'clients.savePayrollYear')).toEqual([])
+  })
+
+  it('stops a link with no other client and no kind with both of main’s sentences, and sends nothing', async () => {
+    const bridge = installBridge({})
+    const user = userEvent.setup()
+    renderWithApp(<LinkDialog clientId={1} clientName="Alder Ltd" link={null} onClose={() => undefined} />)
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    for (const p of validateLinkInput({ otherClientId: null, kind: null })) expect(await screen.findByText(p.message)).toBeTruthy()
+    expect(callsTo(bridge, 'clients.saveLink')).toEqual([])
   })
 })
 
