@@ -28,7 +28,7 @@ export function TitleBar({ firmName, onOpenPalette }: TitleBarProps): JSX.Elemen
         <span className="whitespace-nowrap text-[12.5px] font-semibold tracking-[0.18em] text-fg">{PRODUCT_NAME}</span>
         {holder && (
           <>
-            <span className="h-3.5 w-px bg-line/25" aria-hidden />
+            <span className="h-3.5 w-px bg-[color:var(--hairline)]" aria-hidden />
             <span className="truncate text-[13px] text-fg-muted" data-testid="firm-name" title={holder}>
               {holder}
             </span>
