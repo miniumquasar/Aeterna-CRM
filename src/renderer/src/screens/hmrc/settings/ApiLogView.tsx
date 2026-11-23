@@ -87,7 +87,7 @@ export function ApiLogView(props: HmrcApiLogState): JSX.Element {
             <span className="w-28">Status</span>
             <span className="w-48">Client and person</span>
           </div>
-          <ul className="divide-y divide-line/60" aria-label="HMRC API calls" data-testid="hmrc-api-log-entries">
+          <ul className="hairline divide-y" aria-label="HMRC API calls" data-testid="hmrc-api-log-entries">
             {props.entries.map((e) => (
               <EntryRow key={e.id} e={e} />
             ))}
