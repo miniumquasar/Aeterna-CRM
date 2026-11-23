@@ -12,7 +12,7 @@ import { roleAtLeast } from '@shared/domain/roles'
 import { Amount, DateInput, Field, GlassButton, GlassModal, GlassTable, LoadProblem, Loading, Reference, TextArea, TextInput, toast, useConfirm, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
-import { formatDate, formatDateTime, formatMoney, plural } from '@renderer/lib/format'
+import { formatAmountText, formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
@@ -299,7 +299,7 @@ function MarkPaidForm({ invoice: d, today, onClose }: { invoice: InvoiceDetail; 
       open
       onClose={onClose}
       title={`Mark ${d.number} paid`}
-      description={`${d.client.name} · ${formatMoney(d.owedPence)} still owed`}
+      description={`${d.client.name} · ${formatAmountText(d.owedPence)} still owed`}
       size="sm"
       saveLabel="Mark paid"
       saving={save.isPending}
@@ -351,7 +351,7 @@ function CancelForm({ invoice: d, onClose }: { invoice: InvoiceDetail; onClose: 
       open
       onClose={onClose}
       title={`Cancel ${d.number}`}
-      description={`${d.client.name} · ${formatMoney(d.grossPence)}`}
+      description={`${d.client.name} · ${formatAmountText(d.grossPence)}`}
       size="sm"
       saveLabel={`Cancel the ${INVOICE_KIND_LABELS[d.kind].toLowerCase()}`}
       saving={save.isPending}
