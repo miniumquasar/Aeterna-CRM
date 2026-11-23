@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `81728e9`; the app's code is as at `4375c9d` · **Last recorded pass:** 271, on `81728e9` (the full check of `feat/deadline-health-periods`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/year-in-progress`, from the integration branch at `a9a5acd`; the app's code is as at `c09eb25` · **Last recorded pass:** 271, on `81728e9` (the full check of `feat/deadline-health-periods`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 65 of 113 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 66 of 113 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **743 of 1054 done** |
+| **All** | | **744 of 1054 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 215 (54 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 215 (55 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -6598,7 +6598,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `test(compliance): update the fixtures for the year in progress`
   - Note: tests/main/compliance/deadlines.test.ts: Alder on 27 Oct 2026 has 11 rows, the year in progress named period_started in the audit and no task or notice written; the open counts, followAssignment lines, the version line (10 rows) and the accounts chip (4) follow; the year-end edit moves the year in progress onto the year to 30 Jun 2027 on the same ids ('added 1, moved 5'); a re-declaration made puts the next one, due 28 Feb 2030, on the list; the late filer's accounts to 31 Mar 2025 go on at once, live, overdue and with the client's person, when the rules run straight after the filing, and not in a run of their own. tests/main/import/workbook.test.ts: Alder's generated CT payments are 2. tests/main/compliance/facts.test.ts: the confirmation statement filed early has its successor (1 Nov 2027, due 15 Nov 2027) at once. Ticked with P7.28. Gates on 5717c02: typecheck, lint, npm test 1,861 of 1,861, electron-vite build and smoke pass.
 
-- [ ] P7.28b Pin that notices, Home, the forecast and VAT rows do not change
+- [x] P7.28b Pin that notices, Home, the forecast and VAT rows do not change — c09eb25
   - Why: C15.8b; 07 §36.3, §36.9 (*Pinned unchanged*); OD-46 (reminders do not start early)
   - Files: `tests/main/insights/scheduler.test.ts`, `tests/main/insights/home.test.ts`, `tests/main/analytics/forecast.test.ts`
   - Depends on: P2.53, P7.28
@@ -6606,6 +6606,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/insights/scheduler.test.ts tests/main/insights/home.test.ts tests/main/analytics/forecast.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/year-in-progress`
   - Commit: `test(compliance): pin notices, Home, the forecast and VAT rows`
+  - Note: Tests pin C15.8b: an Alder-like company's year in progress (accounts, CT payment and CT600 to 31 Mar 2027) raises no notice at a 30- or 90-day window and leaves no seen key; Home's clients, deadline figures, priorities and months, and the forecast's 3-, 6- and 12-month workload, read the same with those rows removed; quarterly, monthly and annual VAT keep only the rows due within a year (Fir's annual VAT year to 30 Sep 2027, under way and due 30 Nov 2027, is not stored). Gates on c09eb25: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
 
 - [x] P7.29 Put the next deadline on the list when one is closed (`afterDeadlineClosed()`) — 4f3612e
   - Why: C15.9; 07 §36.4 (R3); DC-20; OD-46 part 3

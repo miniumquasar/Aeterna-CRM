@@ -87,6 +87,24 @@ describe('Home', () => {
     expect(home.priorities.every((x) => x.daysLeft <= 7)).toBe(true)
   })
 
+  it('leaves its figures, priorities and months unchanged by the year in progress (C15.8b, OD-46)', async () => {
+    const p = practice()
+    // Year end 31 Mar: the year to 31 Mar 2027 has started, so its accounts (due 31 Dec 2027), CT payment (1 Jan 2028) and CT600 (31 Mar 2028) are stored now (P7.28).
+    const alder = await p.client('Alder Ltd', { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', companyNumber: '01234567', vatStagger: '1', assignedToId: partner.id }, ['accounts', 'ct600', 'vat', 'confirmation_statement'])
+    p.deadline(alder, 'vat_return', -3, partner.id)
+    const pick = (h: ReturnType<typeof homeSummary>): unknown => ({ clients: h.clients, deadlines: h.deadlines, priorities: h.priorities, deadlinesByMonth: h.deadlinesByMonth })
+    const withYear = homeSummary(p.db, partner, NOW, facts())
+    expect(withYear.deadlines).toMatchObject({ overdue: 1, dueThisWeek: 0, dueIn30Days: 1, mine: { overdue: 1, dueThisWeek: 0 } })
+    expect(withYear.priorities.map((x) => [x.title, x.daysLeft])).toEqual([['VAT return', -3]])
+    // Twelve months from October 2026: the VAT quarters, this year's accounts, CT payment and CT600 and the confirmation statement; nothing after September 2027.
+    expect(withYear.deadlinesByMonth.map((m) => m.month)).toEqual(monthsFrom(TODAY, 12).map((m) => m.month))
+    expect(withYear.deadlinesByMonth.reduce((n, m) => n + m.overdue + m.due, 0)).toBe(9)
+    // Take the year in progress away: Home reads the same.
+    const removed = p.db.prepare("DELETE FROM deadlines WHERE client_id = ? AND period_end = '2027-03-31' AND kind IN ('accounts', 'ct_payment', 'ct600')").run(alder)
+    expect(removed.changes).toBe(3)
+    expect(pick(homeSummary(p.db, partner, NOW, facts()))).toEqual(pick(withYear))
+  })
+
   it('shows a member of staff their own clients only, and no backup tile', async () => {
     const p = practice()
     const alpha = await p.client('Alpha Ltd', { assignedToId: staff.id })

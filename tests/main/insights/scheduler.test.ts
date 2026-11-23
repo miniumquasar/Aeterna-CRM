@@ -144,6 +144,31 @@ describe('deadlines', () => {
     expect(titles(p, manager)).toEqual(['VAT return due in 3 days: Gamma Ltd'])
   })
 
+  it('raises no notice for the year in progress at 30 or 90 days: its rows are stored early, its reminders are not (C15.8b, OD-46)', async () => {
+    const p = practice()
+    // Year end 31 Mar: the year to 31 Mar 2027 has started, so its accounts (due 31 Dec 2027), CT payment (1 Jan 2028) and CT600 (31 Mar 2028) are stored now (P7.28).
+    const alder = await p.client('Alder Ltd', { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02', companyNumber: '01234567', vatStagger: '1', assignedToId: staff.id }, ['accounts', 'ct600', 'vat', 'confirmation_statement'])
+    const yearInProgress = (p.db.prepare("SELECT id, kind, due_date FROM deadlines WHERE client_id = ? AND period_end = '2027-03-31' AND kind IN ('accounts', 'ct_payment', 'ct600') ORDER BY due_date").all(alder) as Array<{ id: number; kind: string; due_date: string }>).map((r) => [r.kind, r.due_date, r.id] as const)
+    expect(yearInProgress.map(([kind, due]) => [kind, due])).toEqual([
+      ['accounts', '2027-12-31'],
+      ['ct_payment', '2028-01-01'],
+      ['ct600', '2028-03-31']
+    ])
+    const told = (): string[] => (p.db.prepare('SELECT subject_key FROM notifications WHERE subject_key IS NOT NULL').all() as Array<{ subject_key: string }>).map((r) => r.subject_key)
+    const never = yearInProgress.map(([, , id]) => `deadline:${id}`)
+
+    expect(refreshNotifications(p.db, NOW, { practice: { deadlineDays: 30, summariseAbove: 5, desktop: true } }).created.map((n) => n.title)).toEqual(['VAT return due in 11 days: Alder Ltd'])
+    expect(told().filter((k) => never.includes(k))).toEqual([])
+    // The practice's widest alert window: the current year's accounts and CT payment come in, the year in progress still doesn't.
+    expect(refreshNotifications(p.db, NOW, { practice: { deadlineDays: 90, summariseAbove: 5, desktop: true } }).created.map((n) => n.title).sort()).toEqual([
+      'Annual accounts due in 65 days: Alder Ltd',
+      'Corporation Tax payment due in 66 days: Alder Ltd'
+    ])
+    expect(told().filter((k) => never.includes(k))).toEqual([])
+    expect(titles(p, staff)).toHaveLength(3)
+    expect((p.db.prepare('SELECT seen_key FROM notification_seen').all() as Array<{ seen_key: string }>).filter((r) => never.some((k) => r.seen_key.startsWith(`${k}:`)))).toEqual([])
+  })
+
   it('reads the alert window as a whole number of days, falling back to 30 rather than failing', () => {
     expect([0, 1, 45, 3650, '60'].map(deadlineWindow)).toEqual([0, 1, 45, 3650, 60])
     expect([-1, 3651, 2.5, Number.NaN, 'soon', '', ' ', '-3', null, undefined].map(deadlineWindow)).toEqual([30, 30, 30, 30, 30, 30, 30, 30, 30, 30])
