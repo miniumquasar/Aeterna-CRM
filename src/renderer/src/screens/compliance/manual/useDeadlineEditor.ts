@@ -27,7 +27,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import type { DeadlineChangeResult, DeadlineRow, EditDeadlineInput } from '@shared/contracts/compliance'
 import { compareDates, type CivilDate } from '@shared/domain/dates'
-import { DEADLINE_KIND_INFO, SUBMISSION_BY_TAX_YEAR, type DeadlineKind } from '@shared/domain/deadlines'
+import { DEADLINE_KIND_INFO, DUE_DATE_WHY_MISSING, SUBMISSION_BY_TAX_YEAR, type DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast } from '@shared/domain/roles'
 import { toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
@@ -186,7 +186,7 @@ export function useDeadlineEditor(clientId: number, { available }: { available: 
     const e: Record<string, string> = {}
     if (!dueDate) e.dueDate = 'Enter the due date.'
     if (dateOnly) {
-      if (!why.trim()) e.why = 'Say why the due date is different.'
+      if (!why.trim()) e.why = DUE_DATE_WHY_MISSING
       return e
     }
     if (kind === 'other' && !title.trim()) e.title = 'Say what the deadline is for.'
