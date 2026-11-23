@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 63 of 112 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 63 of 113 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **741 of 1053 done** |
+| **All** | | **741 of 1054 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 214 (52 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 215 (52 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -248,7 +248,7 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 4.**
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.5, P5.10–P5.15b, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
   - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42, P3.50, P3.51, P3.52, P3.60, P3.61, P3.65, P3.65a, P3.72, P3.73, P3.92, P3.94, P3.109, P3.113, P3.116, P3.123, P3.126, P3.129, P3.141, P3.153, P3.155`.
-  - **4D.** OD-46, with S4.3 once P7.28 and P7.28a are in: `P7.26b, P7.28b, P7.29a–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.4.
+  - **4D.** OD-46, with S4.3 once P7.28 and P7.28a are in: `P7.26b, P7.26ba, P7.28b, P7.29a–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.4.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
@@ -6551,12 +6551,21 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
 
 - [ ] P7.26b Add health check H14 for assumed-shortened periods
   - Why: C15.6b; 07 §36.9 (H14), §36.7 (`period_change_assumed` counted in the health check until C15.30)
-  - Files: `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Files: `src/main/records/compliance/health.ts`, `src/shared/contracts/compliance.ts` (the id `H14` and the unit `periods`), `src/renderer/src/screens/compliance/health/useDeadlineHealth.ts` (the unit's words, and H14's link to the accounts deadlines); split under plan rule 2, as the new unit needs the panel's words: the test is P7.26ba
   - Depends on: P7.26, P7.18, P2.53
-  - Acceptance: `deadlineHealth()` reports H14, the count of periods carrying `period_change_assumed`; the test makes one by a bare year-end edit and sees the count rise from 0 to 1.
-  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`
+  - Acceptance: `deadlineHealth()` reports H14, the count of periods carrying `period_change_assumed` (unit `periods`, before `deadline_check_late`), and the panel words it "1 period of account"; P7.26ba's test proves the count.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `feat/deadline-health-periods`
   - Commit: `feat(compliance): count assumed-shortened periods in the health check`
+
+- [ ] P7.26ba Test health check H14 on a bare year-end edit
+  - Why: P7.26b split under plan rule 2 (its third file was the panel's words for the new unit); C15.6b; 07 §36.9 (H14)
+  - Files: `tests/main/compliance/health.test.ts`
+  - Depends on: P7.26b
+  - Acceptance: the test makes an assumed-shortened period by a bare year-end edit (filed accounts to 31 March, then the year end set to 31 December) and sees H14 rise from 0 to 1, unit `periods`; a former client, or a client with no running accounts or Corporation Tax service, is not counted.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/deadline-health-periods`
+  - Commit: `test(compliance): prove H14 counts a period taken as shortened`
 
 - [ ] P7.27 Give first accounts over 12 months their s442(3) date
   - Why: C15.7; 07 §36.1 (statutory readings), §36.7 (*Due dates*, accounts (1)); OD-54 (CA 2006 s442(3)); OD-55

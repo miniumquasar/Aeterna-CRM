@@ -112,6 +112,7 @@ const UNIT_WORDS: Record<DeadlineHealthUnit, [string, string]> = {
   pairs: ['pair', 'pairs'],
   schemes: ['PAYE scheme', 'PAYE schemes'],
   vat_numbers: ['VAT number', 'VAT numbers'],
+  periods: ['period of account', 'periods of account'],
   hours: ['hour', 'hours']
 }
 
@@ -135,6 +136,7 @@ const CHECK_KIND: Partial<Record<DeadlineHealthCheckId, DeadlineKind>> = {
   paye_gives_nothing: 'payroll_year_end',
   ct_without_service: 'ct600',
   vat_period_month_out: 'vat_return',
+  H14: 'accounts',
   vat_no_valid_vrn: 'vat_return',
   vat_number_shared: 'vat_return',
   mtd_no_nino: 'mtd_update',

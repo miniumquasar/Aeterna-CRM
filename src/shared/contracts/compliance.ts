@@ -309,6 +309,7 @@ export const DEADLINE_HEALTH_CHECKS = [
   'paye_gives_nothing',
   'ct_without_service',
   'vat_period_month_out',
+  'H14',
   'deadline_check_late',
   'vat_no_valid_vrn',
   'vat_number_shared',
@@ -332,7 +333,7 @@ export const DEADLINE_HEALTH_SECTION_LABELS: Record<DeadlineHealthSection, strin
 }
 
 /** What a check counts. */
-export type DeadlineHealthUnit = 'clients' | 'deadlines' | 'pairs' | 'schemes' | 'vat_numbers' | 'hours'
+export type DeadlineHealthUnit = 'clients' | 'deadlines' | 'pairs' | 'schemes' | 'vat_numbers' | 'periods' | 'hours'
 
 /**
  * The six-hourly background deadline check (07 §29.2, C6.18d): when it last
