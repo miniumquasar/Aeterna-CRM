@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/import-omission`, from the integration branch at `1ba415a`; the app's code is as at `f50d129` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/import-omission`, from the integration branch at `1ba415a`; the app's code is as at `fe8abdf` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -40,12 +40,12 @@
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 153 of 258 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 28 of 67 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 29 of 67 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **880 of 1097 done** |
+| **All** | | **881 of 1097 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (43 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (190 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (191 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -5506,7 +5506,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Commit: `feat(import): record the cascade on the batch and return what an import left out`
   - Note: commitPreviewed passes projection.leftOut.cascade to commitImport as cascade, so import_batches.stats_json.omitted.cascade and the import.commit audit entry's after hold what leaving the clients out also left out, per table; ImportCommitResult gains omitted (ImportLeftOut), which commitPreviewed returns from the engine's result, with empty lists when nothing was left out; the renderer's commit result fixture gains the field. Targeted checks on f50d129: npx tsc --noEmit -p tsconfig.node.json and -p tsconfig.web.json, and eslint on the three changed files, pass; no test was run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). No test reads the batch's cascade or the done result's omitted yet: P5.8's workbook test matches the batch's clients and sheets only, and P5.9 pins that the done result and the batch list carry the omission.
 
-- [ ] P5.9 Pin the omission rules in the engine and IPC tests
+- [x] P5.9 Pin the omission rules in the engine and IPC tests — fe8abdf
   - Why: §5; `tests/main/import/engine.test.ts:57-66` pins the fingerprint today
   - Files: `tests/main/import/engine.test.ts`, `tests/main/import/ipc.test.ts`
   - Depends on: P5.8, P5.8a, P5.8b
@@ -5514,6 +5514,7 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/import-omission`
   - Commit: `test(import): pin the omission rules`
+  - Note: The engine test pins that the same intents with a different omission set get a different fingerprint (one set hashes the same however it is listed, and nothing left out keeps the rows-only fingerprint), that a commit naming no set, another set or the whole plan's fingerprint is refused writing nothing, and that the batch, the import.commit audit entry and the result carry the sorted omission with its cascade; the IPC test pins that a required sheet is refused invalid with field sheets (as is an unknown sheet or an over-long list, with its field), that the commit is held to the preview's omission, and that the done result and the list of imports carry what each import left out. The entry's 'a manager may preview with an omission' predates OD-4 (b): Import is for partners only, so the test pins that a manager and a member of staff are refused both preview and commit before the omission is read. Targeted checks on fe8abdf: npx tsc --noEmit -p tsconfig.node.json and eslint on the two changed test files pass; no test was run, these included, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 ### 5C. History in the compliance domain
 
