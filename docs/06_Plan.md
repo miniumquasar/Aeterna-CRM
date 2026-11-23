@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c074218`; the app's code is as at `1fc132f` · **Last recorded pass:** 287, on `c074218` (the full check of `refactor/split-today-tab`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-backups-section`, from the integration branch at `3fde551`; the app's code is as at `d0751c0` · **Last recorded pass:** 287, on `c074218` (the full check of `refactor/split-today-tab`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 123 of 244 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 125 of 245 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 91 of 118 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **825 of 1074 done** |
+| **All** | | **827 of 1075 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 235 (136 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 236 (138 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -247,7 +247,7 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.41a, P1.41b, P1.41c, P1.41d, P1.41e, P1.41f, P1.41g, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12a, P2.20–P2.40b, P3.171, P2.41–P2.50, P2.50b–P2.50e, P2.51–P2.53` (P2.50a is in Stage 9). Then S3.1.
 - **Stage 4.**
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.5, P5.10–P5.15b, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
-  - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42a, P3.50, P3.51, P3.52, P3.60, P3.60a, P3.61, P3.65, P3.65a, P3.72, P3.73, P3.92, P3.94, P3.109, P3.113, P3.116, P3.123, P3.126, P3.129, P3.141, P3.153, P3.155`.
+  - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42a, P3.50, P3.51, P3.52, P3.60, P3.60a, P3.61, P3.61a, P3.65, P3.65a, P3.72, P3.73, P3.92, P3.94, P3.109, P3.113, P3.116, P3.123, P3.126, P3.129, P3.141, P3.153, P3.155`.
   - **4D.** OD-46, with S4.3 once P7.28 and P7.28a are in: `P7.26b, P7.26ba, P7.28b, P7.29a–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.4.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
@@ -3482,14 +3482,25 @@ Each split below and in §3H is a pure refactor: the container keeps its file na
   - Commit: `refactor(insights): draw Today from its hook and presenter`
   - Note: TodayTab.tsx now draws TodayTabView with what useTodayTab() returns (name and default export kept) and re-exports nextBackupWords; the presenter ratchet's API_BASELINE falls from 111 to 110 and QUERY_CLIENT_BASELINE from 14 to 13 in the same commit, so with P3.60 the split acceptance holds. Gates on 1fc132f: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/insights tests/renderer/integrations/ch-finish-toast.test.tsx tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
-- [ ] P3.61 Split Settings → Backups
+- [x] P3.61 Split Settings → Backups — 667587d
   - Why: R-06 (`screens/settings/BackupsSection.tsx`: 2 queries, 9 mutations, 2 events)
-  - Files: `src/renderer/src/screens/settings/BackupsSection.tsx`, `src/renderer/src/screens/settings/BackupsSectionView.tsx` (new), `src/renderer/src/screens/settings/useBackupsSection.ts` (new)
+  - Files: `src/renderer/src/screens/settings/BackupsSectionView.tsx` (new), `src/renderer/src/screens/settings/useBackupsSection.ts` (new); the container `BackupsSection.tsx` moves onto them in P3.61a (rule 2: with the presenter-ratchet baselines that fall with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance above.
-  - Verify: `npm test -- tests/renderer/backup`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useBackupsSection()` holds the section's two queries (`backup.status`, `backup.list`), its two events (`backup.progressed` for the progress bar; `backup.changed`, read again through the exported `BACKUP_QUERIES`), its nine mutations with the same toasts, the asks before restore and delete and the password asked again for a restore, the Restore from a file dialog's open state and the moment the section opened, and defines `whenNext`, the Last backup tile's tone and the Next automatic backup tile's words; every mutation that changes what the section shows invalidates through `BACKUP_QUERIES`; `BackupsSectionView` draws the section from its ready state, with the same words and test ids, and raises no presenter-lint warning; with P3.61a, the split acceptance above.
+  - Verify: `npm test -- tests/renderer/backup`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-backups-section`
   - Commit: `refactor(backup): split the backups section into a hook and a presenter`
+  - Note: useBackupsSection.ts holds the section's two queries, two events (backup.changed read again through the exported BACKUP_QUERIES), nine mutations with their toasts, the asks before restore and delete, the restore-file dialog's state, whenNext and the tiles' tone and words; BackupsSectionView.tsx draws the section from it with no presenter-lint warning. The container moves onto them, with the ratchet baselines, in P3.61a (split off under rule 2). Gates on 667587d: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/backup pass; no screen changed yet, so no smoke.
+
+- [x] P3.61a Draw Settings → Backups from its hook and presenter — d0751c0
+  - Why: R-06; split off P3.61 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as the container stops calling the API and `useQueryClient()`, which makes the split four code files.
+  - Files: `src/renderer/src/screens/settings/BackupsSection.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.61
+  - Acceptance: `BackupsSection.tsx` keeps its file name and default export, calls `useBackupsSection()` and chooses `Loading`, `LoadProblem`, the `EmptyState` for a PC where backups can't be made, or `BackupsSectionView` with what it returns; `API_BASELINE` in the presenter ratchet falls from 110 to 109 and `QUERY_CLIENT_BASELINE` from 13 to 12 in the same commit; the existing tests in `tests/renderer/backup` pass unchanged; the split acceptance above holds for P3.61 and this task together.
+  - Verify: `npm test -- tests/renderer/backup tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-backups-section`
+  - Commit: `refactor(backup): draw the backups section from its hook and presenter`
+  - Note: BackupsSection.tsx now chooses Loading, LoadProblem, the unavailable EmptyState or BackupsSectionView with what useBackupsSection() returns (name and default export kept); the presenter ratchet's API_BASELINE falls from 110 to 109 and QUERY_CLIENT_BASELINE from 13 to 12 in the same commit, so with P3.61 the split acceptance holds. Gates on d0751c0: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/backup tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [ ] P3.62 Split the notification bell
   - Why: R-06 (`components/notifications/NotificationBell.tsx`: 3 queries, 3 mutations, 3 events, a store)
