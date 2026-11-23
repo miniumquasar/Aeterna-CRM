@@ -5,7 +5,10 @@
  *
  *   1. Single-instance lock and the Windows app ID.
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
- *      lease: one PC at a time on a shared folder (app/lease.ts). First, before
+ *      lease: one PC at a time on a shared folder (app/lease.ts). While another
+ *      PC holds it, the "In use on another PC" window (#/in-use) asks: Try
+ *      again, Take over (only a lease that isn't fresh) or Quit, which ends
+ *      start-up without the error window (startup/in-use-window.ts). First, before
  *      anything is made, the sync-folder guard: a folder a sync program keeps
  *      is never opened (startup/sync-guard.ts, 07 §40.3). A stop is logged on
  *      this PC's own disk, never where a link leads or a sync program keeps:
@@ -35,7 +38,7 @@ import { app, dialog, ipcMain, nativeTheme, protocol, session } from 'electron'
 import { APP_ID } from '@shared/product'
 import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createFileLogger, log, setAppLogger } from './app/logger'
-import { describeLease, holdLease, thisComputer, type HeldLease, type LeaseReading } from './app/lease'
+import { holdLease, readLease, thisComputer, type HeldLease } from './app/lease'
 import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
@@ -64,6 +67,7 @@ import { osKeyProtector } from './app/key-store'
 import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
 import { buildAutoClose, type AutoCloseBuild } from './startup/auto-close'
 import { showStartupError } from './startup/error-window'
+import { takeDataFolderLease } from './startup/in-use-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 import { hostGuardHost, messageBoxQuestion, runSyncGuard } from './startup/sync-guard'
 
@@ -77,22 +81,6 @@ let autoClose: AutoCloseBuild | null = null
 
 /** Set once start-up has finished: jobs started later (the first sign-in after a close) are logged to the app's log. */
 let startupFinished = false
-
-/** Until the in-use window (#/in-use) exists, a stale lease is taken over through a plain question. */
-async function confirmLeaseTakeOver(reading: LeaseReading): Promise<boolean> {
-  const who = reading.lease ? `It was last open on ${describeLease(reading.lease)}, but that PC has not been heard from for over 3 minutes.` : 'Its lease file can’t be read.'
-  const answer = await dialog.showMessageBox({
-    type: 'warning',
-    title: 'AETERNA CRM',
-    message: 'Take over the data folder?',
-    detail: `${who} One PC at a time can use the data folder. Take it over only if AETERNA CRM is closed on that PC.`,
-    buttons: ['Take over', 'Quit'],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true
-  })
-  return answer.response === 0
-}
 
 // The product is UK-only: dates as dd/mm/yyyy and en-GB number and date
 // defaults on any Windows locale (date boxes otherwise follow the system's).
@@ -147,6 +135,13 @@ async function start(): Promise<void> {
   }
   await app.whenReady()
 
+  // The app's own page and bridge, for the in-use window (step 2), the unlock window (step 3) and the main window (step 8).
+  const windowFiles = {
+    preloadPath: join(__dirname, '../preload/index.js'),
+    rendererFile: join(__dirname, '../renderer/index.html'),
+    devServerUrl: !installed && process.env.ELECTRON_RENDERER_URL ? process.env.ELECTRON_RENDERER_URL : null
+  }
+
   // 2 ─ The data folder.
   const paths: DataPaths | null = await runner.run(2, 'Data folder', async () => {
     const appData = app.getPath('appData')
@@ -180,12 +175,23 @@ async function start(): Promise<void> {
       runner.line(message)
       log().warn(message)
     }
-    heldLease = await holdLease(p.root, {
-      self: thisComputer(),
-      now: () => new Date(),
-      confirmTakeOver: confirmLeaseTakeOver,
-      onProblem: (message, err) => log().warn(message, err)
+    // Another PC holding the folder opens the in-use window; Quit there ends start-up here.
+    const self = thisComputer()
+    const now = (): Date => new Date()
+    const lease = await takeDataFolderLease({
+      read: () => readLease(p.root, self, now()),
+      hold: (confirmTakeOver) => holdLease(p.root, { self, now, confirmTakeOver, onProblem: (message, err) => log().warn(message, err) }),
+      now,
+      window: windowFiles,
+      log: log().child('lease'),
+      line: (message) => runner.line(message)
     })
+    if (!lease) {
+      runner.line('Quit was chosen while the data folder is in use on another PC; start-up stops.')
+      app.quit()
+      return null
+    }
+    heldLease = lease
     runner.line(`data folder lease held by ${heldLease.lease.pc}`)
     startCrashReports({ paths: p, log: log().child('crash') })
     for (const legacy of findLegacyData(appData, p.root)) {
@@ -195,16 +201,11 @@ async function start(): Promise<void> {
     }
     return p
   })
-  // The guard stopped start-up: the app restarts with this PC's own folder, or closes.
+  // The guard stopped start-up (the app restarts with this PC's own folder, or closes), or Quit was chosen in the in-use window.
   if (!paths) return
 
   // 3 ─ The database: a staged restore, the key, open, integrity check,
   //     migrations, then the sweeps of what the last run left half done.
-  const windowFiles = {
-    preloadPath: join(__dirname, '../preload/index.js'),
-    rendererFile: join(__dirname, '../renderer/index.html'),
-    devServerUrl: !installed && process.env.ELECTRON_RENDERER_URL ? process.env.ELECTRON_RENDERER_URL : null
-  }
   await runner.run(3, 'Database', async () => {
     const opened = await openPracticeDatabase(paths, {
       applyPendingRestore,
