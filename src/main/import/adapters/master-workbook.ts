@@ -46,6 +46,16 @@ export const HANDLED: Record<string, string[]> = {
 /** The sheets a master workbook must have to be recognised. */
 export const REQUIRED_SHEETS = ['Clients', 'Contacts', 'Deadline_Calendar', 'Self_Assessment']
 
+/** What an extraction of the master workbook is asked for: the adapter's context, and the sheets left out on purpose (07 §5, OD-22). */
+export interface ExtractOptions extends AdapterContext {
+  /**
+   * Optional sheets to leave unread: none of their rows, findings or held
+   * rows exist, as if the workbook had no such sheet, and nothing is said
+   * about what they hold. Never one of REQUIRED_SHEETS.
+   */
+  skipSheets?: readonly string[]
+}
+
 /** The register each sheet's findings concern, in the issue register's words. */
 const SHEET_ENTITY: Record<string, string> = {
   Clients: 'client',
@@ -285,7 +295,10 @@ export const masterWorkbook: ImportAdapter = {
     }
   },
 
-  async extract(file: SourceFile, ctx: AdapterContext): Promise<CanonicalBundle> {
+  async extract(file: SourceFile, ctx: ExtractOptions): Promise<CanonicalBundle> {
+    const skipped = new Set(ctx.skipSheets ?? [])
+    const needed = REQUIRED_SHEETS.find((s) => skipped.has(s))
+    if (needed) throw new Error(`The ${needed} sheet can’t be left out: the import needs it`)
     const wb = await load(file)
     const bundle: CanonicalBundle = {
       adapter: { id: this.id, label: this.label, version: this.version },
@@ -340,6 +353,8 @@ export const masterWorkbook: ImportAdapter = {
       if (lc(r.values.REQUIRED) === 'calculated') calculated.add(`${text(r.values.TABLE_NAME)}.${text(r.values.FIELD)}`)
     })
     const sheet = (name: string, keyCol: string): SheetData | null => {
+      // Left out on purpose (07 §5): not read, so it gives no rows, no findings and no held rows.
+      if (skipped.has(name)) return null
       const s = readSheet(wb, name, keyCol)
       if (!s) {
         bundle.warnings.push(`Sheet “${name}” not found, so it was skipped`)
@@ -1169,9 +1184,12 @@ export const masterWorkbook: ImportAdapter = {
         })
       }
     }
-    const loadedLater = 'Import → The workbook’s passwords (Settings → Import → Import again, or load the passwords)'
-    bundle.excluded.push({ what: 'Passwords', count: passwords, reason: 'Not written by the import. Loaded into the vault afterwards, from the workbook, once each client’s permission is on record.', later: loadedLater })
-    bundle.excluded.push({ what: 'Login IDs', count: bundle.logins.length, reason: 'Loaded into the vault with the passwords, not into the client record.', later: loadedLater })
+    // A sheet left out on purpose was not read, so nothing is counted for it.
+    if (!skipped.has('Credentials')) {
+      const loadedLater = 'Import → The workbook’s passwords (Settings → Import → Import again, or load the passwords)'
+      bundle.excluded.push({ what: 'Passwords', count: passwords, reason: 'Not written by the import. Loaded into the vault afterwards, from the workbook, once each client’s permission is on record.', later: loadedLater })
+      bundle.excluded.push({ what: 'Login IDs', count: bundle.logins.length, reason: 'Loaded into the vault with the passwords, not into the client record.', later: loadedLater })
+    }
 
     // ── The workbook's own issue log ────────────────────────────────────────
     const issuesSheet = sheet('Data_Issues', 'ISSUE_ID')
@@ -1221,7 +1239,7 @@ export const masterWorkbook: ImportAdapter = {
       if (!em || yesNo(v.ALREADY_IN_MASTER) === true || (byClient.get(ck) ?? []).some((c) => c.email === em)) continue
       addContact({ key: source.id, source, clientKey: ck, role: 'contact', name: text(v.NAME_ON_RECORD) ?? em, position: 'From the email directory', phone: null, email: em, isPrimary: false, personalCode: null, notes: null })
     }
-    bundle.excluded.push({ what: 'Unattributed email addresses', count: unattributed, reason: 'A triage list, not client data: holding them would keep personal data with no purpose.' })
+    if (!skipped.has('Email_Directory')) bundle.excluded.push({ what: 'Unattributed email addresses', count: unattributed, reason: 'A triage list, not client data: holding them would keep personal data with no purpose.' })
 
     // Other names: deduplicated after the SA merge, dropping those equal to the client's own name.
     for (const c of clients.values()) {
