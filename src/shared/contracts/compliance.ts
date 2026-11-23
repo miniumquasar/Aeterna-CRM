@@ -98,6 +98,12 @@ export interface DeadlineRow {
   dueDate: CivilDate
   /** Days from today to the due date: below zero when overdue. */
   daysLeft: number
+  /**
+   * Its period has not ended (the period end is today or later): the year in
+   * progress the rules store early (07 §36.2 (b)), shown with the badge
+   * "Period in progress". Never a warning: overdue is still only daysLeft < 0.
+   */
+  periodInProgress?: boolean
   status: DeadlineStatus
   /** Open with no known outcome, kept as history: in no open list, and with no urgency (07 §6). */
   historic: boolean
@@ -192,9 +198,35 @@ export interface DeadlinePlanNote {
   fix: PlanFix
 }
 
+/** The client file's two groups of open deadlines, by due date (07 §36.3). */
+export type ClientDeadlineGroupKey = 'within12Months' | 'later'
+
+export const CLIENT_DEADLINE_GROUPS: readonly ClientDeadlineGroupKey[] = ['within12Months', 'later']
+
+export const CLIENT_DEADLINE_GROUP_LABELS: Record<ClientDeadlineGroupKey, string> = {
+  within12Months: 'Due within 12 months',
+  later: 'Later: periods under way'
+}
+
+export interface ClientDeadlineGroup {
+  key: ClientDeadlineGroupKey
+  /** 'Due within 12 months', 'Later: periods under way'. */
+  label: string
+  count: number
+  /** In due-date order, as in `open`. */
+  rows: DeadlineRow[]
+}
+
 export interface ClientDeadlines {
   client: DeadlineClient
+  /** Every open deadline that is not historic, soonest due first. */
   open: DeadlineRow[]
+  /**
+   * The same rows in two groups, both always given, in this order: due
+   * within 12 months (overdue included), and due later (the periods under
+   * way). The client file leaves an empty group out.
+   */
+  openGroups?: ClientDeadlineGroup[]
   /** Filed and not needed, newest first. */
   done: DeadlineRow[]
   /** Open with no known outcome, kept as history (07 §6): oldest first, in no open list. */
