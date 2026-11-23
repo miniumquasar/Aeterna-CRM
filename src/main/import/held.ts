@@ -31,6 +31,21 @@
  *       A row no longer held is refused 'conflict'; a value that won't open
  *       with this database's key is refused 'unavailable', and nothing is
  *       recorded, as nothing was shown.
+ *
+ *   attributeHeld(db, actor, { id, clientId, name? }, now)
+ *       Partners only, on a client they may work on (assertClientAccess; 07
+ *       §10). One row that is still held, attached to that client. An email
+ *       address becomes one of the client's contacts through the clients
+ *       domain's saveContact (role 'contact', job title "From the email
+ *       directory", the name on record unless a name is given); a contact of
+ *       the client's that already holds the address is used instead of a
+ *       second one. A login keeps no contact: the next passwords preview
+ *       matches its CRED_ID to the client. Either way the row becomes
+ *       'attributed' with the client (and the contact), its value deleted,
+ *       and who resolved it when. Recorded as 'import.attributeHeld' with
+ *       the source ref and the client, never the value (§7.5). A row no
+ *       longer held is refused 'conflict'; an address that won't open is
+ *       refused 'unavailable'; nothing is changed by a refusal.
  */
 import {
   HELD_ROW_KINDS,
@@ -45,15 +60,17 @@ import {
   type HeldSummary,
   type HeldValue
 } from '@shared/contracts/import'
+import { CLIENT_LIMITS } from '@shared/contracts/clients'
 import type { WorkbookLoginOutcome } from '@shared/contracts/references'
 import { isCivilDate, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
-import { requireRole } from '../access/policy'
+import { assertClientAccess, requireRole } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { ImportHeldRowsRow } from '../db/schema.generated'
 import { UserFacingError, conflict, notFound } from '../ipc/errors'
 import { oneOf, optionalOneOf, optionalText, record, requiredId } from '../ipc/input'
+import { clientLabel, saveContact } from '../records/clients'
 import { decryptField } from '../security/field-crypto'
 import { HELD_PAYLOAD_CONTEXT } from './core/project'
 
@@ -217,4 +234,93 @@ export function revealHeld(db: Db, actor: Actor, req: HeldRevealInput | undefine
     now
   )
   return { id: row.id, sourceRef, value: valueOf(row.kind, payload) }
+}
+
+// ── Attribution (07 §7.3) ───────────────────────────────────────────────────
+
+/** What the screen asks of a partner: "Only a partner can attach what the import held back to a client." */
+const ATTACH = 'attach what the import held back to a client'
+
+/** The job title an attached address's new contact is given, so the client's file says where it came from. */
+export const FROM_EMAIL_DIRECTORY = 'From the email directory'
+
+/** Which held row to attach to which client; for an email address, the contact's name when it isn't the name on record. */
+export interface HeldAttributeInput {
+  id: number
+  clientId: number
+  /** The new contact's name instead of the name on record. An email row only; a login ignores it. */
+  name?: string | null
+}
+
+/** What an attribution did. */
+export interface HeldAttribution {
+  id: number
+  /** "Email_Directory row 212 (EM-0457)". */
+  sourceRef: string
+  clientId: number
+  /** The contact that holds the address now; null for a login. */
+  contactId: number | null
+  /** True when the client already had a contact with the address, so none was added. */
+  contactReused: boolean
+}
+
+/** Why a row no longer held can't be attached. */
+const NOT_HELD_TO_ATTACH: Record<Exclude<HeldRowStatus, 'held'>, string> = {
+  attributed: 'This row is already attached to a client.',
+  discarded: 'This row was discarded and its value deleted, so it can’t be attached to a client.',
+  expired: 'This row’s value was deleted on its retention date, so it can’t be attached to a client.'
+}
+
+/** The client's contact that already holds the address (compared without case or spaces), or null. */
+function contactWithAddress(db: Db, clientId: number, address: string): number | null {
+  const found = db.prepare('SELECT id FROM client_contacts WHERE client_id = ? AND lower(trim(email)) = lower(?) ORDER BY id LIMIT 1').get(clientId, address.trim()) as { id: number } | undefined
+  return found?.id ?? null
+}
+
+export function attributeHeld(db: Db, actor: Actor, req: HeldAttributeInput | undefined, now: Date): HeldAttribution {
+  requireRole(actor, 'partner', ATTACH)
+  const body = record(req)
+  const id = requiredId(body.id, 'id', 'The held row')
+  const clientId = requiredId(body.clientId, 'clientId', 'The client')
+  const name = optionalText(body.name, 'name', 'The contact’s name', { max: CLIENT_LIMITS.name })
+  assertClientAccess(db, actor, clientId)
+  return db.transaction((): HeldAttribution => {
+    const row = db.prepare('SELECT id, kind, source_sheet, source_row, source_id, payload_enc, status FROM import_held_rows WHERE id = ?').get(id) as RevealRow | undefined
+    if (!row) throw notFound('That held row no longer exists.')
+    if (row.status !== 'held') throw conflict(NOT_HELD_TO_ATTACH[row.status])
+    let contactId: number | null = null
+    let contactReused = false
+    if (row.kind === 'email') {
+      const payload = openPayload(row.payload_enc)
+      const address = textOf(payload?.address)
+      if (!payload || !address) {
+        throw new UserFacingError('unavailable', 'The held email address couldn’t be opened with this database’s key, so it can’t be attached. Add it to the client from the workbook by hand, and discard the row.')
+      }
+      contactId = contactWithAddress(db, clientId, address)
+      contactReused = contactId !== null
+      // saveContact refuses a contact without a name ("Enter the contact’s name.", field 'name'), so the screen can ask for one.
+      contactId ??= saveContact(db, actor, { clientId, values: { name: name ?? textOf(payload.nameOnRecord) ?? '', role: 'contact', position: FROM_EMAIL_DIRECTORY, email: address } }, now).id
+    }
+    const at = now.toISOString()
+    db.prepare(
+      `UPDATE import_held_rows
+          SET client_id = ?, contact_id = ?, status = 'attributed', payload_enc = NULL, resolved_at = ?, resolved_by = ?, updated_at = ?, updated_by = ?
+        WHERE id = ? AND status = 'held'`
+    ).run(clientId, contactId, at, actor.id, at, actor.id, row.id)
+    const sourceRef = heldSourceRef(row)
+    recordChange(
+      db,
+      actor,
+      {
+        action: 'import.attributeHeld',
+        entity: 'import_held_row',
+        entityId: row.id,
+        clientId,
+        summary: `Attached the held ${SHOWN[row.kind]} from ${sourceRef} to ${clientLabel(db, clientId)}`,
+        after: { status: 'attributed', client_id: clientId, contact_id: contactId }
+      },
+      now
+    )
+    return { id: row.id, sourceRef, clientId, contactId, contactReused }
+  })()
 }

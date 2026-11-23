@@ -8,19 +8,25 @@
  * file keeps its last passwords preview's outcome counts, and the latest live
  * one is what the summary's logins waiting counts (P5.16b). A partner can
  * open one held row in clear, and the look is recorded in the audit log with
- * where the row came from and the kind word, never the value (P5.17). The
- * rows are made by hand, sealed as the import seals them; no real client data.
+ * where the row came from and the kind word, never the value (P5.17). A
+ * partner can attach a held row to a client: an email address becomes the
+ * client's contact (or the contact that already holds it), a login only takes
+ * the client, and either way the row keeps no value and the attachment is
+ * recorded without it (P5.18). The rows are made by hand, sealed as the import
+ * seals them; no real client data.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { HELD_PAYLOAD_CONTEXT } from '@main/import/core/project'
-import { heldList, heldSummary, maskEmail, maskUserId, revealHeld } from '@main/import/held'
+import { FROM_EMAIL_DIRECTORY, attributeHeld, heldList, heldSummary, maskEmail, maskUserId, revealHeld } from '@main/import/held'
+import { saveContact } from '@main/records/clients'
 import { clearSelections, forgetSelection, lastPasswordsCounts, rememberSelection } from '@main/import/selections'
 import { previewPasswords } from '@main/import/service'
 import { encryptField } from '@main/security/field-crypto'
 import type { Db } from '@main/db/connection'
 import { IMPORT_TOKEN_MINUTES } from '@shared/contracts/import'
 import type { WorkbookLoginOutcome } from '@shared/contracts/references'
-import { fixtureFile, freshDb, manager, NOW, partner, staff } from './helpers'
+import { addClient } from '../../helpers/db'
+import { count, fixtureFile, freshDb, manager, NOW, partner, staff } from './helpers'
 
 const ADDRESS = 'jane.made-up@example.org'
 const NAME = 'Jane Madeup'
@@ -285,5 +291,141 @@ describe('revealHeld (P5.17)', () => {
     for (const actor of [staff, manager]) expect(() => revealHeld(db, actor, { id }, NOW)).toThrow(expect.objectContaining({ code: 'forbidden', message: 'Only a partner can see what the import held back.' }))
     expect(() => revealHeld(db, partner, {} as never, NOW)).toThrow(expect.objectContaining({ code: 'invalid', field: 'id' }))
     expect(looks(db)).toEqual([])
+  })
+})
+
+describe('attributeHeld (P5.18)', () => {
+  interface HeldState {
+    status: string
+    payload_enc: string | null
+    client_id: number | null
+    contact_id: number | null
+    resolved_at: string | null
+    resolved_by: number | null
+  }
+  const stateOf = (db: Db, id: number): HeldState => db.prepare('SELECT status, payload_enc, client_id, contact_id, resolved_at, resolved_by FROM import_held_rows WHERE id = ?').get(id) as HeldState
+  const attachments = (db: Db): Array<{ entity: string; entity_id: string | null; client_id: number | null; summary: string | null; before_json: string | null; after_json: string | null }> =>
+    db.prepare("SELECT entity, entity_id, client_id, summary, before_json, after_json FROM audit_log WHERE action = 'import.attributeHeld' ORDER BY id").all() as never
+  const contactsOf = (db: Db, clientId: number): Array<{ id: number; name: string; role: string; position: string | null; email: string | null }> =>
+    db.prepare('SELECT id, name, role, position, email FROM client_contacts WHERE client_id = ? ORDER BY id').all(clientId) as never
+
+  it('makes a held email address the client’s contact, and the row keeps no value', () => {
+    const { db } = freshDb()
+    const clientId = addClient(db, { name: 'Alder Held Ltd', code: 'AH0001' })
+    const id = hold(db, email('EM-0457', 212, ADDRESS, { clientRef: 'C9999' }))
+    const done = attributeHeld(db, partner, { id, clientId }, NOW)
+    const [contact, ...others] = contactsOf(db, clientId)
+    expect(others).toEqual([])
+    expect(contact).toEqual({ id: contact.id, name: NAME, role: 'contact', position: FROM_EMAIL_DIRECTORY, email: ADDRESS })
+    expect(done).toEqual({ id, sourceRef: 'Email_Directory row 212 (EM-0457)', clientId, contactId: contact.id, contactReused: false })
+    expect(stateOf(db, id)).toEqual({ status: 'attributed', payload_enc: null, client_id: clientId, contact_id: contact.id, resolved_at: NOW.toISOString(), resolved_by: partner.id })
+    expect(heldList(db, partner, { kind: 'email' })[0]).toMatchObject({ id, status: 'attributed', masked: null, resolvedBy: { id: partner.id, name: 'Pat Partner' } })
+    const [entry, ...more] = attachments(db)
+    expect(more).toEqual([])
+    expect(entry).toEqual({
+      entity: 'import_held_row',
+      entity_id: String(id),
+      client_id: clientId,
+      summary: 'Attached the held email address from Email_Directory row 212 (EM-0457) to Alder Held Ltd (AH0001)',
+      before_json: null,
+      after_json: JSON.stringify({ status: 'attributed', client_id: clientId, contact_id: contact.id })
+    })
+    for (const text of [entry.summary, entry.after_json]) {
+      expect(text ?? '').not.toContain(ADDRESS)
+      expect(text ?? '').not.toContain('jane.made-up')
+      expect(text ?? '').not.toContain(NAME)
+      expect(text ?? '').not.toContain('made-up fair')
+    }
+  })
+
+  it('names the contact as it is told instead of the name on record', () => {
+    const { db } = freshDb()
+    const clientId = addClient(db)
+    const id = hold(db, email('EM-0458', 213, ADDRESS))
+    attributeHeld(db, partner, { id, clientId, name: '  Jane Given  ' }, NOW)
+    expect(contactsOf(db, clientId).map((c) => [c.name, c.email])).toEqual([['Jane Given', ADDRESS]])
+  })
+
+  it('asks for a name when neither the request nor the workbook has one, and changes nothing', () => {
+    const { db } = freshDb()
+    const clientId = addClient(db)
+    const id = hold(db, email('EM-0459', 214, ADDRESS, { payload: { address: ADDRESS, nameOnRecord: null } }))
+    expect(() => attributeHeld(db, partner, { id, clientId }, NOW)).toThrow(expect.objectContaining({ code: 'invalid', field: 'name' }))
+    expect(stateOf(db, id)).toMatchObject({ status: 'held', client_id: null })
+    expect(contactsOf(db, clientId)).toEqual([])
+    expect(attachments(db)).toEqual([])
+  })
+
+  it('uses the client’s contact that already holds the address rather than adding a second one', () => {
+    const { db } = freshDb()
+    const clientId = addClient(db)
+    const existing = saveContact(db, partner, { clientId, values: { name: 'Jane M', role: 'director', email: 'JANE.Made-Up@example.org' } }, NOW)
+    const id = hold(db, email('EM-0460', 215, ADDRESS))
+    expect(attributeHeld(db, partner, { id, clientId }, NOW)).toMatchObject({ contactId: existing.id, contactReused: true })
+    expect(contactsOf(db, clientId)).toEqual([{ id: existing.id, name: 'Jane M', role: 'director', position: null, email: 'JANE.Made-Up@example.org' }])
+    expect(stateOf(db, id)).toMatchObject({ status: 'attributed', payload_enc: null, contact_id: existing.id })
+  })
+
+  it('gives a held login the client and no contact, and the row keeps no value', () => {
+    const { db } = freshDb()
+    const clientId = addClient(db, { name: 'Birch Login Ltd', code: 'BL0001' })
+    const id = hold(db, login('CRED-0005', 6, LOGIN_ID, { clientRef: 'C8888' }))
+    expect(attributeHeld(db, partner, { id, clientId, name: 'Ignored' }, NOW)).toEqual({ id, sourceRef: 'Credentials row 6 (CRED-0005)', clientId, contactId: null, contactReused: false })
+    expect(stateOf(db, id)).toEqual({ status: 'attributed', payload_enc: null, client_id: clientId, contact_id: null, resolved_at: NOW.toISOString(), resolved_by: partner.id })
+    expect(contactsOf(db, clientId)).toEqual([])
+    const [entry] = attachments(db)
+    expect(entry).toMatchObject({ summary: 'Attached the held user ID from Credentials row 6 (CRED-0005) to Birch Login Ltd (BL0001)', after_json: JSON.stringify({ status: 'attributed', client_id: clientId, contact_id: null }) })
+    expect(JSON.stringify(entry)).not.toContain(LOGIN_ID)
+  })
+
+  it('refuses a second attribution of the same row, and rows discarded or expired, and changes nothing more', () => {
+    const { db } = freshDb()
+    const clientId = addClient(db)
+    const otherId = addClient(db)
+    const id = hold(db, email('EM-0461', 216, ADDRESS))
+    attributeHeld(db, partner, { id, clientId }, NOW)
+    expect(() => attributeHeld(db, partner, { id, clientId: otherId }, NOW)).toThrow(expect.objectContaining({ code: 'conflict', message: 'This row is already attached to a client.' }))
+    expect(stateOf(db, id)).toMatchObject({ status: 'attributed', client_id: clientId })
+    expect(contactsOf(db, otherId)).toEqual([])
+    expect(attachments(db)).toHaveLength(1)
+    const discarded = hold(db, email('EM-0462', 217, ADDRESS, { status: 'discarded' }))
+    const expired = hold(db, login('CRED-0006', 7, LOGIN_ID, { status: 'expired' }))
+    for (const gone of [discarded, expired]) expect(() => attributeHeld(db, partner, { id: gone, clientId }, NOW)).toThrow(expect.objectContaining({ code: 'conflict' }))
+    expect(() => attributeHeld(db, partner, { id: 9_999, clientId }, NOW)).toThrow(expect.objectContaining({ code: 'not_found', message: 'That held row no longer exists.' }))
+    expect(attachments(db)).toHaveLength(1)
+  })
+
+  it('refuses a client that does not exist as assertClientAccess does, and the row stays held', () => {
+    const { db } = freshDb()
+    const id = hold(db, email('EM-0463', 218, ADDRESS))
+    expect(() => attributeHeld(db, partner, { id, clientId: 9_999 }, NOW)).toThrow(expect.objectContaining({ code: 'not_found', message: 'That client no longer exists.' }))
+    expect(stateOf(db, id)).toMatchObject({ status: 'held', client_id: null, resolved_at: null })
+    expect(stateOf(db, id).payload_enc).not.toBeNull()
+    expect(count(db, 'client_contacts')).toBe(0)
+    expect(attachments(db)).toEqual([])
+  })
+
+  it('refuses staff, even on a client assigned to them, and managers, before anything changes', () => {
+    const { db } = freshDb()
+    const clientId = addClient(db, { assignedTo: staff.id })
+    const id = hold(db, email('EM-0464', 219, ADDRESS))
+    for (const actor of [staff, manager]) {
+      expect(() => attributeHeld(db, actor, { id, clientId }, NOW)).toThrow(expect.objectContaining({ code: 'forbidden', message: 'Only a partner can attach what the import held back to a client.' }))
+    }
+    expect(() => attributeHeld(db, partner, { id } as never, NOW)).toThrow(expect.objectContaining({ code: 'invalid', field: 'clientId' }))
+    expect(stateOf(db, id)).toMatchObject({ status: 'held' })
+    expect(count(db, 'client_contacts')).toBe(0)
+    expect(attachments(db)).toEqual([])
+  })
+
+  it('refuses an address that will not open with this database’s key as unavailable, and changes nothing', () => {
+    const { db } = freshDb()
+    const clientId = addClient(db)
+    const id = hold(db, email('EM-0465', 220, ADDRESS))
+    db.prepare('UPDATE import_held_rows SET payload_enc = ? WHERE id = ?').run(encryptField(JSON.stringify({ address: ADDRESS }), 'another.context'), id)
+    expect(() => attributeHeld(db, partner, { id, clientId }, NOW)).toThrow(expect.objectContaining({ code: 'unavailable' }))
+    expect(stateOf(db, id)).toMatchObject({ status: 'held' })
+    expect(contactsOf(db, clientId)).toEqual([])
+    expect(attachments(db)).toEqual([])
   })
 })
