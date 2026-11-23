@@ -12,21 +12,26 @@
  * partner can attach a held row to a client: an email address becomes the
  * client's contact (or the contact that already holds it), a login only takes
  * the client, and either way the row keeps no value and the attachment is
- * recorded without it (P5.18). The rows are made by hand, sealed as the import
- * seals them; no real client data.
+ * recorded without it (P5.18). A partner can discard up to 5,000 held rows at
+ * once: each still held loses its value and is recorded without it, with one
+ * more entry for the counts, the rest are skipped and counted, and a re-import
+ * of the same workbook leaves the discarded rows as they are (P5.19). The rows
+ * are made by hand, sealed as the import seals them, or come from the
+ * fabricated workbook; no real client data.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { HELD_PAYLOAD_CONTEXT } from '@main/import/core/project'
-import { FROM_EMAIL_DIRECTORY, attributeHeld, heldList, heldSummary, maskEmail, maskUserId, revealHeld } from '@main/import/held'
+import { FROM_EMAIL_DIRECTORY, attributeHeld, discardHeld, heldList, heldSummary, maskEmail, maskUserId, revealHeld } from '@main/import/held'
+import { commitPreviewed, previewImport } from '@main/import/pipeline'
 import { saveContact } from '@main/records/clients'
 import { clearSelections, forgetSelection, lastPasswordsCounts, rememberSelection } from '@main/import/selections'
 import { previewPasswords } from '@main/import/service'
 import { encryptField } from '@main/security/field-crypto'
 import type { Db } from '@main/db/connection'
-import { IMPORT_TOKEN_MINUTES } from '@shared/contracts/import'
+import { HELD_DISCARD_MAX, IMPORT_TOKEN_MINUTES } from '@shared/contracts/import'
 import type { WorkbookLoginOutcome } from '@shared/contracts/references'
 import { addClient } from '../../helpers/db'
-import { count, fixtureFile, freshDb, manager, NOW, partner, staff } from './helpers'
+import { count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
 
 const ADDRESS = 'jane.made-up@example.org'
 const NAME = 'Jane Madeup'
@@ -428,4 +433,131 @@ describe('attributeHeld (P5.18)', () => {
     expect(contactsOf(db, clientId)).toEqual([])
     expect(attachments(db)).toEqual([])
   })
+})
+
+describe('discardHeld (P5.19)', () => {
+  interface HeldState {
+    status: string
+    payload_enc: string | null
+    client_id: number | null
+    resolved_at: string | null
+    resolved_by: number | null
+  }
+  interface DiscardEntry {
+    actor_id: number | null
+    entity: string
+    entity_id: string | null
+    client_id: number | null
+    summary: string | null
+    before_json: string | null
+    after_json: string | null
+  }
+  const stateOf = (db: Db, id: number): HeldState => db.prepare('SELECT status, payload_enc, client_id, resolved_at, resolved_by FROM import_held_rows WHERE id = ?').get(id) as HeldState
+  const discards = (db: Db): DiscardEntry[] =>
+    db.prepare("SELECT actor_id, entity, entity_id, client_id, summary, before_json, after_json FROM audit_log WHERE action = 'import.discardHeld' ORDER BY id").all() as DiscardEntry[]
+  const wholeLog = (db: Db): string => JSON.stringify(db.prepare('SELECT * FROM audit_log').all())
+
+  it('discards held rows, each counted once: the value is gone from the row and absent from every audit entry', () => {
+    const { db } = freshDb()
+    const a = hold(db, email('EM-0457', 212, ADDRESS, { clientRef: 'C9999' }))
+    const b = hold(db, login('CRED-0005', 6, LOGIN_ID, { clientRef: 'C8888' }))
+    expect(discardHeld(db, partner, { ids: [a, b, a] }, NOW)).toEqual({ discarded: 2, skipped: 0 })
+    for (const id of [a, b]) expect(stateOf(db, id)).toEqual({ status: 'discarded', payload_enc: null, client_id: null, resolved_at: NOW.toISOString(), resolved_by: partner.id })
+    expect(heldList(db, partner, { kind: 'email' })[0]).toMatchObject({ id: a, status: 'discarded', masked: null, resolvedBy: { id: partner.id, name: 'Pat Partner' } })
+    expect(heldSummary(db, partner)).toMatchObject({ counts: { email: { held: 0, discarded: 1 }, login: { held: 0, discarded: 1 } }, nextExpiry: null })
+    expect(discards(db)).toEqual([
+      {
+        actor_id: partner.id,
+        entity: 'import_held_row',
+        entity_id: String(a),
+        client_id: null,
+        summary: 'Discarded the held email address from Email_Directory row 212 (EM-0457)',
+        before_json: JSON.stringify({ status: 'held' }),
+        after_json: JSON.stringify({ status: 'discarded' })
+      },
+      {
+        actor_id: partner.id,
+        entity: 'import_held_row',
+        entity_id: String(b),
+        client_id: null,
+        summary: 'Discarded the held user ID from Credentials row 6 (CRED-0005)',
+        before_json: JSON.stringify({ status: 'held' }),
+        after_json: JSON.stringify({ status: 'discarded' })
+      },
+      { actor_id: partner.id, entity: 'import_held_row', entity_id: null, client_id: null, summary: 'Discarded 2 rows the import held back', before_json: null, after_json: JSON.stringify({ discarded: 2, skipped: 0 }) }
+    ])
+    const log = wholeLog(db)
+    for (const value of [ADDRESS, 'jane.made-up', NAME, 'made-up fair', LOGIN_ID]) expect(log).not.toContain(value)
+  })
+
+  it('skips and counts rows no longer held or no longer there, leaves them as they were, and records nothing when nothing was discarded', () => {
+    const { db } = freshDb()
+    const held = hold(db, email('EM-0458', 213, ADDRESS))
+    const attributed = hold(db, email('EM-0459', 214, 'kim@other.example', { status: 'attributed' }))
+    const discarded = hold(db, login('CRED-0006', 7, 'cd-other', { status: 'discarded' }))
+    const expired = hold(db, email('EM-0460', 215, ADDRESS, { status: 'expired' }))
+    const before = [attributed, discarded, expired].map((id) => stateOf(db, id))
+    expect(discardHeld(db, partner, { ids: [attributed, discarded, expired, 9_999] }, NOW)).toEqual({ discarded: 0, skipped: 4 })
+    expect(discards(db)).toEqual([])
+    expect(discardHeld(db, partner, { ids: [held, attributed, 9_999] }, NOW)).toEqual({ discarded: 1, skipped: 2 })
+    expect(stateOf(db, held)).toMatchObject({ status: 'discarded', payload_enc: null, resolved_by: partner.id })
+    expect([attributed, discarded, expired].map((id) => stateOf(db, id))).toEqual(before)
+    expect(discards(db).map((e) => [e.entity_id, e.summary, e.after_json])).toEqual([
+      [String(held), 'Discarded the held email address from Email_Directory row 213 (EM-0458)', JSON.stringify({ status: 'discarded' })],
+      [null, 'Discarded 1 row the import held back; 2 rows no longer held, left as they were', JSON.stringify({ discarded: 1, skipped: 2 })]
+    ])
+    // A second discard of the same row has nothing to do, and records nothing.
+    expect(discardHeld(db, partner, { ids: [held] }, NOW)).toEqual({ discarded: 0, skipped: 1 })
+    expect(discards(db)).toHaveLength(2)
+  })
+
+  it('takes 1 to 5,000 ids, each counted once, and refuses anything else before a row changes', () => {
+    const { db } = freshDb()
+    const id = hold(db, email('EM-0461', 216, ADDRESS))
+    const others = (n: number): number[] => Array.from({ length: n }, (_, i) => id + i + 1)
+    expect(() => discardHeld(db, partner, { ids: [id, ...others(HELD_DISCARD_MAX)] }, NOW)).toThrow(
+      expect.objectContaining({ code: 'invalid', field: 'ids', message: 'Choose at most 5,000 rows to discard at a time.' })
+    )
+    expect(() => discardHeld(db, partner, { ids: [] }, NOW)).toThrow(expect.objectContaining({ code: 'invalid', field: 'ids', message: 'Choose the rows to discard first.' }))
+    expect(() => discardHeld(db, partner, {} as never, NOW)).toThrow(expect.objectContaining({ code: 'invalid', field: 'ids' }))
+    for (const bad of [[id, 0], [-1], [1.5], ['1'], [null]]) {
+      expect(() => discardHeld(db, partner, { ids: bad as never }, NOW)).toThrow(expect.objectContaining({ code: 'invalid', field: 'ids', message: 'Those rows couldn’t be read.' }))
+    }
+    expect(stateOf(db, id)).toMatchObject({ status: 'held', resolved_at: null })
+    expect(stateOf(db, id).payload_enc).not.toBeNull()
+    expect(discards(db)).toEqual([])
+    // The cap counts each id once: 5,000 different ids, one of them twice, are taken.
+    expect(discardHeld(db, partner, { ids: [id, ...others(HELD_DISCARD_MAX - 1), id] }, NOW)).toEqual({ discarded: 1, skipped: HELD_DISCARD_MAX - 1 })
+    expect(stateOf(db, id)).toMatchObject({ status: 'discarded', payload_enc: null })
+  })
+
+  it('refuses staff and managers before anything changes', () => {
+    const { db } = freshDb()
+    const id = hold(db, email('EM-0462', 217, ADDRESS))
+    for (const actor of [staff, manager]) {
+      expect(() => discardHeld(db, actor, { ids: [id] }, NOW)).toThrow(expect.objectContaining({ code: 'forbidden', message: 'Only a partner can discard what the import held back.' }))
+    }
+    expect(stateOf(db, id)).toMatchObject({ status: 'held', resolved_at: null })
+    expect(discards(db)).toEqual([])
+  })
+
+  it('stands after a re-import of the same workbook: the discarded rows stay discarded with no value, as their intents are insert-only', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const first = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, first.report.fingerprint, { today: TODAY }, NOW)
+    const ids = db.prepare("SELECT id FROM import_held_rows WHERE status = 'held' ORDER BY id").pluck().all() as number[]
+    expect(ids).toHaveLength(3)
+    expect(discardHeld(db, partner, { ids }, NOW)).toEqual({ discarded: 3, skipped: 0 })
+    const before = db.prepare('SELECT * FROM import_held_rows ORDER BY id').all()
+    const again = await previewImport(db, file, { today: TODAY }, NOW)
+    expect(again.plan.ops.filter((o) => o.table === 'import_held_rows').map((o) => o.action)).toEqual(['unchanged', 'unchanged', 'unchanged'])
+    await commitPreviewed(db, partner, file, again.report.fingerprint, { today: TODAY }, NOW)
+    expect(db.prepare('SELECT * FROM import_held_rows ORDER BY id').all()).toEqual(before)
+    expect(count(db, 'import_held_rows', "status <> 'discarded' OR payload_enc IS NOT NULL")).toBe(0)
+    expect(heldList(db, partner, { kind: 'email' }).map((r) => [r.status, r.masked])).toEqual([
+      ['discarded', null],
+      ['discarded', null]
+    ])
+  }, 60_000)
 })

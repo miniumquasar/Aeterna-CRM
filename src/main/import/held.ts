@@ -46,10 +46,26 @@
  *       the source ref and the client, never the value (§7.5). A row no
  *       longer held is refused 'conflict'; an address that won't open is
  *       refused 'unavailable'; nothing is changed by a refusal.
+ *
+ *   discardHeld(db, actor, { ids }, now)
+ *       Partners only. 1 to HELD_DISCARD_MAX ids, each counted once: every
+ *       row among them still held becomes 'discarded', its value deleted, and
+ *       who resolved it when. Each is recorded ('import.discardHeld', entity
+ *       'import_held_row') with the source ref and the kind word, never the
+ *       value (§7.5), and one more entry gives the counts. A row no longer
+ *       held, or no longer there, is skipped and counted, not refused, so a
+ *       list the screen read a moment ago still discards what it can; when
+ *       nothing was discarded, nothing is recorded. A re-import never revives
+ *       a discarded row: the projector's intent for it is insert-only (§7.2).
  */
 import {
+  HELD_DISCARD_MAX,
   HELD_ROW_KINDS,
   HELD_ROW_STATUSES,
+  type HeldAttributeInput,
+  type HeldAttribution,
+  type HeldDiscardInput,
+  type HeldDiscardResult,
   type HeldListQuery,
   type HeldLoginsWaiting,
   type HeldReveal,
@@ -68,7 +84,7 @@ import { recordChange } from '../access/audit'
 import { assertClientAccess, requireRole } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { ImportHeldRowsRow } from '../db/schema.generated'
-import { UserFacingError, conflict, notFound } from '../ipc/errors'
+import { UserFacingError, conflict, invalid, notFound } from '../ipc/errors'
 import { oneOf, optionalOneOf, optionalText, record, requiredId } from '../ipc/input'
 import { clientLabel, saveContact } from '../records/clients'
 import { decryptField } from '../security/field-crypto'
@@ -244,26 +260,6 @@ const ATTACH = 'attach what the import held back to a client'
 /** The job title an attached address's new contact is given, so the client's file says where it came from. */
 export const FROM_EMAIL_DIRECTORY = 'From the email directory'
 
-/** Which held row to attach to which client; for an email address, the contact's name when it isn't the name on record. */
-export interface HeldAttributeInput {
-  id: number
-  clientId: number
-  /** The new contact's name instead of the name on record. An email row only; a login ignores it. */
-  name?: string | null
-}
-
-/** What an attribution did. */
-export interface HeldAttribution {
-  id: number
-  /** "Email_Directory row 212 (EM-0457)". */
-  sourceRef: string
-  clientId: number
-  /** The contact that holds the address now; null for a login. */
-  contactId: number | null
-  /** True when the client already had a contact with the address, so none was added. */
-  contactReused: boolean
-}
-
 /** Why a row no longer held can't be attached. */
 const NOT_HELD_TO_ATTACH: Record<Exclude<HeldRowStatus, 'held'>, string> = {
   attributed: 'This row is already attached to a client.',
@@ -322,5 +318,59 @@ export function attributeHeld(db: Db, actor: Actor, req: HeldAttributeInput | un
       now
     )
     return { id: row.id, sourceRef, clientId, contactId, contactReused }
+  })()
+}
+
+// ── Discard (07 §7.3) ───────────────────────────────────────────────────────
+
+/** What the screen asks of a partner: "Only a partner can discard what the import held back." */
+const DISCARD = 'discard what the import held back'
+
+/** The ids of a discard: whole numbers from 1, each once, at most HELD_DISCARD_MAX of them. */
+function discardIds(value: unknown): number[] {
+  if (!Array.isArray(value) || value.length === 0) throw invalid('Choose the rows to discard first.', 'ids')
+  const ids = [...new Set(value)]
+  if (ids.length > HELD_DISCARD_MAX) throw invalid(`Choose at most ${HELD_DISCARD_MAX.toLocaleString('en-GB')} rows to discard at a time.`, 'ids')
+  for (const id of ids) if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) throw invalid('Those rows couldn’t be read.', 'ids')
+  return ids as number[]
+}
+
+const rowsWord = (n: number): string => (n === 1 ? '1 row' : `${n.toLocaleString('en-GB')} rows`)
+
+type DiscardRow = Pick<ImportHeldRowsRow, 'id' | 'source_sheet' | 'source_row' | 'source_id'> & { kind: HeldRowKind; status: HeldRowStatus }
+
+export function discardHeld(db: Db, actor: Actor, req: HeldDiscardInput | undefined, now: Date): HeldDiscardResult {
+  requireRole(actor, 'partner', DISCARD)
+  const ids = discardIds(record(req).ids)
+  return db.transaction((): HeldDiscardResult => {
+    const find = db.prepare('SELECT id, kind, source_sheet, source_row, source_id, status FROM import_held_rows WHERE id = ?')
+    const clear = db.prepare(
+      `UPDATE import_held_rows
+          SET status = 'discarded', payload_enc = NULL, resolved_at = ?, resolved_by = ?, updated_at = ?, updated_by = ?
+        WHERE id = ? AND status = 'held'`
+    )
+    const at = now.toISOString()
+    let discarded = 0
+    let skipped = 0
+    for (const id of ids) {
+      const row = find.get(id) as DiscardRow | undefined
+      if (!row || row.status !== 'held') {
+        skipped += 1
+        continue
+      }
+      clear.run(at, actor.id, at, actor.id, row.id)
+      recordChange(
+        db,
+        actor,
+        { action: 'import.discardHeld', entity: 'import_held_row', entityId: row.id, summary: `Discarded the held ${SHOWN[row.kind]} from ${heldSourceRef(row)}`, before: { status: 'held' }, after: { status: 'discarded' } },
+        now
+      )
+      discarded += 1
+    }
+    if (discarded > 0) {
+      const left = skipped > 0 ? `; ${rowsWord(skipped)} no longer held, left as ${skipped === 1 ? 'it was' : 'they were'}` : ''
+      recordChange(db, actor, { action: 'import.discardHeld', entity: 'import_held_row', entityId: null, summary: `Discarded ${rowsWord(discarded)} the import held back${left}`, after: { discarded, skipped } }, now)
+    }
+    return { discarded, skipped }
   })()
 }

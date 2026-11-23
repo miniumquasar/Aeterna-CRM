@@ -304,6 +304,22 @@ export interface HeldAttribution {
   contactReused: boolean
 }
 
+/** The most held rows one discard takes (`import.discardHeld`, 07 §7.3). */
+export const HELD_DISCARD_MAX = 5_000
+
+/** Which held rows to discard (`import.discardHeld`, 07 §7.3): 1 to HELD_DISCARD_MAX ids, each counted once. */
+export interface HeldDiscardInput {
+  ids: number[]
+}
+
+/** What a discard did: the rows still held are discarded and their values deleted; the others are left as they were. */
+export interface HeldDiscardResult {
+  /** Rows that were held and are now discarded, their values deleted. */
+  discarded: number
+  /** Ids skipped: rows already attached, discarded or expired, or no longer there. */
+  skipped: number
+}
+
 export interface ImportBatch {
   id: number
   fileName: string
