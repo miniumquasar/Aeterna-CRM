@@ -68,6 +68,13 @@
  *   H18                   07 §36.4  filed confirmation statements filed more than 14 days before their
  *                                period end: probably made up early with no made-up-to date recorded
  *                                (CA 2006 s853A), so the next one runs from the wrong date
+ *   H12                   07 §36.6  open manual statutory rows (every kind but *other*) whose key the
+ *                                rules no longer give: the plan's `manual_off_rules` note; by kind
+ *   H13                   07 §36.6  open manual statutory rows whose key the rules give with another due
+ *                                date, overrides included: the plan's `override_stale` note; by kind.
+ *                                Both read the rows through manualRowNotes()
+ *                                (src/shared/domain/deadline-plan.ts), so they count exactly what the
+ *                                plan notes; added after H18 (C15.17)
  *
  * Last in the deadlines section, whether the six-hourly background
  * deadline check is alive (07 §29.2, C6.18d), which the audit log can't
@@ -94,7 +101,8 @@
  *
  * H1 to H8 are the queries of 07 §23.4, with London's day in place of
  * date('now'). The checks of OD-46 (H9 onward, 07 §36) come with the tasks
- * that make what they count: H14 with C15.6b, H16 to H18 with C15.9b.
+ * that make what they count: H14 with C15.6b, H16 to H18 with C15.9b, H12
+ * and H13 with C15.17.
  *
  *   deadlineCoverage(db, now)
  *       Coverage (07 §29.7, C6.20): for every live client and every kind
@@ -137,7 +145,7 @@ import { liveClientsSql } from '@shared/domain/client-status'
 import { checkVatNumber } from '@shared/domain/references'
 import { addDays, addMonths, addYears, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { PERIOD_CHANGE_ASSUMED, periodsOfAccount } from '@shared/domain/accounting-periods'
-import { RETIRED_RULE_PREFIX, WITHIN_YEAR_ONLY, deadlineKey, isRetired } from '@shared/domain/deadline-plan'
+import { RETIRED_RULE_PREFIX, WITHIN_YEAR_ONLY, deadlineKey, isRetired, manualRowNotes, type ManualRowNoteCode, type StoredDeadline } from '@shared/domain/deadline-plan'
 import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, yearEndInUse, type DeadlineFacts, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, deadlineFacts, loadFacts, type ClientFactsRow } from './facts'
@@ -544,6 +552,61 @@ const csFiledEarly = (db: Db): number =>
        AND julianday(d.period_end) - julianday(d.done_on) > 14`
   )
 
+// ── H12 and H13: manual rows the rules disagree with (07 §36.6, §36.9, C15.17) ─
+
+type ManualCounts = Record<ManualRowNoteCode, Pick<DeadlineHealthCheck, 'count' | 'parts'>>
+
+/**
+ * The live clients' open manual rows of a statutory kind, read as the plan
+ * reads them (manualRowNotes(): the rules asked about each row's own period
+ * end): counted by note, each by kind. A row the rules give with the same
+ * due date is in neither.
+ */
+function manualRowsAgainstRules(db: Db, now: Date): ManualCounts {
+  const rows = all<{ client_id: number; id: number; kind: DeadlineKind; period_end: CivilDate; period_start: CivilDate | null; tax_year: string | null; source: string; due_date: CivilDate; rule: string }>(
+    db,
+    `SELECT d.client_id, d.id, d.kind, d.period_end, d.period_start, d.tax_year, d.source, d.due_date, d.rule
+     FROM deadlines d JOIN clients c ON c.id = d.client_id
+     WHERE ${LIVE} AND d.origin = 'manual' AND d.status = 'open' AND d.kind <> 'other'
+     ORDER BY d.client_id, d.id`
+  )
+  const perKind: Record<ManualRowNoteCode, Map<DeadlineKind, number>> = { manual_off_rules: new Map(), override_stale: new Map() }
+  if (rows.length) {
+    const byClient = new Map<number, StoredDeadline[]>()
+    for (const r of rows) {
+      const list = byClient.get(r.client_id) ?? []
+      list.push({
+        id: r.id,
+        kind: r.kind,
+        periodEnd: r.period_end,
+        periodStart: r.period_start,
+        taxYear: r.tax_year,
+        source: r.source,
+        dueDate: r.due_date,
+        basis: '',
+        rule: r.rule,
+        origin: 'manual',
+        status: 'open',
+        assigneeId: null,
+        note: null,
+        linkedBy: []
+      })
+      byClient.set(r.client_id, list)
+    }
+    const facts = liveFacts(db, now, [...byClient.keys()])
+    for (const [clientId, stored] of byClient) {
+      const f = facts.get(clientId)
+      if (!f) continue
+      for (const note of manualRowNotes(stored, f)) perKind[note.code].set(note.kind, (perKind[note.code].get(note.kind) ?? 0) + 1)
+    }
+  }
+  const counted = (m: Map<DeadlineKind, number>): Pick<DeadlineHealthCheck, 'count' | 'parts'> => ({
+    count: [...m.values()].reduce((n, c) => n + c, 0),
+    parts: [...m].sort(([a], [b]) => kindOrder(a) - kindOrder(b)).map(([kind, count]) => ({ kind, count }))
+  })
+  return { manual_off_rules: counted(perKind.manual_off_rules), override_stale: counted(perKind.override_stale) }
+}
+
 // ── HMRC's data readiness (07 §29.3) ────────────────────────────────────────
 
 const presentIn = (column: string): string => `coalesce(trim(${column}), '') <> ''`
@@ -724,6 +787,7 @@ export function deadlineHealth(db: Db, now: Date = new Date(), options: Deadline
   const counted = inSection('deadlines')
   const readiness = inSection('hmrc_readiness')
   const HMRC_READINESS = ['07 §29.3']
+  const manual = manualRowsAgainstRules(db, now)
   return {
     today,
     checks: [
@@ -746,6 +810,8 @@ export function deadlineHealth(db: Db, now: Date = new Date(), options: Deadline
       counted('H16', ['DC-8'], 'An annual deadline with no row for the period under way', 'clients', periodsUnderWayMissing(db, now)),
       counted('H17', ['DC-20'], 'A deadline filed or not needed with no next one on the list, though the rules give one', 'clients', successorsMissing(db, now)),
       counted('H18', ['07 §36.4'], 'Confirmation statements filed more than 14 days before their made-up-to date: probably made up early with no date recorded', 'deadlines', csFiledEarly(db)),
+      counted('H12', ['07 §36.6'], 'Deadlines kept by hand that the rules don’t give: check the client’s services and dates', 'deadlines', manual.manual_off_rules),
+      counted('H13', ['07 §36.6'], 'Deadlines kept by hand with a due date the rules work out differently, overrides included', 'deadlines', manual.override_stale),
       counted('deadline_check_late', ['07 §29.2'], 'The background deadline check hasn’t finished in the last 7 hours while the app was open', 'hours', hours),
       readiness('vat_no_valid_vrn', HMRC_READINESS, 'A running VAT service, and no valid VAT number', 'clients', vatNoValidVrn(db)),
       readiness('vat_number_shared', HMRC_READINESS, 'VAT numbers on more than one live client', 'vat_numbers', vatNumberShared(db)),
