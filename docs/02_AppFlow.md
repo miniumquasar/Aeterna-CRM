@@ -1260,7 +1260,7 @@ Opened by **Request authorisation…** on a service row of the client file's HMR
 
 ### 13.9 Stop deadlines (target)
 
-07 §36.5; tasks C15.22 to C15.24a, C15.31, C15.32c. Managers and partners, on the client file's Deadlines tab; channels `deadlines.previewStop`, `deadlines.stop`, `deadlines.undoStop` (proposed). Also offered by the client edit dialog when Ceased or Dissolved is chosen (C15.30a).
+07 §36.5; tasks C15.22 to C15.24a, C15.31, C15.32c. Managers and partners, on the client file's Deadlines tab; channels `deadlines.previewStop`, `deadlines.stop`, `deadlines.undoStop` (declared and handled, P7.43; the screen is target). Also offered by the client edit dialog when Ceased or Dissolved is chosen (C15.30a).
 
 ```mermaid
 stateDiagram-v2

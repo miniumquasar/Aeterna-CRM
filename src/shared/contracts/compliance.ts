@@ -16,13 +16,14 @@
  * managers and partners only.
  *
  * Deadlines can also be added, changed and removed by hand (07 §36.6):
- * see AddDeadlineInput and EditDeadlineInput.
+ * see AddDeadlineInput and EditDeadlineInput; and a client's deadlines can
+ * be stopped from a date and the stop undone (07 §36.5): see StopInput.
  *
  * Staff see only their own clients' deadlines, submissions and gaps;
  * managers and partners see everyone's. Only partners delete an HMRC
  * submission (a record the practice must keep).
  */
-import type { ClientType, PersonRef } from './clients'
+import type { ClientStatus, ClientType, PersonRef } from './clients'
 import type { CivilDate } from '../domain/dates'
 import type { DeadlineKind, DeadlineUrgency, HmrcSubmissionKind, PlanFix } from '../domain/deadlines'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
@@ -333,6 +334,99 @@ export interface EditDeadlineInput {
   taxYear?: string | null
   /** For a manual row, its why; for an override, the reason, which is required. */
   why?: string | null
+}
+
+/**
+ * Stopping a client's deadlines from a date, and undoing it (07 §36.5;
+ * managers and partners, OD-53 and §30.7). The fact recorded is the
+ * business ceased, trading stopped, or both, each with its own date. The
+ * preview runs the stop and rolls it back, so it shows what the stop does
+ * and writes nothing; the stop and its undo are writes, refused while
+ * read-only. The service is src/main/records/compliance/stop.ts.
+ */
+export const STOP_FACTS = ['ceased', 'trading', 'both'] as const
+export type StopFact = (typeof STOP_FACTS)[number]
+
+/** The statuses a stop may set, only when its date is today or earlier. */
+export const STOP_STATUSES = ['ceased', 'dissolved'] as const satisfies readonly ClientStatus[]
+export type StopStatus = (typeof STOP_STATUSES)[number]
+
+export interface StopPreviewInput {
+  clientId: number
+  fact: StopFact
+  /** Required for 'ceased' and 'both'. */
+  ceasedOn?: CivilDate | null
+  /** Required for 'trading' and 'both'. */
+  tradingCeasedOn?: CivilDate | null
+}
+
+export interface StopInput extends StopPreviewInput {
+  /** Of the preview's `choose` rows, the ones to mark not needed; the others are kept. */
+  notNeeded?: number[]
+  /** Ceased or Dissolved, only when the date is today or earlier; left out, the status stays. */
+  status?: StopStatus | null
+}
+
+/** A deadline as the stop's preview and result list it. */
+export interface StopRow {
+  id: number
+  kind: DeadlineKind
+  /** 'VAT return · Period ending 31 Mar 2027'. */
+  label: string
+  periodEnd: CivilDate
+  dueDate: CivilDate
+  /** 'generated', 'manual' or 'imported'. */
+  origin: string
+  /** 'open', 'filed' or 'not_needed'. */
+  status: string
+  overdue: boolean
+}
+
+export interface StopPreview {
+  clientId: number
+  client: string
+  fact: StopFact
+  ceasedOn: CivilDate | null
+  tradingCeasedOn: CivilDate | null
+  /** The day the stop runs from: the day the business ceased, or failing that the day trading stopped. */
+  from: CivilDate
+  /** Untouched open generated rows opening after the day the business ceased: deleted. */
+  removed: StopRow[]
+  /** Touched or overdue ones: kept as not needed, and brought back by the undo. */
+  retired: StopRow[]
+  /** The cycle containing the day the business ceased: kept, with "check whether this final one is needed". */
+  finalCycle: StopRow[]
+  /** Open imported and manual rows opening after `from`: a person keeps or marks each not needed. */
+  choose: StopRow[]
+  /** Open generated VAT, PAYE, CIS and MTD rows opening after the day trading stopped, which a trading stop offers to stop. */
+  offered: StopRow[]
+  /** Whether the status may change to Ceased or Dissolved: the date is today or earlier. */
+  statusOffered: boolean
+  /** The steps Part C's circuit breaker would count (§36.8): 0 until it counts a previewed stop. */
+  breakerCount: number
+}
+
+export interface StopResult extends StopPreview {
+  /** The `deadlines.stop` audit entry, which the undo reads back. */
+  stopId: number
+  notNeeded: StopRow[]
+  kept: StopRow[]
+  /** The status set, or null when it stayed. */
+  status: StopStatus | null
+}
+
+export interface UndoStopResult {
+  clientId: number
+  /** The stop undone (its audit entry). */
+  stopId: number
+  /** The retired rows back on the list, on the same id. */
+  revived: StopRow[]
+  /** How many deleted rows the rules made again. */
+  remade: number
+  /** The rows the stop marked not needed, still not needed: offered for reopening. */
+  reopen: StopRow[]
+  /** The status put back, or null when the stop set none. */
+  status: ClientStatus | null
 }
 
 export interface AssignDeadlinesInput {
@@ -738,6 +832,12 @@ export interface ComplianceContract {
   'deadlines.revertToRules': ChannelSpec<{ id: number }, DeadlineChangeResult>
   /** Removes an open deadline added by hand, with no HMRC submission: the person who added it, a manager or a partner. */
   'deadlines.remove': ChannelSpec<{ id: number }, { removed: number }>
+  /** What stopping a client's deadlines from a date would do (managers and partners): the stop run and rolled back, so nothing is written. */
+  'deadlines.previewStop': ChannelSpec<StopPreviewInput, StopPreview>
+  /** Stops a client's deadlines from a date, in one transaction (managers and partners). */
+  'deadlines.stop': ChannelSpec<StopInput, StopResult>
+  /** Undoes the client's latest stop (managers and partners). */
+  'deadlines.undoStop': ChannelSpec<{ clientId: number }, UndoStopResult>
 
   'hmrc.list': ChannelSpec<HmrcListQuery, HmrcList>
   'hmrc.get': ChannelSpec<{ id: number }, HmrcSubmission>
@@ -769,6 +869,9 @@ export const complianceChannels = {
   'deadlines.edit': { kind: 'write' },
   'deadlines.revertToRules': { kind: 'write' },
   'deadlines.remove': { kind: 'write' },
+  'deadlines.previewStop': { kind: 'read' },
+  'deadlines.stop': { kind: 'write' },
+  'deadlines.undoStop': { kind: 'write' },
 
   'hmrc.list': { kind: 'read' },
   'hmrc.get': { kind: 'read' },
