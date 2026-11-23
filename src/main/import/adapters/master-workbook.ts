@@ -299,6 +299,8 @@ export const masterWorkbook: ImportAdapter = {
       saRegistrations: [],
       links: [],
       logins: [],
+      heldEmails: [],
+      heldLogins: [],
       issues: [],
       findings: [],
       excluded: [],
@@ -1140,7 +1142,16 @@ export const masterWorkbook: ImportAdapter = {
       const password = typeof v.PASSWORD === 'number' ? String(v.PASSWORD) : text(v.PASSWORD)
       if (password) passwords += 1
       const clientKey = clientOf(rec, source)
-      if (!clientKey) continue
+      if (!clientKey) {
+        // Held for triage (07 §7.2), without the password: the orphan_row finding stands.
+        bundle.heldLogins.push({
+          key: `login:${source.id}`,
+          source,
+          clientRef: text(v.CLIENT_ID),
+          payload: { platform: text(v.SYSTEM), loginId: typeof v.USER_ID === 'number' ? String(v.USER_ID) : text(v.USER_ID), lastVerified: isoDate(v.LAST_VERIFIED).value, notes: cleanNote(v.NOTES) }
+        })
+        continue
+      }
       const auth = authCode(v.AUTH_CODE)
       if (auth.problem) finding('invalid_identifier', 'info', source, clientKey, 'Companies House authentication code is not 6 characters', 'Request a new code if needed.', 'AUTH_CODE')
       if (auth.value) setOnClient(clientKey, 'authCode', auth.value, source, 'AUTH_CODE')
@@ -1188,19 +1199,26 @@ export const masterWorkbook: ImportAdapter = {
       })
     }
 
-    // ── Email directory: only addresses attributed to a client ──────────────
+    // ── Email directory: addresses attributed to a client; the rest held for triage ──
     let unattributed = 0
     const mailSheet = sheet('Email_Directory', 'EMAIL_ID')
     for (const rec of mailSheet?.records ?? []) {
       const v = rec.values
       const ck = text(v.CLIENT_ID)
+      const source = ref(mailSheet!, rec, 'EMAIL_ID')
       if (!lc(v.MATCH_STATUS).startsWith('matched') || !ck || !clients.has(ck)) {
         unattributed += 1
+        bundle.heldEmails.push({
+          key: `email:${source.id}`,
+          source,
+          clientRef: ck,
+          matchWords: text(v.MATCH_STATUS),
+          payload: { address: text(v.EMAIL_ADDRESS), nameOnRecord: text(v.NAME_ON_RECORD), matchedTo: text(v.MATCHED_TO), action: text(v.ACTION), source: text(v.SOURCE), notes: cleanNote(v.NOTES) }
+        })
         continue
       }
       const em = email(v.EMAIL_ADDRESS).value
       if (!em || yesNo(v.ALREADY_IN_MASTER) === true || (byClient.get(ck) ?? []).some((c) => c.email === em)) continue
-      const source = ref(mailSheet!, rec, 'EMAIL_ID')
       addContact({ key: source.id, source, clientKey: ck, role: 'contact', name: text(v.NAME_ON_RECORD) ?? em, position: 'From the email directory', phone: null, email: em, isPrimary: false, personalCode: null, notes: null })
     }
     bundle.excluded.push({ what: 'Unattributed email addresses', count: unattributed, reason: 'A triage list, not client data: holding them would keep personal data with no purpose.' })

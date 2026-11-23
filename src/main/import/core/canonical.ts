@@ -15,7 +15,8 @@
  *   - never emit calculated values the app can work out (deadlines from the
  *     rules, ages, completeness): emit the inputs, the app computes;
  *   - never emit a password: passwords are counted in `excluded` and reach
- *     the vault only through the references domain's loader (logins.ts);
+ *     the vault only through the references domain's loader (logins.ts),
+ *     and a held login (`heldLogins`) has no field for one;
  *   - a reference is emitted as it was read; the projection checks it with
  *     the shared rules and keeps a failing one as entered, flagged.
  */
@@ -162,6 +163,33 @@ export interface CanonicalIssue extends Keyed {
   waivedReason: string | null
 }
 
+/**
+ * An Email_Directory row the workbook did not attribute to a known client,
+ * held for triage (07 §7.2) instead of only being counted. Everything personal
+ * is in `payload`, which the projection seals (`import_held_rows.payload`).
+ */
+export interface CanonicalHeldEmail extends Keyed {
+  /** `email:<EMAIL_ID>`, the held row's import link key. */
+  key: string
+  /** The workbook's CLIENT_ID as written; not a key. */
+  clientRef: string | null
+  /** MATCH_STATUS as written (no personal data). */
+  matchWords: string | null
+  payload: { address: string | null; nameOnRecord: string | null; matchedTo: string | null; action: string | null; source: string | null; notes: string | null }
+}
+
+/**
+ * A Credentials row whose CLIENT_ID joins no client, held for triage (07 §7.2).
+ * The password is never read into it: the type has no field for one.
+ */
+export interface CanonicalHeldLogin extends Keyed {
+  /** `login:<CRED_ID>`, the held row's import link key. */
+  key: string
+  /** The workbook's CLIENT_ID as written; not a key. */
+  clientRef: string | null
+  payload: { platform: string | null; loginId: string | null; lastVerified: CivilDate | null; notes: string | null }
+}
+
 export interface CanonicalBundle {
   adapter: { id: string; label: string; version: string }
   /** import_links.source_system: one per logical source, stable across versions. */
@@ -176,6 +204,10 @@ export interface CanonicalBundle {
   links: CanonicalLink[]
   /** The Credentials sheet, for the vault's loader (with passwords, which never go anywhere else). */
   logins: WorkbookLoginRow[]
+  /** Email addresses not attributed to a client, held for triage (never written as contacts). */
+  heldEmails: CanonicalHeldEmail[]
+  /** Logins whose client is unknown, held for triage, without their passwords. */
+  heldLogins: CanonicalHeldLogin[]
   /** Issues carried over from the source's own issue log. */
   issues: CanonicalIssue[]
   /** Problems found while reading (bad dates, rows that don't join…). */
