@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/rule-strengths`, from the integration branch at `0bd044a`; the app's code is as at `68cb5c5` · **Last recorded pass:** 283, on `c2d91d6` (the full check of `refactor/design-scales`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/rule-strengths`, from the integration branch at `0bd044a`, with the integration branch at `482e6b7` merged in; the app's code is as at `68cb5c5` · **Last recorded pass:** 284, on `482e6b7` (the full check of `ci/hmrc-sandbox-regression`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -260,23 +260,23 @@ Only the code spans are the order; the words around them say what each group is.
 
 > P9.40a's review (*The premise under review*, after *Why this order*) raises OD-116 to OD-119 on A9, the steps of Stages 2 to 4 and the releases before the first practice. Until the owner answers, they stand as written.
 
-- [ ] **A1** Make one sandbox API call **before about 11 Jan 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. The steps are in 07 §32. The secret stays in a password manager, never in the repository, a document or a chat. Note the date here.
-- [ ] **A2** Prune the sandbox subscriptions as 07 §32 lists, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (HMRC takes about 2 weeks).
+- [ ] **A1** Make one sandbox API call **before about 11 Jan 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. The steps are in 07 §32. The secret stays in a password manager, never in the repository, a document or a chat. Note the date here. *(23 Nov 2026): still not recorded; 7 weeks left.*
+- [ ] **A2** Prune the sandbox subscriptions as 07 §32 lists, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (HMRC takes about 2 weeks). *(owner, 23 Nov 2026): agreed; the owner does them on the Developer Hub and in GitHub's secrets; P8.96's workflow is built meanwhile and skips until the secrets exist.*
 - [ ] **A3** Register the four fallback redirect addresses (07 §32).
-- [ ] **A4** Write to SDST with questions (a) to (j) of 07 §32. The answer to (a) gates Stage 7.
-- [ ] **A5** Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC".
-- [ ] **A6** Publish a product-specific privacy policy and terms on bitopi.co.uk, and publish them again once P8.92 has added the HMRC data to `docs/legal/`.
-- [ ] **A7** Name the responsible individual and have the registration evidence ready.
+- [ ] **A4** Write to SDST with questions (a) to (j) of 07 §32. The answer to (a) gates Stage 7. *(23 Nov 2026): letter drafted in `docs/hmrc/A4-SDST-LETTER.md`; the owner sends it.*
+- [x] **A5** Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC". *(owner, 23 Nov 2026): the owner asked the developer to choose; chosen: **Bitopi** (the vendor's name in `src/shared/product.ts`; not the product's name, no "HMRC"; it is what clients see on HMRC's grant-authority page).*
+- [ ] **A6** Publish a product-specific privacy policy and terms on bitopi.co.uk, and publish them again once P8.92 has added the HMRC data to `docs/legal/`. *(owner, 23 Nov 2026): go ahead; the drafts in `docs/legal/` gain the HMRC data (P8.92's documentation half, branch `docs/hmrc-production-readiness`); publishing on bitopi.co.uk stays the owner's.*
+- [ ] **A7** Name the responsible individual and have the registration evidence ready. *(owner, 23 Nov 2026): left blank on purpose; remind the owner before P8.92 and P8.91.*
 - [ ] **A8** Keep the research bundle outside the repository. The fresh secret is S5.1.
 - [x] **A9** Count the deadline problems on a copy of the database, as 07 §23.4 sets out, delete the copy, and send the counts without names. The developer records them as the Stage 1 pass. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; the first import's Data check (S4.7) takes its place.*
 - [x] **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F. (07 §64) (16 Nov 2026: 9A and 9B)
-- [ ] **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. (07 §64) *Pending (owner, 17 Nov 2026): no Windows PC for now; the test installer of pass 222 is ready, and P9.10 and P9.32 wait for this.* *From P9.9a, the single-PC checks run on GitHub's Windows machine (`.github/workflows/windows-acceptance.yml`) with OneDrive simulated; a real OneDrive client and the two-PC part stay the owner's.*
+- [ ] **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. (07 §64) *Pending (owner, 17 Nov 2026): no Windows PC for now; the test installer of pass 222 is ready, and P9.10 and P9.32 wait for this.* *From P9.9a, the single-PC checks run on GitHub's Windows machine (`.github/workflows/windows-acceptance.yml`) with OneDrive simulated; a real OneDrive client and the two-PC part stay the owner's.* *(owner, 23 Nov 2026): the owner runs the Windows test on a real PC later today; P9.10's switched-on branch and installer are prepared for it.*
 - [ ] **A12** Have a solicitor confirm the privacy notice's wording for each way, the position on iCloud Drive, and that the guide should ask for a business cloud account with a data-processing agreement. (07 §64)
 - [ ] **A13** An Apple Developer ID, before 9G. (07 §64)
 - [ ] **A14** A NAS to test on, before 9D is switched on: an x86-64 Synology "Plus" (DS224+ class), which can later run H6. (07 §64)
 - [ ] **A15** A spare Windows PC and a Mac for the Installer passes from 9D on. (07 §64)
 - [ ] **A16** Decide whether licence keys carry a number of PCs and a binding to the practice (OD-109), before 9E. (07 §64)
-- [ ] **A17** Have a qualified accountant sign the OD-54 sheet (`docs/OD-54_SIGN-OFF.md`) and send back any corrections, before P7.27.
+- [ ] **A17** Have a qualified accountant sign the OD-54 sheet (`docs/OD-54_SIGN-OFF.md`) and send back any corrections, before P7.27. *(owner, 23 Nov 2026): the gate stays; row 3 corrected before signing.*
 - [x] **S2.1** Release Stage 2 (rule 5). *Closed (22 Nov 2026) by OD-119 (a): no practice data yet; no release before S4.5.*
 - [x] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; S4.7 takes its place.*
 - [x] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; one import, after S4.5 (OD-117 (a)).*
@@ -298,7 +298,7 @@ Only the code spans are the order; the words around them say what each group is.
   - every live client has its period in progress stored and, after each filing, the next one (H16, H17);
   - the overdue count is real work only.
 - [ ] **S5.1** Before P8.20, generate a fresh sandbox secret and delete the old one (07 §32 A8).
-- [ ] **S5.2** Before P8.96, the owner stores the sandbox client ID, that secret and the test agent's details as GitHub Actions secrets, never in the repository, a document or a chat.
+- [ ] **S5.2** Before P8.96, the owner stores the sandbox client ID, that secret and the test agent's details as GitHub Actions secrets, never in the repository, a document or a chat. *(owner, 23 Nov 2026): agreed; the owner does them on the Developer Hub and in GitHub's secrets; P8.96's workflow is built meanwhile and skips until the secrets exist.*
 - [ ] **S5.3** Run the manual acceptance script of 07 §29.10 from a development build of the Stage 5 code (`npm run dev`; its scenario picker exists only there, 07 §26.5). It runs on a spare PC with `AETERNA_DATA_DIR` set to a new, empty folder, never on the practice's PCs or a copy of their data, because step 3 gives a client a test VRN. The sandbox secret is typed from the password manager into Settings → HMRC. Afterwards delete the folder, and record the result as a pass.
 - [ ] **S5.4** Record the Stage 5 exit. It passes when:
   - the §29.9 scenario matrix and the fault and idempotency suites pass (P8.65–P8.65b), on fixtures recorded from the sandbox (P8.65c);
@@ -7162,7 +7162,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Why: C15.26a; 07 §36.7 (examples)
   - Files: `tests/shared/compliance/deadlines.test.ts`
   - Depends on: P2.53, P7.46
-  - Acceptance: the §36.7 examples hold (extended 1 Apr 2026 – 30 Jun 2027: accounts 31 Mar 2028, both CT600s 30 Jun 2028, payments 1 Jan 2028 and 1 Apr 2028; extended first period incorporated 1 Jan 2026 to 30 Jun 2027: accounts 1 Oct 2027; first period shortened to 31 Mar 2027 by notice on 1 Sep 2027: 1 Dec 2027; shortened 1 Apr – 31 Dec 2026 with notice on 15 Oct 2026: 30 Sep 2027); the 30-month administration-extended period gives the three CT periods, CT600s, payments and accounts date of §36.7.
+  - Acceptance: the §36.7 examples hold (extended 1 Apr 2026 – 30 Jun 2027: accounts 31 Mar 2028, both CT600s 30 Jun 2028, payments 1 Jan 2028 and 1 Apr 2028; extended first period incorporated 1 Jan 2026 to 30 Jun 2027: accounts 1 Oct 2027; first period incorporated 15 Apr 2026 (reference date 30 Apr 2027) shortened to 31 Mar 2027 by notice on 1 Sep 2027: 31 Dec 2027, by notice on 1 Dec 2027: 1 Mar 2028; shortened 1 Apr – 31 Dec 2026 with notice on 15 Oct 2026: 30 Sep 2027); the 30-month administration-extended period gives the three CT periods, CT600s, payments and accounts date of §36.7.
   - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/accounting-periods`
   - Commit: `test(compliance): cover due dates for recorded accounting periods`
@@ -10516,6 +10516,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `ci(hmrc): run the weekly sandbox regression and fraud-header check`
   - Note: 07 names no files for C13.6; a runner script beyond the workflow file may be needed, and the sandbox CI secret is an owner action.
   - Note (10 November 2026): check whether HMRC's validator accepts the millisecond timestamp in `Gov-Client-Multi-Factor` (KB §C5's form, P8.95e) or wants minutes; a refusal is filed as a lettered task against `src/main/integrations/hmrc/fph/collect.ts`.
+  - Note (23 November 2026): built on `ci/hmrc-sandbox-regression`: `.github/workflows/hmrc-sandbox.yml` (weekly, Mondays 06:17 UTC, and on demand) runs `tools/hmrc-sandbox/regression.ts` through the app's own HmrcClient, VAT, Agent Authorisation, Hello World and Test Fraud Prevention Headers modules and its own header builder, against the sandbox host only (hard-coded and checked; every other host refused). Without the secrets it prints "sandbox secrets not set (S5.2): skipped" and passes; the secret names and the owner's connect step are in `docs/HMRC.md` §10. It reports whether HMRC accepts the millisecond `Gov-Client-Multi-Factor` timestamp and leaves `collect.ts` unchanged. Not ticked: the task waits for S5.2 and a successful scheduled run with the secrets.
 
 - [ ] P8.97 Get HMRC's approval for VAT (MTD)
   - Why: C13.7; 07 §25.3, §34 Stage 6; OD-31, OD-33

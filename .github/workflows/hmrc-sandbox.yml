@@ -1,0 +1,57 @@
+# AETERNA CRM — the weekly HMRC sandbox regression and fraud-header check
+# (docs/06_Plan.md P8.96; 07 §25.3, §29.9, §31 item 15; C13.6).
+#
+# tools/hmrc-sandbox/regression.ts calls HMRC's SANDBOX only
+# (https://test-api.service.hmrc.gov.uk, written in the script and checked
+# before anything is sent; it refuses every other host, production's
+# included). It reads the credentials from the secrets below and prints none
+# of them. Until the owner stores them (S5.2) it prints
+# "sandbox secrets not set (S5.2): skipped" and passes. The secrets, where
+# each value comes from and how to add them: docs/HMRC.md §10.
+#
+# The run also keeps the sandbox application (deleted after 6 months with no
+# call) and its test users (90 days) alive, which is why it is weekly.
+name: HMRC sandbox regression
+
+on:
+  schedule:
+    # Mondays 06:17 UTC.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+  # workflow_dispatch and the schedule only see this file once it is on the default branch; a push here runs it before then.
+  push:
+    branches:
+      - ci/hmrc-sandbox-regression
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hmrc-sandbox-regression
+  # Never cancel a run: it may be between spending the test agent's single-use refresh token and storing the new one.
+  cancel-in-progress: false
+
+jobs:
+  regression:
+    name: Sandbox regression and fraud headers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # No install scripts: no Electron download and no native rebuild; the runner needs only tsx and the app's TypeScript.
+      - run: npm ci --ignore-scripts
+      - name: Run the sandbox regression
+        env:
+          HMRC_SANDBOX_CLIENT_ID: ${{ secrets.HMRC_SANDBOX_CLIENT_ID }}
+          HMRC_SANDBOX_CLIENT_SECRET: ${{ secrets.HMRC_SANDBOX_CLIENT_SECRET }}
+          HMRC_SANDBOX_AGENT_REFRESH_TOKEN: ${{ secrets.HMRC_SANDBOX_AGENT_REFRESH_TOKEN }}
+          HMRC_SANDBOX_AGENT_ARN: ${{ secrets.HMRC_SANDBOX_AGENT_ARN }}
+          HMRC_SANDBOX_ORG_VRN: ${{ secrets.HMRC_SANDBOX_ORG_VRN }}
+          HMRC_SANDBOX_ORG_VAT_REGISTRATION_DATE: ${{ secrets.HMRC_SANDBOX_ORG_VAT_REGISTRATION_DATE }}
+          # A fine-grained token with Secrets: read and write on this repository, so the rotated refresh token is stored back.
+          HMRC_SANDBOX_SECRETS_PAT: ${{ secrets.HMRC_SANDBOX_SECRETS_PAT }}
+        run: npx tsx tools/hmrc-sandbox/regression.ts
