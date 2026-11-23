@@ -18,7 +18,8 @@
  */
 import { useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
-import { ISSUE_SEVERITIES, ISSUE_VIEWS, type DataIssue, type IssueList, type IssueSeverity, type IssueSummary, type IssueView } from '@shared/contracts/aml'
+import type { DataIssue, IssueList, IssueSeverity, IssueSummary, IssueView } from '@shared/contracts/aml'
+import { ISSUE_SEVERITIES, ISSUE_VIEWS } from '@shared/domain/aml'
 import type { RowKey } from '@renderer/components/ui'
 import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { formatCount, plural } from '@renderer/lib/format'

@@ -7,7 +7,7 @@
  * shows and does comes from useIssuesScreen(). Owned by the aml domain.
  */
 import { CircleCheck, CircleHelp, ShieldX, Timer, TriangleAlert, X } from 'lucide-react'
-import { ISSUE_SEVERITIES, ISSUE_SEVERITY_LABELS, ISSUE_VIEWS, ISSUE_VIEW_LABELS } from '@shared/contracts/aml'
+import { ISSUE_SEVERITIES, ISSUE_SEVERITY_LABELS, ISSUE_VIEWS, ISSUE_VIEW_LABELS } from '@shared/domain/aml'
 import { EmptyState, GlassButton, GlassCard, LoadProblem, PageHeader, SearchInput, Segmented, Select, StatTile } from '@renderer/components/ui'
 import { formatCount, plural } from '@renderer/lib/format'
 import { IssueDialog } from '@renderer/screens/aml/IssueDialog'
