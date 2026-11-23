@@ -4893,12 +4893,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.151 Split `screens/setup/LicenceStep.tsx`
   - Why: R-06 (151 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/setup/LicenceStep.tsx`, `src/renderer/src/screens/setup/LicenceStepView.tsx` (new), `src/renderer/src/screens/setup/useLicenceStep.ts` (new)
+  - Files: `src/renderer/src/screens/setup/LicenceStepView.tsx` (new), `src/renderer/src/screens/setup/useLicenceStep.ts` (new); the container `LicenceStep.tsx` moves onto them in P3.151a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134, P3.138, P3.143 and P3.147 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useLicenceStep({ next, back, isFirst })` holds the step's read, `licence.status` (through `useLicenceStatus()`), and its one mutation, `licence.chooseTrial`, invalidating through a `LICENCE_TRIAL_QUERIES` constant (`licence.status` and `setup.status`, the keys the step invalidated by hand) with the same toasts and then the next step; whether the licence is being read or can't be read, with Try again; whether the trial on this PC is used (trial expired, expired or in grace) or was already chosen; the card chosen, the key on a PC whose trial is used and the trial otherwise until the person picks; and Back, Skip, Continue and Start the free trial; `LicenceStepView` draws the loading line, the problem with Skip for now, the licensed panel with Continue, the grace and trial-used notes, the two cards, the key entry and the trial's note from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; the step has no table; entering a key stays `KeyEntry`'s, which invalidates for itself; with P3.151a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-licence-step`
   - Commit: `refactor(auth): split LicenceStep into a hook and a presenter`
+
+- [ ] P3.151a Draw the wizard’s Trial or licence step from its hook and presenter
+  - Why: R-06; split off P3.151 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/setup/LicenceStep.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.151
+  - Acceptance: `LicenceStep.tsx` keeps its file name and default export `LicenceStep(props: SetupStepProps)`, so `steps.ts`, `tests/renderer/licence/screens.test.tsx` and `tests/renderer/licence/screenshots.mjs`, which reach it, do not change; it calls `useLicenceStep()` and draws `LicenceStepView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the step never called `useQueryClient()`); the existing tests in `tests/renderer/licence` pass unchanged; the split acceptance in §3G holds for P3.151 and this task together.
+  - Verify: `npm test -- tests/renderer/licence tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-licence-step`
+  - Commit: `refactor(auth): draw the wizard’s Trial or licence step from its hook and presenter`
 
 - [ ] P3.152 Split `screens/comms/ClientConversation.tsx`
   - Why: R-06 (146 lines; 1 q, 0 m, 0 e, 0 c)
