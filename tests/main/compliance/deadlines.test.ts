@@ -21,7 +21,7 @@ import { setStopDates } from '@main/records/clients'
 import { deadlineHealth } from '@main/records/compliance/health'
 import { searchWords } from '@main/db/sql'
 import { refreshNotifications } from '@main/services/scheduler'
-import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, DUE_WINDOW_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
+import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, DUE_WINDOW_DAYS, LATER_AFTER_DAYS, type DeadlineAssigneeFilter, type DeadlineFacets, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import { addDays, daysBetween } from '@shared/domain/dates'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION, type DeadlineKind } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
@@ -592,6 +592,7 @@ describe('the one open-deadline list', () => {
     expect(list.facets.due.month).toBe(summary.dueIn30Days)
     expect(list.facets.due.overdue).toBe(summary.overdue)
     expect(list.facets.due.quarter).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: false, withinDays: 90, now: NOW }))
+    expect(list.facets.due.later).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: false, now: NOW }) - countOpenDeadlines(p.db, partner, { includeOverdue: false, withinDays: 90, now: NOW }))
     expect(list.facets.due.all).toBe(countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW }))
     expect(list.total).toBe(list.facets.due.month)
   })
@@ -605,7 +606,7 @@ describe('the one open-deadline list', () => {
     const ids = async (due: DueWindow): Promise<number[]> => (await p.ok('partner', 'deadlines.list', { due })).rows.map((r) => r.id)
     for (const r of overdue) {
       expect(await ids('overdue')).toContain(r.id)
-      for (const due of ['week', 'month', 'quarter'] as const) expect(await ids(due), due).not.toContain(r.id)
+      for (const due of ['week', 'month', 'quarter', 'later'] as const) expect(await ids(due), due).not.toContain(r.id)
       expect(await ids('all')).toContain(r.id)
     }
     // The windows ahead start today: none of their rows is overdue, and each holds the one before it.
@@ -613,10 +614,13 @@ describe('the one open-deadline list', () => {
       const rows = (await p.ok('partner', 'deadlines.list', { due })).rows
       expect(rows.every((r) => r.daysLeft >= 0 && r.daysLeft <= DUE_WINDOW_DAYS[due]!), due).toBe(true)
     }
-    // The due facet's counts agree with each window's list, and overdue plus everything due from today make All open.
+    // Later starts where the next 90 days end (07 §36.3).
+    expect((await p.ok('partner', 'deadlines.list', { due: 'later' })).rows.every((r) => r.daysLeft > LATER_AFTER_DAYS)).toBe(true)
+    // The due facet's counts agree with each window's list, and overdue plus everything due from today make All open: overdue, the next 90 days and Later between them.
     const list = await p.ok('partner', 'deadlines.list', { due: 'all' })
     for (const due of DUE_WINDOWS) expect((await p.ok('partner', 'deadlines.list', { due })).total, due).toBe(list.facets.due[due])
     expect(list.facets.due.overdue + countOpenDeadlines(p.db, partner, { includeOverdue: false, now: NOW })).toBe(list.facets.due.all)
+    expect(list.facets.due.overdue + list.facets.due.quarter + list.facets.due.later).toBe(list.facets.due.all)
   })
 
   it('opens on the next 90 days, where a stagger-2 client’s next VAT return, due 41 days ahead, shows (C6.14)', async () => {
@@ -775,9 +779,15 @@ function doneInJs(all: DeadlineRow[], tradingNames: Map<number, string | null>, 
   )
 }
 
-/** The due window in JavaScript, from a row's daysLeft: overdue is below 0, 'all' is every row, and the windows ahead run from today (0) to their days, the overdue ones left out (C6.14). */
+/**
+ * The due window in JavaScript, from a row's daysLeft: overdue is below 0,
+ * 'all' is every row, the windows ahead run from today (0) to their days, the
+ * overdue ones left out (C6.14), and 'later' is beyond LATER_AFTER_DAYS, where
+ * the next 90 days end (07 §36.3).
+ */
 function inWindowInJs(daysLeft: number, window: DueWindow): boolean {
   if (window === 'overdue') return daysLeft < 0
+  if (window === 'later') return daysLeft > LATER_AFTER_DAYS
   const days = DUE_WINDOW_DAYS[window]
   if (days === null) return true
   return daysLeft >= 0 && daysLeft <= days
@@ -1164,9 +1174,10 @@ describe('the open view, searched, counted and paged in SQL', () => {
       }
     }
 
-    // Not vacuous: each window takes in the edges on its side, the overdue ones only in Overdue and All open, and leaves out the former client's.
-    expect((await p.ok('partner', 'deadlines.list', { due: 'all', search: 'window edge' })).facets.due).toEqual({ overdue: 3, week: 3, month: 5, quarter: 7, all: 12 })
+    // Not vacuous: each window takes in the edges on its side, the overdue ones only in Overdue and All open, Later only those past the 90th day, and leaves out the former client's.
+    expect((await p.ok('partner', 'deadlines.list', { due: 'all', search: 'window edge' })).facets.due).toEqual({ overdue: 3, week: 3, month: 5, quarter: 7, later: 2, all: 12 })
     expect((await p.ok('partner', 'deadlines.list', { due: 'month', search: 'window edge' })).rows.map((r) => r.daysLeft)).toEqual([0, 1, 7, 8, 30])
+    expect((await p.ok('partner', 'deadlines.list', { due: 'later', search: 'window edge' })).rows.map((r) => r.daysLeft)).toEqual([91, 400])
     expect(await p.ok('partner', 'deadlines.list', { due: 'all', search: 'former friends' })).toMatchObject({ rows: [], total: 0, facets: { due: { all: 0 } } })
   })
 
@@ -1176,9 +1187,9 @@ describe('the open view, searched, counted and paged in SQL', () => {
     const names = tradingNames()
     // 23:30 UTC on Saturday 24 October 2026 is already Sunday the 25th in London (BST); 23:30 UTC on the 25th is still the 25th (GMT again); midnight UTC on the 26th is the 26th.
     const at = [
-      { now: '2026-10-24T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 2, month: 4, quarter: 6, all: 8 } },
-      { now: '2026-10-25T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 2, month: 4, quarter: 6, all: 8 } },
-      { now: '2026-10-26T00:00:00Z', today: '2026-10-26', due: { overdue: 2, week: 2, month: 4, quarter: 6, all: 8 } }
+      { now: '2026-10-24T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 2, month: 4, quarter: 6, later: 1, all: 8 } },
+      { now: '2026-10-25T23:30:00Z', today: '2026-10-25', due: { overdue: 1, week: 2, month: 4, quarter: 6, later: 1, all: 8 } },
+      { now: '2026-10-26T00:00:00Z', today: '2026-10-26', due: { overdue: 2, week: 2, month: 4, quarter: 6, later: 0, all: 8 } }
     ]
     for (const t of at) {
       const now = new Date(t.now)
@@ -1269,6 +1280,163 @@ describe('the open view, searched, counted and paged in SQL', () => {
       for (const sql of read.filter((s) => !rows.includes(s))) expect(sql).toMatch(/count\(/)
     } finally {
       prepare.mockRestore()
+    }
+  })
+})
+
+describe('periods under way, the client file’s groups and the Later window (07 §36.3, R2)', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  let n: number
+  /** An open 'other' deadline added for the test, due `days` from today, its period ending `periodEndDays` from today (on the due date unless given). */
+  const insert = (clientId: number, title: string, days: number, periodEndDays = days): number => {
+    n += 1
+    return Number(
+      p.db
+        .prepare(
+          `INSERT INTO deadlines (client_id, kind, period_end, source, title, due_date, basis, origin, status)
+           VALUES (?, 'other', ?, ?, ?, ?, 'Added for the test', 'manual', 'open')`
+        )
+        .run(clientId, addDays(TODAY, periodEndDays), `test:${n}`, title, addDays(TODAY, days)).lastInsertRowid
+    )
+  }
+  /** Alder's year to 31 Mar 2027 (kind, period end, due date), stored early because it has started (07 §36.2 (b), P7.28): each due more than a year ahead. */
+  const YEAR_IN_PROGRESS = [
+    ['accounts', '2027-03-31', '2027-12-31'],
+    ['ct_payment', '2027-03-31', '2028-01-01'],
+    ['ct600', '2027-03-31', '2028-03-31']
+  ]
+
+  beforeEach(async () => {
+    p = practice()
+    n = 0
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'ct600', 'vat', 'confirmation_statement'])
+    cedar = await p.client('Cedar Consulting Ltd', { yearEnd: { month: 12, day: 31 }, vatStagger: '2', assignedToId: manager.id }, ['accounts', 'vat'])
+  })
+
+  it('marks a row whose period has not ended as in progress, to the day, on the client file and the worklist alike, and overdue still only from its own due date', async () => {
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(file.open.map((r) => [r.kind, r.periodEnd, r.periodInProgress])).toEqual([
+      ['vat_return', '2026-09-30', false],
+      ['accounts', '2026-03-31', false],
+      ['ct_payment', '2026-03-31', false],
+      ['vat_return', '2026-12-31', true],
+      ['ct600', '2026-03-31', false],
+      ['vat_return', '2027-03-31', true],
+      ['confirmation_statement', '2027-06-02', true],
+      ['vat_return', '2027-06-30', true],
+      ...YEAR_IN_PROGRESS.map(([kind, periodEnd]) => [kind, periodEnd, true])
+    ])
+    // A period ends at the end of its last day: on that day it is still under way, and the day after it is not.
+    const endsToday = insert(cedar, 'Period ends today', 30, 0)
+    const endedYesterday = insert(cedar, 'Period ended yesterday', 30, -1)
+    // A row due before its period ends is overdue all the same: overdue is only daysLeft < 0, from the row's own due date.
+    const dueFirst = insert(cedar, 'Due before its period ends', -3, 10)
+    const cedars = await p.ok('partner', 'deadlines.forClient', { clientId: cedar })
+    const row = (id: number): DeadlineRow => cedars.open.find((r) => r.id === id)!
+    expect([endsToday, endedYesterday, dueFirst].map((id) => [row(id).periodInProgress, row(id).daysLeft, row(id).urgency])).toEqual([
+      [true, 30, 'upcoming'],
+      [false, 30, 'upcoming'],
+      [true, -3, 'overdue']
+    ])
+    expect((await p.ok('partner', 'deadlines.list', { due: 'overdue' })).rows.map((r) => r.id)).toContain(dueFirst)
+    // The worklist gives every row the same mark.
+    const all = await p.ok('partner', 'deadlines.list', { due: 'all', limit: 2000 })
+    expect(all.rows).toHaveLength(file.open.length + cedars.open.length)
+    for (const r of [...file.open, ...cedars.open]) expect(all.rows.find((x) => x.id === r.id)?.periodInProgress, `${r.kindLabel} ${r.periodEnd}`).toBe(r.periodInProgress)
+  })
+
+  it('puts the year in progress in Later: periods under way with its count, and the rest in Due within 12 months, split at 365 days', async () => {
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(file.openGroups.map((g) => [g.key, g.label, g.count, g.rows.length])).toEqual([
+      ['within12Months', 'Due within 12 months', 8, 8],
+      ['later', 'Later: periods under way', 3, 3]
+    ])
+    const [within, later] = file.openGroups
+    expect(later.rows.map((r) => [r.kind, r.periodEnd, r.dueDate])).toEqual(YEAR_IN_PROGRESS)
+    expect(later.rows.every((r) => r.periodInProgress && r.daysLeft > 365 && r.urgency === 'upcoming')).toBe(true)
+    // A period under way that is due within the year stays in the first group: the VAT quarter to 31 Dec 2026, due in 103 days.
+    expect(within.rows.find((r) => r.kind === 'vat_return' && r.periodEnd === '2026-12-31')).toMatchObject({ dueDate: '2027-02-07', daysLeft: 103, periodInProgress: true })
+    expect(within.rows.every((r) => r.daysLeft <= 365)).toBe(true)
+    // The two groups are the open list, in its order, with nothing left out or given twice.
+    expect([...within.rows, ...later.rows]).toEqual(file.open)
+
+    // The split is at 365 days, the rules' own horizon: a row due a year ahead is within 12 months, one due a day later is not.
+    const yearAhead = insert(alder, 'Due a year ahead', 365)
+    const dayLater = insert(alder, 'Due a year and a day ahead', 366)
+    const again = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(again.openGroups.map((g) => g.count)).toEqual([9, 4])
+    expect(again.openGroups.map((g) => g.rows.some((r) => r.id === yearAhead))).toEqual([true, false])
+    expect(again.openGroups.map((g) => g.rows.some((r) => r.id === dayLater))).toEqual([false, true])
+    // A client with nothing due more than a year ahead still has both groups, the later one empty.
+    const cedars = await p.ok('partner', 'deadlines.forClient', { clientId: cedar })
+    expect(cedars.open.length).toBeGreaterThan(0)
+    expect(cedars.openGroups.map((g) => [g.key, g.count])).toEqual([
+      ['within12Months', cedars.open.length],
+      ['later', 0]
+    ])
+  })
+
+  it('holds in Later only the open deadlines due more than 90 days ahead, with their own count, so each is in exactly one of Overdue, Next 90 days and Later', async () => {
+    const onTheEdge = insert(cedar, 'Due on the 90th day', LATER_AFTER_DAYS)
+    const pastIt = insert(cedar, 'Due on the 91st day', LATER_AFTER_DAYS + 1)
+    const everything = openDeadlines(p.db, partner, { includeOverdue: true, now: NOW })
+    const later = await p.ok('partner', 'deadlines.list', { due: 'later', limit: 2000 })
+    expect(later.rows.map((r) => r.id)).toEqual(everything.filter((r) => r.daysLeft > LATER_AFTER_DAYS).map((r) => r.id))
+    expect(later.rows.every((r) => r.daysLeft > LATER_AFTER_DAYS)).toBe(true)
+    expect(later.total).toBe(later.rows.length)
+    expect(later.facets.due.later).toBe(later.total)
+    // The 90th day is the next 90 days' last; Later starts on the 91st.
+    const quarter = (await p.ok('partner', 'deadlines.list', { due: 'quarter', limit: 2000 })).rows.map((r) => r.id)
+    expect([quarter.includes(onTheEdge), quarter.includes(pastIt)]).toEqual([true, false])
+    expect([later.rows.some((r) => r.id === onTheEdge), later.rows.some((r) => r.id === pastIt)]).toEqual([false, true])
+    // Later is not the client file's later group: it starts after 90 days, not 365, so it holds Alder's VAT quarters and returns due from February as well as the year in progress.
+    expect(later.rows.filter((r) => r.client.id === alder).map((r) => [r.kind, r.periodEnd, r.dueDate])).toEqual([
+      ['vat_return', '2026-12-31', '2027-02-07'],
+      ['ct600', '2026-03-31', '2027-03-31'],
+      ['vat_return', '2027-03-31', '2027-05-07'],
+      ['confirmation_statement', '2027-06-02', '2027-06-16'],
+      ['vat_return', '2027-06-30', '2027-08-07'],
+      ...YEAR_IN_PROGRESS
+    ])
+    // Every open deadline is in exactly one of Overdue, the next 90 days and Later, and the counts are the same whichever window is shown.
+    const due = later.facets.due
+    expect(due.overdue + due.quarter + due.later).toBe(due.all)
+    expect(due.all).toBe(everything.length)
+    for (const w of DUE_WINDOWS) expect((await p.ok('partner', 'deadlines.list', { due: w })).facets.due, w).toEqual(due)
+    // Scoped to the person like every window: the staff member sees only Alder's.
+    expect((await p.ok('staff', 'deadlines.list', { due: 'later' })).facets.due).toEqual({ overdue: 0, week: 0, month: 1, quarter: 3, later: 8, all: 11 })
+  })
+
+  it('leaves overdue, due today, the 7-, 30- and 90-day counts and Home as they would be without the year in progress', async () => {
+    // Something overdue, due today and due this week beside them, so no count is empty.
+    p.db.prepare("UPDATE deadlines SET due_date = '2026-10-01' WHERE client_id = ? AND kind = 'vat_return' AND period_end = '2026-09-30'").run(alder)
+    insert(alder, 'Due today', 0)
+    insert(cedar, 'Due this week', 5)
+    const yearInProgress = (await p.ok('partner', 'deadlines.forClient', { clientId: alder })).openGroups[1].rows
+    expect(yearInProgress.map((r) => [r.kind, r.periodEnd, r.dueDate])).toEqual(YEAR_IN_PROGRESS)
+    type Counts = { due: DeadlineFacets['due']; summary: ReturnType<typeof deadlineSummary>; home: unknown[] }
+    const counts = async (who: 'partner' | 'staff'): Promise<Counts> => {
+      const home = await p.ok(who, 'home.summary', undefined)
+      return {
+        due: (await p.ok(who, 'deadlines.list', { due: 'all' })).facets.due,
+        summary: deadlineSummary(p.db, who === 'partner' ? partner : staff, NOW),
+        home: [home.deadlines, home.priorities]
+      }
+    }
+    const withThem = { partner: await counts('partner'), staff: await counts('staff') }
+    // Cedar's accounts to 31 Dec 2025 and Alder's VAT quarter are overdue; one is due today and two this week.
+    expect(withThem.partner.summary).toMatchObject({ overdue: 2, dueToday: 1, dueThisWeek: 2 })
+    expect(withThem.partner.due).toMatchObject({ overdue: 2, week: 2 })
+
+    // Without the year in progress, only Later and All open count fewer.
+    p.db.prepare(`DELETE FROM deadlines WHERE id IN (${yearInProgress.map(() => '?').join(', ')})`).run(...yearInProgress.map((r) => r.id))
+    for (const who of ['partner', 'staff'] as const) {
+      const without = await counts(who)
+      expect(withThem[who].due, who).toEqual({ ...without.due, later: without.due.later + 3, all: without.due.all + 3 })
+      expect(withThem[who].summary, who).toEqual(without.summary)
+      expect(withThem[who].home, who).toEqual(without.home)
     }
   })
 })
