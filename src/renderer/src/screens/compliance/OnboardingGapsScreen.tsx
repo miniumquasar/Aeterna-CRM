@@ -191,7 +191,7 @@ export default function OnboardingGapsScreen(): JSX.Element {
         <EmptyState size="sm" icon={SearchX} title="No clients match" body="Nothing matches the search and filters." action={<GlassButton onClick={clear}>Clear the search and filters</GlassButton>} />
       ) : (
         <GlassCard padding="none">
-          <ul className="divide-y divide-line/10" aria-label="Clients with gaps">
+          <ul className="hairline divide-y" aria-label="Clients with gaps">
             {visible.map((r) => (
               <li key={r.client.id} className="grid gap-x-6 gap-y-2.5 px-5 py-3.5 lg:grid-cols-[19rem_minmax(0,1fr)]">
                 <div className="min-w-0">
