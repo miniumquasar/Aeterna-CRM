@@ -5,7 +5,7 @@
  * trustees. References are checked as they are typed and kept, with a
  * note, when they don't pass.
  */
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import {
   DECLARATION_STATUSES,
   DECLARATION_STATUS_LABELS,
@@ -56,36 +56,14 @@ import {
 import { todayInLondon } from '@shared/domain/dates'
 import { payeReferenceProblem, taxYearProblem, validateLinkInput } from '@shared/domain/registers'
 import { checkAccountsOfficeReference, checkLetterCode, checkNino, checkPayeReference, checkUtr, formatAccountsOfficeReference, formatUtr } from '@shared/domain/references'
-import { Checkbox, DateInput, Field, MoneyInput, RadioCards, Select, TextArea, TextInput, Toggle, toast, useConfirm } from '@renderer/components/ui'
-import { useApiMutation } from '@renderer/lib/api'
+import { Checkbox, DateInput, Field, MoneyInput, RadioCards, Select, TextArea, TextInput, Toggle } from '@renderer/components/ui'
 import { ClientPicker, ReferenceField, SealedField } from '../kit/fields'
-import { useFormErrors, type FormErrors } from '../kit/form'
-import { CLIENT_QUERIES, FormDialog, Pair } from '../kit/ui'
+import { FormDialog, Pair } from '../kit/ui'
 import { useRegisterDialog } from './useRegisterDialog'
 
 const options = <K extends string>(keys: readonly K[], labels: Record<K, string>): Array<{ value: K; label: string }> => keys.map((k) => ({ value: k, label: labels[k] }))
 const t = (s: string): string | null => s.trim() || null
 const useToday = (): string => useMemo(() => todayInLondon(), [])
-
-/** The remove button's question and call, shared by every register dialog. */
-function useRemove(
-  form: FormErrors,
-  onClose: () => void,
-  run: (done: () => void, fail: (e: unknown) => void) => void
-): (question: { title: string; body: ReactNode; confirmLabel: string; done: string }) => Promise<void> {
-  const confirm = useConfirm()
-  return async (q) => {
-    const ok = await confirm({ title: q.title, body: q.body, confirmLabel: q.confirmLabel, tone: 'danger' })
-    if (!ok) return
-    run(
-      () => {
-        toast.success(q.done)
-        onClose()
-      },
-      (e) => form.fail(e)
-    )
-  }
-}
 
 // ── PAYE schemes ────────────────────────────────────────────────────────────
 
@@ -479,10 +457,7 @@ export function LinkDialog({ clientId, clientName, link, onClose }: { clientId: 
   const [direction, setDirection] = useState<'outgoing' | 'incoming'>(link?.direction ?? 'outgoing')
   const [basis, setBasis] = useState(link?.basis ?? '')
   const [local, setLocal] = useState<Record<string, string>>({})
-  const form = useFormErrors()
-  const save = useApiMutation('clients.saveLink', { invalidates: CLIENT_QUERIES })
-  const remove = useApiMutation('clients.removeLink', { invalidates: CLIENT_QUERIES })
-  const ask = useRemove(form, onClose, (done, fail) => link && remove.mutate({ clientId, id: link.id }, { onSuccess: done, onError: fail }))
+  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.saveLink', remove: 'clients.removeLink' }, onClose)
   const symmetric = kind !== '' && SYMMETRIC_LINKS.has(kind)
 
   const submit = (): void => {
@@ -491,13 +466,7 @@ export function LinkDialog({ clientId, clientName, link, onClose }: { clientId: 
     setLocal(problems)
     if (!other || !kind) return
     const values = { otherClientId: other.id, kind, direction: symmetric ? ('outgoing' as const) : direction, basis: t(basis) }
-    save.mutate(link ? { clientId, id: link.id, values } : { clientId, values }, {
-      onSuccess: (l) => {
-        toast.success(l.sentence)
-        onClose()
-      },
-      onError: (e) => form.fail(e)
-    })
+    save(link ? { clientId, id: link.id, values } : { clientId, values }, (l) => l.sentence)
   }
   const err = (k: string): string | null => local[k] ?? form.errors[k] ?? null
   const otherName = other?.name ?? 'the other client'
@@ -511,11 +480,11 @@ export function LinkDialog({ clientId, clientName, link, onClose }: { clientId: 
       description="A link shows on both clients’ files."
       size="lg"
       saveLabel={link ? 'Save link' : 'Add link'}
-      saving={save.isPending}
+      saving={saving}
       onSave={submit}
-      onRemove={link ? () => void ask({ title: 'Remove this link?', body: `${link.sentence}. It goes from both clients’ files.`, confirmLabel: 'Remove link', done: 'Link removed' }) : undefined}
+      onRemove={link ? () => void remove({ clientId, id: link.id }, { title: 'Remove this link?', body: `${link.sentence}. It goes from both clients’ files.`, confirmLabel: 'Remove link', done: 'Link removed' }) : undefined}
       removeLabel="Remove link"
-      removing={remove.isPending}
+      removing={removing}
       problem={form.problem}
     >
       <ClientPicker
@@ -570,23 +539,14 @@ export function OtherNameDialog({ clientId, name, onClose }: { clientId: number;
   const [text, setText] = useState(name?.name ?? '')
   const [kind, setKind] = useState<OtherNameKind>(name?.kind ?? 'trading_as')
   const [missing, setMissing] = useState<string | null>(null)
-  const form = useFormErrors()
-  const save = useApiMutation('clients.saveOtherName', { invalidates: CLIENT_QUERIES })
-  const remove = useApiMutation('clients.removeOtherName', { invalidates: CLIENT_QUERIES })
-  const ask = useRemove(form, onClose, (done, fail) => name && remove.mutate({ id: name.id }, { onSuccess: done, onError: fail }))
+  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.saveOtherName', remove: 'clients.removeOtherName' }, onClose)
   const submit = (): void => {
     if (!text.trim()) {
       setMissing('Write the other name.')
       return
     }
     const values = { name: text.trim(), kind }
-    save.mutate(name ? { clientId, id: name.id, values } : { clientId, values }, {
-      onSuccess: (n) => {
-        toast.success(`${n.name} saved`)
-        onClose()
-      },
-      onError: (e) => form.fail(e)
-    })
+    save(name ? { clientId, id: name.id, values } : { clientId, values }, (n) => `${n.name} saved`)
   }
   return (
     <FormDialog
@@ -596,11 +556,11 @@ export function OtherNameDialog({ clientId, name, onClose }: { clientId: number;
       what="add or change other names"
       description="Search, Go to… and every client picker find the client by it."
       saveLabel={name ? 'Save name' : 'Add name'}
-      saving={save.isPending}
+      saving={saving}
       onSave={submit}
-      onRemove={name ? () => void ask({ title: `Remove ${name.name}?`, body: 'Searches stop finding the client by this name.', confirmLabel: 'Remove name', done: 'Name removed' }) : undefined}
+      onRemove={name ? () => void remove({ id: name.id }, { title: `Remove ${name.name}?`, body: 'Searches stop finding the client by this name.', confirmLabel: 'Remove name', done: 'Name removed' }) : undefined}
       removeLabel="Remove name"
-      removing={remove.isPending}
+      removing={removing}
       problem={form.problem}
     >
       <Field label="Name" error={missing ?? form.errors.name ?? null}>
@@ -641,10 +601,7 @@ export function MemberDialog({ clientId, kinds, member, onClose }: { clientId: n
   const [phone, setPhone] = useState(member?.phone ?? '')
   const [notes, setNotes] = useState(member?.notes ?? '')
   const [local, setLocal] = useState<Record<string, string>>({})
-  const form = useFormErrors()
-  const save = useApiMutation('clients.saveMember', { invalidates: CLIENT_QUERIES })
-  const remove = useApiMutation('clients.removeMember', { invalidates: CLIENT_QUERIES })
-  const ask = useRemove(form, onClose, (done, fail) => member && remove.mutate({ id: member.id }, { onSuccess: done, onError: fail }))
+  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.saveMember', remove: 'clients.removeMember' }, onClose)
   const showsShare = kind !== 'trustee' && kind !== 'settlor' && kind !== 'protector'
 
   const submit = (): void => {
@@ -671,13 +628,7 @@ export function MemberDialog({ clientId, kinds, member, onClose }: { clientId: n
       phone: t(phone),
       notes: t(notes)
     }
-    save.mutate(member ? { clientId, id: member.id, values } : { clientId, values }, {
-      onSuccess: (m) => {
-        toast.success(member ? `${m.name} saved` : `${m.name} added`)
-        onClose()
-      },
-      onError: (error) => form.fail(error)
-    })
+    save(member ? { clientId, id: member.id, values } : { clientId, values }, (m) => (member ? `${m.name} saved` : `${m.name} added`))
   }
   const err = (k: string): string | null => local[k] ?? form.errors[k] ?? null
 
@@ -689,10 +640,10 @@ export function MemberDialog({ clientId, kinds, member, onClose }: { clientId: n
       what="add or change the people on a client’s file"
       size="lg"
       saveLabel={member ? 'Save' : 'Add'}
-      saving={save.isPending}
+      saving={saving}
       onSave={submit}
-      onRemove={member ? () => void ask({ title: `Remove ${member.name}?`, body: 'To keep them on file, give the date they left instead.', confirmLabel: 'Remove', done: `${member.name} removed` }) : undefined}
-      removing={remove.isPending}
+      onRemove={member ? () => void remove({ id: member.id }, { title: `Remove ${member.name}?`, body: 'To keep them on file, give the date they left instead.', confirmLabel: 'Remove', done: `${member.name} removed` }) : undefined}
+      removing={removing}
       problem={form.problem}
     >
       <Pair>
