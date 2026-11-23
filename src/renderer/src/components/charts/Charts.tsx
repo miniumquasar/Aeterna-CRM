@@ -6,9 +6,12 @@
  * chart has its figures as a table too (FiguresToggle), so nothing is only
  * in a picture or behind a hover. A series meaning good or bad wears the
  * success or danger token; a single series wears the first chart colour;
- * ordered buckets wear the sequential ramp.
+ * ordered buckets wear the sequential ramp. On paper each series of a
+ * stacked chart also wears its own texture (45°, 135°, crosshatch, dots;
+ * PALETTES.md §8.9), so a pack printed on a mono laser still tells them
+ * apart; on screen the textures are never used.
  */
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useReducedMotion, useTheme } from '@renderer/theme'
@@ -74,6 +77,50 @@ interface PeakLabelProps {
 function useChartInk(): { grid: string; baseline: string; muted: string; ink: string; series: string; hover: string } {
   const { tokens } = useTheme()
   return { grid: tokens.border, baseline: tokens.borderStrong, muted: tokens.textMuted, ink: tokens.text, series: tokens.chart[0], hover: tokens.accent2 }
+}
+
+/** The four print textures, in series order: 45° stripes, 135° stripes, crosshatch and dots; a fifth series starts again. */
+const TEXTURES = [
+  { rotate: 45, marks: ['M0,0V6'] },
+  { rotate: 135, marks: ['M0,0V6'] },
+  { rotate: 45, marks: ['M0,0V6', 'M0,0H6'] },
+  { rotate: 45, marks: [] }
+] as const
+
+/** A pattern id prefix safe in an SVG id and in a CSS url(). */
+function useTextureId(): string {
+  return `chart-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`
+}
+
+/** Each series' texture as the CSS variable the print sheet fills its bars and legend swatch with. */
+function textureVars(id: string, count: number): CSSProperties {
+  return Object.fromEntries(Array.from({ length: count }, (_, i) => [`--chart-texture-${i}`, `url("#${id}-texture-${i}")`])) as CSSProperties
+}
+
+/**
+ * The series' print textures: each the series' own colour, crossed by marks
+ * that the print sheet draws in the paper colour. Kept out of the chart's
+ * own SVG so they exist even before the chart has a size.
+ */
+function SeriesTextures({ id, series }: { id: string; series: readonly StackedSeries[] }): JSX.Element {
+  return (
+    <svg width={0} height={0} className="absolute" aria-hidden focusable="false" data-chart-textures>
+      <defs>
+        {series.map((s, i) => {
+          const t = TEXTURES[i % TEXTURES.length]
+          return (
+            <pattern key={s.key} id={`${id}-texture-${i}`} data-series={s.key} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform={`rotate(${t.rotate})`}>
+              <rect width={6} height={6} fill={s.colour} />
+              {t.marks.map((d) => (
+                <path key={d} d={d} className="chart-texture-mark" strokeWidth={2} />
+              ))}
+              {t.marks.length === 0 && <circle cx={3} cy={3} r={1.25} className="chart-texture-mark" />}
+            </pattern>
+          )
+        })}
+      </defs>
+    </svg>
+  )
 }
 
 /**
@@ -177,8 +224,10 @@ export function StackedBars({
   const max = Math.max(0, ...data.map((d) => series.reduce((s, x) => s + Number(d[x.key] ?? 0), 0)))
   const scale = niceScale(max)
   const height = 48 + data.length * 30
+  const textureId = useTextureId()
   return (
-    <figure className="m-0" data-testid={testId}>
+    <figure className="relative m-0" style={textureVars(textureId, series.length)} data-chart-textured data-testid={testId}>
+      <SeriesTextures id={textureId} series={series} />
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={[...data]} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 0 }} barCategoryGap={8} accessibilityLayer>
@@ -189,7 +238,7 @@ export function StackedBars({
             {/* The swatch carries the identity; the words stay in the text colour, as every label does. */}
             <Legend verticalAlign="top" align="left" iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} formatter={(value: string) => <span style={{ color: ink.muted }}>{value}</span>} />
             {series.map((s, i) => (
-              <Bar key={s.key} dataKey={s.key} name={s.label} stackId="a" fill={s.colour} maxBarSize={18} radius={i === series.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={!reduced} animationDuration={450} />
+              <Bar key={s.key} dataKey={s.key} name={s.label} stackId="a" fill={s.colour} className={`chart-series-${i}`} maxBarSize={18} radius={i === series.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={!reduced} animationDuration={450} />
             ))}
           </BarChart>
         </ResponsiveContainer>
@@ -227,8 +276,10 @@ export function StackedColumns({
   const ink = useChartInk()
   const max = Math.max(0, ...data.map((d) => series.reduce((s, x) => s + Number(d[x.key] ?? 0), 0)))
   const scale = niceScale(max)
+  const textureId = useTextureId()
   return (
-    <figure className="m-0" data-testid={testId}>
+    <figure className="relative m-0" style={textureVars(textureId, series.length)} data-chart-textured data-testid={testId}>
+      <SeriesTextures id={textureId} series={series} />
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -247,7 +298,7 @@ export function StackedColumns({
             <Tooltip cursor={{ fill: ink.grid }} content={<TooltipBox format={format} series={[...series].reverse()} />} isAnimationActive={false} wrapperStyle={{ outline: 'none' }} />
             <Legend verticalAlign="top" align="left" iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} formatter={(value: string) => <span style={{ color: ink.muted }}>{value}</span>} />
             {series.map((s, i) => (
-              <Bar key={s.key} dataKey={s.key} name={s.label} stackId="a" fill={s.colour} maxBarSize={22} radius={i === series.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={!reduced} animationDuration={450} className={onSelect ? 'cursor-pointer' : undefined} />
+              <Bar key={s.key} dataKey={s.key} name={s.label} stackId="a" fill={s.colour} maxBarSize={22} radius={i === series.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={!reduced} animationDuration={450} className={cx(`chart-series-${i}`, onSelect && 'cursor-pointer')} />
             ))}
           </BarChart>
         </ResponsiveContainer>
