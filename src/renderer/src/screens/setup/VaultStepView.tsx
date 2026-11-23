@@ -1,20 +1,23 @@
 /**
  * The first-run wizard's Vault passphrase step, drawn: what the vault
  * seals, then setting it up (or who can), and once it is set up, printing
- * the passphrase sheet while the app still holds the passphrase. Visual
+ * the passphrase sheet while the app still holds the passphrase, and the
+ * practice's switch for storing HMRC and GOV.UK sign-ins, with the same
+ * label and notice as Settings → Vault (07 §17.2 option (b)). Visual
  * only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows
  * and does comes from useVaultStep(). Owned by the references domain.
  */
 import { ArrowLeft, ArrowRight, CircleCheck, FileDown, KeyRound, LockKeyhole, Printer, ShieldCheck } from 'lucide-react'
-import { VAULT_IDLE_MINUTES } from '@shared/domain/reference-types'
-import { GlassButton, GlassPanel, Loading, LoadProblem } from '@renderer/components/ui'
+import { GOVERNMENT_SIGN_IN_NOTICE, VAULT_IDLE_MINUTES } from '@shared/domain/reference-types'
+import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
+import { GlassButton, GlassPanel, Loading, LoadProblem, Toggle } from '@renderer/components/ui'
 import { SetUp } from '@renderer/screens/settings/VaultSection'
 import type { VaultStepState } from './useVaultStep'
 
 const POINTS = [
   { icon: KeyRound, text: 'Client portal logins, the practice’s own, and the codes HMRC posts are sealed under this passphrase, apart from the database key.' },
   { icon: LockKeyhole, text: `It is never stored and never in a backup. The vault locks itself after ${VAULT_IDLE_MINUTES} minutes without use, and every look at a secret is recorded.` },
-  { icon: ShieldCheck, text: 'Clients’ HMRC and GOV.UK sign-ins are stored only once a partner switches that on (Settings → Vault) and each client’s permission is on record.' }
+  { icon: ShieldCheck, text: 'Clients’ HMRC and GOV.UK sign-ins are stored only once a partner switches that on (here, once the vault is set up, or in Settings → Vault) and each client’s permission is on record.' }
 ]
 
 export function VaultStepView(v: VaultStepState): JSX.Element {
@@ -69,12 +72,21 @@ export function VaultStepView(v: VaultStepState): JSX.Element {
           </GlassPanel>
         )}
       </div>
+      {v.signIns && (
+        <div className="hairline mt-5 border-t pt-5" data-testid="vault-step-switch">
+          <ReadOnlyNote what="change the switch" className="mb-3" />
+          <Toggle checked={v.signIns.store} onChange={v.signIns.choose} disabled={v.signIns.saving} label="Store HMRC and GOV.UK sign-in details for this practice" description={GOVERNMENT_SIGN_IN_NOTICE} />
+          <p className="mt-2 text-xs leading-5 text-fg-muted">
+            {v.signIns.recorded ? `${v.signIns.recorded} A change made here is saved when you continue.` : 'Your answer is saved when you continue, under your name. It can be changed later in Settings → Vault.'}
+          </p>
+        </div>
+      )}
       <div className="mt-6 flex justify-between gap-2">
         <GlassButton variant="ghost" icon={ArrowLeft} onClick={v.back} disabled={v.isFirst}>
           Back
         </GlassButton>
         {v.setUp ? (
-          <GlassButton variant="primary" icon={ArrowRight} iconPosition="end" onClick={v.carryOn}>
+          <GlassButton variant="primary" icon={ArrowRight} iconPosition="end" loading={v.signIns?.saving} onClick={v.carryOn}>
             Continue
           </GlassButton>
         ) : (

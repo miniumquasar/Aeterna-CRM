@@ -469,7 +469,7 @@ Candidates (OD-25 to OD-28), numbered after OD-24; to be copied into `docs/06_Pl
 | OD-27 | What the daily check may change on the client record: (a) company status only, the rest through *Update from Companies House*; (b) also name, year end and address | (a) |
 | OD-28 | The government sign-in switch at first run: (a) on, no question; (b) asked in the Vault step, default on; (b′) asked, default off; (c) off | (b); (b′) if the HMRC integration goes ahead (OD-34, §31 item 4) |
 
-**Decided by the owner on 2 Nov 2026** (`06_Plan.md`): OD-25, lift the non-goal to one PC at a time on a shared folder, enforced by a lease, with the copy saying so; OD-26 (a), the key file never goes on the share; OD-27 (a), the daily check changes only the company status, the rest through *Update from Companies House*. OD-66 sets the check's schedule: at each start, whatever was last checked over an hour ago, then whatever was checked over four hours ago. OD-28 is still open.
+**Decided by the owner on 2 Nov 2026** (`06_Plan.md`): OD-25, lift the non-goal to one PC at a time on a shared folder, enforced by a lease, with the copy saying so; OD-26 (a), the key file never goes on the share; OD-27 (a), the daily check changes only the company status, the rest through *Update from Companies House*. OD-66 sets the check's schedule: at each start, whatever was last checked over an hour ago, then whatever was checked over four hours ago. OD-28 was decided by the owner on 22 Nov 2026 (`06_Plan.md`): (b), asked in the Vault step, default on; P6.21 builds it, with the default held in one constant in `useVaultStep.ts`.
 
 ## 20. Candidate task map (not in `06_Plan.md` yet)
 
