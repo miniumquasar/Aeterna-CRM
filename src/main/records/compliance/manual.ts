@@ -40,7 +40,7 @@
  */
 import type { DeadlineChangeResult, DeadlineStatus } from '@shared/contracts/compliance'
 import { addYears, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { deadlineKey } from '@shared/domain/deadline-plan'
+import { OVERRIDE_RULE_PREFIX, deadlineKey } from '@shared/domain/deadline-plan'
 import {
   DEADLINE_KINDS,
   DEADLINE_KIND_INFO,
@@ -72,8 +72,8 @@ export const MAX_YEARS_AHEAD = 5
 /** The rule of a row added by hand. */
 export const MANUAL_RULE = 'manual'
 
-/** The rule of an override starts with this, then `{origin}:{old rule}`. */
-export const OVERRIDE_RULE_PREFIX = 'manual:override:'
+/** The rule of an override starts with this, then `{origin}:{old rule}`; the planner reads it too, for its notes on manual rows. */
+export { OVERRIDE_RULE_PREFIX }
 
 /** The source of an *other* row added by hand: `manual:{n}`. */
 const OTHER_SOURCE_PREFIX = 'manual:'

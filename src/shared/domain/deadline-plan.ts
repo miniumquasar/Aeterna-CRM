@@ -8,6 +8,7 @@
  * domain.
  *
  *   planDeadlineChanges({ client, facts, stored, today, closed })   the steps, in the order they run
+ *   manualRowNotes(stored, facts)                                  the notes on manual rows the rules disagree with
  *
  * The decisions (moved here from applyFacts, P7.22; a touched row retired,
  * not deleted, and period rows moved in place, P7.23; the year in progress,
@@ -71,7 +72,16 @@
  *     worklist ('reinstate');
  *   - filed and not-needed rows (other than retired ones brought back),
  *     imported and manual rows are never changed, but for a historic
- *     successor put back on the worklist.
+ *     successor put back on the worklist;
+ *   - the rules never insert beside, update or remove a manual row (07
+ *     §36.6): its key is a stored key like any other, and only open
+ *     generated and retired rows are matched to them. The plan notes the
+ *     open manual statutory rows (every kind but *other*) the rules
+ *     disagree with instead (`manualNotes`, manualRowNotes()):
+ *     manual_off_rules, a row whose key the rules no longer give, and
+ *     override_stale, a row whose key the rules give with another due date,
+ *     overrides included. The rules are asked about each such row's own
+ *     period end, wherever it falls.
  *
  * With HMRC (07 §27.1, §27.4, §36.8; P8.55), for a client whose facts carry
  * an HMRC feed (a connected client; its feed's kinds are the synced kinds:
@@ -418,6 +428,28 @@ export interface HmrcPlan {
   refiled: number
 }
 
+/** What the plan notes about an open manual statutory row the rules disagree with (07 §36.6). */
+export type ManualRowNoteCode = 'manual_off_rules' | 'override_stale'
+
+/** The start of an override's rule: 'manual:override:{origin}:{old rule}' (src/main/records/compliance/manual.ts). */
+export const OVERRIDE_RULE_PREFIX = 'manual:override:'
+
+export interface ManualRowNote {
+  code: ManualRowNoteCode
+  /** The manual row it is about. */
+  deadlineId: number
+  kind: DeadlineKind
+  periodEnd: CivilDate
+  /** The row's own due date. */
+  dueDate: CivilDate
+  /** override_stale: the due date the rules give its key; null for manual_off_rules. */
+  rulesDueDate: CivilDate | null
+  /** Whether the row is an override of a generated or imported row (its rule starts with OVERRIDE_RULE_PREFIX). */
+  override: boolean
+  /** What the person sees. */
+  message: string
+}
+
 export interface DeadlinePlan {
   steps: DeadlineStep[]
   counts: DeadlinePlanCounts
@@ -425,6 +457,8 @@ export interface DeadlinePlan {
   audit: DeadlinePlanAudit | null
   /** HMRC's part, for a client whose facts carry an HMRC feed; null for any other client, which never passes through the breaker. */
   hmrc: HmrcPlan | null
+  /** The open manual statutory rows the rules disagree with, in the order stored (manualRowNotes()); nothing is changed for them. Empty for a client the practice no longer acts for. */
+  manualNotes: ManualRowNote[]
 }
 
 /** The key a stored row and a rule's deadline are matched on. */
@@ -1157,11 +1191,58 @@ function countBreaker(
 const closedWords = (row: StoredDeadline, on: CivilDate): string => `${row.status === 'filed' ? doneWord(row.kind) : 'marked not needed'} on ${formatCivilDate(on)}`
 
 /** The plan that brings one client's stored deadlines in line with its facts (see the top of this file). */
+/** A manual row the plan notes: open, and of a statutory kind (every kind but *other*, whose rows the rules never give). */
+const isNotedManual = (s: StoredDeadline): boolean => s.origin === 'manual' && s.status === 'open' && s.kind !== 'other'
+
+/**
+ * The plan's notes on the open manual statutory rows (07 §36.6): the rules
+ * are asked about each such row's own period end, and a row whose key
+ * (kind, period end, source) they don't give is `manual_off_rules`; one
+ * whose key they give with another due date is `override_stale`, whether
+ * it is an override or was added by hand. A row the rules give with the
+ * same date is not noted. Pure: it changes nothing, and the deadline health
+ * check (H12, H13) reads rows the same way.
+ */
+export function manualRowNotes(stored: readonly StoredDeadline[], facts: DeadlineFacts): ManualRowNote[] {
+  const rows = stored.filter(isNotedManual)
+  if (!rows.length) return []
+  let from = rows[0].periodEnd
+  let to = rows[0].periodEnd
+  for (const s of rows) {
+    if (compareDates(s.periodEnd, from) < 0) from = s.periodEnd
+    if (compareDates(s.periodEnd, to) > 0) to = s.periodEnd
+  }
+  const given = new Map(deadlineOccurrences(facts, { from, to }).map((o) => [deadlineKey(o), o]))
+  const notes: ManualRowNote[] = []
+  for (const s of rows) {
+    const o = given.get(deadlineKey(s))
+    const override = s.rule.startsWith(OVERRIDE_RULE_PREFIX)
+    const what = `${DEADLINE_KIND_INFO[s.kind].label} for ${deadlinePeriod(s)}`
+    const base = { deadlineId: s.id, kind: s.kind, periodEnd: s.periodEnd, dueDate: s.dueDate, override }
+    if (!o) {
+      notes.push({
+        ...base,
+        code: 'manual_off_rules',
+        rulesDueDate: null,
+        message: `Kept by hand: the rules don’t give this ${what}. Check the client’s services and dates, or mark it not needed if it no longer applies.`
+      })
+    } else if (o.dueDate !== s.dueDate) {
+      notes.push({
+        ...base,
+        code: 'override_stale',
+        rulesDueDate: o.dueDate,
+        message: `Kept by hand as due ${formatCivilDate(s.dueDate)}; the rules give this ${what} as due ${formatCivilDate(o.dueDate)}.${override ? ' Check the date, or undo the override.' : ' Check the date.'}`
+      })
+    }
+  }
+  return notes
+}
+
 export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
   const steps: DeadlineStep[] = []
   const tally: Tally = { added: 0, revived: 0, reinstated: 0, removed: 0, retired: 0, updated: 0, moved: 0, reversioned: 0, closedByRegister: 0, filed: 0, superseded: 0, refiled: 0, history: 0 }
   const { filed: _filed, superseded: _superseded, refiled: _refiled, history: _history, ...noCounts } = tally
-  if (isNoLongerClient(given.client)) return { steps, counts: noCounts, audit: null, hmrc: null }
+  if (isNoLongerClient(given.client)) return { steps, counts: noCounts, audit: null, hmrc: null, manualNotes: [] }
   const { today } = given
   const counts = tally
   const views = hmrcFeedViews(given.facts)
@@ -1382,7 +1463,9 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
           refiled
         }
       : null
-  if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister || filed || replaced || refiled || history || linked.length)) return { steps, counts: planCounts, audit: null, hmrc: hmrcPlan }
+  // The manual rows are noted, never changed: their keys are stored keys, and only open generated and retired rows are matched above.
+  const manualNotes = manualRowNotes(stored, given.facts)
+  if (!(counts.added || counts.removed || counts.updated || counts.closedByRegister || filed || replaced || refiled || history || linked.length)) return { steps, counts: planCounts, audit: null, hmrc: hmrcPlan, manualNotes }
   const newlyAdded = counts.added - counts.revived - counts.reinstated
   const summary = [
     linked.length === 1 ? `linked 1 imported deadline to its ${[...linkedTo][0]}` : null,
@@ -1420,6 +1503,7 @@ export function planDeadlineChanges(given: DeadlinePlanInput): DeadlinePlan {
       ...(refiledByHmrc.length ? { refiled: refiledByHmrc } : {}),
       ...(linked.length ? { linked } : {})
     },
-    hmrc: hmrcPlan
+    hmrc: hmrcPlan,
+    manualNotes
   }
 }

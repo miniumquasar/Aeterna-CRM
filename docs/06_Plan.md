@@ -6811,13 +6811,21 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
 
 - [ ] P7.37 Add the plan notes for manual rows and health checks H12 and H13
   - Why: C15.17; 07 §36.6, §36.9
-  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Files: `src/shared/domain/deadline-plan.ts`, `src/main/records/compliance/manual.ts` (takes the override prefix from the planner), `tests/shared/compliance/deadline-plan.test.ts`; split under plan rule 2, as the planner lives in `deadline-plan.ts` (P7.22), not in `deadlines.ts`, and the health checks need the contract's ids as a fourth file: H12 and H13 are P7.37a
   - Depends on: P2.53, P7.34, P7.18
-  - Acceptance: the plan carries `manual_off_rules` (a manual statutory row whose key the rules no longer give) and `override_stale` (an open manual statutory row whose key the rules give with a different due date, overrides included); the rules never insert beside, update or remove a manual row; `deadlineHealth()` gains H12 (manual rows off the rules) and H13 (manual statutory rows whose due date differs from the rules, overrides included), with tests.
-  - Verify: `npm test -- tests/main/compliance/health.test.ts tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
-  - Note: the planner lives in `src/shared/domain/deadline-plan.ts` after P7.22; 07 lists `deadlines.ts` here, so the notes may need that file instead, which would be a fourth file.
+  - Acceptance: the plan carries `manualNotes`: `manual_off_rules` (an open manual statutory row whose key the rules no longer give) and `override_stale` (an open manual statutory row whose key the rules give with a different due date, overrides included), from a pure `manualRowNotes(stored, facts)` that asks the rules about each row's own period end; the rules never insert beside, update or remove a manual row, with tests; P7.37a adds H12 and H13 to `deadlineHealth()`.
+  - Verify: `npm test -- tests/shared/compliance/deadline-plan.test.ts tests/main/compliance/manual.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/manual-deadlines`
   - Commit: `feat(compliance): note manual rows off the rules in the plan and the health check`
+
+- [ ] P7.37a Add health checks H12 and H13 for manual rows the rules disagree with
+  - Why: P7.37 split under plan rule 2 (the contract's check ids are its fourth file); C15.17; 07 §36.6, §36.9 (H12, H13)
+  - Files: `src/shared/contracts/compliance.ts` (the ids `H12` and `H13`), `src/main/records/compliance/health.ts`, `tests/main/compliance/health.test.ts`
+  - Depends on: P2.53, P7.37
+  - Acceptance: `deadlineHealth()` gains H12 (open manual statutory rows off the rules: `manual_off_rules`) and H13 (open manual statutory rows whose due date differs from the rules, overrides included: `override_stale`), both read through `manualRowNotes()` so they count exactly what the plan notes, for live clients, unit `deadlines`, by kind, after H8's section's existing checks and before `deadline_check_late`; tests prove each count and that a manual row the rules give with the same date, an *other* row, a closed row and a former client's rows are not counted.
+  - Verify: `npm test -- tests/main/compliance/health.test.ts tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/manual-deadlines`
+  - Commit: `feat(compliance): count manual rows the rules disagree with in the health check`
 
 - [ ] P7.38 Add `ceased_on` and `trading_ceased_on` to clients (clients migration 0415)
   - Why: C15.18; 07 §36.5 (two dates, not one); OD-46 part 4
