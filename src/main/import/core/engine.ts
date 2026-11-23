@@ -405,6 +405,11 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): 
         row = db.prepare(`SELECT * FROM ${q(table)} WHERE ${i.match.map((c) => `${q(c)} IS ?`).join(' AND ')} ORDER BY id LIMIT 1`).get(...i.match.map((c) => values[c] as Scalar)) as Row | undefined
         if (row) matchedBy = 'natural_key'
       }
+      const refused = row && matchedBy === 'natural_key' ? (i.refuseNaturalMatch?.(row) ?? null) : null
+      if (refused) {
+        skipped.push({ table, key: i.key, reason: refused })
+        continue
+      }
       if (i.adjust === 'contact_primary') {
         // One primary contact per client: the row that already holds the mark keeps it; another row can't take it.
         const owner = `client:${clientKey ?? String(values.client_id)}`

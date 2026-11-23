@@ -18,6 +18,7 @@ import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
 import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines, regenerateAllDeadlines } from '@main/records/compliance'
 import { clientDeadlines } from '@main/records/compliance/deadlines'
+import { addDeadline, editDeadline } from '@main/records/compliance/manual'
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
@@ -1038,6 +1039,51 @@ describe('old open rows come in as history (P7.13, OD-41)', () => {
     expect(old.length).toBeGreaterThan(0)
     for (const r of stored) if (r.due_date < cutoff) expect(r.historic, r.due_date).toBe(1)
     expect(stored.some((r) => r.due_date >= cutoff && r.historic === 0)).toBe(true)
+  }, 60_000)
+})
+
+/**
+ * C15.33 (P7.53), 07 §36.6: the engine matches a deadline by its natural key
+ * whatever the row's origin, so a re-import whose workbook now gives the key
+ * of a deadline added here by hand must leave that row as it was: no column
+ * filled, no import link to it, and the workbook's row not imported beside it.
+ */
+describe('a re-import never merges into a manual deadline (P7.53)', () => {
+  it('leaves a row added by hand on a key the workbook now gives as it is', async () => {
+    const { db } = freshDb()
+    const without = await fixtureFile('master-no-ac4.xlsx', withRows('Accounts', (rows) => rows.filter((r) => r[0] !== 'AC-0004')))
+    const first = await previewImport(db, without, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, without, first.report.fingerprint, { today: TODAY }, NOW)
+    const alder = Number(clientByLegacy(db, 'C0001').id)
+    const onKey = "client_id = ? AND kind = 'accounts' AND period_end = '2025-03-31' AND source = ''"
+    expect(count(db, 'deadlines', onKey, alder)).toBe(0)
+
+    // Added here by hand, on the key the workbook's AC-0004 gives.
+    const added = addDeadline(db, partner, { clientId: alder, kind: 'accounts', periodEnd: '2025-03-31', dueDate: '2026-01-30', why: 'Agreed with Companies House' }, NOW)
+    const id = added.deadline.id
+    const stored = () => db.prepare('SELECT * FROM deadlines WHERE id = ?').get(id) as Record<string, unknown>
+    const before = stored()
+    expect(before).toMatchObject({ origin: 'manual', due_date: '2026-01-30', status: 'open', done_on: null })
+    // And an imported row overridden here (AC-0001), which keeps its import link.
+    const imported = db.prepare("SELECT id FROM deadlines WHERE client_id = ? AND kind = 'accounts' AND period_end = '2026-03-31' AND origin = 'imported'").get(alder) as { id: number }
+    editDeadline(db, partner, { id: imported.id, dueDate: '2027-01-29', why: 'Extension agreed with Companies House' }, NOW)
+    const overrideOf = () => db.prepare('SELECT origin, rule, due_date, basis FROM deadlines WHERE id = ?').get(imported.id) as Record<string, unknown>
+    const overridden = overrideOf()
+    expect(overridden).toMatchObject({ origin: 'manual', due_date: '2027-01-29' })
+
+    // The full workbook gives the key again: filed on 20 Nov 2025, due 31 Dec 2025.
+    const full = await fixtureFile('master-full.xlsx')
+    const again = await previewImport(db, full, { today: TODAY }, NOW)
+    expect(again.report.conflicts.filter((c) => c.table === 'deadlines')).toEqual([])
+    expect(again.report.warnings.filter((w) => /by hand/.test(w))).toEqual(['Skipped 1 × Deadlines: a deadline added or changed here by hand already holds its period, so it is kept as it is'])
+    await commitPreviewed(db, partner, full, again.report.fingerprint, { today: TODAY }, NOW)
+
+    const after = stored()
+    expect({ origin: after.origin, rule: after.rule, due_date: after.due_date, basis: after.basis }).toEqual({ origin: before.origin, rule: before.rule, due_date: before.due_date, basis: before.basis })
+    expect(after).toEqual(before)
+    expect(count(db, 'import_links', "entity_table = 'deadlines' AND entity_id = ?", id)).toBe(0)
+    expect(count(db, 'deadlines', onKey, alder)).toBe(1)
+    expect(overrideOf()).toEqual(overridden)
   }, 60_000)
 })
 
