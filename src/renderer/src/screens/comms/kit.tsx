@@ -5,12 +5,12 @@
  * picker, and the queries a change makes stale. Owned by the comms domain.
  */
 import { useId, useMemo, type FormEvent, type ReactNode } from 'react'
-import { Mail, MessageCircle, Phone, StickyNote, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
+import { Mail, MessageCircle, Phone, StickyNote, Users, type LucideIcon } from 'lucide-react'
 import { CONTACT_ROLE_LABELS, type ContactRole } from '@shared/contracts/clients'
 import { COMM_CHANNEL_LABELS, MERGE_FIELDS, MERGE_GROUP_LABELS, followUpWords, statusWords, type CommChannel, type Communication, type TimelineContact } from '@shared/contracts/comms'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
-import { GlassBadge, GlassButton, GlassModal, Select, type BadgeTone, type ModalSize, type SelectOption } from '@renderer/components/ui'
+import { FormProblem, GlassBadge, GlassButton, GlassModal, Select, type BadgeTone, type ModalSize, type SelectOption } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiQuery } from '@renderer/lib/api'
@@ -207,24 +207,13 @@ export function CommsFormDialog({ open, onClose, title, description, size = 'md'
         <ReadOnlyNote what={what} />
         {children}
       </div>
-      {problem && <Problem id={problemId}>{problem}</Problem>}
+      <FormProblem id={problemId}>{problem}</FormProblem>
     </GlassModal>
   )
 }
 
-export function Problem({ id, children }: { id?: string; children: ReactNode }): JSX.Element {
-  return (
-    <p id={id} role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] leading-5 text-danger">
-      <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />
-      {children}
-    </p>
-  )
-}
-
-/** Two fields side by side on a wide window, one above the other on a narrow one. */
-export function Pair({ children }: { children: ReactNode }): JSX.Element {
-  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
-}
+/** The design system's form problem and field pair, under the names this kit's screens use (D-05). */
+export { FormProblem as Problem, FieldPair as Pair } from '@renderer/components/ui'
 
 /** A line of facts under a title. */
 export function Sub({ children, className }: { children: ReactNode; className?: string }): JSX.Element {

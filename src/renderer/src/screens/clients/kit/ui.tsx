@@ -5,12 +5,12 @@
  * and the form dialog every register uses. Owned by the clients domain.
  */
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { Ban, Check, Copy, Eye, EyeOff, FileQuestion, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Ban, Check, Copy, FileQuestion, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { CLIENT_TYPE_LABELS, type ClientType, type ReferenceNote, type RevealResult } from '@shared/contracts/clients'
 import { CLIENT_STATUS_LABELS, CLIENT_STATUS_TONES, type ClientStatus } from '@shared/domain/client-status'
 import { MASKED } from '@shared/domain/references'
 import type { Channel } from '@shared/ipc/contract'
-import { Avatar, EmptyState, GlassBadge, GlassButton, GlassModal, LoadProblem, Reference, Tooltip, toast, type ModalSize } from '@renderer/components/ui'
+import { Avatar, EmptyState, FormProblem, GlassBadge, GlassButton, GlassModal, LoadProblem, Reference, SealedValue, Tooltip, toast, type ModalSize } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
@@ -121,7 +121,8 @@ export function KeyReference({ label, value, display, note, className }: { label
 
 /**
  * A sealed value (an NI number, an authentication code): dots until asked
- * for. Showing or copying it is recorded in the audit log. An NI number is
+ * for, drawn by the design system's sealed value (D-05). Showing or copying
+ * it is recorded in the audit log. An NI number is
  * shown only to a manager or a partner who entered their password lately: a
  * refusal for want of it asks for the password and tries once more.
  */
@@ -158,43 +159,20 @@ export function SealedReference({
     setShown(v)
     return v
   }
-  const value = !set ? (
-    <span className="text-fg-subtle">Not held</span>
-  ) : (
-    <>
-      <Reference className="truncate">{shown ? shown.display : MASKED}</Reference>
-      {note && <NoteMark note={note} />}
-      <Tooltip content={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()} (recorded in the audit log)`} describe={false}>
-        <GlassButton
-          variant="ghost"
-          size="sm"
-          iconOnly
-          icon={shown ? EyeOff : Eye}
-          loading={look.isPending}
-          aria-label={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
-          data-print="hide"
-          onClick={(e) => {
-            e.stopPropagation()
-            if (shown) setShown(null)
-            else void open()
-          }}
-        />
-      </Tooltip>
-      <Tooltip content={`Copy the ${label.toLowerCase()}`} describe={false}>
-        <GlassButton
-          variant="ghost"
-          size="sm"
-          iconOnly
-          icon={Copy}
-          aria-label={`Copy the ${label.toLowerCase()}`}
-          data-print="hide"
-          onClick={(e) => {
-            e.stopPropagation()
-            void open().then((v) => v && copyText(v.value, label))
-          }}
-        />
-      </Tooltip>
-    </>
+  const value = (
+    <SealedValue
+      label={label}
+      held={set}
+      masked={MASKED}
+      revealed={shown ? shown.display : null}
+      busy={look.isPending}
+      onReveal={() => void open()}
+      onHide={() => setShown(null)}
+      onCopy={() => {
+        void open().then((v) => v && copyText(v.value, label))
+      }}
+      after={note && <NoteMark note={note} />}
+    />
   )
   if (bare) return <span className={cx('flex min-w-0 items-center gap-1.5 text-sm text-fg', className)}>{value}</span>
   return (
@@ -340,17 +318,10 @@ export function FormDialog({ open, onClose, title, description, size = 'md', sav
         <ReadOnlyNote what={what} />
         {children}
       </div>
-      {problem && (
-        <p id={problemId} role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] leading-5 text-danger">
-          <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />
-          {problem}
-        </p>
-      )}
+      <FormProblem id={problemId}>{problem}</FormProblem>
     </GlassModal>
   )
 }
 
-/** Two fields side by side on a wide window, one above the other on a narrow one. */
-export function Pair({ children }: { children: ReactNode }): JSX.Element {
-  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
-}
+/** The design system's field pair, under the name this kit's screens use (D-05). */
+export { FieldPair as Pair } from '@renderer/components/ui'

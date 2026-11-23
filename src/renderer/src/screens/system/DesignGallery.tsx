@@ -27,7 +27,7 @@ import {
   Users
 } from 'lucide-react'
 import { MODE_LABELS, THEME_MODES, type ThemeMode } from '@shared/theme/appearance'
-import { PALETTE_IDS, PALETTES, type PaletteId, type ResolvedMode } from '@shared/theme/palettes'
+import { PALETTE_IDS, PALETTES, tokensFor, type PaletteId, type ResolvedMode } from '@shared/theme/palettes'
 import type { CivilDate } from '@shared/domain/dates'
 import {
   Amount,
@@ -35,7 +35,10 @@ import {
   Checkbox,
   DateInput,
   EmptyState,
+  Fact,
   Field,
+  FieldPair,
+  FormProblem,
   GlassBadge,
   GlassButton,
   GlassCard,
@@ -50,6 +53,7 @@ import {
   ProgressRing,
   RadioCards,
   Reference,
+  SealedValue,
   SearchInput,
   Segmented,
   Select,
@@ -68,8 +72,20 @@ import {
   type RowKey,
   type Tone
 } from '@renderer/components/ui'
+import {
+  ColumnChart,
+  FiguresTable,
+  FiguresToggle,
+  HeatTable,
+  StackedBars,
+  StackedColumns,
+  type ColumnDatum,
+  type HeatRow,
+  type StackedSeries
+} from '@renderer/components/charts'
 import { cx } from '@renderer/lib/cx'
 import { ThemeScope, useTheme } from '@renderer/theme'
+import { ThemeContext } from '@renderer/theme/context'
 
 const TONES: readonly Tone[] = ['neutral', 'accent', 'success', 'warning', 'danger', 'info']
 const TONE_WORDS: Record<Tone, string> = { neutral: 'Draft', accent: 'Selected', success: 'Paid', warning: 'Due in 3 days', danger: 'Overdue', info: 'Filed' }
@@ -117,6 +133,9 @@ export default function DesignGallery(): JSX.Element {
         <OverlaysCard />
         <TableCard />
         <ChartsCard />
+        <FormPartsCard />
+        <SealedValuesCard />
+        <ChartKitCard />
         <PalettesCard />
       </div>
     </>
@@ -862,6 +881,182 @@ function ChartsCard(): JSX.Element {
         </div>
       </div>
     </GlassCard>
+  )
+}
+
+// ── The shared kit, Day and Night ──────────────────────────────────────────
+
+/**
+ * Draws `Sample` twice, side by side: in the current colour theme's Night and
+ * its Day, whatever mode the app is in. Each half is a theme scope (the CSS
+ * variables) and carries that mode's tokens to anything inside that reads
+ * them (the chart kit draws in useTheme().tokens).
+ */
+function DayAndNight({ Sample }: { Sample: () => JSX.Element }): JSX.Element {
+  const theme = useTheme()
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      {(['night', 'day'] as const).map((mode) => (
+        <ThemeContext.Provider key={mode} value={{ ...theme, mode, tokens: tokensFor(theme.palette.id, mode) }}>
+          <ThemeScope palette={theme.palette.id} mode={mode} className="relative min-w-0 overflow-hidden rounded-2xl">
+            <span className="app-backdrop backdrop-contained" aria-hidden />
+            <div className="glass-panel relative m-2 flex flex-col gap-4 rounded-xl p-4">
+              <p className="text-xs font-medium text-fg-muted">{MODE_LABELS[mode]}</p>
+              <Sample />
+            </div>
+          </ThemeScope>
+        </ThemeContext.Provider>
+      ))}
+    </div>
+  )
+}
+
+function FormPartsCard(): JSX.Element {
+  return (
+    <GlassCard title="Form parts, Day and Night" subtitle="Two fields side by side, a form’s problem with or without its mark and gap, and a list of facts" headingLevel={2}>
+      <DayAndNight Sample={FormPartsSample} />
+    </GlassCard>
+  )
+}
+
+function FormPartsSample(): JSX.Element {
+  return (
+    <>
+      <div>
+        <FieldPair>
+          <Field label="Field pair, first">
+            <TextInput defaultValue="Side by side" />
+          </Field>
+          <Field label="Field pair, second">
+            <TextInput defaultValue="Stacked when narrow" />
+          </Field>
+        </FieldPair>
+        <FormProblem>That client code is taken. Choose another.</FormProblem>
+        <div className="mt-4">
+          <FormProblem message="The passphrase is not right. Try again." icon={false} spaced={false} />
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-3">
+        <Fact label="Company number">01234567</Fact>
+        <Fact label="Year end">31 March</Fact>
+        <Fact label="Registered office" className="col-span-2">
+          1 High Street, Leeds LS1 1AA
+        </Fact>
+      </dl>
+    </>
+  )
+}
+
+function SealedValuesCard(): JSX.Element {
+  return (
+    <GlassCard title="Sealed values, Day and Night" subtitle="Dots until asked for; the screen fetches the value and records the look, the component only draws it" headingLevel={2}>
+      <DayAndNight Sample={SealedValuesSample} />
+    </GlassCard>
+  )
+}
+
+const NI_NUMBER = 'QQ 12 34 56 C'
+
+function SealedValuesSample(): JSX.Element {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="divide-y divide-line/10">
+      <Row label="Press the eye">
+        <SealedValue label="NI number" revealed={shown ? NI_NUMBER : null} onReveal={() => setShown(true)} onHide={() => setShown(false)} onCopy={() => pressed('Copy')} />
+      </Row>
+      <Row label="Sealed">
+        <SealedValue label="Passport number" revealed={null} onReveal={() => pressed('Show')} onHide={() => pressed('Hide')} />
+      </Row>
+      <Row label="Fetching">
+        <SealedValue label="Passport number" revealed={null} busy onReveal={() => undefined} onHide={() => undefined} />
+      </Row>
+      <Row label="Shown, with copy">
+        <SealedValue label="Authentication code" revealed="A1B2 C3D4 E5" onReveal={() => pressed('Show')} onHide={() => pressed('Hide')} onCopy={() => pressed('Copy')} />
+      </Row>
+      <Row label="Own mask and a note">
+        <SealedValue
+          label="UTR"
+          masked="•••••• 7890"
+          revealed={null}
+          after={<GlassBadge tone="warning" size="sm">Check</GlassBadge>}
+          onReveal={() => pressed('Show')}
+          onHide={() => pressed('Hide')}
+        />
+      </Row>
+      <Row label="Couldn’t show">
+        <SealedValue label="Vault secret" revealed={null} error="The value couldn’t be read. Try again." onReveal={() => pressed('Show')} onHide={() => pressed('Hide')} />
+      </Row>
+      <Row label="Not held">
+        <SealedValue label="NI number" held={false} revealed={null} onReveal={() => undefined} onHide={() => undefined} />
+      </Row>
+    </div>
+  )
+}
+
+function ChartKitCard(): JSX.Element {
+  return (
+    <GlassCard title="Chart kit, Day and Night" subtitle="The charts every analytics screen shares, each with its figures as a table (sample figures)" headingLevel={2}>
+      <DayAndNight Sample={ChartKitSample} />
+    </GlassCard>
+  )
+}
+
+const MONTHS = ['Nov 2026', 'Dec 2026', 'Jan 2027', 'Feb 2027', 'Mar 2027', 'Apr 2027'] as const
+const FEES: readonly ColumnDatum[] = MONTHS.map((label, i) => ({ key: `m${i}`, label, value: [18400, 22150, 30900, 26300, 41200, 35800][i] }))
+const NOTHING_YET: readonly ColumnDatum[] = MONTHS.map((label, i) => ({ key: `m${i}`, label, value: 0 }))
+const AGED: readonly ColumnDatum[] = ['0–30 days', '31–60 days', '61–90 days', '90+ days'].map((label, i) => ({ key: `a${i}`, label, value: [12800, 6400, 3100, 1900][i] }))
+const BY_KIND = [
+  { key: 'ct', label: 'Corporation tax', overdue: 2, due: 9 },
+  { key: 'vat', label: 'VAT returns', overdue: 1, due: 14 },
+  { key: 'cs', label: 'Confirmation statements', overdue: 0, due: 6 },
+  { key: 'sa', label: 'Self assessment', overdue: 4, due: 21 }
+]
+const BY_MONTH = MONTHS.map((label, i) => ({ key: `m${i}`, label: label.split(' ')[0], overdue: i === 0 ? 5 : 0, due: [11, 8, 19, 6, 9, 13][i] }))
+const HEAT: readonly HeatRow[] = [
+  { key: 'ct', label: 'Corporation tax', overdue: 2, byMonth: [1, 3, 0, 2, 5, 1], total: 14 },
+  { key: 'vat', label: 'VAT returns', overdue: 0, byMonth: [0, 0, 7, 0, 0, 6], total: 13 },
+  { key: 'sa', label: 'Self assessment', overdue: 4, byMonth: [2, 1, 18, 0, 0, 0], total: 25 }
+]
+
+const pounds = (v: number): string => `£${v.toLocaleString('en-GB')}`
+const count = (v: number): string => v.toLocaleString('en-GB')
+
+function ChartKitSample(): JSX.Element {
+  const { tokens } = useTheme()
+  const series: readonly StackedSeries[] = [
+    { key: 'overdue', label: 'Overdue', colour: tokens.danger },
+    { key: 'due', label: 'Due', colour: tokens.chart[0] }
+  ]
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <div>
+        <p className="mb-2 text-xs font-medium text-fg-muted">Columns over months: one series, the tallest labelled</p>
+        <ColumnChart data={FEES} format={pounds} label="Fees billed by month (sample figures)" height={180} />
+        <FiguresToggle>
+          <FiguresTable head={['Month', 'Fees']} rows={FEES.map((d) => [d.label, pounds(d.value)])} />
+        </FiguresToggle>
+      </div>
+      <div>
+        <p className="mb-2 text-xs font-medium text-fg-muted">Ordered buckets in the sequential ramp, half width</p>
+        <ColumnChart data={AGED} format={pounds} months={false} compact fill={(i) => tokens.chartSequential[i + 1] ?? tokens.chart[0]} label="Aged debt by age (sample figures)" height={160} />
+      </div>
+      <div>
+        <p className="mb-2 text-xs font-medium text-fg-muted">Nothing yet: every column at nought, no label</p>
+        <ColumnChart data={NOTHING_YET} format={pounds} label="Fees billed by month, none yet" height={140} />
+      </div>
+      <div>
+        <p className="mb-2 text-xs font-medium text-fg-muted">Stacked bars by kind of work</p>
+        <StackedBars data={BY_KIND} series={series} format={count} label="Open deadlines by kind of work, overdue and due (sample figures)" />
+      </div>
+      <div>
+        <p className="mb-2 text-xs font-medium text-fg-muted">Stacked columns by month: choose a column</p>
+        <StackedColumns data={BY_MONTH} series={series} format={count} label="Open deadlines by month, overdue and due (sample figures)" height={180} onSelect={(key) => pressed(`The column ${key}`)} />
+      </div>
+      <div>
+        <p className="mb-2 text-xs font-medium text-fg-muted">Heat table: one hue, light to dark; overdue in its own column</p>
+        <HeatTable rows={HEAT} months={MONTHS.map((label, i) => ({ key: `m${i}`, label }))} rowHeader="Kind of work" caption="Deadlines due by month and kind of work (sample figures)" />
+      </div>
+    </div>
   )
 }
 

@@ -6,7 +6,7 @@
  * change makes stale. Owned by the work domain.
  */
 import { useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { Search, TriangleAlert, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import type { ClientSearchResult } from '@shared/contracts/clients'
 import {
   INVOICE_STANDING_LABELS,
@@ -23,7 +23,7 @@ import {
 } from '@shared/contracts/work'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
-import { GlassBadge, GlassButton, GlassModal, Reference, TextInput, type BadgeTone, type ModalSize, type SelectOption } from '@renderer/components/ui'
+import { FormProblem, GlassBadge, GlassButton, GlassModal, Reference, TextInput, type BadgeTone, type ModalSize, type SelectOption } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { useApiQuery } from '@renderer/lib/api'
@@ -326,24 +326,13 @@ export function WorkFormDialog({ open, onClose, title, description, size = 'md',
         <ReadOnlyNote what={what} />
         {children}
       </div>
-      {problem && <Problem id={problemId}>{problem}</Problem>}
+      <FormProblem id={problemId}>{problem}</FormProblem>
     </GlassModal>
   )
 }
 
-export function Problem({ id, children }: { id?: string; children: ReactNode }): JSX.Element {
-  return (
-    <p id={id} role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] leading-5 text-danger">
-      <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />
-      {children}
-    </p>
-  )
-}
-
-/** Two fields side by side on a wide window, one above the other on a narrow one. */
-export function Pair({ children }: { children: ReactNode }): JSX.Element {
-  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
-}
+/** The design system's form problem and field pair, under the names this kit's screens use (D-05). */
+export { FormProblem as Problem, FieldPair as Pair } from '@renderer/components/ui'
 
 /** A ticked-rows bar: what is ticked and what can be done with it. */
 export function BulkBar({ label, children }: { label: string; children: ReactNode }): JSX.Element {

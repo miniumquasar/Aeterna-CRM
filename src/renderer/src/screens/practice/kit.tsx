@@ -6,9 +6,9 @@
  * and a secret shown for 30 seconds with Copy (the clipboard is cleared 30
  * seconds after copying). Owned by the references domain.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Copy, Eye, EyeOff, LockKeyhole, LockKeyholeOpen } from 'lucide-react'
+import { LockKeyhole, LockKeyholeOpen } from 'lucide-react'
 import type { AgentAuthorisation, VaultStatus } from '@shared/contracts/references'
 import {
   AUTHORISATION_STATUS_TONES,
@@ -24,7 +24,7 @@ import {
 } from '@shared/domain/reference-types'
 import type { Channel } from '@shared/ipc/contract'
 import { PasswordField } from '@renderer/components/session/PasswordField'
-import { Field, GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
+import { Field, FormProblem, GlassBadge, GlassButton, SealedValue, Tooltip, toast } from '@renderer/components/ui'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
@@ -92,15 +92,8 @@ export function LoginFlagBadges({ flags }: { flags: readonly LoginFlag[] }): JSX
   )
 }
 
-/** A label above a value, for a facts list (the References tab's rows). */
-export function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }): JSX.Element {
-  return (
-    <div className={cx('min-w-0', className)}>
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{label}</dt>
-      <dd className="mt-0.5 break-words text-sm leading-6 text-fg">{children}</dd>
-    </div>
-  )
-}
+/** The design system's fact, for a facts list (the References tab's rows) (D-05). */
+export { Fact } from '@renderer/components/ui'
 
 /** A section heading inside a card or dialog. */
 export function SectionTitle({ children }: { children: string }): JSX.Element {
@@ -253,7 +246,7 @@ export interface SecretRevealProps {
   seconds?: number
 }
 
-/** A secret kept hidden until asked for, shown for a while with Copy and Hide, then hidden again. */
+/** A secret kept hidden until asked for, shown for a while with Copy and Hide, then hidden again; drawn by the design system's sealed value (D-05). */
 export function SecretReveal({ load, what, blocked, seconds = SECRET_SHOWN_SECONDS }: SecretRevealProps): JSX.Element {
   const [value, setValue] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -281,49 +274,31 @@ export function SecretReveal({ load, what, blocked, seconds = SECRET_SHOWN_SECON
   }
 
   if (blocked) return <span className="text-[13px] text-fg-muted">{blocked}</span>
-  if (value === null) {
-    return (
-      <GlassButton size="sm" variant="ghost" icon={Eye} loading={busy} onClick={() => void show()} aria-label={`Show the ${what.toLowerCase()} (recorded in the audit log)`} data-print="hide">
-        Show
-      </GlassButton>
-    )
-  }
   return (
     <span className="inline-flex max-w-full flex-col gap-1">
-      <span className="flex flex-wrap items-center gap-1.5">
-        <Reference className="select-all whitespace-pre-wrap break-all rounded-lg bg-surface px-2 py-1 text-sm">{value}</Reference>
-        <Tooltip content={`Copy the ${what.toLowerCase()}`} describe={false}>
-          <GlassButton size="sm" variant="ghost" iconOnly icon={Copy} aria-label={`Copy the ${what.toLowerCase()}`} onClick={() => void copySecret(value, what)} />
-        </Tooltip>
-        <Tooltip content="Hide" describe={false}>
-          <GlassButton
-            size="sm"
-            variant="ghost"
-            iconOnly
-            icon={EyeOff}
-            aria-label={`Hide the ${what.toLowerCase()}`}
-            onClick={() => {
-              setValue(null)
-              setDraining(false)
-            }}
-          />
-        </Tooltip>
-      </span>
-      <span aria-hidden className="block h-0.5 w-full overflow-hidden rounded bg-fg/[0.08]">
-        <span className="block h-full bg-accent/60 motion-reduce:hidden" style={{ width: draining ? '0%' : '100%', transition: draining ? `width ${seconds}s linear` : 'none' }} />
-      </span>
+      <SealedValue
+        label={what}
+        revealed={value}
+        busy={busy}
+        onReveal={() => void show()}
+        onHide={() => {
+          setValue(null)
+          setDraining(false)
+        }}
+        onCopy={value === null ? undefined : () => void copySecret(value, what)}
+      />
+      {value !== null && (
+        <span aria-hidden className="block h-0.5 w-full overflow-hidden rounded bg-fg/[0.08]">
+          <span className="block h-full bg-accent/60 motion-reduce:hidden" style={{ width: draining ? '0%' : '100%', transition: draining ? `width ${seconds}s linear` : 'none' }} />
+        </span>
+      )}
     </span>
   )
 }
 
-/** A form's refusal that names no field, shown above the buttons. */
+/** A form's refusal that names no field, shown above the buttons: the design system's form problem without the mark or the gap (D-05). */
 export function Problem({ id, message }: { id: string; message: string | null }): JSX.Element | null {
-  if (!message) return null
-  return (
-    <p id={id} role="alert" className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] leading-5 text-danger">
-      {message}
-    </p>
-  )
+  return <FormProblem id={id} message={message} icon={false} spaced={false} />
 }
 
 export { Field }

@@ -30,6 +30,13 @@ window.matchMedia ??= ((query: string) => ({
   dispatchEvent: () => false
 })) as unknown as typeof window.matchMedia
 
+// jsdom has no ResizeObserver; the chart kit's containers (the design gallery's charts) need one.
+window.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+} as unknown as typeof window.ResizeObserver
+
 afterEach(() => cleanup())
 
 const LOADING = 'slot-loading'

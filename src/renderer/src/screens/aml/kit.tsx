@@ -5,7 +5,6 @@
  * queries a change makes stale, and a "when" cell. Owned by the aml domain.
  */
 import { useState, type ReactNode } from 'react'
-import { Copy, Eye, EyeOff } from 'lucide-react'
 import {
   AML_STATE_LABELS,
   AML_STATE_TONES,
@@ -32,7 +31,7 @@ import {
 import { REAUTH_ACTIONS } from '@shared/contracts/auth'
 import type { CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
-import { GlassBadge, GlassButton, Reference, Tooltip, toast } from '@renderer/components/ui'
+import { GlassBadge, SealedValue, toast } from '@renderer/components/ui'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { useApiMutation } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
@@ -133,26 +132,18 @@ export function WhenCell({ at, under }: { at: string; under?: ReactNode }): JSX.
   )
 }
 
-/** A label above a value, for a facts list. */
-export function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }): JSX.Element {
-  return (
-    <div className={cx('min-w-0', className)}>
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{label}</dt>
-      <dd className="mt-0.5 break-words text-sm leading-6 text-fg">{children}</dd>
-    </div>
-  )
-}
+/** The design system's fact, under the name this kit's screens use (D-05). */
+export { Fact } from '@renderer/components/ui'
 
 /** A value, or a quiet dash when there is none. */
 export function orDash(value: string | null | undefined): ReactNode {
   return value ? value : <span className="text-fg-subtle">—</span>
 }
 
-const MASKED = '•••• •••• ••'
-
 /**
  * The sealed ID document number of a check: dots until shown with the eye
- * (which the main process records in the audit log), with a copy button.
+ * (which the main process records in the audit log), with a copy button,
+ * drawn by the design system's sealed value (D-05).
  * It is shown only to a manager or a partner who entered their password
  * lately: a refusal for want of it asks for the password and tries once more.
  */
@@ -173,42 +164,19 @@ export function SealedIdNumber({ checkId, set, label = 'ID document number' }: {
     setShown(r.value)
     return r.value
   }
-  if (!set) return <span className="text-fg-subtle">Not held</span>
   return (
-    <span className="inline-flex min-w-0 items-center gap-1">
-      <Reference className="truncate">{shown ?? MASKED}</Reference>
-      <Tooltip content={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()} (recorded in the audit log)`} describe={false}>
-        <GlassButton
-          variant="ghost"
-          size="sm"
-          iconOnly
-          icon={shown ? EyeOff : Eye}
-          loading={look.isPending}
-          aria-label={shown ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
-          data-print="hide"
-          onClick={(e) => {
-            e.stopPropagation()
-            if (shown) setShown(null)
-            else void open()
-          }}
-        />
-      </Tooltip>
-      <Tooltip content={`Copy the ${label.toLowerCase()}`} describe={false}>
-        <GlassButton
-          variant="ghost"
-          size="sm"
-          iconOnly
-          icon={Copy}
-          aria-label={`Copy the ${label.toLowerCase()}`}
-          data-print="hide"
-          onClick={(e) => {
-            e.stopPropagation()
-            void open().then((v) => {
-              if (v) void copyText(v, label)
-            })
-          }}
-        />
-      </Tooltip>
-    </span>
+    <SealedValue
+      label={label}
+      held={set}
+      revealed={shown}
+      busy={look.isPending}
+      onReveal={() => void open()}
+      onHide={() => setShown(null)}
+      onCopy={() => {
+        void open().then((v) => {
+          if (v) void copyText(v, label)
+        })
+      }}
+    />
   )
 }
