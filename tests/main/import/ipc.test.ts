@@ -3,14 +3,19 @@
  * import and undo (partners only, OD-4 (b)); the file held behind a token; the status the screens
  * and the setup wizard read; the report saved; the passwords previewed and
  * loaded through the vault; the commit held to the file its report was made
- * from; the data explorer's channels.
+ * from; what a partner leaves out of an import (07 §5): refused when it
+ * names a sheet the import needs, held to the preview at commit, and carried
+ * by the result and the list of imports; the data explorer's channels.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setBackupPlatform } from '@main/backup/platform'
+import { REQUIRED_SHEETS } from '@main/import/adapters/master-workbook'
 import { setImportPlatform } from '@main/import/platform'
 import { clearSelections } from '@main/import/selections'
+import { OMIT_MAX_CLIENT_KEYS, OMIT_MAX_SHEETS } from '@main/import/service'
+import type { ImportOmissionRequest, ImportReport } from '@shared/contracts/import'
 import { setupProgressStates } from '@main/auth/setup-state'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
 import { createTestDb } from '../../helpers/db'
@@ -199,6 +204,134 @@ describe('import handlers', () => {
     const done = await ipc.ok('import.commit', { token: chosen!.token, fingerprint: again.fingerprint })
     const batch = db.prepare('SELECT file_sha256 FROM import_batches WHERE id = ?').get(done.batchId) as { file_sha256: string }
     expect(batch.file_sha256).not.toBe(original.sha256)
+  }, 60_000)
+
+  it('refuses to leave out a sheet the import needs, a sheet the workbook has no place for, or more than a preview takes, naming the field (07 §5)', async () => {
+    const { ipc } = practice()
+    ipc.signInAs('partner')
+    workbookPath = (await fixtureFile()).path
+    const chosen = await ipc.ok('import.chooseFile', undefined)
+    const token = chosen!.token
+    expect(REQUIRED_SHEETS).toEqual(['Clients', 'Contacts', 'Deadline_Calendar', 'Self_Assessment'])
+    for (const sheet of REQUIRED_SHEETS) {
+      expect(await ipc.call('import.preview', { token, omit: { sheets: [sheet] } })).toEqual({ ok: false, error: { code: 'invalid', message: `The ${sheet} sheet can’t be left out: the import needs it.`, field: 'sheets' } })
+    }
+    // Named among sheets that may be left out, and with clients too, it is still refused.
+    expect(await ipc.call('import.preview', { token, omit: { clientKeys: ['C0003'], sheets: ['VAT', 'Contacts', 'Email_Directory'] } })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'sheets', message: expect.stringContaining('Contacts') } })
+    expect(await ipc.call('import.preview', { token, omit: { sheets: ['No_Such_Sheet'] } })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'sheets', message: 'The workbook has no sheet called No_Such_Sheet.' } })
+    // At most 20 sheets and 500 clients, each a name.
+    const names = (n: number, prefix: string): string[] => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`)
+    expect(OMIT_MAX_SHEETS).toBe(20)
+    expect(OMIT_MAX_CLIENT_KEYS).toBe(500)
+    expect(await ipc.call('import.preview', { token, omit: { sheets: names(OMIT_MAX_SHEETS + 1, 'Sheet_') } })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'sheets' } })
+    expect(await ipc.call('import.preview', { token, omit: { clientKeys: names(OMIT_MAX_CLIENT_KEYS + 1, 'C') } })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'clientKeys' } })
+    expect(await ipc.call('import.preview', { token, omit: { clientKeys: ['C0003', ' '] } })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'clientKeys' } })
+    // None of them made a preview, so there is no report to save and nothing to import.
+    expect(await ipc.call('import.saveReport', { token })).toMatchObject({ ok: false, error: { code: 'conflict' } })
+    expect(await ipc.call('import.commit', { token, fingerprint: 'a'.repeat(64) })).toMatchObject({ ok: false, error: { code: 'conflict' } })
+  })
+
+  it('leaves a client and optional sheets out of a preview, holds the commit to that choice, and says what was left out in the result and in the list of imports (07 §5)', async () => {
+    const { ipc, db } = practice()
+    ipc.signInAs('partner')
+    workbookPath = (await fixtureFile()).path
+    const chosen = await ipc.ok('import.chooseFile', undefined)
+    const token = chosen!.token
+    const nothing = { clientKeys: [], sheets: [], cascade: [] }
+    const heldRows = (report: ImportReport): number => report.tables.find((t) => t.table === 'import_held_rows')?.stats.insert ?? 0
+    const whole = await ipc.ok('import.preview', { token })
+    expect(whole.report.leftOut).toEqual(nothing)
+    // Named out of order and more than once: the set is what counts.
+    const preview = await ipc.ok('import.preview', { token, omit: { clientKeys: ['C0003', ' C0003 '], sheets: ['Email_Directory', 'Data_Issues', 'Email_Directory'] } })
+    const leftOut = preview.report.leftOut
+    expect(leftOut).toMatchObject({ clientKeys: ['C0003'], sheets: ['Data_Issues', 'Email_Directory'] })
+    expect(leftOut.cascade[0]).toEqual({ table: 'clients', label: 'Clients', count: 1 })
+    expect(preview.fingerprint).not.toBe(whole.fingerprint)
+    expect(preview.report.clientMatching.new).toBe(whole.report.clientMatching.new - 1)
+    // A sheet left out is not read: the two addresses the email directory would have had held are not in the plan.
+    expect(heldRows(whole.report) - heldRows(preview.report)).toBe(2)
+    expect(preview.markdown).toContain('## Left out on purpose')
+
+    // The last preview is the one that counts: the whole preview's fingerprint no longer imports anything.
+    expect(await ipc.call('import.commit', { token, fingerprint: whole.fingerprint })).toMatchObject({ ok: false, error: { code: 'conflict' } })
+    // A commit that names another set is refused, however right its fingerprint.
+    const others: ImportOmissionRequest[] = [{}, { clientKeys: ['C0003'] }, { sheets: ['Data_Issues', 'Email_Directory'] }, { clientKeys: ['C0004'], sheets: ['Data_Issues', 'Email_Directory'] }, { clientKeys: ['C0003'], sheets: ['Email_Directory'] }]
+    for (const omit of others) {
+      expect(await ipc.call('import.commit', { token, fingerprint: preview.fingerprint, omit })).toEqual({ ok: false, error: { code: 'conflict', message: 'What to leave out has changed since the preview. Preview the workbook again.' } })
+    }
+    // And one that names a sheet the import needs is refused as the preview would be.
+    expect(await ipc.call('import.commit', { token, fingerprint: preview.fingerprint, omit: { clientKeys: ['C0003'], sheets: ['Clients'] } })).toMatchObject({ ok: false, error: { code: 'invalid', field: 'sheets' } })
+    expect(count(db, 'import_batches')).toBe(0)
+    expect(count(db, 'clients')).toBe(0)
+
+    // The same set, listed another way, is the preview's own: the import goes ahead and says what it left out.
+    const done = await ipc.ok('import.commit', { token, fingerprint: preview.fingerprint, omit: { sheets: ['Email_Directory', 'Data_Issues'], clientKeys: ['C0003', 'C0003'] } })
+    expect(done.omitted).toEqual(leftOut)
+    expect(done.totals.insert).toBe(preview.report.totals.insert)
+    expect(count(db, 'clients')).toBe(6)
+    expect(count(db, 'clients', "legacy_ref = 'C0003'")).toBe(0)
+    expect(count(db, 'import_held_rows', "kind = 'email'")).toBe(0)
+    const first = await ipc.ok('import.status', undefined)
+    expect(first.clients).toEqual({ total: 6, imported: 6 })
+    expect(first.batches).toHaveLength(1)
+    expect(first.batches[0]).toMatchObject({ id: done.batchId, status: 'committed', omitted: leftOut })
+    expect(first.latest?.omitted).toEqual(leftOut)
+
+    // Imported again later with nothing left out: each import in the list says what it left out, the newest first.
+    const again = await ipc.ok('import.preview', { token })
+    expect(again.report.leftOut).toEqual(nothing)
+    expect(again.report.clientMatching).toMatchObject({ linked: 6, new: 1 })
+    // No omission named: the commit replays the preview's own, which is none.
+    const second = await ipc.ok('import.commit', { token, fingerprint: again.fingerprint })
+    expect(second.omitted).toEqual(nothing)
+    const later = await ipc.ok('import.status', undefined)
+    expect(later.batches.map((b) => [b.id, b.omitted])).toEqual([
+      [second.batchId, nothing],
+      [done.batchId, leftOut]
+    ])
+    expect(later.latest).toMatchObject({ id: second.batchId, omitted: nothing })
+    expect(later.clients).toEqual({ total: 7, imported: 7 })
+    expect(count(db, 'import_held_rows', "kind = 'email'")).toBe(2)
+  }, 60_000)
+
+  /**
+   * P5.9's entry was written while OD-4 was open ("a manager may preview with
+   * an omission, only a partner commits it"). The owner chose (b) on 2 Nov
+   * 2026: Import is for partners and the main process refuses everyone else
+   * (07 §10: "partner (manager if OD-4 (a))"), so an omission gives a manager
+   * no preview either.
+   */
+  it('only a partner previews or imports with something left out: a manager and a member of staff are refused both before the omission is read (OD-4 (b))', async () => {
+    const { ipc, db } = practice()
+    ipc.signInAs('partner')
+    workbookPath = (await fixtureFile()).path
+    const chosen = await ipc.ok('import.chooseFile', undefined)
+    const token = chosen!.token
+    const omit = { clientKeys: ['C0003'], sheets: ['Email_Directory'] }
+    const preview = await ipc.ok('import.preview', { token, omit })
+    const before = ipc.auditCount()
+    for (const role of ['manager', 'staff'] as const) {
+      ipc.signInAs(role)
+      expect(await ipc.call('import.preview', { token, omit })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can preview an import.' } })
+      // The role is refused first: a set that could never be left out is not looked at.
+      expect(await ipc.call('import.preview', { token, omit: { sheets: ['Clients'] } })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can preview an import.' } })
+      expect(await ipc.call('import.commit', { token, fingerprint: preview.fingerprint, omit })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can import the workbook.' } })
+      expect(await ipc.call('import.commit', { token, fingerprint: preview.fingerprint })).toMatchObject({ ok: false, error: { code: 'forbidden', message: 'Only a partner can import the workbook.' } })
+    }
+    expect(ipc.auditCount()).toBe(before)
+    expect(count(db, 'import_batches')).toBe(0)
+    expect(count(db, 'clients')).toBe(0)
+    // The partner's preview is still the one in place, and the partner imports it.
+    ipc.signInAs('partner')
+    const done = await ipc.ok('import.commit', { token, fingerprint: preview.fingerprint })
+    expect(done.omitted).toMatchObject(omit)
+    expect(count(db, 'clients', "legacy_ref = 'C0003'")).toBe(0)
+    expect((await ipc.ok('import.status', undefined)).latest).toMatchObject({ id: done.batchId, omitted: omit })
+    // What an import left out is in the list of imports, which only a partner is given.
+    for (const role of ['manager', 'staff'] as const) {
+      ipc.signInAs(role)
+      expect(await ipc.ok('import.status', undefined)).toMatchObject({ imported: true, latest: null, batches: [], can: { preview: false, commit: false } })
+    }
   }, 60_000)
 
   it('the data explorer answers the catalogue and a page', async () => {
