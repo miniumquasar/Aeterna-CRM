@@ -749,7 +749,15 @@ The presenters written in `06_Plan.md` Phases 3G and 3H use the names. What comp
 | `shadow-raised` | `var(--inner-highlight), var(--elev-1), var(--elev-pop)` | Skip link and 2 other places |
 | `shadow-focus` | `0 0 0 2px rgb(var(--focus) / 0.9)` | Focus on non-button targets (e.g. badges wrapped for a tooltip in `system/backups/BackupTable.tsx`) |
 
-Neutral black and white shadows and highlights are written as literals in several components (`Checkbox`, `Toggle`, `RadioCards`, `btn-primary` inset highlight, `BrandMark`, `AppearanceSection`). See GAP-UI-02.
+Shadow and highlight colours come from the theme: a drop or inset shadow is drawn in the `--shadow` channel (`rgb(var(--shadow) / a)`, a near-black tinted to the palette, with the component's own strength `a`), and a surface's top-edge highlight in `--highlight` (through `--inner-highlight`). The controls settled by P3.36:
+
+| Component | Literal | Settled as |
+|---|---|---|
+| `Toggle` (on) | Track inset `rgb(0 0 0 / 0.18)`; knob shadow `rgb(0 0 0 / 0.3)` and edge `rgb(0 0 0 / 0.06)` | Token: `rgb(var(--shadow) / 0.18)`, `/ 0.3`, `/ 0.06` |
+| `Checkbox` (ticked) | Top-edge highlight `rgb(255 255 255 / 0.2)` on the accent fill | **Exception (pure white).** It lights the accent fill, not a glass surface, so the surface highlight (`--highlight`, tinted and at 0.12 in Night) does not fit; the same white inset is on `.btn-primary`. The accent holds white text (`accentFg`, §2.9) in every palette, so white reads on it |
+| `RadioCards` check badge | `bg-black/80`, `text-white`, `ring-white/80`, shadow `rgb(0 0 0 / 0.45)` | **Exception (pure black and white).** The badge sits on a preview of any palette in either mode (Appearance's theme cards), so it must not follow the active theme: a near-solid black disc stands out from light and mid-tone previews, the white ring from dark ones |
+
+Still literal, settled the same way by P3.36a and P3.36b: the white insets and black hover and press shades of `.btn-primary` and `.btn-danger` and the specular's white (`styles/glass.css`), the print background and chart strokes `#ffffff` (`styles/print.css`), `BrandMark`'s white inset, `AppearanceSection`'s swatch insets and `DesignGallery`'s swatch inset. See GAP-UI-02.
 
 ### 5.4 Glass layers
 
@@ -1057,7 +1065,7 @@ The approval is saved with the return (`vat_returns.client_approved_on`, `client
 | Id | Area | Gap | Required | Where |
 |---|---|---|---|---|
 | GAP-UI-01 | Charts | Two recharts implementations: Home's own `DeadlinesChart` and the shared kit under `screens/forecast/charts/` (also used by Reports). The brief's description of an SVG kit does not match the code: both are recharts | One chart kit in `components/`, all colours from tokens | §2.8 |
-| GAP-UI-02 | Colour | Literal colours outside the tokens: Home gridline `rgba(...)` (`DeadlinesChart.tsx:44`); `inkOn()` returned `#111318` / `#ffffff` (`forecast/charts/scale.ts:38`; settled by P3.44, it now picks between `tokens.text` and `tokens.window`); black and white shadows, highlights and check badge in `Checkbox`, `Toggle`, `RadioCards`, `.btn-primary`, `BrandMark`, `AppearanceSection`, `DesignGallery`; print background `#ffffff`. `ARCHITECTURE.md` says no component hard-codes a colour | Neutral ink and highlight tokens (or explicit, documented exceptions for pure white and black) | §2.8, §5.3 |
+| GAP-UI-02 | Colour | Literal colours outside the tokens: Home gridline `rgba(...)` (`DeadlinesChart.tsx:44`); `inkOn()` returned `#111318` / `#ffffff` (`forecast/charts/scale.ts:38`; settled by P3.44, it now picks between `tokens.text` and `tokens.window`); black and white shadows, highlights and check badge in `Checkbox`, `Toggle`, `RadioCards` (settled by P3.36: `Toggle` on the `--shadow` token, the other two documented exceptions in §5.3), `.btn-primary`, `BrandMark`, `AppearanceSection`, `DesignGallery`; print background `#ffffff`. `ARCHITECTURE.md` says no component hard-codes a colour | Neutral ink and highlight tokens (or explicit, documented exceptions for pure white and black) | §2.8, §5.3 |
 | GAP-UI-03 | Shape | `rounded-card`, `rounded-control`, `shadow-glass` defined, never used; radius scale lives in arbitrary classes | Named radius scale, used | §5.2, §5.3 |
 | GAP-UI-04 | Type | No named type scale; 17 arbitrary pixel sizes | `fontSize` tokens for the roles in §4.3 | §4.3 |
 | GAP-UI-05 | Layout | Viewport breakpoints; `sm`/`md`/`lg` always match at the 1024px minimum window and 100% zoom | Container queries on the main panel; tested at 100/125/150% zoom | §6.4 |

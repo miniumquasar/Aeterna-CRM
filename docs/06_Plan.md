@@ -3062,6 +3062,24 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Branch: `refactor/design-scales`
   - Commit: `refactor(design): replace or document literal colours in the controls`
 
+- [ ] P3.36a Settle the literal colours in the stylesheets and the brand mark
+  - Why: GAP-UI-02, the rest of P3.36's list (P3.36's Acceptance names this task). `styles/glass.css` draws `.btn-primary`'s and `.btn-danger`'s white insets (`rgb(255 255 255 / 0.2)`, `0.32`, `0.16`, `0.22`), their black hover and press shades (`rgb(0 0 0 / var(--hover-shade))`, `--press-shade`) and the specular's white (`.specular`); `styles/print.css` paints the page `#ffffff` and chart strokes and fills `#ffffff`; `components/layout/BrandMark.tsx` has a white inset (`rgb(255_255_255/0.28)`). The print background is in `print.css`, not `styles/index.css` as P3.36 listed it.
+  - Files: `src/renderer/src/styles/glass.css`, `src/renderer/src/styles/print.css`, `src/renderer/src/components/layout/BrandMark.tsx`; `docs/03_UI_Spec.md` §5.3
+  - Depends on: P3.36
+  - Acceptance: each literal is replaced by a token (`--shadow`, `--highlight`, or a print token) or listed in §5.3's table as a documented pure-white/black exception with its reason, as P3.36 did for the controls; §5.3's "Still literal" line drops these files.
+  - Verify: `npm test -- tests/renderer/design tests/shared/design`, `python3 docs/design/validate.py`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/design-scales`
+  - Commit: `refactor(design): replace or document literal colours in the stylesheets`
+
+- [ ] P3.36b Settle the literal colours in Appearance and the design gallery
+  - Why: GAP-UI-02, the last of P3.36's list. `screens/settings/AppearanceSection.tsx` draws its swatch insets in white and black (`rgb(255_255_255/0.28)`, `rgb(0_0_0/0.25)`, `rgb(255_255_255/0.22)`), and `screens/system/DesignGallery.tsx` a white swatch inset (`rgb(255_255_255/0.18)`).
+  - Files: `src/renderer/src/screens/settings/AppearanceSection.tsx`, `src/renderer/src/screens/system/DesignGallery.tsx`; `docs/03_UI_Spec.md` §5.3
+  - Depends on: P3.36a
+  - Acceptance: each literal is replaced by a token or listed in §5.3's table as a documented exception with its reason (a swatch previews another palette, so it may not follow the active theme); §5.3's "Still literal" line is removed, and GAP-UI-02's row in §10 marks the component literals settled.
+  - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/design-scales`
+  - Commit: `refactor(design): replace or document literal colours in the swatches`
+
 - [ ] P3.37 Apply the serif rule to the setup wizard heading
   - Why: GAP-UI-14 (`SetupWizard.tsx:89` is Inter)
   - Files: `src/renderer/src/screens/setup/SetupWizard.tsx`
