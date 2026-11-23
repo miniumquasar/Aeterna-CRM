@@ -1,17 +1,14 @@
 /**
- * The dialogs behind the Registers tab: workplace pensions, the Self
- * Assessment registration and sources of income, links to other clients,
- * other names, and partners, members and trustees. References are checked
- * as they are typed and kept, with a note, when they don't pass. The PAYE
- * scheme and tax year dialogs live in PayrollDialogs.tsx and are re-exported
- * here, so importers are unchanged.
+ * The dialogs behind the Registers tab: sources of income, links to other
+ * clients, other names, and partners, members and trustees. References are
+ * checked as they are typed and kept, with a note, when they don't pass. The
+ * PAYE scheme and tax year dialogs live in PayrollDialogs.tsx, the workplace
+ * pension dialog in PensionDialog.tsx and the Self Assessment registration
+ * dialog in SaDialog.tsx; all are re-exported here, so importers are
+ * unchanged.
  */
 import { useMemo, useState } from 'react'
 import {
-  DECLARATION_STATUSES,
-  DECLARATION_STATUS_LABELS,
-  FILING_ROUTES,
-  FILING_ROUTE_LABELS,
   INCOME_SOURCE_KINDS,
   INCOME_SOURCE_LABELS,
   LINK_KINDS,
@@ -19,210 +16,36 @@ import {
   MEMBER_KIND_LABELS,
   OTHER_NAME_KINDS,
   OTHER_NAME_KIND_LABELS,
-  PENSION_PROVIDERS,
-  SA_STATUSES,
-  SA_STATUS_LABELS,
   SYMMETRIC_LINKS,
   emailProblem,
   linkStatement,
-  normaliseTaxYear,
   phoneProblem,
   type ClientLink,
   type ClientMember,
-  type DeclarationStatus,
-  type FilingRoute,
   type IncomeSource,
   type IncomeSourceKind,
   type LinkKind,
   type MemberKind,
   type OtherName,
-  type OtherNameKind,
-  type PensionScheme,
-  type SaRegistration,
-  type SaStatus
+  type OtherNameKind
 } from '@shared/contracts/clients'
 import { todayInLondon } from '@shared/domain/dates'
 import { validateLinkInput } from '@shared/domain/registers'
-import { checkLetterCode, checkNino, checkUtr, formatUtr } from '@shared/domain/references'
-import { Checkbox, DateInput, Field, MoneyInput, RadioCards, Select, TextArea, TextInput, Toggle } from '@renderer/components/ui'
+import { checkNino, checkUtr, formatUtr } from '@shared/domain/references'
+import { DateInput, Field, MoneyInput, RadioCards, Select, TextArea, TextInput, Toggle } from '@renderer/components/ui'
 import { ClientPicker, ReferenceField, SealedField } from '../kit/fields'
 import { FormDialog, Pair } from '../kit/ui'
 import { useRegisterDialog } from './useRegisterDialog'
 
 export { PayrollSchemeDialog, PayrollYearDialog } from './PayrollDialogs'
+export { PensionDialog } from './PensionDialog'
+export { SaDialog } from './SaDialog'
 
 const options = <K extends string>(keys: readonly K[], labels: Record<K, string>): Array<{ value: K; label: string }> => keys.map((k) => ({ value: k, label: labels[k] }))
 const t = (s: string): string | null => s.trim() || null
 const useToday = (): string => useMemo(() => todayInLondon(), [])
 
-// ── Workplace pensions ──────────────────────────────────────────────────────
-
-export function PensionDialog({ clientId, pension, onClose }: { clientId: number; pension: PensionScheme | null; onClose: () => void }): JSX.Element {
-  const today = useToday()
-  const [provider, setProvider] = useState(pension?.provider ?? '')
-  const [letter, setLetter] = useState(pension?.letterCode ?? '')
-  const [duties, setDuties] = useState<string | null>(pension?.dutiesStartDate ?? null)
-  const [declared, setDeclared] = useState<string | null>(pension?.declarationDate ?? null)
-  const [status, setStatus] = useState<DeclarationStatus | ''>(pension?.declarationStatus ?? '')
-  const [paid, setPaid] = useState<string | null>(pension?.lastPaymentDate ?? null)
-  const [notes, setNotes] = useState(pension?.notes ?? '')
-  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.savePension', remove: 'clients.removePension' }, onClose)
-
-  const submit = (): void => {
-    const values = { provider: t(provider), letterCode: t(letter), dutiesStartDate: duties, declarationDate: declared, declarationStatus: status || null, lastPaymentDate: paid, notes: t(notes) }
-    save(pension ? { clientId, id: pension.id, values } : { clientId, values }, () => (pension ? 'Workplace pension saved' : 'Workplace pension added'))
-  }
-
-  return (
-    <FormDialog
-      open
-      onClose={onClose}
-      title={pension ? `Workplace pension${pension.provider ? ` with ${pension.provider}` : ''}` : 'Add a workplace pension'}
-      what="add or change workplace pensions"
-      description="The re-declaration of compliance is due within five months of each third anniversary of the duties start date; the deadlines follow this date."
-      size="lg"
-      saveLabel={pension ? 'Save pension' : 'Add pension'}
-      saving={saving}
-      onSave={submit}
-      onRemove={pension ? () => void remove({ id: pension.id }, { title: 'Remove this workplace pension?', body: 'The re-declaration deadlines worked out from its duties start date are set aside.', confirmLabel: 'Remove pension', done: 'Workplace pension removed' }) : undefined}
-      removeLabel="Remove pension"
-      removing={removing}
-      problem={form.problem}
-    >
-      <Pair>
-        <Field label="Provider" optional>
-          <TextInput value={provider} onChange={(e) => setProvider(e.target.value)} list="pension-providers" autoFocus autoComplete="off" />
-          <datalist id="pension-providers">
-            {PENSION_PROVIDERS.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
-        </Field>
-        <ReferenceField
-          label="The Pensions Regulator letter code"
-          value={letter}
-          onChange={(v) => {
-            setLetter(v)
-            form.clear('letterCode')
-          }}
-          check={checkLetterCode}
-          shape="10 digits, one per employer"
-          error={form.errors.letterCode ?? null}
-        />
-      </Pair>
-      <Pair>
-        <Field label="Duties start date" optional hint="The staging date; re-declarations are worked out from it" error={form.errors.dutiesStartDate ?? null}>
-          <DateInput value={duties} onChange={setDuties} />
-        </Field>
-        <Field label="Last payment to the scheme" optional error={form.errors.lastPaymentDate ?? null}>
-          <DateInput value={paid} onChange={setPaid} max={today} />
-        </Field>
-      </Pair>
-      <Pair>
-        <Field label="Latest declaration" optional>
-          <Select value={status} onChange={setStatus} options={options(DECLARATION_STATUSES, DECLARATION_STATUS_LABELS)} placeholder="Not set" />
-        </Field>
-        <Field label="Declared on" optional error={form.errors.declarationDate ?? null}>
-          <DateInput value={declared} onChange={setDeclared} max={today} />
-        </Field>
-      </Pair>
-      <Field label="Notes" optional>
-        <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
-      </Field>
-    </FormDialog>
-  )
-}
-
-// ── Self Assessment ─────────────────────────────────────────────────────────
-
-export function SaDialog({ clientId, sa, onClose }: { clientId: number; sa: SaRegistration | null; onClose: () => void }): JSX.Element {
-  const today = useToday()
-  const [utr, setUtr] = useState(sa?.utr ?? '')
-  const [status, setStatus] = useState<SaStatus>(sa?.status ?? 'registered')
-  const [registeredOn, setRegisteredOn] = useState<string | null>(sa?.registeredOn ?? null)
-  const [trade, setTrade] = useState(sa?.businessDescription ?? '')
-  const [routes, setRoutes] = useState<FilingRoute[]>(sa?.filingRoutes ?? [])
-  const [first, setFirst] = useState(sa?.firstYearOnFile ?? '')
-  const [last, setLast] = useState(sa?.lastYearOnFile ?? '')
-  const [notes, setNotes] = useState(sa?.notes ?? '')
-  const [local, setLocal] = useState<Record<string, string>>({})
-  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.saveSaRegistration', remove: 'clients.removeSaRegistration' }, onClose)
-
-  const submit = (): void => {
-    const problems: Record<string, string> = {}
-    const f = first.trim() ? normaliseTaxYear(first) : null
-    if (first.trim() && !f) problems.firstYearOnFile = 'The first year on file should be a tax year, like 2019-20.'
-    const l = last.trim() ? normaliseTaxYear(last) : null
-    if (last.trim() && !l) problems.lastYearOnFile = 'The last year on file should be a tax year, like 2025-26.'
-    setLocal(problems)
-    if (Object.keys(problems).length) return
-    save({ clientId, values: { utr: t(utr), status, registeredOn, businessDescription: t(trade), filingRoutes: routes, firstYearOnFile: f, lastYearOnFile: l, notes: t(notes) } }, () => 'Self Assessment registration saved')
-  }
-  const err = (k: string): string | null => local[k] ?? form.errors[k] ?? null
-
-  return (
-    <FormDialog
-      open
-      onClose={onClose}
-      title="Self Assessment registration"
-      what="change Self Assessment registrations"
-      size="lg"
-      saveLabel="Save registration"
-      saving={saving}
-      onSave={submit}
-      onRemove={sa ? () => void remove({ clientId }, { title: 'Remove the Self Assessment registration?', body: 'The sources of income stay on file.', confirmLabel: 'Remove registration', done: 'Registration removed' }) : undefined}
-      removeLabel="Remove registration"
-      removing={removing}
-      problem={form.problem}
-    >
-      <Pair>
-        <ReferenceField
-          label="UTR"
-          value={utr}
-          onChange={(v) => {
-            setUtr(v)
-            form.clear('utr')
-          }}
-          check={checkUtr}
-          format={formatUtr}
-          shape="10 digits"
-          error={form.errors.utr ?? null}
-          autoFocus
-        />
-        <Field label="Where it stands">
-          <Select value={status} onChange={setStatus} options={options(SA_STATUSES, SA_STATUS_LABELS)} />
-        </Field>
-      </Pair>
-      <Pair>
-        <Field label="Registered on" optional error={err('registeredOn')}>
-          <DateInput value={registeredOn} onChange={setRegisteredOn} max={today} />
-        </Field>
-        <Field label="The trade, in a few words" optional hint="For a sole trader or a partner">
-          <TextInput value={trade} onChange={(e) => setTrade(e.target.value)} autoComplete="off" />
-        </Field>
-      </Pair>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-[13px] font-medium text-fg">How the return is filed</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {FILING_ROUTES.map((r) => (
-            <Checkbox key={r} checked={routes.includes(r)} onChange={(on) => setRoutes((x) => (on ? [...x, r] : x.filter((y) => y !== r)))} label={FILING_ROUTE_LABELS[r]} />
-          ))}
-        </div>
-      </fieldset>
-      <Pair>
-        <Field label="First year on file" optional hint="Like 2019-20" error={err('firstYearOnFile')}>
-          <TextInput value={first} onChange={(e) => setFirst(e.target.value)} className="tabular" autoComplete="off" />
-        </Field>
-        <Field label="Last year on file" optional hint="Like 2025-26" error={err('lastYearOnFile')}>
-          <TextInput value={last} onChange={(e) => setLast(e.target.value)} className="tabular" autoComplete="off" />
-        </Field>
-      </Pair>
-      <Field label="Notes" optional>
-        <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
-      </Field>
-    </FormDialog>
-  )
-}
+// ── Sources of income ───────────────────────────────────────────────────────
 
 export function IncomeSourceDialog({ clientId, source, onClose }: { clientId: number; source: IncomeSource | null; onClose: () => void }): JSX.Element {
   const [kind, setKind] = useState<IncomeSourceKind | ''>(source?.kind ?? '')
