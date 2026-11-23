@@ -75,6 +75,19 @@
  *                                Both read the rows through manualRowNotes()
  *                                (src/shared/domain/deadline-plan.ts), so they count exactly what the
  *                                plan notes; added after H18 (C15.17)
+ *   H9                    07 §36.5  open generated rows (rule not `*.hmrc@*`) of current and winding-down
+ *                                clients whose period opens after the client's `ceased_on`: must be 0
+ *   H9a                   07 §36.8  open HMRC rows flagged `hmrc_after_stop` (an open data issue on the
+ *                                row): for review, never fixed by marking them not needed
+ *   H9b                   07 §36.5  open imported or manual rows whose period opens after `ceased_on`, kept
+ *                                in the stop's preview or added later: for review. H9 to H9b by kind; a
+ *                                stored row's opening day is the one the rules give its key, asked as if
+ *                                nothing had stopped, else its period start, its tax year's start or its
+ *                                period end
+ *   H10                   07 §36.5  winding-down clients (Ceased or Dissolved, or dissolved at Companies
+ *                                House; not former) with no `ceased_on`: target 0
+ *   H11                   07 §36.5  former clients with open rows (not kept as history), which every list
+ *                                hides; by kind. H9 to H11 added after H13 (C15.21a)
  *
  * Last in the deadlines section, whether the six-hourly background
  * deadline check is alive (07 §29.2, C6.18d), which the audit log can't
@@ -102,7 +115,10 @@
  * H1 to H8 are the queries of 07 §23.4, with London's day in place of
  * date('now'). The checks of OD-46 (H9 onward, 07 §36) come with the tasks
  * that make what they count: H14 with C15.6b, H16 to H18 with C15.9b, H12
- * and H13 with C15.17.
+ * and H13 with C15.17, H9 to H11 with C15.21a. Every check runs over the
+ * live clients except H9 to H11, which are about the clients that are not:
+ * H9 to H10 over the current and winding-down ones (deadlineClientsSql,
+ * src/main/records/compliance/deadlines.ts), H11 over the former ones.
  *
  *   deadlineCoverage(db, now)
  *       Coverage (07 §29.7, C6.20): for every live client and every kind
@@ -145,9 +161,10 @@ import { liveClientsSql } from '@shared/domain/client-status'
 import { checkVatNumber } from '@shared/domain/references'
 import { addDays, addMonths, addYears, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { PERIOD_CHANGE_ASSUMED, periodsOfAccount } from '@shared/domain/accounting-periods'
-import { RETIRED_RULE_PREFIX, WITHIN_YEAR_ONLY, deadlineKey, isRetired, manualRowNotes, type ManualRowNoteCode, type StoredDeadline } from '@shared/domain/deadline-plan'
-import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, yearEndInUse, type DeadlineFacts, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
+import { RETIRED_RULE_PREFIX, WITHIN_YEAR_ONLY, deadlineKey, isRetired, manualRowNotes, type HmrcFlagCode, type ManualRowNoteCode, type StoredDeadline } from '@shared/domain/deadline-plan'
+import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, taxYearStart, yearEndInUse, type DeadlineFacts, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
+import { deadlineClientsSql } from './deadlines'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, deadlineFacts, loadFacts, type ClientFactsRow } from './facts'
 
 // What it returns is the channel's result (deadlines.health), declared in the compliance contract.
@@ -468,13 +485,19 @@ const ANNUAL_CHAINS: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>([
 /** How far after a closed row its successor is looked for, as afterDeadlineClosed() looks (src/main/records/compliance/deadlines.ts). */
 const SUCCESSOR_MONTHS = 48
 
-/** The live clients' facts, for the ids given (every live client when none are), by client id. */
-function liveFacts(db: Db, now: Date, ids?: readonly number[]): Map<number, DeadlineFacts> {
+/** The facts of the clients `which` selects, for the ids given (all of them when none are), by client id. */
+function factsWhere(db: Db, now: Date, which: string, ids?: readonly number[]): Map<number, DeadlineFacts> {
   const only = ids ? ` AND c.id IN (${IDS})` : ''
-  const rows = all<ClientFactsRow>(db, `SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${LIVE}${only} ORDER BY c.id`, ...(ids ? [JSON.stringify(ids)] : []))
+  const rows = all<ClientFactsRow>(db, `SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${which}${only} ORDER BY c.id`, ...(ids ? [JSON.stringify(ids)] : []))
   if (!rows.length) return new Map()
   return new Map([...loadFacts(db, rows, now)].map(([id, f]) => [id, deadlineFacts(f)]))
 }
+
+/** The live clients' facts, for the ids given (every live client when none are), by client id. */
+const liveFacts = (db: Db, now: Date, ids?: readonly number[]): Map<number, DeadlineFacts> => factsWhere(db, now, LIVE, ids)
+
+/** The current and winding-down clients' facts, for the ids given, by client id. */
+const deadlineClientFacts = (db: Db, now: Date, ids: readonly number[]): Map<number, DeadlineFacts> => factsWhere(db, now, deadlineClientsSql('c'), ids)
 
 /**
  * H16: of the periods the rules give each live client that are under way
@@ -606,6 +629,72 @@ function manualRowsAgainstRules(db: Db, now: Date): ManualCounts {
   })
   return { manual_off_rules: counted(perKind.manual_off_rules), override_stale: counted(perKind.override_stale) }
 }
+
+// ── H9 to H11: stopped, winding-down and former clients (07 §36.5, §36.9, C15.21a) ─
+
+/** Current and winding-down clients: those whose deadlines are worked out and listed (deadlineClientsSql, 07 §36.5). */
+const DEADLINE_CLIENT = deadlineClientsSql('c')
+
+/** The data issue the plan raises on an open HMRC row whose period opens after the business stopped (07 §36.8). */
+const HMRC_AFTER_STOP: HmrcFlagCode = 'hmrc_after_stop'
+
+type StopCounts = Record<'H9' | 'H9a' | 'H9b', Pick<DeadlineHealthCheck, 'count' | 'parts'>>
+
+/**
+ * The open rows of current and winding-down clients with `ceased_on` whose
+ * period opens after it, counted three ways: H9 generated rows the rules
+ * made (rule not `*.hmrc@*`: these must not exist), H9a HMRC rows flagged
+ * `hmrc_after_stop` (an open issue on the row), and H9b imported and manual
+ * rows (kept in the stop's preview or added since). A stored row's opening
+ * day is never stored: it is the day the rules give its key, asked as if
+ * nothing had stopped; failing that its period start, the start of its tax
+ * year, or its period end. Each by kind, counting rows.
+ */
+function rowsAfterStop(db: Db, now: Date): StopCounts {
+  const rows = all<{ client_id: number; id: number; kind: DeadlineKind; period_end: CivilDate; period_start: CivilDate | null; tax_year: string | null; source: string; origin: DeadlineRow['origin']; rule: string; ceased_on: CivilDate; flagged: number }>(
+    db,
+    `SELECT d.client_id, d.id, d.kind, d.period_end, d.period_start, d.tax_year, d.source, d.origin, d.rule, c.ceased_on,
+            EXISTS (SELECT 1 FROM data_issues i WHERE i.entity = 'deadline' AND i.entity_id = CAST(d.id AS TEXT) AND i.kind = ?
+                    AND i.status IN ('open', 'in_progress')) AS flagged
+     FROM deadlines d JOIN clients c ON c.id = d.client_id
+     WHERE ${DEADLINE_CLIENT} AND c.ceased_on IS NOT NULL AND d.status = 'open' AND d.period_end > c.ceased_on
+     ORDER BY d.client_id, d.id`,
+    HMRC_AFTER_STOP
+  )
+  const perKind: Record<keyof StopCounts, Map<DeadlineKind, number>> = { H9: new Map(), H9a: new Map(), H9b: new Map() }
+  if (rows.length) {
+    const facts = deadlineClientFacts(db, now, [...new Set(rows.map((r) => r.client_id))])
+    const given = new Map<number, Map<string, CivilDate>>()
+    const opensOn = (r: (typeof rows)[number]): CivilDate => {
+      let keys = given.get(r.client_id)
+      if (!keys) {
+        const f = facts.get(r.client_id)
+        const ends = rows.filter((x) => x.client_id === r.client_id).map((x) => x.period_end)
+        const range = { from: ends.reduce((a, b) => (compareDates(a, b) <= 0 ? a : b)), to: ends.reduce((a, b) => (compareDates(a, b) >= 0 ? a : b)) }
+        keys = new Map(f ? deadlineOccurrences({ ...f, stopsOn: null }, range).map((o) => [deadlineKey(o), o.opensOn]) : [])
+        given.set(r.client_id, keys)
+      }
+      return keys.get(deadlineKey({ kind: r.kind, periodEnd: r.period_end, source: r.source })) ?? r.period_start ?? (r.tax_year ? taxYearStart(r.tax_year) : null) ?? r.period_end
+    }
+    for (const r of rows) {
+      if (compareDates(opensOn(r), r.ceased_on) <= 0) continue
+      const check: keyof StopCounts | null = HMRC_RULE.test(r.rule) ? (r.flagged ? 'H9a' : null) : r.origin === 'generated' ? 'H9' : 'H9b'
+      if (check) perKind[check].set(r.kind, (perKind[check].get(r.kind) ?? 0) + 1)
+    }
+  }
+  const counted = (m: Map<DeadlineKind, number>): Pick<DeadlineHealthCheck, 'count' | 'parts'> => ({
+    count: [...m.values()].reduce((n, c) => n + c, 0),
+    parts: [...m].sort(([a], [b]) => kindOrder(a) - kindOrder(b)).map(([kind, count]) => ({ kind, count }))
+  })
+  return { H9: counted(perKind.H9), H9a: counted(perKind.H9a), H9b: counted(perKind.H9b) }
+}
+
+/** H10: winding-down clients (Ceased or Dissolved, or dissolved at Companies House; not former) with no `ceased_on`: nothing opening after today is made for them until it is recorded. */
+const windingDownUndated = (db: Db): number => one(db, `SELECT count(*) AS n FROM clients c WHERE ${DEADLINE_CLIENT} AND NOT ${LIVE} AND c.ceased_on IS NULL`)
+
+/** H11: former clients with open rows, hidden from every list (not kept as history); the clients, by kind. */
+const formerClientsHidden = (db: Db): Pick<DeadlineHealthCheck, 'count' | 'parts'> =>
+  byKind(all(db, `SELECT d.client_id, d.kind FROM deadlines d JOIN clients c ON c.id = d.client_id WHERE NOT ${DEADLINE_CLIENT} AND d.status = 'open' AND d.historic = 0`))
 
 // ── HMRC's data readiness (07 §29.3) ────────────────────────────────────────
 
@@ -788,6 +877,7 @@ export function deadlineHealth(db: Db, now: Date = new Date(), options: Deadline
   const readiness = inSection('hmrc_readiness')
   const HMRC_READINESS = ['07 §29.3']
   const manual = manualRowsAgainstRules(db, now)
+  const stopped = rowsAfterStop(db, now)
   return {
     today,
     checks: [
@@ -812,6 +902,11 @@ export function deadlineHealth(db: Db, now: Date = new Date(), options: Deadline
       counted('H18', ['07 §36.4'], 'Confirmation statements filed more than 14 days before their made-up-to date: probably made up early with no date recorded', 'deadlines', csFiledEarly(db)),
       counted('H12', ['07 §36.6'], 'Deadlines kept by hand that the rules don’t give: check the client’s services and dates', 'deadlines', manual.manual_off_rules),
       counted('H13', ['07 §36.6'], 'Deadlines kept by hand with a due date the rules work out differently, overrides included', 'deadlines', manual.override_stale),
+      counted('H9', ['07 §36.5'], 'Deadlines worked out by the rules for a period opening after the business stopped', 'deadlines', stopped.H9),
+      counted('H9a', ['07 §36.8'], 'HMRC still expects a return for a period opening after the business stopped: check it with HMRC', 'deadlines', stopped.H9a),
+      counted('H9b', ['07 §36.5'], 'Deadlines from the workbook or added by hand for a period opening after the business stopped: check they are still needed', 'deadlines', stopped.H9b),
+      counted('H10', ['07 §36.5'], 'Ceased or dissolved clients with no date the business stopped: add it with Stop deadlines…', 'clients', windingDownUndated(db)),
+      counted('H11', ['07 §36.5'], 'Former clients with open deadlines, hidden from every list', 'clients', formerClientsHidden(db)),
       counted('deadline_check_late', ['07 §29.2'], 'The background deadline check hasn’t finished in the last 7 hours while the app was open', 'hours', hours),
       readiness('vat_no_valid_vrn', HMRC_READINESS, 'A running VAT service, and no valid VAT number', 'clients', vatNoValidVrn(db)),
       readiness('vat_number_shared', HMRC_READINESS, 'VAT numbers on more than one live client', 'vat_numbers', vatNumberShared(db)),
