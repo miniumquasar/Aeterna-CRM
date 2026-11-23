@@ -82,7 +82,7 @@ import {
   type HmrcVatObligationStatus,
   type HmrcVatReturnState,
 } from '@shared/contracts/hmrc'
-import type { ImportBatchStatus } from '@shared/contracts/import'
+import type { HeldRowKind, HeldRowStatus, ImportBatchStatus } from '@shared/contracts/import'
 import type { NotificationAudience, NotificationDoneReason, NotificationSeverity } from '@shared/contracts/insights'
 import { CH_CHANGE_CATEGORIES, type AssistantMessage, type ChChange } from '@shared/contracts/integrations'
 import type { LicenceKeyRecord } from '@shared/contracts/licence'
@@ -221,6 +221,8 @@ const UNIONS: Record<string, readonly string[]> = {
   ),
   'hmrc_sync_client_results.outcome': all<NonNullable<HmrcRefreshClientResult['clientOutcome']>>()('unchanged', 'applied', 'held', 'shadow', 'failed', 'stopped'),
   'import_batches.status': all<ImportBatchStatus>()('committed', 'undone'),
+  'import_held_rows.kind': all<HeldRowKind>()('email', 'login'),
+  'import_held_rows.status': all<HeldRowStatus>()('held', 'attributed', 'discarded', 'expired'),
   'itsa_biss.type_of_business': all<Exclude<HmrcItsaBusinessType, 'property_unspecified'>>()('self_employment', 'uk_property', 'foreign_property'),
   'itsa_businesses.accounting_type': all<NonNullable<HmrcItsaBusinessInfo['accountingType']>>()('cash', 'accruals'),
   'itsa_businesses.quarterly_period_type': all<NonNullable<HmrcItsaBusinessInfo['quarterlyPeriodType']>>()('standard', 'calendar'),

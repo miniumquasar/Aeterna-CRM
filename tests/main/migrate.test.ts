@@ -17,6 +17,7 @@ import {
   RANGE_0600_0799_INSTANTS,
 } from "@main/db/migrations/0700_aml/0703_instant_shape";
 import { RANGE_0800_0999_INSTANTS } from "@main/db/migrations/0900_references/0902_instant_shape";
+import { IMPORT_HELD_ROWS_INSTANTS } from "@main/db/migrations/1000_import/1003_import_held_rows";
 import { RANGE_1000_1199_INSTANTS } from "@main/db/migrations/1100_insights/1103_instant_shape";
 import {
   RANGE_1200_1299_GIVEN_INSTANTS,
@@ -994,29 +995,34 @@ describe("the shape of new instants in import and insights", () => {
     const older = new Set(tableNames(before));
     const db = openMemoryDatabase();
     migrate(db, upTo("1199_end"));
-    const made = tableNames(db).filter(
+    // 1103 covers the tables of its fixed list; import_held_rows (1003) makes its own pair.
+    const own = new Set(["import_held_rows"]);
+    const withInstants = tableNames(db).filter(
       (t) => !older.has(t) && instantColumns(db, t).length > 0,
     );
+    const made = withInstants.filter((t) => !own.has(t));
+    expect(withInstants.filter((t) => own.has(t))).toEqual([...own]);
     expect(Object.keys(RANGE_1000_1199_INSTANTS).sort()).toEqual(made);
+    expect(instantColumns(db, "import_held_rows")).toEqual([...IMPORT_HELD_ROWS_INSTANTS]);
     // The range adds no instant to a lower range's table.
     const grown = [...older].filter(
       (t) => instantColumns(db, t).join() !== instantColumns(before, t).join(),
     );
     expect(grown).toEqual([]);
-    for (const table of made) {
+    for (const table of withInstants) {
       const columns = instantColumns(db, table);
-      expect(RANGE_1000_1199_INSTANTS[table], table).toEqual(columns);
-      const own = pair(db, table);
-      expect(own.map((t) => t.name)).toEqual([
+      if (!own.has(table)) expect(RANGE_1000_1199_INSTANTS[table], table).toEqual(columns);
+      const triggers = pair(db, table);
+      expect(triggers.map((t) => t.name)).toEqual([
         `${table}_instant_insert`,
         `${table}_instant_update`,
       ]);
-      expect(own[1].sql).toContain(`BEFORE UPDATE OF ${columns.join(", ")} ON ${table}`);
+      expect(triggers[1].sql).toContain(`BEFORE UPDATE OF ${columns.join(", ")} ON ${table}`);
     }
     // Later migrations keep them: no later range rebuilds these tables.
     const full = openMemoryDatabase();
     migrate(full, MIGRATIONS);
-    for (const table of made)
+    for (const table of withInstants)
       expect(pair(full, table).map((t) => t.sql), table).toEqual(
         pair(db, table).map((t) => t.sql),
       );
