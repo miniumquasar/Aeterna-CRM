@@ -46,7 +46,7 @@ function RiskRow({ r, expanded, onToggle }: { r: ClientRisk; expanded: boolean; 
           aria-expanded={expanded}
           aria-controls={detailId}
           aria-label={`${expanded ? 'Hide' : 'Show'} every reason for ${r.client.name}`}
-          className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus', r.reasons.length === 0 && 'invisible')}
+          className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:text-fg', r.reasons.length === 0 && 'invisible')}
           disabled={r.reasons.length === 0}
         >
           {expanded ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
@@ -60,7 +60,7 @@ function RiskRow({ r, expanded, onToggle }: { r: ClientRisk; expanded: boolean; 
         <span className="w-28 shrink-0">
           <BandBadge band={r.band} />
         </span>
-        <button type="button" className="min-w-0 w-64 shrink-0 truncate rounded text-left text-sm font-medium text-fg hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={() => navigate('clientFile', { clientId: r.client.id })} title={`${r.client.name} (${r.client.code})`}>
+        <button type="button" className="min-w-0 w-64 shrink-0 truncate rounded text-left text-sm font-medium text-fg hover:underline" onClick={() => navigate('clientFile', { clientId: r.client.id })} title={`${r.client.name} (${r.client.code})`}>
           {r.client.name} <Reference className="ml-1 text-xs font-normal text-fg-muted">{r.client.code}</Reference>
         </button>
         <span className="flex min-w-0 flex-1 flex-wrap gap-1.5">

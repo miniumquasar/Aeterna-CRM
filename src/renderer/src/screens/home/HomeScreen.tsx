@@ -137,7 +137,7 @@ function Priorities({ s }: { s: HomeSummary }): JSX.Element {
                   type="button"
                   onClick={() => navigate(p.route as never, p.routeParams)}
                   aria-label={`Open: ${label}`}
-                  className="glass-sunken lift flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left outline-none ring-focus focus-visible:ring-2"
+                  className="glass-sunken lift flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left"
                 >
                   <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', p.daysLeft < 0 ? 'bg-danger-soft text-danger' : 'bg-fg/[0.05] text-fg-muted')} aria-hidden>
                     <Icon size={15} strokeWidth={1.8} />
