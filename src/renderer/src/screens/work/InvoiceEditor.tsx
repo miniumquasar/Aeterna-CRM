@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Plus, Send, X } from 'lucide-react'
 import { SERVICE_KINDS } from '@shared/contracts/clients'
 import { INVOICE_KINDS, INVOICE_KIND_LABELS, VAT_RATES, VAT_RATE_LABELS, VAT_RATE_PERCENT, invoiceTotals, type InvoiceDetail, type InvoiceInput, type InvoiceKind, type InvoiceLineInput, type VatRate } from '@shared/contracts/work'
+import { validateInvoiceInput } from '@shared/domain/invoices'
 import { vatOn } from '@shared/domain/money'
 import { Amount, DateInput, Field, GlassButton, MoneyInput, Segmented, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
@@ -99,16 +100,17 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
   const values = (): InvoiceInput | null => {
     const next: Record<string, string> = {}
     if (!client) next.clientId = kind === 'credit_note' ? 'Choose the client the credit note is for.' : 'Choose the client to invoice.'
-    if (invoiceDate && dueDate && dueDate < invoiceDate) next.dueDate = 'The due date can’t be before the invoice date.'
-    const cleaned: InvoiceLineInput[] = []
+    // An empty line is left out while there are others; the rest are checked by the rules main keeps, numbered as they are shown.
+    const skipped = (l: LineDraft): boolean => lines.length > 1 && !l.description.trim() && l.netPence === null
     const lineProblems: Record<number, string> = {}
-    for (const l of lines) {
-      const empty = !l.description.trim() && l.netPence === null
-      if (empty && lines.length > 1) continue
-      if (!l.description.trim()) lineProblems[l.key] = 'Say what the line is for.'
-      else if (l.netPence === null) lineProblems[l.key] = 'Enter the amount before VAT.'
-      else cleaned.push({ description: l.description.trim(), service: l.service === 'none' ? null : l.service, netPence: l.netPence, vatRate: l.vatRate })
+    for (const p of validateInvoiceInput({ invoiceDate, dueDate, lines })) {
+      const m = /^lines\.(\d+)\./.exec(p.field)
+      const line = m ? lines[Number(m[1])] : undefined
+      if (line) {
+        if (!skipped(line) && !(line.key in lineProblems)) lineProblems[line.key] = p.message
+      } else if (!(p.field in next)) next[p.field] = p.message
     }
+    const cleaned: InvoiceLineInput[] = lines.filter((l) => !skipped(l)).map((l) => ({ description: l.description.trim(), service: l.service === 'none' ? null : l.service, netPence: l.netPence ?? 0, vatRate: l.vatRate }))
     if (Object.keys(lineProblems).length) setLineErrors(lineProblems)
     const mistyped = lines.some((l) => l.key in amountErrors)
     if (Object.keys(next).length || Object.keys(lineProblems).length || mistyped || Object.values(errors).some(Boolean)) {

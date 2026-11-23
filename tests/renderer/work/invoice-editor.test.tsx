@@ -5,7 +5,9 @@
  * after the issue step is refused changes the draft already saved rather
  * than making another and can't switch the draft's kind, Save draft is
  * held while issuing, and a line whose amount box shows a typing mistake
- * is never saved at its last good amount.
+ * is never saved at its last good amount; the shared invoice rules stop a
+ * line with no description or amount and a due date before the invoice date
+ * in main's words before anything is sent, and an empty extra line is left out.
  * Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -296,5 +298,50 @@ describe('a line’s amount', () => {
     await user.click(screen.getByTestId('invoice-issue'))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(callsTo(bridge, 'invoices.save')).toHaveLength(0)
+  })
+})
+
+describe('the rules main keeps, checked before anything is sent (P3.24)', () => {
+  it('names the line with no description and the line with no amount in main’s words, and saves nothing', async () => {
+    const bridge = installBridge(base({ 'invoices.save': () => ok({ invoice: draft, note: null }) }))
+    const user = userEvent.setup()
+    renderWithApp(<InvoiceDialog invoiceId={null} prefill={{ clientId: 1 }} onClose={() => undefined} />)
+    await screen.findByRole('dialog', { name: 'New invoice' })
+    await user.type(await screen.findByRole('textbox', { name: 'Line 1: amount before VAT' }), '1000')
+    await user.click(screen.getByRole('button', { name: /Add a line/ }))
+    await user.type(await screen.findByRole('textbox', { name: 'Line 2: description' }), 'Payroll')
+    await user.click(screen.getByTestId('invoice-save-draft'))
+    expect(await screen.findByText('Enter line 1’s description.')).toBeTruthy()
+    expect(screen.getByText('Enter line 2’s amount.')).toBeTruthy()
+    expect(callsTo(bridge, 'invoices.save')).toHaveLength(0)
+  })
+
+  it('stops a due date before the invoice date with main’s sentence', async () => {
+    const bridge = installBridge(base({ 'invoices.save': () => ok({ invoice: draft, note: null }) }))
+    const user = userEvent.setup()
+    renderWithApp(<InvoiceDialog invoiceId={null} prefill={{ clientId: 1 }} onClose={() => undefined} />)
+    await screen.findByRole('dialog', { name: 'New invoice' })
+    await user.type(await screen.findByRole('textbox', { name: 'Line 1: description' }), 'Annual accounts')
+    await user.type(screen.getByRole('textbox', { name: 'Line 1: amount before VAT' }), '1000')
+    fireEvent.change(screen.getByLabelText(/^Invoice date/), { target: { value: '2026-10-20' } })
+    fireEvent.change(screen.getByLabelText(/^Due/), { target: { value: '2026-10-19' } })
+    await user.click(screen.getByTestId('invoice-save-draft'))
+    expect(await screen.findByText('The due date can’t be before the invoice date.')).toBeTruthy()
+    expect(callsTo(bridge, 'invoices.save')).toHaveLength(0)
+  })
+
+  it('leaves an empty extra line out and saves the rest', async () => {
+    const bridge = installBridge(base({ 'invoices.save': () => ok({ invoice: draft, note: null }) }))
+    const user = userEvent.setup()
+    renderWithApp(<InvoiceDialog invoiceId={null} prefill={{ clientId: 1 }} onClose={() => undefined} />)
+    await screen.findByRole('dialog', { name: 'New invoice' })
+    await user.type(await screen.findByRole('textbox', { name: 'Line 1: description' }), 'Annual accounts')
+    await user.type(screen.getByRole('textbox', { name: 'Line 1: amount before VAT' }), '1000')
+    await user.click(screen.getByRole('button', { name: /Add a line/ }))
+    await screen.findByRole('textbox', { name: 'Line 2: description' })
+    await user.click(screen.getByTestId('invoice-save-draft'))
+    await waitFor(() => expect(callsTo(bridge, 'invoices.save')).toHaveLength(1))
+    const sent = callsTo(bridge, 'invoices.save')[0] as { values: { lines: { description: string; netPence: number }[] } }
+    expect(sent.values.lines).toEqual([expect.objectContaining({ description: 'Annual accounts', netPence: 100000 })])
   })
 })
