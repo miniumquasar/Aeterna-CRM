@@ -181,3 +181,33 @@ HMRC's terms of use ask the software to show, before production, how it meets th
 - the honest answer about clients' HMRC sign-ins: where they are held at all, it is only with the client's written permission, kept apart in the vault, and never used by the software; the HMRC connection never reads the vault.
 
 *Not written yet.*
+
+## 10. The weekly sandbox regression (P8.96) and its GitHub secrets
+
+`.github/workflows/hmrc-sandbox.yml` runs `tools/hmrc-sandbox/regression.ts` every Monday at 06:17 UTC, and on demand (Actions → *HMRC sandbox regression* → *Run workflow*, or `gh workflow run hmrc-sandbox.yml`). GitHub runs the weekly schedule only from the repository's default branch. It calls HMRC's **sandbox only** (`https://test-api.service.hmrc.gov.uk`, written in the script and checked before anything is sent; every other host, production's included, is refused). It checks Hello World, validates the app's own fraud headers (`/validate` for the interactive and the batch set, then `validation-feedback` for `vat-mtd`), and, as the test agent, reads the organisation test user's VAT obligations, information and liabilities. It passes when HMRC's verdict is `VALID_HEADERS`, or names only omissions HMRC has agreed. Its calls also keep the sandbox application and the test users alive (A1).
+
+The credentials are GitHub Actions secrets only, never in the repository, a document or a chat (S5.2). The run prints none of them. With none set it prints *sandbox secrets not set (S5.2): skipped* and passes. With only the first two set, it runs the application checks and warns that the agent's reads were skipped. A group that is only partly set fails, and the run names what is missing.
+
+| Secret | Where the value comes from |
+|---|---|
+| `HMRC_SANDBOX_CLIENT_ID` | Developer Hub → *View all applications* → the sandbox application → *Client ID* |
+| `HMRC_SANDBOX_CLIENT_SECRET` | The same application → *Client secrets* → the fresh secret of S5.1 (from the password manager) |
+| `HMRC_SANDBOX_AGENT_ARN` | The test **agent** made with *Create Test User* (Developer Hub → *Testing* → *Create test users*, or the API): its agent services account number (`agentServicesAccountNumber`) |
+| `HMRC_SANDBOX_ORG_VRN` | The test **organisation** made the same way, with the MTD VAT service: its `vrn` |
+| `HMRC_SANDBOX_ORG_VAT_REGISTRATION_DATE` | The same organisation's `vatRegistrationDate` (`YYYY-MM-DD`) |
+| `HMRC_SANDBOX_AGENT_REFRESH_TOKEN` | Stored by the connect step below. Never typed or copied by hand |
+| `HMRC_SANDBOX_SECRETS_PAT` | GitHub → Settings → Developer settings → *Fine-grained tokens*: only this repository, *Repository permissions → Secrets: Read and write*. HMRC's refresh tokens are single-use, so each run stores the new one back with it |
+
+To add one: the repository's *Settings → Secrets and variables → Actions → New repository secret*, or `gh secret set NAME --repo miniumquasar/Aeterna-CRM`, which asks for the value without showing it.
+
+**The connect step (once, and again whenever the run says the grant has gone).** On the owner's own PC, in a checkout with `npm ci` done and `gh` signed in:
+
+```bash
+read -rs HMRC_SANDBOX_CLIENT_ID; export HMRC_SANDBOX_CLIENT_ID
+read -rs HMRC_SANDBOX_CLIENT_SECRET; export HMRC_SANDBOX_CLIENT_SECRET
+npx tsx tools/hmrc-sandbox/regression.ts connect
+```
+
+It prints HMRC's sandbox sign-in address. Open it, sign in as the test **agent** (its user ID and password from *Create Test User*), and grant access. The script stores the refresh token as `HMRC_SANDBOX_AGENT_REFRESH_TOKEN` through `gh secret set`, without printing it. The first weekly run then asks for the agent's authorisation for the organisation, and accepts it in the sandbox if it is missing. The grant lasts 18 months.
+
+If HMRC faults `Gov-Client-Multi-Factor`, the run warns about it. That would answer the 10 November 2026 question about its millisecond timestamp, and the fault is filed as a lettered task against `src/main/integrations/hmrc/fph/collect.ts`.

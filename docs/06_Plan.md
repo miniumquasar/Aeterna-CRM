@@ -10448,6 +10448,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `ci(hmrc): run the weekly sandbox regression and fraud-header check`
   - Note: 07 names no files for C13.6; a runner script beyond the workflow file may be needed, and the sandbox CI secret is an owner action.
   - Note (10 November 2026): check whether HMRC's validator accepts the millisecond timestamp in `Gov-Client-Multi-Factor` (KB §C5's form, P8.95e) or wants minutes; a refusal is filed as a lettered task against `src/main/integrations/hmrc/fph/collect.ts`.
+  - Note (23 November 2026): built on `ci/hmrc-sandbox-regression`: `.github/workflows/hmrc-sandbox.yml` (weekly, Mondays 06:17 UTC, and on demand) runs `tools/hmrc-sandbox/regression.ts` through the app's own HmrcClient, VAT, Agent Authorisation, Hello World and Test Fraud Prevention Headers modules and its own header builder, against the sandbox host only (hard-coded and checked; every other host refused). Without the secrets it prints "sandbox secrets not set (S5.2): skipped" and passes; the secret names and the owner's connect step are in `docs/HMRC.md` §10. It reports whether HMRC accepts the millisecond `Gov-Client-Multi-Factor` timestamp and leaves `collect.ts` unchanged. Not ticked: the task waits for S5.2 and a successful scheduled run with the secrets.
 
 - [ ] P8.97 Get HMRC's approval for VAT (MTD)
   - Why: C13.7; 07 §25.3, §34 Stage 6; OD-31, OD-33
