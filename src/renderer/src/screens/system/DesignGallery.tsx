@@ -35,7 +35,10 @@ import {
   Checkbox,
   DateInput,
   EmptyState,
+  Fact,
   Field,
+  FieldPair,
+  FormProblem,
   GlassBadge,
   GlassButton,
   GlassCard,
@@ -466,6 +469,29 @@ function FormsCard(): JSX.Element {
           <Toggle label="Desktop notifications" checked={toggles.b} onChange={(b) => setToggles((t) => ({ ...t, b }))} />
           <Toggle label="Not available here" description="Disabled" checked={false} disabled onChange={() => undefined} />
         </div>
+      </div>
+      <div className="hairline mt-6 grid grid-cols-2 gap-6 border-t pt-5">
+        <div>
+          <FieldPair>
+            <Field label="Field pair, first">
+              <TextInput defaultValue="Side by side" />
+            </Field>
+            <Field label="Field pair, second">
+              <TextInput defaultValue="Stacked when narrow" />
+            </Field>
+          </FieldPair>
+          <FormProblem>That client code is taken. Choose another.</FormProblem>
+          <div className="mt-4">
+            <FormProblem message="The passphrase is not right. Try again." icon={false} spaced={false} />
+          </div>
+        </div>
+        <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-3">
+          <Fact label="Company number">01234567</Fact>
+          <Fact label="Year end">31 March</Fact>
+          <Fact label="Registered office" className="col-span-2">
+            1 High Street, Leeds LS1 1AA
+          </Fact>
+        </dl>
       </div>
     </GlassCard>
   )
