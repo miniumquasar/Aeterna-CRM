@@ -4,7 +4,8 @@
  * ones (BUILT_IN_TEMPLATES in the contract) can be reset to their original
  * wording, never deleted. Merging fills a template from the client's record,
  * its main contact, what it owes (the work domain's one receivables rule),
- * its next deadline (the compliance domain's one open-deadline list), the
+ * its next deadline (the compliance domain's one open-deadline list, which
+ * keeps a winding-down client's final returns until they are closed), the
  * firm and the person signed in, plus the few values the caller gives (an
  * HMRC authorisation link and its expiry); Suggest one looks at the same records and
  * chooses, saying why. Owned by the comms domain.
@@ -41,7 +42,7 @@ import { optionalDate, optionalInteger, optionalOneOf, optionalText, record, req
 import { cddProvided } from '../aml/checks'
 import { getClient } from '../clients/clients'
 import { listContacts } from '../clients/contacts'
-import { openDeadlines } from '../compliance/deadlines'
+import { isDeadlineClient, openDeadlines } from '../compliance/deadlines'
 import { clientReceivables, invoiceOwed } from '../work/receivables'
 import { auditChange, clientFor, commsClient, has, insertRow, many, person, updateRow, type Row } from './common'
 
@@ -274,7 +275,9 @@ export function mergeContext(db: Db, actor: Actor, clientId: number | null, now:
   values.amount_overdue = money.overduePence > 0 ? formatPence(money.overduePence) : ''
   const invoices = unpaidInvoices(db, actor, clientId, now)
   Object.assign(values, invoiceValues(invoices[0] ?? null))
-  const deadlines = c.noLonger ? [] : openDeadlines(db, actor, { includeOverdue: true, clientId, now }).map((d): DeadlineFacts => ({ id: d.id, kind: d.kind, kindLabel: d.kindLabel, period: d.period, dueDate: d.dueDate, daysLeft: d.daysLeft }))
+  // A winding-down client (Ceased or Dissolved, but not a former client) keeps its open rows here,
+  // as on every deadline list, until they are closed (07 §36.5); a former client has none.
+  const deadlines = !isDeadlineClient(c) ? [] : openDeadlines(db, actor, { includeOverdue: true, clientId, now }).map((d): DeadlineFacts => ({ id: d.id, kind: d.kind, kindLabel: d.kindLabel, period: d.period, dueDate: d.dueDate, daysLeft: d.daysLeft }))
   Object.assign(values, deadlineValues(deadlines[0] ?? null))
   values.overdue_deadlines = String(deadlines.filter((d) => d.daysLeft < 0).length)
   return { values, client: { id: c.id, name: c.name, type: c.type, engagementLetterOn: c.engagementLetterOn, noLonger: c.noLonger }, invoices, deadlines }
