@@ -688,6 +688,44 @@ describe('the VAT registration date on a client', () => {
 })
 
 /**
+ * OD-46 part 4 (§36.5): 0415_client_stop_dates gives clients two nullable
+ * civil dates, ceased_on and trading_ceased_on, checked like every other civil
+ * date and separate from relationship_ended_on and company_status. Clients
+ * already there read null in both.
+ */
+describe('the stop dates on a client', () => {
+  it('accepts a real date written YYYY-MM-DD, or null, in each, and refuses anything else', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    for (const column of ['ceased_on', 'trading_ceased_on']) {
+      const set = (value: string | null): unknown => db.prepare(`UPDATE clients SET ${column} = ? WHERE id = ?`).run(value, client)
+      for (const value of ['2026-12-31', '2024-02-29', null]) {
+        set(value)
+        expect(db.prepare(`SELECT ${column} FROM clients WHERE id = ?`).pluck().get(client)).toBe(value)
+      }
+      for (const value of ['2023-02-29', '2026-13-01', '31/12/2026', '2026-12-31 ', '']) expect(() => set(value), `${column} ${value}`).toThrow(/CHECK constraint/)
+    }
+  })
+
+  it('keeps them apart from relationship_ended_on and company_status', () => {
+    const { db } = createTestDb()
+    const client = addClient(db)
+    db.prepare("UPDATE clients SET ceased_on = '2026-10-31', trading_ceased_on = '2026-06-30' WHERE id = ?").run(client)
+    const row = db.prepare('SELECT ceased_on, trading_ceased_on, relationship_ended_on, company_status FROM clients WHERE id = ?').get(client)
+    expect(row).toEqual({ ceased_on: '2026-10-31', trading_ceased_on: '2026-06-30', relationship_ended_on: null, company_status: null })
+  })
+
+  it('leaves clients already there reading null', () => {
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => compareMigrationIds(m.id, '0414_vat_registered_on') <= 0))
+    const client = addClient(db)
+    migrate(db, MIGRATIONS)
+    expect(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '0415_client_stop_dates'").pluck().get()).toBe(1)
+    expect(db.prepare('SELECT ceased_on, trading_ceased_on FROM clients WHERE id = ?').get(client)).toEqual({ ceased_on: null, trading_ceased_on: null })
+  })
+})
+
+/**
  * GAP-SC-17: SQLite's date() is NULL for a month or day out of range, and a
  * CHECK passes a NULL result, so dateCheck() compares with IS, which is never
  * NULL. A CHECK it builds refuses every impossible date of the right shape.
