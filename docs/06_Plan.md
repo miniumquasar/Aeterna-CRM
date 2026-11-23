@@ -2848,6 +2848,16 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Documents in the same commit: `04_TRD.md` §10.1
   - Risk: low.
   - Note: The Ollama row of EGRESS names src/main/integrations/assistant/verify.ts, whose responder check asks /api/version on 127.0.0.1 itself; 04_TRD §10.1's row names the check and its 3-second limit. Gates on 74723e6: npm run gate (typecheck, lint, related tests) pass, and the branch's full check (npm run gate -- --full: typecheck, lint, the full test run, the build) and smoke pass.
+
+- [x] P3.21e Say Ollama isn't running, not "not verified", when nothing answers — b6b9eb7
+  - Why: found when P3.21a–P3.21d were merged: the responder check fails the same way when nothing listens on the address as when a program can't be checked, so a question asked while Ollama is stopped was refused with "couldn't be confirmed as Ollama" instead of the old "The assistant isn't running" (`OLLAMA_MISSING`).
+  - Files: `src/main/integrations/assistant/ollama.ts`, `tests/main/integrations/ollama.test.ts`
+  - Depends on: P3.21d
+  - Acceptance: when the check fails, `generate`, `listModels` and `pullModel` ask the address for `/api/version` only (no practice data) to word the refusal: no answer gives `OLLAMA_MISSING`, an answer gives the not-verified text. Nothing but `/api/version` is ever asked of an unverified program; a test covers a closed port.
+  - Verify: `npm run gate`
+  - Branch: `fix/ollama-verify`
+  - Commit: `fix(assistant): say Ollama isn't running when nothing answers`
+  - Note: `npm run gate` passes (typecheck, lint, the related tests). A closed port now gives `OLLAMA_MISSING` from `generate`, `listModels` and `pullModel`; an unverified program is asked only `/api/version`. The full check runs at the branch's merge.
 - [ ] P3.22 Record the Phase 3 states pass
   - Why: `CLAUDE.md` "Passes"
   - Files: `docs/PASSES.md`
