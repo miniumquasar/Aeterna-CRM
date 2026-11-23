@@ -4,7 +4,8 @@
  * keyboard, the room a tab strip and a segmented track keep for the focus ring and its fade under the arrows, the stat
  * tile's once-per-session count-up (and none under reduced motion) and the
  * subgrid that keeps a row of tiles in line, a card's actions on its title's line, money and
- * references for screen readers, the table's Space to tick, Escape hiding a hint, and
+ * references for screen readers, the table's Space to tick, a hint that stays open while the
+ * pointer is on it and hides on Escape, and
  * the clear-search and toast-dismiss buttons' 24 px targets.
  */
 import { useState } from 'react'
@@ -375,6 +376,41 @@ describe('Tooltip', () => {
     expect(tip.textContent).toBe('Opens the client file')
     expect(screen.getByRole('button', { name: 'Open' }).getAttribute('aria-describedby')).toBe(tip.id)
     await user.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('stays open while the pointer moves onto it, and hides on Escape (WCAG 1.4.13)', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tooltip content="Opens the client file" delayMs={0}>
+        <GlassButton>Open</GlassButton>
+      </Tooltip>
+    )
+    await user.hover(screen.getByRole('button', { name: 'Open' }))
+    const tip = await screen.findByRole('tooltip')
+    // The hint takes the pointer, and its gap from the button is its own padding, not margin.
+    for (const el of [tip, ...tip.querySelectorAll('*')]) expect(el.className).not.toMatch(/pointer-events-none/)
+    expect(tip.className).not.toMatch(/(^|\s)m[tblr]-/)
+    expect(tip.className).toMatch(/(^|\s)pt-2(\s|$)/)
+    await user.hover(tip)
+    // Past the wait a pointer that left would close it after.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(screen.getByRole('tooltip')).toBe(tip)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('closes a moment after the pointer leaves both the button and the hint', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tooltip content="Opens the client file" delayMs={0}>
+        <GlassButton>Open</GlassButton>
+      </Tooltip>
+    )
+    await user.hover(screen.getByRole('button', { name: 'Open' }))
+    await screen.findByRole('tooltip')
+    await user.unhover(screen.getByRole('button', { name: 'Open' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })
