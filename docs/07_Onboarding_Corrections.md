@@ -2155,6 +2155,18 @@ After **Use this PC's own folder** the PC opens its own folder: an existing prac
 
 Every stop therefore has a way to a working app on this PC, and none of them touches the practice's data. When the stopped folder is not the standard one, the start-up log is written to the standard folder so the error window can point to it.
 
+**Where a stop is logged** (P9.10b; found in A11's step 4 on 23 Nov 2026, where a link from the data folder into OneDrive was stopped correctly but no line reached any `startup.log`: the data folder's own `logs/` is reached through the link, so it is in OneDrive). A stop leaves its record on this PC's own disk, never where a link leads or a sync program keeps (`stopLog` in `src/main/startup/sync-guard.ts`):
+
+| The stop | Where its log goes |
+|---|---|
+| Outside this PC's standard folder, and the standard folder is an ordinary folder that no sync program keeps | `logs/startup.log` in the standard folder, as before |
+| The standard folder is itself the link, or a folder above it is (`AppData\Roaming`) | This PC's local folder: `%LOCALAPPDATA%\AETERNA CRM\logs\startup.log` on Windows (`~/Library/Logs/AETERNA CRM/logs/` on a Mac; `$XDG_STATE_HOME` or `~/.local/state` elsewhere) |
+| The standard folder is inside the sync folder: the stop for a sign of a second PC, a pointer to a folder that holds the standard folder, or a pointer to another folder in the same sync folder | The same local folder |
+| A pointer, read from a standard folder that is a link | The same local folder |
+| Neither folder will do (the whole profile is a link into the sync folder, so the local folder is behind it too) | Nowhere: nothing is written |
+
+A folder is used only when it is outside the stopped folder and its sync folder, no link is on its path and no sync program keeps it; a network folder counts as one no sync program keeps, as it does for the decision. The log is attached before the stop is written, so the stop line, the choice made (**Use this PC's own folder** or **Quit**) and what came of it are all there. A fault while looking for the place passes that folder over, and a local log that cannot be made is noted and left: neither turns the stop into a start. A log that cannot be attached in the standard folder gives `proceed`, as it did before.
+
 **A link higher up the path** (the whole `AppData` folder, or the profile) is not the app's to remove. That stop offers **Quit** and the steps to undo the link by hand.
 
 **The waiver** (*dropped*, OD-104; kept for the record). Support can write `sync-guard-waiver.json` in `<appData>/AETERNA CRM support/` naming one PC, one folder and an end date at most 30 days ahead. Under it the stop becomes a red notice at every start. It never applies when there is a sign of a second PC. It exists so that a wrong match, or a fault in the guard, can be lived with for days without a new installer on every PC. The stop's own message does not mention it.

@@ -7,7 +7,10 @@
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
  *      lease: one PC at a time on a shared folder (app/lease.ts). First, before
  *      anything is made, the sync-folder guard: a folder a sync program keeps
- *      is never opened (startup/sync-guard.ts, 07 §40.3; off until P9.10).
+ *      is never opened (startup/sync-guard.ts, 07 §40.3). A stop is logged on
+ *      this PC's own disk, never where a link leads or a sync program keeps:
+ *      in the standard data folder when the stop is outside it, otherwise in
+ *      %LOCALAPPDATA%\AETERNA CRM\logs\startup.log (P9.10b).
  *   3. Database: a staged restore swapped in, key (or the recovery sheet),
  *      open, integrity check, migrations, sessions from the last run closed,
  *      and any VAT return left `sending` turned `unknown` (07 §28). Then the
