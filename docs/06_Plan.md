@@ -4980,12 +4980,30 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.157 Split `screens/auth/people/ResetPasswordDialog.tsx`
   - Why: R-06 (124 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/auth/people/ResetPasswordDialog.tsx`, `src/renderer/src/screens/auth/people/ResetPasswordDialogView.tsx` (new), `src/renderer/src/screens/auth/people/useResetPasswordDialog.ts` (new)
+  - Files: `src/renderer/src/screens/auth/people/ResetPasswordDialogView.tsx` (new), `src/renderer/src/screens/auth/people/useResetPasswordDialog.ts` (new); no renderer test reaches the dialog (searching `tests/renderer` for `ResetPasswordDialog` finds none; only the smoke run's `tests/renderer/auth/screenshots.mjs` opens it), so P3.157a characterises it before the container `ResetPasswordDialog.tsx` moves onto the new files in P3.157b (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134, P3.138, P3.143, P3.147 and P3.151 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useResetPasswordDialog({ person, onClose })` holds the form's one mutation, `people.resetPassword`, through `withReauth()` (the partner's own password asked for first when it hasn't been confirmed lately, a cancelled question changing nothing), invalidating through a `RESET_PASSWORD_QUERIES` constant (`people.list`, the key the dialog invalidated by hand), with the same toast; the password as typed or suggested (`suggestTemporaryPassword()`), its check before it is sent (`passwordProblem()` with the person's username and name, imported from `@shared/domain/auth`), the refusal shown under the box and cleared as the person types or asks for a suggestion, whether it is being set and whether it is set; Copy and Cancel or Done; `ResetPasswordDialogView` draws the dialog's frame and `ResetPasswordFormView` the box with Suggest one, Cancel and Set temporary password, or the password with Copy, what the person does next and Done, from what the hook returns, with the same words and test ids, and raise no presenter-lint warning; the dialog has no table; with P3.157a and P3.157b, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-reset-password-dialog`
   - Commit: `refactor(auth): split ResetPasswordDialog into a hook and a presenter`
+
+- [ ] P3.157a Characterise the temporary password dialog
+  - Why: R-06; §3H's check before a split: no renderer test other than `tests/renderer/slots.test.tsx` exercises `ResetPasswordDialog.tsx` (the smoke run only opens it for a screenshot), so its behaviour is pinned before the container moves in P3.157b.
+  - Files: `tests/renderer/auth/reset-password.test.tsx` (new)
+  - Depends on: P3.157
+  - Acceptance: with the fake bridge of `tests/renderer/auth/kit.tsx`, `ResetPasswordDialog` as it is today: titled for the person; a password that is too short (or the person's username) is refused under the box without calling `people.resetPassword`, and the refusal clears as the person types; Suggest one fills the box with a password in three groups of four; Set temporary password sends `{ id, temporaryPassword }` once and then shows the password, with Copy, the person's username, the line about their account being unlocked when it was locked, and Done, which closes the dialog; a refusal from the channel is shown under the box; Cancel closes the dialog without a call; the dialog starts afresh when it is opened again.
+  - Verify: `npm test -- tests/renderer/auth/reset-password.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-reset-password-dialog`
+  - Commit: `test(auth): characterise the temporary password dialog`
+
+- [ ] P3.157b Draw the temporary password dialog from its hook and presenter
+  - Why: R-06; split off P3.157 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files; the container's import of `passwordProblem` through `@shared/contracts/auth` goes with it, so the contract re-export count (P3.171) falls too.
+  - Files: `src/renderer/src/screens/auth/people/ResetPasswordDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.157, P3.157a
+  - Acceptance: `ResetPasswordDialog.tsx` keeps its file name and its `ResetPasswordDialog` export with the same props, so `PersonDialog.tsx` does not change; it draws `ResetPasswordDialogView` and, only while the dialog is open, a form that calls `useResetPasswordDialog()` and draws `ResetPasswordFormView` with what it returns, so the form still starts afresh each time it is opened; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); `BASELINE` in the contract re-export ratchet falls to the count its own patterns give (P3.125's split of the Communications screen lowered the count by two without lowering it, so it falls from 715 to 712); P3.157a's test and the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.157, P3.157a and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-reset-password-dialog`
+  - Commit: `refactor(auth): draw the temporary password dialog from its hook and presenter`
 
 - [ ] P3.158 Split `screens/clients/tabs/ContactsTab.tsx`
   - Why: R-06 (114 lines; 1 q, 0 m, 0 e, 0 c)
