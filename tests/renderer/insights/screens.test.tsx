@@ -50,6 +50,8 @@ function notification(over: Partial<AppNotification>): AppNotification {
 }
 
 function deadline(over: Partial<DeadlineRow>): DeadlineRow {
+  // A period ending today or later is still under way, as main works it out.
+  const periodEnd = over.periodEnd ?? '2026-03-31'
   return {
     id: 10,
     client: { ...CLIENT, type: 'company', noLonger: null },
@@ -61,6 +63,7 @@ function deadline(over: Partial<DeadlineRow>): DeadlineRow {
     taxYear: null,
     dueDate: '2026-10-29',
     daysLeft: 2,
+    periodInProgress: periodEnd >= TODAY,
     status: 'open',
     historic: false,
     urgency: 'soon',

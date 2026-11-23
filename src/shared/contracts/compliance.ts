@@ -103,7 +103,7 @@ export interface DeadlineRow {
    * progress the rules store early (07 §36.2 (b)), shown with the badge
    * "Period in progress". Never a warning: overdue is still only daysLeft < 0.
    */
-  periodInProgress?: boolean
+  periodInProgress: boolean
   status: DeadlineStatus
   /** Open with no known outcome, kept as history: in no open list, and with no urgency (07 §6). */
   historic: boolean
