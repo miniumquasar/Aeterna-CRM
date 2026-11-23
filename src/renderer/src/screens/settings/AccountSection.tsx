@@ -187,7 +187,7 @@ function RecentSignIns({ events }: { events: SignInEvent[] }): JSX.Element {
       {events.length === 0 ? (
         <p className="text-[13px] text-fg-muted">No sign-ins recorded yet.</p>
       ) : (
-        <ul className="glass-sunken divide-y divide-line/10 rounded-2xl">
+        <ul className="glass-sunken hairline divide-y rounded-2xl">
           {events.map((e) => {
             const o = OUTCOME[e.outcome]
             const Icon = o.icon

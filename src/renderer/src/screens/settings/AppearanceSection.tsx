@@ -69,7 +69,7 @@ export default function AppearanceSection(): JSX.Element {
       </div>
 
       <Section id="appearance-comfort" title="Comfort">
-        <div className="hairline flex flex-col divide-y divide-line/10 rounded-2xl border">
+        <div className="hairline flex flex-col divide-y rounded-2xl border">
           <Toggle
             className="px-4 py-3.5"
             label="Reduce motion"
