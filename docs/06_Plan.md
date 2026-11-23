@@ -5037,12 +5037,30 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.161 Split `screens/work/ReceiptsTab.tsx`
   - Why: R-06 (98 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/ReceiptsTab.tsx`, `src/renderer/src/screens/work/ReceiptsTabView.tsx` (new), `src/renderer/src/screens/work/useReceiptsTab.ts` (new)
+  - Files: `src/renderer/src/screens/work/ReceiptsTabView.tsx` (new), `src/renderer/src/screens/work/useReceiptsTab.ts` (new); no renderer test reaches the tab (searching `tests/renderer` for `ReceiptsTab` finds none; the Billing tests in `tests/renderer/work/screens.test.tsx` stay on the Invoices tab, and only the smoke run's `tests/renderer/work/screenshots.mjs` opens it), so P3.161a characterises it before the container `ReceiptsTab.tsx` moves onto the new files in P3.161b (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134, P3.138, P3.143, P3.147, P3.151 and P3.157 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useReceiptsTab()` holds the tab's one query, `receipts.list` with the search (trimmed, once typing pauses) and the received-from and received-to dates, keeping the rows last read on screen while the next answer comes; the search and both dates, whether any is set and Clear; whether more receipts match than the list shows; the problem with Try again when nothing could be read; and whether no receipt is recorded at all with nothing set; the tab saves and invalidates nothing (the receipt dialog that `BillingScreen` opens invalidates through `WORK_QUERIES`); `ReceiptsTabView` draws the search, the dates, Clear, Record a receipt, the table with its seven columns and Nothing matches, the count and total under it, `LoadProblem` and the empty state, from what the hook returns and the container's `onOpen` and `onNew`, with the same words and test ids, importing `RECEIPT_METHOD_LABELS` from `@shared/domain/work`, and raises no presenter-lint warning; the table is already a `GlassTable`; with P3.161a and P3.161b, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-receipts-tab`
   - Commit: `refactor(work): split ReceiptsTab into a hook and a presenter`
+
+- [ ] P3.161a Characterise the Receipts tab
+  - Why: R-06; §3H's check before a split: no renderer test other than `tests/renderer/slots.test.tsx` exercises `ReceiptsTab.tsx` (the smoke run only opens it for a screenshot), so its behaviour is pinned before the container moves in P3.161b.
+  - Files: `tests/renderer/work/receipts-tab.test.tsx` (new)
+  - Depends on: P3.161
+  - Acceptance: with the fake bridge of `tests/renderer/clients/kit.tsx`, `ReceiptsTab` as it is today: it asks `receipts.list` with `{ search: '', from: null, to: null }`; it lists the receipts in the table captioned Receipts, with the date, the client, the invoice's number or On account, the amount, how it was paid and the reference, and under it the count and the total; a row, named for money or a refund, its client and its date, calls `onOpen` with that receipt, and Record a receipt calls `onNew`; more matches than rows reads Showing the first n of m receipts; the search is sent trimmed once typing pauses and a date as chosen, with Clear, which sends them empty again; a search that finds nothing shows Nothing matches with a way to clear it; no receipt at all, with nothing set, shows No receipts yet with Record a receipt; receipts that can't be read show the problem with Try again, which asks again and shows the list. The test imports no logic through a contract (P3.171).
+  - Verify: `npm test -- tests/renderer/work/receipts-tab.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-receipts-tab`
+  - Commit: `test(work): characterise the Receipts tab`
+
+- [ ] P3.161b Draw the Receipts tab from its hook and presenter
+  - Why: R-06; split off P3.161 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files; the container's import of `RECEIPT_METHOD_LABELS` through `@shared/contracts/work` goes with it, so the contract re-export count (P3.171) falls too.
+  - Files: `src/renderer/src/screens/work/ReceiptsTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.161, P3.161a
+  - Acceptance: `ReceiptsTab.tsx` keeps its file name and its `ReceiptsTab` export with the same props (`ReceiptsTabProps`: `onOpen`, `onNew`), so `BillingScreen.tsx` does not change; it calls `useReceiptsTab()` and draws `ReceiptsTabView` with what it returns and the two callbacks; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); `BASELINE` in the contract re-export ratchet falls to the count its own patterns give (712 to 711); P3.161a's test and the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.161, P3.161a and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-receipts-tab`
+  - Commit: `refactor(work): draw the Receipts tab from its hook and presenter`
 
 - [ ] P3.162 Split `components/session/ReauthDialog.tsx`
   - Why: R-06 (93 lines; 0 q, 0 m, 0 e, 1 c)
