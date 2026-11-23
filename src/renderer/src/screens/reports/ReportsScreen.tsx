@@ -19,7 +19,7 @@ import { ColumnChart, compactPounds, FiguresTable, FiguresToggle, heatFill, Stac
 /** A heading-and-figure line in a card. */
 function Line({ label, children, tone = 'neutral' }: { label: string; children: React.ReactNode; tone?: 'neutral' | 'danger' }): JSX.Element {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-t border-line/60 py-1.5 text-sm first:border-t-0">
+    <div className="flex items-baseline justify-between gap-4 hairline border-t py-1.5 text-sm first:border-t-0">
       <dt className="text-fg-muted">{label}</dt>
       <dd className={cx('tabular', tone === 'danger' ? 'font-medium text-danger' : 'text-fg')}>{children}</dd>
     </div>
@@ -165,7 +165,7 @@ export default function ReportsScreen(): JSX.Element {
                 </thead>
                 <tbody>
                   {r.money.topOwing.map((o) => (
-                    <tr key={o.client.id} className="border-t border-line/60">
+                    <tr key={o.client.id} className="hairline border-t">
                       <td className="py-1.5">
                         <button type="button" className="rounded text-left text-fg hover:underline" onClick={() => navigate('clientFile', { clientId: o.client.id, tab: 'work' })}>
                           {o.client.name} <Reference className="ml-1 text-xs text-fg-muted">{o.client.code}</Reference>
