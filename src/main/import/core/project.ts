@@ -63,6 +63,13 @@ export interface RowIntent {
    * generated deadline that the workbook says was filed takes its filing.
    */
   takeOnFirstMatch?: (row: Record<string, Scalar>) => string[]
+  /**
+   * Why a row found by its natural key (not by an import link) must not take
+   * this intent, or null: the intent is then skipped with that reason, never
+   * merged into the row nor inserted beside it. A deadline added or changed
+   * here by hand keeps its key (07 §36.6, C15.33).
+   */
+  refuseNaturalMatch?: (row: Record<string, Scalar>) => string | null
   /** 'contact_primary': only one primary contact per client (the row loses the mark when the client has one). */
   adjust?: 'contact_primary'
 }
@@ -397,7 +404,8 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
       source: p.source,
       match: ['client_id', 'kind', 'period_end', 'source'],
       values,
-      takeOnFirstMatch: (row) => (row.origin === 'generated' && row.status === 'open' && p.status !== 'open' ? ['status', 'done_on', 'done_at', 'not_needed_reason', 'note', 'basis', 'rule', 'origin'] : [])
+      takeOnFirstMatch: (row) => (row.origin === 'generated' && row.status === 'open' && p.status !== 'open' ? ['status', 'done_on', 'done_at', 'not_needed_reason', 'note', 'basis', 'rule', 'origin'] : []),
+      refuseNaturalMatch: (row) => (row.origin === 'manual' ? 'a deadline added or changed here by hand already holds its period, so it is kept as it is' : null)
     })
   }
 
