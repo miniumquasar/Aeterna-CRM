@@ -1,42 +1,33 @@
 /**
- * The dialogs behind the Registers tab: sources of income, links to other
- * clients, other names, and partners, members and trustees. References are
- * checked as they are typed and kept, with a note, when they don't pass. The
- * PAYE scheme and tax year dialogs live in PayrollDialogs.tsx, the workplace
- * pension dialog in PensionDialog.tsx and the Self Assessment registration
- * dialog in SaDialog.tsx; all are re-exported here, so importers are
- * unchanged.
+ * The dialogs behind the Registers tab: other names, and partners, members
+ * and trustees. References are checked as they are typed and kept, with a
+ * note, when they don't pass. The PAYE scheme and tax year dialogs live in
+ * PayrollDialogs.tsx, the workplace pension dialog in PensionDialog.tsx, the
+ * Self Assessment registration dialog in SaDialog.tsx, the source of income
+ * dialog in IncomeSourceDialog.tsx and the link dialog in LinkDialog.tsx; all
+ * are re-exported here, so importers are unchanged.
  */
 import { useMemo, useState } from 'react'
 import {
-  INCOME_SOURCE_KINDS,
-  INCOME_SOURCE_LABELS,
-  LINK_KINDS,
-  LINK_KIND_LABELS,
   MEMBER_KIND_LABELS,
   OTHER_NAME_KINDS,
   OTHER_NAME_KIND_LABELS,
-  SYMMETRIC_LINKS,
   emailProblem,
-  linkStatement,
   phoneProblem,
-  type ClientLink,
   type ClientMember,
-  type IncomeSource,
-  type IncomeSourceKind,
-  type LinkKind,
   type MemberKind,
   type OtherName,
   type OtherNameKind
 } from '@shared/contracts/clients'
 import { todayInLondon } from '@shared/domain/dates'
-import { validateLinkInput } from '@shared/domain/registers'
 import { checkNino, checkUtr, formatUtr } from '@shared/domain/references'
-import { DateInput, Field, MoneyInput, RadioCards, Select, TextArea, TextInput, Toggle } from '@renderer/components/ui'
-import { ClientPicker, ReferenceField, SealedField } from '../kit/fields'
+import { DateInput, Field, MoneyInput, Select, TextArea, TextInput } from '@renderer/components/ui'
+import { ReferenceField, SealedField } from '../kit/fields'
 import { FormDialog, Pair } from '../kit/ui'
 import { useRegisterDialog } from './useRegisterDialog'
 
+export { IncomeSourceDialog } from './IncomeSourceDialog'
+export { LinkDialog } from './LinkDialog'
 export { PayrollSchemeDialog, PayrollYearDialog } from './PayrollDialogs'
 export { PensionDialog } from './PensionDialog'
 export { SaDialog } from './SaDialog'
@@ -44,145 +35,6 @@ export { SaDialog } from './SaDialog'
 const options = <K extends string>(keys: readonly K[], labels: Record<K, string>): Array<{ value: K; label: string }> => keys.map((k) => ({ value: k, label: labels[k] }))
 const t = (s: string): string | null => s.trim() || null
 const useToday = (): string => useMemo(() => todayInLondon(), [])
-
-// ── Sources of income ───────────────────────────────────────────────────────
-
-export function IncomeSourceDialog({ clientId, source, onClose }: { clientId: number; source: IncomeSource | null; onClose: () => void }): JSX.Element {
-  const [kind, setKind] = useState<IncomeSourceKind | ''>(source?.kind ?? '')
-  const [detail, setDetail] = useState(source?.detail ?? '')
-  const [active, setActive] = useState(source?.active ?? true)
-  const [notes, setNotes] = useState(source?.notes ?? '')
-  const [missing, setMissing] = useState<string | null>(null)
-  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.saveIncomeSource', remove: 'clients.removeIncomeSource' }, onClose)
-
-  const submit = (): void => {
-    if (!kind) {
-      setMissing('Choose the kind of income.')
-      return
-    }
-    const values = { kind, detail: t(detail), active, notes: t(notes) }
-    save(source ? { clientId, id: source.id, values } : { clientId, values }, () => (source ? 'Source of income saved' : 'Source of income added'))
-  }
-
-  return (
-    <FormDialog
-      open
-      onClose={onClose}
-      title={source ? INCOME_SOURCE_LABELS[source.kind] : 'Add a source of income'}
-      what="add or change sources of income"
-      saveLabel={source ? 'Save' : 'Add source'}
-      saving={saving}
-      onSave={submit}
-      onRemove={source ? () => void remove({ id: source.id }, { title: 'Remove this source of income?', body: 'To keep it on file, mark it as ended instead.', confirmLabel: 'Remove', done: 'Source of income removed' }) : undefined}
-      removing={removing}
-      problem={form.problem}
-    >
-      <Field label="Kind of income" error={missing ?? form.errors.kind ?? null}>
-        <Select
-          value={kind}
-          onChange={(k) => {
-            setKind(k)
-            setMissing(null)
-          }}
-          options={options(INCOME_SOURCE_KINDS, INCOME_SOURCE_LABELS)}
-          placeholder="Choose…"
-          autoFocus
-        />
-      </Field>
-      <Field label="Which one" optional hint="The property, the trade, the employer" error={form.errors.detail ?? null}>
-        <TextInput value={detail} onChange={(e) => setDetail(e.target.value)} autoComplete="off" />
-      </Field>
-      <Toggle label="Still has this income" checked={active} onChange={setActive} />
-      <Field label="Notes" optional>
-        <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
-      </Field>
-    </FormDialog>
-  )
-}
-
-// ── Links between clients ───────────────────────────────────────────────────
-
-export function LinkDialog({ clientId, clientName, link, onClose }: { clientId: number; clientName: string; link: ClientLink | null; onClose: () => void }): JSX.Element {
-  const [other, setOther] = useState<{ id: number; name: string; code: string } | null>(link ? { id: link.other.id, name: link.other.name ?? `Client ${link.other.code}`, code: link.other.code } : null)
-  const [kind, setKind] = useState<LinkKind | ''>(link?.kind ?? '')
-  const [direction, setDirection] = useState<'outgoing' | 'incoming'>(link?.direction ?? 'outgoing')
-  const [basis, setBasis] = useState(link?.basis ?? '')
-  const [local, setLocal] = useState<Record<string, string>>({})
-  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.saveLink', remove: 'clients.removeLink' }, onClose)
-  const symmetric = kind !== '' && SYMMETRIC_LINKS.has(kind)
-
-  const submit = (): void => {
-    const problems: Record<string, string> = {}
-    for (const p of validateLinkInput({ otherClientId: other?.id ?? null, kind })) problems[p.field] = p.message
-    setLocal(problems)
-    if (!other || !kind) return
-    const values = { otherClientId: other.id, kind, direction: symmetric ? ('outgoing' as const) : direction, basis: t(basis) }
-    save(link ? { clientId, id: link.id, values } : { clientId, values }, (l) => l.sentence)
-  }
-  const err = (k: string): string | null => local[k] ?? form.errors[k] ?? null
-  const otherName = other?.name ?? 'the other client'
-
-  return (
-    <FormDialog
-      open
-      onClose={onClose}
-      title={link ? 'Change the link' : 'Link to another client'}
-      what="link clients or change their links"
-      description="A link shows on both clients’ files."
-      size="lg"
-      saveLabel={link ? 'Save link' : 'Add link'}
-      saving={saving}
-      onSave={submit}
-      onRemove={link ? () => void remove({ clientId, id: link.id }, { title: 'Remove this link?', body: `${link.sentence}. It goes from both clients’ files.`, confirmLabel: 'Remove link', done: 'Link removed' }) : undefined}
-      removeLabel="Remove link"
-      removing={removing}
-      problem={form.problem}
-    >
-      <ClientPicker
-        label="The other client"
-        value={other}
-        onChange={(c) => {
-          setOther(c)
-          setLocal({})
-        }}
-        excludeId={clientId}
-        error={err('otherClientId')}
-      />
-      <Field label="How they are linked" error={err('kind')}>
-        <Select
-          value={kind}
-          onChange={(k) => {
-            setKind(k)
-            setLocal({})
-          }}
-          options={options(LINK_KINDS, LINK_KIND_LABELS)}
-          placeholder="Choose…"
-        />
-      </Field>
-      {kind !== '' && !symmetric && (
-        <div>
-          <p id="link-direction" className="mb-2 text-[13px] font-medium text-fg">
-            Which way round
-          </p>
-          <RadioCards
-            labelledBy="link-direction"
-            columns={2}
-            value={direction}
-            onChange={setDirection}
-            options={[
-              { value: 'outgoing', label: linkStatement(kind, clientName, otherName) },
-              { value: 'incoming', label: linkStatement(kind, otherName, clientName) }
-            ]}
-          />
-        </div>
-      )}
-      {kind !== '' && symmetric && <p className="text-[13px] text-fg-muted">{linkStatement(kind, clientName, otherName)}.</p>}
-      <Field label="How we know" optional hint="A Companies House appointment, the share register, the client told us">
-        <TextInput value={basis} onChange={(e) => setBasis(e.target.value)} autoComplete="off" />
-      </Field>
-    </FormDialog>
-  )
-}
 
 // ── Other names ─────────────────────────────────────────────────────────────
 
