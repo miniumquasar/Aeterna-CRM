@@ -37,7 +37,7 @@ export function VatFilerView({ clientId, shared, choosing, onChoose }: VatFilerV
         <p className="text-[13px] text-fg" data-testid="client-hmrc-vat-filer-title">
           This VAT number is on {shared.clients.length} clients. Choose the one that files.
         </p>
-        <ul className="flex flex-col divide-y divide-line/10" aria-label="Clients with this VAT number">
+        <ul className="flex flex-col hairline divide-y" aria-label="Clients with this VAT number">
           {shared.clients.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-2 py-2 text-[13px]" data-testid={`client-hmrc-vat-filer-client-${c.id}`}>
               <Users size={14} strokeWidth={1.8} className="shrink-0 text-fg-muted" aria-hidden />

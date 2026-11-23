@@ -136,7 +136,7 @@ function Differing({ w }: { w: WatchReady }): JSX.Element | null {
         </GlassButton>
       </div>
       {w.differingShown && (
-        <ul className="glass divide-y divide-line/10 rounded-2xl px-4" aria-label="Clients that differ from the register">
+        <ul className="glass hairline divide-y rounded-2xl px-4" aria-label="Clients that differ from the register">
           {d.rows.map((r) => (
             <li key={r.client.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3 text-sm">
               <span className="flex w-56 shrink-0 flex-col">
