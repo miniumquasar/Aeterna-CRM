@@ -100,7 +100,7 @@ export function SetupWizard({ status, firstRunChoice = SEVERAL_PCS.firstRunChoic
   const heading = (
     <>
       <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-fg-subtle">Setting up</p>
-      <h1 className="mb-6 font-display text-2xl font-semibold text-fg">{status.firmName ?? 'Welcome'}</h1>
+      <h1 className="mb-6 font-serif text-unlock-title font-semibold text-fg">{status.firmName ?? 'Welcome'}</h1>
     </>
   )
   const modeSwitch = (

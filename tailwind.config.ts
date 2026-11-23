@@ -79,13 +79,48 @@ export default {
         serif: ['"Source Serif 4"', 'Georgia', '"Times New Roman"', 'serif'],
         mono: ['"Cascadia Mono"', 'Consolas', '"SF Mono"', 'Menlo', 'monospace']
       },
+      /**
+       * The type scale (03_UI_Spec.md §4.3): one name per role, with the line
+       * height and tracking the role fixes. Weight and family stay with the
+       * font-* classes (the serif only for page titles and headlines, §4.4).
+       * Tailwind's own text-xs…text-2xl are kept beside these.
+       */
+      fontSize: {
+        'page-title': ['30px', { lineHeight: '1.15', letterSpacing: '-0.015em' }],
+        'unlock-title': ['26px', { lineHeight: '32px', letterSpacing: '-0.01em' }],
+        headline: ['22px', { lineHeight: '32px', letterSpacing: '-0.01em' }],
+        'headline-sm': ['17px', { lineHeight: '24px', letterSpacing: '-0.01em' }],
+        stat: ['30px', { lineHeight: '1.1', letterSpacing: '-0.02em' }],
+        'hero-lg': ['44px', { lineHeight: '1.1' }],
+        hero: '40px',
+        'hero-sm': ['28px', { lineHeight: '36px' }],
+        'dialog-title': ['18px', { lineHeight: '28px', letterSpacing: '-0.01em' }],
+        'card-title': ['15px', { lineHeight: '24px', letterSpacing: '-0.005em' }],
+        body: ['14px', { lineHeight: '20px' }],
+        secondary: '13px',
+        nav: '13.5px',
+        wordmark: ['12.5px', { letterSpacing: '0.18em' }],
+        hint: ['12px', { lineHeight: '16px' }],
+        eyebrow: ['11px', { letterSpacing: '0.16em' }],
+        column: ['11px', { letterSpacing: '0.08em' }],
+        caption: '11px'
+      },
+      /**
+       * The radius scale (03_UI_Spec.md §5.2). Nested shapes keep the study's
+       * rule, inner radius = outer minus inset: a 12px segmented track with a
+       * 3px inset holds 9px segments.
+       */
       borderRadius: {
         panel: '24px',
+        dialog: '22px',
         card: '16px',
-        control: '12px'
+        'control-lg': '14px',
+        control: '12px',
+        'control-sm': '10px',
+        segment: '9px',
+        tick: '5px'
       },
       boxShadow: {
-        glass: 'var(--inner-highlight), var(--glass-depth)',
         raised: 'var(--inner-highlight), var(--elev-1), var(--elev-pop)',
         focus: '0 0 0 2px rgb(var(--focus) / 0.9)'
       },
