@@ -12,24 +12,70 @@
  * Always 127.0.0.1, never "localhost": on Windows "localhost" can mean the
  * IPv6 address, where Ollama doesn't listen, and the app would wrongly say
  * it isn't running.
+ *
+ * The address has no password, so before anything is asked of it the
+ * program listening there is verified as Ollama (verify.ts, GAP-TRD-19):
+ * otherwise the status is "not_verified" and nothing is sent.
  */
 import { existsSync } from 'node:fs'
 import { request } from 'node:http'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import type { AiPullProgress, AiState, AiStatus } from '@shared/contracts/integrations'
+import { runtimeInfo } from '../../app/runtime'
+import { defaultProbe, verifyOllama, type VerifyResult } from './verify'
 
 export const OLLAMA_MISSING = 'The assistant isn’t running. Install Ollama from ollama.com, start it, and download a model (for example “ollama pull llama3.1:8b”), then try again.'
 
 /** The most of the practice's data one question carries. */
 export const MAX_CONTEXT = 20_000
 
-/** Where Ollama listens. Tests point it at a stand-in on another port. */
-let address = { host: '127.0.0.1', port: 11434 }
+const OLLAMA_HOME = { host: '127.0.0.1', port: 11434 } as const
+
+/** The process last verified as Ollama: while it is still the one listening it isn't checked again. */
+let verified: { pid: number; path: string } | null = null
+
+/** Where Ollama listens. Tests, and the screenshot run of an unpackaged build, point it at a stand-in on another port. */
+let address: { host: string; port: number } = { ...OLLAMA_HOME }
+let standIn = false
 export function setOllamaAddress(host: string, port: number): void {
   address = { host, port }
+  standIn = host !== OLLAMA_HOME.host || port !== OLLAMA_HOME.port
+  verified = null
 }
 export const ollamaAddress = (): { host: string; port: number } => ({ ...address })
+
+type Verifier = (port: number, known?: { pid: number; path: string }) => Promise<VerifyResult>
+let verifier: Verifier | null = null
+/** Tests: check the stand-in with this, instead of letting it through. `null` puts the real check back. */
+export function setOllamaVerifier(v: Verifier | null): void {
+  verifier = v
+  verified = null
+}
+
+/**
+ * Whether the program on the address is Ollama, checked before anything is
+ * asked of it. A stand-in address is let through only in an unpackaged build,
+ * as the override itself is honoured only there. Never throws.
+ */
+export async function verifyResponder(): Promise<VerifyResult> {
+  if (!verifier && standIn && !runtimeInfo().packaged) return { ok: true, pid: 0, path: 'stand-in' }
+  try {
+    const check: Verifier = verifier ?? ((port, known) => verifyOllama(port, defaultProbe(), known))
+    const r = await check(address.port, verified ?? undefined)
+    verified = r.ok ? { pid: r.pid, path: r.path } : null
+    return r
+  } catch {
+    verified = null
+    return { ok: false, reason: 'The program on the assistant’s address couldn’t be checked.' }
+  }
+}
+
+/** The words for a refusal: nothing was sent, and why. */
+export const notVerifiedText = (reason: string): string => `Nothing was sent to the assistant: the program on its address couldn’t be confirmed as Ollama. ${reason}`
+
+/** The step that says what to do when the program isn't Ollama. */
+export const NOT_VERIFIED_STEP = 'Another program is answering on the assistant’s address; quit it and start Ollama.'
 
 /** One request to Ollama; resolves with the status code and body, or rejects. */
 function call(method: 'GET' | 'POST', path: string, body: unknown, timeoutMs: number): Promise<{ status: number; text: string }> {
@@ -87,8 +133,8 @@ export function ollamaPlaces(platform: string, env: NodeJS.ProcessEnv, home: str
   return [...new Set([...known.filter((place): place is string => !!place), ...onPath])]
 }
 
-/** What to do next, for this state on this kind of computer. `canDownload`: the person may download a model from the app (partners and managers). */
-export function nextSteps(state: AiState, platform: string, model: string, canDownload = true): string[] {
+/** What to do next, for this state on this kind of computer. `canDownload`: the person may download a model from the app (partners and managers). `reason`: why the program on the address wasn't verified. */
+export function nextSteps(state: AiState, platform: string, model: string, canDownload = true, reason?: string): string[] {
   const start =
     platform === 'win32'
       ? 'Start Ollama from the Start menu. It runs in the background, with an icon by the clock.'
@@ -109,6 +155,8 @@ export function nextSteps(state: AiState, platform: string, model: string, canDo
       return [download, 'Or choose a model this computer already has, in Settings → Assistant.']
     case 'not_running':
       return [start, 'Then choose Check again.']
+    case 'not_verified':
+      return [reason ? `${NOT_VERIFIED_STEP} (${reason.replace(/\.$/, '')}.)` : NOT_VERIFIED_STEP, start, 'Then choose Check again.']
     case 'not_installed':
       return ['Download Ollama from ollama.com/download and install it. It is free, and runs on this computer: nothing you ask it leaves the computer.', start, downloadOnceRunning]
   }
@@ -136,6 +184,9 @@ export async function ollamaStatus(model: string, opts: StatusOptions = {}): Pro
     version = null
   }
   if (version) {
+    // Something answers: before its models are asked for, it must be Ollama.
+    const check = await verifyResponder()
+    if (!check.ok) return { ...base, state: 'not_verified', models: [], version: null, installedAt: null, steps: nextSteps('not_verified', platform, model, canDownload, check.reason), pulling: null }
     let models: string[] = []
     try {
       const t = await call('GET', '/api/tags', undefined, opts.timeoutMs ?? 5000)
@@ -178,47 +229,55 @@ export function pullModel(model: string, onProgress: (p: AiPullProgress) => void
       resolve(last)
     }
     const payload = JSON.stringify({ model, name: model, stream: true })
-    req = request({ hostname: address.host, port: address.port, path: '/api/pull', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, (res) => {
-      res.setEncoding('utf8')
-      let buffer = ''
-      let ended = false
-      res.on('data', (chunk: string) => {
-        buffer += chunk
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
-        for (const line of lines) {
-          if (!line.trim()) continue
-          let msg: { status?: string; error?: string; total?: number; completed?: number }
-          try {
-            msg = JSON.parse(line)
-          } catch {
-            continue
+    const start = (): void => {
+      req = request({ hostname: address.host, port: address.port, path: '/api/pull', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, (res) => {
+        res.setEncoding('utf8')
+        let buffer = ''
+        let ended = false
+        res.on('data', (chunk: string) => {
+          buffer += chunk
+          const lines = buffer.split('\n')
+          buffer = lines.pop() ?? ''
+          for (const line of lines) {
+            if (!line.trim()) continue
+            let msg: { status?: string; error?: string; total?: number; completed?: number }
+            try {
+              msg = JSON.parse(line)
+            } catch {
+              continue
+            }
+            if (msg.error) {
+              ended = true
+              finish({ status: 'Failed', error: /not found|file does not exist|pull model manifest/i.test(msg.error) ? `There is no model called “${model}”. Check the name in Settings → Assistant.` : msg.error })
+              res.destroy()
+              return
+            }
+            if (msg.status === 'success') {
+              ended = true
+              finish({ status: 'Downloaded', error: null })
+              return
+            }
+            last = { ...last, status: msg.status ?? last.status, completed: typeof msg.completed === 'number' ? msg.completed : last.completed, total: typeof msg.total === 'number' ? msg.total : last.total }
+            onProgress(last)
           }
-          if (msg.error) {
-            ended = true
-            finish({ status: 'Failed', error: /not found|file does not exist|pull model manifest/i.test(msg.error) ? `There is no model called “${model}”. Check the name in Settings → Assistant.` : msg.error })
-            res.destroy()
-            return
-          }
-          if (msg.status === 'success') {
-            ended = true
-            finish({ status: 'Downloaded', error: null })
-            return
-          }
-          last = { ...last, status: msg.status ?? last.status, completed: typeof msg.completed === 'number' ? msg.completed : last.completed, total: typeof msg.total === 'number' ? msg.total : last.total }
-          onProgress(last)
-        }
+        })
+        res.on('end', () => {
+          if (!ended) finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Stopped', error: 'The download stopped before it finished. Try again.' })
+        })
+        res.on('error', () => {
+          if (!ended) finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Stopped', error: 'The download stopped before it finished. Try again.' })
+          ended = true
+        })
       })
-      res.on('end', () => {
-        if (!ended) finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Stopped', error: 'The download stopped before it finished. Try again.' })
-      })
-      res.on('error', () => {
-        if (!ended) finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Stopped', error: 'The download stopped before it finished. Try again.' })
-        ended = true
-      })
+      req.on('error', () => finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Failed', error: OLLAMA_MISSING }))
+      req.end(payload)
+    }
+    // Nothing is asked of the address until its program is verified as Ollama.
+    void verifyResponder().then((check) => {
+      if (cancelled) finish({ status: 'Cancelled', error: null })
+      else if (!check.ok) finish({ status: 'Failed', error: notVerifiedText(check.reason) })
+      else start()
     })
-    req.on('error', () => finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Failed', error: OLLAMA_MISSING }))
-    req.end(payload)
   })
   return {
     done,
@@ -231,6 +290,8 @@ export function pullModel(model: string, onProgress: (p: AiPullProgress) => void
 
 /** The models downloaded to this computer, for the model choice in Settings. */
 export async function listModels(timeoutMs = 5000): Promise<{ ok: true; models: string[] } | { ok: false; error: string }> {
+  const check = await verifyResponder()
+  if (!check.ok) return { ok: false, error: notVerifiedText(check.reason) }
   try {
     const t = await call('GET', '/api/tags', undefined, timeoutMs)
     const models = ((JSON.parse(t.text) as { models?: Array<{ name?: string }> }).models ?? []).flatMap((m) => (m.name ? [m.name] : [])).sort()
@@ -251,6 +312,9 @@ export class LocalAiError extends Error {
 
 /** One answer from the model. Rejects with a LocalAiError whose message can be shown as it is. */
 export async function generate(model: string, prompt: string, timeoutMs = 90_000): Promise<string> {
+  // The practice's context is in the prompt: it goes only to a verified Ollama.
+  const check = await verifyResponder()
+  if (!check.ok) throw new LocalAiError(notVerifiedText(check.reason))
   let reply: { status: number; text: string }
   try {
     reply = await call('POST', '/api/generate', { model, prompt, stream: false }, timeoutMs)

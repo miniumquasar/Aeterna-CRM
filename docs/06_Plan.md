@@ -2817,7 +2817,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
 
 - [ ] P3.21b Send the assistant nothing until its program is verified
   - Why: OD-17 (b); GAP-TRD-19
-  - Files: `src/main/integrations/assistant/ollama.ts`, `src/shared/contracts/integrations.ts`, `tests/main/integrations/ollama.test.ts`
+  - Files: `src/main/integrations/assistant/ollama.ts`, `src/shared/contracts/integrations.ts`, `src/renderer/src/screens/assistant/kit.tsx` (the state's sentence in `aiStateText`, without which the new `AiState` doesn't compile; the tests and the Settings badge moved to P3.21c under plan rule 2)
   - Depends on: P3.21a
   - Acceptance: `AiState` gains `'not_verified'`. `ollamaStatus` reports it when Ollama answers but `verifyOllama` fails, with a next step that names the reason ("Another program is answering on the assistant's address; quit it and start Ollama"). `generate`, `listModels` and `pullModel` verify first (the result is kept for the listening process id, so a new process is checked again) and refuse with a `LocalAiError` when not verified, sending no context. The unpackaged stand-in port override (`setOllamaAddress`) skips the check only in unpackaged builds, as today's override does. `04_TRD.md` §10.4 and §9.16 say the responder is verified, and GAP-TRD-19 is closed there and in `GAP_ANALYSIS.md`. The renderer shows the new state's message through the existing status card (no screen file changes; if one is needed, split it off under plan rule 2).
   - Verify: `npm run gate`; `npm test -- tests/main/integrations`
@@ -2826,6 +2826,15 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Documents in the same commit: `04_TRD.md` §9.16 and §10.4, `GAP_ANALYSIS.md` (GAP-TRD-19)
   - Risk: medium: a check that is too strict turns the assistant off for a real Ollama in an unusual place. Guard: the reason is shown, and the places come from `ollamaPlaces()`, which already finds Ollama for the status card.
 
+- [ ] P3.21c Test the verified assistant and name its state in Settings
+  - Why: split from P3.21b under plan rule 2 (OD-17 (b); GAP-TRD-19): adding `'not_verified'` needed `kit.tsx` to compile, a fourth code file, so the tests and the Settings badge come here.
+  - Files: `tests/main/integrations/ollama.test.ts`, `src/renderer/src/screens/settings/AssistantSection.tsx`, `tests/renderer/integrations/kit.test.ts`
+  - Depends on: P3.21b
+  - Acceptance: tests with an injected verifier (`setOllamaVerifier`) against the stand-in show that a failed check makes `ollamaStatus` report `not_verified` with the reason in its first step and asks nothing of `/api/tags`; that `generate`, `listModels` and `pullModel` refuse and the stand-in receives no request; that a verified process is passed as known on the next call and a cleared verifier lets the stand-in through again. The Settings badge reads "Not confirmed as Ollama" for the state instead of "Ollama not installed", and `aiStateText` is tested for it.
+  - Verify: `npm run gate`; `npm test -- tests/main/integrations tests/renderer/integrations`; `npm run smoke`
+  - Branch: `fix/ollama-verify`
+  - Commit: `fix(assistant): test the verified assistant and name its state in Settings`
+  - Risk: low.
 - [ ] P3.22 Record the Phase 3 states pass
   - Why: `CLAUDE.md` "Passes"
   - Files: `docs/PASSES.md`

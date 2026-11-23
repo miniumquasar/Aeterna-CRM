@@ -167,6 +167,10 @@ From the known-issues list given for this analysis, these were not confirmed or 
 
 The owner's requests for several PCs and for the data closing after the last sign-out raised six gaps that this analysis predates. They are GAP-22 to GAP-27 in `01_PRD.md` §10: a live database in a synced folder (GAP-22), the audit log after a restore on another PC (GAP-23), and four that matter only once a practice's data sits in a network folder (GAP-24 to GAP-27). Their fixes are Phase 9 of `06_Plan.md` (`07_Onboarding_Corrections.md` Parts D to F).
 
+### Found later: the assistant's local address (23 Nov 2026)
+
+GAP-TRD-19 (`04_TRD.md` §10.4): Ollama's loopback address has no authentication, so any program listening on 127.0.0.1:11434 would have been sent the redacted practice context. P2.50 accepted it; under OD-17 (b) the owner chose to verify the responder instead. **Closed** by P3.21a and P3.21b: the main process checks that the listening process's program is Ollama in a known place and that `/api/version` answers as Ollama does, and sends nothing otherwise (the status `not_verified`).
+
 ---
 
 ## 4. What this means for the plan

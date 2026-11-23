@@ -374,7 +374,8 @@ export interface ChApplyResult {
 
 // ── The assistant ───────────────────────────────────────────────────────────
 
-export type AiState = 'ready' | 'no_model' | 'not_running' | 'not_installed'
+/** `not_verified`: something answers on Ollama's address, but it couldn't be confirmed as Ollama, so nothing is sent to it (GAP-TRD-19). */
+export type AiState = 'ready' | 'no_model' | 'not_running' | 'not_installed' | 'not_verified'
 
 export const DEFAULT_MODEL = 'llama3.1:8b'
 
