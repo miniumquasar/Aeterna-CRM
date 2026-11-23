@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 153 of 258 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 153 of 259 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **875 of 1094 done** |
+| **All** | | **875 of 1095 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 254 (185 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 141 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4464,12 +4464,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.118 Split `screens/practice/VaultPanel.tsx`
   - Why: R-06 (179 lines; 0 q, 1 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/practice/VaultPanel.tsx`, `src/renderer/src/screens/practice/VaultPanelView.tsx` (new), `src/renderer/src/screens/practice/useVaultPanel.ts` (new)
+  - Files: `src/renderer/src/screens/practice/VaultPanelView.tsx` (new), `src/renderer/src/screens/practice/useVaultPanel.ts` (new); the container `VaultPanel.tsx` moves onto them in P3.118a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113, P3.116, P3.129 and P3.153 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useVaultPanel({ vault, logins })` holds the re-read when the vault changes or is due to lock (`useVaultChanged()`), the login dialog's open state, which secrets have Client present ticked (a tick lasts while its secret is listed, as the row's own state did), the direct `vault.reveal` call with its refusal toast, and `vault.removeSecret` after its ask (invalidating through `REFERENCE_QUERIES` and `VAULT_QUERIES`, with the same toasts); `VaultPanelView` draws the vault's line, the unlock box, the empty state, each login with its secrets and the login dialog from the panel's props and what the hook returns, with the same words and test ids, and raises no presenter-lint warning; `VaultPanelProps` is declared beside the hook, for the container to re-export; with P3.118a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-vault-panel`
   - Commit: `refactor(references): split VaultPanel into a hook and a presenter`
+
+- [ ] P3.118a Draw the stored logins panel from its hook and presenter
+  - Why: R-06; split off P3.118 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/practice/VaultPanel.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.118
+  - Acceptance: `VaultPanel.tsx` keeps its file name, its `VaultPanel` export with the same props and its `VaultPanelProps` type (re-exported from `useVaultPanel.ts`), so `PracticeScreen.tsx` and `ClientReferencesTabView.tsx` do not change; it calls `useVaultPanel()` and draws `VaultPanelView` with its props and what the hook returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the panel never called `useQueryClient()`); the existing tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.118 and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-vault-panel`
+  - Commit: `refactor(references): draw the stored logins panel from its hook and presenter`
 
 - [ ] P3.119 Split `screens/clients/dialogs/ContactDialog.tsx`
   - Why: R-06 (172 lines; 0 q, 2 m, 0 e, 0 c)
