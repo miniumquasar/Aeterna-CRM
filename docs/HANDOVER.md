@@ -137,7 +137,7 @@ None of the 162 tasks left on the path names an open decision, or a task outside
 - **A4:** write to SDST with questions (a) to (j). The answer to (a) gates Stage 7.
 - **A5:** choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC".
 - **A6:** publish a product-specific privacy policy and terms on bitopi.co.uk.
-- **A7:** name the responsible individual and have the registration evidence ready.
+- **A7:** name the responsible individual and have the registration evidence ready. *Left blank on purpose (owner, 23 Nov 2026): remind the owner before P8.92 and P8.91.*
 - **A8:** keep the research bundle outside the repository.
 - **A9:** count the deadline problems on a copy of the database (07 §23.4), delete the copy, and send the counts without names.
 
