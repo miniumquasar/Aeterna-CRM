@@ -435,6 +435,13 @@ export interface StopPreview {
   statusOffered: boolean
   /** The steps Part C's circuit breaker would count (§36.8): 0 until it counts a previewed stop. */
   breakerCount: number
+  /**
+   * For a company or LLP, Companies House's cessation date (while its data
+   * is fresh): the date suggested as `ceasedOn`, for a person to confirm,
+   * never applied by itself (07 §36.5, OD-27 (a)); null when it gives none.
+   * The main process always sends it.
+   */
+  suggestedCeasedOn?: CivilDate | null
 }
 
 export interface StopResult extends StopPreview {

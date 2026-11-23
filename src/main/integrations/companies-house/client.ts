@@ -170,6 +170,38 @@ export function parseProfile(raw: unknown, fallbackNumber: string): CompanyProfi
   }
 }
 
+/** A period of account as Companies House holds it: the day it starts and the day it ends, both real dates. */
+export interface CompanyAccountsPeriod {
+  startsOn: string
+  endsOn: string
+}
+
+/**
+ * The accounting periods and the cessation date a raw profile gives, for
+ * the cross-checks of 07 §36.7 and §36.5 (CompanyAccounts keeps only the
+ * made-up-to dates):
+ *   nextMadeUpTo  the date the next accounts are to be made up to
+ *                 (`accounts.next_made_up_to`, else `accounts.next_accounts.period_end_on`)
+ *   lastPeriod    the period the last accounts filed cover
+ *                 (`accounts.last_accounts.period_start_on` to `period_end_on`, else `made_up_to`),
+ *                 null unless both ends are real dates and it doesn't end before it starts
+ *   ceasedOn      `date_of_cessation`, the day a dissolved company ceased
+ * Each null when Companies House doesn't give it.
+ */
+export function parseAccountsPeriods(raw: unknown): { nextMadeUpTo: string | null; lastPeriod: CompanyAccountsPeriod | null; ceasedOn: string | null } {
+  const r = obj(raw)
+  const accounts = obj(r.accounts)
+  const last = obj(accounts.last_accounts)
+  const startsOn = date(last.period_start_on)
+  const endsOn = date(last.period_end_on) ?? date(last.made_up_to)
+  return {
+    nextMadeUpTo: date(accounts.next_made_up_to) ?? date(obj(accounts.next_accounts).period_end_on),
+    // ISO dates compare as strings.
+    lastPeriod: startsOn && endsOn && startsOn <= endsOn ? { startsOn, endsOn } : null,
+    ceasedOn: date(r.date_of_cessation)
+  }
+}
+
 /** "SMITH, John Paul" → "John Paul Smith"; other names in title case. */
 export function personName(raw: unknown): string {
   const s = text(raw)
