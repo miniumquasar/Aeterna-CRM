@@ -53,6 +53,21 @@
  *                                end. As the rules work them out for live clients with a running
  *                                accounts or Corporation Tax service, over coverage's range; counted
  *                                here until C15.30 offers *Confirm as shortened* and *It was extended*
+ *   H16                   DC-8   annual chains (accounts, CT600, CT payment, SA100, SA800, SA900,
+ *                                confirmation statement, P11D, payroll year end) whose period under way
+ *                                today, as the rules give it (opened on or before today, not yet
+ *                                ended), has no row stored on its key in any origin or status (07 §36.2
+ *                                (b), §36.9); by kind, the clients counted once
+ *   H17                   DC-20  chains (kind and source; not VAT, CIS, MTD or other) whose latest
+ *                                closed row (filed or not needed; retired rows not counting) has no
+ *                                live open row after it, though the rules give a successor (07 §36.2
+ *                                (c), §36.4, §36.9). When the rules give none (the service ended, it
+ *                                does not recur) that is the stated reason, and the chain passes. A
+ *                                successor held for a partner by HMRC's breaker is counted until it
+ *                                is accepted; by kind, the clients counted once
+ *   H18                   07 §36.4  filed confirmation statements filed more than 14 days before their
+ *                                period end: probably made up early with no made-up-to date recorded
+ *                                (CA 2006 s853A), so the next one runs from the wrong date
  *
  * Last in the deadlines section, whether the six-hourly background
  * deadline check is alive (07 §29.2, C6.18d), which the audit log can't
@@ -79,7 +94,7 @@
  *
  * H1 to H8 are the queries of 07 §23.4, with London's day in place of
  * date('now'). The checks of OD-46 (H9 onward, 07 §36) come with the tasks
- * that make what they count: H14 with C15.6b.
+ * that make what they count: H14 with C15.6b, H16 to H18 with C15.9b.
  *
  *   deadlineCoverage(db, now)
  *       Coverage (07 §29.7, C6.20): for every live client and every kind
@@ -122,8 +137,8 @@ import { liveClientsSql } from '@shared/domain/client-status'
 import { checkVatNumber } from '@shared/domain/references'
 import { addDays, addMonths, addYears, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { PERIOD_CHANGE_ASSUMED, periodsOfAccount } from '@shared/domain/accounting-periods'
-import { RETIRED_RULE_PREFIX } from '@shared/domain/deadline-plan'
-import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, yearEndInUse, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
+import { RETIRED_RULE_PREFIX, WITHIN_YEAR_ONLY, deadlineKey, isRetired } from '@shared/domain/deadline-plan'
+import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, yearEndInUse, type DeadlineFacts, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, deadlineFacts, loadFacts, type ClientFactsRow } from './facts'
 
@@ -427,6 +442,108 @@ function periodsAssumed(db: Db, now: Date): number {
   return count
 }
 
+// ── H16 to H18: the year in progress and roll-forward (07 §36.9, C15.9b) ───
+
+/** The annual chains whose period under way is stored as soon as it starts (07 §36.2 (b)). */
+const ANNUAL_CHAINS: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>([
+  'accounts',
+  'ct600',
+  'ct_payment',
+  'self_assessment',
+  'partnership_return',
+  'trust_return',
+  'confirmation_statement',
+  'p11d',
+  'payroll_year_end'
+])
+
+/** How far after a closed row its successor is looked for, as afterDeadlineClosed() looks (src/main/records/compliance/deadlines.ts). */
+const SUCCESSOR_MONTHS = 48
+
+/** The live clients' facts, for the ids given (every live client when none are), by client id. */
+function liveFacts(db: Db, now: Date, ids?: readonly number[]): Map<number, DeadlineFacts> {
+  const only = ids ? ` AND c.id IN (${IDS})` : ''
+  const rows = all<ClientFactsRow>(db, `SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${LIVE}${only} ORDER BY c.id`, ...(ids ? [JSON.stringify(ids)] : []))
+  if (!rows.length) return new Map()
+  return new Map([...loadFacts(db, rows, now)].map(([id, f]) => [id, deadlineFacts(f)]))
+}
+
+/**
+ * H16: of the periods the rules give each live client that are under way
+ * today (opened on or before it, ending on or after it) in an annual
+ * chain, those with no row stored on their key (kind, period end and
+ * source), in any origin or status: the rows rule (b) stores.
+ */
+function periodsUnderWayMissing(db: Db, now: Date): Pick<DeadlineHealthCheck, 'count' | 'parts'> {
+  const today = todayInLondon(now)
+  const stored = new Set(
+    all<{ client_id: number; kind: string; period_end: CivilDate; source: string }>(
+      db,
+      `SELECT d.client_id, d.kind, d.period_end, d.source FROM deadlines d JOIN clients c ON c.id = d.client_id WHERE ${LIVE}`
+    ).map((r) => `${r.client_id}|${deadlineKey({ kind: r.kind, periodEnd: r.period_end, source: r.source })}`)
+  )
+  const missing = new Map<string, { client_id: number; kind: DeadlineKind }>()
+  for (const [clientId, facts] of liveFacts(db, now)) {
+    for (const o of deadlineOccurrences(facts, coverageRange(today))) {
+      if (!ANNUAL_CHAINS.has(o.kind) || compareDates(o.opensOn, today) > 0 || compareDates(o.periodEnd, today) < 0) continue
+      if (!stored.has(`${clientId}|${deadlineKey(o)}`)) missing.set(`${clientId}|${o.kind}`, { client_id: clientId, kind: o.kind })
+    }
+  }
+  return byKind([...missing.values()])
+}
+
+/**
+ * H17: of the live clients' chains (kind and source) that roll forward
+ * after a close (every kind but VAT, CIS, MTD and other), those whose
+ * latest closed row has no live open row after it while the rules give a
+ * successor. A chain the rules give no successor (the service ended, it
+ * does not recur) has its reason and passes.
+ */
+function successorsMissing(db: Db, now: Date): Pick<DeadlineHealthCheck, 'count' | 'parts'> {
+  const rows = all<{ client_id: number; kind: DeadlineKind; source: string; period_end: CivilDate; status: DeadlineStatus; historic: number; origin: DeadlineRow['origin']; rule: string }>(
+    db,
+    `SELECT d.client_id, d.kind, d.source, d.period_end, d.status, d.historic, d.origin, d.rule
+     FROM deadlines d JOIN clients c ON c.id = d.client_id
+     WHERE ${LIVE} AND d.kind NOT IN (${IDS})
+     ORDER BY d.client_id, d.kind, d.source, d.period_end`,
+    JSON.stringify([...WITHIN_YEAR_ONLY, 'other'])
+  )
+  const chains = new Map<string, { client_id: number; kind: DeadlineKind; source: string; closed: CivilDate | null; liveAfter: boolean }>()
+  for (const r of rows) {
+    const key = `${r.client_id}|${r.kind}|${r.source}`
+    let chain = chains.get(key)
+    if (!chain) chains.set(key, (chain = { client_id: r.client_id, kind: r.kind, source: r.source, closed: null, liveAfter: false }))
+    // Rows come in period order: each close starts the chain's tail again.
+    if (r.status !== 'open' && !isRetired(r)) {
+      chain.closed = r.period_end
+      chain.liveAfter = false
+    } else if (chain.closed && r.status === 'open' && r.historic === 0 && compareDates(r.period_end, chain.closed) > 0) chain.liveAfter = true
+  }
+  const unfollowed = [...chains.values()].filter((c) => c.closed !== null && !c.liveAfter)
+  if (!unfollowed.length) return { count: 0, parts: [] }
+  const facts = liveFacts(db, now, [...new Set(unfollowed.map((c) => c.client_id))])
+  const missing = new Map<string, { client_id: number; kind: DeadlineKind }>()
+  for (const c of unfollowed) {
+    const f = facts.get(c.client_id)
+    const closed = c.closed!
+    if (!f) continue
+    const range = { from: addDays(closed, 1), to: addMonths(closed, SUCCESSOR_MONTHS) }
+    if (deadlineOccurrences(f, range).some((o) => o.kind === c.kind && o.source === c.source && compareDates(o.periodEnd, closed) > 0)) {
+      missing.set(`${c.client_id}|${c.kind}`, { client_id: c.client_id, kind: c.kind })
+    }
+  }
+  return byKind([...missing.values()])
+}
+
+/** H18: the live clients' filed confirmation statements filed more than 14 days before their period end (the made-up-to date). */
+const csFiledEarly = (db: Db): number =>
+  one(
+    db,
+    `SELECT count(*) AS n FROM deadlines d JOIN clients c ON c.id = d.client_id
+     WHERE ${LIVE} AND d.kind = 'confirmation_statement' AND d.status = 'filed' AND d.done_on IS NOT NULL
+       AND julianday(d.period_end) - julianday(d.done_on) > 14`
+  )
+
 // ── HMRC's data readiness (07 §29.3) ────────────────────────────────────────
 
 const presentIn = (column: string): string => `coalesce(trim(${column}), '') <> ''`
@@ -626,6 +743,9 @@ export function deadlineHealth(db: Db, now: Date = new Date(), options: Deadline
       counted('ct_without_service', ['DC-11'], 'A Corporation Tax UTR or imported Corporation Tax deadlines, but no Corporation Tax service', 'clients', ctWithoutService(db)),
       counted('vat_period_month_out', ['DC-14'], 'Imported VAT returns whose period end, worked back from a due date after the 7th, is a month late', 'deadlines', vatPeriodMonthOut(db)),
       counted('H14', ['DC-17'], 'Periods of account taken as shortened, as the year end changed after accounts on file: check them with Companies House', 'periods', periodsAssumed(db, now)),
+      counted('H16', ['DC-8'], 'An annual deadline with no row for the period under way', 'clients', periodsUnderWayMissing(db, now)),
+      counted('H17', ['DC-20'], 'A deadline filed or not needed with no next one on the list, though the rules give one', 'clients', successorsMissing(db, now)),
+      counted('H18', ['07 §36.4'], 'Confirmation statements filed more than 14 days before their made-up-to date: probably made up early with no date recorded', 'deadlines', csFiledEarly(db)),
       counted('deadline_check_late', ['07 §29.2'], 'The background deadline check hasn’t finished in the last 7 hours while the app was open', 'hours', hours),
       readiness('vat_no_valid_vrn', HMRC_READINESS, 'A running VAT service, and no valid VAT number', 'clients', vatNoValidVrn(db)),
       readiness('vat_number_shared', HMRC_READINESS, 'VAT numbers on more than one live client', 'vat_numbers', vatNumberShared(db)),

@@ -141,6 +141,93 @@ describe('the HMRC submissions log', () => {
   })
 })
 
+describe('roll-forward from the submission log (C15.9a, 07 §36.4)', () => {
+  let p: Practice
+  beforeEach(() => {
+    p = practice()
+  })
+  type Row = { id: number; period_end: string; due_date: string; status: string; historic: number; origin: string }
+  const rowsOf = (clientId: number, kind: string): Row[] =>
+    p.db.prepare('SELECT id, period_end, due_date, status, historic, origin FROM deadlines WHERE client_id = ? AND kind = ? ORDER BY period_end').all(clientId, kind) as Row[]
+
+  it('stores the successor live in the same transaction as the save, and says so in the result note', async () => {
+    // A late filer: the CT600 for the year to 31 Mar 2024 still open from the workbook, and nothing stored for the year to 31 Mar 2025.
+    const elm = await p.client('Elm Bakers Ltd', { yearEnd: { month: 3, day: 31 }, assignedToId: staff.id }, ['ct600'])
+    const at = NOW.toISOString()
+    const old = Number(
+      p.db
+        .prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, assignee_id, created_at, updated_at) VALUES (?, 'ct600', '2024-03-31', '2025-03-31', 'From the workbook', 'imported', ?, ?, ?)")
+        .run(elm, staff.id, at, at).lastInsertRowid
+    )
+    expect(rowsOf(elm, 'ct600').map((r) => r.period_end)).toEqual(['2024-03-31', '2026-03-31', '2027-03-31'])
+    const save = { values: { clientId: elm, kind: 'ct600' as const, periodEnd: '2024-03-31', submittedOn: TODAY, reference: 'CT-1', deadlineId: old } }
+
+    // When the successor can't be stored, the whole save is undone: no submission logged, the deadline still open, nothing in the audit log.
+    p.db.exec("CREATE TEMP TRIGGER no_successor BEFORE INSERT ON deadlines WHEN NEW.kind = 'ct600' AND NEW.period_end = '2025-03-31' BEGIN SELECT RAISE(ABORT, 'no successor'); END")
+    const before = p.ipc.auditCount()
+    expect((await p.refused('staff', 'hmrc.save', save)).code).toBe('internal')
+    expect(p.db.prepare('SELECT count(*) AS n FROM hmrc_submission_log').get()).toEqual({ n: 0 })
+    expect(rowsOf(elm, 'ct600').map((r) => [r.period_end, r.status])).toEqual([
+      ['2024-03-31', 'open'],
+      ['2026-03-31', 'open'],
+      ['2027-03-31', 'open']
+    ])
+    expect(p.ipc.auditCount()).toBe(before)
+
+    // With it storable, one save logs the submission, files the deadline and stores the successor live (not historic), overdue as it is.
+    p.db.exec('DROP TRIGGER no_successor')
+    const last = (p.db.prepare('SELECT max(id) AS id FROM audit_log').get() as { id: number }).id
+    const r = await p.ok('staff', 'hmrc.save', save)
+    expect(r.submission.deadline).toMatchObject({ id: old, status: 'filed' })
+    expect(r.note).toBe('The Corporation Tax return (year ending 31 Mar 2024) is marked filed. Next: Corporation Tax return for year ending 31 Mar 2025 was due on 31 Mar 2026; it is now on the list as overdue.')
+    expect(rowsOf(elm, 'ct600').map((r) => [r.period_end, r.due_date, r.status, r.historic])).toEqual([
+      ['2024-03-31', '2025-03-31', 'filed', 0],
+      ['2025-03-31', '2026-03-31', 'open', 0],
+      ['2026-03-31', '2027-03-31', 'open', 0],
+      ['2027-03-31', '2028-03-31', 'open', 0]
+    ])
+    // The submission, the filing and the successor were written by the one save, in that order.
+    const order = p.db.prepare('SELECT action FROM audit_log WHERE id > ? ORDER BY id').all(last) as Array<{ action: string }>
+    expect(order.map((a) => a.action)).toEqual(['hmrc.create', 'deadlines.markFiled', 'deadlines.regenerate'])
+    expect((p.audit('deadlines.regenerate').at(-1)!.after as { added: unknown }).added).toEqual([{ deadline: 'Corporation Tax return · Year ending 31 Mar 2025 · due 31 Mar 2026', reason: 'next_after_closed' }])
+  })
+
+  it('gives a confirmation statement filed early with its made-up-to date a successor made up a year later and due 14 days after', async () => {
+    // Anniversary 15 Mar; filed on 1 Nov 2026, made up to that day, no Companies House data (the example in 07 §36.4).
+    p.setNow(new Date('2026-11-01T10:00:00Z'))
+    const hazel = await p.client('Hazel Florists Ltd', { incorporationDate: '2014-03-15', assignedToId: staff.id }, ['confirmation_statement'])
+    const [open] = rowsOf(hazel, 'confirmation_statement')
+    expect([open.period_end, open.due_date, open.status]).toEqual(['2027-03-15', '2027-03-29', 'open'])
+    const r = await p.ok('staff', 'deadlines.markFiled', { id: open.id, doneOn: '2026-11-01', madeUpTo: '2026-11-01' })
+    expect(r.note).toBe('It was made up to 1 Nov 2026, so the next review period starts the day after. Next: Confirmation statement made up to 1 Nov 2027, due 15 Nov 2027, is on the list.')
+    expect(rowsOf(hazel, 'confirmation_statement').map((x) => [x.id, x.period_end, x.due_date, x.status, x.historic])).toEqual([
+      [open.id, '2026-11-01', '2027-03-29', 'filed', 0],
+      [expect.any(Number), '2027-11-01', '2027-11-15', 'open', 0]
+    ])
+  })
+
+  it('moves the open successor on the old anniversary in place, never duplicating it', async () => {
+    // Taken on on 20 Mar 2026: the statement made up to 15 Mar 2026 and its successor, made up to 15 Mar 2027, are both on the list.
+    p.setNow(new Date('2026-03-20T10:00:00Z'))
+    const hazel = await p.client('Hazel Florists Ltd', { incorporationDate: '2014-03-15', assignedToId: staff.id }, ['confirmation_statement'])
+    const [last, successor] = rowsOf(hazel, 'confirmation_statement')
+    expect([last, successor].map((x) => [x.period_end, x.due_date, x.status])).toEqual([
+      ['2026-03-15', '2026-03-29', 'open'],
+      ['2027-03-15', '2027-03-29', 'open']
+    ])
+    // It was in fact filed early, on 10 Mar 2026, made up to that day.
+    const r = await p.ok('staff', 'deadlines.markFiled', { id: last.id, doneOn: '2026-03-10', madeUpTo: '2026-03-10' })
+    expect(r.note).toBe('It was made up to 10 Mar 2026, so the next review period starts the day after. Next: Confirmation statement made up to 10 Mar 2027, due 24 Mar 2027, is on the list.')
+    expect(rowsOf(hazel, 'confirmation_statement').map((x) => [x.id, x.period_end, x.due_date, x.status, x.origin])).toEqual([
+      [last.id, '2026-03-10', '2026-03-29', 'filed', 'generated'],
+      [successor.id, '2027-03-10', '2027-03-24', 'open', 'generated']
+    ])
+    const after = p.audit('deadlines.regenerate').at(-1)!.after as { added: unknown[]; removed: unknown[]; moved: Array<{ before: { period_end: string }; after: { period_end: string } }> }
+    expect([after.added, after.removed]).toEqual([[], []])
+    expect(after.moved.map((m) => [m.before.period_end, m.after.period_end])).toEqual([['2027-03-15', '2027-03-10']])
+  })
+})
+
 describe('a return filed through the HMRC API (recordApiSubmission)', () => {
   let p: Practice
   let alder: number
