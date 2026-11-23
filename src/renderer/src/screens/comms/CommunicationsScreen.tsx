@@ -109,7 +109,7 @@ function PracticeOverview({ onSelect }: { onSelect: (clientId: number) => void }
         ) : rows.length === 0 ? (
           <QuietEmpty icon={CalendarClock} title="Nothing to follow up today" body="Follow-ups set on calls, meetings and messages show here on the day they fall due." />
         ) : (
-          <ul className="flex flex-col divide-y divide-line/40" aria-label="Follow-ups due">
+          <ul className="hairline flex flex-col divide-y" aria-label="Follow-ups due">
             {rows.map((r) => (
               <li key={r.client.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <button type="button" className="min-w-0 truncate text-left font-medium text-fg hover:text-accent-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" onClick={() => onSelect(r.client.id)}>
