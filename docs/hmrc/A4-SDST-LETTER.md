@@ -61,7 +61,7 @@ We send `aeterna-crm=<SHA-256 hex of the practice's licence key>`. During a free
 *We would like to know:* may a trial installation leave this header out, or send a different stable value (for example a hash of the trial's installation id); or should production calls be allowed only once a licence is entered?
 
 **(g) Using Check a UK VAT number 2.0 for a practice's clients.**
-We use it on a person's action when a client is taken on, to compare the name and address HMRC returns with the record, optionally with the practice's own VRN as requester to get a consultation number.
+We use it on a person's action when a client is taken on, to compare the name and postcode HMRC returns with the record, optionally with the practice's own VRN as requester to get a consultation number.
 *We would like to know:* is this an accepted use; may we also re-check clients' numbers periodically (for example once a year); and when VAT (MTD) 1.0's obligations endpoint returns 404 `NOT_FOUND` for a client, may we use this API to tell a deregistered number from a wrong one?
 
 **(h) How VAT (MTD) 1.0's obligations `from` and `to` filter.**
@@ -82,7 +82,7 @@ Yours faithfully,
 [Name]
 [Role], Bitopi
 [Email]
-Developer Hub application name: [Developer Hub application name: sandbox]
+[Developer Hub application name: sandbox]
 
 ---
 
