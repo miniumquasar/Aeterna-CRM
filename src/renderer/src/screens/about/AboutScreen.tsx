@@ -20,7 +20,6 @@ import sourceSerifLicence from '@renderer/assets/fonts/SourceSerif4-OFL.txt?raw'
 import fontSources from '@renderer/assets/fonts/SOURCES.txt?raw'
 
 const MAIL_LINK = `mailto:${PRODUCT.supportEmail}?subject=${encodeURIComponent(`${PRODUCT_NAME} support`)}`
-const PHONE_LINK = `tel:${PRODUCT.supportPhone.replace(/\s+/g, '')}`
 
 export default function AboutScreen(): JSX.Element {
   const info = useApiQuery('system.info', undefined)
@@ -195,6 +194,17 @@ function SupportCard({ info, licence }: { info: ReturnType<typeof useApiQuery<'s
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
 
+  // The number is shown as text with a Copy button: `tel:` links are not
+  // allowed out of the app (OD-14 (b)).
+  const copyPhone = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(PRODUCT.supportPhone)
+      toast.success('The support number is on the clipboard.')
+    } catch {
+      toast.error('The number couldn’t be copied. Select it and copy it instead.')
+    }
+  }
+
   const write = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
     if (!message.trim()) {
@@ -229,9 +239,12 @@ function SupportCard({ info, licence }: { info: ReturnType<typeof useApiQuery<'s
         </li>
         <li className="flex items-center gap-3">
           <Phone size={16} aria-hidden className="text-accent-text" />
-          <a className="text-fg tabular-nums underline-offset-2 hover:underline" href={PHONE_LINK}>
+          <span className="select-text text-fg tabular-nums" data-testid="support-phone">
             {PRODUCT.supportPhone}
-          </a>
+          </span>
+          <GlassButton variant="secondary" size="sm" icon={Copy} onClick={() => void copyPhone()} aria-label={`Copy the support number, ${PRODUCT.supportPhone}`} data-testid="support-copy-phone">
+            Copy
+          </GlassButton>
         </li>
       </ul>
       <form noValidate onSubmit={(e) => void write(e)} className="hairline mt-5 flex flex-col gap-4 border-t pt-5" aria-describedby={`${id}-about`} data-testid="support-form">

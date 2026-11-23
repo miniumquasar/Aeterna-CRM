@@ -7,9 +7,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AboutScreen from '@renderer/screens/about/AboutScreen'
+import { toast } from '@renderer/components/ui'
 import { installBridge, licenceStatus, ok, renderWithApp } from '../licence/kit'
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const info = {
   productName: 'AETERNA CRM',
@@ -85,5 +89,21 @@ describe('About and help', () => {
     const written = await navigator.clipboard.readText()
     expect(written).toContain('AETERNA CRM 1.0.0')
     expect(written).toContain('Licence: licensed to Alder & Co')
+  })
+
+  it('shows the support number as text with a Copy button, and no tel: link', async () => {
+    setUp()
+    const success = vi.spyOn(toast, 'success')
+    const user = userEvent.setup()
+    const { container } = renderWithApp(<AboutScreen />)
+    await waitFor(() => expect(screen.getByTestId('about-version').textContent).toBe('1.0.0'))
+    const phone = screen.getByTestId('support-phone')
+    expect(phone.textContent).toBe('07555 221010')
+    expect(phone.tagName).not.toBe('A')
+    expect(container.querySelector('a[href^="tel:"]')).toBeNull()
+    expect(screen.queryByRole('link', { name: /07555/ })).toBeNull()
+    await user.click(screen.getByTestId('support-copy-phone'))
+    await waitFor(async () => expect(await navigator.clipboard.readText()).toBe('07555 221010'))
+    expect(success).toHaveBeenCalledWith('The support number is on the clipboard.')
   })
 })
