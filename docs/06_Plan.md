@@ -3591,12 +3591,21 @@ Each split below and in §3H is a pure refactor: the container keeps its file na
 
 - [ ] P3.67 Split the client's Documents tab
   - Why: R-06 (`screens/comms/ClientDocumentsTab.tsx`: 1 query, 6 mutations)
-  - Files: `src/renderer/src/screens/comms/ClientDocumentsTab.tsx`, `src/renderer/src/screens/comms/ClientDocumentsTabView.tsx` (new), `src/renderer/src/screens/comms/useClientDocumentsTab.ts` (new)
+  - Files: `src/renderer/src/screens/comms/ClientDocumentsTabView.tsx` (new), `src/renderer/src/screens/comms/useClientDocumentsTab.ts` (new); the container `ClientDocumentsTab.tsx` moves onto them in P3.67a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance above.
-  - Verify: `npm test -- tests/renderer/comms`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useClientDocumentsTab()` holds the tab's query (`documents.list`), the category new documents are added under, the document the Document dialog is open on, and its five mutations (`documents.add`, `documents.open`, `documents.showInFolder`, `documents.openFolder`, and `documents.delete` after the same ask first) with the same toasts, add and delete invalidating through `COMMS_QUERIES`; `useDocumentDialog()` holds the dialog's name, category and note, its own check and the fields a refusal sends the person to, and `documents.update` (invalidating through `COMMS_QUERIES`) with the same toast; `DOCUMENT_CATEGORIES` and `DOCUMENT_CATEGORY_LABELS` come from `@shared/domain/comms`, not the contract; `ClientDocumentsTabView` draws the tab from the hook's ready state (with the dialog in a slot the container fills) and `DocumentDialogView` the dialog from what `useDocumentDialog()` returns, with the same words and test ids, and neither raises a presenter-lint warning; with P3.67a, the split acceptance above.
+  - Verify: `npm test -- tests/renderer/comms`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-client-documents`
   - Commit: `refactor(comms): split the documents tab into a hook and a presenter`
+
+- [ ] P3.67a Draw the client's Documents tab from its hooks and presenter
+  - Why: R-06; split off P3.67 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/comms/ClientDocumentsTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.67
+  - Acceptance: `ClientDocumentsTab.tsx` keeps its file name and default export, so the client file's tabs and `tests/renderer/comms` import it unchanged; it calls `useClientDocumentsTab()` and chooses `ClientProblem` (with Try again), `Loading` or `ClientDocumentsTabView` with what it returns, filling the view's dialog slot, while a document is being changed, with a `DocumentDialog` that draws `DocumentDialogView` from `useDocumentDialog()`; `API_BASELINE` in the presenter ratchet falls from 93 to 92 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/comms` pass unchanged; the split acceptance above holds for P3.67 and this task together.
+  - Verify: `npm test -- tests/renderer/comms tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-documents`
+  - Commit: `refactor(comms): draw the documents tab from its hooks and presenter`
 
 - [ ] P3.68 Split the invoice editor
   - Why: R-06 (`screens/work/InvoiceEditor.tsx`: 3 queries, 3 mutations)
