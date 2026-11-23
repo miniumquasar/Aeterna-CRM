@@ -32,10 +32,27 @@ export function luminance(hex: string): number | null {
   return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
 }
 
-/** Near-black or white text inside a coloured fill, by its luminance (the same two in both modes). */
-export function inkOn(fill: string): string {
-  const l = luminance(fill)
-  return l !== null && l > 0.35 ? '#111318' : '#ffffff'
+/** WCAG contrast ratio of two '#rrggbb' colours (1 to 21); null when either isn't one. */
+export function contrastRatio(a: string, b: string): number | null {
+  const la = luminance(a)
+  const lb = luminance(b)
+  if (la === null || lb === null) return null
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+/**
+ * The text colour inside a coloured fill: whichever of the theme's two inks
+ * reads better on it. Charts pass `[tokens.text, tokens.window]`, the body
+ * text and the window behind the page, which are dark and light in Day and
+ * light and dark in Night, so there is always one of each and no colour is
+ * written here. A fill that isn't '#rrggbb' gets the first ink.
+ */
+export function inkOn(fill: string, inks: readonly [string, string]): string {
+  const [first, second] = inks
+  const a = contrastRatio(fill, first)
+  const b = contrastRatio(fill, second)
+  if (a === null) return b === null ? first : second
+  return b !== null && b > a ? second : first
 }
 
 /**

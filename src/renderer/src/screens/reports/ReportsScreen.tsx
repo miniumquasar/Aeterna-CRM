@@ -14,8 +14,7 @@ import { cx } from '@renderer/lib/cx'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useTheme } from '@renderer/theme'
-import { ColumnChart, FiguresTable, FiguresToggle, StackedBars } from '@renderer/screens/forecast/charts/Charts'
-import { compactPounds, heatFill } from '@renderer/screens/forecast/charts/scale'
+import { ColumnChart, compactPounds, FiguresTable, FiguresToggle, heatFill, StackedBars } from '@renderer/components/charts'
 
 /** A heading-and-figure line in a card. */
 function Line({ label, children, tone = 'neutral' }: { label: string; children: React.ReactNode; tone?: 'neutral' | 'danger' }): JSX.Element {
