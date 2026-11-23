@@ -4846,12 +4846,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.147 Split `screens/compliance/HmrcTab.tsx`
   - Why: R-06 (166 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/HmrcTab.tsx`, `src/renderer/src/screens/compliance/HmrcTabView.tsx` (new), `src/renderer/src/screens/compliance/useHmrcTab.ts` (new)
+  - Files: `src/renderer/src/screens/compliance/HmrcTabView.tsx` (new), `src/renderer/src/screens/compliance/useHmrcTab.ts` (new); the container `HmrcTab.tsx` moves onto them in P3.147a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134, P3.138 and P3.143 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useHmrcTab()` holds the tab's one read, `hmrc.list`, with the search (once typing pauses) and the filters by kind, outcome, person and dates, keeping the rows last read on screen while the next answer comes; the search and the five filters, whether any is set and Clear; the people who have logged submissions as the choices for Submitted by; whether the log can't be read with nothing shown yet, whether nothing is logged at all with no filter set, and whether more match than the log shows; and the submission dialog, open on a row to edit it or with none to log one, in one state; `HmrcTabView` draws the problem with Try again, the empty state with Log a submission, the search, the filters, the table and the line under it from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; its table is already `GlassTable`; the tab has no mutation of its own (the submission dialog invalidates through `COMPLIANCE_QUERIES`), so nothing invalidates here; with P3.147a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-hmrc-tab`
   - Commit: `refactor(compliance): split HmrcTab into a hook and a presenter`
+
+- [ ] P3.147a Draw the HMRC submissions log from its hook and presenter
+  - Why: R-06; split off P3.147 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/HmrcTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.147
+  - Acceptance: `HmrcTab.tsx` keeps its file name and default export `HmrcTab()`, so `HmrcScreen.tsx` and `tests/renderer/compliance/screens.test.tsx`, which import it, do not change; it calls `useHmrcTab()` and draws `HmrcTabView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/compliance` pass unchanged; the split acceptance in §3G holds for P3.147 and this task together.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-hmrc-tab`
+  - Commit: `refactor(compliance): draw the HMRC submissions log from its hook and presenter`
 
 - [ ] P3.148 Split `screens/work/InvoicesTab.tsx`
   - Why: R-06 (157 lines; 1 q, 0 m, 0 e, 0 c)
