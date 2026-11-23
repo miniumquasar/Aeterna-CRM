@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConfirmDialog } from '@renderer/components/ui/Confirm'
-import { ConfirmHost, GlassButton, GlassModal, GlassTable, Segmented, confirmAction, type Column } from '@renderer/components/ui'
+import { ConfirmHost, Fact, FieldPair, FormProblem, GlassButton, GlassModal, GlassTable, Segmented, confirmAction, type Column } from '@renderer/components/ui'
 
 afterEach(() => cleanup())
 
@@ -203,5 +203,63 @@ describe('GlassTable', () => {
     expect([...changed.mock.calls[0][0]].sort()).toEqual([1, 2, 3])
     await user.click(screen.getByRole('checkbox', { name: 'Tick: Alder Ltd' }))
     expect([...changed.mock.calls[1][0]]).toEqual([])
+  })
+})
+
+describe('FieldPair', () => {
+  it('lays its fields out one above the other, side by side from the small breakpoint', () => {
+    render(
+      <FieldPair className="extra">
+        <input aria-label="First" />
+        <input aria-label="Second" />
+      </FieldPair>
+    )
+    const grid = screen.getByRole('textbox', { name: 'First' }).parentElement
+    expect(grid?.className).toBe('grid grid-cols-1 gap-4 sm:grid-cols-2 extra')
+    expect(grid?.children).toHaveLength(2)
+  })
+})
+
+describe('FormProblem', () => {
+  it('shows children as an alert, with the warning mark and a gap above', () => {
+    render(<FormProblem id="p1">That code is <strong>taken</strong>.</FormProblem>)
+    const alert = screen.getByRole('alert')
+    expect(alert.id).toBe('p1')
+    expect(alert.textContent).toBe('That code is taken.')
+    expect(alert.querySelector('svg')).not.toBeNull()
+    expect(alert.className).toContain('mt-4')
+  })
+
+  it('takes a message instead, and can leave out the mark and the gap', () => {
+    render(<FormProblem id="p2" message="The passphrase is wrong." icon={false} spaced={false} />)
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe('The passphrase is wrong.')
+    expect(alert.querySelector('svg')).toBeNull()
+    expect(alert.className).not.toContain('mt-4')
+  })
+
+  it('draws nothing when it has nothing to say', () => {
+    const { container, rerender } = render(<FormProblem id="p3" message={null} />)
+    expect(container.innerHTML).toBe('')
+    rerender(<FormProblem id="p3" message="" />)
+    expect(container.innerHTML).toBe('')
+    rerender(<FormProblem id="p3" />)
+    expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('Fact', () => {
+  it('draws a label above its value as a description-list pair', () => {
+    render(
+      <dl>
+        <Fact label="UTR" className="col-span-2">
+          12345 67890
+        </Fact>
+      </dl>
+    )
+    const term = screen.getByRole('term')
+    expect(term.textContent).toBe('UTR')
+    expect(screen.getByRole('definition').textContent).toBe('12345 67890')
+    expect(term.parentElement?.className).toBe('min-w-0 col-span-2')
   })
 })

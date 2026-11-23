@@ -13,6 +13,7 @@ export { useConfirm, confirmAction, ConfirmHost, type ConfirmOptions } from './C
 export { toast, Toaster, type ToastOptions, type ToastTone } from './Toast'
 export { GlassTable, type GlassTableProps, type Column, type SortState, type SortDirection, type RowKey } from './GlassTable'
 export { Field, useFieldControl, type FieldProps } from './Field'
+export { FieldPair, FormProblem, Fact, type FieldPairProps, type FormProblemProps, type FactProps } from './FormParts'
 export { TextInput, type TextInputProps } from './TextInput'
 export { TextArea, type TextAreaProps } from './TextArea'
 export { Select, type SelectProps, type SelectOption } from './Select'
