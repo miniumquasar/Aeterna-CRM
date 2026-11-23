@@ -10,7 +10,7 @@ import { CLIENT_TYPE_LABELS, type ClientType, type ReferenceNote, type RevealRes
 import { CLIENT_STATUS_LABELS, CLIENT_STATUS_TONES, type ClientStatus } from '@shared/domain/client-status'
 import { MASKED } from '@shared/domain/references'
 import type { Channel } from '@shared/ipc/contract'
-import { Avatar, EmptyState, GlassBadge, GlassButton, GlassModal, LoadProblem, Reference, Tooltip, toast, type ModalSize } from '@renderer/components/ui'
+import { Avatar, EmptyState, FormProblem, GlassBadge, GlassButton, GlassModal, LoadProblem, Reference, Tooltip, toast, type ModalSize } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
@@ -340,17 +340,10 @@ export function FormDialog({ open, onClose, title, description, size = 'md', sav
         <ReadOnlyNote what={what} />
         {children}
       </div>
-      {problem && (
-        <p id={problemId} role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] leading-5 text-danger">
-          <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />
-          {problem}
-        </p>
-      )}
+      <FormProblem id={problemId}>{problem}</FormProblem>
     </GlassModal>
   )
 }
 
-/** Two fields side by side on a wide window, one above the other on a narrow one. */
-export function Pair({ children }: { children: ReactNode }): JSX.Element {
-  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
-}
+/** The design system's field pair, under the name this kit's screens use (D-05). */
+export { FieldPair as Pair } from '@renderer/components/ui'
