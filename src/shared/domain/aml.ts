@@ -236,6 +236,27 @@ export type IssueView = (typeof ISSUE_VIEWS)[number]
 
 export const ISSUE_VIEW_LABELS: Record<IssueView, string> = { open: 'Open', all: 'Everything', resolved: 'Resolved', waived: 'Waived' }
 
+/** The order issues sort in by severity: what needs fixing first. */
+export const ISSUE_SEVERITY_RANK: Record<IssueSeverity, number> = { error: 0, warning: 1, info: 2 }
+
+/**
+ * The record an issue concerns, as the issues table shows it: the field
+ * (first letter capitalised) over the record it belongs to, or the record
+ * alone; null when neither is known.
+ */
+export function issueRecordLines(fieldLabel: string | null, entityLabel: string | null): { main: string; sub: string | null } | null {
+  if (fieldLabel) return { main: fieldLabel.charAt(0).toUpperCase() + fieldLabel.slice(1), sub: entityLabel || null }
+  if (entityLabel) return { main: entityLabel, sub: null }
+  return null
+}
+
+/** What the app says once `changed` issues were set to `status` (0: they already were). */
+export function issueStatusChangedMessage(status: IssueStatus, changed: number): string {
+  if (changed === 0) return 'Nothing to change: they were already so'
+  const word = status === 'open' ? 'reopened' : status === 'waived' ? 'waived' : `marked ${ISSUE_STATUS_LABELS[status].toLowerCase()}`
+  return `${changed === 1 ? '1 issue' : `${changed} issues`} ${word}`
+}
+
 // ── Words ───────────────────────────────────────────────────────────────────
 
 /** Abbreviations kept in capitals when a stored name is turned into words. */
