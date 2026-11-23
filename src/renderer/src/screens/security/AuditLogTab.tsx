@@ -90,7 +90,7 @@ function EntryRow({ e, open, onToggle }: { e: AuditEntry; open: boolean; onToggl
       <div className="flex flex-wrap items-start gap-x-4 gap-y-1 text-sm">
         <button
           type="button"
-          className={cx('mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus', !hasDetail && 'invisible')}
+          className={cx('mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:text-fg', !hasDetail && 'invisible')}
           onClick={onToggle}
           aria-expanded={open}
           aria-label={open ? `Hide the detail of entry ${e.id}` : `Show the detail of entry ${e.id}`}
@@ -116,13 +116,13 @@ function EntryRow({ e, open, onToggle }: { e: AuditEntry; open: boolean; onToggl
             )}
           </span>
         </span>
-        <span className="w-56 shrink-0 truncate text-fg-muted">
+        <span className="flex w-56 min-w-0 shrink-0 text-fg-muted">
           {e.client ? (
-            <button type="button" className="truncate text-left text-fg hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={() => navigate('clientFile', { clientId: e.client!.id })} title={`${e.client.name} (${e.client.code})`}>
+            <button type="button" className="max-w-full truncate rounded text-left text-fg hover:underline" onClick={() => navigate('clientFile', { clientId: e.client!.id })} title={`${e.client.name} (${e.client.code})`}>
               {e.client.name}
             </button>
           ) : (
-            <span>
+            <span className="truncate">
               {e.entityLabel}
               {e.entityId && e.entity !== 'firm' ? ` ${e.entityId}` : ''}
             </span>

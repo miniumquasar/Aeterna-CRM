@@ -153,7 +153,7 @@ function Guides(): JSX.Element {
         {GUIDES.map((g) => (
           <li key={g.id}>
             <details className="hairline group rounded-xl border bg-surface-sunken/40 open:bg-surface-sunken/70" data-testid={`guide-${g.id}`}>
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-sm text-fg [&::-webkit-details-marker]:hidden">
                 <ChevronRight aria-hidden size={14} className="shrink-0 text-fg-subtle transition-transform group-open:rotate-90" />
                 <span className="font-medium">{g.title}</span>
                 <span className="ml-auto hidden text-xs text-fg-subtle sm:inline">{g.where}</span>
@@ -334,7 +334,7 @@ function Notices(): JSX.Element {
         {NOTICES.map((n) => (
           <li key={n.id}>
             <details className="hairline group rounded-xl border bg-surface-sunken/40 open:bg-surface-sunken/70">
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-sm text-fg [&::-webkit-details-marker]:hidden">
                 <ScrollText aria-hidden size={14} className="shrink-0 text-fg-subtle" />
                 <span className="font-medium">{n.title}</span>
               </summary>

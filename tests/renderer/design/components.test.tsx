@@ -4,13 +4,16 @@
  * keyboard, the room a tab strip and a segmented track keep for the focus ring and its fade under the arrows, the stat
  * tile's once-per-session count-up (and none under reduced motion) and the
  * subgrid that keeps a row of tiles in line, a card's actions on its title's line, money and
- * references for screen readers, the table's Space to tick, and Escape hiding a hint.
+ * references for screen readers, the table's Space to tick, a hint that stays open while the
+ * pointer is on it and hides on Escape, and
+ * the clear-search and toast-dismiss buttons' 24 px targets.
  */
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, Segmented, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
+import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, SearchInput, Segmented, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
+import { ToastStack } from '@renderer/components/ui/Toast'
 import { figureAt, readFigure, resetCounted } from '@renderer/components/ui/countUp'
 import { stripMask } from '@renderer/components/ui/Tabs'
 
@@ -78,6 +81,23 @@ describe('Tabs', () => {
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Billing' }))
     await user.keyboard('{Home}')
     expect(screen.getByRole('tabpanel').textContent).toBe('Panel a')
+  })
+
+  it('show the focus ring on the panel, which takes focus from the chosen tab (GAP-UI-08)', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tabs label="Client file" value="a" onChange={() => undefined} tabs={[{ id: 'a', label: 'Overview' }, { id: 'b', label: 'Deadlines' }]}>
+        <p>Panel a</p>
+      </Tabs>
+    )
+    const panel = screen.getByRole('tabpanel')
+    screen.getByRole('tab', { name: 'Overview' }).focus()
+    await user.tab()
+    expect(document.activeElement).toBe(panel)
+    // The ring comes from :focus-visible; the panel must not switch it off.
+    expect(panel.className.split(' ')).not.toContain('outline-none')
+    expect(panel.className).not.toMatch(/(^|\s)(focus(-visible)?:)?outline-(none|0)(\s|$)/)
+    expect(panel.className).toContain('focus-visible:outline-offset-2')
   })
 
   it('keep room for the whole focus ring: the line strip scrolls, so it would clip a ring drawn outside a tab', () => {
@@ -357,5 +377,74 @@ describe('Tooltip', () => {
     expect(screen.getByRole('button', { name: 'Open' }).getAttribute('aria-describedby')).toBe(tip.id)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('stays open while the pointer moves onto it, and hides on Escape (WCAG 1.4.13)', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tooltip content="Opens the client file" delayMs={0}>
+        <GlassButton>Open</GlassButton>
+      </Tooltip>
+    )
+    await user.hover(screen.getByRole('button', { name: 'Open' }))
+    const tip = await screen.findByRole('tooltip')
+    // The hint takes the pointer, and its gap from the button is its own padding, not margin.
+    for (const el of [tip, ...tip.querySelectorAll('*')]) expect(el.className).not.toMatch(/pointer-events-none/)
+    expect(tip.className).not.toMatch(/(^|\s)m[tblr]-/)
+    expect(tip.className).toMatch(/(^|\s)pt-2(\s|$)/)
+    await user.hover(tip)
+    // Past the wait a pointer that left would close it after.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(screen.getByRole('tooltip')).toBe(tip)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('closes a moment after the pointer leaves both the button and the hint', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tooltip content="Opens the client file" delayMs={0}>
+        <GlassButton>Open</GlassButton>
+      </Tooltip>
+    )
+    await user.hover(screen.getByRole('button', { name: 'Open' }))
+    await screen.findByRole('tooltip')
+    await user.unhover(screen.getByRole('button', { name: 'Open' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
+describe('Small icon buttons', () => {
+  // jsdom has no layout, so the sizes are read from the classes: Tailwind's
+  // h-6 and w-6 are 1.5rem, 24 CSS px, the WCAG 2.2 (2.5.8) minimum (GAP-UI-09).
+  function expectTarget(button: HTMLElement, iconSize: string): void {
+    const classes = button.className.split(' ')
+    expect(classes).toEqual(expect.arrayContaining(['h-6', 'w-6', 'items-center', 'justify-center']))
+    // No padding that would shrink the box back round the icon.
+    expect(button.className).not.toMatch(/(^|\s)p-/)
+    const icon = button.querySelector('svg')
+    expect(icon?.getAttribute('width')).toBe(iconSize)
+    expect(icon?.getAttribute('height')).toBe(iconSize)
+  }
+
+  it('give the search box a clear button with a 24 px target round its unchanged 14 px icon', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<SearchInput label="Search clients" value="acme" onChange={onChange} />)
+    const clear = screen.getByRole('button', { name: 'Clear the search' })
+    expectTarget(clear, '14')
+    await user.click(clear)
+    expect(onChange).toHaveBeenCalledWith('')
+  })
+
+  it('give a toast a dismiss button with a 24 px target round its unchanged 15 px icon', async () => {
+    const user = userEvent.setup()
+    const onDismiss = vi.fn()
+    render(<ToastStack items={[{ id: 7, tone: 'info', message: 'Client saved' }]} onDismiss={onDismiss} />)
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+    expectTarget(dismiss, '15')
+    await user.click(dismiss)
+    expect(onDismiss).toHaveBeenCalledWith(7)
   })
 })

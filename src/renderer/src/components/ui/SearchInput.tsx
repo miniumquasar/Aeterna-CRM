@@ -5,7 +5,8 @@ import { Kbd } from './Kbd'
 
 /**
  * A search box: a magnifier, a clear button once something is typed, and
- * Escape to clear.
+ * Escape to clear. The clear button is a 24 px target round a 14 px icon
+ * (WCAG 2.2, 2.5.8; GAP-UI-09).
  *
  * @prop value        What is typed.
  * @prop onChange     Called as the person types.
@@ -53,7 +54,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
       leading={<Search size={15} aria-hidden />}
       trailing={
         value ? (
-          <button type="button" aria-label="Clear the search" onClick={() => onChange('')} className="rounded p-0.5 text-fg-subtle hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+          <button type="button" aria-label="Clear the search" onClick={() => onChange('')} className="-mr-1 flex h-6 w-6 items-center justify-center rounded text-fg-subtle hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
             <X size={14} aria-hidden />
           </button>
         ) : shortcut ? (

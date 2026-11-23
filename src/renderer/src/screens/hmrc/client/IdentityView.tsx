@@ -76,7 +76,7 @@ export function IdentityView(props: IdentityViewProps): JSX.Element {
                     {onOpenClient ? (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 rounded text-accent-text underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                        className="inline-flex items-center gap-1 rounded text-accent-text underline-offset-2 hover:underline focus-visible:underline"
                         onClick={() => onOpenClient(m.id)}
                         aria-label={`Open ${m.name}`}
                       >
