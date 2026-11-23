@@ -9,7 +9,7 @@
  * does comes from useDeadlineEditor(). Owned by the compliance domain.
  */
 import { Check, Plus, TriangleAlert } from 'lucide-react'
-import { DEADLINE_KINDS, DEADLINE_KIND_INFO } from '@shared/contracts/compliance'
+import { DEADLINE_KINDS, DEADLINE_KIND_INFO } from '@shared/domain/deadlines'
 import { DateInput, Field, GlassButton, GlassModal, Select, TextArea, TextInput } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
