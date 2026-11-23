@@ -80,6 +80,23 @@ describe('Tabs', () => {
     expect(screen.getByRole('tabpanel').textContent).toBe('Panel a')
   })
 
+  it('show the focus ring on the panel, which takes focus from the chosen tab (GAP-UI-08)', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tabs label="Client file" value="a" onChange={() => undefined} tabs={[{ id: 'a', label: 'Overview' }, { id: 'b', label: 'Deadlines' }]}>
+        <p>Panel a</p>
+      </Tabs>
+    )
+    const panel = screen.getByRole('tabpanel')
+    screen.getByRole('tab', { name: 'Overview' }).focus()
+    await user.tab()
+    expect(document.activeElement).toBe(panel)
+    // The ring comes from :focus-visible; the panel must not switch it off.
+    expect(panel.className.split(' ')).not.toContain('outline-none')
+    expect(panel.className).not.toMatch(/(^|\s)(focus(-visible)?:)?outline-(none|0)(\s|$)/)
+    expect(panel.className).toContain('focus-visible:outline-offset-2')
+  })
+
   it('keep room for the whole focus ring: the line strip scrolls, so it would clip a ring drawn outside a tab', () => {
     const tabs = [{ id: 'a', label: 'Overview' }, { id: 'b', label: 'Deadlines' }]
     render(<Tabs label="Client file" value="a" onChange={() => undefined} tabs={tabs} />)

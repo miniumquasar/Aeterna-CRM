@@ -191,7 +191,14 @@ export function Tabs({ tabs, value, onChange, label, variant = 'line', idBase, c
           ) : null
         )}
       </div>
-      <div id={`${base}-panel`} role="tabpanel" aria-labelledby={`${base}-tab-${tabs[current]?.id ?? ''}`} tabIndex={0} className={cx('outline-none', panelClassName ?? 'pt-5')}>
+      {/* The panel takes focus (Tab from the chosen tab), so it shows the app's focus ring (2px with its 2px gap, from :focus-visible), rounded like the cards it holds; it must never hide it (GAP-UI-08). */}
+      <div
+        id={`${base}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${base}-tab-${tabs[current]?.id ?? ''}`}
+        tabIndex={0}
+        className={cx('rounded-lg focus-visible:outline-offset-2', panelClassName ?? 'pt-5')}
+      >
         {children}
       </div>
     </div>
