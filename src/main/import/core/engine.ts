@@ -18,14 +18,15 @@
  * equals the one the person reviewed: what was previewed is exactly what is
  * written. Every write is journalled in import_changes, every reference is
  * flagged as the clients domain would, and every client written gets an
- * audit entry.
+ * audit entry. What the run left out on purpose is recorded on the batch
+ * (stats_json.omitted) and in the import.commit audit entry.
  *
  * UNDO replays the journal backwards for the most recent import only, and
  * refuses, naming them, if anything it would undo was edited after the
  * import; a deadline row HMRC's record now holds is named as HMRC's change.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import type { ImportClientMatching, ImportOmission, ImportTableStats } from '@shared/contracts/import'
+import type { ImportClientMatching, ImportLeftOut, ImportOmission, ImportTableStats } from '@shared/contracts/import'
 import { tableWords } from '@shared/contracts/import-dictionary'
 import { codeProblem } from '@shared/contracts/clients'
 import type { Actor } from '@shared/domain/roles'
@@ -117,6 +118,17 @@ function stable(v: unknown): string {
       .join(',')}}`
   }
   return JSON.stringify(v ?? null)
+}
+
+/** An omission with each list sorted and without repeats, so one set always hashes, and is recorded, the same. */
+function normalOmission(o: ImportOmission | undefined): ImportOmission {
+  return { clientKeys: [...new Set(o?.clientKeys ?? [])].sort(), sheets: [...new Set(o?.sheets ?? [])].sort() }
+}
+
+/** What a run leaves out on purpose, counted: '2 clients and 1 sheet', with 'no' where there are none. */
+export function omissionWords(o: ImportOmission): string {
+  const some = (count: number, one: string): string => `${count ? count.toLocaleString('en-GB') : 'no'} ${one}${count === 1 ? '' : 's'}`
+  return `${some(o.clientKeys.length, 'client')} and ${some(o.sheets.length, 'sheet')}`
 }
 
 const hashOf = (text: string): string => createHash('sha256').update(text).digest('hex')
@@ -448,7 +460,7 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[], o
   }
   // The omission, each list sorted and without repeats so one set always hashes the same.
   // Nothing left out adds nothing, so such a plan keeps the fingerprint of its ops alone.
-  const omitted: ImportOmission = { clientKeys: [...new Set(opts.omitted?.clientKeys ?? [])].sort(), sheets: [...new Set(opts.omitted?.sheets ?? [])].sort() }
+  const omitted = normalOmission(opts.omitted)
   if (omitted.clientKeys.length || omitted.sheets.length) fp.update(stable(omitted))
   return { sourceSystem, ops, skipped, clientMatching, warnings, fingerprint: fp.digest('hex') }
 }
@@ -459,8 +471,18 @@ export interface CommitMeta {
   adapter: { id: string; version: string }
   file: { name: string; sha256: string; size: number }
   today: string
-  /** What the previewed run left out on purpose: the commit's own plan is fingerprinted with it, as the preview's was. */
+  /**
+   * What the previewed run left out on purpose: the commit's own plan is
+   * fingerprinted with it, as the preview's was, and it is recorded on the
+   * batch and in the audit entry.
+   */
   omitted?: ImportOmission
+  /**
+   * What leaving those clients out also left out, per table, as the projector
+   * counted it for this run. Recorded beside the omission; the rows are not in
+   * the plan, so it is no part of the fingerprint.
+   */
+  cascade?: ImportLeftOut['cascade']
 }
 
 export interface CommitResult {
@@ -469,6 +491,8 @@ export interface CommitResult {
   clientMatching: ImportClientMatching
   /** Every client written or linked (ids), for the deadlines to be worked out. */
   clientIds: number[]
+  /** What the import left out on purpose, as recorded on the batch (empty lists when nothing was). */
+  omitted: ImportLeftOut
 }
 
 const emptyTotals = (): ImportTableStats => ({ insert: 0, update: 0, unchanged: 0, link: 0, conflicts: 0 })
@@ -477,6 +501,7 @@ export function commitImport(db: Db, actor: Actor, sourceSystem: string, intents
   return db.transaction((): CommitResult => {
     const plan = planImport(db, sourceSystem, intents, { omitted: meta.omitted })
     if (plan.fingerprint !== expectedFingerprint) throw new FingerprintMismatchError()
+    const omitted: ImportLeftOut = { ...normalOmission(meta.omitted), cascade: (meta.cascade ?? []).map((c) => ({ table: c.table, label: c.label, count: c.count })) }
     const at = now.toISOString()
     const batchUid = randomUUID()
     const batchId = Number(
@@ -598,7 +623,8 @@ export function commitImport(db: Db, actor: Actor, sourceSystem: string, intents
         t.unchanged += 1
       }
     }
-    db.prepare('UPDATE import_batches SET stats_json = ? WHERE id = ?').run(JSON.stringify({ totals, tables: perTable, clientMatching: plan.clientMatching }), batchId)
+    db.prepare('UPDATE import_batches SET stats_json = ? WHERE id = ?').run(JSON.stringify({ totals, tables: perTable, clientMatching: plan.clientMatching, omitted }), batchId)
+    const leftOut = omitted.clientKeys.length || omitted.sheets.length ? `; ${omissionWords(omitted)} left out on purpose` : ''
     recordChange(
       db,
       actor,
@@ -606,12 +632,12 @@ export function commitImport(db: Db, actor: Actor, sourceSystem: string, intents
         action: 'import.commit',
         entity: 'import_batch',
         entityId: batchId,
-        summary: `Imported ${meta.file.name}: ${totals.insert.toLocaleString('en-GB')} new, ${totals.update.toLocaleString('en-GB')} changed, ${totals.link.toLocaleString('en-GB')} linked, ${totals.unchanged.toLocaleString('en-GB')} already the same`,
-        after: { file: meta.file.name, sha256: meta.file.sha256, fingerprint: plan.fingerprint, totals, clientMatching: plan.clientMatching }
+        summary: `Imported ${meta.file.name}: ${totals.insert.toLocaleString('en-GB')} new, ${totals.update.toLocaleString('en-GB')} changed, ${totals.link.toLocaleString('en-GB')} linked, ${totals.unchanged.toLocaleString('en-GB')} already the same${leftOut}`,
+        after: { file: meta.file.name, sha256: meta.file.sha256, fingerprint: plan.fingerprint, totals, clientMatching: plan.clientMatching, omitted }
       },
       now
     )
-    return { batchId, totals, clientMatching: plan.clientMatching, clientIds: [...clientIds] }
+    return { batchId, totals, clientMatching: plan.clientMatching, clientIds: [...clientIds], omitted }
   })()
 }
 

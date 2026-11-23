@@ -3650,7 +3650,7 @@ Columns:
 | `plan_date` | TEXT | yes |  | a real calendar day, `YYYY-MM-DD`, on new writes (triggers below) | The practice's calendar day the plan was made for. New writes are checked by `dateCheck()`'s rule; rows written before `1002_plan_date_check` are not, and there is no column CHECK (GAP-SC-06) |
 | `plan_fingerprint` | TEXT | yes |  | exactly 64 characters | SHA-256 hex of the previewed plan |
 | `status` | TEXT | yes |  | one of `committed`, `undone` |  |
-| `stats_json` | TEXT | yes | `'{}'` | valid JSON |  |
+| `stats_json` | TEXT | yes | `'{}'` | valid JSON | What the commit wrote (`commitImport`, `src/main/import/core/engine.ts`): `totals` and `tables` (new, changed, linked, already the same and kept-as-is counts, overall and per table), `clientMatching`, and `omitted`, what the import left out on purpose (07 §5, P5.8): `clientKeys` and `sheets`, each sorted and without repeats, and `cascade`, the rows per table that leaving those clients out also left out. Both lists and the cascade are empty when nothing was left out; an import made before P5.8 has no `omitted` |
 | `committed_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant, ISO 8601 UTC (not CHECKed) |
 | `committed_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION |  |
 | `undone_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) |

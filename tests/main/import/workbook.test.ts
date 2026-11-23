@@ -13,7 +13,7 @@ import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerpri
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
 import { forgetWorkbook, masterWorkbook } from '@main/import/adapters/master-workbook'
 import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
-import { HISTORY_AFTER_DAYS, project } from '@main/import/core/project'
+import { HISTORY_AFTER_DAYS, TABLE_ORDER, project } from '@main/import/core/project'
 import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
 import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines, regenerateAllDeadlines } from '@main/records/compliance'
@@ -969,6 +969,124 @@ describe('the pipeline', () => {
     expect(preview.report.totals.insert).toBeGreaterThan(0)
     void staff
   })
+})
+
+/**
+ * 07 §5 (OD-22), P5.8: a client left out on purpose is in none of the plan's
+ * rows and none of the report's figures, the report and the Markdown say what
+ * leaving it out also leaves out, the batch and the audit log record it, and
+ * importing again without the omission adds that client's rows and changes
+ * nothing else. Cedar Holdings LLP (C0003) is left out: it has contacts,
+ * services, deadlines, a PAYE scheme with one year, a pension scheme and data
+ * issues of its own, and no link to another client.
+ */
+describe('a client left out on purpose (P5.8, 07 §5)', () => {
+  const opKey = (o: { table: string; key: string }): string => `${o.table}:${o.key}`
+
+  it('is reported and recorded, and importing again without the omission adds exactly that client’s rows', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const omit = { clientKeys: ['C0003'], sheets: [] }
+    const whole = await previewImport(db, file, { today: TODAY }, NOW)
+    const preview = await previewImport(db, file, { today: TODAY, omit }, NOW)
+    const r = preview.report
+
+    // The plan: everything the whole workbook gives but Cedar Holdings' rows, under another fingerprint.
+    expect(r.fingerprint).not.toBe(whole.report.fingerprint)
+    const planned = new Set(preview.plan.ops.map(opKey))
+    const leftOutOps = whole.plan.ops.filter((o) => !planned.has(opKey(o)))
+    expect(leftOutOps.length).toBeGreaterThan(0)
+    // A payroll year names only its scheme, so it goes with the scheme (the cascade through a parent).
+    expect(leftOutOps.every((o) => o.table === 'payroll_scheme_years' || (o.table === 'clients' ? o.key : o.clientKey) === 'C0003')).toBe(true)
+    expect(preview.plan.ops.some((o) => (o.table === 'clients' ? o.key : o.clientKey) === 'C0003')).toBe(false)
+    expect(r.tables.find((t) => t.table === 'clients')?.stats.insert).toBe(6)
+    expect(r.clientMatching.new).toBe(6)
+    expect(r.totals.insert).toBe(whole.report.totals.insert - leftOutOps.length)
+
+    // The report: who is left out, and what that also leaves out, counted per table by the projector.
+    expect(whole.report.leftOut).toEqual({ clientKeys: [], sheets: [], cascade: [] })
+    expect(r.leftOut.clientKeys).toEqual(['C0003'])
+    expect(r.leftOut.sheets).toEqual([])
+    const keptIntents = new Set(preview.projection.intents.map(opKey))
+    const droppedPerTable: Record<string, number> = {}
+    for (const i of whole.projection.intents) if (!keptIntents.has(opKey(i))) droppedPerTable[i.table] = (droppedPerTable[i.table] ?? 0) + 1
+    expect(Object.fromEntries(r.leftOut.cascade.map((c) => [c.table, c.count]))).toEqual(droppedPerTable)
+    expect(r.leftOut.cascade[0]).toEqual({ table: 'clients', label: 'Clients', count: 1 })
+    expect(r.leftOut.cascade).toEqual(
+      expect.arrayContaining([
+        { table: 'payroll_schemes', label: 'PAYE schemes', count: 1 },
+        { table: 'payroll_scheme_years', label: 'Payroll years', count: 1 },
+        { table: 'pension_schemes', label: 'Workplace pensions', count: 1 }
+      ])
+    )
+    expect(r.leftOut.cascade.map((c) => c.table)).toEqual(expect.arrayContaining(['client_services', 'client_contacts', 'deadlines', 'data_issues']))
+    // Its issues and its pension scheme are in none of the report's figures.
+    expect(r.totals.issues).toBe(whole.report.totals.issues - (droppedPerTable.data_issues ?? 0))
+    expect(whole.report.insights.find((i) => i.title === 'Workplace pensions')?.count).toBe(2)
+    expect(r.insights.find((i) => i.title === 'Workplace pensions')?.count).toBe(1)
+
+    // The Markdown says the same, and how to bring the client in later.
+    expect(whole.markdown).not.toContain('Left out on purpose')
+    expect(preview.markdown).toContain('## Left out on purpose')
+    expect(preview.markdown).toMatch(/^1 client and no sheets; this also leaves out \d+ rows that belong to that client: /m)
+    expect(preview.markdown).toContain('PAYE schemes 1 · Payroll years 1 · Workplace pensions 1')
+    expect(preview.markdown).toContain('- Clients: C0003')
+    expect(preview.markdown).toContain('Run the import again without them to bring them in: only what is missing is added.')
+
+    // The commit must name the omission that was previewed; then it writes everything but Cedar Holdings.
+    await expect(commitPreviewed(db, partner, file, r.fingerprint, { today: TODAY }, NOW)).rejects.toThrow(/changed after the preview/)
+    expect(count(db, 'import_batches')).toBe(0)
+    const done = await commitPreviewed(db, partner, file, r.fingerprint, { today: TODAY, omit }, NOW)
+    expect(done.totals.insert).toBe(r.totals.insert)
+    expect(count(db, 'clients')).toBe(6)
+    expect(count(db, 'clients', "legacy_ref = 'C0003'")).toBe(0)
+    expect(count(db, 'payroll_schemes')).toBe(1)
+    expect(count(db, 'payroll_scheme_years')).toBe(2)
+    expect(count(db, 'pension_schemes')).toBe(1)
+    expect(count(db, 'data_issues', "source = 'import'")).toBe(r.totals.issues)
+    expect(db.pragma('foreign_key_check')).toEqual([])
+
+    // Recorded on the batch and in the audit log.
+    const statsOf = (batchId: number): string => (db.prepare('SELECT stats_json FROM import_batches WHERE id = ?').get(batchId) as { stats_json: string }).stats_json
+    const auditOf = (batchId: number): { summary: string; after_json: string } => db.prepare("SELECT summary, after_json FROM audit_log WHERE action = 'import.commit' AND entity_id = ?").get(String(batchId)) as { summary: string; after_json: string }
+    expect(JSON.parse(statsOf(done.batchId))).toMatchObject({ omitted: { clientKeys: ['C0003'], sheets: [] } })
+    expect(JSON.parse(auditOf(done.batchId).after_json)).toMatchObject({ fingerprint: r.fingerprint, omitted: { clientKeys: ['C0003'], sheets: [] } })
+    expect(auditOf(done.batchId).summary).toMatch(/; 1 client and no sheets left out on purpose$/)
+
+    // Importing again without the omission: only what is missing is added.
+    const rowsNow = (): Map<string, string> => {
+      const rows = new Map<string, string>()
+      for (const table of TABLE_ORDER) for (const row of db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Array<{ id: number }>) rows.set(`${table}:${row.id}`, JSON.stringify(row))
+      return rows
+    }
+    const before = rowsNow()
+    const again = await previewImport(db, file, { today: TODAY }, NOW)
+    expect(again.report.leftOut).toEqual({ clientKeys: [], sheets: [], cascade: [] })
+    expect(again.markdown).not.toContain('Left out on purpose')
+    expect(again.report.clientMatching).toEqual({ linked: 6, legacyRef: 0, companyNumber: 0, utr: 0, name: 0, new: 1 })
+    expect(
+      again.plan.ops
+        .filter((o) => o.action === 'insert')
+        .map(opKey)
+        .sort()
+    ).toEqual(leftOutOps.map(opKey).sort())
+    expect(again.report.totals.update + again.report.totals.conflicts).toBe(0)
+    const second = await commitPreviewed(db, partner, file, again.report.fingerprint, { today: TODAY }, NOW)
+    expect(second.totals).toMatchObject({ insert: leftOutOps.length, update: 0 })
+    // Every row that was here before is as it was, to the letter.
+    const after = rowsNow()
+    for (const [key, row] of before) expect(after.get(key), key).toBe(row)
+    // And the database now holds what the whole workbook gives.
+    expect(clientByLegacy(db, 'C0003')).toMatchObject({ code: 'CED01', name: 'Cedar Holdings LLP' })
+    expect(count(db, 'clients')).toBe(7)
+    expect(count(db, 'payroll_schemes')).toBe(2)
+    expect(count(db, 'payroll_scheme_years')).toBe(3)
+    expect(count(db, 'pension_schemes')).toBe(2)
+    expect(count(db, 'data_issues', "source = 'import'")).toBe(whole.report.totals.issues)
+    expect(db.pragma('foreign_key_check')).toEqual([])
+    expect(JSON.parse(statsOf(second.batchId))).toMatchObject({ omitted: { clientKeys: [], sheets: [], cascade: [] } })
+    expect(auditOf(second.batchId).summary).not.toContain('left out on purpose')
+  }, 60_000)
 })
 
 /**

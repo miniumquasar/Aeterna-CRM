@@ -1,14 +1,16 @@
 /**
  * The dry run's report: what an import WOULD do, before anything is
  * written. The same object drives the Import screen and the Markdown file
- * a person can save and pass on.
+ * a person can save and pass on. What the run leaves out on purpose (07 §5)
+ * is in none of its figures: it is reported on its own, with what leaving
+ * those clients out also leaves out.
  */
-import type { ImportIssueSeverity, ImportOmission, ImportReport, ImportTableStats } from '@shared/contracts/import'
+import type { ImportIssueSeverity, ImportLeftOut, ImportOmission, ImportReport, ImportTableStats } from '@shared/contracts/import'
 import { columnLabel, tableSpec } from '@shared/contracts/import-dictionary'
 import { addDays, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
 import type { CanonicalBundle } from './canonical'
-import type { Plan } from './engine'
+import { omissionWords, type Plan } from './engine'
 import type { Projection } from './project'
 
 const emptyStats = (): ImportTableStats => ({ insert: 0, update: 0, unchanged: 0, link: 0, conflicts: 0 })
@@ -67,7 +69,13 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
     totals.conflicts += o.conflicts.length
   }
 
-  const allIssues = [...bundle.issues, ...bundle.findings, ...projection.findings]
+  // A client left out on purpose has none of its rows in the plan, so none of them is in the report's figures either.
+  const leftOutClients = new Set(omitted.clientKeys)
+  const kept = (clientKey: string | null): boolean => clientKey === null || !leftOutClients.has(clientKey)
+  const clients = bundle.clients.filter((c) => kept(c.key))
+  const pensionSchemes = bundle.pensionSchemes.filter((p) => kept(p.clientKey))
+
+  const allIssues = [...bundle.issues, ...bundle.findings, ...projection.findings].filter((i) => kept(i.clientKey))
   const bySeverity: Record<ImportIssueSeverity, number> = { error: 0, warning: 0, info: 0 }
   const groups = new Map<string, { kind: string; label: string; severity: ImportIssueSeverity; count: number; examples: string[] }>()
   for (const i of allIssues) {
@@ -100,7 +108,7 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
   const insights: ImportReport['insights'] = []
 
   const withCode = new Set(bundle.contacts.filter((c) => c.personalCode).map((c) => c.clientKey))
-  const activeCos = bundle.clients.filter((c) => c.status === 'active' && (c.companyStatus === 'active' || c.companyStatus === null) && (c.type === 'company' || c.type === 'llp'))
+  const activeCos = clients.filter((c) => c.status === 'active' && (c.companyStatus === 'active' || c.companyStatus === null) && (c.type === 'company' || c.type === 'llp'))
   const noCode = activeCos.filter((c) => !withCode.has(c.key))
   const in60 = addDays(today, 60)
   const csSoon = noCode.filter((c) => projection.periods.some((p) => p.clientKey === c.key && p.kind === 'confirmation_statement' && p.status === 'open' && !p.archived && p.dueDate >= today && p.dueDate <= in60))
@@ -123,11 +131,11 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
       ? `${[...overdue].map(([k, c]) => `${DEADLINE_KIND_INFO[k as keyof typeof DEADLINE_KIND_INFO].label} ${n(c)}`).join(', ')}. Most were probably filed but never written back: mark them filed, or they stay on the worklist.`
       : 'None.'
   })
-  const noDuties = bundle.pensionSchemes.filter((p) => !p.dutiesStart && liveClient.get(p.clientKey)).length
+  const noDuties = pensionSchemes.filter((p) => !p.dutiesStart && liveClient.get(p.clientKey)).length
   insights.push({
     title: 'Workplace pensions',
-    count: bundle.pensionSchemes.length,
-    detail: `${n(bundle.pensionSchemes.length)} schemes; re-declaration deadlines are worked out by the app from each duties start date${noDuties ? `, which ${n(noDuties)} ${noDuties === 1 ? 'is' : 'are'} missing` : ''}.`
+    count: pensionSchemes.length,
+    detail: `${n(pensionSchemes.length)} schemes; re-declaration deadlines are worked out by the app from each duties start date${noDuties ? `, which ${n(noDuties)} ${noDuties === 1 ? 'is' : 'are'} missing` : ''}.`
   })
   insights.push({
     title: 'Data issues to work through',
@@ -163,9 +171,30 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
     insights,
     warnings,
     people: projection.people,
-    // What leaving the clients out also leaves out is counted by the projector (P5.7).
-    leftOut: { clientKeys: [...omitted.clientKeys], sheets: [...omitted.sheets], cascade: [] }
+    // What leaving the clients out also leaves out is counted by the projector, table by table.
+    leftOut: { clientKeys: [...omitted.clientKeys], sheets: [...omitted.sheets], cascade: projection.leftOut.cascade.map((c) => ({ ...c })) }
   }
+}
+
+/**
+ * The Markdown's *Left out on purpose* section (07 §5): how many clients and
+ * sheets, what leaving the clients out also leaves out (the cascade, without
+ * the clients' own rows), which they are, and how to bring them in. No lines
+ * when nothing is left out.
+ */
+function leftOutOnPurpose(leftOut: ImportLeftOut): string[] {
+  if (!leftOut.clientKeys.length && !leftOut.sheets.length) return []
+  const counted = omissionWords(leftOut)
+  const also = leftOut.cascade.filter((c) => c.table !== 'clients')
+  const rows = also.reduce((sum, c) => sum + c.count, 0)
+  const cascade = rows
+    ? `; this also leaves out ${n(rows)} ${rows === 1 ? 'row that belongs' : 'rows that belong'} to ${leftOut.clientKeys.length === 1 ? 'that client' : 'those clients'}: ${also.map((c) => `${c.label} ${n(c.count)}`).join(' · ')}.`
+    : '.'
+  const L = ['## Left out on purpose', '', `${counted.charAt(0).toUpperCase()}${counted.slice(1)}${cascade}`, '']
+  if (leftOut.clientKeys.length) L.push(`- Clients: ${leftOut.clientKeys.join(', ')}`)
+  if (leftOut.sheets.length) L.push(`- Sheets, which are not read, so nothing on them is imported or checked: ${leftOut.sheets.join(', ')}`)
+  L.push('', 'Run the import again without them to bring them in: only what is missing is added.', '')
+  return L
 }
 
 export function renderMarkdown(r: ImportReport): string {
@@ -178,6 +207,7 @@ export function renderMarkdown(r: ImportReport): string {
   L.push(`- Practice date: ${formatCivilDate(r.today)} · deadline rules ${r.rulesVersion} · generated ${r.generatedAt}`)
   L.push(`- Plan fingerprint: \`${r.fingerprint}\``, '')
   L.push('Import writes exactly this plan. If the file or the database changes first, the import is refused and the preview must be run again.', '')
+  L.push(...leftOutOnPurpose(r.leftOut))
 
   L.push('## What would change', '', row('Register', 'New', 'Changed', 'Same', 'Linked', 'Kept as is'), row('---', '--:', '--:', '--:', '--:', '--:'))
   for (const t of r.tables) L.push(row(t.label, t.stats.insert, t.stats.update, t.stats.unchanged, t.stats.link, t.stats.conflicts))
