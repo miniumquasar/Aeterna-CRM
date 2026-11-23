@@ -3,7 +3,7 @@
  * written. The same object drives the Import screen and the Markdown file
  * a person can save and pass on.
  */
-import type { ImportIssueSeverity, ImportReport, ImportTableStats } from '@shared/contracts/import'
+import type { ImportIssueSeverity, ImportOmission, ImportReport, ImportTableStats } from '@shared/contracts/import'
 import { columnLabel, tableSpec } from '@shared/contracts/import-dictionary'
 import { addDays, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
@@ -48,8 +48,9 @@ export function issueKindLabel(kind: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-export function buildReport(args: { bundle: CanonicalBundle; projection: Projection; plan: Plan; today: CivilDate; now: Date }): ImportReport {
+export function buildReport(args: { bundle: CanonicalBundle; projection: Projection; plan: Plan; today: CivilDate; now: Date; omitted?: ImportOmission }): ImportReport {
   const { bundle, projection, plan, today, now } = args
+  const omitted = args.omitted ?? { clientKeys: [], sheets: [] }
 
   const tables = new Map<string, ImportTableStats>()
   const totals = emptyStats()
@@ -161,7 +162,9 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
     excluded: [...bundle.excluded, ...projection.excluded],
     insights,
     warnings,
-    people: projection.people
+    people: projection.people,
+    // What leaving the clients out also leaves out is counted by the projector (P5.7).
+    leftOut: { clientKeys: [...omitted.clientKeys], sheets: [...omitted.sheets], cascade: [] }
   }
 }
 

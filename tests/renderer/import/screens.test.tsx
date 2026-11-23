@@ -47,6 +47,7 @@ function report(over: Partial<ImportReport> = {}): ImportReport {
     insights: [{ title: 'Director identity verification', count: 3, detail: '3 of 10 active companies have no director personal code on file.' }],
     warnings: ['1 name in the workbook’s ASSIGNED_TO column isn’t a person who can sign in here (Nobody Here).'],
     people: { matched: ['Pat Partner'], unknown: ['Nobody Here'] },
+    leftOut: { clientKeys: [], sheets: [], cascade: [] },
     ...over
   }
 }
