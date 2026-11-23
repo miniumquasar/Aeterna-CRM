@@ -69,7 +69,7 @@ function Fold({ title, count, children, open: initiallyOpen = false, testId }: {
   const [open, setOpen] = useState(initiallyOpen)
   return (
     <section className="hairline rounded-xl border" data-testid={testId}>
-      <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-fg hover:bg-surface-raised/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-xl" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-fg hover:bg-surface-raised/40 rounded-xl" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {open ? <ChevronDown size={16} aria-hidden className="shrink-0 text-fg-muted" /> : <ChevronRight size={16} aria-hidden className="shrink-0 text-fg-muted" />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {count !== undefined && <span className="tabular text-xs text-fg-muted">{typeof count === 'number' ? n(count) : count}</span>}

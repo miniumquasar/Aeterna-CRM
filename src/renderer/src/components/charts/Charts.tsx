@@ -314,7 +314,7 @@ export function FiguresToggle({ children, label = 'figures' }: { children: React
   const id = useId()
   return (
     <div className="mt-2" data-print="hide">
-      <button type="button" className="rounded text-xs text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="rounded text-xs text-fg-muted hover:text-fg" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
         {open ? `Hide the ${label}` : `Show the ${label}`}
       </button>
       <div id={id} hidden={!open} className="mt-2">

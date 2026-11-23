@@ -167,7 +167,7 @@ export default function ReportsScreen(): JSX.Element {
                   {r.money.topOwing.map((o) => (
                     <tr key={o.client.id} className="border-t border-line/60">
                       <td className="py-1.5">
-                        <button type="button" className="rounded text-left text-fg hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={() => navigate('clientFile', { clientId: o.client.id, tab: 'work' })}>
+                        <button type="button" className="rounded text-left text-fg hover:underline" onClick={() => navigate('clientFile', { clientId: o.client.id, tab: 'work' })}>
                           {o.client.name} <Reference className="ml-1 text-xs text-fg-muted">{o.client.code}</Reference>
                         </button>
                       </td>
