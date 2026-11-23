@@ -36,6 +36,8 @@ describe('external links', () => {
     ['https://user:pass@www.gov.uk/', false],
     ['file:///C:/Windows/System32/cmd.exe', false],
     ['javascript:alert(1)', false],
+    // The support number is copyable text, not a link (OD-14 (b)).
+    ['tel:07555221010', false],
     ['https://example.com/', false],
     ['not a url', false]
   ])('%s → %s', (url, allowed) => {
