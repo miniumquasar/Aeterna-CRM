@@ -206,11 +206,14 @@ describe('deadlines from a client’s facts', () => {
       ['2027-06-30', '2028-03-31']
     ])
     expect(pick(list, 'accounts')[0].basis).toContain('First accounts, for 2 Jun 2025 to 30 Jun 2026: the later of 9 months from the first anniversary of incorporation and 3 months after the period end')
+    // Both CT600s of the 13-month first period are due 12 months after it ends: the latest limb of FA 1998 Sch 18
+    // para 14(1) is (b) for its first twelve months (07 §36.1: 1 Jun 2027 became 30 Jun 2027 in 2026.15, P7.46).
     expect(pick(list, 'ct600').map((o) => [o.periodStart, o.periodEnd, o.dueDate])).toEqual([
-      ['2025-06-02', '2026-06-01', '2027-06-01'],
+      ['2025-06-02', '2026-06-01', '2027-06-30'],
       ['2026-06-02', '2026-06-30', '2027-06-30'],
       [null, '2027-06-30', '2028-06-30']
     ])
+    expect(pick(list, 'ct600')[0].basis).toContain('12 months after the period of accounts ends on 30 Jun 2026 (FA 1998 Sch 18 para 14(1)(b))')
   })
 
   it('gives a confirmation statement on each anniversary of incorporation', () => {
@@ -628,9 +631,10 @@ describe('deadlines from a client’s facts', () => {
     }
     // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c);
     // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54); 2026.13 for periods of account from anchors (P7.26);
-    // 2026.14 for first accounts over 12 months from the first anniversary of incorporation (s442(3), P7.27).
-    expect(DEADLINE_RULES_VERSION).toBe('2026.14')
-    expect(everything.every((o) => o.rule.endsWith('@2026.14'))).toBe(true)
+    // 2026.14 for first accounts over 12 months from the first anniversary of incorporation (s442(3), P7.27);
+    // 2026.15 for deadlines from the recorded accounting periods and every CT600 on the latest limb of FA 1998 Sch 18 para 14(1) (P7.46).
+    expect(DEADLINE_RULES_VERSION).toBe('2026.15')
+    expect(everything.every((o) => o.rule.endsWith('@2026.15'))).toBe(true)
   })
 
   it('gives the same deadlines, field by field, when the accounts on file follow the year end (P7.26, the metamorphic check)', () => {
