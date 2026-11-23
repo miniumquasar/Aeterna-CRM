@@ -24,7 +24,7 @@ import { grantReauth } from '@main/auth/reauth'
 import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
-import { OUTSIDER, SCOPE_AT, checkClientScoping, proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
+import { OUTSIDER, SCOPE_AT, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
 import { registerAllForTest } from '../../helpers/ipc'
 
@@ -71,6 +71,15 @@ async function accounts(k: ScopeKit): Promise<number> {
   const row = k.db.prepare("SELECT id FROM deadlines WHERE client_id = ? AND kind = 'accounts' AND status = 'open' ORDER BY due_date LIMIT 1").get(k.clientId) as { id: number } | undefined
   if (!row) throw new Error('The accounts service gave the client no open accounts deadline.')
   return row.id
+}
+
+/** An *other* deadline added by hand, due 15 Dec 2026. */
+const manualOther = { kind: 'other', title: 'Made-up grant claim', dueDate: '2026-12-15', why: 'Made-up reason: the client asked us to track it' } as const
+
+/** The client's *other* deadline, added by hand by `who` (who must be able to work on the client). */
+async function manual(k: ScopeKit, who: Exclude<Caller, 'outsider'>): Promise<number> {
+  k.signInAs(who)
+  return (await k.ipc.ok('deadlines.add', { clientId: k.clientId, ...manualOther })).deadline.id
 }
 
 /** A VAT return for the quarter to 30 Sep 2026, in the HMRC submissions log. */
@@ -152,6 +161,22 @@ proveClientScoping({
     },
     shows: 'refused'
   },
+  // Deadlines by hand (07 §36.6; OD-53, §30.7). Staff add one for their own clients.
+  'deadlines.add': { arrange: (k) => ({ clientId: k.clientId, ...manualOther }), shows: 'refused' },
+  // A deadline added by hand: anyone who may work on the client may change it.
+  'deadlines.edit': { arrange: async (k) => ({ id: await manual(k, 'partner'), dueDate: '2026-12-18', why: 'Made-up reason: the client asked for more time' }), shows: 'refused' },
+  // An override of a due date the rules gave: managers and partners undo it.
+  'deadlines.revertToRules': {
+    arrange: async (k) => {
+      const id = await accounts(k)
+      await seed(k, 'deadlines.edit', { id, dueDate: '2026-12-10', why: 'Made-up reason: filing early this year' })
+      return { id }
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
+  // A deadline the caller added by hand (the outsider can't add one, so a partner's).
+  'deadlines.remove': { arrange: async (k, who) => ({ id: await manual(k, who === 'outsider' ? 'partner' : who) }), shows: 'refused' },
 
   // ── The HMRC submissions log ──
   'hmrc.list': {

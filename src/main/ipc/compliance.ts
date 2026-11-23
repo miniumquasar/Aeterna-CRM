@@ -16,6 +16,15 @@
  * check writes when it finished (`compliance.deadlineCheck.lastRunAt`,
  * C6.18d), whether or not anything changed, and the health check is told
  * when the job started running, so it can say the check is late (07 §29.2).
+ *
+ * Deadlines added or changed by hand (07 §36.6; who may, OD-53 and §30.7)
+ * go through the manual service in src/main/records/compliance/manual.ts:
+ * `deadlines.add` (staff for their own clients, managers and partners for
+ * all), `deadlines.edit` (a manual row; a generated or imported row's due
+ * date by managers and partners), `deadlines.revertToRules` (managers and
+ * partners) and `deadlines.remove` (an open manual row, by the person who
+ * added it or a manager). All four are client-scoped writes, refused while
+ * the database is read-only.
  */
 import { registerPersonLinkCheck } from '../auth'
 import type { Db } from '../db/connection'
@@ -38,6 +47,7 @@ import {
   setHistoric
 } from '../records/compliance/deadlines'
 import { DEADLINE_CHECK_LAST_RUN, deadlineHealth } from '../records/compliance/health'
+import { addDeadline, editDeadline, removeDeadline, revertToRules } from '../records/compliance/manual'
 import { deleteSubmission, getSubmission, listSubmissions, saveSubmission } from '../records/compliance/hmrc'
 import { listenToClients } from '../records/compliance/listeners'
 import { clientGaps, gapsWorklist, markGap, recheckGaps, unmarkGap } from '../records/compliance/onboarding'
@@ -121,6 +131,10 @@ export function registerComplianceHandlers(): void {
     return deadlineHealth(ctx.db, ctx.now(), { checkRunningSince })
   })
   handle('deadlines.sweep', (req, ctx) => sweepDeadlines(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.add', (req, ctx) => addDeadline(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.edit', (req, ctx) => editDeadline(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.revertToRules', (req, ctx) => revertToRules(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.remove', (req, ctx) => removeDeadline(ctx.db, ctx.requireActor(), req, ctx.now()))
 
   // ── HMRC submissions ──────────────────────────────────────────────────────
   handle('hmrc.list', (req, ctx) => listSubmissions(ctx.db, ctx.requireActor(), req))
