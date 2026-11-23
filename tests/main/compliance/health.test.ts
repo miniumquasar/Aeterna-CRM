@@ -410,6 +410,114 @@ describe('the deadline health check', () => {
     expect(check('H14').count).toBe(2)
   })
 
+  describe('H16 to H18: the year in progress and roll-forward (07 §36.9, C15.9b)', () => {
+    const marchYearEnd = { year_end_month: 3, year_end_day: 31, incorporation_date: '2015-06-01' }
+    /** A company with a March year end and the services given, running. */
+    const company = (services: string[], values: Record<string, Value> = {}): number => {
+      const id = client({ ...marchYearEnd, ...values })
+      for (const s of services) service(id, s)
+      return id
+    }
+
+    it('H16: an annual chain with no row for its period under way fails; one with the row, in any status or origin, passes', () => {
+      // The year to 31 March 2027 is under way on 27 October 2026.
+      deadline(company(['accounts']), 'accounts', '2027-03-31', '2027-12-31', { origin: 'generated' })
+      deadline(company(['accounts']), 'accounts', '2027-03-31', '2027-12-31', { status: 'filed' })
+      service(company([]), 'accounts', 0)
+      service(formerClient(marchYearEnd), 'accounts')
+      company(['vat'], { vat_stagger: '1' })
+      expect(check('H16')).toMatchObject({ unit: 'clients', count: 0, parts: [] })
+
+      company(['accounts'])
+      // The year ended 31 March 2026 is stored, but not the year under way.
+      const lastYearOnly = company(['accounts', 'ct600'])
+      deadline(lastYearOnly, 'accounts', '2026-03-31', '2026-12-31', { origin: 'generated' })
+      deadline(lastYearOnly, 'ct600', '2026-03-31', '2027-03-31', { origin: 'generated' })
+      const person = client({ type: 'individual' })
+      service(person, 'self_assessment')
+      expect(check('H16')).toMatchObject({
+        unit: 'clients',
+        count: 3,
+        parts: [
+          { kind: 'accounts', count: 2 },
+          { kind: 'ct600', count: 1 },
+          { kind: 'ct_payment', count: 1 },
+          { kind: 'self_assessment', count: 1 }
+        ]
+      })
+
+      // Stored, the period under way passes.
+      deadline(person, 'self_assessment', '2027-04-05', '2028-01-31', { origin: 'generated' })
+      expect(check('H16')).toMatchObject({ count: 2 })
+      expect(check('H16').parts.some((p) => p.kind === 'self_assessment')).toBe(false)
+    })
+
+    it('H17: a chain whose latest closed row has no live successor while the rules give one fails; a live one or a stated reason passes', () => {
+      const rolled = company(['accounts'])
+      deadline(rolled, 'accounts', '2026-03-31', '2026-12-31', { status: 'filed' })
+      deadline(rolled, 'accounts', '2027-03-31', '2027-12-31', { origin: 'generated' })
+      // The service is no longer running: the rules give no next one, which is the reason.
+      const ended = company([])
+      service(ended, 'accounts', 0)
+      deadline(ended, 'accounts', '2026-03-31', '2026-12-31', { status: 'filed' })
+      // Other deadlines and VAT returns are not chains that roll forward after a close.
+      const other = company(['vat'], { vat_stagger: '1' })
+      deadline(other, 'other', '2026-03-31', '2026-04-30', { status: 'filed' })
+      deadline(other, 'vat_return', '2026-06-30', '2026-08-07', { status: 'filed' })
+      const former = formerClient(marchYearEnd)
+      service(former, 'accounts')
+      deadline(former, 'accounts', '2026-03-31', '2026-12-31', { status: 'filed' })
+      expect(check('H17')).toMatchObject({ unit: 'clients', count: 0, parts: [] })
+
+      // Filed, then marked not needed, and nothing after it.
+      const nothingNext = company(['accounts'])
+      deadline(nothingNext, 'accounts', '2025-03-31', '2025-12-31', { status: 'filed' })
+      deadline(nothingNext, 'accounts', '2026-03-31', '2026-12-31', { status: 'not_needed' })
+      // The successor is kept as history, not live.
+      const inHistory = company(['accounts', 'ct600'])
+      deadline(inHistory, 'accounts', '2024-03-31', '2024-12-31', { status: 'filed' })
+      deadline(inHistory, 'accounts', '2025-03-31', '2025-12-31', { origin: 'generated', historic: true })
+      // A later row the rules retired is no close, and no successor either.
+      deadline(inHistory, 'ct600', '2025-03-31', '2026-03-31', { status: 'filed' })
+      deadline(inHistory, 'ct600', '2026-03-31', '2027-03-31', { origin: 'generated', status: 'not_needed', rule: 'retired:ct600.12m@1' })
+      expect(check('H17')).toMatchObject({
+        unit: 'clients',
+        count: 2,
+        parts: [
+          { kind: 'accounts', count: 2 },
+          { kind: 'ct600', count: 1 }
+        ]
+      })
+
+      // The next one stored live puts it right.
+      deadline(nothingNext, 'accounts', '2027-03-31', '2027-12-31', { origin: 'generated' })
+      expect(check('H17')).toMatchObject({
+        count: 1,
+        parts: [
+          { kind: 'accounts', count: 1 },
+          { kind: 'ct600', count: 1 }
+        ]
+      })
+    })
+
+    it('H18: filed confirmation statements filed more than 14 days before their made-up-to date', () => {
+      const id = client()
+      // Made up to 1 June: filed on that day, 14 days before it, and after it; none early.
+      deadline(id, 'confirmation_statement', '2026-06-01', '2026-06-01', { status: 'filed' })
+      deadline(id, 'confirmation_statement', '2025-06-01', '2025-05-18', { status: 'filed' })
+      deadline(client(), 'confirmation_statement', '2026-06-01', '2026-06-10', { status: 'filed' })
+      // Open, or a former client's: not counted.
+      deadline(client(), 'confirmation_statement', '2027-06-01', '2026-03-01')
+      deadline(formerClient(), 'confirmation_statement', '2026-06-01', '2026-03-01', { status: 'filed' })
+      expect(check('H18')).toMatchObject({ unit: 'deadlines', count: 0, parts: [] })
+
+      // Filed on 1 March, or 15 days before, for a period ending 1 June: made up early, with no date recorded.
+      deadline(id, 'confirmation_statement', '2024-06-01', '2024-03-01', { status: 'filed' })
+      deadline(client(), 'confirmation_statement', '2026-06-01', '2026-05-17', { status: 'filed' })
+      expect(check('H18')).toMatchObject({ unit: 'deadlines', count: 2 })
+    })
+  })
+
   it('writes nothing, and gives counts and the workbook’s VAT periods texts, never a name or a code', () => {
     const names: string[] = []
     const named = (values: Record<string, Value>): number => {
