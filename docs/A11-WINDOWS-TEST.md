@@ -16,7 +16,7 @@ Use **made-up data only**: a test firm and a made-up client. Never use the pract
 ## The steps
 
 1. **A standard installation starts as before.**
-   Run the installer. Start AETERNA CRM. It asks **"Does your practice already use AETERNA CRM?"**. Choose **No: set up a new practice**, and go through the wizard with a made-up firm ("Test Practice Ltd") and a made-up partner. Save the recovery sheet as a PDF somewhere outside OneDrive. Add one made-up client. Sign out, sign in again, then quit (close the window).
+   Run the installer. Start AETERNA CRM. It asks **"Does your practice already use AETERNA CRM?"**. Under **No: set up a new practice**, choose **Start a new practice** (not the one that brings in a workbook), and go through the wizard with a made-up firm ("Test Practice Ltd") and a made-up partner. Save the recovery sheet as a PDF somewhere outside OneDrive. Add one made-up client. Sign out, sign in again, then quit (close the window).
    *Pass if:* the question appeared, the wizard finished, and the client is there after signing in again. No warning about OneDrive appeared (the data folder, `%APPDATA%\AETERNA CRM`, is not in OneDrive).
 
 2. **A pointer into OneDrive with no database gives the question, and *Use this PC's own folder* works.**
