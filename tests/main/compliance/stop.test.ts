@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { deadlineSummary, openDeadlines, regenerateDeadlines } from '@main/records/compliance'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clearDeadlineFactSources, deadlineSummary, openDeadlines, regenerateDeadlines, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
 import { keptNote, previewStop, stop, stoppedReason, undoStop } from '@main/records/compliance/stop'
 import { NOW, TODAY, manager, partner, practice, staff, type Practice } from './helpers'
 
@@ -52,7 +52,17 @@ describe('stopping a client’s deadlines from a date, and undoing it (07 §36.5
     const before = set()
     const audits = p.ipc.auditCount()
     const preview = previewStop(p.db, manager, { clientId: alder, fact: 'ceased', ceasedOn: '2026-12-31' }, NOW)
-    expect(preview).toMatchObject({ clientId: alder, client: 'Alder Bakeries Ltd', fact: 'ceased', ceasedOn: '2026-12-31', tradingCeasedOn: null, from: '2026-12-31', statusOffered: false, breakerCount: 0 })
+    expect(preview).toMatchObject({
+      clientId: alder,
+      client: 'Alder Bakeries Ltd',
+      fact: 'ceased',
+      ceasedOn: '2026-12-31',
+      tradingCeasedOn: null,
+      from: '2026-12-31',
+      statusOffered: false,
+      breakerCount: 0,
+      suggestedCeasedOn: null
+    })
     expect(preview.removed.map((r) => `${r.kind}|${r.periodEnd}`)).toEqual(['vat_return|2027-06-30'])
     expect(preview.retired.map((r) => r.id)).toEqual([touched])
     expect(preview.finalCycle.map((r) => `${r.kind}|${r.periodEnd}`)).toEqual(expect.arrayContaining(['vat_return|2026-12-31']))
@@ -165,5 +175,52 @@ describe('a back-dated stop then undo, with an untouched VAT row more than 31 da
     undoStop(p.db, manager, { clientId: alder }, NOW)
     expect(vat().find((r) => r.id === june.id)).toEqual({ id: june.id, period_end: '2026-06-30', status: 'open' })
     expect(vat().map((r) => `${r.period_end}|${r.status}`)).toEqual(before.map((r) => `${r.period_end}|${r.status}`))
+  })
+})
+
+describe('Companies House’s cessation date as the stop’s suggested date (07 §36.5, C15.32c)', () => {
+  let p: Practice
+  /** What the fake Companies House source supplies, by client id, as P7.52a's source does while the data is fresh. */
+  const supplied = new Map<number, SuppliedDeadlineFacts & { chCeasedOn?: string }>()
+  const ceasedOn = (id: number): unknown => (p.db.prepare('SELECT ceased_on FROM clients WHERE id = ?').get(id) as { ceased_on: unknown }).ceased_on
+
+  beforeEach(() => {
+    p = practice()
+    supplied.clear()
+    registerDeadlineFactSource({
+      id: 'integrations.companiesHouse.test',
+      supply: (_db, clientIds) => new Map(clientIds.filter((id) => supplied.has(id)).map((id) => [id, supplied.get(id)! as SuppliedDeadlineFacts]))
+    })
+  })
+  afterEach(() => clearDeadlineFactSources())
+
+  it('suggests it for a company, and never applies it by itself', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, SERVICES)
+    supplied.set(alder, { chCeasedOn: '2026-09-15' })
+    const trading = previewStop(p.db, manager, { clientId: alder, fact: 'trading', tradingCeasedOn: '2026-06-30' }, NOW)
+    expect(trading).toMatchObject({ suggestedCeasedOn: '2026-09-15', ceasedOn: null, from: '2026-06-30' })
+    expect(ceasedOn(alder)).toBeNull()
+    // A person may record another date: the stop takes theirs, and still reports the suggestion.
+    const done = stop(p.db, manager, { clientId: alder, fact: 'ceased', ceasedOn: '2026-10-01' }, NOW)
+    expect(done).toMatchObject({ ceasedOn: '2026-10-01', suggestedCeasedOn: '2026-09-15' })
+    expect(ceasedOn(alder)).toBe('2026-10-01')
+  })
+
+  it('suggests it for an LLP', async () => {
+    const llp = await p.client('Birch Partners LLP', { incorporationDate: '2015-01-05', companyNumber: 'OC123456', yearEnd: { month: 3, day: 31 } }, ['accounts', 'confirmation_statement'], 'llp')
+    supplied.set(llp, { chCeasedOn: '2026-08-01' })
+    expect(previewStop(p.db, manager, { clientId: llp, fact: 'ceased', ceasedOn: '2026-08-01' }, NOW).suggestedCeasedOn).toBe('2026-08-01')
+    expect(ceasedOn(llp)).toBeNull()
+  })
+
+  it('suggests nothing for another kind of client, or when Companies House gives no date', async () => {
+    const trader = await p.client('Cedar Joinery', {}, [], 'sole_trader')
+    supplied.set(trader, { chCeasedOn: '2026-09-15' })
+    expect(previewStop(p.db, manager, { clientId: trader, fact: 'ceased', ceasedOn: '2026-09-30' }, NOW).suggestedCeasedOn).toBeNull()
+    const alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, SERVICES)
+    supplied.set(alder, { csMadeUpTo: '2026-06-02' })
+    expect(previewStop(p.db, manager, { clientId: alder, fact: 'ceased', ceasedOn: '2026-12-31' }, NOW).suggestedCeasedOn).toBeNull()
+    supplied.set(alder, { chCeasedOn: 'not a date' })
+    expect(previewStop(p.db, manager, { clientId: alder, fact: 'ceased', ceasedOn: '2026-12-31' }, NOW).suggestedCeasedOn).toBeNull()
   })
 })

@@ -13,6 +13,10 @@
  *                runs the stop itself and rolls it back, so the preview is
  *                what the stop does. Its breaker count is 0 until Part C's
  *                circuit breaker counts a person's previewed stop (§36.8).
+ *                For a company or LLP it also gives Companies House's
+ *                cessation date (`date_of_cessation`, while its data is
+ *                fresh) as the suggested `ceased_on`, for a person to
+ *                confirm: it is never applied by itself (OD-27 (a)).
  *   stop         in one transaction: the dates through the clients domain's
  *                setStopDates() (validated, audited, announced, so the
  *                rules work the deadlines out again: an untouched row
@@ -43,7 +47,7 @@
 import type { StopDatesInput } from '@shared/contracts/clients'
 import type { StopRow } from '@shared/contracts/compliance'
 import { CLIENT_STATUS_LABELS, type ClientStatus } from '@shared/domain/client-status'
-import { compareDates, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { compareDates, formatCivilDate, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { RETIRED_RULE_PREFIX, deadlineKey } from '@shared/domain/deadline-plan'
 import {
   DEADLINE_KIND_INFO,
@@ -65,7 +69,7 @@ import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalOneOf, record, requiredDate, requiredId } from '../../ipc/input'
 import { setClientStatus, setStopDates } from '../clients'
 import { markNotNeeded } from './deadlines'
-import { clientFactsRow, deadlineFacts, loadFacts } from './facts'
+import { clientFactsRow, deadlineFacts, loadFacts, type SuppliedDeadlineFacts } from './facts'
 
 /** The fact a stop records (07 §36.5): the business ceased, trading stopped, or both, each with its own date. */
 export const STOP_FACTS = ['ceased', 'trading', 'both'] as const
@@ -116,6 +120,13 @@ export interface StopPreview {
   statusOffered: boolean
   /** The steps Part C's circuit breaker would count (§36.8): 0 until it counts a previewed stop. */
   breakerCount: number
+  /**
+   * For a company or LLP, the day Companies House says it ceased
+   * (`date_of_cessation`, while its data is fresh): the date suggested as
+   * `ceasedOn`, for a person to confirm, never applied by itself (07 §36.5,
+   * OD-27 (a)); null when Companies House gives none.
+   */
+  suggestedCeasedOn: CivilDate | null
 }
 
 export interface StopResult extends StopPreview {
@@ -227,6 +238,19 @@ function openingDays(facts: DeadlineFacts | null, rows: readonly StoredRow[]): (
   return (r) => given.get(deadlineKey({ kind: r.kind, periodEnd: r.period_end, source: r.source })) ?? r.period_start ?? (r.tax_year ? taxYearStart(r.tax_year) : null) ?? r.period_end
 }
 
+/**
+ * Companies House's cessation date for a company or LLP, as its fact source
+ * supplies it (`chCeasedOn`, only while the data is under 30 days old), or
+ * null: the stop's suggested `ceased_on`, which nothing here applies.
+ */
+function companiesHouseCeasedOn(db: Db, clientId: number, now: Date): CivilDate | null {
+  const row = clientFactsRow(db, clientId)
+  if (!row || (row.type !== 'company' && row.type !== 'llp')) return null
+  const supplied = loadFacts(db, [row], now).get(clientId)?.supplied as (SuppliedDeadlineFacts & { chCeasedOn?: unknown }) | undefined
+  const on = supplied?.chCeasedOn
+  return typeof on === 'string' && parseCivilDate(on) ? on : null
+}
+
 interface Effect {
   removed: StoredRow[]
   retired: StoredRow[]
@@ -262,7 +286,7 @@ function effectOf(db: Db, p: Parsed, before: readonly StoredRow[], now: Date): E
   return { removed, retired, finalCycle, choose, offered }
 }
 
-function previewOf(client: ClientBits, p: Parsed, e: Effect, today: CivilDate): StopPreview {
+function previewOf(client: ClientBits, p: Parsed, e: Effect, today: CivilDate, suggestedCeasedOn: CivilDate | null): StopPreview {
   const rows = (list: readonly StoredRow[]): StopRow[] => list.map((r) => stopRow(r, today))
   return {
     clientId: client.id,
@@ -277,7 +301,8 @@ function previewOf(client: ClientBits, p: Parsed, e: Effect, today: CivilDate): 
     choose: rows(e.choose),
     offered: rows(e.offered),
     statusOffered: compareDates(p.from, today) <= 0,
-    breakerCount: 0
+    breakerCount: 0,
+    suggestedCeasedOn
   }
 }
 
@@ -301,8 +326,9 @@ export function previewStop(db: Db, actor: Actor, req: StopPreviewInput | undefi
       const client = clientOf(db, p.clientId)
       refuseUnchanged(client, p)
       const before = rowsOf(db, p.clientId)
+      const suggested = companiesHouseCeasedOn(db, p.clientId, now)
       setStopDates(db, actor, p.dates, now)
-      preview = previewOf(client, p, effectOf(db, p, before, now), today)
+      preview = previewOf(client, p, effectOf(db, p, before, now), today, suggested)
       throw new RolledBack()
     })()
   } catch (err) {
@@ -344,6 +370,7 @@ export function stop(db: Db, actor: Actor, req: StopInput | undefined, now: Date
     const client = clientOf(db, p.clientId)
     refuseUnchanged(client, p)
     const before = rowsOf(db, p.clientId)
+    const suggested = companiesHouseCeasedOn(db, p.clientId, now)
     setStopDates(db, actor, p.dates, now)
     if (status && client.status !== status) setClientStatus(db, actor, { ids: [p.clientId], status }, now)
     const e = effectOf(db, p, before, now)
@@ -421,7 +448,7 @@ export function stop(db: Db, actor: Actor, req: StopInput | undefined, now: Date
     const rows = new Map(rowsOf(db, p.clientId).map((r) => [r.id, r]))
     const now_ = (list: readonly StoredRow[]): StopRow[] => list.map((r) => stopRow(rows.get(r.id) ?? r, today))
     return {
-      ...previewOf(client, p, e, today),
+      ...previewOf(client, p, e, today, suggested),
       retired: now_(e.retired),
       stopId,
       notNeeded: now_(e.choose.filter((r) => marked.has(r.id))),
