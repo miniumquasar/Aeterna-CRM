@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/deadline-later-window`, from the integration branch at `1ba415a`; the app's code is as at `ee6aff4` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/deadline-later-window`, from the integration branch at `1ba415a`; the app's code is as at `68b6605` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 104 of 121 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 105 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **878 of 1095 done** |
+| **All** | | **879 of 1095 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (44 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (187 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (188 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -7081,7 +7081,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `refactor(compliance): make the Later count required in the due facet`
   - Note: DeadlineFacets.due is Record<DueWindow, number> again, so the later count main always gives is required; the Deadlines screen's two facet fixtures (tests/renderer/compliance/screens.test.tsx) and the health check's (tests/renderer/compliance/health.test.tsx) carry later: 0, as none of their rows is due more than 90 days ahead. Targeted checks on ee6aff4: tsc on tsconfig.web.json and tsconfig.node.json and eslint on the three changed files pass; no tests were run, and the full test and build wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P7.30a Test periods in progress, the groups and the Later window in main
+- [x] P7.30a Test periods in progress, the groups and the Later window in main — 68b6605
   - Why: C15.10a; 07 §36.3
   - Files: `tests/main/compliance/deadlines.test.ts`
   - Depends on: P2.53, P7.30b
@@ -7089,6 +7089,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/deadline-later-window`
   - Commit: `test(compliance): cover periods in progress and the Later window`
+  - Note: Main tests for C15.10 and C15.10b in tests/main/compliance/deadlines.test.ts: a new block checks that a row whose period has not ended is marked in progress to the day on the client file and the worklist (overdue still only from its own due date), that Alder's year in progress lands in Later: periods under way with its count, split from Due within 12 months at 365 days, that the Later window and its facet count hold only rows due more than 90 days ahead (every open deadline in exactly one of Overdue, Next 90 days and Later, the staff member's counts scoped), and that overdue, due today, the 7-, 30- and 90-day counts, the summary and Home are the same without the year in progress; inWindowInJs() gains its later case, and the window-edge, London-day, overdue-window and count-agreement tests take the Later count. Targeted checks on 68b6605: tsc on tsconfig.node.json and eslint on the changed file pass; no tests were run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P7.31 Show the Later chip, the footer and the badges on the Deadlines screen
   - Why: C15.11; 07 §36.3 (*The worklist*)
