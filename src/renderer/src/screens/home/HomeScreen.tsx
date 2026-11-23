@@ -11,13 +11,14 @@
  * Every figure comes from the domain that owns it, through home.summary,
  * so it agrees with the screen it links to. Owned by the insights domain.
  */
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
   ArrowRight,
   CalendarClock,
   CalendarDays,
+  ChartColumn,
   CircleCheck,
   ClipboardList,
   Database,
@@ -30,11 +31,12 @@ import {
   Receipt,
   ShieldCheck,
   Sparkles,
+  Table2,
   TriangleAlert,
   Users,
   type LucideIcon
 } from 'lucide-react'
-import type { HomeSummary, PriorityItem, ActivityItem } from '@shared/contracts/insights'
+import type { HomeSummary, MonthBucket, PriorityItem, ActivityItem } from '@shared/contracts/insights'
 import { MONTHS_LONG, dayOfWeek, daysBetween, formatCivilDate, instantToLondonDate, londonDateTime, parseCivilDate, type CivilDate } from '@shared/domain/dates'
 import { roleAtLeast } from '@shared/domain/roles'
 import type { TaskRow } from '@shared/contracts/work'
@@ -45,10 +47,13 @@ import { cx } from '@renderer/lib/cx'
 import { formatCount, formatRelative, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor, useAuthStatus } from '@renderer/stores/session'
+import { useTheme } from '@renderer/theme'
 import { TaskDialog } from '@renderer/screens/work/TaskDialog'
 import { TaskTable } from '@renderer/screens/work/TaskTable'
-import { DeadlinesChart } from './DeadlinesChart'
 import { QuickActions } from './QuickActions'
+
+// The shared chart kit (and recharts with it) loads only when the chart is first drawn, so Home's own chunk stays small (R-14).
+const StackedColumns = lazy(() => import('@renderer/screens/forecast/charts/Charts').then((m) => ({ default: m.StackedColumns })))
 
 const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
 
@@ -441,6 +446,70 @@ function FirstDay({ partner }: { partner: boolean }): JSX.Element {
   )
 }
 
+/**
+ * Open deadlines by month: the next twelve months as stacked columns, overdue
+ * (the danger token, counted against this month) under due (the theme's
+ * first chart colour), drawn with the shared chart kit; or the same figures
+ * as a table, for anyone who prefers them written down.
+ */
+function DeadlinesByMonth({ months, onOpenMonth }: { months: MonthBucket[]; onOpenMonth: (bucket: MonthBucket) => void }): JSX.Element {
+  const { tokens } = useTheme()
+  const [asTable, setAsTable] = useState(false)
+  const rows = months.map((m) => ({ key: m.month, label: m.label, overdue: m.overdue, due: m.due }))
+  const series = [
+    { key: 'overdue', label: 'Overdue (counted against this month)', colour: tokens.danger },
+    { key: 'due', label: 'Due in the month', colour: tokens.chart[0] }
+  ]
+  return (
+    <div>
+      <div className="mb-1 flex justify-end">
+        <GlassButton size="sm" variant="ghost" icon={asTable ? ChartColumn : Table2} onClick={() => setAsTable((v) => !v)} aria-pressed={asTable} data-print="hide">
+          {asTable ? 'Show the chart' : 'Show as a table'}
+        </GlassButton>
+      </div>
+      {asTable ? (
+        <table className="w-full text-[13px]" aria-label="Open deadlines by month">
+          <thead>
+            <tr className="text-left text-xs text-fg-muted">
+              {['Month', 'Due', 'Overdue', 'Yours'].map((h, i) => (
+                <th key={h} scope="col" className={cx('py-1 font-medium', i > 0 && 'text-right')}>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="tabular">
+            {months.map((m) => (
+              <tr key={m.month} className="hairline border-t">
+                <th scope="row" className="py-1 text-left font-normal text-fg">
+                  {m.label}
+                </th>
+                <td className="py-1 text-right text-fg">{formatCount(m.due)}</td>
+                <td className="py-1 text-right text-fg">{formatCount(m.overdue)}</td>
+                <td className="py-1 text-right text-fg">{formatCount(m.mine)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <Suspense fallback={<Skeleton lines={5} />}>
+          <StackedColumns
+            data={rows}
+            series={series}
+            format={formatCount}
+            label={`Open deadlines by month: ${months.map((m) => `${m.label} ${m.due + m.overdue}`).join(', ')}`}
+            onSelect={(key) => {
+              const bucket = months.find((m) => m.month === key)
+              if (bucket) onOpenMonth(bucket)
+            }}
+            testId="home-deadlines-chart"
+          />
+        </Suspense>
+      )}
+    </div>
+  )
+}
+
 function HomeSkeleton(): JSX.Element {
   return (
     <div className="flex flex-col gap-[var(--gap-section)]" aria-busy="true">
@@ -505,7 +574,7 @@ export default function HomeScreen(): JSX.Element {
           <div className="grid gap-[var(--gap-section)] xl:grid-cols-[3fr_2fr]">
             <Priorities s={s} />
             <Section id="home-months" title="Deadlines by month" description="Open deadlines due in the next 12 months, by month. Choose a month to open it.">
-              <DeadlinesChart months={s.deadlinesByMonth} onOpenMonth={(m) => navigate('calendar', { month: m.month })} />
+              <DeadlinesByMonth months={s.deadlinesByMonth} onOpenMonth={(m) => navigate('calendar', { month: m.month })} />
             </Section>
           </div>
           <div className="grid gap-[var(--gap-section)] xl:grid-cols-[3fr_2fr]">

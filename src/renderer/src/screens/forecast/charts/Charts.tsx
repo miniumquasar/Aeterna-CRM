@@ -199,6 +199,64 @@ export function StackedBars({
   )
 }
 
+/**
+ * Columns over a run of months, stacked from up to three series (the first
+ * series sits on the baseline; a legend names them). For Home's "open
+ * deadlines by month: overdue under due". `onSelect` is called with the
+ * chosen column's key, so a month can open its own screen.
+ */
+export function StackedColumns({
+  data,
+  series,
+  format,
+  label,
+  height = 220,
+  onSelect,
+  testId
+}: {
+  data: ReadonlyArray<{ key: string; label: string } & Record<string, string | number>>
+  series: readonly StackedSeries[]
+  format: (value: number) => string
+  /** What the chart shows, for screen readers. */
+  label: string
+  height?: number
+  onSelect?: (key: string) => void
+  testId?: string
+}): JSX.Element {
+  const reduced = useReducedMotion()
+  const ink = useChartInk()
+  const max = Math.max(0, ...data.map((d) => series.reduce((s, x) => s + Number(d[x.key] ?? 0), 0)))
+  const scale = niceScale(max)
+  return (
+    <figure className="m-0" data-testid={testId}>
+      <div style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={[...data]}
+            margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
+            barCategoryGap="30%"
+            accessibilityLayer
+            onClick={(state) => {
+              const key = (state?.activePayload?.[0]?.payload as { key?: string } | undefined)?.key
+              if (onSelect && key) onSelect(key)
+            }}
+          >
+            <CartesianGrid vertical={false} stroke={ink.grid} />
+            <XAxis dataKey="label" interval={0} tick={{ fill: ink.muted, fontSize: 11 }} tickLine={false} axisLine={{ stroke: ink.baseline }} />
+            <YAxis domain={[0, scale.top]} ticks={scale.ticks} interval={0} allowDecimals={false} tickFormatter={(v: number) => compactNumber(v)} tick={{ fill: ink.muted, fontSize: 11 }} tickLine={false} axisLine={false} width={40} />
+            <Tooltip cursor={{ fill: ink.grid }} content={<TooltipBox format={format} series={[...series].reverse()} />} isAnimationActive={false} wrapperStyle={{ outline: 'none' }} />
+            <Legend verticalAlign="top" align="left" iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} formatter={(value: string) => <span style={{ color: ink.muted }}>{value}</span>} />
+            {series.map((s, i) => (
+              <Bar key={s.key} dataKey={s.key} name={s.label} stackId="a" fill={s.colour} maxBarSize={22} radius={i === series.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={!reduced} animationDuration={450} className={onSelect ? 'cursor-pointer' : undefined} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <figcaption className="sr-only">{label}</figcaption>
+    </figure>
+  )
+}
+
 /** "Show the figures": the chart's numbers as a table, under it. */
 export function FiguresToggle({ children, label = 'figures' }: { children: ReactNode; label?: string }): JSX.Element {
   const [open, setOpen] = useState(false)
