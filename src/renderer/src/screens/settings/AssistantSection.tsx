@@ -52,7 +52,7 @@ export default function AssistantSection(): JSX.Element {
             On this PC
           </h3>
           <GlassBadge tone={ai.ready ? 'success' : 'warning'} dot>
-            {ai.ready ? 'Ready' : ai.status.state === 'no_model' ? 'Model not downloaded' : ai.status.state === 'not_running' ? 'Ollama not running' : 'Ollama not installed'}
+            {ai.ready ? 'Ready' : ai.status.state === 'no_model' ? 'Model not downloaded' : ai.status.state === 'not_running' ? 'Ollama not running' : ai.status.state === 'not_verified' ? 'Not confirmed as Ollama' : 'Ollama not installed'}
           </GlassBadge>
         </div>
         {ai.ready ? (

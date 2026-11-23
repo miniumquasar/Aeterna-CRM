@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net'
 import { win32 } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_MODEL, MODEL_NAME, type AiPullProgress } from '@shared/contracts/integrations'
-import { generate, hasModel, listModels, LocalAiError, nextSteps, OLLAMA_MISSING, ollamaAddress, ollamaPlaces, ollamaStatus, pullModel, setOllamaAddress } from '@main/integrations/assistant/ollama'
+import { generate, hasModel, listModels, LocalAiError, nextSteps, NOT_VERIFIED_STEP, OLLAMA_MISSING, ollamaAddress, ollamaPlaces, ollamaStatus, pullModel, setOllamaAddress, setOllamaVerifier } from '@main/integrations/assistant/ollama'
 import { chosenModel, saveModel } from '@main/integrations/assistant/settings'
 import { findToolCall, withoutToolCall } from '@main/integrations/assistant/tool-call'
 import { createTestDb } from '../../helpers/db'
@@ -53,6 +53,7 @@ async function closedPort(): Promise<number> {
 }
 
 afterEach(async () => {
+  setOllamaVerifier(null)
   setOllamaAddress(original.host, original.port)
   if (server) {
     server.closeAllConnections()
@@ -202,6 +203,103 @@ describe('answers', () => {
     setOllamaAddress('127.0.0.1', await closedPort())
     await expect(generate('llama3.1:8b', 'hi')).rejects.toThrow(OLLAMA_MISSING)
     expect(await listModels()).toEqual({ ok: false, error: OLLAMA_MISSING })
+  })
+})
+
+describe('only a verified Ollama is asked anything (GAP-TRD-19)', () => {
+  /** A stand-in that records every path it is asked for. */
+  async function recording(): Promise<string[]> {
+    const asked: string[] = []
+    const answer = (path: string, body: unknown) => (req: IncomingMessage, res: ServerResponse): void => {
+      asked.push(path)
+      res.end(JSON.stringify(body))
+    }
+    await standIn({
+      '/api/version': answer('/api/version', { version: '0.5.7' }),
+      '/api/tags': answer('/api/tags', { models: [{ name: 'llama3.1:8b' }] }),
+      '/api/generate': answer('/api/generate', { response: 'the context was read' }),
+      '/api/pull': answer('/api/pull', { status: 'success' })
+    })
+    return asked
+  }
+  const stranger = async (): Promise<{ ok: false; reason: string }> => ({ ok: false, reason: 'Another program is answering on the assistant’s address (/tmp/listener), not Ollama.' })
+
+  it('reports not_verified, with the reason in its first step, and asks for no models', async () => {
+    const asked = await recording()
+    setOllamaVerifier(stranger)
+    const s = await ollamaStatus('llama3.1:8b', { platform: 'darwin' })
+    expect(s).toMatchObject({ state: 'not_verified', models: [], version: null, installedAt: null })
+    expect(s.steps[0]).toContain(NOT_VERIFIED_STEP)
+    expect(s.steps[0]).toContain('/tmp/listener')
+    expect(s.steps.at(-1)).toBe('Then choose Check again.')
+    expect(asked).toEqual(['/api/version'])
+    expect(nextSteps('not_verified', 'win32', 'x')[0]).toBe(NOT_VERIFIED_STEP)
+  })
+
+  it('refuses an answer, the model list and a download, sending the program nothing', async () => {
+    const asked = await recording()
+    setOllamaVerifier(stranger)
+    const err = await generate('llama3.1:8b', 'the practice’s context').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(LocalAiError)
+    expect((err as Error).message).toContain('Nothing was sent')
+    const list = await listModels()
+    expect(list).toMatchObject({ ok: false, error: expect.stringContaining('Nothing was sent') })
+    const seen: AiPullProgress[] = []
+    const pulled = await pullModel('llama3.1:8b', (p) => seen.push(p)).done
+    expect(pulled).toMatchObject({ done: true, status: 'Failed', error: expect.stringContaining('Nothing was sent') })
+    expect(seen).toHaveLength(1)
+    // Only the version is asked, to word the refusal; no context, models or download.
+    expect(asked.every((p) => p === '/api/version')).toBe(true)
+  })
+
+  it('says Ollama isn’t running, not unverified, when nothing answers on the address', async () => {
+    setOllamaAddress('127.0.0.1', await closedPort())
+    setOllamaVerifier(async () => ({ ok: false, reason: 'No program could be found listening on the assistant’s address.' }))
+    const err = await generate('llama3.1:8b', 'the practice’s context').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(LocalAiError)
+    expect((err as Error).message).toBe(OLLAMA_MISSING)
+    expect(await listModels()).toEqual({ ok: false, error: OLLAMA_MISSING })
+    expect(await pullModel('llama3.1:8b', () => undefined).done).toMatchObject({ status: 'Failed', error: OLLAMA_MISSING })
+  })
+
+  it('a download cancelled before the check finishes asks nothing', async () => {
+    const asked = await recording()
+    setOllamaVerifier(async () => ({ ok: true, pid: 1, path: '/usr/local/bin/ollama' }))
+    const pull = pullModel('llama3.1:8b', () => undefined)
+    pull.cancel()
+    expect(await pull.done).toMatchObject({ status: 'Cancelled', error: null })
+    expect(asked).toEqual([])
+  })
+
+  it('keeps the verified process, passes it as known, and checks again after the address changes', async () => {
+    const asked = await recording()
+    const known: Array<{ pid: number; path: string } | undefined> = []
+    setOllamaVerifier(async (_port, k) => {
+      known.push(k)
+      return { ok: true, pid: 4242, path: '/usr/local/bin/ollama' }
+    })
+    expect(await generate('llama3.1:8b', 'q')).toBe('the context was read')
+    expect((await listModels()).ok).toBe(true)
+    expect(known).toEqual([undefined, { pid: 4242, path: '/usr/local/bin/ollama' }])
+    expect(asked).toEqual(['/api/generate', '/api/tags'])
+    await recording()
+    await listModels()
+    expect(known.at(-1)).toBeUndefined()
+  })
+
+  it('a verifier that throws is a refusal, not a crash', async () => {
+    await recording()
+    setOllamaVerifier(async () => {
+      throw new Error('boom')
+    })
+    expect((await ollamaStatus('llama3.1:8b')).state).toBe('not_verified')
+  })
+
+  it('lets the stand-in through, unchecked, in an unpackaged build once the verifier is cleared', async () => {
+    await recording()
+    setOllamaVerifier(stranger)
+    setOllamaVerifier(null)
+    expect((await ollamaStatus('llama3.1:8b')).state).toBe('ready')
   })
 })
 

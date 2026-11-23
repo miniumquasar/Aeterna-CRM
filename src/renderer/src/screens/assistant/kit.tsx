@@ -29,6 +29,8 @@ export function aiStateText(s: Pick<AiStatus, 'state' | 'model'>): string {
       return 'Ollama is installed on this computer, but it isn’t running.'
     case 'not_installed':
       return 'The assistant runs on Ollama, which isn’t installed on this computer yet.'
+    case 'not_verified':
+      return 'A program is answering on the assistant’s address, but it couldn’t be confirmed as Ollama, so nothing is sent to it.'
   }
 }
 
