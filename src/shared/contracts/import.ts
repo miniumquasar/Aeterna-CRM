@@ -241,6 +241,13 @@ export interface HeldRow {
   masked: string | null
 }
 
+/**
+ * What the password dialog asks to do before a held value is shown, by the
+ * row's kind (07 §4.4): named both by `import.revealHeld`'s refusal and by the
+ * screen that asks, so the two can't drift (as REAUTH_ACTIONS, P2.25).
+ */
+export const HELD_REVEAL_ACTIONS = { email: 'show a held email address', login: 'show a held user ID' } as const satisfies Record<HeldRowKind, string>
+
 /** Which held row to show in clear (`import.revealHeld`, 07 §4.4). */
 export interface HeldRevealInput {
   id: number
@@ -426,6 +433,12 @@ export interface ImportContract {
   'import.heldSummary': ChannelSpec<void, HeldSummary>
   /** Partners only: the held rows of one kind, each value masked in the main process, never in clear. */
   'import.heldList': ChannelSpec<HeldListQuery, HeldRow[]>
+  /**
+   * Partners only, after a recent password (OD-23): one held row in clear, the
+   * look recorded in the audit log without the value (07 §4.4, §7.5). Without
+   * a proof it refuses `forbidden`, field `reauth`, before anything is opened.
+   */
+  'import.revealHeld': ChannelSpec<HeldRevealInput, HeldReveal>
 
   'data.catalogue': ChannelSpec<void, RegisterCatalogue>
   'data.rows': ChannelSpec<RegisterQuery, RegisterPage>
@@ -444,6 +457,8 @@ export const importChannels = {
   'import.loadPasswords': { kind: 'write' },
   'import.heldSummary': { kind: 'read' },
   'import.heldList': { kind: 'read' },
+  // A look, audited; refused while read-only until P5.23 allows it.
+  'import.revealHeld': { kind: 'write' },
 
   'data.catalogue': { kind: 'read' },
   'data.rows': { kind: 'read' }
