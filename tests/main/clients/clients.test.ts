@@ -2,13 +2,22 @@
  * One client through the real registry: adding (codes given automatically),
  * reading and changing with staff scoping, references kept and flagged,
  * sealed values, assignment, status, deletion refused while records the
- * practice must keep exist. Made-up data only.
+ * practice must keep exist, and the stop dates kept to setStopDates. Made-up
+ * data only.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearClientChangeListeners, clearClientDeleteChecks, registerClientChangeListener, registerClientDeleteCheck, type ClientChange } from '@main/records/clients'
+import {
+  clearClientChangeListeners,
+  clearClientDeleteChecks,
+  registerClientChangeListener,
+  registerClientDeleteCheck,
+  setStopDates,
+  type ClientChange
+} from '@main/records/clients'
 import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { STOP_DATES_REFUSAL } from '@shared/contracts/clients'
 import { TEST_PASSWORD } from '../../helpers/db'
-import { practice, staff } from './helpers'
+import { NOW, manager, partner, practice, staff } from './helpers'
 
 afterEach(() => {
   clearClientDeleteChecks()
@@ -265,6 +274,107 @@ describe('assigning and changing status in bulk', () => {
     const check = await p.ok('partner', 'people.removalCheck', { id: 3 })
     expect(check).toMatchObject({ canRemove: false })
     expect(JSON.stringify(check)).toContain('1 client they look after')
+  })
+})
+
+describe('the stop dates', () => {
+  const refusal = (field: string): object => ({ code: 'invalid', field, message: STOP_DATES_REFUSAL })
+
+  it('are refused by clients.update for every role, the rest of the change with them', async () => {
+    const p = practice()
+    const { id } = await p.ok('partner', 'clients.quickAdd', { name: 'Alder Stop Ltd', type: 'company', assignedToId: staff.id })
+    for (const role of ['staff', 'manager', 'partner'] as const) {
+      for (const field of ['ceasedOn', 'tradingCeasedOn'] as const) {
+        expect(await p.refused(role, 'clients.update', { id, values: { notes: 'Closing down', [field]: '2026-10-01' } as never })).toMatchObject(refusal(field))
+        expect(await p.refused(role, 'clients.update', { id, values: { [field]: null } as never })).toMatchObject(refusal(field))
+      }
+      // The columns' own names are no way round it.
+      for (const column of ['ceased_on', 'trading_ceased_on']) {
+        expect(await p.refused(role, 'clients.update', { id, values: { [column]: '2026-10-01' } as never })).toMatchObject(refusal(column))
+      }
+    }
+    expect(await p.ok('partner', 'clients.get', { id })).toMatchObject({ ceasedOn: null, tradingCeasedOn: null, notes: null })
+    expect(p.audit('clients.update')).toEqual([])
+  })
+
+  it('are set and cleared by setStopDates, for managers and partners, audited and announced', async () => {
+    const p = practice()
+    const { id } = await p.ok('partner', 'clients.quickAdd', { name: 'Birch Stop Ltd', type: 'company', assignedToId: staff.id })
+    const events: ClientChange[] = []
+    registerClientChangeListener({ id: 'test.listen', onChange: (_db, change) => void events.push(change) })
+
+    expect(() => setStopDates(p.db, staff, { clientId: id, ceasedOn: '2026-10-01' }, NOW)).toThrow(
+      expect.objectContaining({ code: 'forbidden', message: 'Only a manager or a partner can stop a client’s deadlines.' })
+    )
+    expect(() => setStopDates(p.db, manager, { clientId: 9999, ceasedOn: '2026-10-01' }, NOW)).toThrow(expect.objectContaining({ code: 'not_found' }))
+    expect(events).toEqual([])
+
+    const set = setStopDates(p.db, manager, { clientId: id, ceasedOn: '2026-12-31', tradingCeasedOn: '2026-09-30' }, NOW)
+    expect(set).toEqual({
+      before: { ceasedOn: null, tradingCeasedOn: null },
+      after: { ceasedOn: '2026-12-31', tradingCeasedOn: '2026-09-30' },
+      changed: ['ceasedOn', 'tradingCeasedOn']
+    })
+    expect(await p.ok('partner', 'clients.get', { id })).toMatchObject({ ceasedOn: '2026-12-31', tradingCeasedOn: '2026-09-30' })
+    expect(events).toEqual([{ kind: 'updated', clientId: id, fields: ['ceasedOn', 'tradingCeasedOn'] }])
+    const [entry] = p.audit('clients.setStopDates')
+    expect(entry).toMatchObject({ client_id: id, actor_name: 'Morgan Manager', summary: 'Set the date the business ceased to 31 December 2026 and set the date trading stopped to 30 September 2026' })
+    expect(entry.before).toMatchObject({ ceased_on: null, trading_ceased_on: null })
+    expect(entry.after).toMatchObject({ ceased_on: '2026-12-31', trading_ceased_on: '2026-09-30' })
+
+    // Nothing changed: no entry, no announcement.
+    expect(setStopDates(p.db, partner, { clientId: id, ceasedOn: '2026-12-31' }, NOW).changed).toEqual([])
+    expect(p.audit('clients.setStopDates')).toHaveLength(1)
+    expect(events).toHaveLength(1)
+
+    // A date left out is kept; null clears it (the undo).
+    const cleared = setStopDates(p.db, partner, { clientId: id, tradingCeasedOn: null }, NOW)
+    expect(cleared).toEqual({ before: { ceasedOn: '2026-12-31', tradingCeasedOn: '2026-09-30' }, after: { ceasedOn: '2026-12-31', tradingCeasedOn: null }, changed: ['tradingCeasedOn'] })
+    expect(p.audit('clients.setStopDates')[1].summary).toBe('Cleared the date trading stopped')
+    expect(events[1]).toEqual({ kind: 'updated', clientId: id, fields: ['tradingCeasedOn'] })
+  })
+
+  it('refuses a ceased date before incorporation or more than 366 days ahead, and trading stopping after the business ceased', async () => {
+    const p = practice()
+    const { id } = await p.ok('partner', 'clients.quickAdd', { name: 'Cedar Stop Ltd', type: 'company' })
+    await p.ok('partner', 'clients.update', { id, values: { incorporationDate: '2020-05-01' } })
+    const tryIt = (values: { ceasedOn?: string | null; tradingCeasedOn?: string | null }): unknown => {
+      try {
+        setStopDates(p.db, partner, { clientId: id, ...values } as never, NOW)
+        return 'allowed'
+      } catch (err) {
+        return { ...(err as object), message: (err as Error).message }
+      }
+    }
+
+    expect(tryIt({ ceasedOn: '2020-04-30' })).toMatchObject({
+      code: 'invalid',
+      field: 'ceasedOn',
+      message: 'The date the business ceased can’t be before the company was incorporated (1 May 2020).'
+    })
+    expect(tryIt({ ceasedOn: '2027-10-22' })).toMatchObject({
+      code: 'invalid',
+      field: 'ceasedOn',
+      message: 'The date the business ceased can be at most 366 days ahead, up to 21 October 2027.'
+    })
+    expect(tryIt({ tradingCeasedOn: '2020-01-01' })).toMatchObject({ code: 'invalid', field: 'tradingCeasedOn' })
+    expect(tryIt({ ceasedOn: 'next spring' })).toMatchObject({ code: 'invalid', field: 'ceasedOn' })
+    expect(tryIt({ ceasedOn: '2026-06-30', tradingCeasedOn: '2026-07-31' })).toMatchObject({
+      code: 'invalid',
+      field: 'tradingCeasedOn',
+      message: 'Trading can’t stop after the business ceased. Check the two dates.'
+    })
+    // Nothing was written by the refusals.
+    expect(await p.ok('partner', 'clients.get', { id })).toMatchObject({ ceasedOn: null, tradingCeasedOn: null })
+    expect(p.audit('clients.setStopDates')).toEqual([])
+
+    // The edges are allowed: the day of incorporation, and 366 days ahead (a DS01 already filed).
+    expect(tryIt({ ceasedOn: '2020-05-01' })).toBe('allowed')
+    expect(tryIt({ ceasedOn: '2027-10-21' })).toBe('allowed')
+    // Moving the ceased date before a trading date already held is refused too.
+    expect(tryIt({ tradingCeasedOn: '2027-06-30' })).toBe('allowed')
+    expect(tryIt({ ceasedOn: '2027-03-31' })).toMatchObject({ code: 'invalid', field: 'ceasedOn', message: 'Trading can’t stop after the business ceased. Check the two dates.' })
+    expect(await p.ok('partner', 'clients.get', { id })).toMatchObject({ ceasedOn: '2027-10-21', tradingCeasedOn: '2027-06-30' })
   })
 })
 
