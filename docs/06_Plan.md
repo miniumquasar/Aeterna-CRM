@@ -4799,12 +4799,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.143 Split `screens/practice/PracticeScreen.tsx`
   - Why: R-06 (196 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/practice/PracticeScreen.tsx`, `src/renderer/src/screens/practice/PracticeScreenView.tsx` (new), `src/renderer/src/screens/practice/usePracticeScreen.ts` (new)
+  - Files: `src/renderer/src/screens/practice/PracticeScreenView.tsx` (new), `src/renderer/src/screens/practice/usePracticeScreen.ts` (new); the container `PracticeScreen.tsx` moves onto them in P3.143a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134 and P3.138 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `usePracticeScreen()` holds the screen's one read, `practice.overview`; the reference dialog, open to add one (from the header or the empty card) or on a row, in one state where the screen had three; the figures worked out once from the overview (the firm card's title and line, the firm record's references that are held, the identifiers by group in the order they first appear, the requests past their expiry); and where the buttons and rows go (Settings → Firm details; a waiting client's References tab); `PracticeScreenView` draws the header with Firm details and Add a reference, the problem with Try again, the loading line, the four tiles and every card from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; its tables are already `GlassTable`; the screen has no mutation of its own (the reference dialog and the vault panel invalidate through `REFERENCE_QUERIES` and `VAULT_QUERIES`), so nothing invalidates here; with P3.143a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-practice-screen`
   - Commit: `refactor(references): split PracticeScreen into a hook and a presenter`
+
+- [ ] P3.143a Draw the Practice details screen from its hook and presenter
+  - Why: R-06; split off P3.143 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/practice/PracticeScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.143
+  - Acceptance: `PracticeScreen.tsx` keeps its file name and default export `PracticeScreen()`, so `navigation/routes.ts` does not change; it calls `usePracticeScreen()` and draws `PracticeScreenView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.143 and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-practice-screen`
+  - Commit: `refactor(references): draw the Practice details screen from its hook and presenter`
 
 - [ ] P3.144 Split `screens/clients/ClientFileScreen.tsx`
   - Why: R-06 (193 lines; 1 q, 0 m, 0 e, 0 c)
