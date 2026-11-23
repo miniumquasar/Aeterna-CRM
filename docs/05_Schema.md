@@ -21,7 +21,7 @@ Paths are relative to the repository root. `src/main/…` is the Electron main p
 3. Conventions and type safety
 4. Migrations
 5. Relationships and delete behaviour
-6. Table reference (all 77 tables, by data-dictionary domain)
+6. Table reference (all 78 tables, by data-dictionary domain)
 7. Data-access permissions (the Row-Level Security equivalent)
 8. Encryption at rest
 9. The audit log and its hash chain
@@ -82,7 +82,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 ### 3.1 STRICT tables
 
-**All 77 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (702 columns), `INTEGER` (371) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+**All 78 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (717 columns), `INTEGER` (375) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
 
 ### 3.2 Column conventions
 
@@ -96,7 +96,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
 | Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
 | Vault sealed | `TEXT` `vault1:<base64>` | `CHECK (… GLOB 'vault[0-9]*:*')` | local `vaultSealed()` in 0901 | Current (2 columns) |
-| Row timestamps | `created_at` on 59 of 77 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, `hmrc_payment_journeys` and `hmrc_sync_runs`, which have `started_at`, `hmrc_sync_client_results`, which takes its time from its run, `hmrc_snapshots`, which has `fetched_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_penalties` and `itsa_biss`, which have `first_seen_at` and `last_seen_at`, or `sa_account_snapshots`, which has `retrieved_at` and `changed_at`); `updated_at` on 46 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
+| Row timestamps | `created_at` on 60 of 78 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, `hmrc_payment_journeys` and `hmrc_sync_runs`, which have `started_at`, `hmrc_sync_client_results`, which takes its time from its run, `hmrc_snapshots`, which has `fetched_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_penalties` and `itsa_biss`, which have `first_seen_at` and `last_seen_at`, or `sa_account_snapshots`, which has `retrieved_at` and `changed_at`); `updated_at` on 47 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
 | Who changed it | `created_by`, `updated_by` → `users(id) ON DELETE SET NULL` | FK | local `BY` constant per migration | Current |
 | Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; indexes `clients_name` and `sign_in_events_username` | — | Current |
 | Enumerations | `TEXT` | `CHECK (c IN (…))` with the list written out in the migration "so this migration never changes once released" (e.g. `0501_compliance.ts:21`–`:22`) | — | Current; drift risk (GAP-SC-02) |
@@ -170,7 +170,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | licence | 0200–0299 | `0200_licence/` | `0201_licence` | `licence_state`, `licence_keys` | — |
 | backup (and system) | 0300–0399 | `0300_backup/` | `0301_backups`, `0302_instant_shape` | `backups`, `backup_document_hashes`, `recovery_sheets` | the two instant triggers (OD-9) on every table of 0001–0399 with an `*_at` column, 19 tables, in 0302 |
 | clients | 0400–0499 | `0400_clients/` | `0410_client_registers`, `0411_payroll_contact_index`, `0412_tax_year_rule`, `0413_capital_sign`, `0414_vat_registered_on`, `0415_client_stop_dates` (0401–0409 left free for test fixtures, folder `index.ts`) | `client_other_names`, `client_links`, `payroll_schemes`, `payroll_scheme_years`, `pension_schemes`, `sa_registrations`, `client_income_sources`, `client_members` | `clients` (+5 columns, 2 indexes), `client_contacts` (+2 columns); seeds `app_meta.clients_last_code_number`; `payroll_schemes` (`payroll_schemes_contact` in 0411); `payroll_scheme_years` (+2 triggers on `tax_year`) and `sa_registrations` (+4 triggers on `first_year_on_file` and `last_year_on_file`) in 0412; `client_members` (+2 triggers on `capital_pence`) in 0413; `clients.vat_registered_on` in 0414; `clients.ceased_on` and `clients.trading_ceased_on` in 0415 |
-| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0502_tax_year_rule`, `0503_deadline_historic`, `0504_instant_shape` (folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks` | `deadlines` (+2 triggers on `tax_year`) and `hmrc_submission_log` (+2 triggers on `tax_year`) in 0502; `deadlines` (+`historic`, 1 partial index) in 0503; the two instant triggers (OD-9) on every table of 0400–0599 with an `*_at` column, 11 tables, in 0504 |
+| compliance | 0500–0599 | `0500_compliance/` | `0501_compliance`, `0502_tax_year_rule`, `0503_deadline_historic`, `0504_instant_shape`, `0505_accounting_periods` (folder `index.ts`) | `deadlines`, `hmrc_submission_log`, `onboarding_marks`, `accounting_periods` | `deadlines` (+2 triggers on `tax_year`) and `hmrc_submission_log` (+2 triggers on `tax_year`) in 0502; `deadlines` (+`historic`, 1 partial index) in 0503; the two instant triggers (OD-9) on every table of 0400–0599 with an `*_at` column, 11 tables, in 0504; `accounting_periods` (+its own 2 instant triggers, 3 indexes) in 0505 |
 | work | 0600–0699 | `0600_work/` | `0601_work` | `tasks`, `invoices`, `invoice_lines`, `receipts`, `wip_entries` | — |
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes`, `0703_instant_shape` | `aml_checks` | `data_issues` (+3 columns, 1 index; its instant-shape trigger pair remade with `status_at`) |
 | comms | 0800–0899 | `0800_comms/` | `0801_comms`, `0802_hmrc_authorisation_template` | `communications`, `email_templates` (seeded), `documents` | `email_templates` (seeds the built-in `hmrc_authorisation_request` in 0802) |
@@ -180,7 +180,7 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns`, `1220_hmrc_payment_journeys`, `1221_hmrc_sync_runs`, `1222_hmrc_sync_client_results`, `1223_hmrc_snapshots`, `1224_itsa_status`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1227_itsa_calculations`, `1228_sa_account_snapshots`, `1229_sa_penalties`, `1230_vat_return_drafts`, `1231_hmrc_identity_fp`, `1232_itsa_biss`, `1233_instant_shape` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties`, `vat_return_drafts`, `itsa_biss` | `assistant_conversations` (`assistant_conversations_client` in 1203); the two instant triggers (OD-9) on every table of 1200–1299 with an `*_at` column the app writes, 25 tables, in 1233 |
 
-**HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1230 and 1232, is in the code and has its full entry below (§6.3.5 to §6.3.19, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so is `1231_hmrc_identity_fp`, which adds a column and triggers to `hmrc_relationships` and no table (§6.8.7, OD-72 (b)); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) is in the code too. One more is *proposed* and has a target entry only: compliance `0504_accounting_periods` (§6.3.20, P7.45). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
+**HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1230 and 1232, is in the code and has its full entry below (§6.3.5 to §6.3.19, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so is `1231_hmrc_identity_fp`, which adds a column and triggers to `hmrc_relationships` and no table (§6.8.7, OD-72 (b)); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) is in the code too. So is compliance `0505_accounting_periods` (§6.3.20, P7.45; 0504 went to the instant triggers). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
@@ -204,7 +204,7 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
-| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 77 tables |
+| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 78 tables |
 | 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 169 keys. |
 | 7 | Write enum lists out in the migration rather than importing them | comments in 0501, 0601, 0701, 0801, 0802, 0901; for 0801's template seed, `tests/main/schema.test.ts` (*migration 0801's template seed*) against `tests/fixtures/email-templates-0801.json`; for 0802's, the same file (*migration 0802's template seed*) against a literal copy in the test | Convention; broken once by 0801's template seed, which still imports `DEFAULT_TEMPLATES`: 0801 is left as released (OD-59 (b)) and the test pins what it seeds, so a change to the constant fails it (P1.25; GAP-SC-02). `0802_hmrc_authorisation_template` writes its template out; the test pins it and holds it equal to `HMRC_AUTHORISATION_TEMPLATE`, the wording `templates.reset` puts back (P8.29f) |
 | 8 | Changing a core table: in your own range, by `ALTER TABLE … ADD COLUMN` or an index (as 0410 and 0702 do) | `docs/DOMAINS.md` (shared files) | Current |
@@ -782,7 +782,7 @@ Indexes:
 
 ### 6.3 Tax and compliance
 
-What is due when, Self Assessment registrations, submissions to HMRC, onboarding marks, the VAT obligations, liabilities, payments, penalties and customer information HMRC returns, the VAT returns filed through the CRM and the drafts of returns being prepared, the HMRC payment journeys started from it, the Income Tax status HMRC gives per tax year, the Income Tax businesses HMRC holds, the Income Tax obligations HMRC returns, the Income Tax calculations HMRC holds, the Self Assessment account HMRC holds, the Income Tax penalties HMRC holds, and the year-to-date summary HMRC holds for each Income Tax business. (19 tables: `deadlines`, `sa_registrations`, `hmrc_submission_log`, `onboarding_marks`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties`, `vat_return_drafts`, `itsa_biss`.)
+What is due when, Self Assessment registrations, submissions to HMRC, onboarding marks, the VAT obligations, liabilities, payments, penalties and customer information HMRC returns, the VAT returns filed through the CRM and the drafts of returns being prepared, the HMRC payment journeys started from it, the Income Tax status HMRC gives per tax year, the Income Tax businesses HMRC holds, the Income Tax obligations HMRC returns, the Income Tax calculations HMRC holds, the Self Assessment account HMRC holds, the Income Tax penalties HMRC holds, and the year-to-date summary HMRC holds for each Income Tax business, and the accounting periods recorded for a client. (20 tables: `deadlines`, `sa_registrations`, `hmrc_submission_log`, `onboarding_marks`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties`, `vat_return_drafts`, `itsa_biss`, `accounting_periods`.)
 
 #### 6.3.1 `deadlines` — Deadlines
 
@@ -1815,9 +1815,65 @@ Indexes:
 |---|---|---|---|---|
 | `sqlite_autoindex_itsa_biss_1` | client_id, environment, business_id, tax_year | yes |  | The UNIQUE constraint: the sync's upsert; a client's summaries, for the Income Tax section; also serves the CASCADE on client delete. |
 
-#### 6.3.20 `accounting_periods` — Accounting periods (target, Phase 7)
+#### 6.3.20 `accounting_periods` — Accounting periods
 
-Not in the code. Compliance migration `0504_accounting_periods` (P7.45, with its dictionary task P7.45a; OD-46 part 5; 0503 is P5.2's): one row per period of account (scope `accounts`) or Corporation Tax period only (scope `ct`) that a person, Companies House or a stop fixed for a client. Columns: client (→ `clients.id`, deleted with the client), scope, starts on, ends on, change (`shortened`, `extended`, `one_off`, `first`, `final`, `correction`), the accounting reference date when the period was made up to a date within 7 days of it (CA 2006 s390(3)), the AA01 notice date (required for a person's `shortened` or `extended` change), a required reason, evidence, origin (`person`, `companies_house`, `stop`), a limit exception (`over_18_months`, `align_group`, `administration`, `secretary_of_state`) with its reason, timestamps and who. No two periods of one client and scope overlap (`checkAccountingPeriod()`, `src/shared/domain/accounting-periods.ts`). The client's year end stays as the pattern after the last fixed period. Design: `docs/07_Onboarding_Corrections.md` §36.7. P7.45 writes the full entry here, in the task that adds the migration and its dictionary entry (`CLAUDE.md`).
+| | |
+|---|---|
+| Purpose | The periods of account (scope `accounts`) and the Corporation Tax periods only (scope `ct`) that a person, Companies House or a stop fixed for a client (OD-46 part 5; C15.25; 07 §36.7, "the model"). The deadline generator keeps a recorded period exactly and works out the others from the client's year end, which stays as the pattern after the last fixed period (P7.46). Each row says how the period came about (`change`), why (`reason`, required), on what evidence, and, where CA 2006 s392 limits a change, the partner's exception and its reason. What needs other rows or the law's judgement (an overlap within a scope, the 18-month limit, the 5-year rule, a notice after the filing deadline, a filed row touched) is checked by `checkAccountingPeriod()` (`src/shared/domain/accounting-periods.ts`, P7.46), used by the dialog and the handler, not by the schema. |
+| Grain | One row per recorded period of a client and scope. Deleted with the client. |
+| Created by | `0505_accounting_periods` (`src/main/db/migrations/0500_compliance/0505_accounting_periods.ts`, P7.45; 0504 went to `0504_instant_shape`), with its own triggers `accounting_periods_instant_insert` and `accounting_periods_instant_update` (OD-9; it runs after `0504_instant_shape`): a new row, or a changed value, in `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ` |
+| Owning domain | compliance |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone, as `deadlines` (P7.45a). Nothing is hidden. |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `client_id` | INTEGER | yes |  | → `clients.id` ON DELETE CASCADE; unique with `scope` and `starts_on` | The client the period is for. |
+| `scope` | TEXT | yes |  | one of `accounts`, `ct` | `accounts`: a period of account, which also gives its Corporation Tax periods (CTA 2009 s10(1)(a)); `ct`: a Corporation Tax period only, replacing the derived ones. |
+| `starts_on` | TEXT | yes |  | real date (`YYYY-MM-DD`) | The period's first day. |
+| `ends_on` | TEXT | yes |  | real date; after `starts_on` | The period's last day. |
+| `change` | TEXT | yes |  | one of `shortened`, `extended`, `one_off`, `first`, `final`, `correction` | How the period came about: a s392 notice shortening or extending it, a one-off period, the first or final period, or a correction of a year end recorded wrongly. |
+| `reference_date` | TEXT |  |  | real date; at most 7 days from `ends_on` | The accounting reference date, when the period was made up to a date within 7 days of it (CA 2006 s390(3)); its due dates are worked out from this date. |
+| `notice_on` | TEXT |  |  | real date; required for a person's `shortened` or `extended` change | The day the AA01 notice was given to Companies House (s392; s442(4) for a shortened period). |
+| `reason` | TEXT | yes |  | not blank | Why the period was recorded. |
+| `evidence` | TEXT |  |  |  | What it rests on: the AA01, Companies House's record, the stop. |
+| `origin` | TEXT | yes | `'person'` | one of `person`, `companies_house`, `stop` | Who fixed it: a person, Companies House's period recorded as it is, or a stop recording the final period (§36.5). The s392 checks apply only to a person's `shortened` or `extended` change. |
+| `limit_exception` | TEXT |  |  | null or one of `over_18_months`, `align_group`, `administration`, `secretary_of_state` | A partner's exception to a limit of s392: more than 18 months, or an extension within 5 years of an earlier one (aligning with a subsidiary or parent undertaking, administration, the Secretary of State's approval). |
+| `limit_exception_reason` | TEXT |  |  | required, not blank, with `limit_exception`; null without one | Why the exception applies. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  |  |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  |  |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who recorded it. |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who last changed it. |
+
+Table constraints:
+
+- `UNIQUE (client_id, scope, starts_on)`: no two periods of one client and scope start on the same day. A wider overlap is `checkAccountingPeriod()`'s error, not the schema's.
+- `CHECK (ends_on > starts_on)`.
+- `CHECK (reference_date IS NULL OR abs(julianday(reference_date) - julianday(ends_on)) <= 7)` (s390(3)).
+- `CHECK (origin <> 'person' OR notice_on IS NOT NULL OR change IN ('one_off', 'first', 'final', 'correction'))`: a person's shortened or extended change has its AA01 date.
+- `CHECK (limit_exception IS NULL OR (limit_exception_reason IS NOT NULL AND length(trim(limit_exception_reason)) > 0))` and `CHECK (limit_exception IS NOT NULL OR limit_exception_reason IS NULL)`: an exception has its reason, and a reason comes only with an exception.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | Belongs to the client; goes with it. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | Who recorded it; the period stays when the person is removed. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | Who last changed it. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_accounting_periods_1` | client_id, scope, starts_on | yes |  | The UNIQUE constraint; also serves the CASCADE on client delete. |
+| `accounting_periods_client` | client_id, scope, ends_on |  |  | A client's periods by scope and end, for the generator and the card. |
+| `accounting_periods_created_by` | created_by |  | `created_by IS NOT NULL` | The SET NULL when a person is removed. |
+| `accounting_periods_updated_by` | updated_by |  | `updated_by IS NOT NULL` | The SET NULL when a person is removed. |
 
 ### 6.4 Payroll and pensions
 

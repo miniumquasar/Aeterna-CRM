@@ -11,6 +11,7 @@ import {
 } from "@main/db/migrate";
 import { MIGRATIONS, MIGRATION_GROUPS } from "@main/db/migrations";
 import { RANGE_0400_0599_INSTANTS } from "@main/db/migrations/0500_compliance/0504_instant_shape";
+import { ACCOUNTING_PERIODS_INSTANTS } from "@main/db/migrations/0500_compliance/0505_accounting_periods";
 import {
   DATA_ISSUES_INSTANTS,
   RANGE_0600_0799_INSTANTS,
@@ -255,8 +256,9 @@ describe("the shape of new instants in clients and compliance", () => {
     const before = openMemoryDatabase();
     migrate(before, upTo("0399_end"));
     const older = new Set(tableNames(before));
+    // 0504 covers the tables made before it; a later table of the range makes its own pair.
     const db = openMemoryDatabase();
-    migrate(db, upTo("0599_end"));
+    migrate(db, upTo("0504_instant_shape"));
     const made = tableNames(db).filter(
       (t) => !older.has(t) && instantColumns(db, t).length > 0,
     );
@@ -293,6 +295,28 @@ describe("the shape of new instants in clients and compliance", () => {
       expect(kept).toEqual(
         expect.arrayContaining([`${table}_instant_insert`, `${table}_instant_update`]),
       );
+    // Every table the range makes after 0504 has its own pair for all its instants.
+    const range = openMemoryDatabase();
+    migrate(range, upTo("0599_end"));
+    const later = tableNames(range).filter(
+      (t) => !older.has(t) && !made.includes(t) && instantColumns(range, t).length > 0,
+    );
+    expect(later).toEqual(["accounting_periods"]);
+    expect([...ACCOUNTING_PERIODS_INSTANTS]).toEqual(instantColumns(range, "accounting_periods"));
+    for (const table of later) {
+      const own = range
+        .prepare(
+          "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? AND name GLOB '*_instant_*' ORDER BY name",
+        )
+        .all(table) as Array<{ name: string; sql: string }>;
+      expect(own.map((t) => t.name)).toEqual([`${table}_instant_insert`, `${table}_instant_update`]);
+      expect(own[1].sql).toContain(
+        `BEFORE UPDATE OF ${instantColumns(range, table).join(", ")} ON ${table}`,
+      );
+      expect(kept).toEqual(
+        expect.arrayContaining([`${table}_instant_insert`, `${table}_instant_update`]),
+      );
+    }
   });
 
   it("refuses a badly shaped instant on insert, in clients and in compliance, and takes a good one or NULL", () => {
@@ -1279,5 +1303,91 @@ describe("the shape of new instants in integrations", () => {
     ).toEqual([
       expect.stringMatching(/ INFO Migration 1233_instant_shape: 0 existing row\(s\)/),
     ]);
+  });
+});
+
+/**
+ * OD-46 part 5, C15.25 (07 §36.7): 0505_accounting_periods makes the table of
+ * recorded periods. Its CHECKs hold what one row can hold; the rest is
+ * checkAccountingPeriod()'s (P7.46).
+ */
+describe("accounting periods", () => {
+  const setUp = () => {
+    const db = openMemoryDatabase();
+    migrate(db, MIGRATIONS);
+    db.prepare(
+      "INSERT INTO users (id, username, name, role) VALUES (1, 'jobloggs', 'Jo Bloggs', 'partner')",
+    ).run();
+    const client = Number(
+      db
+        .prepare("INSERT INTO clients (code, name, type, status) VALUES ('TC0001', 'Made-up TC0001 Ltd', 'company', 'active')")
+        .run().lastInsertRowid,
+    );
+    const add = (row: Record<string, unknown>) => {
+      const full: Record<string, unknown> = {
+        client_id: client,
+        scope: "accounts",
+        starts_on: "2026-04-01",
+        ends_on: "2027-06-30",
+        change: "extended",
+        notice_on: "2026-12-01",
+        reason: "Extended to line up with the parent",
+        created_by: 1,
+        ...row,
+      };
+      const cols = Object.keys(full);
+      return db
+        .prepare(`INSERT INTO accounting_periods (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`)
+        .run(...cols.map((c) => full[c]));
+    };
+    return { db, client, add };
+  };
+
+  it("keeps a period with its change, reason and who, and goes with the client", () => {
+    const { db, client, add } = setUp();
+    add({});
+    add({ scope: "ct", starts_on: "2026-04-01", ends_on: "2027-03-31", change: "one_off", notice_on: null });
+    const row = db.prepare("SELECT * FROM accounting_periods WHERE scope = 'accounts'").get() as Record<string, unknown>;
+    expect(row).toMatchObject({ origin: "person", change: "extended", limit_exception: null, created_by: 1 });
+    expect(String(row.created_at)).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    db.prepare("DELETE FROM clients WHERE id = ?").run(client);
+    expect(db.prepare("SELECT count(*) FROM accounting_periods").pluck().get()).toBe(0);
+  });
+
+  it("refuses what one row can't hold", () => {
+    const { add } = setUp();
+    const refused = [
+      { scope: "vat" },
+      { change: "moved" },
+      { origin: "import" },
+      { ends_on: "2026-04-01" },
+      { ends_on: "2026-03-31" },
+      { starts_on: "2026-02-30" },
+      { reason: "  " },
+      { reason: null },
+      // s390(3): a reference date more than 7 days from the end.
+      { reference_date: "2027-07-08" },
+      // A person's shortened or extended change needs its AA01 date.
+      { notice_on: null },
+      { change: "shortened", ends_on: "2026-12-31", notice_on: null },
+      // An exception has its reason; a reason comes only with an exception.
+      { limit_exception: "administration" },
+      { limit_exception: "administration", limit_exception_reason: " " },
+      { limit_exception_reason: "In administration" },
+      { limit_exception: "over_24_months", limit_exception_reason: "No such exception" },
+      { created_at: "2026-10-20" },
+    ];
+    for (const row of refused) expect(() => add(row), JSON.stringify(row)).toThrow();
+  });
+
+  it("takes the 7-day rule, the exempt origins and an exception with its reason", () => {
+    const { db, add } = setUp();
+    add({ reference_date: "2027-07-07" });
+    add({ starts_on: "2027-07-01", ends_on: "2028-06-30", change: "shortened", origin: "companies_house", notice_on: null });
+    add({ starts_on: "2028-07-01", ends_on: "2028-12-31", change: "final", origin: "stop", notice_on: null });
+    add({ scope: "ct", limit_exception: "administration", limit_exception_reason: "The company is in administration" });
+    expect(db.prepare("SELECT count(*) FROM accounting_periods").pluck().get()).toBe(4);
+    // One period of a client and scope per start date.
+    expect(() => add({ ends_on: "2027-03-31", change: "one_off", notice_on: null })).toThrow(/UNIQUE/);
   });
 });

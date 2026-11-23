@@ -10,6 +10,41 @@ import type { TableDescription } from './schema-describe'
 /** Every table, sorted by name: columns, foreign keys and indexes. */
 export const SCHEMA: readonly TableDescription[] = [
   {
+    name: 'accounting_periods',
+    strict: true,
+    withoutRowid: false,
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, default: null, primaryKey: 1 },
+      { name: 'client_id', type: 'INTEGER', notNull: true, default: null, primaryKey: 0 },
+      { name: 'scope', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'starts_on', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'ends_on', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'change', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'reference_date', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'notice_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'reason', type: 'TEXT', notNull: true, default: null, primaryKey: 0 },
+      { name: 'evidence', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'origin', type: 'TEXT', notNull: true, default: "'person'", primaryKey: 0 },
+      { name: 'limit_exception', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'limit_exception_reason', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
+      { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+    ],
+    foreignKeys: [
+      { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+      { columns: ['created_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' },
+      { columns: ['updated_by'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'SET NULL' }
+    ],
+    indexes: [
+      { name: 'accounting_periods_client', unique: false, origin: 'index', columns: ['client_id', 'scope', 'ends_on'], partial: false, sql: 'CREATE INDEX accounting_periods_client ON accounting_periods(client_id, scope, ends_on)' },
+      { name: 'accounting_periods_created_by', unique: false, origin: 'index', columns: ['created_by'], partial: true, sql: 'CREATE INDEX accounting_periods_created_by ON accounting_periods(created_by) WHERE created_by IS NOT NULL' },
+      { name: 'accounting_periods_updated_by', unique: false, origin: 'index', columns: ['updated_by'], partial: true, sql: 'CREATE INDEX accounting_periods_updated_by ON accounting_periods(updated_by) WHERE updated_by IS NOT NULL' },
+      { name: 'sqlite_autoindex_accounting_periods_1', unique: true, origin: 'unique', columns: ['client_id', 'scope', 'starts_on'], partial: false, sql: null }
+    ]
+  },
+  {
     name: 'agent_authorisations',
     strict: true,
     withoutRowid: false,
@@ -2293,6 +2328,27 @@ export const SCHEMA: readonly TableDescription[] = [
   }
 ]
 
+/** A row of `accounting_periods`. */
+export interface AccountingPeriodsRow {
+  id: number
+  client_id: number
+  scope: string
+  starts_on: string
+  ends_on: string
+  change: string
+  reference_date: string | null
+  notice_on: string | null
+  reason: string
+  evidence: string | null
+  origin: string
+  limit_exception: string | null
+  limit_exception_reason: string | null
+  created_at: string
+  updated_at: string
+  created_by: number | null
+  updated_by: number | null
+}
+
 /** A row of `agent_authorisations`. */
 export interface AgentAuthorisationsRow {
   id: number
@@ -3680,6 +3736,7 @@ export interface WipEntriesRow {
 
 /** Each table’s row type, by the table’s name. */
 export interface Tables {
+  accounting_periods: AccountingPeriodsRow
   agent_authorisations: AgentAuthorisationsRow
   aml_checks: AmlChecksRow
   app_meta: AppMetaRow

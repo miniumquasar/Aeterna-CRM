@@ -7327,12 +7327,12 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `test(compliance): cover the Stop deadlines dialog`
   - Note: Added tests/renderer/compliance/stop.test.tsx (12 tests): Stop deadlines… offered to managers and partners and not staff (the banner shows to staff without Undo); the three facts with the dates each sends (both side by side, the missing dates said before sending, main's field refusal); the preview's groups with keep or not needed for each imported and manual row; the status change offered for a past date and hidden, with null sent, for a future one; Undo from the toast and from the banner, the rows marked not needed offered for reopening through deadlines.reopen, and main's refusal shown as given when the status has changed since. Gates on 7edb62b: npm run gate (typecheck, lint, related tests) passes and npm test -- tests/renderer/compliance/stop.test.tsx passes (12/12); no screen changed, so no smoke.
 
-- [ ] P7.45 Add the `accounting_periods` table (compliance migration 0504)
+- [ ] P7.45 Add the `accounting_periods` table (compliance migration 0505)
   - Why: C15.25; 07 §36.7 (the model); OD-46 part 5
-  - Files: `src/main/db/migrations/0500_compliance/0504_accounting_periods.ts` (new, proposed name), `src/main/db/migrations/0500_compliance/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
+  - Files: `src/main/db/migrations/0500_compliance/0505_accounting_periods.ts` (new; 0504 went to P1.41c's `0504_instant_shape`), `src/main/db/migrations/0500_compliance/index.ts`, `tests/main/migrate.test.ts` (0504's range test stops at 0504, the new table makes its own instant triggers, and its CHECKs are tested), `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: P2.53, P1.28
-  - Acceptance: a new migration `{ id: '0504_accounting_periods', up(db) }` (0503 is P5.2's) creates `accounting_periods` with: client, scope (`accounts` or `ct`), starts on, ends on, change (`shortened`, `extended`, `one_off`, `first`, `final`, `correction`), the accounting reference date for the 7-day rule (s390(3)), the AA01 notice date, a required reason, evidence, origin (`person`, `companies_house`, `stop`), a limit exception (`over_18_months`, `align_group`, `administration`, `secretary_of_state`) with its reason, timestamps and who; `schema.generated.ts` is regenerated. One unit with P7.45a: built on one branch and ticked together after `npm test` passes.
-  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`; `npm test` runs once P7.45a is done
+  - Acceptance: a new migration `{ id: '0505_accounting_periods', up(db) }` (0503 is P5.2's, 0504 P1.41c's) creates `accounting_periods` with: client, scope (`accounts` or `ct`), starts on, ends on, change (`shortened`, `extended`, `one_off`, `first`, `final`, `correction`), the accounting reference date for the 7-day rule (s390(3)), the AA01 notice date, a required reason, evidence, origin (`person`, `companies_house`, `stop`), a limit exception (`over_18_months`, `align_group`, `administration`, `secretary_of_state`) with its reason, timestamps and who; the table makes its own instant triggers (OD-9); `schema.generated.ts` is regenerated; `docs/05_Schema.md` §6.3.20 gets the full entry. One unit with P7.45a and P7.45b: built on one branch and ticked together after `npm test` passes.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`; `npm test` runs once P7.45a and P7.45b are done
   - Branch: `feat/accounting-periods`
   - Commit: `feat(compliance): add the accounting_periods table`
 
@@ -7340,10 +7340,19 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Why: C15.25a; 07 §36.7; `CLAUDE.md` (schema changes only through migrations)
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P2.53, P7.45
-  - Acceptance: a dictionary entry for `accounting_periods` with labels for its columns; `05_Schema.md` gains the table; `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` pass. One unit with P7.45: built on one branch and ticked together after `npm test` passes.
+  - Acceptance: a dictionary entry for `accounting_periods` with labels for its columns; `05_Schema.md` gains the table; `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` pass. One unit with P7.45 and P7.45b: built on one branch and ticked together after `npm test` passes.
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, then `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/accounting-periods`
   - Commit: `feat(compliance): describe the accounting_periods table`
+
+- [ ] P7.45b Export the `accounting_periods` value lists and tie them to the table's CHECKs
+  - Why: C15.25; split from P7.45 under plan rule 2 (a fourth code file): `tests/main/schema-enums.test.ts` (P1.27, GAP-SC-02) fails for any CHECK list with no counterpart, and `MAIN_ONLY` only shrinks (rule 8), so the four lists of 0505 (`scope`, `change`, `origin`, `limit_exception`) need shared arrays
+  - Files: `src/shared/contracts/compliance.ts`, `tests/main/schema-enums.test.ts`
+  - Depends on: P2.53, P7.45
+  - Acceptance: `ACCOUNTING_PERIOD_SCOPES`, `ACCOUNTING_PERIOD_CHANGES`, `ACCOUNTING_PERIOD_ORIGINS` and `ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS` are exported with their types, and `schema-enums.test.ts` lists each under SHARED, so each CHECK allows exactly the shared values. One unit with P7.45 and P7.45a, ticked together after `npm test` passes.
+  - Verify: `npm test -- tests/main/schema-enums.test.ts`, then `npm test`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): share the accounting_periods value lists`
 
 - [ ] P7.46 Work out accounts and CT due dates from recorded periods, and validate a period
   - Why: C15.26; 07 §36.7 (due dates, validation); OD-54
