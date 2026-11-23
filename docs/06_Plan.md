@@ -260,7 +260,7 @@ Only the code spans are the order; the words around them say what each group is.
 
 > P9.40a's review (*The premise under review*, after *Why this order*) raises OD-116 to OD-119 on A9, the steps of Stages 2 to 4 and the releases before the first practice. Until the owner answers, they stand as written.
 
-- [ ] **A1** Make one sandbox API call **before about 11 Jan 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. The steps are in 07 §32. The secret stays in a password manager, never in the repository, a document or a chat. Note the date here. *(23 Nov 2026): not recorded yet; 7 weeks left.*
+- [ ] **A1** Make one sandbox API call **before about 11 Jan 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. The steps are in 07 §32. The secret stays in a password manager, never in the repository, a document or a chat. Note the date here. *(23 Nov 2026): still not recorded; 7 weeks left.*
 - [ ] **A2** Prune the sandbox subscriptions as 07 §32 lists, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (HMRC takes about 2 weeks). *(owner, 23 Nov 2026): agreed; the owner does them on the Developer Hub and in GitHub's secrets; P8.96's workflow is built meanwhile and skips until the secrets exist.*
 - [ ] **A3** Register the four fallback redirect addresses (07 §32).
 - [ ] **A4** Write to SDST with questions (a) to (j) of 07 §32. The answer to (a) gates Stage 7. *(23 Nov 2026): letter drafted in `docs/hmrc/A4-SDST-LETTER.md`; the owner sends it.*
