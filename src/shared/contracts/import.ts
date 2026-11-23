@@ -284,6 +284,26 @@ export interface HeldReveal {
   value: HeldValue
 }
 
+/** Which held row to attach to which client (`import.attributeHeld`, 07 §7.3); for an email address, the contact's name when it isn't the name on record. */
+export interface HeldAttributeInput {
+  id: number
+  clientId: number
+  /** The new contact's name instead of the name on record. An email row only; a login ignores it. */
+  name?: string | null
+}
+
+/** What an attribution did: the row is attached to the client, its value deleted. */
+export interface HeldAttribution {
+  id: number
+  /** "Email_Directory row 212 (EM-0457)". */
+  sourceRef: string
+  clientId: number
+  /** The contact that holds the address now; null for a login. */
+  contactId: number | null
+  /** True when the client already had a contact with the address, so none was added. */
+  contactReused: boolean
+}
+
 export interface ImportBatch {
   id: number
   fileName: string
@@ -439,6 +459,13 @@ export interface ImportContract {
    * a proof it refuses `forbidden`, field `reauth`, before anything is opened.
    */
   'import.revealHeld': ChannelSpec<HeldRevealInput, HeldReveal>
+  /**
+   * Partners only, on a client they may work on: one held row attached to that
+   * client (07 §7.3). An email address becomes the client's contact (or the
+   * contact that already holds it); a login takes only the client. The row
+   * keeps no value, and the attachment is recorded without it (§7.5).
+   */
+  'import.attributeHeld': ChannelSpec<HeldAttributeInput, HeldAttribution>
 
   'data.catalogue': ChannelSpec<void, RegisterCatalogue>
   'data.rows': ChannelSpec<RegisterQuery, RegisterPage>
@@ -459,6 +486,8 @@ export const importChannels = {
   'import.heldList': { kind: 'read' },
   // A look, audited; refused while read-only until P5.23 allows it.
   'import.revealHeld': { kind: 'write' },
+  // Refused while read-only (07 §10): it adds a contact to a client.
+  'import.attributeHeld': { kind: 'write' },
 
   'data.catalogue': { kind: 'read' },
   'data.rows': { kind: 'read' }
