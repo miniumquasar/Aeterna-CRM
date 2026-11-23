@@ -37,6 +37,9 @@ import {
   VAT_EVIDENCE_WITHOUT_SERVICE,
   inferVatCadence,
   itsaQuarterSlots,
+  stoppedNote,
+  tradingStopOffers,
+  tradingStoppedNote,
   type DeadlineFacts,
   type DeadlineKind,
   type DeadlineOccurrence,
@@ -1163,5 +1166,121 @@ describe('the filing guard', () => {
     expect(earlyFiling(kind, '2026-12-31', '2026-10-27', '2026-10-27')).toBeNull()
     expect(earlyFiling(kind, '2026-12-31', '2026-12-31', '2027-01-01')).toBeNull()
     expect(earlyFiling(kind, '2027-06-02', '2026-01-15', '2026-10-27')).toBeNull()
+  })
+})
+
+describe('stopping a business’s deadlines (07 §36.5, C15.20)', () => {
+  const WIDE = { from: '2026-01-01', to: '2028-12-31' }
+  const company = (over: Partial<DeadlineFacts> = {}): DeadlineFacts =>
+    facts({
+      yearEnd: { month: 3, day: 31 },
+      incorporationDate: '2014-06-02',
+      vatStagger: '1',
+      services: [service('accounts'), service('ct600'), service('confirmation_statement'), service('vat'), service('payroll'), service('p11d'), service('cis')],
+      pensions: [{ id: 3, provider: 'NEST', letterCode: null, dutiesStartDate: '2017-09-01', declarationDate: null }],
+      ...over
+    })
+  const soleTrader = (over: Partial<DeadlineFacts> = {}): DeadlineFacts => facts({ type: 'sole_trader', services: [service('self_assessment'), service('mtd_income_tax')], ...over })
+  const key = (o: DeadlineOccurrence): string => `${o.kind}|${o.periodEnd}|${o.source}`
+  const STOP = '2026-08-15'
+
+  it('makes nothing whose period opens after stopsOn, for any kind', () => {
+    for (const f of [company(), soleTrader()]) {
+      const before = deadlineOccurrences(f, WIDE)
+      const after = deadlineOccurrences({ ...f, stopsOn: STOP }, WIDE)
+      expect(after.map(key)).toEqual(before.filter((o) => o.opensOn <= STOP).map(key))
+      expect(after.every((o) => o.opensOn <= STOP)).toBe(true)
+      // Something of each kind was there to stop.
+      expect(before.some((o) => o.opensOn > STOP)).toBe(true)
+    }
+    const kinds = (list: DeadlineOccurrence[]): string[] => [...new Set(list.filter((o) => o.opensOn > STOP).map((o) => o.kind))].sort()
+    expect(kinds(deadlineOccurrences(company(), WIDE))).toEqual(['accounts', 'cis_return', 'confirmation_statement', 'ct600', 'ct_payment', 'p11d', 'payroll_year_end', 'pension_redeclaration', 'vat_return'])
+    expect(kinds(deadlineOccurrences(soleTrader(), WIDE))).toEqual(['mtd_update', 'self_assessment'])
+    expect(kinds(deadlineOccurrences(company({ stopsOn: STOP }), WIDE))).toEqual([])
+    expect(kinds(deadlineOccurrences(soleTrader({ stopsOn: STOP }), WIDE))).toEqual([])
+  })
+
+  it('keeps the cycle containing stopsOn with the note, and leaves earlier periods as they were', () => {
+    const before = deadlineOccurrences(company(), WIDE)
+    const after = deadlineOccurrences(company({ stopsOn: STOP }), WIDE)
+    const note = stoppedNote(STOP)
+    expect(note).toBe('; the business stopped on 15 Aug 2026: check whether this final one is needed')
+    const noted = after.filter((o) => o.basis.endsWith(note))
+    expect(noted.map((o) => [o.kind, o.periodEnd])).toEqual(
+      expect.arrayContaining([
+        ['accounts', '2027-03-31'],
+        ['ct600', '2027-03-31'],
+        ['ct_payment', '2027-03-31'],
+        ['confirmation_statement', '2027-06-02'],
+        ['vat_return', '2026-09-30'],
+        ['payroll_year_end', '2027-04-05'],
+        ['p11d', '2027-04-05'],
+        ['cis_return', '2026-09-05']
+      ])
+    )
+    expect(noted).toHaveLength(8)
+    for (const o of noted) expect(o.opensOn <= STOP && o.periodEnd >= STOP).toBe(true)
+    // An ended period keeps its basis word for word.
+    const byKey = new Map(before.map((o) => [key(o), o.basis]))
+    for (const o of after.filter((x) => x.periodEnd < STOP)) expect(o.basis).toBe(byKey.get(key(o)))
+    // An individual's last tax year and MTD quarter are the final ones.
+    const sole = deadlineOccurrences(soleTrader({ stopsOn: STOP }), WIDE).filter((o) => o.basis.endsWith(note))
+    expect(sole.map((o) => [o.kind, o.periodEnd])).toEqual([
+      ['mtd_update', '2026-10-05'],
+      ['self_assessment', '2027-04-05']
+    ])
+  })
+
+  it('leaves HMRC’s own periods after stopsOn to HMRC, and stops the rules’ projection', () => {
+    const list = deadlineOccurrences(vatClient({ vatStagger: '1', hmrc: { vat: feed(STAGGER_1) }, stopsOn: '2026-05-15' }), RANGE)
+    expect(vatOnly(list)).toEqual([
+      ['2026-03-31', '2026-05-07', 'vat.hmrc'],
+      ['2026-06-30', '2026-08-07', 'vat.hmrc'],
+      ['2026-09-30', '2026-11-07', 'vat.hmrc']
+    ])
+    expect(pick(list, 'vat_return').find((o) => o.periodEnd === '2026-09-30')!.basis).toBe('VAT return for 1 Jul 2026 to 30 Sep 2026: due 7 Nov 2026 (HMRC’s record)')
+  })
+
+  it('never stops anything on tradingStoppedOn, and notes accounts and confirmation statements until the business ceases', () => {
+    const before = deadlineOccurrences(company(), WIDE)
+    const after = deadlineOccurrences(company({ tradingStoppedOn: STOP }), WIDE)
+    expect(after.map(key)).toEqual(before.map(key))
+    const note = tradingStoppedNote(STOP)
+    expect(note).toBe('. Trading stopped on 15 Aug 2026; dormant accounts and confirmation statements are still due until the company is dissolved')
+    const noted = after.filter((o) => o.basis.endsWith(note))
+    expect([...new Set(noted.map((o) => o.kind))].sort()).toEqual(['accounts', 'confirmation_statement'])
+    expect(noted.map((o) => o.periodEnd)).toEqual(expect.arrayContaining(['2027-03-31', '2028-03-31', '2027-06-02', '2028-06-02']))
+    expect(noted.every((o) => o.periodEnd >= STOP)).toBe(true)
+    // Self Assessment and MTD for an individual stay, unnoted.
+    const sole = soleTrader()
+    expect(deadlineOccurrences({ ...sole, tradingStoppedOn: STOP }, WIDE)).toEqual(deadlineOccurrences(sole, WIDE))
+    // Once the business has ceased, the stop note is the one given.
+    const both = deadlineOccurrences(company({ tradingStoppedOn: STOP, stopsOn: '2026-12-31' }), WIDE)
+    expect(both.some((o) => o.basis.includes('Trading stopped on'))).toBe(false)
+  })
+
+  it('offers to stop VAT, PAYE, CIS and MTD after the trading stop, keeping the period containing it, and never accounts, CT, confirmation statements or SA', () => {
+    const f = company({ tradingStoppedOn: STOP })
+    const list = deadlineOccurrences(f, WIDE)
+    const offers = tradingStopOffers(f, list)
+    expect([...new Set(offers.map((o) => o.kind))].sort()).toEqual(['cis_return', 'p11d', 'payroll_year_end', 'vat_return'])
+    expect(offers.every((o) => o.opensOn > STOP)).toBe(true)
+    const offered = new Set(offers.map(key))
+    // The final VAT return, CIS month, and the payroll year end and P11D of 2026-27 are kept.
+    for (const k of ['vat_return|2026-09-30|', 'cis_return|2026-09-05|', 'payroll_year_end|2027-04-05|', 'p11d|2027-04-05|']) {
+      expect(list.map(key)).toContain(k)
+      expect(offered.has(k)).toBe(false)
+    }
+    for (const k of ['vat_return|2026-12-31|', 'cis_return|2026-10-05|', 'payroll_year_end|2028-04-05|', 'p11d|2028-04-05|']) expect(offered.has(k)).toBe(true)
+    const sole = soleTrader({ tradingStoppedOn: STOP })
+    const soleOffers = tradingStopOffers(sole, deadlineOccurrences(sole, WIDE))
+    expect([...new Set(soleOffers.map((o) => o.kind))]).toEqual(['mtd_update'])
+    expect(soleOffers.map((o) => o.periodEnd)).not.toContain('2026-10-05')
+    // HMRC's periods follow HMRC; no trading stop, or an unreadable date, offers nothing.
+    const hmrc = vatClient({ vatStagger: '1', hmrc: { vat: feed(STAGGER_1) }, tradingStoppedOn: '2026-05-15' })
+    expect(tradingStopOffers(hmrc, deadlineOccurrences(hmrc, RANGE)).every((o) => o.rule.startsWith('vat.1m7d@'))).toBe(true)
+    expect(tradingStopOffers(company(), list)).toEqual([])
+    expect(tradingStopOffers(company({ tradingStoppedOn: '2026-02-30' }), list)).toEqual([])
+    expect(deadlineOccurrences(company({ stopsOn: 'not a date' }), WIDE)).toEqual(deadlineOccurrences(company(), WIDE))
   })
 })

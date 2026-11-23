@@ -64,11 +64,15 @@ export interface ClientFactsRow {
   engagement_letter_on: string | null
   assigned_to: number | null
   assignee_name: string | null
+  /** The stop dates (07 §36.5): the rules take them as `stopsOn` and `tradingStoppedOn`. */
+  ceased_on: string | null
+  trading_ceased_on: string | null
 }
 
 export const CLIENT_FACT_COLUMNS = `c.id, c.code, c.name, c.trading_name, c.type, c.status, c.company_status, c.company_number, c.incorporation_date,
   c.year_end_month, c.year_end_day, c.utr, c.ct_utr, c.nino_enc, c.vat_number, c.vat_stagger, c.vat_registered_on, c.paye_ref, c.ch_auth_code_enc,
-  c.charity_number, c.email, c.phone, c.engagement_letter_on, c.assigned_to, a.name AS assignee_name`
+  c.charity_number, c.email, c.phone, c.engagement_letter_on, c.assigned_to, a.name AS assignee_name,
+  c.ceased_on, c.trading_ceased_on`
 
 export const CLIENT_FACT_FROM = 'FROM clients c LEFT JOIN users a ON a.id = c.assigned_to'
 
@@ -119,7 +123,7 @@ export interface ClientFacts {
 // ── Facts from other domains ────────────────────────────────────────────────
 
 /** The facts the client's own records give (deadlineFacts below), which no source may replace. */
-const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa', 'vatNumber', 'hasVatHistory', 'accountsOnFile'] as const satisfies ReadonlyArray<
+const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa', 'vatNumber', 'hasVatHistory', 'accountsOnFile', 'stopsOn', 'tradingStoppedOn'] as const satisfies ReadonlyArray<
   keyof DeadlineFacts
 >
 
@@ -401,8 +405,8 @@ export function clientFactsRow(db: Db, clientId: number): ClientFactsRow | null 
  * What deadlines are worked out from (the shared rules' shape): the
  * client's own records, then what the fact sources supply, with the last
  * made-up-to date in confirmationMadeUpTo()'s order (left out for none),
- * the VAT number, the VAT history and the accounts on file (each left out
- * for none).
+ * the VAT number, the VAT history, the accounts on file and the stop dates
+ * (`stopsOn`, `tradingStoppedOn`, 07 §36.5; each left out for none).
  */
 export function deadlineFacts(f: ClientFacts): DeadlineFacts {
   const c = f.client
@@ -414,6 +418,8 @@ export function deadlineFacts(f: ClientFacts): DeadlineFacts {
     ...(vatNumber ? { vatNumber } : {}),
     ...(f.hasVatHistory ? { hasVatHistory: true } : {}),
     ...(f.accountsOnFile.length ? { accountsOnFile: f.accountsOnFile } : {}),
+    ...(c.ceased_on ? { stopsOn: c.ceased_on } : {}),
+    ...(c.trading_ceased_on ? { tradingStoppedOn: c.trading_ceased_on } : {}),
     type: c.type,
     yearEnd: c.year_end_month !== null && c.year_end_day !== null ? { month: c.year_end_month, day: c.year_end_day } : null,
     incorporationDate: c.incorporation_date,
