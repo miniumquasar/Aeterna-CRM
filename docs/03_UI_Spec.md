@@ -676,7 +676,7 @@ Both bundled fonts load from the app (`styles/fonts.css`, `font-display: swap`);
 | Role | Name (`text-…`) | Size / line height, tracking | Weight, family | Where |
 |---|---|---|---|---|
 | Page title (the screen's one `h1`) | `page-title` | 30px / 1.15, −0.015em | 600, **serif** | `ui/PageHeader.tsx` |
-| Unlock page title | `unlock-title` | 26px / 32px, −0.01em | 600, serif | `components/recovery/UnlockApp.tsx:123` |
+| Unlock and setup page title (the full-window screens shown before the shell) | `unlock-title` | 26px / 32px, −0.01em | 600, serif | `components/recovery/UnlockApp.tsx:123`, `screens/setup/SetupWizard.tsx:89` |
 | Empty-state and load-problem headline | `headline` (md), `headline-sm` (sm) | 22px / 32px; 17px / 24px; −0.01em | 600, serif | `ui/EmptyState.tsx`, `ui/LoadProblem.tsx` |
 | Stat figure | `stat` | 30px / 1.1, −0.02em | 600, sans | `ui/StatTile.tsx` |
 | Hero figures | `hero` (About version), `hero-lg` (licence valid-until), `hero-sm` (valid-until when `compact`, days left) | 40px; 44px / 1.1; 28px / 36px | 600, display, `tabular-nums` | `screens/about/AboutScreen.tsx:87`, `licence/LicenceSummary.tsx:51`, `:79` (days left when `compact` stays `text-xl`) |
@@ -701,7 +701,7 @@ Weights in use: 400, 500 (`font-medium`, 207 uses), 600 (`font-semibold`, 154 us
 
 **Rule:** Source Serif 4 (`font-serif`) only for page titles, client file headers and empty-state headlines (`tailwind.config.ts` comment; `styles/fonts.css`; `PALETTES.md` §8.5). Client file headers inherit it through `PageHeader` (`screens/clients/ClientFileScreen.tsx`).
 
-Current uses: `PageHeader`, `EmptyState`, `LoadProblem`, `UnlockApp` h1, the recovery `SheetPreview` thumbnail, the `BrandMark` monogram and the design gallery. **Minor inconsistency (§10):** the setup wizard's `h1` uses `font-display` (Inter, `text-2xl`) rather than the serif (`screens/setup/SetupWizard.tsx:89`).
+Current uses: `PageHeader`, `EmptyState`, `LoadProblem`, the `UnlockApp` h1, the setup wizard's h1 (its page title, `text-unlock-title` like Unlock's, `screens/setup/SetupWizard.tsx:89`; Inter `text-2xl` until P3.37, GAP-UI-14), the recovery `SheetPreview` thumbnail, the `BrandMark` monogram and the design gallery.
 
 ### 4.5 Figures
 
@@ -1077,7 +1077,7 @@ The approval is saved with the return (`vat_returns.client_approved_on`, `client
 | GAP-UI-11 | A11y | No a11y lint or automated scan | `jsx-a11y` lint and an automated scan in CI | §8.2 |
 | GAP-UI-12 | Print | No texture fills on chart series in print (`PALETTES.md` §8.9) | Non-colour series encoding in print | §2.8 |
 | GAP-UI-13 | Docs | `ARCHITECTURE.md` says Lite turns off blur; code keeps 10px | Correct the reference doc | §3.3 |
-| GAP-UI-14 | Type | Serif rule not applied uniformly: setup wizard `h1` is Inter (`SetupWizard.tsx:89`) | Apply the rule, or state the exception | §4.4 |
+| GAP-UI-14 | Type | Serif rule not applied uniformly: setup wizard `h1` was Inter (`SetupWizard.tsx:89`); closed by P3.37, which gives it the serif at `unlock-title` | Apply the rule, or state the exception | §4.4 |
 | GAP-UI-15 | Architecture | Shell components fetch data inside rendering components: `LicenceBanner`, `DatabaseStatusBanner`, `TitleBar` (`system.info`), `IdleWarning`, and `WriteButton` / `ReadOnlyNote` through `useReadOnly()` → `useApiQuery('licence.status')`; `ui/Toast` and `ui/Confirm` hold zustand stores. `CLAUDE.md` "State Separation" requires visual-only components | Move fetching into hooks or containers passed as props; keep `components/ui` free of data access (it already is, apart from the two UI stores) | §7.1 |
 | GAP-UI-16 | A11y | 16 focus indicators in 11 files drop the outline and draw a flush `ring-2` with no gap (pass 40 counted 14 in 9), e.g. About's guide and notice rows (`screens/about/AboutScreen.tsx:157`, `:324`), Risk's row toggle and client name (`screens/risk/RiskScreen.tsx:49`, `:63`), Home's priority rows (`screens/home/HomeScreen.tsx:134`) | A 2px `--focus` ring with a 2px gap on every focusable element but fields, tick boxes and table rows (P3.34a to P3.34c) | §7.2, §8.1 |
 | GAP-UI-17 | Colour | Rules and dividers at several strengths: 35 dividers at 10 %, 24 rules and dividers at 40 to 60 % and two control borders at 30 to 50 % (27 uses on 26 lines in 14 files at 30 % or more), beside `.hairline` rules at 8 to 10 % | OD-61: every rule and divider at the plain hairline; box and control borders as they are (P3.37a to P3.37h) | §2.4 |
