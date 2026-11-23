@@ -61,6 +61,7 @@ import { useApiMutation } from '@renderer/lib/api'
 import { ClientPicker, ReferenceField, SealedField } from '../kit/fields'
 import { useFormErrors, type FormErrors } from '../kit/form'
 import { CLIENT_QUERIES, FormDialog, Pair } from '../kit/ui'
+import { useRegisterDialog } from './useRegisterDialog'
 
 const options = <K extends string>(keys: readonly K[], labels: Record<K, string>): Array<{ value: K; label: string }> => keys.map((k) => ({ value: k, label: labels[k] }))
 const t = (s: string): string | null => s.trim() || null
@@ -97,10 +98,7 @@ export function PayrollSchemeDialog({ clientId, scheme, contacts, onClose }: { c
   const [cis, setCis] = useState(scheme?.cisContractor ?? false)
   const [notes, setNotes] = useState(scheme?.notes ?? '')
   const [missing, setMissing] = useState<string | null>(null)
-  const form = useFormErrors()
-  const save = useApiMutation('clients.savePayrollScheme', { invalidates: CLIENT_QUERIES })
-  const remove = useApiMutation('clients.removePayrollScheme', { invalidates: CLIENT_QUERIES })
-  const ask = useRemove(form, onClose, (done, fail) => scheme && remove.mutate({ id: scheme.id }, { onSuccess: done, onError: fail }))
+  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.savePayrollScheme', remove: 'clients.removePayrollScheme' }, onClose)
 
   const submit = (): void => {
     const problem = payeReferenceProblem(paye)
@@ -109,13 +107,7 @@ export function PayrollSchemeDialog({ clientId, scheme, contacts, onClose }: { c
       return
     }
     const values = { payeReference: paye.trim(), accountsOfficeRef: t(ao), frequency: frequency || null, status, payrollContactId: contactId ? Number(contactId) : null, cisContractor: cis, notes: t(notes) }
-    save.mutate(scheme ? { clientId, id: scheme.id, values } : { clientId, values }, {
-      onSuccess: (s) => {
-        toast.success(scheme ? `PAYE scheme ${s.payeReference} saved` : `PAYE scheme ${s.payeReference} added`)
-        onClose()
-      },
-      onError: (e) => form.fail(e)
-    })
+    save(scheme ? { clientId, id: scheme.id, values } : { clientId, values }, (s) => (scheme ? `PAYE scheme ${s.payeReference} saved` : `PAYE scheme ${s.payeReference} added`))
   }
 
   return (
@@ -127,11 +119,11 @@ export function PayrollSchemeDialog({ clientId, scheme, contacts, onClose }: { c
       description="The employer’s references with HMRC, and how the payroll runs. Add a line for each tax year once it is saved."
       size="lg"
       saveLabel={scheme ? 'Save scheme' : 'Add scheme'}
-      saving={save.isPending}
+      saving={saving}
       onSave={submit}
-      onRemove={scheme ? () => void ask({ title: `Remove PAYE scheme ${scheme.payeReference}?`, body: `Its ${scheme.years.length === 1 ? 'tax year goes' : 'tax years go'} with it.`, confirmLabel: 'Remove scheme', done: 'PAYE scheme removed' }) : undefined}
+      onRemove={scheme ? () => void remove({ id: scheme.id }, { title: `Remove PAYE scheme ${scheme.payeReference}?`, body: `Its ${scheme.years.length === 1 ? 'tax year goes' : 'tax years go'} with it.`, confirmLabel: 'Remove scheme', done: 'PAYE scheme removed' }) : undefined}
       removeLabel="Remove scheme"
-      removing={remove.isPending}
+      removing={removing}
       problem={form.problem}
     >
       <Pair>
@@ -198,10 +190,7 @@ export function PayrollYearDialog({ scheme, year, onClose }: { scheme: PayrollSc
   const [file, setFile] = useState(year?.payrollFile ?? '')
   const [notes, setNotes] = useState(year?.notes ?? '')
   const [local, setLocal] = useState<Record<string, string>>({})
-  const form = useFormErrors()
-  const save = useApiMutation('clients.savePayrollYear', { invalidates: CLIENT_QUERIES })
-  const remove = useApiMutation('clients.removePayrollYear', { invalidates: CLIENT_QUERIES })
-  const ask = useRemove(form, onClose, (done, fail) => year && remove.mutate({ id: year.id }, { onSuccess: done, onError: fail }))
+  const { form, save, remove, saving, removing } = useRegisterDialog({ save: 'clients.savePayrollYear', remove: 'clients.removePayrollYear' }, onClose)
   const count = (s: string): number | null | 'bad' => (s.trim() === '' ? null : /^\d+$/.test(s.trim()) ? Number(s.trim()) : 'bad')
 
   const submit = (): void => {
@@ -216,13 +205,7 @@ export function PayrollYearDialog({ scheme, year, onClose }: { scheme: PayrollSc
     setLocal(problems)
     if (Object.keys(problems).length || !ty || e === 'bad' || s === 'bad') return
     const values = { taxYear: ty, employees: e, cisSubcontractors: s, rtiStatus: rti || null, payrollFile: t(file), notes: t(notes) }
-    save.mutate(year ? { id: year.id, values } : { schemeId: scheme.id, values }, {
-      onSuccess: (y) => {
-        toast.success(`${y.taxYear} saved`)
-        onClose()
-      },
-      onError: (err) => form.fail(err)
-    })
+    save(year ? { id: year.id, values } : { schemeId: scheme.id, values }, (y) => `${y.taxYear} saved`)
   }
   const err = (k: string): string | null => local[k] ?? form.errors[k] ?? null
 
@@ -233,11 +216,11 @@ export function PayrollYearDialog({ scheme, year, onClose }: { scheme: PayrollSc
       title={year ? `${year.taxYear} on ${scheme.payeReference}` : `A tax year on ${scheme.payeReference}`}
       what="add or change payroll tax years"
       saveLabel={year ? 'Save tax year' : 'Add tax year'}
-      saving={save.isPending}
+      saving={saving}
       onSave={submit}
-      onRemove={year ? () => void ask({ title: `Remove ${year.taxYear}?`, body: `The line for ${year.taxYear} goes from PAYE scheme ${scheme.payeReference}.`, confirmLabel: 'Remove tax year', done: `${year.taxYear} removed` }) : undefined}
+      onRemove={year ? () => void remove({ id: year.id }, { title: `Remove ${year.taxYear}?`, body: `The line for ${year.taxYear} goes from PAYE scheme ${scheme.payeReference}.`, confirmLabel: 'Remove tax year', done: `${year.taxYear} removed` }) : undefined}
       removeLabel="Remove tax year"
-      removing={remove.isPending}
+      removing={removing}
       problem={form.problem}
     >
       <Pair>
