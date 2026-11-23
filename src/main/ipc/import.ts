@@ -2,13 +2,16 @@
  * IPC handlers for the import domain: the master workbook's import (file
  * chosen in the main process, dry run, commit of exactly the previewed
  * plan, undo, the report saved), the workbook's passwords handed to the
- * vault, and the data explorer. The rules live in src/main/import/.
+ * vault, the rows the import held back (counted and listed masked), and the
+ * data explorer. The rules live in src/main/import/.
  *
  * Registering also tells the setup wizard whether an import has been made
  * and tells auth which imports name a person.
  */
 import { registerPersonLinkCheck, registerSetupProbe } from '../auth'
 import { catalogue, readRegister } from '../import/explorer'
+import { heldList, heldSummary } from '../import/held'
+import { lastPasswordsCounts } from '../import/selections'
 import { chooseFile, commit, countImportsBy, importDone, importStatus, loadPasswords, preview, previewPasswords, saveReport, undo } from '../import/service'
 import { companiesHouseWatch } from '../integrations'
 import { handle } from './registry'
@@ -50,6 +53,9 @@ export function registerImportHandlers(): void {
   handle('import.saveReport', (req, ctx) => saveReport(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('import.previewPasswords', (req, ctx) => previewPasswords(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('import.loadPasswords', (req, ctx) => loadPasswords(ctx.db, ctx.requireActor(), req, ctx.now()))
+  // The held rows (07 §7.3); the summary's logins waiting come from the last passwords preview a chosen file holds.
+  handle('import.heldSummary', (_req, ctx) => heldSummary(ctx.db, ctx.requireActor(), lastPasswordsCounts(ctx.now())))
+  handle('import.heldList', (req, ctx) => heldList(ctx.db, ctx.requireActor(), req))
 
   handle('data.catalogue', (_req, ctx) => catalogue(ctx.db, ctx.requireActor()))
   handle('data.rows', (req, ctx) => readRegister(ctx.db, ctx.requireActor(), req))

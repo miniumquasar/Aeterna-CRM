@@ -386,6 +386,10 @@ export interface ImportContract {
   'import.saveReport': ChannelSpec<{ token: string }, ImportSaveReportResult>
   'import.previewPasswords': ChannelSpec<{ token: string }, ImportPasswordsPreview>
   'import.loadPasswords': ChannelSpec<{ token: string; fingerprint: string }, WorkbookLoginLoadResult>
+  /** Partners only (OD-19): what the import held back, in counts, with the last passwords preview's logins waiting (07 §7.3). */
+  'import.heldSummary': ChannelSpec<void, HeldSummary>
+  /** Partners only: the held rows of one kind, each value masked in the main process, never in clear. */
+  'import.heldList': ChannelSpec<HeldListQuery, HeldRow[]>
 
   'data.catalogue': ChannelSpec<void, RegisterCatalogue>
   'data.rows': ChannelSpec<RegisterQuery, RegisterPage>
@@ -402,6 +406,8 @@ export const importChannels = {
   'import.saveReport': { kind: 'write', allowWhenReadOnly: true },
   'import.previewPasswords': { kind: 'read' },
   'import.loadPasswords': { kind: 'write' },
+  'import.heldSummary': { kind: 'read' },
+  'import.heldList': { kind: 'read' },
 
   'data.catalogue': { kind: 'read' },
   'data.rows': { kind: 'read' }
