@@ -18,6 +18,10 @@ on:
     # Mondays 06:17 UTC.
     - cron: '17 6 * * 1'
   workflow_dispatch:
+  # workflow_dispatch and the schedule only see this file once it is on the default branch; a push here runs it before then.
+  push:
+    branches:
+      - ci/hmrc-sandbox-regression
 
 permissions:
   contents: read
