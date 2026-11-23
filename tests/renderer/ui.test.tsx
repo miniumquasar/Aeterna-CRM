@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConfirmDialog } from '@renderer/components/ui/Confirm'
-import { ConfirmHost, Fact, FieldPair, FormProblem, GlassButton, GlassModal, GlassTable, Segmented, confirmAction, type Column } from '@renderer/components/ui'
+import { ConfirmHost, Fact, FieldPair, FormProblem, GlassButton, GlassModal, GlassTable, SEALED_MASK, SealedValue, Segmented, confirmAction, type Column } from '@renderer/components/ui'
 
 afterEach(() => cleanup())
 
@@ -261,5 +261,71 @@ describe('Fact', () => {
     expect(term.textContent).toBe('UTR')
     expect(screen.getByRole('definition').textContent).toBe('12345 67890')
     expect(term.parentElement?.className).toBe('min-w-0 col-span-2')
+  })
+})
+
+describe('SealedValue', () => {
+  function Harness({ value = '12345 67890', error = null }: { value?: string; error?: string | null }): JSX.Element {
+    const [shown, setShown] = useState<string | null>(null)
+    return <SealedValue label="NI number" revealed={shown} error={error} onReveal={() => setShown(value)} onHide={() => setShown(null)} onCopy={() => undefined} />
+  }
+
+  it('shows dots until revealed, then the value, and hides it again', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    expect(screen.getByText(SEALED_MASK)).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show the ni number' }))
+    expect(screen.getByText('12345 67890')).not.toBeNull()
+    expect(screen.queryByText(SEALED_MASK)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Hide the ni number' }))
+    expect(screen.getByText(SEALED_MASK)).not.toBeNull()
+  })
+
+  it('reports its presses out and keeps them from reaching the row behind', async () => {
+    const user = userEvent.setup()
+    const onReveal = vi.fn()
+    const onHide = vi.fn()
+    const onCopy = vi.fn()
+    const row = vi.fn()
+    const { rerender } = render(
+      <div onClick={row}>
+        <SealedValue label="ID document number" masked="••••" revealed={null} onReveal={onReveal} onHide={onHide} onCopy={onCopy} />
+      </div>
+    )
+    expect(screen.getByText('••••')).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show the id document number' }))
+    await user.click(screen.getByRole('button', { name: 'Copy the id document number' }))
+    expect(onReveal).toHaveBeenCalledTimes(1)
+    expect(onCopy).toHaveBeenCalledTimes(1)
+    rerender(
+      <div onClick={row}>
+        <SealedValue label="ID document number" revealed="AB123" onReveal={onReveal} onHide={onHide} onCopy={onCopy} />
+      </div>
+    )
+    await user.click(screen.getByRole('button', { name: 'Hide the id document number' }))
+    expect(onHide).toHaveBeenCalledTimes(1)
+    expect(row).not.toHaveBeenCalled()
+  })
+
+  it('spins while busy, reads out an error, and has no copy button without onCopy', () => {
+    render(<SealedValue label="Code" revealed={null} busy error="The code couldn’t be shown." onReveal={() => undefined} onHide={() => undefined} after={<span>note</span>} />)
+    const eye = screen.getByRole('button', { name: 'Show the code' })
+    expect(eye.getAttribute('aria-busy')).toBe('true')
+    expect((eye as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('alert').textContent).toBe('The code couldn’t be shown.')
+    expect(screen.queryByRole('button', { name: 'Copy the code' })).toBeNull()
+    expect(screen.getByText('note')).not.toBeNull()
+  })
+
+  it('says Not held, with no buttons, when nothing is held', () => {
+    render(<SealedValue label="NI number" held={false} revealed={null} onReveal={() => undefined} onHide={() => undefined} onCopy={() => undefined} />)
+    expect(screen.getByText('Not held')).not.toBeNull()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('reads nothing: the component imports no API', () => {
+    const source = Object.values(import.meta.glob<string>('/src/renderer/src/components/ui/SealedValue.tsx', { query: '?raw', import: 'default', eager: true }))[0]
+    expect(source).toContain('export function SealedValue')
+    expect(source).not.toMatch(/useApi|window\.api|lib\/api|ipc/)
   })
 })
