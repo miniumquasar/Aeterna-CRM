@@ -6,5 +6,6 @@
 import type { Migration } from '../../migrate'
 import { migration1001Import } from './1001_import'
 import { migration1002PlanDateCheck } from './1002_plan_date_check'
+import { migration1003ImportHeldRows } from './1003_import_held_rows'
 
-export const importMigrations: readonly Migration[] = [migration1001Import, migration1002PlanDateCheck]
+export const importMigrations: readonly Migration[] = [migration1001Import, migration1002PlanDateCheck, migration1003ImportHeldRows]

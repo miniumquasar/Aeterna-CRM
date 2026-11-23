@@ -175,12 +175,12 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | aml (and issues) | 0700–0799 | `0700_aml/` | `0701_aml_checks`, `0702_issue_notes`, `0703_instant_shape` | `aml_checks` | `data_issues` (+3 columns, 1 index; its instant-shape trigger pair remade with `status_at`) |
 | comms | 0800–0899 | `0800_comms/` | `0801_comms`, `0802_hmrc_authorisation_template` | `communications`, `email_templates` (seeded), `documents` | `email_templates` (seeds the built-in `hmrc_authorisation_request` in 0802) |
 | references | 0900–0999 | `0900_references/` | `0901_references`, `0902_instant_shape` | `practice_identifiers`, `client_identifiers`, `agent_authorisations`, `vault_keys`, `credential_consents`, `credential_vault`, `credential_secrets` | the two instant triggers (OD-9) on every table of 0800–0999 with an `*_at` column, 10 tables, in 0902 |
-| import | 1000–1099 | `1000_import/` | `1001_import`, `1002_plan_date_check` | `import_batches`, `import_links`, `import_changes` | `import_batches` (+2 triggers on `plan_date` in 1002) |
+| import | 1000–1099 | `1000_import/` | `1001_import`, `1002_plan_date_check`, `1003_import_held_rows` | `import_batches`, `import_links`, `import_changes`, `import_held_rows` (1003) | `import_batches` (+2 triggers on `plan_date` in 1002); `import_held_rows` (+its own 2 instant triggers, 6 indexes) in 1003 |
 | insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client`, `1103_instant_shape` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102); the two instant triggers (OD-9) on every table of 1000–1199 with an `*_at` column, 4 tables, in 1103 |
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns`, `1220_hmrc_payment_journeys`, `1221_hmrc_sync_runs`, `1222_hmrc_sync_client_results`, `1223_hmrc_snapshots`, `1224_itsa_status`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1227_itsa_calculations`, `1228_sa_account_snapshots`, `1229_sa_penalties`, `1230_vat_return_drafts`, `1231_hmrc_identity_fp`, `1232_itsa_biss`, `1233_instant_shape` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties`, `vat_return_drafts`, `itsa_biss` | `assistant_conversations` (`assistant_conversations_client` in 1203); the two instant triggers (OD-9) on every table of 1200–1299 with an `*_at` column the app writes, 25 tables, in 1233 |
 
-**HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1230 and 1232, is in the code and has its full entry below (§6.3.5 to §6.3.19, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so is `1231_hmrc_identity_fp`, which adds a column and triggers to `hmrc_relationships` and no table (§6.8.7, OD-72 (b)); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) is in the code too. So is compliance `0505_accounting_periods` (§6.3.20, P7.45; 0504 went to the instant triggers). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
+**HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1230 and 1232, is in the code and has its full entry below (§6.3.5 to §6.3.19, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so is `1231_hmrc_identity_fp`, which adds a column and triggers to `hmrc_relationships` and no table (§6.8.7, OD-72 (b)); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) is in the code too. So is compliance `0505_accounting_periods` (§6.3.20, P7.45; 0504 went to the instant triggers). So is import `1003_import_held_rows` (§6.10.4, P5.1; it makes its own instant triggers, as `1103_instant_shape` ran its fixed list without it). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
@@ -3620,7 +3620,7 @@ Indexes:
 
 ### 6.10 Imports
 
-Each workbook import, where every imported row came from, and every change an import made. (3 tables: `import_batches`, `import_links`, `import_changes`.)
+Each workbook import, where every imported row came from, every change an import made, and the rows it held back. (4 tables: `import_batches`, `import_links`, `import_changes`, `import_held_rows`.)
 
 #### 6.10.1 `import_batches` — Imports
 
@@ -3774,9 +3774,71 @@ Indexes:
 | `import_changes_batch` | batch_id, id |  |  | Replaying one batch's changes in order for undo. |
 | `import_changes_entity` | entity_table, entity_id |  |  | Has an imported row been touched since (undo refusal). |
 
-#### 6.10.4 `import_held_rows` — Rows the import held back (target, Phase 5)
+#### 6.10.4 `import_held_rows` — Held rows
 
-Not in the code. Import migration `1003_import_held_rows` (P5.1; 1002 stays reserved by P1.37): one row per email address or orphan login the import held back, sealed in `payload_enc` (context `import_held_rows.payload`), with the states held / attributed / discarded / expired, a retention date (OD-20) and no value once the row leaves *held*. Columns, rules and the dictionary entry: `docs/07_Onboarding_Corrections.md` §7.1; P5.1 writes the full entry here, in the task that adds the migration and its dictionary entry (`CLAUDE.md`; P1.16f).
+| | |
+|---|---|
+| Purpose | The workbook rows the import held back instead of dropping them (07 §3.2 (c), §7.1; PRD GAP-15): an `Email_Directory` address the workbook never matched to a client (kind `email`), or a `Credentials` login whose client is unknown (kind `login`, never with its password). The value is sealed in `payload_enc` (field-crypto, context `import_held_rows.payload`) and exists only while the row is `held`; attributing, discarding or expiring it clears the value. `expires_on` is the plan date plus the retention days (OD-20: 90 days from the import, then automatic deletion, no per-row extension). The engine writes the rows insert-only (P5.4), so a re-import never revives a row a person resolved. |
+| Grain | One row per row the import held back. Deleted with the client it was attributed to. |
+| Created by | `1003_import_held_rows` (`src/main/db/migrations/1000_import/1003_import_held_rows.ts`, P5.1; 1002 went to `1002_plan_date_check`), with its own triggers `import_held_rows_instant_insert` and `import_held_rows_instant_update` (OD-9; `1103_instant_shape` ran its fixed list without this table): a new row, or a changed value, in `resolved_at`, `created_at`, `updated_at` must be NULL or a real instant shaped `YYYY-MM-DDTHH:MM:SS.mmmZ` |
+| Owning domain | import |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none (`client_id` is set only by attribution) |
+| Data explorer | managers and partners; `payload_enc` is sealed and shows as "held", never the value. Nothing else in the row is personal. Sorted by `expires_on`. |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `source_system` | TEXT | yes |  | unique with `external_key` | As `import_links.source_system`. |
+| `external_key` | TEXT | yes |  | unique with `source_system` | The import link key: `email:<EMAIL_ID>` or `login:<CRED_ID>`. |
+| `kind` | TEXT | yes |  | one of `email`, `login` | `HeldRowKind` (`src/shared/contracts/import.ts`). |
+| `source_sheet` | TEXT | yes |  |  | The workbook sheet, as in "Email_Directory row 212 (EM-0457)". |
+| `source_row` | INTEGER | yes |  |  | The sheet row. |
+| `source_id` | TEXT | yes |  |  | The workbook's own id for the row (`EMAIL_ID`, `CRED_ID`). |
+| `client_ref` | TEXT |  |  |  | The workbook's `CLIENT_ID` as written; not a key. |
+| `match_words` | TEXT |  |  |  | `MATCH_STATUS` as written (no personal data). |
+| `payload_enc` | TEXT |  |  | sealed `v<n>:…` (`encryptedCheck`), or null; required exactly while `status` is `held` | field-crypto, context `import_held_rows.payload`. Sealed JSON: email `{ address, nameOnRecord, matchedTo, action, source, notes }`; login `{ platform, loginId, lastVerified, notes }`, never a password. Shown as "held" in the Data explorer. |
+| `status` | TEXT | yes | `'held'` | one of `held`, `attributed`, `discarded`, `expired` | `HeldRowStatus` (`src/shared/contracts/import.ts`). |
+| `expires_on` | TEXT | yes |  | real date (`YYYY-MM-DD`) | The plan date plus `HELD_RETENTION_DAYS` (OD-20); a held row past it is expired by `import.heldExpiry` (P5.20). |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE | Set by attribution; in the engine's `DERIVED_ROWS` as `'1 = 1'`, so it never blocks undoing the client (P5.4). |
+| `contact_id` | INTEGER |  |  | → `client_contacts.id` ON DELETE SET NULL | The contact an attributed email address became. |
+| `resolved_at` | TEXT |  |  | null exactly while `status` is `held` | When the row was attributed, discarded or expired. |
+| `resolved_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who resolved it; null for an expiry. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  |  |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  |  |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who ran the import that held it. |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who last changed it. |
+
+Table constraints:
+
+- `UNIQUE (source_system, external_key)`: a re-import finds the row it held before rather than holding it twice.
+- `CHECK ((status = 'held') = (payload_enc IS NOT NULL))`: the value exists only while the row is held.
+- `CHECK ((status = 'held') = (resolved_at IS NULL))`: a held row has no resolution time, and a resolved row has one.
+
+Foreign keys:
+
+| Column | References | ON DELETE | ON UPDATE | Why |
+|---|---|---|---|---|
+| `client_id` | `clients.id` | CASCADE | NO ACTION | An attributed row belongs to its client; goes with it. |
+| `contact_id` | `client_contacts.id` | SET NULL | NO ACTION | The row stays when the contact goes. |
+| `resolved_by` | `users.id` | SET NULL | NO ACTION | Who resolved it; the row stays when the person is removed. |
+| `created_by` | `users.id` | SET NULL | NO ACTION | As above. |
+| `updated_by` | `users.id` | SET NULL | NO ACTION | As above. |
+
+Indexes:
+
+| Index | Columns | Unique | Partial (WHERE) | Serves |
+|---|---|---|---|---|
+| `sqlite_autoindex_import_held_rows_1` | source_system, external_key | yes (from UNIQUE) |  | Enforces the uniqueness rule; the engine's match on re-import. |
+| `import_held_rows_expiry` | status, expires_on |  |  | The expiry job's held rows past their date; the screen's next expiry. |
+| `import_held_rows_client` | client_id |  | `client_id IS NOT NULL` | The CASCADE on client delete. |
+| `import_held_rows_contact` | contact_id |  | `contact_id IS NOT NULL` | The SET NULL on contact delete. |
+| `import_held_rows_resolved_by` | resolved_by |  | `resolved_by IS NOT NULL` | The SET NULL when a person is removed. |
+| `import_held_rows_created_by` | created_by |  | `created_by IS NOT NULL` | The SET NULL when a person is removed. |
+| `import_held_rows_updated_by` | updated_by |  | `updated_by IS NOT NULL` | The SET NULL when a person is removed. |
 
 ### 6.11 System
 
@@ -4410,6 +4472,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `import_batches` | managers | Manager+ (explorer); the Import screen's list: partner | Choose, preview, save the report, load the passwords, commit, undo: **partner** (OD-4 (b)) | Never | `import/service.ts` |
 | `import_links` | managers | Manager+ (explorer; snapshot hidden) | Import engine (partner commit) | Undo of the latest import | `import/service.ts`, `import/core/engine.ts` |
 | `import_changes` | managers | Manager+ (explorer; snapshots hidden) | Import engine | Never (journal) | `import/service.ts` |
+| `import_held_rows` | managers | Manager+ (explorer; `payload_enc` shown as "held"); the held-rows channels: partner (OD-19, P5.16 onward) | Import engine (partner commit, insert-only); attribute and discard: **partner**; expiry: the `import.heldExpiry` job | Undo of the import that held it; with the client it was attributed to | `src/main/db/migrations/1000_import/1003_import_held_rows.ts` today; the import service from P5.16 |
 | `audit_log` | managers | Audit log screen, check and CSV export: manager+. Activity → Today: summaries, staff scoped to their own actions and their clients | `recordChange()` only (append-only triggers) | Never (trigger refuses) | `records/aml/audit-log.ts`, `records/insights/activity.ts:158` |
 | `backups` | managers | Manager+ | Make, test, settings: manager+. Restore: partner with re-entered password | **Partner** (`requirePartnerToDelete`) | `ipc/backup.ts` |
 | `backup_document_hashes` | never | Main process only | Backup creation | Backup maintenance | `backup/create.ts` |
@@ -4516,8 +4579,6 @@ All 18 NO ACTION foreign keys to `users` are covered. `backups`, `recovery_sheet
 
 ### 8.3 Field-crypto inventory (every sealed column and setting)
 
-> **Target (Phase 5, P5.1):** `import_held_rows.payload_enc`, context `import_held_rows.payload`, sealed by the import engine at commit as the other `$sealed` intents are.
-
 | Where | Column or setting key | Context (associated data) | Sealed and opened in |
 |---|---|---|---|
 | `clients` | `nino_enc` | `clients.nino` | `src/main/records/clients/rows.ts:37`, `clients.ts:187`, `:669` |
@@ -4526,6 +4587,7 @@ All 18 NO ACTION foreign keys to `users` are covered. `backups`, `recovery_sheet
 | `aml_checks` | `id_number_enc` | `aml_checks.id_number` | `src/main/records/aml/checks.ts:83`, `:510`, `:637` |
 | `settings` group `email` | `smtpPassword_enc`, `m365RefreshToken_enc`, `resendApiKey_enc` | `settings.email.<key>` | `src/main/email/service.ts:52`–`:63`, `:90`, `:97` |
 | `settings` group `companiesHouse` | `api_key_enc`, `stream_key_enc` | `companies_house.api_key`, `companies_house.stream_key` | `src/main/integrations/companies-house/settings.ts:19`–`:24`, `:100`–`:101` |
+| `import_held_rows` | `payload_enc` | `import_held_rows.payload` | Table and CHECK in `src/main/db/migrations/1000_import/1003_import_held_rows.ts` (P5.1); sealed by the import engine at commit as the other `$sealed` intents are (P5.4), opened by `import.revealHeld` (P5.17) and by attribution (P5.18), and cleared when the row leaves *held* |
 
 The import engine seals and opens with the same contexts (`src/main/import/core/engine.ts:140`, `:420`). The assistant opens client values only to strip them from what it is given (`src/main/integrations/assistant/redact.ts:36`). Start-up step 4 runs one-time conversions for values sealed under an older scheme; the list is empty because this build began at `v1` (`src/main/startup/conversions.ts:1`–`:18`). A value that will not open (sealed under another database's key) is treated as absent rather than crashing (`companies-house/settings.ts:37`–`:44`; `email/service.ts:86`–`:93`).
 
