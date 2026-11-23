@@ -257,6 +257,18 @@ export function issueStatusChangedMessage(status: IssueStatus, changed: number):
   return `${changed === 1 ? '1 issue' : `${changed} issues`} ${word}`
 }
 
+/**
+ * The label of the fact that says who last changed an issue's status and
+ * when, as the issue dialog shows it: Resolved, Waived, Picked up (in
+ * progress) or Reopened.
+ */
+export function issueStatusChangeLabel(status: IssueStatus): string {
+  if (status === 'resolved') return 'Resolved'
+  if (status === 'waived') return 'Waived'
+  if (status === 'in_progress') return 'Picked up'
+  return 'Reopened'
+}
+
 // ── Words ───────────────────────────────────────────────────────────────────
 
 /** Abbreviations kept in capitals when a stored name is turned into words. */
