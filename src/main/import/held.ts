@@ -21,15 +21,39 @@
  *       leave this file. A search matches the source ref, the CLIENT_ID and
  *       an email address's domain only, the parts the screen already shows,
  *       so it can't be used to probe the hidden part of a value.
+ *
+ *   revealHeld(db, actor, { id }, now)
+ *       Partners only (OD-23; the recent password is the channel's, P5.17a).
+ *       One row that is still held, opened in clear (07 §4.4): the address
+ *       with the name on record and the workbook's words, or the user ID.
+ *       The look is recorded ('import.revealHeld', entity 'import_held_row')
+ *       with the source ref and the kind word only, never the value (§7.5).
+ *       A row no longer held is refused 'conflict'; a value that won't open
+ *       with this database's key is refused 'unavailable', and nothing is
+ *       recorded, as nothing was shown.
  */
-import { HELD_ROW_KINDS, HELD_ROW_STATUSES, type HeldListQuery, type HeldLoginsWaiting, type HeldRow, type HeldRowKind, type HeldRowStatus, type HeldSummary } from '@shared/contracts/import'
+import {
+  HELD_ROW_KINDS,
+  HELD_ROW_STATUSES,
+  type HeldListQuery,
+  type HeldLoginsWaiting,
+  type HeldReveal,
+  type HeldRevealInput,
+  type HeldRow,
+  type HeldRowKind,
+  type HeldRowStatus,
+  type HeldSummary,
+  type HeldValue
+} from '@shared/contracts/import'
 import type { WorkbookLoginOutcome } from '@shared/contracts/references'
-import type { CivilDate } from '@shared/domain/dates'
+import { isCivilDate, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
+import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { ImportHeldRowsRow } from '../db/schema.generated'
-import { oneOf, optionalOneOf, optionalText, record } from '../ipc/input'
+import { UserFacingError, conflict, notFound } from '../ipc/errors'
+import { oneOf, optionalOneOf, optionalText, record, requiredId } from '../ipc/input'
 import { decryptField } from '../security/field-crypto'
 import { HELD_PAYLOAD_CONTEXT } from './core/project'
 
@@ -143,4 +167,54 @@ export function heldList(db: Db, actor: Actor, req: HeldListQuery | undefined): 
     })
   }
   return out
+}
+
+// ── Reveal (07 §4.4) ────────────────────────────────────────────────────────
+
+/** The kind word: what a reveal shows, as the audit log and the screen name it. */
+const SHOWN: Record<HeldRowKind, string> = { email: 'email address', login: 'user ID' }
+
+/** Why a row no longer held has nothing to show. */
+const NOT_HELD: Record<Exclude<HeldRowStatus, 'held'>, string> = {
+  attributed: 'This row has been attached to a client, so the import no longer holds its value.',
+  discarded: 'This row was discarded and its value deleted, so there is nothing to show.',
+  expired: 'This row’s value was deleted on its retention date, so there is nothing to show.'
+}
+
+type RevealRow = Pick<ImportHeldRowsRow, 'id' | 'source_sheet' | 'source_row' | 'source_id' | 'payload_enc'> & { kind: HeldRowKind; status: HeldRowStatus }
+
+/** The opened payload as its kind's value: text kept as text, anything else read as nothing. */
+function valueOf(kind: HeldRowKind, payload: Record<string, unknown>): HeldValue {
+  if (kind === 'email') {
+    return {
+      kind,
+      address: textOf(payload.address),
+      nameOnRecord: textOf(payload.nameOnRecord),
+      matchedTo: textOf(payload.matchedTo),
+      action: textOf(payload.action),
+      source: textOf(payload.source),
+      notes: textOf(payload.notes)
+    }
+  }
+  const lastVerified = textOf(payload.lastVerified)
+  return { kind, platform: textOf(payload.platform), loginId: textOf(payload.loginId), lastVerified: lastVerified !== null && isCivilDate(lastVerified) ? lastVerified : null, notes: textOf(payload.notes) }
+}
+
+export function revealHeld(db: Db, actor: Actor, req: HeldRevealInput | undefined, now: Date): HeldReveal {
+  requireRole(actor, 'partner', SEE)
+  const id = requiredId(record(req).id, 'id', 'The held row')
+  const row = db.prepare('SELECT id, kind, source_sheet, source_row, source_id, payload_enc, status FROM import_held_rows WHERE id = ?').get(id) as RevealRow | undefined
+  if (!row) throw notFound('That held row no longer exists.')
+  if (row.status !== 'held') throw conflict(NOT_HELD[row.status])
+  // The table's CHECK keeps a value while the row is held; one that won't open (or isn't there) has nothing to show.
+  const payload = openPayload(row.payload_enc)
+  if (!payload) throw new UserFacingError('unavailable', `The held ${SHOWN[row.kind]} couldn’t be opened with this database’s key. Look it up in the workbook instead, and discard the row.`)
+  const sourceRef = heldSourceRef(row)
+  recordChange(
+    db,
+    actor,
+    { action: 'import.revealHeld', entity: 'import_held_row', entityId: row.id, summary: `Looked at the held ${SHOWN[row.kind]} from ${sourceRef}`, after: { shown: SHOWN[row.kind] } },
+    now
+  )
+  return { id: row.id, sourceRef, value: valueOf(row.kind, payload) }
 }

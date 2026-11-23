@@ -241,6 +241,42 @@ export interface HeldRow {
   masked: string | null
 }
 
+/** Which held row to show in clear (`import.revealHeld`, 07 §4.4). */
+export interface HeldRevealInput {
+  id: number
+}
+
+/** A held email row in clear: the address, the name on record and the workbook's other words for that row. */
+export interface HeldEmailValue {
+  kind: 'email'
+  address: string | null
+  nameOnRecord: string | null
+  /** MATCHED_TO, ACTION and SOURCE as written. */
+  matchedTo: string | null
+  action: string | null
+  source: string | null
+  notes: string | null
+}
+
+/** A held login row in clear: the user ID and what the workbook says beside it, never a password (none is held). */
+export interface HeldLoginValue {
+  kind: 'login'
+  platform: string | null
+  loginId: string | null
+  lastVerified: CivilDate | null
+  notes: string | null
+}
+
+export type HeldValue = HeldEmailValue | HeldLoginValue
+
+/** One held row shown in clear to a partner, the look recorded in the audit log without the value (07 §4.4, §7.5). */
+export interface HeldReveal {
+  id: number
+  /** "Email_Directory row 212 (EM-0457)". */
+  sourceRef: string
+  value: HeldValue
+}
+
 export interface ImportBatch {
   id: number
   fileName: string

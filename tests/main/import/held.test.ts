@@ -6,12 +6,14 @@
  * reaches the source ref, the workbook's CLIENT_ID and an email's domain,
  * nothing hidden; both are for partners only (OD-19 (a), OD-23). A chosen
  * file keeps its last passwords preview's outcome counts, and the latest live
- * one is what the summary's logins waiting counts (P5.16b). The rows are made
- * by hand, sealed as the import seals them; no real client data.
+ * one is what the summary's logins waiting counts (P5.16b). A partner can
+ * open one held row in clear, and the look is recorded in the audit log with
+ * where the row came from and the kind word, never the value (P5.17). The
+ * rows are made by hand, sealed as the import seals them; no real client data.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { HELD_PAYLOAD_CONTEXT } from '@main/import/core/project'
-import { heldList, heldSummary, maskEmail, maskUserId } from '@main/import/held'
+import { heldList, heldSummary, maskEmail, maskUserId, revealHeld } from '@main/import/held'
 import { clearSelections, forgetSelection, lastPasswordsCounts, rememberSelection } from '@main/import/selections'
 import { previewPasswords } from '@main/import/service'
 import { encryptField } from '@main/security/field-crypto'
@@ -203,5 +205,85 @@ describe('the last passwords preview, for the summary (P5.16b)', () => {
     const c = rememberSelection(someFile, NOW)
     c.passwords = { fingerprint: 'c', counts: countsOf(3), at: NOW.getTime() }
     expect(lastPasswordsCounts(new Date(NOW.getTime() + IMPORT_TOKEN_MINUTES * 60_000 + 1))).toBeNull()
+  })
+})
+
+describe('revealHeld (P5.17)', () => {
+  interface AuditEntry {
+    actor_id: number | null
+    action: string
+    entity: string
+    entity_id: string | null
+    client_id: number | null
+    summary: string | null
+    before_json: string | null
+    after_json: string | null
+  }
+  const looks = (db: Db): AuditEntry[] => db.prepare("SELECT actor_id, action, entity, entity_id, client_id, summary, before_json, after_json FROM audit_log WHERE action = 'import.revealHeld' ORDER BY id").all() as AuditEntry[]
+
+  it('shows a held email address in clear, and records the look without the address or the name on record', () => {
+    const { db } = freshDb()
+    const id = hold(db, email('EM-0457', 212, ADDRESS, { clientRef: 'C9999' }))
+    expect(revealHeld(db, partner, { id }, NOW)).toEqual({
+      id,
+      sourceRef: 'Email_Directory row 212 (EM-0457)',
+      value: { kind: 'email', address: ADDRESS, nameOnRecord: NAME, matchedTo: null, action: null, source: 'Inbox', notes: 'Met at the made-up fair' }
+    })
+    const [look, ...more] = looks(db)
+    expect(more).toEqual([])
+    expect(look).toEqual({
+      actor_id: partner.id,
+      action: 'import.revealHeld',
+      entity: 'import_held_row',
+      entity_id: String(id),
+      client_id: null,
+      summary: 'Looked at the held email address from Email_Directory row 212 (EM-0457)',
+      before_json: null,
+      after_json: JSON.stringify({ shown: 'email address' })
+    })
+    for (const text of [look.summary, look.before_json, look.after_json]) {
+      expect(text ?? '').not.toContain(ADDRESS)
+      expect(text ?? '').not.toContain('jane.made-up')
+      expect(text ?? '').not.toContain(NAME)
+      expect(text ?? '').not.toContain('made-up fair')
+    }
+    // A look changes nothing: the row is still held, its value still sealed.
+    expect(heldList(db, partner, { kind: 'email' })[0]).toMatchObject({ id, status: 'held', masked: 'j•••@example.org' })
+  })
+
+  it('shows a held user ID in clear, and records the look as a user ID without the value', () => {
+    const { db } = freshDb()
+    const id = hold(db, login('CRED-0005', 6, LOGIN_ID, { clientRef: 'C8888' }))
+    expect(revealHeld(db, partner, { id }, NOW)).toEqual({ id, sourceRef: 'Credentials row 6 (CRED-0005)', value: { kind: 'login', platform: 'HMRC', loginId: LOGIN_ID, lastVerified: null, notes: null } })
+    const [look] = looks(db)
+    expect(look).toMatchObject({ summary: 'Looked at the held user ID from Credentials row 6 (CRED-0005)', before_json: null, after_json: JSON.stringify({ shown: 'user ID' }) })
+    expect(JSON.stringify(look)).not.toContain(LOGIN_ID)
+  })
+
+  it('refuses a row that is no longer held, and records nothing', () => {
+    const { db } = freshDb()
+    const discarded = hold(db, email('EM-0460', 215, ADDRESS, { status: 'discarded' }))
+    const attributed = hold(db, login('CRED-0007', 8, LOGIN_ID, { status: 'attributed' }))
+    const expired = hold(db, email('EM-0461', 216, ADDRESS, { status: 'expired' }))
+    for (const id of [discarded, attributed, expired]) expect(() => revealHeld(db, partner, { id }, NOW)).toThrow(expect.objectContaining({ code: 'conflict' }))
+    expect(() => revealHeld(db, partner, { id: discarded }, NOW)).toThrow(expect.objectContaining({ code: 'conflict', message: 'This row was discarded and its value deleted, so there is nothing to show.' }))
+    expect(() => revealHeld(db, partner, { id: 9_999 }, NOW)).toThrow(expect.objectContaining({ code: 'not_found' }))
+    expect(looks(db)).toEqual([])
+  })
+
+  it('refuses a value that will not open with this database’s key as unavailable, and records nothing', () => {
+    const { db } = freshDb()
+    const id = hold(db, email('EM-0459', 214, ADDRESS))
+    db.prepare('UPDATE import_held_rows SET payload_enc = ? WHERE id = ?').run(encryptField(JSON.stringify({ address: ADDRESS }), 'another.context'), id)
+    expect(() => revealHeld(db, partner, { id }, NOW)).toThrow(expect.objectContaining({ code: 'unavailable', message: expect.stringContaining('The held email address couldn’t be opened') }))
+    expect(looks(db)).toEqual([])
+  })
+
+  it('refuses staff and managers before anything is opened or recorded, as OD-23 keeps it to partners', () => {
+    const { db } = freshDb()
+    const id = hold(db, email('EM-0457', 212, ADDRESS))
+    for (const actor of [staff, manager]) expect(() => revealHeld(db, actor, { id }, NOW)).toThrow(expect.objectContaining({ code: 'forbidden', message: 'Only a partner can see what the import held back.' }))
+    expect(() => revealHeld(db, partner, {} as never, NOW)).toThrow(expect.objectContaining({ code: 'invalid', field: 'id' }))
+    expect(looks(db)).toEqual([])
   })
 })
