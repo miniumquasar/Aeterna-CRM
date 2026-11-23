@@ -92,10 +92,10 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-11 | Database key custody | **Decided (owner, 11 Nov 2026): wrap `database-key.json` with the OS key store (Electron `safeStorage`), with the recovery sheet as the fallback.** Options: Wrap `database-key.json` with the OS key store (Electron `safeStorage`: DPAPI on Windows), recovery sheet as fallback; or accept Windows account protection | `04_TRD.md` §9.3 | GAP-SC-11, PRD GAP-14, GAP-TRD-16 | P1.20, P1.20a; also cited in P2.50e, P8.106b |
 | OD-12 | Audit chain key and anchor | **Decided (owner, 14 Nov 2026): a random audit MAC key kept in the OS key store (Electron `safeStorage`, as OD-11), separate from the database file; the chain head is anchored in each backup's authenticated header (P2.47).** Where the MAC key lives (not derivable from the database file) and where the chain head is anchored outside the file | `05_Schema.md` §9 | GAP-SC-10, GAP-TRD-15 | P2.46; also cited in P2.46a, P2.46b, P2.47a, P8.106b |
 | OD-13 | Stored documents at rest | **Decided (owner, 14 Nov 2026): encrypt. New documents are encrypted under a key derived from the database key (P2.48); older ones are converted once at start-up (P2.49).** Encrypt with a key derived from the database key, or record that OS account protection is enough | `05_Schema.md` §8 | GAP-SC-15 | P2.48; also cited in P2.49, P8.106b |
-| OD-14 | Support phone on About | Allow `tel:` in the external-link allow-list, or show the number as copyable text | `02_AppFlow.md` §11.23 | GAP-AF-09 | P3.21 |
+| OD-14 | Support phone on About | **Decided (owner, 23 Nov 2026): (b) copyable text.** The number is shown as text with a Copy button that copies it and confirms with a toast; `tel:` stays off the external-link allow-list. Options: (a) allow `tel:` in the external-link allow-list; (b) show the number as copyable text | `02_AppFlow.md` §11.23 | GAP-AF-09 | P3.21 |
 | OD-15 | CSP `style-src 'unsafe-inline'` | **Decided (owner, 14 Nov 2026): accept. `style-src 'unsafe-inline'` stays and is recorded as an accepted risk in `04_TRD.md` §9.8 (P2.45); scripts stay locked down.** Remove (needs every inline style moved), or record as an accepted risk | `04_TRD.md` §9.8 | GAP-TRD-11 | P2.45 |
 | OD-16 | Outbound proxy | **Decided (owner, 2 Nov 2026): every outbound call follows the OS proxy, Companies House and HMRC included** (OD-64 to OD-66 put them to work). Every outbound call follows the OS proxy, or none does | `04_TRD.md` §10.6 | GAP-TRD-13 | P2.8–P2.8b; also cited in P8.2, P8.11, P8.106b |
-| OD-17 | Ollama loopback endpoint | Accept an unauthenticated loopback responder in the threat model, or verify it | `04_TRD.md` §10.4 | GAP-TRD-19 | P2.50 |
+| OD-17 | Ollama loopback endpoint | **Decided (owner, 23 Nov 2026): (b) verify it.** This replaces the acceptance P2.50 recorded. Before any practice context is sent, the main process checks that the process listening on 127.0.0.1:11434 is an Ollama program in one of its known places and that `/api/version` answers like Ollama; otherwise the assistant shows a new state, *not verified*, and sends nothing (P3.21a, P3.21b). Options: (a) accept an unauthenticated loopback responder in the threat model; (b) verify it | `04_TRD.md` §10.4 | GAP-TRD-19 | P2.50; P3.21a, P3.21b |
 | OD-18 | GitHub Actions billing | **Decided (owner, 22 Nov 2026): billing restored.** the Actions budget was raised and run 45010623799 started (pass 240). Earlier, **deferred (owner, 2 Nov 2026):** checks run locally on each branch for now; P1.5 and P8.96 wait until the owner restores GitHub billing. Restore it (5 of the latest 6 runs failed in 4-5 s, before any step; GAP-TRD-21) | `04_TRD.md` §12.6 | GAP-TRD-21 | P1.5, P8.96; also cited in P1.12a |
 | OD-19 | Who opens Import corrections | **Decided (owner, 22 Nov 2026: "accept the recommended ones"): (a) partners only.** (a) partners only; (b) managers too (follows OD-4) — recommended (a), (b) if OD-4 chooses (a) | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.16, P5.24; also cited in P1.52 |
 | OD-20 | Retention for held email addresses | **Decided (owner, 22 Nov 2026: "accept the recommended ones"): 90 days from the import, then automatic deletion, no per-row extension.** A number of days from the import, then automatic deletion; recommended 90, no per-row extension | `07_Onboarding_Corrections.md` §11 | GAP-15 | P5.1, P5.20 |
@@ -2797,12 +2797,33 @@ Small connected components that exist to read one value everywhere — `WriteBut
 
 - [ ] P3.21 Show the support phone number in a way that works
   - Why: GAP-AF-09 (`AboutScreen.tsx:23` builds a `tel:` link; `src/main/app/external-links.ts` allows `https:`, `mailto:` and `wa.me` only, so it is refused and logged)
-  - Files: OD-14 allow: `src/main/app/external-links.ts`, `tests/main/app.test.ts`; OD-14 text: `src/renderer/src/screens/about/AboutScreen.tsx`, `tests/renderer/release/about.test.tsx`
+  - Files: `src/renderer/src/screens/about/AboutScreen.tsx`, `tests/renderer/release/about.test.tsx` (OD-14 (b), decided 23 Nov 2026)
   - Depends on: OD-14, P3.20
-  - Acceptance: pressing the phone number either opens the dialler through the allow-list or copies the number with a toast; no refused link is logged.
+  - Acceptance: the About screen shows the support number as plain text with a **Copy** button; pressing it copies the number and shows a toast; there is no `tel:` link left on the screen, `tel:` stays off the allow-list, and no refused link is logged.
   - Verify: `npm test -- tests/main/app.test.ts tests/renderer/release`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/screen-states`
   - Commit: `fix(release): make the support phone number usable`
+
+- [ ] P3.21a Find and check the program behind the assistant's local address
+  - Why: GAP-TRD-19 under OD-17 (b), decided by the owner on 23 Nov 2026: the loopback endpoint is plain HTTP with no authentication, so any local process listening on 127.0.0.1:11434 would receive the redacted practice context. The owner chose to verify the responder rather than accept it.
+  - Files: `src/main/integrations/assistant/verify.ts` (new), `tests/main/integrations/ollama-verify.test.ts` (new)
+  - Depends on: OD-17
+  - Acceptance: `verifyOllama(port, probe)` returns `{ ok: true, pid, path }` or `{ ok: false, reason }`. It finds the process listening on 127.0.0.1 at the port (Windows: PowerShell `Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort <port> -State Listen` for the owning process, then that process's executable path; Mac: `lsof -nP -iTCP@127.0.0.1:<port> -sTCP:LISTEN -Fp`, then the process's path), and passes only if that path is one of `ollamaPlaces()` (or inside `Ollama.app` on a Mac) and `/api/version` answers with a JSON `version` string. Commands run with `execFile` and fixed arguments, never a shell string; each has a 3-second limit; any failure is `{ ok: false }`, never a throw. The probe (platform, env, home, run, fetchVersion) is injectable, and tests cover a match, a stranger's program, no listener, a command that fails or times out, and a wrong `/api/version` answer. Nothing imports it yet.
+  - Verify: `npm run gate`
+  - Branch: `fix/ollama-verify`
+  - Commit: `fix(assistant): find and check the program behind the local address`
+  - Risk: low: unused until P3.21b.
+
+- [ ] P3.21b Send the assistant nothing until its program is verified
+  - Why: OD-17 (b); GAP-TRD-19
+  - Files: `src/main/integrations/assistant/ollama.ts`, `src/shared/contracts/integrations.ts`, `tests/main/integrations/ollama.test.ts`
+  - Depends on: P3.21a
+  - Acceptance: `AiState` gains `'not_verified'`. `ollamaStatus` reports it when Ollama answers but `verifyOllama` fails, with a next step that names the reason ("Another program is answering on the assistant's address; quit it and start Ollama"). `generate`, `listModels` and `pullModel` verify first (the result is kept for the listening process id, so a new process is checked again) and refuse with a `LocalAiError` when not verified, sending no context. The unpackaged stand-in port override (`setOllamaAddress`) skips the check only in unpackaged builds, as today's override does. `04_TRD.md` §10.4 and §9.16 say the responder is verified, and GAP-TRD-19 is closed there and in `GAP_ANALYSIS.md`. The renderer shows the new state's message through the existing status card (no screen file changes; if one is needed, split it off under plan rule 2).
+  - Verify: `npm run gate`; `npm test -- tests/main/integrations`
+  - Branch: `fix/ollama-verify`
+  - Commit: `fix(assistant): send nothing until the local program is verified`
+  - Documents in the same commit: `04_TRD.md` §9.16 and §10.4, `GAP_ANALYSIS.md` (GAP-TRD-19)
+  - Risk: medium: a check that is too strict turns the assistant off for a real Ollama in an unusual place. Guard: the reason is shown, and the places come from `ollamaPlaces()`, which already finds Ollama for the status card.
 
 - [ ] P3.22 Record the Phase 3 states pass
   - Why: `CLAUDE.md` "Passes"
