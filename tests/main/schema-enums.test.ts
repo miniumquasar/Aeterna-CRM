@@ -54,7 +54,16 @@ import {
   VAT_STAGGERS,
 } from '@shared/contracts/clients'
 import { COMM_CHANNELS, COMM_DIRECTIONS, COMM_STATUSES, DOCUMENT_CATEGORIES, SENT_VIA, TEMPLATE_CHANNELS } from '@shared/contracts/comms'
-import { DEADLINE_STATUSES, SUBMISSION_OUTCOMES, type DeadlineRow, type MarkGapInput } from '@shared/contracts/compliance'
+import {
+  ACCOUNTING_PERIOD_CHANGES,
+  ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS,
+  ACCOUNTING_PERIOD_ORIGINS,
+  ACCOUNTING_PERIOD_SCOPES,
+  DEADLINE_STATUSES,
+  SUBMISSION_OUTCOMES,
+  type DeadlineRow,
+  type MarkGapInput,
+} from '@shared/contracts/compliance'
 import {
   HMRC_AGENT_SERVICES,
   HMRC_AGENT_TYPES,
@@ -87,6 +96,10 @@ import { ROLES } from '@shared/domain/roles'
 
 /** Columns typed by an exported array in src/shared. */
 const SHARED: Record<string, readonly string[]> = {
+  'accounting_periods.change': ACCOUNTING_PERIOD_CHANGES,
+  'accounting_periods.limit_exception': ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS,
+  'accounting_periods.origin': ACCOUNTING_PERIOD_ORIGINS,
+  'accounting_periods.scope': ACCOUNTING_PERIOD_SCOPES,
   'agent_authorisations.method': AUTHORISATION_METHODS,
   'agent_authorisations.status': AUTHORISATION_STATUSES,
   'aml_checks.id_type': ID_EVIDENCE_TYPES,

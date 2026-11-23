@@ -50,6 +50,24 @@ export {
 export const DEADLINE_STATUSES = ['open', 'filed', 'not_needed'] as const
 export type DeadlineStatus = (typeof DEADLINE_STATUSES)[number]
 
+// ── Accounting periods (OD-46 part 5; 07 §36.7; table accounting_periods, 0505) ──
+
+/** A period of account, or a Corporation Tax period only. */
+export const ACCOUNTING_PERIOD_SCOPES = ['accounts', 'ct'] as const
+export type AccountingPeriodScope = (typeof ACCOUNTING_PERIOD_SCOPES)[number]
+
+/** How a recorded period came about: a s392 notice shortening or extending it, a one-off, the first or final period, or a correction. */
+export const ACCOUNTING_PERIOD_CHANGES = ['shortened', 'extended', 'one_off', 'first', 'final', 'correction'] as const
+export type AccountingPeriodChange = (typeof ACCOUNTING_PERIOD_CHANGES)[number]
+
+/** Who fixed it: a person, Companies House's period recorded as it is, or a stop (§36.5). */
+export const ACCOUNTING_PERIOD_ORIGINS = ['person', 'companies_house', 'stop'] as const
+export type AccountingPeriodOrigin = (typeof ACCOUNTING_PERIOD_ORIGINS)[number]
+
+/** A partner's exception to a limit of CA 2006 s392 (more than 18 months; an extension within 5 years). */
+export const ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS = ['over_18_months', 'align_group', 'administration', 'secretary_of_state'] as const
+export type AccountingPeriodLimitException = (typeof ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS)[number]
+
 /**
  * Which open deadlines to show by due date. 'overdue' is those past their due
  * date; 'week', 'month' and 'quarter' are those due from today to that many
