@@ -55,7 +55,7 @@ export function ChangesList({ changes, showClient = false, limit }: { changes: r
   const shown = limit ? changes.slice(0, limit) : changes
   if (!shown.length) return <p className="text-[13px] text-fg-muted">Nothing noticed yet.</p>
   return (
-    <ul className="-my-1 divide-y divide-line/10" aria-label="Changes noticed at Companies House">
+    <ul className="hairline -my-1 divide-y" aria-label="Changes noticed at Companies House">
       {shown.map((c) => (
         <li key={c.id} className="flex items-start gap-3 py-2 text-sm">
           <span className={`mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${c.redFlag ? 'bg-danger-soft text-danger' : 'bg-fg/[0.06] text-fg-muted'}`} aria-hidden>
