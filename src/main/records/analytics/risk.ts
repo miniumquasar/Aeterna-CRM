@@ -1,6 +1,10 @@
 /**
  * Risk: every live client the person may see, scored out of 100 from
  * reasons a person can check and act on, so the score is never a black box.
+ * A winding-down client (Ceased or Dissolved, or dissolved at Companies
+ * House, but not a former client) is listed too while it has overdue
+ * deadlines, scored on those alone: its final returns still count until
+ * they are closed (07 §36.5). A former client is left out.
  *
  *   Deadlines        overdue: 15 for the first, 5 for each more (35 at most);
  *                    10 more when the oldest is over 90 days late
@@ -28,7 +32,7 @@
  */
 import { RISK_POINTS, riskBandFor, type ClientRisk, type RiskBand, type RiskClient, type RiskPracticeGap, type RiskReason, type RiskReasonCount, type RiskReport, type RiskTarget } from '@shared/contracts/analytics'
 import type { ClientType, PersonRef } from '@shared/contracts/clients'
-import { companyStatusLabel, companyStatusNeedsLook, liveClientsSql } from '@shared/domain/client-status'
+import { companyStatusLabel, companyStatusNeedsLook, isNoLongerClient } from '@shared/domain/client-status'
 import { formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
 import type { Actor } from '@shared/domain/roles'
@@ -36,6 +40,7 @@ import { clientScopeSql, seesAllClients } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { standingFor } from '../aml'
 import { gapsWorklist, openDeadlines } from '../compliance'
+import { deadlineClientsSql } from '../compliance/deadlines'
 import { allClientReceivables } from '../work'
 import { riskReasonSources, type RiskReasonFor } from './registry'
 
@@ -86,6 +91,7 @@ interface ClientRow {
   code: string
   name: string
   type: ClientType
+  status: string | null
   company_status: string | null
   assigned_to: number | null
   assignee_name: string | null
@@ -94,6 +100,7 @@ interface ClientRow {
 interface ReasonContext {
   db: Db
   actor: Actor
+  /** The live clients; a winding-down client is scored on its deadlines alone. */
   clients: readonly ClientRow[]
   clientIds: readonly number[]
   now: Date
@@ -245,13 +252,14 @@ const BUILT_IN: ReadonlyArray<{ id: string; reasons: BuiltIn }> = [
 
 // ── The report ──────────────────────────────────────────────────────────────
 
+/** The clients whose deadlines count: live and winding-down ones, never a former client. */
 function clientRows(db: Db, actor: Actor): ClientRow[] {
   const scope = clientScopeSql(actor, 'c')
   return db
     .prepare(
-      `SELECT c.id, c.code, c.name, c.type, c.company_status, c.assigned_to, u.name AS assignee_name
+      `SELECT c.id, c.code, c.name, c.type, c.status, c.company_status, c.assigned_to, u.name AS assignee_name
          FROM clients c LEFT JOIN users u ON u.id = c.assigned_to
-        WHERE ${liveClientsSql('c')} AND ${scope.sql}
+        WHERE ${deadlineClientsSql('c')} AND ${scope.sql}
         ORDER BY c.name COLLATE NOCASE, c.id`
     )
     .all(...scope.params) as ClientRow[]
@@ -274,9 +282,12 @@ function tidy(source: string, r: RiskReasonFor, known: ReadonlySet<number>): (Ri
 /** The risk list for the clients this person may see, highest first. */
 export function riskReport(db: Db, actor: Actor, now: Date = new Date()): RiskReport {
   const today = todayInLondon(now)
-  const clients = clientRows(db, actor)
+  const deadlineClients = clientRows(db, actor)
+  const clients = deadlineClients.filter((c) => !isNoLongerClient({ status: c.status, companyStatus: c.company_status }))
   const clientIds = clients.map((c) => c.id)
   const known = new Set(clientIds)
+  // A winding-down client's overdue deadlines still count until closed; nothing else is scored for it.
+  const deadlineKnown = new Set(deadlineClients.map((c) => c.id))
   const ctx: ReasonContext = { db, actor, clients, clientIds, now, today }
 
   // Every reason, one per code per client: the higher points win when two sources give the same code.
@@ -292,14 +303,15 @@ export function riskReport(db: Db, actor: Actor, now: Date = new Date()): RiskRe
   const sources: string[] = []
   for (const s of BUILT_IN) {
     sources.push(s.id)
-    for (const r of s.reasons(ctx)) keep(tidy(s.id, r, known))
+    for (const r of s.reasons(ctx)) keep(tidy(s.id, r, s.id === 'deadlines' ? deadlineKnown : known))
   }
   for (const s of riskReasonSources()) {
     sources.push(s.id)
     for (const r of s.reasons(db, clientIds, now)) keep(tidy(s.id, r, known))
   }
 
-  const rows: ClientRisk[] = clients.map((c) => {
+  const listed = deadlineClients.filter((c) => known.has(c.id) || byClient.has(c.id))
+  const rows: ClientRisk[] = listed.map((c) => {
     const reasons = [...(byClient.get(c.id)?.values() ?? [])].sort((a, b) => b.points - a.points || a.label.localeCompare(b.label, 'en-GB'))
     const score = Math.min(100, reasons.reduce((s, r) => s + r.points, 0))
     return { client: toClient(c), assignee: toPerson(c), score, band: riskBandFor(score), reasons }
