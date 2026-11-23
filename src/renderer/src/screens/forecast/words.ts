@@ -5,9 +5,9 @@
  */
 import type { Forecast, ForecastWhose } from '@shared/contracts/analytics'
 import type { PersonRef } from '@shared/contracts/clients'
-import { formatPence } from '@shared/domain/money'
 import type { Role } from '@shared/domain/roles'
 import type { HeatRow } from '@renderer/components/charts'
+import { formatAmountText } from '@renderer/lib/format'
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 export const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0)
@@ -33,6 +33,8 @@ export interface HeadlineTile {
   key: string
   label: string
   value: string
+  /** A money figure, in pence, for the screen to show with `<Amount whole>`; `value` is its text. */
+  pence?: number
   detail: string
   tone: 'neutral' | 'danger' | 'warning' | 'success'
 }
@@ -68,9 +70,10 @@ export function headline(f: Forecast): HeadlineTile[] {
       ? {
           key: 'owed',
           label: 'Owed to the practice',
-          value: formatPence(f.cash.owedPence, { whole: true }),
+          value: formatAmountText(f.cash.owedPence, { whole: true }),
+          pence: f.cash.owedPence,
           // Only the overdue part is the warning, not all that is owed.
-          detail: f.cash.overduePence ? `${formatPence(f.cash.overduePence, { whole: true })} of it is overdue.` : 'Nothing overdue.',
+          detail: f.cash.overduePence ? `${formatAmountText(f.cash.overduePence, { whole: true })} of it is overdue.` : 'Nothing overdue.',
           tone: f.cash.overduePence > 0 ? 'warning' : 'neutral'
         }
       : { key: 'owed', label: 'Owed to the practice', value: 'None recorded', detail: 'No invoices yet.', tone: 'neutral' }

@@ -98,7 +98,7 @@ export default function ForecastScreen(): JSX.Element {
       <div className={cx('flex flex-col gap-[var(--gap-section)] transition-opacity duration-200', query.isFetching && query.isPlaceholderData ? 'opacity-60' : 'opacity-100')} aria-busy={query.isFetching && query.isPlaceholderData}>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="forecast-headline">
           {headline(f).map((t) => (
-            <StatTile key={t.key} label={t.label} value={t.value} hint={t.detail} tone={t.tone} icon={t.key === 'overdue' ? TriangleAlert : t.key === 'ahead' ? CalendarRange : t.key === 'busiest' ? ChartColumn : Coins} />
+            <StatTile key={t.key} label={t.label} value={t.pence !== undefined ? <Amount pence={t.pence} whole /> : t.value} hint={t.detail} tone={t.tone} icon={t.key === 'overdue' ? TriangleAlert : t.key === 'ahead' ? CalendarRange : t.key === 'busiest' ? ChartColumn : Coins} />
           ))}
         </div>
 

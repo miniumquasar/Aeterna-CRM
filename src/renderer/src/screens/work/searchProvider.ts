@@ -8,8 +8,8 @@
 import { CircleCheck, Hourglass, ListChecks, Receipt } from 'lucide-react'
 import { INVOICE_KIND_LABELS, INVOICE_STANDING_LABELS, taskDueWords } from '@shared/contracts/work'
 import { formatCivilDate } from '@shared/domain/dates'
-import { formatPence } from '@shared/domain/money'
 import { call } from '@renderer/lib/api'
+import { formatAmountText } from '@renderer/lib/format'
 import { SearchFailed } from '@renderer/navigation/searchFailed'
 import type { SearchProvider, SearchResult } from '@renderer/navigation/searchProviders'
 
@@ -44,7 +44,7 @@ export const workSearchProvider: SearchProvider = {
         (i): SearchResult => ({
           id: `work:invoice:${i.id}`,
           title: `${i.number ?? `Draft ${INVOICE_KIND_LABELS[i.kind].toLowerCase()}`} · ${i.client.name}`,
-          subtitle: `${formatPence(i.grossPence)} · ${INVOICE_STANDING_LABELS[i.standing]}${i.invoiceDate ? ` · ${formatCivilDate(i.invoiceDate)}` : ''}`,
+          subtitle: `${formatAmountText(i.grossPence)} · ${INVOICE_STANDING_LABELS[i.standing]}${i.invoiceDate ? ` · ${formatCivilDate(i.invoiceDate)}` : ''}`,
           icon: Receipt,
           hint: i.client.code,
           perform: (ctx) => ctx.navigate('billing', { tab: 'invoices', invoice: i.id })
