@@ -81,7 +81,7 @@ export function ApiLogView(props: HmrcApiLogState): JSX.Element {
         />
       ) : (
         <GlassPanel padding="none" className={cx('px-5 transition-opacity', props.refreshing && 'opacity-70')} aria-busy={props.refreshing}>
-          <div className="hidden gap-4 border-b border-line/60 py-2 text-xs text-fg-muted md:flex" aria-hidden>
+          <div className="hairline hidden gap-4 border-b py-2 text-xs text-fg-muted md:flex" aria-hidden>
             <span className="w-36">Sent</span>
             <span className="flex-1">Call</span>
             <span className="w-28">Status</span>
@@ -92,7 +92,7 @@ export function ApiLogView(props: HmrcApiLogState): JSX.Element {
               <EntryRow key={e.id} e={e} />
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 py-3 text-[13px] text-fg-muted">
+          <div className="hairline flex flex-wrap items-center justify-between gap-3 border-t py-3 text-[13px] text-fg-muted">
             <span>
               Showing {formatCount(props.entries.length)} of {plural(page.total, 'call')}.
             </span>
