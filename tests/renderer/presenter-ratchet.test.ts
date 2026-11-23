@@ -16,8 +16,8 @@
  */
 import { describe, expect, it } from 'vitest'
 
-/** 112 when P3.3 landed (GAP_ANALYSIS R-06 counted 111 earlier). Lower it, never raise it. */
-const API_BASELINE = 112
+/** 112 when P3.3 landed (GAP_ANALYSIS R-06 counted 111 earlier); 111 since P3.65a. Lower it, never raise it. */
+const API_BASELINE = 111
 /** 14 when P3.3 landed (D-06: 15 files, one of them a `.ts` hook). Lower it, never raise it. */
 const QUERY_CLIENT_BASELINE = 14
 
