@@ -12,7 +12,7 @@ import { roleAtLeast } from '@shared/domain/roles'
 import { Amount, DateInput, Field, GlassButton, GlassModal, GlassTable, LoadProblem, Loading, Reference, TextArea, TextInput, toast, useConfirm, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
-import { formatDate, formatDateTime, formatMoney, plural } from '@renderer/lib/format'
+import { formatAmountText, formatDate, formatDateTime, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
@@ -242,7 +242,7 @@ function Details({ invoice: d, onClose, showClientLink }: { invoice: InvoiceDeta
               <h3 id={`inv-receipts-${d.id}`} className="mb-2 text-[13px] font-semibold text-fg">
                 Receipts for this invoice
               </h3>
-              <ul className="divide-y divide-line/10 rounded-xl bg-fg/[0.03] px-3">
+              <ul className="hairline divide-y rounded-xl bg-fg/[0.03] px-3">
                 {d.receipts.map((r) => (
                   <li key={r.id}>
                     <button type="button" onClick={() => setEditReceipt(r)} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
@@ -263,7 +263,7 @@ function Details({ invoice: d, onClose, showClientLink }: { invoice: InvoiceDeta
               <h3 id={`inv-credits-${d.id}`} className="mb-2 text-[13px] font-semibold text-fg">
                 Credit notes against it
               </h3>
-              <ul className="divide-y divide-line/10 rounded-xl bg-fg/[0.03] px-3">
+              <ul className="hairline divide-y rounded-xl bg-fg/[0.03] px-3">
                 {d.creditNotes.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                     <span className="flex items-center gap-2 text-fg-muted">
@@ -299,7 +299,7 @@ function MarkPaidForm({ invoice: d, today, onClose }: { invoice: InvoiceDetail; 
       open
       onClose={onClose}
       title={`Mark ${d.number} paid`}
-      description={`${d.client.name} · ${formatMoney(d.owedPence)} still owed`}
+      description={`${d.client.name} · ${formatAmountText(d.owedPence)} still owed`}
       size="sm"
       saveLabel="Mark paid"
       saving={save.isPending}
@@ -351,7 +351,7 @@ function CancelForm({ invoice: d, onClose }: { invoice: InvoiceDetail; onClose: 
       open
       onClose={onClose}
       title={`Cancel ${d.number}`}
-      description={`${d.client.name} · ${formatMoney(d.grossPence)}`}
+      description={`${d.client.name} · ${formatAmountText(d.grossPence)}`}
       size="sm"
       saveLabel={`Cancel the ${INVOICE_KIND_LABELS[d.kind].toLowerCase()}`}
       saving={save.isPending}

@@ -245,7 +245,7 @@ function ComposeForm({ timeline, status, templates, values, startMode, startTemp
               Close
             </GlassButton>
           </div>
-          <ul className="mt-2 flex flex-col divide-y divide-line/40">
+          <ul className="hairline mt-2 flex flex-col divide-y">
             {suggestions.map((s) => (
               <li key={s.templateKey} className="flex flex-wrap items-center gap-2 py-2">
                 <GlassBadge tone={URGENCY_TONE[s.urgency]} dot size="sm">

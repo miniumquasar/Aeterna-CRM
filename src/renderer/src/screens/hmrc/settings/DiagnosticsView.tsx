@@ -99,7 +99,7 @@ function ConnectionCheck({ check }: { check: HmrcCheckState<HmrcConnectionTest> 
       <CheckProblem error={check.error} />
       {r && (
         <div className="flex flex-col gap-2">
-          <ul className="flex flex-col divide-y divide-line/60" aria-label="Hello World checks">
+          <ul className="flex flex-col hairline divide-y" aria-label="Hello World checks">
             {r.checks.map((c) => (
               <li key={c.endpoint} className="flex flex-col gap-1 py-2 text-[13px]" data-testid={`hmrc-hello-${c.endpoint}`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +178,7 @@ function HeadersResult({ r }: { r: HmrcHeadersTest }): JSX.Element {
         <p className="text-[12px] text-fg-muted">
           Connection method <span className="font-mono">{r.connectionMethod}</span>. Checked {formatDateTime(r.testedAt)}.
         </p>
-        <ul className="flex flex-col divide-y divide-line/60" aria-label="Headers collected on this PC" data-testid="hmrc-headers-local">
+        <ul className="flex flex-col hairline divide-y" aria-label="Headers collected on this PC" data-testid="hmrc-headers-local">
           {r.local.headers.map((h) => (
             <LocalHeader key={h.header} h={h} />
           ))}
@@ -243,7 +243,7 @@ function Verdict({ v }: { v: HmrcHeaderVerdictInfo }): JSX.Element {
         </p>
       )}
       {v.headers.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line/60" aria-label="Each header’s result">
+        <ul className="flex flex-col hairline divide-y" aria-label="Each header’s result">
           {v.headers.map((h) => (
             <li key={h.header} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-[13px]">
               <span className="font-mono text-[12px] text-fg">{h.header}</span>
@@ -277,7 +277,7 @@ function Deprecations({ s }: { s: HmrcDiagnosticsReady }): JSX.Element {
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-[13px] text-fg-muted">{plural(list.length, 'API version')} with a notice.</p>
-          <ul className="flex flex-col divide-y divide-line/60" aria-label="Deprecation notices">
+          <ul className="flex flex-col hairline divide-y" aria-label="Deprecation notices">
             {list.map((d) => (
               <li key={`${d.api}-${d.version}`} className="grid grid-cols-1 gap-x-6 gap-y-1 py-2 text-[13px] sm:grid-cols-4">
                 <span className="text-fg">

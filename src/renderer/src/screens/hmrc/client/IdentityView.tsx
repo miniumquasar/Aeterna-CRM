@@ -69,7 +69,7 @@ export function IdentityView(props: IdentityViewProps): JSX.Element {
           {(matches.length > 0 || others > 0) && (
             <div className="flex flex-col gap-1" data-testid="client-hmrc-identity-matches">
               <p className="text-[13px] text-fg-muted">Other clients that may be the same business</p>
-              <ul className="flex flex-col divide-y divide-line/10" aria-label="Other clients that may be the same business">
+              <ul className="flex flex-col hairline divide-y" aria-label="Other clients that may be the same business">
                 {matches.map((m) => (
                   <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-[13px]" data-testid={`client-hmrc-identity-match-${m.id}`}>
                     <Users size={14} strokeWidth={1.8} className="shrink-0 text-fg-muted" aria-hidden />
@@ -156,7 +156,7 @@ function Facts({ clientName, facts }: { clientName: string; facts: HmrcIdentityF
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line/10">
+        <tbody className="hairline divide-y">
           {facts.map((f) => (
             <tr key={f.id} data-testid={`client-hmrc-identity-fact-${f.id}`} data-agreement={f.agreement}>
               <th scope="row" className="py-2 pr-4 align-top font-normal text-fg-muted">

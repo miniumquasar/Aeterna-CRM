@@ -45,7 +45,7 @@ export default function DoneStep({ status, back }: SetupStepProps): JSX.Element 
       </div>
 
       {setup.data && (
-        <ul className="hairline mt-6 divide-y divide-line/10 border-y" aria-label="What setup covered">
+        <ul className="hairline mt-6 divide-y border-y" aria-label="What setup covered">
           {shown.map((s) => (
             <StepLine key={s.id} title={s.title} state={states.get(s.id) ?? 'passed'} later={s.later} />
           ))}

@@ -124,6 +124,9 @@ export interface DeadlineKindInfo {
   submission: HmrcSubmissionKind | null
 }
 
+/** The refusal when a deadline's due date is moved without a reason: main and the editor share it (P2.25). */
+export const DUE_DATE_WHY_MISSING = 'Say why the due date is different.'
+
 export const DEADLINE_KIND_INFO: Record<DeadlineKind, DeadlineKindInfo> = {
   accounts: { label: 'Annual accounts', short: 'Accounts', authority: 'Companies House', payment: false, submission: null },
   ct600: { label: 'Corporation Tax return', short: 'CT600', authority: 'HMRC', payment: false, submission: 'ct600' },

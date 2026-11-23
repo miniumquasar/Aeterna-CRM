@@ -102,7 +102,7 @@ function Identity({ i }: { i: ItsaIdentityState }): JSX.Element {
         {(matches.length > 0 || others > 0) && (
           <div className="flex flex-col gap-1" data-testid="client-itsa-identity-matches">
             <p className="text-[13px] text-fg-muted">Other clients that may be the same person</p>
-            <ul className="flex flex-col divide-y divide-line/10" aria-label="Other clients that may be the same person">
+            <ul className="flex flex-col hairline divide-y" aria-label="Other clients that may be the same person">
               {matches.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-[13px]" data-testid={`client-itsa-identity-match-${m.id}`}>
                   <Users size={14} strokeWidth={1.8} className="shrink-0 text-fg-muted" aria-hidden />
@@ -210,7 +210,7 @@ function Businesses({ s }: { s: IncomeTaxReady }): JSX.Element {
       {s.businesses.length === 0 ? (
         <EmptyState size="sm" icon={Building2} title="No businesses on record" body="The client’s self-employment and property businesses appear here once they have been read from HMRC." />
       ) : (
-        <ul className="flex flex-col divide-y divide-line/10">
+        <ul className="flex flex-col hairline divide-y">
           {s.businesses.map((row) => (
             <li key={row.business.id} className="flex flex-col gap-3 py-3" data-testid={`client-itsa-business-${row.business.businessId}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -283,7 +283,7 @@ function Obligations({ s }: { s: IncomeTaxReady }): JSX.Element {
       {none ? (
         <EmptyState size="sm" icon={CalendarClock} title="No quarterly updates or tax return yet" body="HMRC’s Income Tax obligations for this client appear here once they have been read from HMRC." />
       ) : (
-        <ol className="flex flex-col divide-y divide-line/10">
+        <ol className="flex flex-col hairline divide-y">
           {[...s.taxReturns, ...s.quarterlyUpdates].map((row) => (
             <li key={row.obligation.id}>
               <ObligationRow row={row} />
@@ -378,7 +378,7 @@ function Account({ s }: { s: IncomeTaxReady }): JSX.Element {
             {b.paymentsOnAccount.length === 0 ? (
               <p className="text-[13px] text-fg-muted">No payments on account outstanding.</p>
             ) : (
-              <ul className="flex flex-col divide-y divide-line/10">
+              <ul className="flex flex-col hairline divide-y">
                 {b.paymentsOnAccount.map((poa) => (
                   <li key={`${poa.dueOn}:${poa.description ?? ''}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[13px]">
                     <span className="text-fg-muted">
@@ -404,7 +404,7 @@ function Account({ s }: { s: IncomeTaxReady }): JSX.Element {
               )}
             </span>
             {p.payments.length > 0 && (
-              <ul className="flex flex-col divide-y divide-line/10">
+              <ul className="flex flex-col hairline divide-y">
                 {p.payments.map((x, i) => (
                   <li key={`${x.receivedOn ?? ''}:${i}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[13px]">
                     <span className="text-fg-muted">

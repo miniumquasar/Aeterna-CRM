@@ -53,7 +53,7 @@ function Liabilities({ s }: { s: ClientVatReady }): JSX.Element {
         {s.liabilities.length === 0 ? (
           <EmptyState size="sm" icon={Receipt} title="Nothing owed on record" body="HMRC’s VAT charges for this client appear here once they have been read from HMRC." />
         ) : (
-          <ul className="flex flex-col divide-y divide-line/10">
+          <ul className="flex flex-col hairline divide-y">
             {s.liabilities.map((row) => (
               <li key={row.liability.id}>
                 <LiabilityRow row={row} s={s} />
@@ -116,7 +116,7 @@ function Payments({ s }: { s: ClientVatReady }): JSX.Element {
         {s.payments.length === 0 ? (
           <p className="text-[13px] text-fg-muted">HMRC holds no VAT payments for this client yet.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line/10">
+          <ul className="flex flex-col hairline divide-y">
             {s.payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[13px]">
                 <span className="text-fg-muted">{p.receivedOn ? `Received by HMRC ${formatDate(p.receivedOn)}` : 'Date not given'}</span>
@@ -128,7 +128,7 @@ function Payments({ s }: { s: ClientVatReady }): JSX.Element {
         {s.journeys.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="text-[13px] font-medium text-fg">Started with Pay now</span>
-            <ul className="flex flex-col divide-y divide-line/10">
+            <ul className="flex flex-col hairline divide-y">
               {s.journeys.map((j) => (
                 <li key={j.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[13px]" data-testid={`client-vat-journey-${j.id}`}>
                   <span className="text-fg-muted">

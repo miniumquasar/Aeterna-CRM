@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c2d91d6`; the app's code is as at `5031550` · **Last recorded pass:** 283, on `c2d91d6` (the full check of `refactor/design-scales`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `9f96f55`; the app's code is as at `6e289e8` · **Last recorded pass:** 303, on `9f96f55` (the full check of `feat/manual-deadlines`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 101 of 236 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 153 of 258 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 91 of 118 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 94 of 119 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **803 of 1066 done** |
+| **All** | | **858 of 1089 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 227 (114 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 250 (169 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -247,7 +247,7 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3–P1.16, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.41a, P1.41b, P1.41c, P1.41d, P1.41e, P1.41f, P1.41g, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12a, P2.20–P2.40b, P3.171, P2.41–P2.50, P2.50b–P2.50e, P2.51–P2.53` (P2.50a is in Stage 9). Then S3.1.
 - **Stage 4.**
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.5, P5.10–P5.15b, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
-  - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42, P3.50, P3.51, P3.52, P3.60, P3.61, P3.65, P3.65a, P3.72, P3.73, P3.92, P3.94, P3.109, P3.113, P3.116, P3.123, P3.126, P3.129, P3.141, P3.153, P3.155`.
+  - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42a, P3.50, P3.51, P3.52, P3.60, P3.60a, P3.61, P3.61a, P3.65, P3.65a, P3.72, P3.72a, P3.73, P3.73a, P3.92, P3.92a, P3.94, P3.94z, P3.109, P3.109a, P3.113, P3.113a, P3.116, P3.116a, P3.123, P3.123a, P3.126, P3.126a, P3.129, P3.129a, P3.141, P3.141a, P3.153, P3.153a, P3.155, P3.155a`.
   - **4D.** OD-46, with S4.3 once P7.28 and P7.28a are in: `P7.26b, P7.26ba, P7.28b, P7.29a–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.4.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
@@ -260,23 +260,23 @@ Only the code spans are the order; the words around them say what each group is.
 
 > P9.40a's review (*The premise under review*, after *Why this order*) raises OD-116 to OD-119 on A9, the steps of Stages 2 to 4 and the releases before the first practice. Until the owner answers, they stand as written.
 
-- [ ] **A1** Make one sandbox API call **before about 11 Jan 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. The steps are in 07 §32. The secret stays in a password manager, never in the repository, a document or a chat. Note the date here.
-- [ ] **A2** Prune the sandbox subscriptions as 07 §32 lists, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (HMRC takes about 2 weeks).
+- [ ] **A1** Make one sandbox API call **before about 11 Jan 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. The steps are in 07 §32. The secret stays in a password manager, never in the repository, a document or a chat. Note the date here. *(23 Nov 2026): still not recorded; 7 weeks left.*
+- [ ] **A2** Prune the sandbox subscriptions as 07 §32 lists, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (HMRC takes about 2 weeks). *(owner, 23 Nov 2026): agreed; the owner does them on the Developer Hub and in GitHub's secrets; P8.96's workflow is built meanwhile and skips until the secrets exist.*
 - [ ] **A3** Register the four fallback redirect addresses (07 §32).
-- [ ] **A4** Write to SDST with questions (a) to (j) of 07 §32. The answer to (a) gates Stage 7.
-- [ ] **A5** Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC".
-- [ ] **A6** Publish a product-specific privacy policy and terms on bitopi.co.uk, and publish them again once P8.92 has added the HMRC data to `docs/legal/`.
-- [ ] **A7** Name the responsible individual and have the registration evidence ready.
+- [ ] **A4** Write to SDST with questions (a) to (j) of 07 §32. The answer to (a) gates Stage 7. *(23 Nov 2026): letter drafted in `docs/hmrc/A4-SDST-LETTER.md`; the owner sends it.*
+- [x] **A5** Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC". *(owner, 23 Nov 2026): the owner asked the developer to choose; chosen: **Bitopi** (the vendor's name in `src/shared/product.ts`; not the product's name, no "HMRC"; it is what clients see on HMRC's grant-authority page).*
+- [ ] **A6** Publish a product-specific privacy policy and terms on bitopi.co.uk, and publish them again once P8.92 has added the HMRC data to `docs/legal/`. *(owner, 23 Nov 2026): go ahead; the drafts in `docs/legal/` gain the HMRC data (P8.92's documentation half, branch `docs/hmrc-production-readiness`); publishing on bitopi.co.uk stays the owner's.*
+- [ ] **A7** Name the responsible individual and have the registration evidence ready. *(owner, 23 Nov 2026): left blank on purpose; remind the owner before P8.92 and P8.91.*
 - [ ] **A8** Keep the research bundle outside the repository. The fresh secret is S5.1.
 - [x] **A9** Count the deadline problems on a copy of the database, as 07 §23.4 sets out, delete the copy, and send the counts without names. The developer records them as the Stage 1 pass. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; the first import's Data check (S4.7) takes its place.*
 - [x] **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F. (07 §64) (16 Nov 2026: 9A and 9B)
-- [ ] **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. (07 §64) *Pending (owner, 17 Nov 2026): no Windows PC for now; the test installer of pass 222 is ready, and P9.10 and P9.32 wait for this.* *From P9.9a, the single-PC checks run on GitHub's Windows machine (`.github/workflows/windows-acceptance.yml`) with OneDrive simulated; a real OneDrive client and the two-PC part stay the owner's.*
+- [ ] **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. (07 §64) *Pending (owner, 17 Nov 2026): no Windows PC for now; the test installer of pass 222 is ready, and P9.10 and P9.32 wait for this.* *From P9.9a, the single-PC checks run on GitHub's Windows machine (`.github/workflows/windows-acceptance.yml`) with OneDrive simulated; a real OneDrive client and the two-PC part stay the owner's.* *(owner, 23 Nov 2026): the owner runs the Windows test on a real PC later today; P9.10's switched-on branch and installer are prepared for it.*
 - [ ] **A12** Have a solicitor confirm the privacy notice's wording for each way, the position on iCloud Drive, and that the guide should ask for a business cloud account with a data-processing agreement. (07 §64)
 - [ ] **A13** An Apple Developer ID, before 9G. (07 §64)
 - [ ] **A14** A NAS to test on, before 9D is switched on: an x86-64 Synology "Plus" (DS224+ class), which can later run H6. (07 §64)
 - [ ] **A15** A spare Windows PC and a Mac for the Installer passes from 9D on. (07 §64)
 - [ ] **A16** Decide whether licence keys carry a number of PCs and a binding to the practice (OD-109), before 9E. (07 §64)
-- [ ] **A17** Have a qualified accountant sign the OD-54 sheet (`docs/OD-54_SIGN-OFF.md`) and send back any corrections, before P7.27.
+- [ ] **A17** Have a qualified accountant sign the OD-54 sheet (`docs/OD-54_SIGN-OFF.md`) and send back any corrections, before P7.27. *(owner, 23 Nov 2026): the gate stays; row 3 corrected before signing.*
 - [x] **S2.1** Release Stage 2 (rule 5). *Closed (22 Nov 2026) by OD-119 (a): no practice data yet; no release before S4.5.*
 - [x] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; S4.7 takes its place.*
 - [x] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; one import, after S4.5 (OD-117 (a)).*
@@ -298,7 +298,7 @@ Only the code spans are the order; the words around them say what each group is.
   - every live client has its period in progress stored and, after each filing, the next one (H16, H17);
   - the overdue count is real work only.
 - [ ] **S5.1** Before P8.20, generate a fresh sandbox secret and delete the old one (07 §32 A8).
-- [ ] **S5.2** Before P8.96, the owner stores the sandbox client ID, that secret and the test agent's details as GitHub Actions secrets, never in the repository, a document or a chat.
+- [ ] **S5.2** Before P8.96, the owner stores the sandbox client ID, that secret and the test agent's details as GitHub Actions secrets, never in the repository, a document or a chat. *(owner, 23 Nov 2026): agreed; the owner does them on the Developer Hub and in GitHub's secrets; P8.96's workflow is built meanwhile and skips until the secrets exist.*
 - [ ] **S5.3** Run the manual acceptance script of 07 §29.10 from a development build of the Stage 5 code (`npm run dev`; its scenario picker exists only there, 07 §26.5). It runs on a spare PC with `AETERNA_DATA_DIR` set to a new, empty folder, never on the practice's PCs or a copy of their data, because step 3 gives a client a test VRN. The sandbox secret is typed from the password manager into Settings → HMRC. Afterwards delete the folder, and record the result as a pass.
 - [ ] **S5.4** Record the Stage 5 exit. It passes when:
   - the §29.9 scenario matrix and the fault and idempotency suites pass (P8.65–P8.65b), on fixtures recorded from the sandbox (P8.65c);
@@ -3063,7 +3063,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Commit: `refactor(design): replace or document literal colours in the controls`
   - Note: Toggle's track inset and knob shadow now use the theme's --shadow token; Checkbox's white accent highlight and RadioCards' black-and-white check badge are documented pure-white/black exceptions in 03_UI_Spec §5.3, and the stylesheets, BrandMark, Appearance and the design gallery are split off as P3.36a and P3.36b. Gates on 3a9c69f: npm run gate (typecheck, lint, related tests), tests/renderer/design and tests/shared/design, validate.py (all checks pass), and smoke on a fresh electron-vite build pass.
 
-- [ ] P3.36a Settle the literal colours in the stylesheets and the brand mark
+- [x] P3.36a Settle the literal colours in the stylesheets and the brand mark — e26573a
   - Why: GAP-UI-02, the rest of P3.36's list (P3.36's Acceptance names this task). `styles/glass.css` draws `.btn-primary`'s and `.btn-danger`'s white insets (`rgb(255 255 255 / 0.2)`, `0.32`, `0.16`, `0.22`), their black hover and press shades (`rgb(0 0 0 / var(--hover-shade))`, `--press-shade`) and the specular's white (`.specular`); `styles/print.css` paints the page `#ffffff` and chart strokes and fills `#ffffff`; `components/layout/BrandMark.tsx` has a white inset (`rgb(255_255_255/0.28)`). The print background is in `print.css`, not `styles/index.css` as P3.36 listed it.
   - Files: `src/renderer/src/styles/glass.css`, `src/renderer/src/styles/print.css`, `src/renderer/src/components/layout/BrandMark.tsx`; `docs/03_UI_Spec.md` §5.3
   - Depends on: P3.36
@@ -3071,8 +3071,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/design tests/shared/design`, `python3 docs/design/validate.py`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `refactor/design-scales`
   - Commit: `refactor(design): replace or document literal colours in the stylesheets`
+  - Note: The primary and danger buttons' hover and press shades and the specular now use the --shadow and --highlight tokens, print draws its page and chart texture marks in a new --paper print token, and the white top edges of the two buttons and BrandMark are documented pure-white exceptions in 03_UI_Spec section 5.3 (BrandMark's code is unchanged). Gates on e26573a: npm run gate (typecheck, lint, related tests), tests/renderer/design, tests/shared/design and the print-textures test, validate.py (all checks pass), and smoke on a fresh electron-vite build pass.
 
-- [ ] P3.36b Settle the literal colours in Appearance and the design gallery
+- [x] P3.36b Settle the literal colours in Appearance and the design gallery — 0587dc6
   - Why: GAP-UI-02, the last of P3.36's list. `screens/settings/AppearanceSection.tsx` draws its swatch insets in white and black (`rgb(255_255_255/0.28)`, `rgb(0_0_0/0.25)`, `rgb(255_255_255/0.22)`), and `screens/system/DesignGallery.tsx` a white swatch inset (`rgb(255_255_255/0.18)`).
   - Files: `src/renderer/src/screens/settings/AppearanceSection.tsx`, `src/renderer/src/screens/system/DesignGallery.tsx`; `docs/03_UI_Spec.md` §5.3
   - Depends on: P3.36a
@@ -3080,6 +3081,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `refactor/design-scales`
   - Commit: `refactor(design): replace or document literal colours in the swatches`
+  - Note: The design gallery's colour chip now lights its top edge with the --highlight token; Appearance's theme swatch and mode-preview accent bar keep pure white and black as documented exceptions in 03_UI_Spec section 5.3 (they preview another palette), the Still literal line is gone and GAP-UI-02's row marks the component literals settled. Gates on 0587dc6: npm run gate (typecheck, lint, related tests), tests/renderer/design and smoke on a fresh electron-vite build pass; NotificationBell's urgent count (text-white on the danger fill, outside GAP-UI-02's list) is noted in 03_UI_Spec section 10, not changed.
 
 - [x] P3.37 Apply the serif rule to the setup wizard heading — 5031550
   - Why: GAP-UI-14 (`SetupWizard.tsx:89` is Inter)
@@ -3091,7 +3093,7 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Commit: `fix(auth): apply the serif rule to the setup heading`
   - Note: The setup wizard's h1 now uses the serif at text-unlock-title (its page title, like Unlock's); 03_UI_Spec.md §4.3, §4.4 and GAP-UI-14 record it. Gates on 5031550: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/auth and smoke pass; npx electron-vite build runs at the branch's Full check.
 
-- [ ] P3.37a Draw the figure tables' rules at the strength OD-61 sets
+- [x] P3.37a Draw the figure tables' rules at the strength OD-61 sets — a2dac0a
   - Why: the alignment review (pass 40), from pass 39's list; GAP-UI-17 (P3.94s records it). The chart kit's figures table (`src/renderer/src/components/charts/Charts.tsx`, where P3.47 moves it; `screens/forecast/charts/Charts.tsx:233` today), Forecast's table by person (`src/renderer/src/screens/forecast/ForecastScreen.tsx:180`) and Reports' heading and top-owing rules (`src/renderer/src/screens/reports/ReportsScreen.tsx:23`, `:169`) draw at `border-line/60`, 6 to 7.5 times the hairline token, beside `.hairline` rules elsewhere.
   - Files: `src/renderer/src/components/charts/Charts.tsx`, `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `src/renderer/src/screens/reports/ReportsScreen.tsx`
   - Depends on: P3.37, P3.47, OD-61
@@ -3099,8 +3101,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-forecast.png, night-forecast.png, day-reports.png and night-reports.png
   - Branch: `fix/rule-strengths`, from the integration branch
   - Commit: `fix(design): draw the figure tables' rules at the agreed strength`
+  - Note: The figures table, Forecast's table by person and Reports' heading lines and top-owing table now rule their rows with .hairline instead of border-line/60; no line/40 to line/60 is left in the three files. Gates on a2dac0a: npm run gate (typecheck, lint, related tests) and smoke (after a fresh electron-vite build) pass; day/night forecast and reports screenshots looked at.
 
-- [ ] P3.37b Draw Risk's, the audit log's and the import list's dividers at the strength OD-61 sets
+- [x] P3.37b Draw Risk's, the audit log's and the import list's dividers at the strength OD-61 sets — 9646de9
   - Why: the alignment review (pass 40); GAP-UI-17, as P3.37a: Risk's client rows (`src/renderer/src/screens/risk/RiskScreen.tsx:249`, `:258`, `divide-line/60`, beside the `.hairline` rule P3.94h gave a client's reasons), the audit log's changed fields, column header, entries and footer (`src/renderer/src/screens/security/AuditLogTab.tsx:157`, `:308`, `:314`, `:319`; the footer beside `GlassCard`'s `.hairline` footer) and the list of imports (`src/renderer/src/screens/import/kit.tsx:226`)
   - Files: `src/renderer/src/screens/risk/RiskScreen.tsx`, `src/renderer/src/screens/security/AuditLogTab.tsx`, `src/renderer/src/screens/import/kit.tsx`
   - Depends on: P3.37a
@@ -3108,8 +3111,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-risk.png, night-risk.png and the Security and Import screenshots
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): draw Risk's, the audit log's and the import list's dividers at the agreed strength`
+  - Note: Risk's client rows, the audit log's changed fields, column header, entries and footer, and the list of imports now rule with .hairline instead of line/60; no line/40 to line/60 is left in the three files. Gates on 9646de9: npm run gate (typecheck, lint, related tests) and smoke (after a fresh electron-vite build) pass; day/night risk, security and import screenshots looked at.
 
-- [ ] P3.37c Draw Communications' dividers at the strength OD-61 sets
+- [x] P3.37c Draw Communications' dividers at the strength OD-61 sets — 2c8da8a
   - Why: the alignment review (pass 40); GAP-UI-17, as P3.37a: the *To follow up* list and the compose dialog's suggestions are divided at `divide-line/40` (`src/renderer/src/screens/comms/CommunicationsScreen.tsx:112`, `src/renderer/src/screens/comms/ComposeDialog.tsx:248`), where the app's other divided lists use `divide-line/10`
   - Files: `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/renderer/src/screens/comms/ComposeDialog.tsx`
   - Depends on: P3.37b
@@ -3117,8 +3121,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-communications.png and night-communications.png
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): draw Communications' dividers at the agreed strength`
+  - Note: The To follow up list and the compose dialog's suggestions now take .hairline in place of divide-line/40, so their dividers draw at the hairline token; the acceptance grep over P3.37a to P3.37c's files prints nothing. Gates on 2c8da8a: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke pass; the smoke run's Communications lists are empty, so the dividers are not visible in its screenshots.
 
-- [ ] P3.37d Divide the clients' and Companies House lists at the hairline
+- [x] P3.37d Divide the clients' and Companies House lists at the hairline — 063b15d
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the client file's overview and registers (`src/renderer/src/screens/clients/tabs/OverviewTab.tsx:188`, `src/renderer/src/screens/clients/tabs/RegistersTab.tsx:114`, `:381`) and the Companies House kit (`src/renderer/src/screens/companies-house/kit.tsx:58`)
   - Files: `src/renderer/src/screens/clients/tabs/OverviewTab.tsx`, `src/renderer/src/screens/clients/tabs/RegistersTab.tsx`, `src/renderer/src/screens/companies-house/kit.tsx`
   - Depends on: P3.37c, P3.94n, OD-61
@@ -3126,8 +3131,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the client file's tabs)
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): divide the clients' and Companies House lists at the hairline`
+  - Note: The client file's overview and registers lists and the Companies House kit's list of changes now take .hairline in place of divide-line/10, so their dividers draw at the hairline token in every mode, Reduce transparency included. Gates on 063b15d: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the smoke client has no services or register entries, so the dividers are not visible in its screenshots.
 
-- [ ] P3.37e Divide the Companies House update, onboarding gaps and setup lists at the hairline
+- [x] P3.37e Divide the Companies House update, onboarding gaps and setup lists at the hairline — a9e8374
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the Companies House update dialog (`src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx:84`), the onboarding gaps (`src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx:194`) and the setup's last step (`src/renderer/src/screens/setup/DoneStep.tsx:48`)
   - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`, `src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx`, `src/renderer/src/screens/setup/DoneStep.tsx`
   - Depends on: P3.37d
@@ -3135,8 +3141,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the onboarding gaps; setup-done.png)
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): divide the Companies House update, onboarding gaps and setup lists at the hairline`
+  - Note: The Companies House update dialog's field table, the onboarding gaps list and the setup's last step now take .hairline in place of divide-line/10, so their dividers draw at the hairline token in Day, Night and Reduce transparency. Gates on a9e8374: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 pass) and smoke pass; setup-done.png and the onboarding gaps screenshots checked.
 
-- [ ] P3.37f Divide the Settings lists at the hairline
+- [x] P3.37f Divide the Settings lists at the hairline — 4e626e8
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: Settings → Account, Appearance and People (`src/renderer/src/screens/settings/AccountSection.tsx:184`, `src/renderer/src/screens/settings/AppearanceSection.tsx:72`, `src/renderer/src/screens/settings/PeopleSection.tsx:159`)
   - Files: `src/renderer/src/screens/settings/AccountSection.tsx`, `src/renderer/src/screens/settings/AppearanceSection.tsx`, `src/renderer/src/screens/settings/PeopleSection.tsx`
   - Depends on: P3.37e
@@ -3144,8 +3151,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the Settings sections)
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): divide the Settings lists at the hairline`
+  - Note: The Settings lists in Account, Appearance and People now take .hairline in place of divide-line/10, so their dividers draw at the hairline token in every mode, Reduce transparency included. Gates on 4e626e8: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the Appearance list and the Account and People lists sit below the fold or past the smoke user's data, so the dividers are not visible in its screenshots.
 
-- [ ] P3.37g Divide the invoice, work-in-progress and design gallery lists at the hairline
+- [x] P3.37g Divide the invoice, work-in-progress and design gallery lists at the hairline — 75f088f
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). These lists divide their items at `divide-line/10`, near the token in Day (10 % against 8 %) and equal to it in Night, but fixed: under Reduce transparency, where every hairline takes the strong border (16 to 20 %), they stay at 10 %, fainter than the lines around them in the mode meant to make edges clearer: the invoice dialog (`src/renderer/src/screens/work/InvoiceDialog.tsx:245`, `:266`), work in progress (`src/renderer/src/screens/work/WipScreen.tsx:212`) and the design gallery, which shows the components as the app draws them (`src/renderer/src/screens/system/DesignGallery.tsx:155`, `:200`, `:327`, `:363`, `:484`, `:658`)
   - Files: `src/renderer/src/screens/work/InvoiceDialog.tsx`, `src/renderer/src/screens/work/WipScreen.tsx`, `src/renderer/src/screens/system/DesignGallery.tsx`
   - Depends on: P3.37f
@@ -3153,8 +3161,59 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (work in progress; the design gallery)
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): divide the invoice, work-in-progress and design gallery lists at the hairline`
+  - Note: The invoice dialog's lists, work in progress and the design gallery's lists now take .hairline in place of divide-line/10, so their dividers draw at the hairline token in Day, Night and Reduce transparency. Gates on 75f088f: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the smoke data has no work in progress and the design gallery has no screenshot, so the dividers are not visible in the screenshots. The acceptance grep still finds lists written after pass 40 (the Companies House watch and HMRC screens), split off as P3.37ga to P3.37ge; it prints nothing once P3.37ge is done.
 
-- [ ] P3.37h Draw the Assistant's rules and two separators at the hairline
+- [x] P3.37ga Divide the Companies House watch list and the HMRC identity and VAT filer lists at the hairline — a4787e4
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: the Companies House watch screen's list of clients that differ (`src/renderer/src/screens/companies-house/WatchScreen.tsx:139`), the HMRC identity view's matches and table (`src/renderer/src/screens/hmrc/client/IdentityView.tsx:72`, `:159`) and the VAT filer view (`src/renderer/src/screens/hmrc/client/VatFilerView.tsx:40`)
+  - Files: `src/renderer/src/screens/companies-house/WatchScreen.tsx`, `src/renderer/src/screens/hmrc/client/IdentityView.tsx`, `src/renderer/src/screens/hmrc/client/VatFilerView.tsx`
+  - Depends on: P3.37g
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did).
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the Companies House watch screen; the client file's HMRC tab)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the Companies House watch list and the HMRC identity and VAT filer lists at the hairline`
+  - Note: The Companies House watch screen's list of clients that differ, the HMRC identity view's matches and table, and the VAT filer view's list now take .hairline in place of divide-line/10. Gates on a4787e4: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37gb Divide the HMRC suggestions, authorisation and VAT number check lists at the hairline — b02c089
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: the HMRC suggestions (`src/renderer/src/screens/hmrc/client/SuggestionsView.tsx:58`), authorisation (`src/renderer/src/screens/hmrc/client/AuthorisationView.tsx:144`) and VAT number check (`src/renderer/src/screens/hmrc/vat/VatNumberCheckView.tsx:77`) lists
+  - Files: `src/renderer/src/screens/hmrc/client/SuggestionsView.tsx`, `src/renderer/src/screens/hmrc/client/AuthorisationView.tsx`, `src/renderer/src/screens/hmrc/vat/VatNumberCheckView.tsx`
+  - Depends on: P3.37ga
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did).
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the client file's HMRC tab)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the HMRC suggestions, authorisation and VAT number check lists at the hairline`
+  - Note: The HMRC suggestions, authorisation and VAT number check lists now take .hairline in place of divide-line/10. Gates on b02c089: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37gc Divide the HMRC VAT payments, obligations and Income Tax lists at the hairline — 73262d2
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: the VAT liabilities and payments (`src/renderer/src/screens/hmrc/vat/LiabilitiesPaymentsView.tsx:56`, `:119`, `:131`), the VAT obligations (`src/renderer/src/screens/hmrc/vat/ObligationsView.tsx:58`) and the Income Tax view (`src/renderer/src/screens/hmrc/itsa/IncomeTaxView.tsx:105`, `:213`, `:286`, `:381`, `:407`)
+  - Files: `src/renderer/src/screens/hmrc/vat/LiabilitiesPaymentsView.tsx`, `src/renderer/src/screens/hmrc/vat/ObligationsView.tsx`, `src/renderer/src/screens/hmrc/itsa/IncomeTaxView.tsx`
+  - Depends on: P3.37gb
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did).
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (the client file's HMRC tab)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the HMRC VAT payments, obligations and Income Tax lists at the hairline`
+  - Note: The VAT liabilities and payments, the VAT obligations and the Income Tax view's lists now take .hairline in place of divide-line/10. Gates on 73262d2: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37gd Divide the HMRC shadow, diagnostics and report lists at the hairline — dd4081e
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: Settings → HMRC's What HMRC would change (`src/renderer/src/screens/hmrc/settings/ShadowView.tsx:172`, `:265`, `:362`), Diagnostics (`src/renderer/src/screens/hmrc/settings/DiagnosticsView.tsx:102`, `:181`, `:246`, `:280`) and the report (`src/renderer/src/screens/hmrc/settings/ReportView.tsx:208`), all at `divide-line/60`
+  - Files: `src/renderer/src/screens/hmrc/settings/ShadowView.tsx`, `src/renderer/src/screens/hmrc/settings/DiagnosticsView.tsx`, `src/renderer/src/screens/hmrc/settings/ReportView.tsx`
+  - Depends on: P3.37gc
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did).
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (Settings → HMRC)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the HMRC shadow, diagnostics and report lists at the hairline`
+  - Note: Settings → HMRC's What HMRC would change, Diagnostics and report lists now take .hairline in place of divide-line/60. Gates on dd4081e: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37ge Divide the HMRC API log at the hairline — 620e497
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37g's acceptance asks that, after P3.37d to P3.37g, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` print nothing, but lists written after pass 40 still divide their items at a fixed `divide-line/10` or `divide-line/60`, so under Reduce transparency (and, for `/60`, in every mode) they do not draw at the hairline; split from P3.37g under plan rule 2: Settings → HMRC's API log (`src/renderer/src/screens/hmrc/settings/ApiLogView.tsx:90`, `divide-line/60`), the last list the grep finds
+  - Files: `src/renderer/src/screens/hmrc/settings/ApiLogView.tsx`
+  - Depends on: P3.37gd
+  - Acceptance: as P3.37d, for these files (a `divide-line/60` list also takes `.hairline`, as P3.37b did); after it, `grep -rn 'divide-line/' src/renderer/src --include=*.tsx` prints nothing, which completes P3.37g's acceptance.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of the screens named (Settings → HMRC)
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): divide the HMRC API log at the hairline`
+  - Note: Settings → HMRC's API log now takes .hairline in place of divide-line/60; grep -rn 'divide-line/' src/renderer/src --include=*.tsx now prints nothing, completing P3.37g's acceptance. Gates on 620e497: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass.
+
+- [x] P3.37h Draw the Assistant's rules and two separators at the hairline — 0c3b5b3
   - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). The Assistant's rules above its form and above another person's conversation (`src/renderer/src/screens/assistant/AssistantScreen.tsx:204`, `:249`) are `border-line/10`, and the thin separators in the title bar and the clients list's bulk bar are 1 px fills at `bg-line/25` and `bg-line/20` (`src/renderer/src/components/layout/TitleBar.tsx:31`, `src/renderer/src/screens/clients/ClientsScreen.tsx:424`), rules drawn as fills rather than the fills OD-61 leaves; none follows Reduce transparency
   - Files: `src/renderer/src/screens/assistant/AssistantScreen.tsx`, `src/renderer/src/components/layout/TitleBar.tsx`, `src/renderer/src/screens/clients/ClientsScreen.tsx`
   - Depends on: P3.37g
@@ -3162,8 +3221,19 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at day-assistant.png, night-assistant.png and the clients screenshots
   - Branch: `fix/rule-strengths`
   - Commit: `fix(design): draw the Assistant's rules and two separators at the hairline`
+  - Note: The Assistant's rules above its form and above another person's conversation take .hairline, and the title bar's and the clients bulk bar's separators fill with var(--hairline). Gates on 0c3b5b3: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the HMRC API log's header and footer rules (border-line/60) were left for P3.37ha, a fourth file under plan rule 2.
 
-- [ ] P3.38 Add a text money formatter with bracket negatives
+- [x] P3.37ha Draw the HMRC API log's header and footer rules at the hairline — 68cb5c5
+  - Why: the alignment review (pass 40); OD-61 (decided: every rule and divider at the hairline). P3.37h's acceptance asks that, after P3.37a to P3.37h, the only `line` opacities left in `src/renderer/src` be box and control borders, but Settings → HMRC's API log still rules off its column header and its paging footer at a fixed `border-line/60` (`src/renderer/src/screens/hmrc/settings/ApiLogView.tsx:84`, `:95`), above and below a list that P3.37ge already divides at `.hairline`; split from P3.37h under plan rule 2, as a fourth file
+  - Files: `src/renderer/src/screens/hmrc/settings/ApiLogView.tsx`
+  - Depends on: P3.37h
+  - Acceptance: the header's bottom rule and the footer's top rule take `.hairline` in place of `border-line/60`, so they draw at the token in every mode, like the list between them; with it, P3.37h's acceptance holds: the `line` opacities left in `src/renderer/src` are box and control borders only.
+  - Verify: `npm test -- tests/renderer`; `npm run smoke` and a look at the screenshots of Settings → HMRC's API log
+  - Branch: `fix/rule-strengths`
+  - Commit: `fix(design): draw the HMRC API log's header and footer rules at the hairline`
+  - Note: The API log's column header and paging footer rules take .hairline in place of border-line/60; with it the line opacities left in src/renderer/src are box and control borders only, completing P3.37h's acceptance. Gates on 68cb5c5: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (732 tests) and smoke (after a fresh electron-vite build) pass; the smoke's API log is empty, so the two rules are not in its screenshot.
+
+- [x] P3.38 Add a text money formatter with bracket negatives — 4001889
   - Why: GAP-UI-06 (text figures read `-£12.50`; `<Amount>` shows `(£12.50)`)
   - Files: `src/renderer/src/lib/format.ts`, `tests/renderer/format.test.ts`
   - Depends on: P3.22
@@ -3171,8 +3241,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer/format.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/money-display`
   - Commit: `fix(design): add a text money format with bracketed negatives`
+  - Note: Added formatAmountText to the renderer's format helpers: '(£12.50)' for negatives and '—' for none, as <Amount> shows them, with whole and no-symbol options; formatMoney (shared with main) is unchanged. Gates on 4001889: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/format.test.ts pass; no screen changed, so no smoke.
 
-- [ ] P3.39 Show standalone figures with `<Amount>` on Forecast, the client's work tab and Billing
+- [x] P3.39 Show standalone figures with `<Amount>` on Forecast, the client's work tab and Billing — c873fad
   - Why: GAP-UI-06 (53 calls in 12 files; the most in `ForecastScreen.tsx`, `ClientWorkTab.tsx`, `BillingScreen.tsx`)
   - Files: `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `src/renderer/src/screens/work/ClientWorkTab.tsx`, `src/renderer/src/screens/work/BillingScreen.tsx`
   - Depends on: P3.38, P3.4
@@ -3180,8 +3251,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `fix/money-display`
   - Commit: `fix(work): show standalone money figures with Amount on Forecast and Billing`
+  - Note: StatTile values on Billing and the client's work tab, and Forecast's four cash figures, now use <Amount>; money in sentences, hints, subtitles, confirm bodies, row and aria labels, chart tooltips and FiguresTable rows (the charts kit's table takes strings) uses formatAmountText. Gates on c873fad: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (733 tests), npx electron-vite build and smoke pass.
 
-- [ ] P3.40 Show standalone figures with `<Amount>` in work in progress and receipts
+- [x] P3.40 Show standalone figures with `<Amount>` in work in progress and receipts — 05eed86
   - Why: GAP-UI-06
   - Files: `src/renderer/src/screens/work/WipScreen.tsx`, `src/renderer/src/screens/work/ReceiptDialog.tsx`, `src/renderer/src/screens/work/WipDialog.tsx`
   - Depends on: P3.39
@@ -3189,8 +3261,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: as P3.39
   - Branch: `fix/money-display`
   - Commit: `fix(work): show standalone money figures with Amount for WIP and receipts`
+  - Note: The Unbilled StatTile on Work in progress now uses <Amount>; money in confirm bodies, row and aria labels, subtitles, field hints, invoice choices and toasts in WipScreen, WipDialog and ReceiptDialog uses formatAmountText. Gates on 05eed86: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (733 tests) and smoke pass.
 
-- [ ] P3.41 Show standalone figures with `<Amount>` in invoices and Reports
+- [x] P3.41 Show standalone figures with `<Amount>` in invoices and Reports — aa6018f
   - Why: GAP-UI-06
   - Files: `src/renderer/src/screens/work/InvoiceEditor.tsx`, `src/renderer/src/screens/work/InvoiceDialog.tsx`, `src/renderer/src/screens/reports/ReportsScreen.tsx`
   - Depends on: P3.40, P3.5
@@ -3198,8 +3271,9 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: as P3.39
   - Branch: `fix/money-display`
   - Commit: `fix(work): show standalone money figures with Amount in invoices and Reports`
+  - Note: The Owed to the practice StatTile on Reports now uses <Amount>; money in its overdue hint, aged-debt tooltip and figures table, and in the invoice editor's credit-target choices, toast, issue question and line VAT note and the invoice dialog's receipt and credit-note descriptions, uses formatAmountText. Gates on aa6018f: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (733 tests) and smoke pass.
 
-- [ ] P3.42 Show standalone figures with `<Amount>` in the remaining screens
+- [x] P3.42 Show standalone figures with `<Amount>` in the remaining screens — c4d9e43
   - Why: GAP-UI-06
   - Files: `src/renderer/src/screens/work/OwedTab.tsx`, `src/renderer/src/screens/compliance/DeadlineDialog.tsx`, `src/renderer/src/screens/clients/dialogs/ServiceDialog.tsx`
   - Depends on: P3.41
@@ -3207,6 +3281,17 @@ Small connected components that exist to read one value everywhere — `WriteBut
   - Verify: as P3.39
   - Branch: `fix/money-display`
   - Commit: `fix(work): show standalone money figures with Amount everywhere else`
+  - Note: The repayment hint in the deadline dialog, the service fee's over-a-year hint and Owed by client's row label now use formatAmountText (its figures already used <Amount>). Gates on c4d9e43: npm run gate (typecheck, lint, related tests) and smoke (after a fresh electron-vite build) pass. Forecast's owed tile and Go to…'s invoice subtitles, still on formatPence, are split to P3.42a.
+
+- [x] P3.42a Show Forecast's owed figure with `<Amount>` and Go to…'s invoice amounts with the text format — 1d32697
+  - Why: GAP-UI-06; split from P3.42 under plan rule 2, as a fourth and fifth file: after P3.39–P3.42, `grep -rn "formatMoney\|formatPence" src/renderer/src/screens` still lists Forecast's Owed to the practice tile, whose value `words.ts` builds as a string with `formatPence` (a standalone figure, so P3.39's acceptance asks for `<Amount>`), and the invoice subtitles in Go to… (`src/renderer/src/screens/work/searchProvider.ts:47`), where a credit note's negative gross reads `-£12.50` and not `(£12.50)`
+  - Files: `src/renderer/src/screens/forecast/words.ts`, `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `src/renderer/src/screens/work/searchProvider.ts`
+  - Depends on: P3.42
+  - Acceptance: `words.ts` stays free of React: its owed tile also carries the figure in pence, and Forecast's headline renders that tile's value with `<Amount whole>`; its text (the value string and the overdue detail) and Go to…'s invoice subtitles use `formatAmountText`; `grep -rn "formatMoney\|formatPence" src/renderer/src/screens` prints nothing; existing tests pass unchanged.
+  - Verify: as P3.39
+  - Branch: `fix/money-display`
+  - Commit: `fix(work): show Forecast's owed figure with Amount and search amounts as text`
+  - Note: Forecast's Owed to the practice tile shows its value with <Amount whole> (words.ts, still React-free, gives it the figure in pence); its text and overdue detail and Go to…'s invoice subtitles use formatAmountText, and no screen calls formatMoney or formatPence. Gates on 1d32697: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer (733 tests), npx electron-vite build and smoke pass.
 
 ### 3E. One chart kit
 
@@ -3379,23 +3464,45 @@ Each split below and in §3H is a pure refactor: the container keeps its file na
   - Branch: `refactor/split-register-dialogs`
   - Commit: `refactor(clients): move the last register dialogs out`
 
-- [ ] P3.60 Split Activity → Today
+- [x] P3.60 Split Activity → Today — d34706f
   - Why: R-06 (`screens/activity/TodayTab.tsx`: 322 lines since P3.94w, 312 at `8a01ebf`; 6 queries, 2 mutations, 5 events, and hand-written invalidation at lines 58-60, D-06)
-  - Files: `src/renderer/src/screens/activity/TodayTab.tsx`, `src/renderer/src/screens/activity/TodayTabView.tsx` (new), `src/renderer/src/screens/activity/useTodayTab.ts` (new)
+  - Files: `src/renderer/src/screens/activity/TodayTabView.tsx` (new), `src/renderer/src/screens/activity/useTodayTab.ts` (new); the container `TodayTab.tsx` moves onto them in P3.60a (rule 2: with the presenter-ratchet baselines that fall with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance above; `nextBackupWords` (`:48`) stays exported from `TodayTab.tsx`.
-  - Verify: `npm test -- tests/renderer/insights`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useTodayTab()` holds the tab's six queries (`activity.health`, `notifications.list`, `notifications.count`, `companiesHouse.status`, `companiesHouse.changes`, `activity.day`), its five events (the health's three, read again through `HEALTH_QUERIES`; Companies House's two, through `COMPANIES_HOUSE_QUERIES`, with the finish and stopped toasts of C2.7 and 07 §16.3 item 2), its two mutations, the chosen day, whose changes and kind, and the red-flags-first and by-kind ordering, and defines `nextBackupWords`; `TodayTabView` draws the four sections from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.60a, the split acceptance above, and `nextBackupWords` stays exported from `TodayTab.tsx`.
+  - Verify: `npm test -- tests/renderer/insights tests/renderer/integrations/ch-finish-toast.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-today-tab`
   - Commit: `refactor(insights): split Today into a hook and a presenter`
+  - Note: useTodayTab.ts holds the tab's six queries, five events (health through HEALTH_QUERIES, Companies House through COMPANIES_HOUSE_QUERIES with the finish and stopped toasts), two mutations, the day, whose and kind choices, and nextBackupWords; TodayTabView.tsx draws the four sections from it with no presenter-lint warning. The container moves onto them, with the ratchet baselines, in P3.60a (split off under rule 2). Gates on d34706f: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/insights tests/renderer/integrations/ch-finish-toast.test.tsx pass; no screen changed yet, so no smoke.
 
-- [ ] P3.61 Split Settings → Backups
+- [x] P3.60a Draw Activity → Today from its hook and presenter — 1fc132f
+  - Why: R-06; split off P3.60 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as the container stops calling the API and `useQueryClient()`, which makes the split four code files.
+  - Files: `src/renderer/src/screens/activity/TodayTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.60
+  - Acceptance: `TodayTab.tsx` keeps its file name and default export, calls `useTodayTab()` and draws `TodayTabView` with what it returns, and re-exports `nextBackupWords` from the hook; `API_BASELINE` in the presenter ratchet falls from 111 to 110 and `QUERY_CLIENT_BASELINE` from 14 to 13 in the same commit; the split acceptance above holds for P3.60 and this task together.
+  - Verify: `npm test -- tests/renderer/insights tests/renderer/integrations/ch-finish-toast.test.tsx tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-today-tab`
+  - Commit: `refactor(insights): draw Today from its hook and presenter`
+  - Note: TodayTab.tsx now draws TodayTabView with what useTodayTab() returns (name and default export kept) and re-exports nextBackupWords; the presenter ratchet's API_BASELINE falls from 111 to 110 and QUERY_CLIENT_BASELINE from 14 to 13 in the same commit, so with P3.60 the split acceptance holds. Gates on 1fc132f: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/insights tests/renderer/integrations/ch-finish-toast.test.tsx tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
+
+- [x] P3.61 Split Settings → Backups — 667587d
   - Why: R-06 (`screens/settings/BackupsSection.tsx`: 2 queries, 9 mutations, 2 events)
-  - Files: `src/renderer/src/screens/settings/BackupsSection.tsx`, `src/renderer/src/screens/settings/BackupsSectionView.tsx` (new), `src/renderer/src/screens/settings/useBackupsSection.ts` (new)
+  - Files: `src/renderer/src/screens/settings/BackupsSectionView.tsx` (new), `src/renderer/src/screens/settings/useBackupsSection.ts` (new); the container `BackupsSection.tsx` moves onto them in P3.61a (rule 2: with the presenter-ratchet baselines that fall with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance above.
-  - Verify: `npm test -- tests/renderer/backup`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useBackupsSection()` holds the section's two queries (`backup.status`, `backup.list`), its two events (`backup.progressed` for the progress bar; `backup.changed`, read again through the exported `BACKUP_QUERIES`), its nine mutations with the same toasts, the asks before restore and delete and the password asked again for a restore, the Restore from a file dialog's open state and the moment the section opened, and defines `whenNext`, the Last backup tile's tone and the Next automatic backup tile's words; every mutation that changes what the section shows invalidates through `BACKUP_QUERIES`; `BackupsSectionView` draws the section from its ready state, with the same words and test ids, and raises no presenter-lint warning; with P3.61a, the split acceptance above.
+  - Verify: `npm test -- tests/renderer/backup`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-backups-section`
   - Commit: `refactor(backup): split the backups section into a hook and a presenter`
+  - Note: useBackupsSection.ts holds the section's two queries, two events (backup.changed read again through the exported BACKUP_QUERIES), nine mutations with their toasts, the asks before restore and delete, the restore-file dialog's state, whenNext and the tiles' tone and words; BackupsSectionView.tsx draws the section from it with no presenter-lint warning. The container moves onto them, with the ratchet baselines, in P3.61a (split off under rule 2). Gates on 667587d: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/backup pass; no screen changed yet, so no smoke.
+
+- [x] P3.61a Draw Settings → Backups from its hook and presenter — d0751c0
+  - Why: R-06; split off P3.61 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as the container stops calling the API and `useQueryClient()`, which makes the split four code files.
+  - Files: `src/renderer/src/screens/settings/BackupsSection.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.61
+  - Acceptance: `BackupsSection.tsx` keeps its file name and default export, calls `useBackupsSection()` and chooses `Loading`, `LoadProblem`, the `EmptyState` for a PC where backups can't be made, or `BackupsSectionView` with what it returns; `API_BASELINE` in the presenter ratchet falls from 110 to 109 and `QUERY_CLIENT_BASELINE` from 13 to 12 in the same commit; the existing tests in `tests/renderer/backup` pass unchanged; the split acceptance above holds for P3.61 and this task together.
+  - Verify: `npm test -- tests/renderer/backup tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-backups-section`
+  - Commit: `refactor(backup): draw the backups section from its hook and presenter`
+  - Note: BackupsSection.tsx now chooses Loading, LoadProblem, the unavailable EmptyState or BackupsSectionView with what useBackupsSection() returns (name and default export kept); the presenter ratchet's API_BASELINE falls from 110 to 109 and QUERY_CLIENT_BASELINE from 13 to 12 in the same commit, so with P3.61 the split acceptance holds. Gates on d0751c0: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/backup tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [ ] P3.62 Split the notification bell
   - Why: R-06 (`components/notifications/NotificationBell.tsx`: 3 queries, 3 mutations, 3 events, a store)
@@ -3502,23 +3609,45 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-notifications-tab`
   - Commit: `refactor(insights): split NotificationsTab into a hook and a presenter`
 
-- [ ] P3.72 Split `screens/clients/ClientEditDialog.tsx`
-  - Why: R-06 (512 lines; 1 q, 3 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/clients/ClientEditDialog.tsx`, `src/renderer/src/screens/clients/ClientEditDialogView.tsx` (new), `src/renderer/src/screens/clients/useClientEditDialog.ts` (new)
+- [x] P3.72 Split `screens/clients/ClientEditDialog.tsx` — 307c581
+  - Why: R-06 (572 lines; 1 q, 3 m, 0 e, 1 c)
+  - Files: `src/renderer/src/screens/clients/ClientEditDialogView.tsx` (new), `src/renderer/src/screens/clients/useClientEditDialog.ts` (new); the container `ClientEditDialog.tsx` moves onto them in P3.72a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useClientEditDialog(client, onClose, startAt)` holds the dialog's query (`clients.filterOptions`), its three mutations (`clients.update`, `clients.setStatus`, `clients.delete`, each invalidating through `CLIENT_QUERIES`) and its direct `clients.deleteCheck` call, with the same toasts, the identity recheck and its two asks, the asks before a delete or a change to Former client, the draft, the group shown, the dialog's own checks and the fields they send the person to, and the diff of what changed; `ClientEditDialogView` draws the four groups from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.72a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/clients`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-client-edit-dialog`
   - Commit: `refactor(clients): split ClientEditDialog into a hook and a presenter`
+  - Note: useClientEditDialog.ts holds the dialog's query, three mutations (invalidating through CLIENT_QUERIES) and the deleteCheck call with their toasts, the identity recheck and the asks, the draft, the group and the diff of what changed; ClientEditDialogView.tsx draws the four groups from it with no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.72a (split off under rule 2). Gates on 307c581: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/clients pass; no screen changed yet, so no smoke.
 
-- [ ] P3.73 Split `screens/compliance/DeadlineDialog.tsx`
+- [x] P3.72a Draw the client edit dialog from its hook and presenter — b91a22a
+  - Why: R-06; split off P3.72 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/clients/ClientEditDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.72
+  - Acceptance: `ClientEditDialog.tsx` keeps its file name and its `ClientEditDialog` export with the same props, calls `useClientEditDialog()` and draws `ClientEditDialogView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/clients` pass unchanged; the split acceptance in §3G holds for P3.72 and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-edit-dialog`
+  - Commit: `refactor(clients): draw the client edit dialog from its hook and presenter`
+  - Note: ClientEditDialog.tsx now draws ClientEditDialogView with what useClientEditDialog() returns (name, export and props kept); the presenter ratchet's API_BASELINE falls from 109 to 108 in the same commit (QUERY_CLIENT_BASELINE unchanged), so with P3.72 the split acceptance holds. Gates on b91a22a: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
+
+- [x] P3.73 Split `screens/compliance/DeadlineDialog.tsx` — bf1ed5b
   - Why: R-06 (376 lines; 2 q, 3 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/DeadlineDialog.tsx`, `src/renderer/src/screens/compliance/DeadlineDialogView.tsx` (new), `src/renderer/src/screens/compliance/useDeadlineDialog.ts` (new)
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialogView.tsx` (new), `src/renderer/src/screens/compliance/useDeadlineDialog.ts` (new); the container `DeadlineDialog.tsx` moves onto them in P3.73a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49, P3.42
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useDeadlineDialog(deadline, mode, onClose)` holds the dialog's two queries (`deadlines.get`, and `people.directory` only while the details are shown to someone with `can.assign`), its four mutations (`deadlines.assign`, `deadlines.setHistoric`, `deadlines.markFiled`, `deadlines.markNotNeeded`, each invalidating through `COMPLIANCE_QUERIES`) and Reopen and the toast with Undo from `useDeadlineActions()`, with the same toasts, the ask before Treat as history or live work, the mode shown and Back or Cancel, and both forms' fields, checks and refusals (each form starting afresh whenever it is opened); `DeadlineDialogView` draws the details, Mark filed and Not needed from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.73a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-deadline-dialog`
   - Commit: `refactor(compliance): split DeadlineDialog into a hook and a presenter`
+  - Note: useDeadlineDialog.ts holds the dialog's two queries (people.directory only while the details are shown to someone who can assign), four mutations (invalidating through COMPLIANCE_QUERIES) and Reopen with their toasts, the ask before Treat as history or live work, the mode and both forms' state, each form starting afresh when opened; DeadlineDialogView.tsx draws the three views from it with no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.73a (split off under rule 2). Gates on bf1ed5b: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/compliance pass; no screen changed yet, so no smoke.
+
+- [x] P3.73a Draw the deadline dialog from its hook and presenter — fd241b5
+  - Why: R-06; split off P3.73 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.73
+  - Acceptance: `DeadlineDialog.tsx` keeps its file name, its `DeadlineDialog` export with the same props and its `DeadlineDialogMode` and `DeadlineDialogProps` types (the mode re-exported from `useDeadlineDialog.ts`), calls `useDeadlineDialog()` and draws `DeadlineDialogView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/compliance` pass unchanged; the split acceptance in §3G holds for P3.73 and this task together.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-deadline-dialog`
+  - Commit: `refactor(compliance): draw the deadline dialog from its hook and presenter`
+  - Note: DeadlineDialog.tsx now draws DeadlineDialogView with what useDeadlineDialog() returns (name, export, props and DeadlineDialogMode kept); the presenter ratchet's API_BASELINE falls from 108 to 107 in the same commit (QUERY_CLIENT_BASELINE unchanged), so with P3.73 the split acceptance holds. Gates on fd241b5: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [ ] P3.74 Split `screens/settings/VaultSection.tsx`
   - Why: R-06 (363 lines; 0 q, 5 m, 0 e, 0 c)
@@ -3682,14 +3811,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-task-dialog`
   - Commit: `refactor(work): split TaskDialog into a hook and a presenter`
 
-- [ ] P3.92 Split `screens/import/PasswordsPanel.tsx`
+- [x] P3.92 Split `screens/import/PasswordsPanel.tsx` — 266035d
   - Why: R-06 (213 lines; 0 q, 1 m, 0 e, 3 c)
-  - Files: `src/renderer/src/screens/import/PasswordsPanel.tsx`, `src/renderer/src/screens/import/PasswordsPanelView.tsx` (new), `src/renderer/src/screens/import/usePasswordsPanel.ts` (new)
+  - Files: `src/renderer/src/screens/import/PasswordsPanelView.tsx` (new), `src/renderer/src/screens/import/usePasswordsPanel.ts` (new); the container `PasswordsPanel.tsx` moves onto them in P3.92a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `usePasswordsPanel(token)` holds the panel's preview and load (`import.previewPasswords`, `import.loadPasswords`, with the ask before Load and the same toast), the busy, problem and loaded states, the way to Settings → Vault, and the permission form's state and `vault.recordConsents` mutation (invalidating through `VAULT_QUERIES`, with the same toast, then reading the preview again); `PasswordsPanelView` draws the panel and the permission form from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.92a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-passwords-panel`
   - Commit: `refactor(import): split PasswordsPanel into a hook and a presenter`
+  - Note: usePasswordsPanel.ts holds the panel's preview and load (with the ask before Load and its toast), the busy, problem and loaded states, the way to Settings → Vault and the permission form with vault.recordConsents through VAULT_QUERIES; PasswordsPanelView.tsx draws the panel and form from it with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.92a (split off under rule 2). Gates on 266035d: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/import pass; no screen changed yet, so no smoke.
+
+- [x] P3.92a Draw the workbook's passwords panel from its hook and presenter — 6f7a8b4
+  - Why: R-06; split off P3.92 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/import/PasswordsPanel.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.92
+  - Acceptance: `PasswordsPanel.tsx` keeps its file name and named export `PasswordsPanel({ token, compact })`, calls `usePasswordsPanel(token)` and draws `PasswordsPanelView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit; the existing tests in `tests/renderer/import` pass unchanged; the split acceptance in §3G holds for P3.92 and this task together.
+  - Verify: `npm test -- tests/renderer/import tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-passwords-panel`
+  - Commit: `refactor(import): draw the passwords panel from its hook and presenter`
+  - Note: PasswordsPanel.tsx now draws PasswordsPanelView with what usePasswordsPanel(token) returns (name and named export kept); the presenter ratchet's API_BASELINE falls from 107 to 106 in the same commit, so with P3.92 the split acceptance holds. Gates on 6f7a8b4: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/import tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [ ] P3.93 Split `screens/clients/QuickAddDialog.tsx`
   - Why: R-06 (198 lines; 3 q, 1 m, 0 e, 0 c)
@@ -3700,14 +3840,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-quick-add-dialog`
   - Commit: `refactor(clients): split QuickAddDialog into a hook and a presenter`
 
-- [ ] P3.94 Split `screens/import/ImportFlow.tsx`
+- [x] P3.94 Split `screens/import/ImportFlow.tsx` — 7be6b31
   - Why: R-06 (212 lines since P3.94a; 194 at `8a01ebf`, the count §3H was ordered by, so it stays after P3.93; 0 q, 0 m, 0 e, 4 c). Since P3.94a it also works out how many of the workbook's clients aren't linked yet (`ImportFlow.tsx:113-114`), which moves into the hook with the rest
-  - Files: `src/renderer/src/screens/import/ImportFlow.tsx`, `src/renderer/src/screens/import/ImportFlowView.tsx` (new), `src/renderer/src/screens/import/useImportFlow.ts` (new)
+  - Files: `src/renderer/src/screens/import/ImportFlowView.tsx` (new), `src/renderer/src/screens/import/useImportFlow.ts` (new); the container `ImportFlow.tsx` moves onto them in P3.94z (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.92 and P3.92a found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useImportFlow({ imported, onImported })` holds the flow's choose, preview, commit and save (`import.chooseFile`, `import.preview`, `import.commit`, `import.saveReport`, with the same toasts and the refresh after the commit), the file, report, done, busy and error states, Try again, the count of the workbook's clients not linked yet, when the passwords show and the passwords panel's key; `ImportFlowView` draws the flow from what it returns, with the same words, fold titles and test ids, and raises no presenter-lint warning; with P3.94z, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-import-flow`
   - Commit: `refactor(import): split ImportFlow into a hook and a presenter`
+  - Note: useImportFlow.ts holds the flow's choose, preview, commit and save with their toasts and refresh, its states, Try again, the unlinked-client count and when the passwords show; ImportFlowView.tsx draws the flow from it with the same words, fold titles and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.94z (split off under rule 2). Gates on 7be6b31: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/import pass; no screen changed yet, so no smoke.
+
+- [x] P3.94z Draw the import flow from its hook and presenter — e9804e8
+  - Why: R-06; split off P3.94 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/import/ImportFlow.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.94
+  - Acceptance: `ImportFlow.tsx` keeps its file name and named export `ImportFlow({ can, imported, compact, onImported })` with `ImportFlowProps`, calls `useImportFlow({ imported, onImported })` and draws `ImportFlowView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit; the existing tests in `tests/renderer/import` pass unchanged; the split acceptance in §3G holds for P3.94 and this task together.
+  - Verify: `npm test -- tests/renderer/import tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-import-flow`
+  - Commit: `refactor(import): draw the import flow from its hook and presenter`
+  - Note: ImportFlow.tsx now draws ImportFlowView with what useImportFlow() returns (name, props and named export kept); the presenter ratchet's API_BASELINE falls from 106 to 105 in the same commit, so with P3.94 the split acceptance holds. Gates on e9804e8: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/import tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [x] P3.94a Reach the passwords panel whenever a workbook is chosen after an import — 758d029, bf2609b
   - Why: `07_Onboarding_Corrections.md` §1, §8; GAP-15. `PasswordsPanel` is mounted only in the render after a commit, while the file token lives (`ImportFlow.tsx:173-183`); Settings → Import's button promises "load the passwords" but leads to a flow that needs another Import
@@ -4177,14 +4328,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-reports-screen`
   - Commit: `refactor(analytics): split ReportsScreen into a hook and a presenter`
 
-- [ ] P3.109 Split `screens/practice/ClientReferencesTab.tsx`
+- [x] P3.109 Split `screens/practice/ClientReferencesTab.tsx` — 3f77921
   - Why: R-06 (254 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/practice/ClientReferencesTab.tsx`, `src/renderer/src/screens/practice/ClientReferencesTabView.tsx` (new), `src/renderer/src/screens/practice/useClientReferencesTab.ts` (new)
+  - Files: `src/renderer/src/screens/practice/ClientReferencesTabView.tsx` (new), `src/renderer/src/screens/practice/useClientReferencesTab.ts` (new); the container `ClientReferencesTab.tsx` moves onto them in P3.109a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.92 and P3.92a found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useClientReferencesTab(clientId)` holds the tab's query (`references.forClient`) with its loading and problem states, the held and missing references on the client record, the reference, authorisation and permission dialogs' open state, and Withdraw permission (`vault.withdrawConsent`, invalidating through `REFERENCE_QUERIES` and `VAULT_QUERIES`, with the same ask first and the same toasts); `ClientReferencesTabView` draws the tab from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.109a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-client-references-tab`
   - Commit: `refactor(references): split ClientReferencesTab into a hook and a presenter`
+  - Note: useClientReferencesTab.ts holds the tab's references.forClient query with its loading and problem states, the held and missing references, the three dialogs' open state and Withdraw permission (vault.withdrawConsent through REFERENCE_QUERIES and VAULT_QUERIES, same ask and toasts); ClientReferencesTabView.tsx draws the tab from it with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.109a (split off under rule 2). Gates on 3f77921: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/references pass; no screen changed yet, so no smoke.
+
+- [x] P3.109a Draw the client's References tab from its hook and presenter — 9cb1525
+  - Why: R-06; split off P3.109 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/practice/ClientReferencesTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.109
+  - Acceptance: `ClientReferencesTab.tsx` keeps its file name and default export `ClientReferencesTab({ clientId })` with `ClientFileTabProps`, calls `useClientReferencesTab(clientId)`, draws the same problem and loading states, and otherwise `ClientReferencesTabView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.109 and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-references-tab`
+  - Commit: `refactor(references): draw the References tab from its hook and presenter`
+  - Note: ClientReferencesTab.tsx now draws ClientReferencesTabView with what useClientReferencesTab(clientId) returns, with the same problem and loading states (name, props and default export kept); the presenter ratchet's API_BASELINE falls from 105 to 104 in the same commit, so with P3.109 the split acceptance holds. Gates on 9cb1525: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [ ] P3.110 Split `screens/work/ClientWorkTab.tsx`
   - Why: R-06 (253 lines; 1 q, 1 m, 0 e, 0 c)
@@ -4233,14 +4395,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-data-explorer`
   - Commit: `refactor(import): split DataExplorer into a hook and a presenter`
 
-- [ ] P3.113 Split `screens/compliance/DeadlinesScreen.tsx`
+- [x] P3.113 Split `screens/compliance/DeadlinesScreen.tsx` — e82d9d3
   - Why: R-06 (233 lines; 2 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/DeadlinesScreen.tsx`, `src/renderer/src/screens/compliance/DeadlinesScreenView.tsx` (new), `src/renderer/src/screens/compliance/useDeadlinesScreen.ts` (new)
+  - Files: `src/renderer/src/screens/compliance/DeadlinesScreenView.tsx` (new), `src/renderer/src/screens/compliance/useDeadlinesScreen.ts` (new); the container `DeadlinesScreen.tsx` moves onto them in P3.113a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.92 and P3.109 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useDeadlinesScreen(params)` holds the screen's queries (`deadlines.list` for the chosen view, window, kind, whose and search; `deadlines.list` again for the overdue ones while the window leaves them out (C6.14b); `deadlines.summary`), the link that opens the list filtered, the `/` shortcut to the search, the deadline dialog's open state, the Health check from `useDeadlineHealth()`, the header's line and where its buttons go, and `NEXT_WINDOW` (exported, for C15.10b); `DeadlinesScreenView` draws the header, chips, overdue section, list, empty states and dialogs from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.113a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-deadlines-screen`
   - Commit: `refactor(compliance): split DeadlinesScreen into a hook and a presenter`
+  - Note: useDeadlinesScreen.ts holds the screen's deadlines.list queries (the list, and the overdue section while the window leaves it out), deadlines.summary, the filtering link, the / shortcut, the dialog's open state, the Health check, the header's line and NEXT_WINDOW (exported); DeadlinesScreenView.tsx draws the screen from it with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.113a (split off under rule 2). Gates on e82d9d3: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts pass; no screen changed yet, so no smoke.
+
+- [x] P3.113a Draw the Deadlines screen from its hook and presenter — e6b54a9
+  - Why: R-06; split off P3.113 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/DeadlinesScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.113
+  - Acceptance: `DeadlinesScreen.tsx` keeps its file name and default export `DeadlinesScreen({ params }: ScreenProps)`, calls `useDeadlinesScreen(params)` and draws `DeadlinesScreenView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/compliance` pass unchanged; the split acceptance in §3G holds for P3.113 and this task together.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-deadlines-screen`
+  - Commit: `refactor(compliance): draw the Deadlines screen from its hook and presenter`
+  - Note: DeadlinesScreen.tsx now draws DeadlinesScreenView with what useDeadlinesScreen(params) returns (name, props and default export kept); the presenter ratchet's API_BASELINE falls from 104 to 103 in the same commit, so with P3.113 the split acceptance holds. Gates on e6b54a9: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [ ] P3.114 Split `components/recovery/RestoreDialog.tsx`
   - Why: R-06 (223 lines; 0 q, 2 m, 0 e, 0 c)
@@ -4260,14 +4433,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-login-dialog`
   - Commit: `refactor(references): split LoginDialog into a hook and a presenter`
 
-- [ ] P3.116 Split `screens/auth/SignInScreen.tsx`
+- [x] P3.116 Split `screens/auth/SignInScreen.tsx` — fed4565
   - Why: R-06 (195 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/auth/SignInScreen.tsx`, `src/renderer/src/screens/auth/SignInScreenView.tsx` (new), `src/renderer/src/screens/auth/useSignInScreen.ts` (new)
+  - Files: `src/renderer/src/screens/auth/SignInScreenView.tsx` (new), `src/renderer/src/screens/auth/useSignInScreen.ts` (new), `src/renderer/src/screens/auth/SecondFactorCard.tsx` (new: the code step moved out as its own component, as `NewPasswordForm` and `InviteFlow` are, so it still starts afresh each time it is shown); the container `SignInScreen.tsx` moves onto them in P3.116a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.92, P3.109 and P3.113 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useSignInScreen(status)` holds the step shown (sign-in card, code, own password, invitation) and the sign-in card's state: `dev.firstUser` (development builds, no username remembered), `auth.signIn` (invalidating `auth.status`; a temporary password or a second factor moves on to its step; a refusal empties the password and focuses its box), the username last used here, the sign-out notice, the Forgotten your password? help and the closed-data line's status; Back starts the card afresh, as its remount did; `SignInScreenView` draws the card and the steps from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.116a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-sign-in-screen`
   - Commit: `refactor(auth): split SignInScreen into a hook and a presenter`
+  - Note: useSignInScreen.ts holds the step shown and the sign-in card's state (dev.firstUser, auth.signIn, the username last used here, the sign-out notice, the help; Back starts the card afresh); SignInScreenView.tsx draws the card and the steps from it with the same words and test ids and no presenter-lint warning, and the code step moved into SecondFactorCard.tsx beside NewPasswordForm and InviteFlow. The container moves onto them, with the ratchet baseline, in P3.116a (split off under rule 2). Gates on fed4565: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts pass; no screen changed yet, so no smoke.
+
+- [x] P3.116a Draw the sign-in screen from its hook and presenter — 9ea89aa
+  - Why: R-06; split off P3.116 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/auth/SignInScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.116
+  - Acceptance: `SignInScreen.tsx` keeps its file name and its `SignInScreen({ status }: { status: AuthStatus })` export, calls `useSignInScreen(status)` and draws `SignInScreenView` with what it returns (its own `SignInCard` and `SecondFactorCard` go); `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.116 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-sign-in-screen`
+  - Commit: `refactor(auth): draw the sign-in screen from its hook and presenter`
+  - Note: SignInScreen.tsx now draws SignInScreenView with what useSignInScreen(status) returns (name, props and export kept; its own sign-in and code cards gone); the presenter ratchet's API_BASELINE falls from 103 to 102 in the same commit, so with P3.116 the split acceptance holds. Gates on 9ea89aa: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts tests/renderer/design/shell.test.tsx and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [ ] P3.117 Split `screens/auth/InviteFlow.tsx`
   - Why: R-06 (189 lines; 0 q, 2 m, 0 e, 0 c)
@@ -4323,14 +4507,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-billing-settings-dialog`
   - Commit: `refactor(work): split BillingSettingsDialog into a hook and a presenter`
 
-- [ ] P3.123 Split `screens/data/IssuesScreen.tsx`
+- [x] P3.123 Split `screens/data/IssuesScreen.tsx` — 4d51883
   - Why: R-06 (153 lines; 2 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/data/IssuesScreen.tsx`, `src/renderer/src/screens/data/IssuesScreenView.tsx` (new), `src/renderer/src/screens/data/useIssuesScreen.ts` (new)
+  - Files: `src/renderer/src/screens/data/IssuesScreenView.tsx` (new), `src/renderer/src/screens/data/useIssuesScreen.ts` (new); the container `IssuesScreen.tsx` moves onto them in P3.123a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113 and P3.116 found)
   - Depends on: P3.3, P3.49, P3.13
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useIssuesScreen(params)` holds the screen's queries (`issues.list` for the chosen view, severity, source, words and client, keeping the previous page while the next loads; `issues.summary`), the filters read once from the route, the tick boxes, the issue dialog's open state, Clear (which also takes a client off the route), the totals' links, the header's line, and the bulk actions from `useIssueActions()` (invalidating through `ISSUE_QUERIES`); `IssuesScreenView` draws the header and totals, the search and filters, the bulk bar, the list with its empty states, the load problems and the dialog from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.123a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-issues-screen`
   - Commit: `refactor(aml): split IssuesScreen into a hook and a presenter`
+  - Note: useIssuesScreen.ts holds the screen's issues.list and issues.summary queries, the filters read from the route, the tick boxes, the dialog's open state, Clear, the totals' links, the header's line and the bulk actions from useIssueActions(); IssuesScreenView.tsx draws the screen from it with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.123a (split off under rule 2). Gates on 4d51883: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts pass; no screen changed yet, so no smoke.
+
+- [x] P3.123a Draw the Data issues screen from its hook and presenter — 25b0040
+  - Why: R-06; split off P3.123 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/data/IssuesScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.123
+  - Acceptance: `IssuesScreen.tsx` keeps its file name and default export `IssuesScreen({ params }: ScreenProps)`, calls `useIssuesScreen(params)` and draws `IssuesScreenView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/aml` pass unchanged; the split acceptance in §3G holds for P3.123 and this task together.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-issues-screen`
+  - Commit: `refactor(aml): draw the Data issues screen from its hook and presenter`
+  - Note: IssuesScreen.tsx keeps its name and default export and draws IssuesScreenView from useIssuesScreen(params); API_BASELINE falls from 102 to 101 (QUERY_CLIENT_BASELINE unchanged). Gates on 25b0040: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
 - [ ] P3.124 Split `screens/settings/FirmSection.tsx`
   - Why: R-06 (142 lines; 1 q, 1 m, 0 e, 0 c)
@@ -4350,14 +4545,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-communications-screen`
   - Commit: `refactor(comms): split CommunicationsScreen into a hook and a presenter`
 
-- [ ] P3.126 Split `screens/compliance/ClientDeadlinesTab.tsx`
+- [x] P3.126 Split `screens/compliance/ClientDeadlinesTab.tsx` — 215c281
   - Why: R-06 (123 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx`, `src/renderer/src/screens/compliance/ClientDeadlinesTabView.tsx` (new), `src/renderer/src/screens/compliance/useClientDeadlinesTab.ts` (new)
+  - Files: `src/renderer/src/screens/compliance/ClientDeadlinesTabView.tsx` (new), `src/renderer/src/screens/compliance/useClientDeadlinesTab.ts` (new); the container `ClientDeadlinesTab.tsx` moves onto them in P3.126a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113, P3.116 and P3.123 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useClientDeadlinesTab(clientId)` holds the tab's query (`deadlines.forClient`), its mutation (`deadlines.recheck`, invalidating through `COMPLIANCE_QUERIES`, with the same toasts), the deadline dialog's open state, and where the "can't be worked out yet" and Add services buttons go; `ClientDeadlinesTabView` draws the load problem, the loading state, the former-client state and the four cards from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.126a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-client-deadlines-tab`
   - Commit: `refactor(compliance): split ClientDeadlinesTab into a hook and a presenter`
+  - Note: useClientDeadlinesTab.ts holds the tab's deadlines.forClient query, the deadlines.recheck mutation with its toasts (through COMPLIANCE_QUERIES), the dialog's open state and where the fix and Add services buttons go; ClientDeadlinesTabView.tsx draws the tab from it with the same words and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.126a (split off under rule 2). Gates on 215c281: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts pass; no screen changed yet, so no smoke.
+
+- [x] P3.126a Draw the client file's Deadlines tab from its hook and presenter — 67d219b
+  - Why: R-06; split off P3.126 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.126
+  - Acceptance: `ClientDeadlinesTab.tsx` keeps its file name and default export `ClientDeadlinesTab({ clientId }: ClientFileTabProps)`, calls `useClientDeadlinesTab(clientId)` and draws `ClientDeadlinesTabView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/compliance` pass unchanged; the split acceptance in §3G holds for P3.126 and this task together.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-deadlines-tab`
+  - Commit: `refactor(compliance): draw the client file's Deadlines tab from its hook and presenter`
+  - Note: ClientDeadlinesTab.tsx keeps its name and default export and draws ClientDeadlinesTabView from useClientDeadlinesTab(clientId); API_BASELINE falls from 101 to 100 (QUERY_CLIENT_BASELINE unchanged). Gates on 67d219b: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
 - [ ] P3.127 Split `screens/settings/AssistantSection.tsx`
   - Why: R-06 (119 lines; 1 q, 1 m, 0 e, 0 c)
@@ -4377,14 +4583,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-service-dialog`
   - Commit: `refactor(clients): split ServiceDialog into a hook and a presenter`
 
-- [ ] P3.129 Split `screens/setup/VaultStep.tsx`
+- [x] P3.129 Split `screens/setup/VaultStep.tsx` — e6376f9
   - Why: R-06 (116 lines; 0 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/setup/VaultStep.tsx`, `src/renderer/src/screens/setup/VaultStepView.tsx` (new), `src/renderer/src/screens/setup/useVaultStep.ts` (new)
+  - Files: `src/renderer/src/screens/setup/VaultStepView.tsx` (new), `src/renderer/src/screens/setup/useVaultStep.ts` (new); the container `VaultStep.tsx` moves onto them in P3.129a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113, P3.116, P3.123 and P3.126 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useVaultStep({ next, back, isFirst })` holds the step's vault status (`vault.status` through `useVaultStatus()`), its two mutations (`vault.printSheet`, `vault.saveSheetPdf`, each after the password is asked again and invalidating through `VAULT_QUERIES`, with the same toasts), the ask before carrying on without printing, and Back and Skip for now; `VaultStepView` draws the three points, the load problem, the loading state, set-up (or who can), and the set-up vault with its print and PDF buttons from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.129a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-vault-step`
   - Commit: `refactor(auth): split VaultStep into a hook and a presenter`
+  - Note: useVaultStep.ts holds the step's vault status, the vault.printSheet and vault.saveSheetPdf mutations behind withReauth with their toasts (through VAULT_QUERIES), the ask before carrying on without printing, and Back and Skip; VaultStepView.tsx draws the step from it with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.129a (split off under rule 2). Gates on e6376f9: npm run gate (typecheck, lint, related tests) and npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts pass; no screen changed yet, so no smoke.
+
+- [x] P3.129a Draw the wizard's Vault passphrase step from its hook and presenter — 6d937f7
+  - Why: R-06; split off P3.129 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/setup/VaultStep.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.129
+  - Acceptance: `VaultStep.tsx` keeps its file name and default export `VaultStep(props: SetupStepProps)`, calls `useVaultStep()` and draws `VaultStepView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the step never called `useQueryClient()`); the existing tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.129 and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-vault-step`
+  - Commit: `refactor(auth): draw the wizard's Vault passphrase step from its hook and presenter`
+  - Note: VaultStep.tsx keeps its name and default export and draws VaultStepView from useVaultStep({ next, back, isFirst }); API_BASELINE falls from 100 to 99 (QUERY_CLIENT_BASELINE unchanged). Gates on 6d937f7: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
 - [ ] P3.130 Split `screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`
   - Why: R-06 (106 lines; 1 q, 1 m, 0 e, 0 c)
@@ -4485,14 +4702,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-aml-tab`
   - Commit: `refactor(compliance): split AmlTab into a hook and a presenter`
 
-- [ ] P3.141 Split `screens/aml/IssuesTable.tsx`
+- [x] P3.141 Split `screens/aml/IssuesTable.tsx` — 2754f6f
   - Why: R-06 (214 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/aml/IssuesTable.tsx`, `src/renderer/src/screens/aml/IssuesTableView.tsx` (new), `src/renderer/src/screens/aml/useIssuesTable.ts` (new)
+  - Files: `src/renderer/src/screens/aml/IssuesTableView.tsx` (new), `src/renderer/src/screens/aml/useIssuesTable.ts` (new), `src/shared/domain/aml.ts`; the container `IssuesTable.tsx` moves onto them in P3.141a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.129 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useIssuesTable.ts` holds `useIssueActions()` (the `issues.setStatus` mutation, invalidating through `ISSUE_QUERIES`, with the same toasts), `useWaiveDialog(onWaive)` (the reason and its check) and `useIssuesBulkBar(selected, onClear, actions)` (the ticked ids, the four status changes that clear the ticks once done, and the Waive… dialog's open state); `IssuesTableView.tsx` draws `WaiveDialogView`, `BulkBarView` and `IssuesTableView` from what they return, with the same words, columns and test ids, and raises no presenter-lint warning; the severity order, the record column's two lines and the status-change message move to `@shared/domain/aml` (`ISSUE_SEVERITY_RANK`, `issueRecordLines`, `issueStatusChangedMessage`); with P3.141a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-issues-table`
   - Commit: `refactor(aml): split IssuesTable into a hook and a presenter`
+  - Note: useIssuesTable.ts holds useIssueActions() (issues.setStatus with its toasts, through ISSUE_QUERIES), useWaiveDialog() and useIssuesBulkBar(); IssuesTableView.tsx draws WaiveDialogView, BulkBarView and IssuesTableView from them with the same words and test ids and no presenter-lint warning; the severity order, record lines and status-change message move to @shared/domain/aml. The container moves onto them, with the ratchet baseline, in P3.141a (split off under rule 2). Gates on 2754f6f: npm run gate (typecheck, lint, related tests) passes; no screen changed yet, so no smoke.
+
+- [x] P3.141a Draw the data issues table from its hook and presenter — 0c7afc6
+  - Why: R-06; split off P3.141 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/aml/IssuesTable.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.141
+  - Acceptance: `IssuesTable.tsx` keeps its file name and its exports (`useIssueActions`, `IssueActions`, `WaiveDialog`, `BulkBar`, `IssuesTable`, `IssuesTableProps`) with the same props, so `IssueDialog.tsx`, `ClientIssuesTab.tsx`, `useIssuesScreen.ts` and `IssuesScreenView.tsx` do not change; `WaiveDialog` and `BulkBar` call `useWaiveDialog()` and `useIssuesBulkBar()` and draw `WaiveDialogView` and `BulkBarView`, `IssuesTable` draws `IssuesTableView`, and `useIssueActions` is re-exported from `useIssuesTable.ts`; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the file never called `useQueryClient()`); the existing tests in `tests/renderer/aml` pass unchanged; the split acceptance in §3G holds for P3.141 and this task together.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-issues-table`
+  - Commit: `refactor(aml): draw the data issues table from its hook and presenter`
+  - Note: IssuesTable.tsx keeps its name and exports and draws WaiveDialogView, BulkBarView and IssuesTableView from useWaiveDialog(), useIssuesBulkBar() and the props, re-exporting useIssueActions; API_BASELINE falls from 99 to 98 (QUERY_CLIENT_BASELINE unchanged). Gates on 0c7afc6: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
 - [ ] P3.142 Split the aml kit
   - Why: R-06 (202 lines; 0 q, 1 m, 0 e, 0 c)
@@ -4593,14 +4821,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-client-conversation`
   - Commit: `refactor(comms): split ClientConversation into a hook and a presenter`
 
-- [ ] P3.153 Split `screens/aml/IssueDialog.tsx`
+- [x] P3.153 Split `screens/aml/IssueDialog.tsx` — 3b1b8aa
   - Why: R-06 (139 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx`, `src/renderer/src/screens/aml/IssueDialogView.tsx` (new), `src/renderer/src/screens/aml/useIssueDialog.ts` (new)
+  - Files: `src/renderer/src/screens/aml/IssueDialogView.tsx` (new), `src/renderer/src/screens/aml/useIssueDialog.ts` (new), `src/shared/domain/aml.ts`; the container `IssueDialog.tsx` moves onto them in P3.153a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.141 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useIssueDialog(issue, onClose)` holds the status changes through `useIssueActions()` (each closing the dialog once done), the note being written with its Undo and its save (`issues.setNote`, invalidating through `ISSUE_QUERIES`, with the same toasts), the Waive… dialog's open state and the way to the record the issue concerns; `IssueDialogView.tsx` draws the dialog from what it returns, with the same words and test ids, takes the Waive… dialog as a node, and raises no presenter-lint warning; the label of the last status change (Resolved, Waived, Picked up, Reopened) moves to `@shared/domain/aml` (`issueStatusChangeLabel`); with P3.153a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-issue-dialog`
   - Commit: `refactor(aml): split IssueDialog into a hook and a presenter`
+  - Note: useIssueDialog.ts holds the status changes (through useIssueActions()), the note with its Undo and save (issues.setNote through ISSUE_QUERIES), the Waive… dialog's open state and the way to the record; IssueDialogView.tsx draws the dialog from it with the same words and test ids and no presenter-lint warning; the last status change's label moves to @shared/domain/aml (issueStatusChangeLabel). The container moves onto them, with the ratchet baseline, in P3.153a (split off under rule 2). Gates on 3b1b8aa: npm run gate (typecheck, lint, related tests) passes; no screen changed yet, so no smoke.
+
+- [x] P3.153a Draw the data issue dialog from its hook and presenter — bbee9b2
+  - Why: R-06; split off P3.153 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.153
+  - Acceptance: `IssueDialog.tsx` keeps its file name and its `IssueDialog` export with the same props, so `ClientIssuesTab.tsx` and `IssuesScreenView.tsx` do not change; it calls `useIssueDialog()` and draws `IssueDialogView`, passing the `WaiveDialog` from `IssuesTable.tsx` as the Waive… dialog; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the file never called `useQueryClient()`); the existing tests in `tests/renderer/aml` pass unchanged; the split acceptance in §3G holds for P3.153 and this task together.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-issue-dialog`
+  - Commit: `refactor(aml): draw the data issue dialog from its hook and presenter`
+  - Note: IssueDialog.tsx keeps its name, export and props, calls useIssueDialog() and draws IssueDialogView with the WaiveDialog from IssuesTable.tsx as the Waive… dialog; API_BASELINE falls from 98 to 97 (QUERY_CLIENT_BASELINE unchanged). Gates on bbee9b2: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
 - [ ] P3.154 Split `screens/work/BillingScreen.tsx`
   - Why: R-06 (139 lines; 1 q, 0 m, 0 e, 0 c)
@@ -4611,14 +4850,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-billing-screen`
   - Commit: `refactor(work): split BillingScreen into a hook and a presenter`
 
-- [ ] P3.155 Split the compliance kit
+- [x] P3.155 Split the compliance kit — 052dc80
   - Why: R-06 (133 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/kit.tsx`, `src/renderer/src/screens/compliance/ComplianceKitView.tsx` (new), `src/renderer/src/screens/compliance/useComplianceKit.ts` (new)
+  - Files: `src/renderer/src/screens/compliance/kit.tsx`, `src/renderer/src/screens/compliance/ComplianceKitView.tsx` (new); the hook `useComplianceKit.ts` follows in P3.155a (rule 2: with the presenter-ratchet baseline that falls when `kit.tsx` stops calling the API, the split is four code files, as P3.153 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; every component the kit exports keeps its name and props, so importers do not change; presenter-ratchet baseline lowered by one.
+  - Acceptance: `ComplianceKitView.tsx` holds the kit's drawn pieces (`statusWords`, `DeadlineStatusBadge`, `DueCell`, `DeadlineName`, `Chip`) with the same words, classes and props, and raises no presenter-lint warning; `kit.tsx` re-exports them by the same names, so importers do not change; the existing renderer tests pass unchanged; with P3.155a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-compliance-kit`
   - Commit: `refactor(compliance): split the compliance kit into a hook and a presenter`
+  - Note: ComplianceKitView.tsx now holds the kit's drawn pieces (statusWords, DeadlineStatusBadge, DueCell, DeadlineName, Chip) with the same words and props and no presenter-lint warning; kit.tsx re-exports them by the same names, so importers do not change. The actions move into useComplianceKit.ts, with the ratchet baseline, in P3.155a (split off under rule 2). Gates on 052dc80: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
+
+- [x] P3.155a Move the compliance kit's actions into its hook — 74f39f7
+  - Why: R-06; split off P3.155 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as `kit.tsx` stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/useComplianceKit.ts` (new), `src/renderer/src/screens/compliance/kit.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.155
+  - Acceptance: `useComplianceKit.ts` holds `COMPLIANCE_QUERIES`, `useToday`, `DeadlineActions` and `useDeadlineActions` (`deadlines.reopen`, invalidating through `COMPLIANCE_QUERIES`, with the same toasts and Undo); `kit.tsx` keeps its file name and re-exports every name it exported before, so importers do not change, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the kit never called `useQueryClient()`); the existing renderer tests pass unchanged; the split acceptance in §3G holds for P3.155 and this task together.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-compliance-kit`
+  - Commit: `refactor(compliance): move the compliance kit's actions into its hook`
+  - Note: useComplianceKit.ts now holds COMPLIANCE_QUERIES, useToday and useDeadlineActions (deadlines.reopen through COMPLIANCE_QUERIES, same toasts and Undo); kit.tsx keeps its name and re-exports every name it had, so importers do not change, and no longer calls the API; API_BASELINE falls from 97 to 96 (QUERY_CLIENT_BASELINE unchanged). Gates on 74f39f7: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [ ] P3.156 Split `screens/work/TaskTable.tsx`
   - Why: R-06 (130 lines; 0 q, 1 m, 0 e, 0 c)
@@ -6855,7 +7105,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `test(compliance): cover the manual deadline handlers`
   - Note: Added tests/main/compliance/manual-handlers.test.ts: the four manual deadline channels through the real registry, each allowed for its roles and refused for staff on another person's client, staff choosing another assignee, staff overriding a rules date and staff reverting; each refused while read-only with nothing changed or audited; staff adding another date on a key the rules give get the §36.6 message. Gates on fd19853: npm run gate (typecheck, lint, related tests) passes; the new test passes (12 tests); no screen changed, so no smoke.
 
-- [ ] P7.36 Build the deadline editor: hook, presenter and container wiring
+- [x] P7.36 Build the deadline editor: hook, presenter and container wiring — fb262d4
   - Why: C15.16; 07 §36.6; OD-46 part 4
   - Files: `src/renderer/src/screens/compliance/manual/useDeadlineEditor.ts` (new, proposed name), `src/renderer/src/screens/compliance/manual/DeadlineEditorView.tsx` (new, proposed name), `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (the container from P3.126)
   - Depends on: P2.53, P7.35a, P3.126
@@ -6863,16 +7113,28 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/manual-deadlines`
   - Commit: `feat(compliance): add the deadline editor to the client file`
+  - Note: Built the deadline editor: useDeadlineEditor() holds the state and calls deadlines.add and deadlines.edit (a near duplicate is asked about and sent again with the confirmation; main's refusals shown as given, on their field when named), DeadlineEditorView draws Add a deadline and the form of §36.6 (visual only), and the Deadlines tab's container composes both, offering Add only once loaded and while the practice acts for the client. Gates on fb262d4: npm run gate (typecheck, lint, related tests), npx electron-vite build and npm run smoke pass. The dialog's Edit, override, undo and remove actions and the renderer tests are P7.36a and P7.36aa.
 
-- [ ] P7.36a Add the deadline dialog's manual actions and Made up to, with renderer tests
-  - Why: C15.16a; 07 §36.6, §36.4 (confirmation statements filed early)
-  - Files: `src/renderer/src/screens/compliance/DeadlineDialogView.tsx` (the presenter from P3.73), `src/renderer/src/screens/compliance/useDeadlineDialog.ts` (the hook from P3.73), `tests/renderer/compliance/deadline-editor.test.tsx` (new, proposed name)
+- [x] P7.36a Say on each deadline which of the manual actions it offers — f6c7b84
+  - Why: C15.16a; 07 §36.6, §36.4 (confirmation statements filed early); split under plan rule 2: the dialog can show the actions "by role and row state" only if the row says whether it was added by hand, is an override, who added it and whether an HMRC submission is linked, which the contract (`DeadlineRow`) and main's row (`toRow()` in `deadlines.ts`) don't say today, so the contract, main and their test are this task, and the dialog, its hook and the renderer tests are P7.36aa
+  - Files: `src/shared/contracts/compliance.ts` (`DeadlineRow.can` gains `edit`, `changeDate`, `revert` and `remove`), `src/main/records/compliance/deadlines.ts` (`toRow()` works them out), `tests/main/compliance/manual.test.ts`
   - Depends on: P2.53, P7.36, P7.25c, P3.73
-  - Acceptance: the deadline dialog offers *Edit*, *Change the due date* (managers, reason required), *Undo the override* (managers) and *Remove* (the creator or a manager, manual rows only), shown by role and row state; marking a confirmation statement filed asks for *Made up to* (default: the earlier of the row's period end and the filing date); tests cover the editor of P7.36 and these actions. Every call is in `useDeadlineDialog.ts`; the presenter is visual only.
+  - Acceptance: `DeadlineRow.can` says, for the person asking, what §36.6 lets them do, the same tests as `manual.ts` makes: `edit` (an open row added by hand, rule `manual`), `changeDate` (an open row the rules or the workbook worked out, or an override of one; managers and partners), `revert` (an open override; managers and partners) and `remove` (an open row added by hand, rule `manual`, no HMRC submission, by the person who added it, a manager or a partner); all false on a filed or not-needed row; the four are optional in the contract (left out: false), so existing fixtures stay valid; tests prove each flag for staff, the creator and a manager against what `manual.ts` allows and refuses.
+  - Verify: `npm test -- tests/main/compliance/manual.test.ts tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/manual-deadlines`
+  - Commit: `feat(compliance): say which manual actions a deadline offers`
+  - Note: DeadlineRow.can gains edit, changeDate, revert and remove, worked out in toRow() by the same tests manual.ts applies (none on a closed row; optional in the contract, left out meaning false), with tests for staff, the creator, a manager and a partner against what manual.ts allows. Split under plan rule 2: the dialog's actions, Made up to and the renderer tests are P7.36aa. Gates on f6c7b84: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
+
+- [x] P7.36aa Add the deadline dialog's manual actions and Made up to, with renderer tests — 04149e8
+  - Why: P7.36a split under plan rule 2; C15.16a; 07 §36.6, §36.4 (confirmation statements filed early)
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialogView.tsx` (the presenter from P3.73), `src/renderer/src/screens/compliance/useDeadlineDialog.ts` (the hook from P3.73), `tests/renderer/compliance/deadline-editor.test.tsx` (new, proposed name)
+  - Depends on: P2.53, P7.36a
+  - Acceptance: the deadline dialog offers *Edit*, *Change the due date* (managers, reason required), *Undo the override* (managers) and *Remove* (the creator or a manager, manual rows only), shown from P7.36a's `can` flags; Edit and Change the due date open P7.36's editor (`useDeadlineEditor()`, `DeadlineEditorView`) from the dialog; Undo and Remove ask first and call `deadlines.revertToRules` and `deadlines.remove`, main's refusals shown as given; marking a confirmation statement filed asks for *Made up to* (default: the earlier of the row's period end and the filing date) and sends it as `madeUpTo`; tests cover the editor of P7.36 and these actions. Every call is in `useDeadlineDialog.ts`; the presenter is visual only.
   - Verify: `npm test -- tests/renderer/compliance/deadline-editor.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/manual-deadlines`
   - Commit: `feat(compliance): add the manual actions to the deadline dialog`
   - Note: 07 lists only the presenter and the test; the hook is added so the calls stay out of the presenter (`CLAUDE.md`).
+  - Note: The deadline dialog offers Edit, Change the due date (an override changed as a date only), Undo the override and Remove from P7.36a's can flags; Edit and Change the due date open P7.36's editor in the dialog's place, Undo and Remove ask first and show main's refusals as given; marking a confirmation statement filed asks for Made up to (the earlier of its period end and the filing date until changed) and sends madeUpTo; all calls in useDeadlineDialog(), the presenter visual only; tests/renderer/compliance/deadline-editor.test.tsx covers the editor and these actions (11 tests). Gates on 04149e8: npm run gate (typecheck, lint, related tests) and smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
 - [x] P7.37 Add the plan notes for manual rows and health checks H12 and H13 — 8e55485
   - Why: C15.17; 07 §36.6, §36.9
@@ -7094,7 +7356,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Why: C15.26a; 07 §36.7 (examples)
   - Files: `tests/shared/compliance/deadlines.test.ts`
   - Depends on: P2.53, P7.46
-  - Acceptance: the §36.7 examples hold (extended 1 Apr 2026 – 30 Jun 2027: accounts 31 Mar 2028, both CT600s 30 Jun 2028, payments 1 Jan 2028 and 1 Apr 2028; extended first period incorporated 1 Jan 2026 to 30 Jun 2027: accounts 1 Oct 2027; first period shortened to 31 Mar 2027 by notice on 1 Sep 2027: 1 Dec 2027; shortened 1 Apr – 31 Dec 2026 with notice on 15 Oct 2026: 30 Sep 2027); the 30-month administration-extended period gives the three CT periods, CT600s, payments and accounts date of §36.7.
+  - Acceptance: the §36.7 examples hold (extended 1 Apr 2026 – 30 Jun 2027: accounts 31 Mar 2028, both CT600s 30 Jun 2028, payments 1 Jan 2028 and 1 Apr 2028; extended first period incorporated 1 Jan 2026 to 30 Jun 2027: accounts 1 Oct 2027; first period incorporated 15 Apr 2026 (reference date 30 Apr 2027) shortened to 31 Mar 2027 by notice on 1 Sep 2027: 31 Dec 2027, by notice on 1 Dec 2027: 1 Mar 2028; shortened 1 Apr – 31 Dec 2026 with notice on 15 Oct 2026: 30 Sep 2027); the 30-month administration-extended period gives the three CT periods, CT600s, payments and accounts date of §36.7.
   - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/accounting-periods`
   - Commit: `test(compliance): cover due dates for recorded accounting periods`
@@ -10448,6 +10710,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Commit: `ci(hmrc): run the weekly sandbox regression and fraud-header check`
   - Note: 07 names no files for C13.6; a runner script beyond the workflow file may be needed, and the sandbox CI secret is an owner action.
   - Note (10 November 2026): check whether HMRC's validator accepts the millisecond timestamp in `Gov-Client-Multi-Factor` (KB §C5's form, P8.95e) or wants minutes; a refusal is filed as a lettered task against `src/main/integrations/hmrc/fph/collect.ts`.
+  - Note (23 November 2026): built on `ci/hmrc-sandbox-regression`: `.github/workflows/hmrc-sandbox.yml` (weekly, Mondays 06:17 UTC, and on demand) runs `tools/hmrc-sandbox/regression.ts` through the app's own HmrcClient, VAT, Agent Authorisation, Hello World and Test Fraud Prevention Headers modules and its own header builder, against the sandbox host only (hard-coded and checked; every other host refused). Without the secrets it prints "sandbox secrets not set (S5.2): skipped" and passes; the secret names and the owner's connect step are in `docs/HMRC.md` §10. It reports whether HMRC accepts the millisecond `Gov-Client-Multi-Factor` timestamp and leaves `collect.ts` unchanged. Not ticked: the task waits for S5.2 and a successful scheduled run with the secrets.
 
 - [ ] P8.97 Get HMRC's approval for VAT (MTD)
   - Why: C13.7; 07 §25.3, §34 Stage 6; OD-31, OD-33

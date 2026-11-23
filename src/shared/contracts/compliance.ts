@@ -135,6 +135,19 @@ export interface DeadlineRow {
     change: boolean
     /** Give it to someone else (managers and partners). */
     assign: boolean
+    /*
+     * What 07 §36.6 lets the person asking do by hand, as manual.ts decides
+     * it; each is false on a filed or not-needed deadline, and left out
+     * means false (rows made before these were added, and test fixtures).
+     */
+    /** Change it: an open deadline added by hand (its title, due date, period and why). */
+    edit?: boolean
+    /** Change only its due date, with a reason: an open deadline the rules or the workbook worked out, or an override of one (managers and partners). */
+    changeDate?: boolean
+    /** Undo the override: an open deadline whose worked-out date was changed by hand (managers and partners). */
+    revert?: boolean
+    /** Remove it: an open deadline added by hand with no HMRC submission, by the person who added it, a manager or a partner. */
+    remove?: boolean
   }
 }
 

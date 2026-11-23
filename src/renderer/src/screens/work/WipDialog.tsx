@@ -10,7 +10,7 @@ import { SERVICE_KINDS } from '@shared/contracts/clients'
 import { WIP_KINDS, WIP_KIND_LABELS, formatMinutes, timeValue, type WipEntry, type WipInput, type WipKind } from '@shared/contracts/work'
 import { Amount, Checkbox, DateInput, Field, GlassButton, GlassModal, MoneyInput, Segmented, Select, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
-import { formatDate, formatMoney } from '@renderer/lib/format'
+import { formatAmountText, formatDate } from '@renderer/lib/format'
 import { useActor } from '@renderer/stores/session'
 import { ClientPicker } from '@renderer/screens/clients/kit/fields'
 import { Facts, refusedField } from '@renderer/screens/clients/kit/ui'
@@ -79,7 +79,7 @@ function BilledEntry({ entry: e, onClose, onOpenInvoice }: { entry: WipEntry; on
         <Facts
           items={[
             { label: 'Value', value: <Amount pence={e.valuePence} /> },
-            { label: 'Time', value: e.kind === 'time' ? `${formatMinutes(e.minutes)} at ${formatMoney(e.ratePence)} an hour` : 'Fixed fee' },
+            { label: 'Time', value: e.kind === 'time' ? `${formatMinutes(e.minutes)} at ${formatAmountText(e.ratePence)} an hour` : 'Fixed fee' },
             { label: 'Service', value: e.serviceLabel, empty: 'None in particular' },
             { label: 'Who', value: e.person?.name, empty: 'Not recorded' }
           ]}
@@ -138,7 +138,7 @@ function WipForm({ entry, startClient, onClose }: { entry: WipEntry | null; star
     }
     save.mutate(entry ? { id: entry.id, values } : { values }, {
       onSuccess: (e) => {
-        toast.success(entry ? 'Entry saved' : `${formatMoney(e.valuePence)} recorded`, { description: `${e.client.name} · ${e.description}` })
+        toast.success(entry ? 'Entry saved' : `${formatAmountText(e.valuePence)} recorded`, { description: `${e.client.name} · ${e.description}` })
         onClose()
       },
       onError: (err) => {
@@ -151,7 +151,7 @@ function WipForm({ entry, startClient, onClose }: { entry: WipEntry | null; star
 
   const del = async (): Promise<void> => {
     if (!entry) return
-    if (!(await confirm({ title: 'Delete this entry?', body: `${formatMoney(entry.valuePence)} for ${entry.client.name} (${entry.description}) goes from the record. Work in progress is a record the practice must keep; this can’t be undone.`, confirmLabel: 'Delete entry', tone: 'danger' }))) return
+    if (!(await confirm({ title: 'Delete this entry?', body: `${formatAmountText(entry.valuePence)} for ${entry.client.name} (${entry.description}) goes from the record. Work in progress is a record the practice must keep; this can’t be undone.`, confirmLabel: 'Delete entry', tone: 'danger' }))) return
     remove.mutate(
       { id: entry.id },
       {
@@ -256,7 +256,7 @@ function WipForm({ entry, startClient, onClose }: { entry: WipEntry | null; star
         </Field>
       )}
       <p className="flex items-baseline justify-between rounded-xl bg-fg/[0.03] px-4 py-2.5 text-sm" aria-live="polite">
-        <span className="text-fg-muted">{kind === 'time' && minutes !== null && rate !== null ? `${formatMinutes(minutes)} at ${formatMoney(rate)} an hour` : 'Value'}</span>
+        <span className="text-fg-muted">{kind === 'time' && minutes !== null && rate !== null ? `${formatMinutes(minutes)} at ${formatAmountText(rate)} an hour` : 'Value'}</span>
         <Amount pence={value} className="font-semibold text-fg" />
       </p>
       <Pair>

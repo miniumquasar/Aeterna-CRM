@@ -112,6 +112,7 @@ import { noLongerLabel, isNoLongerClient, type ClientStanding, type ClientStatus
 import { MONTHS_SHORT, addDays, addMonths, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import {
   CREATE_HORIZON_DAYS,
+  OVERRIDE_RULE_PREFIX,
   RETIRED_RULE_PREFIX,
   WITHDRAWN_SUFFIX,
   deadlineKey,
@@ -235,6 +236,26 @@ export function deadlineClient(r: { client_id?: number; id?: number; client_code
   }
 }
 
+/**
+ * What 07 §36.6 lets this person do to the row by hand, by the same tests as
+ * manual.ts, which still decides: edit a row added by hand; change the date
+ * of a worked-out row or an override (managers); undo an override
+ * (managers); remove a row added by hand with no HMRC submission (its
+ * creator or a manager). None on a filed or not-needed row.
+ */
+function manualActions(r: DeadlineDbRow, actor: Actor): Required<Pick<DeadlineRow['can'], 'edit' | 'changeDate' | 'revert' | 'remove'>> {
+  const open = r.status === 'open'
+  const manager = roleAtLeast(actor.role, 'manager')
+  const byHand = r.origin === 'manual' && r.rule === MANUAL_RULE
+  const override = r.origin === 'manual' && r.rule.startsWith(OVERRIDE_RULE_PREFIX)
+  return {
+    edit: open && byHand,
+    changeDate: open && manager && (r.origin !== 'manual' || override),
+    revert: open && manager && override,
+    remove: open && byHand && r.submission_id === null && (r.created_by === actor.id || manager)
+  }
+}
+
 function toRow(r: DeadlineDbRow, actor: Actor, today: CivilDate): DeadlineRow {
   const info = DEADLINE_KIND_INFO[r.kind]
   const open = r.status === 'open'
@@ -267,7 +288,7 @@ function toRow(r: DeadlineDbRow, actor: Actor, today: CivilDate): DeadlineRow {
     note: r.note,
     submission: r.submission_id !== null ? { id: r.submission_id, reference: r.submission_reference, submittedOn: r.submission_on as string } : null,
     submissionKind: info.submission,
-    can: { change: true, assign: open && roleAtLeast(actor.role, 'manager') }
+    can: { change: true, assign: open && roleAtLeast(actor.role, 'manager'), ...manualActions(r, actor) }
   }
 }
 

@@ -47,6 +47,7 @@ import {
   deadlineOccurrences,
   deadlinePeriod,
   doneWord,
+  DUE_DATE_WHY_MISSING,
   nearDuplicate,
   taxYearEnd,
   taxYearOf,
@@ -413,7 +414,7 @@ export function editDeadline(db: Db, actor: Actor, req: EditDeadlineInput | unde
       // A date the rules or the workbook worked out, or an override of one: only the due date, by a manager, with a reason.
       requireRole(actor, 'manager', 'change a due date the rules or the workbook worked out')
       if (others.some((f) => body[f] !== null)) throw invalid('Only the due date of a deadline the rules or the workbook worked out can be changed.', others[0])
-      if (why === null) throw invalid('Say why the due date is different.', 'why')
+      if (why === null) throw invalid(DUE_DATE_WHY_MISSING, 'why')
       if (dueDate === before.due_date && !isOverride(before)) throw invalid('Choose the new due date.', 'dueDate')
       if (isOverride(before)) {
         const tail = / The (?:rules give|workbook gave) \d{1,2} \w{3} \d{4}\.$/.exec(before.basis)?.[0] ?? ''

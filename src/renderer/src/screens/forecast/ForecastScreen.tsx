@@ -6,15 +6,14 @@
  * of choices at the top (whose work, how many months) scopes everything
  * below it. Owned by the analytics domain.
  */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import { CalendarRange, ChartColumn, ClipboardList, Coins, Hourglass, Landmark, TrendingUp, TriangleAlert, Users } from 'lucide-react'
 import { FORECAST_MONTH_CHOICES, type ForecastMonths, type ForecastWhose } from '@shared/contracts/analytics'
-import { formatPence } from '@shared/domain/money'
 import { Amount, EmptyState, GlassButton, GlassCard, LoadProblem, PageHeader, Segmented, Select, StatTile } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
-import { formatCount, formatDate, plural } from '@renderer/lib/format'
+import { formatAmountText, formatCount, formatDate, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { AssistantBriefing } from '@renderer/screens/assistant/AssistantBriefing'
@@ -23,7 +22,7 @@ import { headline, kindRows, personRows, sum, whoseOptions } from './words'
 
 const MONTH_OPTIONS = FORECAST_MONTH_CHOICES.map((m) => ({ value: String(m) as `${ForecastMonths}`, label: `${m} months` }))
 
-function Figure({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: 'neutral' | 'danger' }): JSX.Element {
+function Figure({ label, value, tone = 'neutral' }: { label: string; value: ReactNode; tone?: 'neutral' | 'danger' }): JSX.Element {
   return (
     <div>
       <dt className="text-xs text-fg-muted">{label}</dt>
@@ -99,7 +98,7 @@ export default function ForecastScreen(): JSX.Element {
       <div className={cx('flex flex-col gap-[var(--gap-section)] transition-opacity duration-200', query.isFetching && query.isPlaceholderData ? 'opacity-60' : 'opacity-100')} aria-busy={query.isFetching && query.isPlaceholderData}>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="forecast-headline">
           {headline(f).map((t) => (
-            <StatTile key={t.key} label={t.label} value={t.value} hint={t.detail} tone={t.tone} icon={t.key === 'overdue' ? TriangleAlert : t.key === 'ahead' ? CalendarRange : t.key === 'busiest' ? ChartColumn : Coins} />
+            <StatTile key={t.key} label={t.label} value={t.pence !== undefined ? <Amount pence={t.pence} whole /> : t.value} hint={t.detail} tone={t.tone} icon={t.key === 'overdue' ? TriangleAlert : t.key === 'ahead' ? CalendarRange : t.key === 'busiest' ? ChartColumn : Coins} />
           ))}
         </div>
 
@@ -176,7 +175,7 @@ export default function ForecastScreen(): JSX.Element {
                   </thead>
                   <tbody>
                     {w.wip.byPerson.map((j) => (
-                      <tr key={j.person?.id ?? 'nobody'} className="border-t border-line/60">
+                      <tr key={j.person?.id ?? 'nobody'} className="hairline border-t">
                         <th scope="row" className="py-1.5 text-left font-normal text-fg">
                           {j.person?.name ?? 'Nobody yet'}
                         </th>
@@ -202,13 +201,13 @@ export default function ForecastScreen(): JSX.Element {
           ) : (
             <div className="space-y-4">
               <p className="text-sm text-fg">
-                Recurring fees come to {formatPence(f.fees.annualPence, { whole: true })} a year. <span className="text-fg-muted">{plural(f.fees.clientsWithFees, 'client')} {f.fees.clientsWithFees === 1 ? 'has' : 'have'} a fee recorded{f.fees.clientsWithout ? `; ${plural(f.fees.clientsWithout, 'live client')} ${f.fees.clientsWithout === 1 ? 'has' : 'have'} none` : ''}.{f.fees.oneOffPence ? ` One-off fees in these months: ${formatPence(f.fees.oneOffPence, { whole: true })}.` : ''}</span>
+                Recurring fees come to {formatAmountText(f.fees.annualPence, { whole: true })} a year. <span className="text-fg-muted">{plural(f.fees.clientsWithFees, 'client')} {f.fees.clientsWithFees === 1 ? 'has' : 'have'} a fee recorded{f.fees.clientsWithout ? `; ${plural(f.fees.clientsWithout, 'live client')} ${f.fees.clientsWithout === 1 ? 'has' : 'have'} none` : ''}.{f.fees.oneOffPence ? ` One-off fees in these months: ${formatAmountText(f.fees.oneOffPence, { whole: true })}.` : ''}</span>
               </p>
               {feesAhead > 0 && (
                 <>
-                  <ColumnChart data={monthData(f.fees.byMonth)} format={(v) => formatPence(v, { whole: true })} axisFormat={compactPounds} label="Billing expected in each month" testId="forecast-fees-chart" />
+                  <ColumnChart data={monthData(f.fees.byMonth)} format={(v) => formatAmountText(v, { whole: true })} axisFormat={compactPounds} label="Billing expected in each month" testId="forecast-fees-chart" />
                   <FiguresToggle>
-                    <FiguresTable head={['Month', 'Expected']} rows={f.months.map((m, i) => [m.label, formatPence(f.fees.byMonth[i])])} />
+                    <FiguresTable head={['Month', 'Expected']} rows={f.months.map((m, i) => [m.label, formatAmountText(f.fees.byMonth[i])])} />
                   </FiguresToggle>
                 </>
               )}
@@ -228,24 +227,24 @@ export default function ForecastScreen(): JSX.Element {
           ) : (
             <div className="space-y-5">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-                <Figure label="Owed now" value={formatPence(f.cash.owedPence)} />
-                <Figure label="Of it overdue" value={formatPence(f.cash.overduePence)} tone={f.cash.overduePence > 0 ? 'danger' : 'neutral'} />
-                <Figure label="Held as credit" value={formatPence(f.cash.creditPence)} />
-                <Figure label="Owed with no due date" value={formatPence(f.cash.undatedPence)} />
+                <Figure label="Owed now" value={<Amount pence={f.cash.owedPence} />} />
+                <Figure label="Of it overdue" value={<Amount pence={f.cash.overduePence} />} tone={f.cash.overduePence > 0 ? 'danger' : 'neutral'} />
+                <Figure label="Held as credit" value={<Amount pence={f.cash.creditPence} />} />
+                <Figure label="Owed with no due date" value={<Amount pence={f.cash.undatedPence} />} />
               </dl>
               <div className="grid gap-6 lg:grid-cols-2">
                 <div>
                   <h3 className="text-xs font-medium text-fg-muted">Received, by month</h3>
-                  <ColumnChart data={received} format={(v) => formatPence(v, { whole: true })} axisFormat={compactPounds} max={cashTop} label="Money received in each of the past months" height={200} compact testId="forecast-received-chart" />
+                  <ColumnChart data={received} format={(v) => formatAmountText(v, { whole: true })} axisFormat={compactPounds} max={cashTop} label="Money received in each of the past months" height={200} compact testId="forecast-received-chart" />
                   <FiguresToggle>
-                    <FiguresTable head={['Month', 'Received']} rows={received.map((r) => [r.label, formatPence(r.value)])} />
+                    <FiguresTable head={['Month', 'Received']} rows={received.map((r) => [r.label, formatAmountText(r.value)])} />
                   </FiguresToggle>
                 </div>
                 <div>
                   <h3 className="text-xs font-medium text-fg-muted">Falling due, by month</h3>
-                  <ColumnChart data={due} format={(v) => formatPence(v, { whole: true })} axisFormat={compactPounds} max={cashTop} label="Money owed on invoices, by the month it falls due" height={200} compact testId="forecast-due-chart" />
+                  <ColumnChart data={due} format={(v) => formatAmountText(v, { whole: true })} axisFormat={compactPounds} max={cashTop} label="Money owed on invoices, by the month it falls due" height={200} compact testId="forecast-due-chart" />
                   <FiguresToggle>
-                    <FiguresTable head={['Month', 'Falling due']} rows={due.map((d) => [d.label, formatPence(d.value)])} />
+                    <FiguresTable head={['Month', 'Falling due']} rows={due.map((d) => [d.label, formatAmountText(d.value)])} />
                   </FiguresToggle>
                 </div>
               </div>

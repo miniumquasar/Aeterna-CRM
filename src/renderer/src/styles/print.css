@@ -17,6 +17,8 @@
   /* Paper is always Day: the scheme's own behaviour too, not just its colours. */
   :root,
   [data-scheme] {
+    /* The paper: white whatever the palette, so margins and texture marks match the sheet. */
+    --paper: 255 255 255 !important;
     --hover-lift: 0px !important;
     --danger-fill: rgb(var(--danger)) !important;
     --danger-ink: 255 255 255 !important;
@@ -31,7 +33,7 @@
   #root {
     height: auto !important;
     overflow: visible !important;
-    background: #ffffff !important;
+    background: rgb(var(--paper)) !important;
     color: rgb(var(--text)) !important;
   }
 
@@ -132,8 +134,8 @@
    * in the paper colour, so the series differ in more than their grey.
    */
   .chart-texture-mark {
-    stroke: #ffffff;
-    fill: #ffffff;
+    stroke: rgb(var(--paper));
+    fill: rgb(var(--paper));
   }
   [data-chart-textured] .chart-series-0 .recharts-rectangle,
   [data-chart-textured] .legend-item-0 .recharts-symbols {

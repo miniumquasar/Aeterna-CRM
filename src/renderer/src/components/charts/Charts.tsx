@@ -339,7 +339,7 @@ export function FiguresTable({ head, rows }: { head: readonly string[]; rows: Re
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r[0]} className="border-t border-line/60">
+          <tr key={r[0]} className="hairline border-t">
             <th scope="row" className="py-1 text-left font-normal text-fg-muted">
               {r[0]}
             </th>

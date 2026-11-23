@@ -141,7 +141,7 @@ function Authorisation({ s }: { s: ClientHmrcReady }): JSX.Element {
             }
           />
         )}
-        <ul className="flex flex-col divide-y divide-line/10">
+        <ul className="flex flex-col hairline divide-y">
           {s.rows.map((row) => (
             <li key={row.service}>
               <ServiceRow row={row} s={s} />

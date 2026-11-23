@@ -7,11 +7,10 @@
  */
 import { CalendarClock, ChartColumn, FileDown, Landmark, ShieldCheck, Users, Wallet } from 'lucide-react'
 import { RISK_POINTS } from '@shared/contracts/analytics'
-import { formatPence } from '@shared/domain/money'
 import { Amount, EmptyState, GlassBadge, GlassButton, GlassCard, LoadProblem, PageHeader, Reference, StatTile, toast } from '@renderer/components/ui'
 import { errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
-import { formatCount, formatDate, plural } from '@renderer/lib/format'
+import { formatAmountText, formatCount, formatDate, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useTheme } from '@renderer/theme'
 import { ColumnChart, compactPounds, FiguresTable, FiguresToggle, heatFill, StackedBars } from '@renderer/components/charts'
@@ -19,7 +18,7 @@ import { ColumnChart, compactPounds, FiguresTable, FiguresToggle, heatFill, Stac
 /** A heading-and-figure line in a card. */
 function Line({ label, children, tone = 'neutral' }: { label: string; children: React.ReactNode; tone?: 'neutral' | 'danger' }): JSX.Element {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-t border-line/60 py-1.5 text-sm first:border-t-0">
+    <div className="flex items-baseline justify-between gap-4 hairline border-t py-1.5 text-sm first:border-t-0">
       <dt className="text-fg-muted">{label}</dt>
       <dd className={cx('tabular', tone === 'danger' ? 'font-medium text-danger' : 'text-fg')}>{children}</dd>
     </div>
@@ -66,7 +65,7 @@ export default function ReportsScreen(): JSX.Element {
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <StatTile label="Clients" value={formatCount(r?.clients.live ?? 0, '0')} hint={r && r.clients.noLonger ? `and ${plural(r.clients.noLonger, 'client')} the practice no longer acts for` : 'the practice acts for now'} icon={Users} loading={!r} onClick={() => navigate('clients')} />
       <StatTile label="Deadlines overdue" value={formatCount(r?.deadlines.overdue ?? 0, '0')} hint={r ? `${formatCount(r.deadlines.within30)} due in the next 30 days` : undefined} icon={CalendarClock} tone={(r?.deadlines.overdue ?? 0) > 0 ? 'danger' : 'success'} loading={!r} onClick={() => navigate('deadlines', { due: 'overdue' })} />
-      <StatTile label="Owed to the practice" value={r ? formatPence(r.money.owedPence) : ''} hint={r ? (r.money.overduePence ? `${formatPence(r.money.overduePence)} overdue` : 'Nothing overdue') : undefined} icon={Wallet} tone={(r?.money.overduePence ?? 0) > 0 ? 'warning' : 'neutral'} loading={!r} onClick={() => navigate('billing', { tab: 'owed' })} />
+      <StatTile label="Owed to the practice" value={r ? <Amount pence={r.money.owedPence} /> : ''} hint={r ? (r.money.overduePence ? `${formatAmountText(r.money.overduePence)} overdue` : 'Nothing overdue') : undefined} icon={Wallet} tone={(r?.money.overduePence ?? 0) > 0 ? 'warning' : 'neutral'} loading={!r} onClick={() => navigate('billing', { tab: 'owed' })} />
       <StatTile label="Tasks overdue" value={formatCount(r?.work.overdueTasks ?? 0, '0')} hint={r ? `${formatCount(r.work.openTasks)} open · ${plural(r.work.unbilledEntries, 'entry', 'entries')} of unbilled work` : undefined} icon={ChartColumn} tone={(r?.work.overdueTasks ?? 0) > 0 ? 'danger' : 'neutral'} loading={!r} onClick={() => navigate('tasks')} />
     </div>
   )
@@ -116,9 +115,9 @@ export default function ReportsScreen(): JSX.Element {
           <GlassCard as="section" title="What clients owe, by days past due" subtitle="Worked out as in Billing: paid counts as settled, credit notes and receipts come off the oldest invoices first." actions={<GlassButton size="sm" variant="ghost" onClick={() => navigate('billing', { tab: 'owed' })}>Open Billing</GlassButton>}>
             {r.money.owedPence > 0 ? (
               <>
-                <ColumnChart data={aged} months={false} format={(v) => formatPence(v)} axisFormat={compactPounds} fill={(i) => heatFill(i + 1, tokens.chartSequential, mode) ?? tokens.chart[0]} label="Money owed by how many days past due" height={200} testId="reports-aged-chart" />
+                <ColumnChart data={aged} months={false} format={(v) => formatAmountText(v)} axisFormat={compactPounds} fill={(i) => heatFill(i + 1, tokens.chartSequential, mode) ?? tokens.chart[0]} label="Money owed by how many days past due" height={200} testId="reports-aged-chart" />
                 <FiguresToggle>
-                  <FiguresTable head={['Days past due', 'Owed']} rows={r.money.aged.map((b) => [b.label, formatPence(b.pence)])} />
+                  <FiguresTable head={['Days past due', 'Owed']} rows={r.money.aged.map((b) => [b.label, formatAmountText(b.pence)])} />
                 </FiguresToggle>
               </>
             ) : (
@@ -165,7 +164,7 @@ export default function ReportsScreen(): JSX.Element {
                 </thead>
                 <tbody>
                   {r.money.topOwing.map((o) => (
-                    <tr key={o.client.id} className="border-t border-line/60">
+                    <tr key={o.client.id} className="hairline border-t">
                       <td className="py-1.5">
                         <button type="button" className="rounded text-left text-fg hover:underline" onClick={() => navigate('clientFile', { clientId: o.client.id, tab: 'work' })}>
                           {o.client.name} <Reference className="ml-1 text-xs text-fg-muted">{o.client.code}</Reference>

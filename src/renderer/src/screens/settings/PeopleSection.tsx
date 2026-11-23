@@ -156,7 +156,7 @@ function Invitations({ invites, onRenewed }: { invites: PendingInvite[]; onRenew
         Invitations waiting
       </h3>
       <p className="mb-3 text-[13px] text-fg-muted">Each code works once. If one is lost, make a new code; the old one stops working.</p>
-      <ul className="glass divide-y divide-line/10 rounded-2xl">
+      <ul className="glass hairline divide-y rounded-2xl">
         {invites.map((inv) => (
           <li key={inv.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <Avatar name={inv.name} size="sm" decorative />

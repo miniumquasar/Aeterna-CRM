@@ -421,7 +421,7 @@ export default function ClientsScreen({ params }: ScreenProps): JSX.Element {
               Tick all {formatCount(total)} matching
             </GlassButton>
           )}
-          <span className="mx-1 hidden h-5 w-px bg-line/20 sm:block" aria-hidden />
+          <span className="mx-1 hidden h-5 w-px bg-[color:var(--hairline)] sm:block" aria-hidden />
           {readOnly ? (
             <ReadOnlyNote what="assign clients or change their status" className="min-w-0 flex-1 py-2" />
           ) : (
