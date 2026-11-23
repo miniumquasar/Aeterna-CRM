@@ -9,13 +9,18 @@ import { IMPORT_TOKEN_MINUTES } from '@shared/contracts/import'
 import type { CivilDate } from '@shared/domain/dates'
 import { UserFacingError } from '../ipc/errors'
 import type { SourceFile } from './core/canonical'
+import type { ImportOmission } from './pipeline'
 
 export interface Selection {
   token: string
   file: SourceFile
   expires: number
-  /** The last preview of this file, which a commit must match, with the SHA-256 of the file it was made from. */
-  preview: { fingerprint: string; today: CivilDate; markdown: string; sha256: string } | null
+  /**
+   * The last preview of this file, which a commit must match, with the
+   * SHA-256 of the file it was made from and the omission set it was made
+   * with, replayed at commit as `today` is.
+   */
+  preview: { fingerprint: string; today: CivilDate; omit: ImportOmission; markdown: string; sha256: string } | null
   /** The last preview of its passwords, which a load must match. */
   passwords: { fingerprint: string } | null
 }
