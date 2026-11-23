@@ -55,7 +55,7 @@ export function SuggestionsView(props: SuggestionsViewProps): JSX.Element {
               A manager or partner confirms the business HMRC returns is this client before any suggestion can be applied.
             </p>
           )}
-          <ul className="flex flex-col divide-y divide-line/10">
+          <ul className="flex flex-col hairline divide-y">
             {s.suggestions.map((item) => (
               <li key={item.id}>
                 <SuggestionRow item={item} canApply={s.identityConfirmed} applying={applying === item.id} busy={applying !== null} onApply={onApply} />
