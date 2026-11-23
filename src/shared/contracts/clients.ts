@@ -240,6 +240,10 @@ export interface Client {
   partner: PersonRef | null
   engagementLetterOn: CivilDate | null
   relationshipEndedOn: CivilDate | null
+  /** The day the business ceased to exist (07 §36.5). Read-only: set through Stop deadlines…. */
+  ceasedOn: CivilDate | null
+  /** The day trading stopped, the company still on the register (07 §36.5). Read-only, as above. */
+  tradingCeasedOn: CivilDate | null
   notes: string | null
   /** The client's id in the workbook or system it came from. */
   legacyRef: string | null

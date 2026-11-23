@@ -130,6 +130,8 @@ export function client(over: Partial<Client> = {}): Client {
     partner: { id: 1, name: 'Pat Partner' },
     engagementLetterOn: null,
     relationshipEndedOn: null,
+    ceasedOn: null,
+    tradingCeasedOn: null,
     notes: null,
     legacyRef: null,
     createdAt: '2026-01-01T09:00:00.000Z',
