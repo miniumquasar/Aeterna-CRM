@@ -1,11 +1,37 @@
 /**
  * How the app writes things for people: money '£1,250.00', counts '1,250',
- * dates '20 Oct 2026', times '20 Oct 2026, 15:36' (UK time), plurals.
+ * money in running text '(£12.50)', dates '20 Oct 2026', times '20 Oct 2026, 15:36' (UK time), plurals.
  */
 import { formatCivilDate, formatInstant, type CivilDate, type DateStyle } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
 
 export { formatPence as formatMoney }
+
+export interface AmountTextOptions {
+  /** Round to whole pounds and drop the pence: '£1,250'. */
+  whole?: boolean
+  /** Show the £ (default true); turn off under a heading that already says '£'. */
+  symbol?: boolean
+  /** What no amount shows; defaults to '—'. */
+  fallback?: string
+}
+
+const grouped = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
+
+/**
+ * Money as text, read the way `<Amount>` shows it: '£1,250.00', a negative in
+ * brackets '(£12.50)', '—' for no amount. For running text, `aria-label`s,
+ * tooltips and chart axes, where a component can't go. `formatMoney` stays
+ * as it is ('-£12.50'), because the main process shares it.
+ */
+export function formatAmountText(pence: number | null | undefined, options: AmountTextOptions = {}): string {
+  const { whole = false, symbol = true, fallback = '—' } = options
+  if (pence === null || pence === undefined || !Number.isFinite(pence)) return fallback
+  const rounded = whole ? Math.round(pence / 100) * 100 : Math.round(pence)
+  const abs = Math.abs(rounded)
+  const figure = `${symbol ? '£' : ''}${grouped.format(Math.floor(abs / 100))}${whole ? '' : `.${String(abs % 100).padStart(2, '0')}`}`
+  return rounded < 0 ? `(${figure})` : figure
+}
 
 const count = new Intl.NumberFormat('en-GB')
 const percent = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 0 })

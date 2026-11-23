@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCount, formatDate, formatDateTime, formatMoney, formatPercent, formatRelative, initials, plural } from '@renderer/lib/format'
+import { formatAmountText, formatCount, formatDate, formatDateTime, formatMoney, formatPercent, formatRelative, initials, plural } from '@renderer/lib/format'
 
 describe('formatting for people', () => {
   it('writes counts, money, dates and plurals the UK way', () => {
@@ -12,6 +12,23 @@ describe('formatting for people', () => {
     expect(plural(1, 'client')).toBe('1 client')
     expect(plural(3, 'client')).toBe('3 clients')
     expect(plural(2, 'company', 'companies')).toBe('2 companies')
+  })
+
+  it('writes money in text the way <Amount> shows it, negatives in brackets', () => {
+    expect(formatAmountText(125000)).toBe('£1,250.00')
+    expect(formatAmountText(-1250)).toBe('(£12.50)')
+    expect(formatAmountText(5)).toBe('£0.05')
+    expect(formatAmountText(-5)).toBe('(£0.05)')
+    expect(formatAmountText(0)).toBe('£0.00')
+    expect(formatAmountText(null)).toBe('—')
+    expect(formatAmountText(undefined)).toBe('—')
+    expect(formatAmountText(Number.NaN)).toBe('—')
+    expect(formatAmountText(null, { fallback: 'none' })).toBe('none')
+    expect(formatAmountText(123456789, { whole: true })).toBe('£1,234,568')
+    expect(formatAmountText(-123456, { whole: true })).toBe('(£1,235)')
+    expect(formatAmountText(-1250, { symbol: false })).toBe('(12.50)')
+    // the shared formatter main uses is unchanged
+    expect(formatMoney(-1250)).toBe('-£12.50')
   })
 
   it('says how long ago', () => {
