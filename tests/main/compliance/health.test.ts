@@ -385,6 +385,31 @@ describe('the deadline health check', () => {
     expect(check('vat_period_month_out')).toMatchObject({ unit: 'deadlines', count: 3 })
   })
 
+  it('H14: a period of account taken as shortened by a bare year-end edit after accounts on file', () => {
+    const marchYearEnd = { year_end_month: 3, year_end_day: 31, incorporation_date: '2015-06-01' }
+    /** A company with its accounts to 31 March 2026 filed, and the service given (running unless `active` is 0). */
+    const filed = (values: Record<string, Value>, serviceName = 'accounts', active = 1): number => {
+      const id = client({ ...marchYearEnd, ...values })
+      service(id, serviceName, active)
+      deadline(id, 'accounts', '2026-03-31', '2026-12-31', { status: 'filed' })
+      return id
+    }
+    const accounts = filed({})
+    const ct = filed({}, 'ct600')
+    const stopped = filed({}, 'accounts', 0)
+    const former = filed({ status: 'former_client' })
+    expect(check('H14')).toMatchObject({ unit: 'periods', count: 0, parts: [] })
+
+    // The year end changed to 31 December with no period recorded: the period after the accounts on file runs to it.
+    const toDecember = db.prepare('UPDATE clients SET year_end_month = 12, year_end_day = 31 WHERE id = ?')
+    toDecember.run(accounts)
+    expect(check('H14')).toMatchObject({ unit: 'periods', count: 1 })
+    for (const id of [stopped, former]) toDecember.run(id)
+    expect(check('H14').count).toBe(1)
+    toDecember.run(ct)
+    expect(check('H14').count).toBe(2)
+  })
+
   it('writes nothing, and gives counts and the workbook’s VAT periods texts, never a name or a code', () => {
     const names: string[] = []
     const named = (values: Record<string, Value>): number => {

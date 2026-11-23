@@ -47,6 +47,12 @@
  *   vat_period_month_out  DC-14  imported VAT returns due no later than a month after their period
  *                                end, which no VAT return is: the period end was worked back from a
  *                                due date after the 7th, so it is a month late
+ *   H14                   DC-17  periods of account taken as shortened (`period_change_assumed`,
+ *                                07 §36.7, §36.9): the year end changed after accounts on file with
+ *                                no period recorded, so the period after them runs to the new year
+ *                                end. As the rules work them out for live clients with a running
+ *                                accounts or Corporation Tax service, over coverage's range; counted
+ *                                here until C15.30 offers *Confirm as shortened* and *It was extended*
  *
  * Last in the deadlines section, whether the six-hourly background
  * deadline check is alive (07 §29.2, C6.18d), which the audit log can't
@@ -73,7 +79,7 @@
  *
  * H1 to H8 are the queries of 07 §23.4, with London's day in place of
  * date('now'). The checks of OD-46 (H9 onward, 07 §36) come with the tasks
- * that make what they count.
+ * that make what they count: H14 with C15.6b.
  *
  *   deadlineCoverage(db, now)
  *       Coverage (07 §29.7, C6.20): for every live client and every kind
@@ -115,8 +121,9 @@ import {
 import { liveClientsSql } from '@shared/domain/client-status'
 import { checkVatNumber } from '@shared/domain/references'
 import { addDays, addMonths, addYears, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { PERIOD_CHANGE_ASSUMED, periodsOfAccount } from '@shared/domain/accounting-periods'
 import { RETIRED_RULE_PREFIX } from '@shared/domain/deadline-plan'
-import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
+import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, yearEndInUse, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
 import { CLIENT_FACT_COLUMNS, CLIENT_FACT_FROM, deadlineFacts, loadFacts, type ClientFactsRow } from './facts'
 
@@ -392,6 +399,34 @@ function vatPeriodMonthOut(db: Db): number {
   return rows.filter((r) => parseCivilDate(r.period_end) && parseCivilDate(r.due_date) && compareDates(r.due_date, addMonths(r.period_end, 1, { monthEnd: 'keep' })) <= 0).length
 }
 
+// ── H14: periods taken as shortened (07 §36.9, C15.6b) ──────────────────────
+
+/**
+ * Periods of account carrying `period_change_assumed` (07 §36.7): of the
+ * live clients with a running accounts or Corporation Tax service, those
+ * the rules give accounts or Corporation Tax deadlines in coverage's range;
+ * and of their periods ending in it, as the rules work them out (the year
+ * end in use, incorporation and the accounts on file), the ones taken as
+ * shortened. A bare year-end edit after accounts on file makes one.
+ */
+function periodsAssumed(db: Db, now: Date): number {
+  const clients = all<ClientFactsRow>(
+    db,
+    `SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${LIVE} AND (${runningService('accounts')} OR ${runningService('ct600')}) ORDER BY c.id`
+  )
+  if (!clients.length) return 0
+  const range = coverageRange(todayInLondon(now))
+  let count = 0
+  for (const [, f] of loadFacts(db, clients, now)) {
+    const facts = deadlineFacts(f)
+    const yearEnd = facts.yearEnd ?? yearEndInUse(facts)?.yearEnd
+    if (!yearEnd || !deadlineOccurrences(facts, range).some((o) => o.kind === 'accounts' || o.kind === 'ct600')) continue
+    const periods = periodsOfAccount({ yearEnd, incorporated: facts.incorporationDate, anchors: facts.accountsOnFile ?? [] }, range)
+    count += periods.filter((p) => p.problem === PERIOD_CHANGE_ASSUMED).length
+  }
+  return count
+}
+
 // ── HMRC's data readiness (07 §29.3) ────────────────────────────────────────
 
 const presentIn = (column: string): string => `coalesce(trim(${column}), '') <> ''`
@@ -425,6 +460,11 @@ const mtdNoPostcode = (db: Db): number => one(db, `SELECT count(*) AS n FROM cli
 const COVERAGE_YEARS_BACK = 2
 /** …to this many months ahead, as the plan asks them (src/shared/domain/deadline-plan.ts), to see which kinds a client's services and registers give. */
 const COVERAGE_MONTHS_AHEAD = 42
+
+/** The periods ending in which coverage, and H14, ask the rules about. */
+function coverageRange(today: CivilDate): { from: CivilDate; to: CivilDate } {
+  return { from: addYears(today, -COVERAGE_YEARS_BACK), to: addMonths(today, COVERAGE_MONTHS_AHEAD) }
+}
 
 /** An HMRC-confirmed row's rule: 'vat.hmrc@2026.12', 'sa.hmrc@…' (07 §27.1). A retired row's or an override's prefix ('retired:', 'manual:override:') keeps it from matching. */
 const HMRC_RULE = /^[\w.]+\.hmrc@/
@@ -462,7 +502,7 @@ function firstOfEach(db: Db, where: string, order: string, today: CivilDate): Ma
  */
 export function deadlineCoverage(db: Db, now: Date = new Date()): DeadlineCoverage {
   const today = todayInLondon(now)
-  const range = { from: addYears(today, -COVERAGE_YEARS_BACK), to: addMonths(today, COVERAGE_MONTHS_AHEAD) }
+  const range = coverageRange(today)
   const latest = firstOfEach(db, 'd.period_end <= ?', 'd.period_end DESC, d.due_date DESC, d.id DESC', today)
   const next = firstOfEach(db, "d.status = 'open' AND d.period_end > ?", 'd.period_end, d.due_date, d.id', today)
   const clients = all<ClientFactsRow>(db, `SELECT ${CLIENT_FACT_COLUMNS} ${CLIENT_FACT_FROM} WHERE ${LIVE} ORDER BY c.id`)
@@ -585,6 +625,7 @@ export function deadlineHealth(db: Db, now: Date = new Date(), options: Deadline
       counted('paye_gives_nothing', ['DC-16'], 'PAYE schemes of unknown status that give no payroll year end', 'schemes', payeGivesNothing(db)),
       counted('ct_without_service', ['DC-11'], 'A Corporation Tax UTR or imported Corporation Tax deadlines, but no Corporation Tax service', 'clients', ctWithoutService(db)),
       counted('vat_period_month_out', ['DC-14'], 'Imported VAT returns whose period end, worked back from a due date after the 7th, is a month late', 'deadlines', vatPeriodMonthOut(db)),
+      counted('H14', ['DC-17'], 'Periods of account taken as shortened, as the year end changed after accounts on file: check them with Companies House', 'periods', periodsAssumed(db, now)),
       counted('deadline_check_late', ['07 §29.2'], 'The background deadline check hasn’t finished in the last 7 hours while the app was open', 'hours', hours),
       readiness('vat_no_valid_vrn', HMRC_READINESS, 'A running VAT service, and no valid VAT number', 'clients', vatNoValidVrn(db)),
       readiness('vat_number_shared', HMRC_READINESS, 'VAT numbers on more than one live client', 'vat_numbers', vatNumberShared(db)),
