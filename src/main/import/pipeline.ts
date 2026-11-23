@@ -11,7 +11,7 @@
  *   workbookLogins   the Credentials sheet as the vault's loader takes it,
  *                    each row matched to the client the import linked.
  */
-import type { ImportCommitResult, ImportReport, ImportUndoResult } from '@shared/contracts/import'
+import type { ImportCommitResult, ImportOmission, ImportReport, ImportUndoResult } from '@shared/contracts/import'
 import type { WorkbookLoginRow } from '@shared/contracts/references'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
@@ -30,16 +30,7 @@ import { buildReport, renderMarkdown } from './core/report'
 export { describeFile } from './core/xlsx'
 export { FingerprintMismatchError, UndoBlockedError, undoRefusal, listImportBatches } from './core/engine'
 
-/**
- * What a partner chose to leave out of an import (07 §5, OD-22): clients by
- * the workbook's CLIENT_ID, and optional sheets by name (never a required
- * one). Each list is sorted and without repeats, so two equal sets compare
- * equal.
- */
-export interface ImportOmission {
-  clientKeys: string[]
-  sheets: string[]
-}
+export type { ImportOmission } from '@shared/contracts/import'
 
 export interface ImportRunOptions {
   /** The practice's calendar day; defaults to today. Fixed in tests for reproducible plans. */
@@ -76,7 +67,7 @@ async function extractAndProject(db: Db, file: SourceFile, opts: ImportRunOption
 export async function previewImport(db: Db, file: SourceFile, opts: ImportRunOptions = {}, now: Date = new Date()): Promise<PreviewResult> {
   const { adapter, bundle, projection, today } = await extractAndProject(db, file, opts, now)
   const plan = planImport(db, bundle.sourceSystem, projection.intents)
-  const report = buildReport({ bundle, projection, plan, today, now })
+  const report = buildReport({ bundle, projection, plan, today, now, omitted: opts.omit })
   return { adapter, bundle, projection, plan, report, markdown: renderMarkdown(report) }
 }
 
