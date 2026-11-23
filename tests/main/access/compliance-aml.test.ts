@@ -82,6 +82,9 @@ async function manual(k: ScopeKit, who: Exclude<Caller, 'outsider'>): Promise<nu
   return (await k.ipc.ok('deadlines.add', { clientId: k.clientId, ...manualOther })).deadline.id
 }
 
+/** The business ceased on 31 Mar 2027, at its next year end: the deadlines after it stop. */
+const stopAtYearEnd = (k: ScopeKit) => ({ clientId: k.clientId, fact: 'ceased', ceasedOn: '2027-03-31' }) as const
+
 /** A VAT return for the quarter to 30 Sep 2026, in the HMRC submissions log. */
 const submission = (k: ScopeKit) =>
   seed(k, 'hmrc.save', { values: { clientId: k.clientId, kind: 'vat_return', periodEnd: '2026-09-30', submittedOn: '2026-10-20', reference: 'MADE-UP-0001' } })
@@ -177,6 +180,33 @@ proveClientScoping({
   },
   // A deadline the caller added by hand (the outsider can't add one, so a partner's).
   'deadlines.remove': { arrange: async (k, who) => ({ id: await manual(k, who === 'outsider' ? 'partner' : who) }), shows: 'refused' },
+  // Stopping the client's deadlines from a date, and undoing it (07 §36.5; OD-53, §30.7): managers and partners only.
+  'deadlines.previewStop': {
+    arrange: async (k) => {
+      await accounts(k)
+      return stopAtYearEnd(k)
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
+  'deadlines.stop': {
+    arrange: async (k) => {
+      await accounts(k)
+      return stopAtYearEnd(k)
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
+  // The client's deadlines stopped by a partner: the caller undoes it.
+  'deadlines.undoStop': {
+    arrange: async (k) => {
+      await accounts(k)
+      await seed(k, 'deadlines.stop', stopAtYearEnd(k))
+      return { clientId: k.clientId }
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
 
   // ── The HMRC submissions log ──
   'hmrc.list': {

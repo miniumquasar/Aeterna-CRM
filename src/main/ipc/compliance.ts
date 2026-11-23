@@ -25,6 +25,13 @@
  * partners) and `deadlines.remove` (an open manual row, by the person who
  * added it or a manager). All four are client-scoped writes, refused while
  * the database is read-only.
+ *
+ * Stopping a client's deadlines from a date (07 §36.5; managers and
+ * partners, OD-53 and §30.7) goes through the stop service in
+ * src/main/records/compliance/stop.ts: `deadlines.previewStop` (the stop
+ * run and rolled back, so a read that writes nothing), `deadlines.stop` and
+ * `deadlines.undoStop`. All three are client-scoped; the two writes are
+ * refused while the database is read-only.
  */
 import { registerPersonLinkCheck } from '../auth'
 import type { Db } from '../db/connection'
@@ -51,6 +58,7 @@ import { addDeadline, editDeadline, removeDeadline, revertToRules } from '../rec
 import { deleteSubmission, getSubmission, listSubmissions, saveSubmission } from '../records/compliance/hmrc'
 import { listenToClients } from '../records/compliance/listeners'
 import { clientGaps, gapsWorklist, markGap, recheckGaps, unmarkGap } from '../records/compliance/onboarding'
+import { previewStop, stop, undoStop } from '../records/compliance/stop'
 import { sweepDeadlines } from '../records/compliance/sweep'
 import { record, requiredId } from './input'
 import { handle } from './registry'
@@ -135,6 +143,9 @@ export function registerComplianceHandlers(): void {
   handle('deadlines.edit', (req, ctx) => editDeadline(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.revertToRules', (req, ctx) => revertToRules(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.remove', (req, ctx) => removeDeadline(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.previewStop', (req, ctx) => previewStop(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.stop', (req, ctx) => stop(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('deadlines.undoStop', (req, ctx) => undoStop(ctx.db, ctx.requireActor(), req, ctx.now()))
 
   // ── HMRC submissions ──────────────────────────────────────────────────────
   handle('hmrc.list', (req, ctx) => listSubmissions(ctx.db, ctx.requireActor(), req))

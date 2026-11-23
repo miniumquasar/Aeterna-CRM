@@ -15,7 +15,9 @@ import {
   type ClosedDeadline
 } from '@main/records/compliance'
 import { notify } from '@main/access/notify'
-import { afterDeadlineClosed, setHistoric } from '@main/records/compliance/deadlines'
+import { afterDeadlineClosed, deadlineClientsSql, isDeadlineClient, isWindingDown, setHistoric } from '@main/records/compliance/deadlines'
+import { DEADLINE_FIELDS } from '@main/records/compliance/listeners'
+import { setStopDates } from '@main/records/clients'
 import { deadlineHealth } from '@main/records/compliance/health'
 import { searchWords } from '@main/db/sql'
 import { refreshNotifications } from '@main/services/scheduler'
@@ -351,6 +353,111 @@ describe('deadlines worked out from a client’s facts', () => {
     expect(after.find((r) => r.id === rows[0].id)?.assignee_id).toBe(manager.id)
     expect(after.filter((r) => r.id !== rows[0].id).every((r) => r.assignee_id === partner.id)).toBe(true)
     expect(p.audit('deadlines.followAssignment').at(-1)!.summary).toBe('10 open deadlines went with the client to Pat Partner')
+  })
+})
+
+describe('winding-down clients stay on the deadline lists (C15.21, 07 §36.5)', () => {
+  let p: Practice
+  let alder: number
+  const open = (): number => countOpenDeadlines(p.db, partner, { includeOverdue: true, now: NOW })
+  const listed = (): number[] => openDeadlines(p.db, partner, { includeOverdue: true, now: NOW }).filter((r) => r.client.id === alder).map((r) => r.id)
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, ['accounts', 'ct600', 'vat', 'confirmation_statement'])
+  })
+
+  it('tells a deadline client from a former one, in TypeScript and in SQL alike', () => {
+    const standings = [
+      { status: 'active', companyStatus: null },
+      { status: 'ceased', companyStatus: null },
+      { status: 'dissolved', companyStatus: 'dissolved' },
+      { status: 'active', companyStatus: 'dissolved' },
+      { status: 'former_client', companyStatus: null },
+      { status: 'former_client', companyStatus: 'dissolved' }
+    ]
+    expect(standings.map((c) => [isDeadlineClient(c), isWindingDown(c)])).toEqual([
+      [true, false],
+      [true, true],
+      [true, true],
+      [true, true],
+      [false, false],
+      [false, false]
+    ])
+    for (const c of standings) {
+      p.db.prepare('UPDATE clients SET status = ?, company_status = ? WHERE id = ?').run(c.status, c.companyStatus, alder)
+      const inSql = p.db.prepare(`SELECT count(*) AS n FROM clients c WHERE c.id = ? AND ${deadlineClientsSql('c')}`).get(alder) as { n: number }
+      expect(inSql.n === 1).toBe(isDeadlineClient(c))
+    }
+    expect(() => deadlineClientsSql('c; DROP TABLE clients')).toThrow(/Unsafe table alias/)
+  })
+
+  it('keeps a Ceased client’s final returns on every list and count, but adds nothing opening after today without the day it ceased', async () => {
+    const before = listed()
+    expect(open()).toBe(11)
+    await p.ok('partner', 'clients.setStatus', { ids: [alder], status: 'ceased' })
+    expect(open()).toBe(11)
+    expect(listed()).toEqual(before)
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(file.noLonger).toBe(false)
+    expect(file.open.map((r) => r.id)).toEqual(expect.arrayContaining(before))
+    expect(file.open).toHaveLength(11)
+    // Winding down without the day it ceased: nothing hidden, and no stop to show yet.
+    expect(file).toMatchObject({ hiddenOpen: 0, stoppedOn: null, tradingStoppedOn: null })
+    // The background check later on: a live client gets the VAT quarter to 30 Sep 2027 (opening 1 Jul 2027); a winding-down one does not.
+    const later = new Date('2027-01-10T09:00:00Z')
+    regenerateAllDeadlines(p.db, { actor: null, now: later })
+    const rows = p.deadlines(alder)
+    expect(rows.some((r) => r.kind === 'vat_return' && r.period_end === '2027-09-30')).toBe(false)
+    // Nothing it had is taken away: the rows due before stay open.
+    expect(rows.filter((r) => before.includes(r.id)).every((r) => r.status === 'open')).toBe(true)
+  })
+
+  it('keeps a company dissolved at Companies House on the lists too', () => {
+    p.db.prepare("UPDATE clients SET company_status = 'dissolved' WHERE id = ?").run(alder)
+    regenerateDeadlines(p.db, alder, { actor: null, now: NOW })
+    expect(open()).toBe(11)
+    expect(listed()).toHaveLength(11)
+  })
+
+  it('hides a former client’s rows from every list, and works none out for them', async () => {
+    await p.ok('partner', 'clients.setStatus', { ids: [alder], status: 'former_client' })
+    expect(open()).toBe(0)
+    expect(listed()).toEqual([])
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(file).toMatchObject({ noLonger: true, open: [], cannotWorkOut: [] })
+    // Hidden, but counted for the client file: "{n} open deadlines are hidden because {client} is a former client" (07 §36.5).
+    expect(file.hiddenOpen).toBe(11)
+    // Not vacuous: a row closed, or kept as history, is not one of the hidden open ones.
+    const [first, second] = p.deadlines(alder)
+    p.db.prepare("UPDATE deadlines SET status = 'filed', done_on = '2026-10-01', done_at = '2026-10-01T09:00:00.000Z' WHERE id = ?").run(first.id)
+    p.db.prepare('UPDATE deadlines SET historic = 1 WHERE id = ?').run(second.id)
+    expect((await p.ok('partner', 'deadlines.forClient', { clientId: alder })).hiddenOpen).toBe(9)
+    const later = new Date('2027-01-10T09:00:00Z')
+    expect(regenerateAllDeadlines(p.db, { actor: null, now: later }).clients).toBe(0)
+    expect(p.deadlines(alder)).toHaveLength(11)
+  })
+
+  it('works the deadlines out again when a stop date changes, so nothing opening after the day the business ceased stays', () => {
+    expect([...DEADLINE_FIELDS]).toEqual(expect.arrayContaining(['ceasedOn', 'tradingCeasedOn']))
+    setStopDates(p.db, partner, { clientId: alder, ceasedOn: '2026-12-31' }, NOW)
+    const vat = p.deadlines(alder).filter((r) => r.kind === 'vat_return')
+    expect(vat.map((r) => r.period_end)).toEqual(['2026-09-30', '2026-12-31'])
+    expect(vat[1].basis).toContain('the business stopped on')
+    setStopDates(p.db, partner, { clientId: alder, ceasedOn: null }, NOW)
+    expect(p.deadlines(alder).filter((r) => r.kind === 'vat_return').map((r) => r.period_end)).toEqual(['2026-09-30', '2026-12-31', '2027-03-31', '2027-06-30'])
+  })
+
+  it('gives the client file the stop dates, and hides nothing of a stopped client’s', async () => {
+    expect(await p.ok('partner', 'deadlines.forClient', { clientId: alder })).toMatchObject({ stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 0 })
+    setStopDates(p.db, partner, { clientId: alder, tradingCeasedOn: '2026-11-30' }, NOW)
+    expect(await p.ok('partner', 'deadlines.forClient', { clientId: alder })).toMatchObject({ stoppedOn: null, tradingStoppedOn: '2026-11-30', hiddenOpen: 0 })
+    setStopDates(p.db, partner, { clientId: alder, ceasedOn: '2026-12-31' }, NOW)
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(file).toMatchObject({ noLonger: false, stoppedOn: '2026-12-31', tradingStoppedOn: '2026-11-30', hiddenOpen: 0 })
+    expect(file.open.length).toBeGreaterThan(0)
+    // Cleared again: no stop to show.
+    setStopDates(p.db, partner, { clientId: alder, ceasedOn: null, tradingCeasedOn: null }, NOW)
+    expect(await p.ok('partner', 'deadlines.forClient', { clientId: alder })).toMatchObject({ stoppedOn: null, tradingStoppedOn: null })
   })
 })
 

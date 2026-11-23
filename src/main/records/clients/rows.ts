@@ -74,6 +74,8 @@ export interface ClientRow {
   partner_id: number | null
   engagement_letter_on: string | null
   relationship_ended_on: string | null
+  ceased_on: string | null
+  trading_ceased_on: string | null
   fee_pence: number | null
   notes: string | null
   legacy_ref: string | null
@@ -189,6 +191,8 @@ export function toClient(row: ClientRowWithNames, actor: Actor): Client {
     partner: person(row.partner_id, row.partner_name),
     engagementLetterOn: row.engagement_letter_on,
     relationshipEndedOn: row.relationship_ended_on,
+    ceasedOn: row.ceased_on,
+    tradingCeasedOn: row.trading_ceased_on,
     notes: row.notes,
     legacyRef: row.legacy_ref,
     createdAt: row.created_at,

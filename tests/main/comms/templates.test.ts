@@ -127,6 +127,31 @@ describe('templates', () => {
     expect(quiet.suggestions[quiet.suggestions.length - 1]).toMatchObject({ templateKey: 'general_update', urgency: 'routine' })
   })
 
+  it('keeps a winding-down client’s open deadlines in the merge fields and suggestions, but not a former client’s, and asks no AML or engagement letter of either', async () => {
+    const birch = await p.client('Birch Joinery Ltd', { assignedToId: staff.id, yearEnd: { month: 12, day: 31 } }, ['accounts'])
+    const before = await p.ok('staff', 'templates.merge', { clientId: birch, body: '{deadline}' })
+    expect(before.values.deadline_kind).toBe('Annual accounts')
+    for (const status of ['ceased', 'dissolved'] as const) {
+      await p.ok('partner', 'clients.update', { id: birch, values: { status } })
+      // Its final accounts, overdue since 30 Sep 2026, are still in the fields and the suggestions until closed (07 §36.5).
+      const m = await p.ok('staff', 'templates.merge', { clientId: birch, body: '{deadline} by {deadline_date}' })
+      expect(m.values).toMatchObject({ deadline_kind: 'Annual accounts', deadline_date: '30 September 2026', overdue_deadlines: '1' })
+      expect(m.body).toBe(`${before.body} by 30 September 2026`)
+      const s = await p.ok('staff', 'templates.suggest', { clientId: birch })
+      expect(s.suggestions.map((x) => [x.templateKey, x.urgency])).toEqual([
+        ['records_request', 'overdue'],
+        ['general_update', 'routine']
+      ])
+      expect(s.suggestions[0].reason).toBe('The annual accounts for the year ending 31 Dec 2025 fell due on 30 Sep 2026: 27 days overdue.')
+    }
+    // A former client's rows are hidden, here as on the lists.
+    await p.ok('partner', 'clients.update', { id: birch, values: { status: 'former_client' } })
+    const gone = await p.ok('staff', 'templates.merge', { clientId: birch, body: '{deadline}' })
+    expect(gone.values.deadline).toBeUndefined()
+    expect(gone).toMatchObject({ body: '{deadline}', unfilled: ['{deadline}'], values: { overdue_deadlines: '0' } })
+    expect((await p.ok('staff', 'templates.suggest', { clientId: birch })).suggestions.map((x) => x.templateKey)).toEqual(['general_update'])
+  })
+
   it('words the HMRC authorisation request apart from 0801’s seed, and fills its link and expiry from the values given', async () => {
     expect(DEFAULT_TEMPLATES.map((t) => t.key)).not.toContain('hmrc_authorisation_request')
     expect(defaultTemplate('hmrc_authorisation_request')).toBe(HMRC_AUTHORISATION_TEMPLATE)

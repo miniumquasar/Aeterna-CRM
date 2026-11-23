@@ -149,6 +149,33 @@ describe('the risk list', () => {
     expect(riskReport(p.db, partner, NOW).rows.map((r) => r.client.name)).toEqual(['Mine Ltd', 'Theirs Ltd'])
   })
 
+  it('keeps counting a winding-down client’s overdue deadlines until they are closed, and never a former client’s', async () => {
+    // Each made-up company has its accounts, CT payment and CT600 overdue by 28 Jan 2027 (07 §36.5).
+    p.setNow(new Date('2026-06-29T10:00:00Z'))
+    const ceased = await p.client('Ceased Ltd', { yearEnd: { month: 12, day: 31 } }, ['accounts', 'ct600'])
+    const dissolved = await p.client('Dissolved Ltd', { yearEnd: { month: 12, day: 31 } }, ['accounts', 'ct600'])
+    const gone = await p.client('Gone Ltd', { yearEnd: { month: 12, day: 31 } }, ['accounts', 'ct600'])
+    const quiet = await p.client('Quiet Ltd')
+    await p.ok('partner', 'clients.setStatus', { ids: [ceased, quiet], status: 'ceased' })
+    await p.ok('partner', 'clients.setStatus', { ids: [dissolved], status: 'dissolved' })
+    await p.ok('partner', 'clients.setStatus', { ids: [gone], status: 'former_client' })
+    p.setNow(new Date('2027-01-28T10:00:00Z'))
+
+    const report = riskReport(p.db, partner, p.now())
+    // Scored on the deadlines alone: no AML, onboarding or other reasons for a client the practice is winding down.
+    expect(report.rows.map((r) => [r.client.name, r.reasons.map((f) => f.code)])).toEqual([
+      ['Ceased Ltd', ['deadlines', 'deadlines_long']],
+      ['Dissolved Ltd', ['deadlines', 'deadlines_long']]
+    ])
+    expect(report.rows[0].reasons[0]).toMatchObject({ label: '3 deadlines overdue, the oldest by 120 days', source: 'deadlines' })
+    expect(report.rows.map((r) => r.client.id)).not.toContain(gone)
+    expect(report.rows.map((r) => r.client.id)).not.toContain(quiet) // winding down with nothing overdue: not listed
+
+    // Closed, the final returns stop counting, and the client leaves the list.
+    p.db.prepare("UPDATE deadlines SET status = 'not_needed', not_needed_reason = 'Final returns dealt with', done_at = '2027-01-28T10:00:00.000Z' WHERE client_id = ? AND status = 'open'").run(ceased)
+    expect(riskReport(p.db, partner, p.now()).rows.map((r) => r.client.name)).toEqual(['Dissolved Ltd'])
+  })
+
   it('reports paperwork missing for nearly every client once, as a practice-wide gap', async () => {
     const ids: number[] = []
     for (let i = 1; i <= 12; i++) ids.push(await p.client(`Client ${String(i).padStart(2, '0')}`, {}, [], 'individual'))

@@ -69,7 +69,7 @@ function openGroups(open: DeadlineRow[]): ClientDeadlineGroup[] {
 }
 
 function forClient(open: DeadlineRow[]): ClientDeadlines {
-  return { client: CLIENT, open, openGroups: openGroups(open), done: [], historic: [], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
+  return { client: CLIENT, open, openGroups: openGroups(open), done: [], historic: [], cannotWorkOut: [], noLonger: false, stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 0, hasDeadlineServices: true, today: TODAY }
 }
 
 function saved(over: Partial<HmrcSubmission>): { submission: HmrcSubmission; note: null } {

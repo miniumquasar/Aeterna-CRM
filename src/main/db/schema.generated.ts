@@ -544,7 +544,9 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'date_of_birth', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
       { name: 'charity_number', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
       { name: 'website', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
-      { name: 'vat_registered_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
+      { name: 'vat_registered_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'ceased_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'trading_ceased_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['assigned_to'], table: 'users', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'NO ACTION' },
@@ -2636,6 +2638,8 @@ export interface ClientsRow {
   charity_number: string | null
   website: string | null
   vat_registered_on: string | null
+  ceased_on: string | null
+  trading_ceased_on: string | null
 }
 
 /** A row of `communications`. */

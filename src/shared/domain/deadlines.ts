@@ -29,7 +29,9 @@
  *                                               and the day its period opens (opensOn, worked out, never stored);
  *                                               VAT from HMRC's periods up to HMRC's horizon, the rules beyond it;
  *                                               Income Tax's quarterly updates from HMRC's quarter slots up to its
- *                                               horizon, and the MTD tax return from HMRC for MTD years
+ *                                               horizon, and the MTD tax return from HMRC for MTD years; nothing
+ *                                               opening after the business stopped (stopsOn, 07 §36.5)
+ *   tradingStopOffers(facts, occurrences)       the VAT, PAYE, CIS and MTD occurrences a trading stop offers to stop
  *   itsaQuarterSlots(obligations)               HMRC's Income Tax quarterly obligations, one slot per quarter combining
  *                                               the client's businesses
  *   hmrcOutsideService(facts)                   HMRC's VAT periods the VAT service's dates refuse, each marked before or after it
@@ -442,6 +444,23 @@ export interface DeadlineFacts {
    * null, the rules alone are used.
    */
   hmrc?: HmrcDeadlineFacts | null
+  /**
+   * The day the business ceased to exist (`clients.ceased_on`, 07 §36.5):
+   * struck off or dissolved, or an unincorporated business's final
+   * cessation. Nothing whose period opens (`opensOn`) after it is made, for
+   * any kind, and the cycle containing it carries STOPPED_NOTE; HMRC's own
+   * periods (`*.hmrc`) follow HMRC (§36.8). Left out or null, nothing stops.
+   */
+  stopsOn?: CivilDate | null
+  /**
+   * The day trading stopped while the company is still on the register
+   * (`clients.trading_ceased_on`, 07 §36.5). It stops nothing by itself:
+   * tradingStopOffers() names the VAT, PAYE, CIS and MTD occurrences a
+   * person is offered to stop; accounts, confirmation statements and Self
+   * Assessment are never stopped by it, and the accounts and confirmation
+   * statements carry tradingStoppedNote() until `stopsOn` is recorded.
+   */
+  tradingStoppedOn?: CivilDate | null
 }
 
 // ── HMRC's facts (07 §27.1, §27.3, §27.4) ───────────────────────────────────
@@ -1454,7 +1473,64 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
     const note = fromReferenceDate(f.yearEnd)
     for (const o of out) if (FOLLOWS_YEAR_END(o)) o.basis += note
   }
-  return out.sort((a, b) => compareDates(a.dueDate, b.dueDate) || a.kind.localeCompare(b.kind) || a.source.localeCompare(b.source))
+  return withStops(f, out).sort((a, b) => compareDates(a.dueDate, b.dueDate) || a.kind.localeCompare(b.kind) || a.source.localeCompare(b.source))
+}
+
+// ── Stopping a business's deadlines (07 §36.5) ─────────────────────────────
+
+/** HMRC's own periods ('vat.hmrc@…'): they follow HMRC, never the stop dates (07 §36.8). */
+const FROM_HMRC = (o: DeadlineOccurrence): boolean => /^[a-z0-9_.]*\.hmrc@/.test(o.rule)
+
+/** A stop date the rules can use: a real civil date, or null. */
+const stopDate = (date: CivilDate | null | undefined): CivilDate | null => (date && parseCivilDate(date) ? date : null)
+
+/** What the cycle containing `stopsOn` says, after its basis (07 §36.5). */
+export const stoppedNote = (stopsOn: CivilDate): string => `; the business stopped on ${d(stopsOn)}: check whether this final one is needed`
+
+/** What accounts and confirmation statements say after a trading stop, after their basis (07 §36.5). */
+export const tradingStoppedNote = (tradingStoppedOn: CivilDate): string =>
+  `. Trading stopped on ${d(tradingStoppedOn)}; dormant accounts and confirmation statements are still due until the company is dissolved`
+
+/** The kinds a trading stop offers to stop: VAT, PAYE (payroll year end and P11D), CIS and MTD (07 §36.5). */
+export const TRADING_STOP_KINDS: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>(['vat_return', 'payroll_year_end', 'p11d', 'cis_return', 'mtd_update'])
+
+/** The kinds that keep rolling forward after a trading stop, with tradingStoppedNote(). */
+const DUE_AFTER_TRADING_STOP: ReadonlySet<DeadlineKind> = new Set<DeadlineKind>(['accounts', 'confirmation_statement'])
+
+/**
+ * The stop dates applied to the occurrences (07 §36.5): with `stopsOn`,
+ * nothing whose period opens after it is kept, for any kind, and the cycle
+ * containing it gets stoppedNote(); without it, a `tradingStoppedOn` notes
+ * the accounts and confirmation statements for periods ending on or after
+ * it. HMRC's own periods are left as HMRC gives them (§36.8).
+ */
+function withStops(f: DeadlineFacts, list: DeadlineOccurrence[]): DeadlineOccurrence[] {
+  const stopsOn = stopDate(f.stopsOn)
+  const tradingStoppedOn = stopDate(f.tradingStoppedOn)
+  if (stopsOn) {
+    const kept = list.filter((o) => FROM_HMRC(o) || compareDates(o.opensOn, stopsOn) <= 0)
+    for (const o of kept) if (!FROM_HMRC(o) && compareDates(o.periodEnd, stopsOn) >= 0) o.basis += stoppedNote(stopsOn)
+    return kept
+  }
+  if (tradingStoppedOn) {
+    for (const o of list) if (DUE_AFTER_TRADING_STOP.has(o.kind) && compareDates(o.periodEnd, tradingStoppedOn) >= 0) o.basis += tradingStoppedNote(tradingStoppedOn)
+  }
+  return list
+}
+
+/**
+ * Of these occurrences (deadlineOccurrences() for the same facts), the ones
+ * a recorded trading stop offers to stop (07 §36.5): VAT, payroll year end,
+ * P11D, CIS and MTD whose period opens after `tradingStoppedOn`. The period
+ * containing the date is kept (the final VAT return; the payroll year end
+ * and P11D of that tax year), and accounts, confirmation statements,
+ * Corporation Tax and Self Assessment are never offered; nor are HMRC's own
+ * periods (§36.8). Pure: it stops nothing, the stop's preview shows it.
+ */
+export function tradingStopOffers(f: DeadlineFacts, list: readonly DeadlineOccurrence[]): DeadlineOccurrence[] {
+  const tradingStoppedOn = stopDate(f.tradingStoppedOn)
+  if (!tradingStoppedOn) return []
+  return list.filter((o) => TRADING_STOP_KINDS.has(o.kind) && !FROM_HMRC(o) && compareDates(o.opensOn, tradingStoppedOn) > 0)
 }
 
 /**

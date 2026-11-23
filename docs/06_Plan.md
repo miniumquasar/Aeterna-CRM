@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `9c01ff9`; the app's code is as at `cc03fba` · **Last recorded pass:** 276, on `9c01ff9` (the full check of `feat/manual-deadlines`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/stop-deadlines`, from the integration branch at `fc5e3cf`; the app's code is as at `59031bc` · **Last recorded pass:** 276, on `9c01ff9` (the full check of `feat/manual-deadlines`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 15 of 61 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 76 of 116 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 91 of 118 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 33 of 34 done |
-| **All** | | **759 of 1060 done** |
+| **All** | | **774 of 1062 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 43 (42 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 221 (70 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 223 (85 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -6829,7 +6829,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `feat(compliance): count manual rows the rules disagree with in the health check`
   - Note: deadlineHealth() gains H12 (open manual statutory rows off the rules) and H13 (those the rules give another due date, overrides included), unit deadlines, by kind, after H18, both read through manualRowNotes() so they count what the plan notes; the contract gains the ids, with tests. Gates on cc03fba: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P7.38 Add `ceased_on` and `trading_ceased_on` to clients (clients migration 0415)
+- [x] P7.38 Add `ceased_on` and `trading_ceased_on` to clients (clients migration 0415) — ca073bc
   - Why: C15.18; 07 §36.5 (two dates, not one); OD-46 part 4
   - Files: `src/main/db/migrations/0400_clients/0415_client_stop_dates.ts` (new, proposed name), `src/main/db/migrations/0400_clients/index.ts`, `src/main/db/schema.generated.ts` (regenerated)
   - Depends on: P2.53, P1.28
@@ -6837,8 +6837,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`; `npm test` runs once P7.38a is done
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(clients): add the stop dates to clients`
+  - Note: Clients migration 0415_client_stop_dates adds the nullable civil dates ceased_on and trading_ceased_on with dateCheck(), apart from relationship_ended_on and company_status; schema.generated.ts is regenerated, schema.test.ts proves the checks and that existing clients read null, and 05_Schema.md gains the column rows. Gates on ca073bc: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke. The dictionary labels are P7.38a, the pair's second half, and the full npm test and build run at the merge.
 
-- [ ] P7.38a Describe the stop dates in the import dictionary and the schema document
+- [x] P7.38a Describe the stop dates in the import dictionary and the schema document — d9a6600
   - Why: C15.18a; 07 §36.5; `CLAUDE.md` (schema changes only through migrations)
   - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
   - Depends on: P2.53, P7.38
@@ -6846,8 +6847,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, then `npm test`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(clients): describe the stop dates`
+  - Note: The clients entry of the import dictionary describes ceased_on and trading_ceased_on with the 07 §36.5 meanings and labels them Business ceased on and Trading stopped on, shown as dates, with explorer tests; 05_Schema.md's column rows name the labels. Gates on d9a6600: npm run gate (typecheck, lint, related tests), the three schema tests and the full npm test (240 files) pass; no screen changed, so no smoke; the app build runs at the merge.
 
-- [ ] P7.39 Add `setStopDates()` and keep the stop dates out of `clients.update`
+- [x] P7.39 Add `setStopDates()` and keep the stop dates out of `clients.update` — 4a7fd56
   - Why: C15.19; 07 §36.5
   - Files: `src/shared/contracts/clients.ts`, `src/main/records/clients/clients.ts`, `src/main/records/clients/index.ts`
   - Depends on: P2.53, P7.38a
@@ -6855,8 +6857,19 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/clients`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(clients): set the stop dates only through setStopDates`
+  - Note: setStopDates() (managers and partners; validated: not before incorporation, at most 366 days ahead, trading not after the business ceased; audited as clients.setStopDates; announced as an update of the changed fields) is exported with setClientStatus from the clients domain's index, and clients.update refuses either stop date for every role with the Stop deadlines… sentence. Gates on 4a7fd56: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/clients pass; no screen changed. Client carrying the two dates is split off as P7.39b (rows.ts and the renderer fixture would be a fourth and fifth file); the tests are P7.39a.
 
-- [ ] P7.39a Test the stop-date guard and `setStopDates`
+- [x] P7.39b Carry the stop dates on `Client`, read-only — 6f18b53
+  - Why: C15.19; 07 §36.5. Split off P7.39 under plan rule 2: `Client` reading both dates needs the hand-written `ClientRow` and `toClient()` in `rows.ts` and the renderer tests' `Client` fixture, a fourth and fifth code file.
+  - Files: `src/shared/contracts/clients.ts`, `src/main/records/clients/rows.ts`, `tests/renderer/clients/kit.tsx`
+  - Depends on: P2.53, P7.39
+  - Acceptance: `Client` carries `ceasedOn` and `tradingCeasedOn` (civil dates or null), read from `clients.ceased_on` and `clients.trading_ceased_on` by `toClient()`; `ClientRow` lists both columns; `ClientInput` still refuses them (P7.39); the renderer fixture's client has both null.
+  - Verify: `npm test -- tests/main/clients tests/renderer/clients`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `feat(clients): show the stop dates on the client, read-only`
+  - Note: Client carries ceasedOn and tradingCeasedOn, read by toClient() from ClientRow's two new columns; ClientInput still refuses them; the renderer fixture has both null. Gates on 6f18b53: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/clients tests/renderer/clients pass; nothing a person sees changed, so no smoke.
+
+- [x] P7.39a Test the stop-date guard and `setStopDates` — 2a4e37a
   - Why: C15.19a; 07 §36.5
   - Files: `tests/main/clients/clients.test.ts`
   - Depends on: P2.53, P7.39
@@ -6864,8 +6877,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/clients/clients.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `test(clients): cover the stop-date guard`
+  - Note: Tests in clients.test.ts cover the stop-date guard: clients.update refuses either stop date (contract or column name) for staff, managers and partners and writes nothing; setStopDates is managers and partners only, sets and clears the dates, audits as clients.setStopDates and announces the changed fields (nothing when nothing changed); it refuses a ceased date before incorporation, more than 366 days ahead, or trading stopping after the business ceased, allowing both edges. Gates on 2a4e37a: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/clients/clients.test.ts pass; no screen changed.
 
-- [ ] P7.40 Teach the rules `stopsOn` and `tradingStoppedOn`
+- [x] P7.40 Teach the rules `stopsOn` and `tradingStoppedOn` — 57a28da
   - Why: C15.20; 07 §36.5 (what the rules do)
   - Files: `src/shared/domain/deadlines.ts`, `src/main/records/compliance/facts.ts`, `tests/shared/compliance/deadlines.test.ts`
   - Depends on: P2.53, P7.39, P7.21
@@ -6873,8 +6887,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/shared/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(compliance): stop deadlines from the stop dates in the rules`
+  - Note: The rules take clients.ceased_on and trading_ceased_on as stopsOn and tradingStoppedOn (in CLIENT_FACT_COLUMNS, record facts no source replaces): nothing opening after stopsOn is made for any kind, the cycle containing it carries the stop note, and HMRC's own periods follow HMRC; tradingStoppedOn stops nothing, tradingStopOffers() names the VAT, payroll year end, P11D, CIS and MTD occurrences opening after it, and accounts and confirmation statements carry the dormant-filings note until the business ceases. Gates on 57a28da: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke. Left: nothing stops until deadlines.stop writes the dates, and the planner's ceasedOn and DEADLINE_FIELDS are P7.41's (C15.21); the rules version is not bumped, as no client has a stop date yet.
 
-- [ ] P7.41 Keep winding-down clients on the deadline lists
+- [x] P7.41 Keep winding-down clients on the deadline lists — 0694001
   - Why: C15.21; 07 §36.5 (visibility while winding down)
   - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/listeners.ts`, `tests/main/compliance/deadlines.test.ts`
   - Depends on: P2.53, P7.40
@@ -6882,8 +6897,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(compliance): keep winding-down clients on the deadline lists`
+  - Note: deadlineClientsSql() and isDeadlineClient() (exported from compliance/deadlines.ts, with isWindingDown()) replace liveClientsSql in openWhere, regenerateAllDeadlines, applyFacts, clientDeadlines and nextAfterClosed: Ceased, Dissolved and Companies-House-dissolved clients keep their open rows on every list and count, and only a former client is hidden (clientDeadlines' noLonger now means a former client); applyFacts passes the planner ceasedOn (ceased_on, or today for a winding-down client without it) and a winding-down client's standing as a current one, since the planner's own guard (deadline-plan.ts) still says isNoLongerClient; ceasedOn and tradingCeasedOn join DEADLINE_FIELDS. Gates on 0694001: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke. Left: health, risk and comms still read liveClientsSql until P7.41a, P7.41c and P7.41d; the planner's guard could move to isDeadlineClient once it lives in shared/domain.
 
-- [ ] P7.41a Add health checks H9 (with H9a and H9b), H10 and H11
+- [x] P7.41a Add health checks H9 (with H9a and H9b), H10 and H11 — 673724b
   - Why: C15.21a; 07 §36.9
   - Files: `src/main/records/compliance/health.ts`, `src/shared/contracts/compliance.ts`, `tests/main/compliance/health.test.ts`
   - Depends on: P2.53, P7.41, P7.18a
@@ -6891,8 +6907,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/health.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(compliance): check stopped and winding-down clients in the health check`
+  - Note: Adds health checks H9 (generated rows opening after ceased_on), H9a (open HMRC rows flagged hmrc_after_stop), H9b (imported or manual rows after ceased_on), H10 (winding-down clients with no ceased_on) and H11 (former clients with hidden open rows) after H13, with their ids in the compliance contract and a test seeding each case. Gates on 673724b: npm run gate (typecheck, lint, related tests) and smoke pass.
 
-- [ ] P7.41b Return the stop dates and hidden open rows in the client-deadlines result
+- [x] P7.41b Return the stop dates and hidden open rows in the client-deadlines result — 27edd64
   - Why: C15.21b; 07 §36.3 (client file), §36.5
   - Files: `src/shared/contracts/compliance.ts`, `src/main/records/compliance/deadlines.ts`, `tests/main/compliance/deadlines.test.ts`
   - Depends on: P2.53, P7.41
@@ -6900,8 +6917,19 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(compliance): return stop dates and hidden rows for the client file`
+  - Note: deadlines.forClient now returns stoppedOn, tradingStoppedOn and hiddenOpen (a former client's hidden open, non-historic rows); optional in the contract until P7.41ba, split off under rule 2 because the renderer fixtures would have been a fourth and fifth code file. Gates on 27edd64: npm run gate (typecheck, lint, related tests) passes; tests/main/compliance/deadlines.test.ts 67/67; no screen changed, so no smoke.
 
-- [ ] P7.41c Cover winding-down clients in the risk report's deadline reasons
+- [x] P7.41ba Make the client-deadlines stop fields required — 790819c
+  - Why: C15.21b; 07 §36.3 (client file), §36.5. Split off P7.41b under plan rule 2: the renderer tests build `ClientDeadlines` by hand, so making `stoppedOn`, `tradingStoppedOn` and `hiddenOpen` required in the same commit as main's result would have made a fourth and fifth code file; P7.41b added them as optional, main always gives them.
+  - Files: `src/shared/contracts/compliance.ts`, `tests/renderer/compliance/screens.test.tsx`, `tests/renderer/compliance/submission-dialog.test.tsx`
+  - Depends on: P2.53, P7.41b
+  - Acceptance: `stoppedOn`, `tradingStoppedOn` and `hiddenOpen` are required fields of `ClientDeadlines` (the "Optional until P7.41ba" notes go); the renderer fixtures give them (`null`, `null`, `0` for a current client; the former-client fixture a non-zero `hiddenOpen`); `npm run typecheck` passes with no other change.
+  - Verify: `npm test -- tests/renderer/compliance/screens.test.tsx tests/renderer/compliance/submission-dialog.test.tsx tests/main/compliance/deadlines.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/stop-deadlines`
+  - Commit: `refactor(compliance): require the client-deadlines stop fields`
+  - Note: stoppedOn, tradingStoppedOn and hiddenOpen are required in ClientDeadlines, and the renderer fixtures give them. Gates on 790819c: npm run gate (typecheck, lint, related tests) passes; the two renderer test files 23/23; no screen changed, so no smoke.
+
+- [x] P7.41c Cover winding-down clients in the risk report's deadline reasons — d15108c
   - Why: C15.21c; 07 §36.5 (`analytics/risk.ts:247`)
   - Files: `src/main/records/analytics/risk.ts`, `tests/main/analytics/risk.test.ts`
   - Depends on: P2.53, P7.41
@@ -6909,8 +6937,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/analytics/risk.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(analytics): include winding-down clients in deadline risk`
+  - Note: The risk report reads its clients with deadlineClientsSql(): a winding-down client (Ceased, Dissolved or dissolved at Companies House) stays listed while it has overdue deadlines, scored on those alone, until they are closed; a former client is left out; tested with ceased, dissolved, former and nothing-overdue clients. Gates on d15108c: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/analytics/risk.test.ts (9/9) pass; no screen changed, so no smoke.
 
-- [ ] P7.41d Cover winding-down clients in client communications' deadline merge fields
+- [x] P7.41d Cover winding-down clients in client communications' deadline merge fields — bb5efca
   - Why: C15.21d; 07 §36.5 (`comms/templates.ts`)
   - Files: `src/main/records/comms/templates.ts`, `tests/main/comms/templates.test.ts`
   - Depends on: P2.53, P7.41
@@ -6918,8 +6947,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/comms/templates.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(comms): include winding-down clients in deadline merge fields`
+  - Note: The client communications merge context reads open deadlines for any deadline client (isDeadlineClient), so a winding-down client's final returns stay in the deadline merge fields and suggestions until closed; a former client has none, and the AML and engagement-letter guard is unchanged. Gates on bb5efca: npm run gate (typecheck, lint, related tests) passes; tests/main/comms/templates.test.ts passes (no screen changed, so no smoke).
 
-- [ ] P7.42 Add the stop service: preview, stop and undo
+- [x] P7.42 Add the stop service: preview, stop and undo — 751eb06
   - Why: C15.22; 07 §36.5 (the action, round trips), §36.9
   - Files: `src/main/records/compliance/stop.ts` (new, proposed name), `tests/main/compliance/stop.test.ts` (new, proposed name)
   - Depends on: P2.53, P7.41
@@ -6928,8 +6958,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Note: §36.5 has `stop` record the final CT period; that needs `accounting_periods` (P7.45) and is P7.51's work, so this task leaves it out.
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(compliance): stop a client's deadlines from a date, and undo it`
+  - Note: Added src/main/records/compliance/stop.ts: previewStop (the stop run and rolled back, breaker count 0), stop (dates through setStopDates, retired rows given 'No longer applies: deadlines stopped from {date}', chosen imported and manual rows marked not needed, the rest kept with the basis note, optional Ceased or Dissolved, audit with the status before) and undoStop (status back through setClientStatus or refused, dates back, retired rows revived on the same id, not-needed rows offered for reopening), with round-trip tests including a back-dated stop and an overdue VAT row. Gates on 751eb06: npm run gate (typecheck, lint, related tests) passes; the trading stop's offered VAT, PAYE, CIS and MTD rows are shown in the preview but not stopped, and the final CT period is P7.51's.
 
-- [ ] P7.43 Declare, handle and classify the stop channels
+- [x] P7.43 Declare, handle and classify the stop channels — c591384
   - Why: C15.23; 07 §36.5, §33 (channels rule); OD-53
   - Files: `src/shared/contracts/compliance.ts`, `src/main/ipc/compliance.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P2.53, P7.42, P1.42
@@ -6937,8 +6968,9 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/stop-deadlines`
   - Commit: `feat(compliance): add the stop channels`
+  - Note: Declared deadlines.previewStop (a read: the stop run and rolled back), deadlines.stop and deadlines.undoStop (writes, refused while read-only) in the compliance contract with the stop's input and result types, handled through P7.42's stop service; being client-scoped, they are classified by proveClientScoping() fixtures with minRole manager in tests/main/access/compliance-aml.test.ts (the matrix's rule since P1.47a, so that file replaces the listed tests/main/access-matrix.test.ts, which passes unchanged with tests/contract.test.ts). Gates on c591384: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke; the app build runs at the branch's merge. stop.ts keeps its own copies of the types (changing it would be a fourth file).
 
-- [ ] P7.43a Test the stop handlers
+- [x] P7.43a Test the stop handlers — 59031bc
   - Why: C15.23a; 07 §33 (handler tests are the lettered task)
   - Files: `tests/main/compliance/stop-handlers.test.ts` (new, proposed name)
   - Depends on: P2.53, P7.43
@@ -6946,6 +6978,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/compliance/stop-handlers.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/stop-deadlines`
   - Commit: `test(compliance): cover the stop handlers`
+  - Note: Added tests/main/compliance/stop-handlers.test.ts: deadlines.previewStop (writing nothing), deadlines.stop and deadlines.undoStop work for a manager and a partner through the real registry and are refused for staff even on their own client, changing and auditing nothing; the stop and undo are refused with read_only for every role while the database is read-only. Gates on 59031bc: npm run gate (typecheck, lint, related tests) passes and npm test -- tests/main/compliance/stop-handlers.test.ts passes (5/5); no screen changed, so no smoke.
 
 - [ ] P7.44 Build the Stop deadlines dialog: hook, presenter and wiring
   - Why: C15.24; 07 §36.5 (the action)

@@ -578,6 +578,119 @@ describe('the deadline health check', () => {
     })
   })
 
+  describe('H9 to H11: stopped, winding-down and former clients (07 §36.5, §36.9, C15.21a)', () => {
+    const marchYearEnd = { year_end_month: 3, year_end_day: 31, incorporation_date: '2015-06-01' }
+    /** A company with a March year end, quarterly VAT to March, June, September and December, and accounts and VAT running. */
+    const company = (values: Record<string, Value> = {}): number => {
+      const id = client({ ...marchYearEnd, vat_stagger: '1', ...values })
+      service(id, 'accounts')
+      service(id, 'vat')
+      return id
+    }
+    /** The open hmrc_after_stop issue (or another flag, or a resolved one) the plan raises on an HMRC row. */
+    function flag(clientId: number, deadlineId: number, kind = 'hmrc_after_stop', status = 'open'): void {
+      db.prepare(
+        `INSERT INTO data_issues (dedupe_key, source, kind, severity, status, title, client_id, entity, entity_id)
+         VALUES (?, 'hmrc', ?, 'warning', ?, 'Made up for the test', ?, 'deadline', ?)`
+      ).run(`hmrc:${clientId}:${kind}:${deadlineId}`, kind, status, clientId, String(deadlineId))
+    }
+    const HMRC = { origin: 'generated', rule: 'vat.hmrc@2026.12' } as const
+    const RULES = { origin: 'generated', rule: 'vat.quarterly@1' } as const
+
+    it('H9, H9a and H9b: open rows whose period opens after the day the business ceased, by where they came from', () => {
+      const ceased = company({ status: 'ceased', ceased_on: '2026-06-30' })
+      // Periods opening on or before 30 June 2026 are kept: the final VAT quarter, and the accounts under way.
+      deadline(ceased, 'vat_return', '2026-06-30', '2026-08-07', RULES)
+      deadline(ceased, 'accounts', '2027-03-31', '2027-12-31', { origin: 'generated', rule: 'accounts.private.9m@2026.13' })
+      const started = deadline(ceased, 'other', '2026-08-31', '2026-09-30', { origin: 'manual', rule: 'manual', source: 'manual:1' })
+      db.prepare("UPDATE deadlines SET period_start = '2026-06-01' WHERE id = ?").run(started)
+      // Closed rows, and rows of a client with no ceased_on, are never counted.
+      deadline(ceased, 'vat_return', '2028-06-30', '2028-08-07', { ...RULES, status: 'not_needed' })
+      const undated = company({ status: 'ceased' })
+      deadline(undated, 'vat_return', '2026-12-31', '2027-02-07', RULES)
+      // An HMRC row with no flag, or with its flag resolved, or another flag, is HMRC's to say.
+      flag(ceased, deadline(ceased, 'vat_return', '2027-06-30', '2027-08-07', HMRC), 'hmrc_after_stop', 'resolved')
+      flag(ceased, deadline(ceased, 'vat_return', '2027-09-30', '2027-11-07', HMRC), 'hmrc_still_open')
+      deadline(ceased, 'vat_return', '2027-12-31', '2028-02-07', HMRC)
+      // A former client's rows are hidden, so they are H11's.
+      deadline(company({ status: 'former_client', ceased_on: '2026-06-30' }), 'vat_return', '2026-12-31', '2027-02-07', RULES)
+      for (const id of ['H9', 'H9a', 'H9b'] as const) expect(check(id)).toMatchObject({ unit: 'deadlines', count: 0, parts: [] })
+
+      // Worked out by the rules after the stop: a VAT quarter, and the next year's accounts.
+      deadline(ceased, 'vat_return', '2026-09-30', '2026-11-07', RULES)
+      deadline(ceased, 'accounts', '2028-03-31', '2028-12-31', { origin: 'generated', rule: 'accounts.private.9m@2026.13' })
+      // HMRC still lists a quarter after the stop, and the plan flagged it.
+      const hmrcRow = deadline(ceased, 'vat_return', '2026-12-31', '2027-02-07', HMRC)
+      flag(ceased, hmrcRow)
+      // Kept from the workbook, and added by hand later.
+      deadline(ceased, 'vat_return', '2027-03-31', '2027-05-07')
+      deadline(ceased, 'other', '2027-01-31', '2027-02-28', { origin: 'manual', rule: 'manual', source: 'manual:2' })
+      // A live client with the date recorded is checked the same way.
+      deadline(company({ ceased_on: '2026-09-30' }), 'vat_return', '2026-12-31', '2027-02-07', RULES)
+
+      expect(check('H9')).toMatchObject({
+        unit: 'deadlines',
+        count: 3,
+        parts: [
+          { kind: 'accounts', count: 1 },
+          { kind: 'vat_return', count: 2 }
+        ]
+      })
+      expect(check('H9a')).toMatchObject({ unit: 'deadlines', count: 1, parts: [{ kind: 'vat_return', count: 1 }] })
+      expect(check('H9b')).toMatchObject({
+        unit: 'deadlines',
+        count: 2,
+        parts: [
+          { kind: 'vat_return', count: 1 },
+          { kind: 'other', count: 1 }
+        ]
+      })
+
+      // Filed (HMRC received the final return), the flagged row is no longer open, and passes.
+      db.prepare("UPDATE deadlines SET status = 'filed', done_on = '2027-01-15', done_at = '2027-01-15T12:00:00.000Z' WHERE id = ?").run(hmrcRow)
+      expect(check('H9a').count).toBe(0)
+    })
+
+    it('H10: ceased, dissolved and Companies House-dissolved clients with no date the business ceased', () => {
+      client({ status: 'ceased', ceased_on: '2026-06-30' })
+      client({ status: 'dissolved', ceased_on: '2026-06-30' })
+      formerClient()
+      client({ status: 'dormant' })
+      client()
+      expect(check('H10')).toMatchObject({ unit: 'clients', count: 0, parts: [] })
+
+      client({ status: 'ceased' })
+      client({ status: 'dissolved', trading_ceased_on: '2026-03-31' })
+      dissolvedCompany()
+      expect(check('H10')).toMatchObject({ unit: 'clients', count: 3, parts: [] })
+    })
+
+    it('H11: former clients with open deadlines hidden from every list, by kind', () => {
+      const quiet = formerClient()
+      deadline(quiet, 'accounts', '2026-03-31', '2026-12-31', { status: 'filed' })
+      deadline(quiet, 'accounts', '2025-03-31', '2025-12-31', { historic: true })
+      // A winding-down or live client's open rows are on the lists.
+      deadline(client({ status: 'ceased' }), 'accounts', '2026-03-31', '2026-12-31')
+      deadline(dissolvedCompany(), 'accounts', '2026-03-31', '2026-12-31')
+      deadline(client(), 'accounts', '2026-03-31', '2026-12-31')
+      expect(check('H11')).toMatchObject({ unit: 'clients', count: 0, parts: [] })
+
+      const former = formerClient()
+      deadline(former, 'accounts', '2026-03-31', '2026-12-31')
+      deadline(former, 'vat_return', '2026-09-30', '2026-11-07', { origin: 'generated' })
+      deadline(former, 'vat_return', '2026-12-31', '2027-02-07', { origin: 'generated' })
+      deadline(formerClient({ ceased_on: '2026-06-30' }), 'accounts', '2027-03-31', '2027-12-31', { origin: 'generated' })
+      expect(check('H11')).toMatchObject({
+        unit: 'clients',
+        count: 2,
+        parts: [
+          { kind: 'accounts', count: 2 },
+          { kind: 'vat_return', count: 2 }
+        ]
+      })
+    })
+  })
+
   it('writes nothing, and gives counts and the workbook’s VAT periods texts, never a name or a code', () => {
     const names: string[] = []
     const named = (values: Record<string, Value>): number => {

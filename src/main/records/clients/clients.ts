@@ -18,6 +18,9 @@
  *   status     moving a client to Former client, Ceased or Dissolved notes
  *              the day the relationship ended (AML records are kept five
  *              years from it); bringing them back clears it
+ *   stopping   the two stop dates (ceased_on, trading_ceased_on) are never
+ *              part of clients.update: it refuses them, and only
+ *              setStopDates() writes them, for Stop deadlines… and its undo
  *   deleting   managers and partners, and never while records the practice
  *              must keep are held (hooks.ts): Former client is offered instead
  *   audit      every change, with the values before and after, in the same
@@ -28,6 +31,9 @@ import {
   CLIENT_REFERENCE_FIELDS,
   CLIENT_TYPES,
   MAX_BULK,
+  STOP_DATES_REFUSAL,
+  STOP_DATE_FIELDS,
+  STOP_DATE_MAX_DAYS_AHEAD,
   VAT_SCHEMES,
   VAT_STAGGERS,
   emailProblem,
@@ -45,10 +51,14 @@ import {
   type RevealInput,
   type RevealResult,
   type SetStatusInput,
+  type StopDateField,
+  type StopDates,
+  type StopDatesInput,
+  type StopDatesResult,
   type YearEnd
 } from '@shared/contracts/clients'
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, isNoLongerStatus, type ClientStatus } from '@shared/domain/client-status'
-import { todayInLondon } from '@shared/domain/dates'
+import { addDays, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { MAX_REFERENCE_LENGTH, formatNino, keptAsEntered, type ReferenceResult } from '@shared/domain/references'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
@@ -165,6 +175,9 @@ function parseClientValues(db: Db, actor: Actor, body: Record<string, unknown>, 
   const values: Row = {}
   const references: ParsedClient['references'] = {}
   const manager = roleAtLeast(actor.role, 'manager')
+
+  // The stop dates are set only through Stop deadlines… (setStopDates), for every role.
+  for (const key of [...STOP_DATE_FIELDS, 'ceased_on', 'trading_ceased_on']) if (has(body, key)) throw invalid(STOP_DATES_REFUSAL, key)
 
   if (has(body, 'name')) values.name = requiredText(body.name, 'name', 'The client’s name', { max: CLIENT_LIMITS.name })
   if (has(body, 'code')) {
@@ -322,6 +335,8 @@ const CONTRACT_NAMES: Record<string, string> = {
   partner_id: 'partnerId',
   engagement_letter_on: 'engagementLetterOn',
   relationship_ended_on: 'relationshipEndedOn',
+  ceased_on: 'ceasedOn',
+  trading_ceased_on: 'tradingCeasedOn',
   notes: 'notes'
 }
 
@@ -359,6 +374,8 @@ function changeSummary(columns: string[]): string {
     partnerId: 'responsible partner',
     engagementLetterOn: 'engagement letter date',
     relationshipEndedOn: 'date the relationship ended',
+    ceasedOn: 'date the business ceased',
+    tradingCeasedOn: 'date trading stopped',
     notes: 'notes'
   }
   const list = contractFields(columns).map((f) => words[f] ?? f)
@@ -547,6 +564,94 @@ export function setClientStatus(db: Db, actor: Actor, req: SetStatusInput | unde
       changed += 1
     }
     return { changed, unchanged }
+  })()
+}
+
+// ── Stop dates ──────────────────────────────────────────────────────────────
+
+const STOP_DATE_COLUMNS: Record<StopDateField, 'ceased_on' | 'trading_ceased_on'> = { ceasedOn: 'ceased_on', tradingCeasedOn: 'trading_ceased_on' }
+
+const STOP_DATE_WORDS: Record<StopDateField, { label: string; inSummary: string }> = {
+  ceasedOn: { label: 'The date the business ceased', inSummary: 'the date the business ceased' },
+  tradingCeasedOn: { label: 'The date trading stopped', inSummary: 'the date trading stopped' }
+}
+
+function stopDatesOf(row: ClientRow): StopDates {
+  const r = row as unknown as Row
+  return { ceasedOn: (r.ceased_on as CivilDate | null) ?? null, tradingCeasedOn: (r.trading_ceased_on as CivilDate | null) ?? null }
+}
+
+/**
+ * Checks the stop dates as they would be after the change: neither before
+ * incorporation, neither more than STOP_DATE_MAX_DAYS_AHEAD days ahead (a
+ * DS01 already filed), and trading never stopping after the business ceased.
+ */
+function checkStopDates(next: StopDates, incorporation: string | null, today: CivilDate, sent: StopDateField[]): void {
+  const latest = addDays(today, STOP_DATE_MAX_DAYS_AHEAD)
+  for (const field of sent) {
+    const date = next[field]
+    if (!date) continue
+    const { label } = STOP_DATE_WORDS[field]
+    if (incorporation && date < incorporation) throw invalid(`${label} can’t be before the company was incorporated (${formatCivilDate(incorporation, 'long')}).`, field)
+    if (date > latest) throw invalid(`${label} can be at most ${STOP_DATE_MAX_DAYS_AHEAD} days ahead, up to ${formatCivilDate(latest, 'long')}.`, field)
+  }
+  if (next.ceasedOn && next.tradingCeasedOn && next.tradingCeasedOn > next.ceasedOn) {
+    throw invalid('Trading can’t stop after the business ceased. Check the two dates.', sent.includes('tradingCeasedOn') ? 'tradingCeasedOn' : 'ceasedOn')
+  }
+}
+
+/**
+ * Sets or clears a client's stop dates (07 §36.5). Internal: compliance's
+ * Stop deadlines… and its undo call it inside their own transaction; no
+ * channel reaches it. Managers and partners. A date left out keeps its
+ * value, null clears it. Validated, audited with the values before and
+ * after, and announced as an update of the fields that changed, so the
+ * deadlines follow.
+ */
+export function setStopDates(db: Db, actor: Actor, req: StopDatesInput | undefined, now: Date): StopDatesResult {
+  requireRole(actor, 'manager', 'stop a client’s deadlines')
+  const body = record(req)
+  const id = requiredId(body.clientId, 'clientId', 'The client')
+  assertClientAccess(db, actor, id)
+  const sent = STOP_DATE_FIELDS.filter((f) => has(body, f))
+  const given: Partial<StopDates> = {}
+  for (const field of sent) given[field] = dateIf(body, field, STOP_DATE_WORDS[field].label) ?? null
+  return db.transaction(() => {
+    const before = clientRowOrNotFound(db, id)
+    const was = stopDatesOf(before)
+    const next: StopDates = { ...was, ...given }
+    checkStopDates(next, before.incorporation_date, todayInLondon(now), sent)
+    const changed = STOP_DATE_FIELDS.filter((f) => next[f] !== was[f])
+    if (changed.length === 0) return { before: was, after: was, changed }
+
+    const values: Row = Object.fromEntries(changed.map((f) => [STOP_DATE_COLUMNS[f], next[f]]))
+    const columns = Object.keys(values)
+    db.prepare(`UPDATE clients SET ${columns.map((c) => `${c} = @${c}`).join(', ')}, updated_at = @__at, updated_by = @__by WHERE id = @__id`).run({
+      ...values,
+      __at: now.toISOString(),
+      __by: actor.id,
+      __id: id
+    })
+    const after = clientRowOrNotFound(db, id)
+    const summary = changed
+      .map((f) => (next[f] ? `set ${STOP_DATE_WORDS[f].inSummary} to ${formatCivilDate(next[f], 'long')}` : `cleared ${STOP_DATE_WORDS[f].inSummary}`))
+      .join(' and ')
+    auditChange(
+      db,
+      actor,
+      {
+        action: 'clients.setStopDates',
+        entity: 'client',
+        entityId: id,
+        clientId: id,
+        summary: summary.charAt(0).toUpperCase() + summary.slice(1),
+        before: auditableClient(before),
+        after: auditableClient(after)
+      },
+      now
+    )
+    announceClientChange(db, { kind: 'updated', clientId: id, fields: [...changed] }, { actor, now })
+    return { before: was, after: stopDatesOf(after), changed }
   })()
 }
 

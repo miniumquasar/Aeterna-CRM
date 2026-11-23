@@ -240,6 +240,10 @@ export interface Client {
   partner: PersonRef | null
   engagementLetterOn: CivilDate | null
   relationshipEndedOn: CivilDate | null
+  /** The day the business ceased to exist (07 §36.5). Read-only: set through Stop deadlines…. */
+  ceasedOn: CivilDate | null
+  /** The day trading stopped, the company still on the register (07 §36.5). Read-only, as above. */
+  tradingCeasedOn: CivilDate | null
   notes: string | null
   /** The client's id in the workbook or system it came from. */
   legacyRef: string | null
@@ -293,6 +297,9 @@ export interface ClientInput {
   engagementLetterOn?: CivilDate | null
   relationshipEndedOn?: CivilDate | null
   notes?: string | null
+  /** Refused (STOP_DATES_REFUSAL): the stop dates are set only through Stop deadlines…. */
+  ceasedOn?: never
+  tradingCeasedOn?: never
 }
 
 export interface ClientSaveResult {
@@ -328,6 +335,42 @@ export interface AssignInput {
 export interface SetStatusInput {
   ids: number[]
   status: ClientStatus
+}
+
+/**
+ * The two stop dates (07 §36.5, clients migration 0415): the day the business
+ * ceased to exist (`ceased_on`) and the day trading stopped while the company
+ * is still on the register (`trading_ceased_on`). Neither is part of
+ * `clients.update`, which refuses them with STOP_DATES_REFUSAL; they are
+ * written only by *Stop deadlines…* and its undo, through the clients
+ * domain's internal setStopDates().
+ */
+export const STOP_DATE_FIELDS = ['ceasedOn', 'tradingCeasedOn'] as const
+export type StopDateField = (typeof STOP_DATE_FIELDS)[number]
+
+/** What `clients.update` says when it is sent either stop date. */
+export const STOP_DATES_REFUSAL = 'Use Stop deadlines… on the client file to set or clear this date.'
+
+/** How far ahead a stop date may be: a DS01 already filed (07 §36.5). */
+export const STOP_DATE_MAX_DAYS_AHEAD = 366
+
+export interface StopDates {
+  ceasedOn: CivilDate | null
+  tradingCeasedOn: CivilDate | null
+}
+
+/** What setStopDates() is given. A date left out keeps its value; null clears it. */
+export interface StopDatesInput {
+  clientId: number
+  ceasedOn?: CivilDate | null
+  tradingCeasedOn?: CivilDate | null
+}
+
+export interface StopDatesResult {
+  before: StopDates
+  after: StopDates
+  /** The stop dates that changed (empty when nothing did). */
+  changed: StopDateField[]
 }
 
 export interface BulkResult {
