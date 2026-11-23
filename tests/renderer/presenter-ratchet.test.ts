@@ -16,10 +16,10 @@
  */
 import { describe, expect, it } from 'vitest'
 
-/** 112 when P3.3 landed (GAP_ANALYSIS R-06 counted 111 earlier); 111 since P3.65a. Lower it, never raise it. */
-const API_BASELINE = 111
-/** 14 when P3.3 landed (D-06: 15 files, one of them a `.ts` hook). Lower it, never raise it. */
-const QUERY_CLIENT_BASELINE = 14
+/** 112 when P3.3 landed (GAP_ANALYSIS R-06 counted 111 earlier); 111 since P3.65a; 110 since P3.60a. Lower it, never raise it. */
+const API_BASELINE = 110
+/** 14 when P3.3 landed (D-06: 15 files, one of them a `.ts` hook); 13 since P3.60a. Lower it, never raise it. */
+const QUERY_CLIENT_BASELINE = 13
 
 /**
  * Containers by docs/03_UI_Spec.md §7.1: small connected components that read
