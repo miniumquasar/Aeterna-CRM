@@ -401,6 +401,8 @@ describe('winding-down clients stay on the deadline lists (C15.21, 07 §36.5)', 
     expect(file.noLonger).toBe(false)
     expect(file.open.map((r) => r.id)).toEqual(expect.arrayContaining(before))
     expect(file.open).toHaveLength(11)
+    // Winding down without the day it ceased: nothing hidden, and no stop to show yet.
+    expect(file).toMatchObject({ hiddenOpen: 0, stoppedOn: null, tradingStoppedOn: null })
     // The background check later on: a live client gets the VAT quarter to 30 Sep 2027 (opening 1 Jul 2027); a winding-down one does not.
     const later = new Date('2027-01-10T09:00:00Z')
     regenerateAllDeadlines(p.db, { actor: null, now: later })
@@ -423,6 +425,13 @@ describe('winding-down clients stay on the deadline lists (C15.21, 07 §36.5)', 
     expect(listed()).toEqual([])
     const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
     expect(file).toMatchObject({ noLonger: true, open: [], cannotWorkOut: [] })
+    // Hidden, but counted for the client file: "{n} open deadlines are hidden because {client} is a former client" (07 §36.5).
+    expect(file.hiddenOpen).toBe(11)
+    // Not vacuous: a row closed, or kept as history, is not one of the hidden open ones.
+    const [first, second] = p.deadlines(alder)
+    p.db.prepare("UPDATE deadlines SET status = 'filed', done_on = '2026-10-01', done_at = '2026-10-01T09:00:00.000Z' WHERE id = ?").run(first.id)
+    p.db.prepare('UPDATE deadlines SET historic = 1 WHERE id = ?').run(second.id)
+    expect((await p.ok('partner', 'deadlines.forClient', { clientId: alder })).hiddenOpen).toBe(9)
     const later = new Date('2027-01-10T09:00:00Z')
     expect(regenerateAllDeadlines(p.db, { actor: null, now: later }).clients).toBe(0)
     expect(p.deadlines(alder)).toHaveLength(11)
@@ -436,6 +445,19 @@ describe('winding-down clients stay on the deadline lists (C15.21, 07 §36.5)', 
     expect(vat[1].basis).toContain('the business stopped on')
     setStopDates(p.db, partner, { clientId: alder, ceasedOn: null }, NOW)
     expect(p.deadlines(alder).filter((r) => r.kind === 'vat_return').map((r) => r.period_end)).toEqual(['2026-09-30', '2026-12-31', '2027-03-31', '2027-06-30'])
+  })
+
+  it('gives the client file the stop dates, and hides nothing of a stopped client’s', async () => {
+    expect(await p.ok('partner', 'deadlines.forClient', { clientId: alder })).toMatchObject({ stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 0 })
+    setStopDates(p.db, partner, { clientId: alder, tradingCeasedOn: '2026-11-30' }, NOW)
+    expect(await p.ok('partner', 'deadlines.forClient', { clientId: alder })).toMatchObject({ stoppedOn: null, tradingStoppedOn: '2026-11-30', hiddenOpen: 0 })
+    setStopDates(p.db, partner, { clientId: alder, ceasedOn: '2026-12-31' }, NOW)
+    const file = await p.ok('partner', 'deadlines.forClient', { clientId: alder })
+    expect(file).toMatchObject({ noLonger: false, stoppedOn: '2026-12-31', tradingStoppedOn: '2026-11-30', hiddenOpen: 0 })
+    expect(file.open.length).toBeGreaterThan(0)
+    // Cleared again: no stop to show.
+    setStopDates(p.db, partner, { clientId: alder, ceasedOn: null, tradingCeasedOn: null }, NOW)
+    expect(await p.ok('partner', 'deadlines.forClient', { clientId: alder })).toMatchObject({ stoppedOn: null, tradingStoppedOn: null })
   })
 })
 

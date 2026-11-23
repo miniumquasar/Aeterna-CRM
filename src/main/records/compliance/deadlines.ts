@@ -652,6 +652,8 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
   const cannotWorkOut: DeadlinePlanNote[] = noLonger
     ? []
     : deadlinePlanProblems(deadlineFacts(facts)).map((p) => ({ service: p.service, serviceLabel: serviceLabel(p.service), kind: p.kind, need: p.need, fix: p.fix }))
+  // A former client's open rows are hidden, but counted for the client file (07 §36.5).
+  const hiddenOpen = noLonger ? (db.prepare(`SELECT count(*) AS n FROM deadlines d WHERE d.client_id = ? AND d.status = 'open' AND d.historic = 0`).get(clientId) as { n: number }).n : 0
   const hasDeadlineServices =
     facts.services.some((s) => DEADLINE_SERVICES.has(s.service)) || facts.pensions.some((p) => p.dutiesStartDate) || facts.payrollSchemes.some((s) => s.status === 'running')
   return {
@@ -662,6 +664,9 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
     historic,
     cannotWorkOut,
     noLonger,
+    stoppedOn: (row.ceased_on as CivilDate | null) ?? null,
+    tradingStoppedOn: (row.trading_ceased_on as CivilDate | null) ?? null,
+    hiddenOpen,
     hasDeadlineServices,
     today
   }
