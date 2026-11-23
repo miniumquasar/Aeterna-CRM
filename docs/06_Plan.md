@@ -4638,12 +4638,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.130 Split `screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`
   - Why: R-06 (106 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`, `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialogView.tsx` (new), `src/renderer/src/screens/companies-house/useUpdateFromCompaniesHouseDialog.ts` (new)
+  - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialogView.tsx` (new), `src/renderer/src/screens/companies-house/useUpdateFromCompaniesHouseDialog.ts` (new); the container `UpdateFromCompaniesHouseDialog.tsx` moves onto them in P3.130a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113, P3.116, P3.123 and P3.125 found)
   - Depends on: P3.3, P3.49, P3.7
-  - Acceptance: the split acceptance in §3G; its raw `<table>` becomes `GlassTable` or meets its checklist (GAP-UI-07); presenter-ratchet baseline lowered by one.
+  - Acceptance: `useUpdateFromCompaniesHouseDialog(clientId, clientName, onClose)` holds the dialog's query (`companiesHouse.preview`, read afresh each time and not retried on its own), its mutation (`companiesHouse.applyToClient`, invalidating through `CH_APPLY_QUERIES`, which is `COMPANIES_HOUSE_QUERIES` with the client's registers and onboarding gaps, the same set as before), the same toasts and the close once it has worked, and which fields are ticked (only fields that differ; until the person ticks something, those that differ but not the name); `UpdateFromCompaniesHouseDialogView` draws the loading state, the load problem with Try again, the record already matching, the dissolved warning and the comparison from what it returns, with the same words and test ids, and raises no presenter-lint warning; its raw `<table>` meets GlassTable's checklist (GAP-UI-07: caption, `scope`, tabular figures, rows following the density setting); with P3.130a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-update-from-companies-house-dialog`
   - Commit: `refactor(integrations): split UpdateFromCompaniesHouseDialog into a hook and a presenter`
+
+- [ ] P3.130a Draw Update the client from Companies House from its hook and presenter
+  - Why: R-06; split off P3.130 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.130
+  - Acceptance: `UpdateFromCompaniesHouseDialog.tsx` keeps its file name and its `UpdateFromCompaniesHouseDialog` export with the same props (`clientId`, `clientName`, `onClose`), so `WatchScreen.tsx` and `ClientCompaniesHouseTab.tsx` do not change; it calls `useUpdateFromCompaniesHouseDialog()` and draws `UpdateFromCompaniesHouseDialogView` with what it returns, so the raw `<table>` it drew is now the presenter's, which meets GlassTable's checklist (03_UI_Spec §7.5 says so); `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/integrations/companies-house.test.tsx` pass unchanged; the split acceptance in §3G holds for P3.130 and this task together.
+  - Verify: `npm test -- tests/renderer/integrations/companies-house.test.tsx tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-update-from-companies-house-dialog`
+  - Commit: `refactor(integrations): draw Update the client from Companies House from its hook and presenter`
 
 - [ ] P3.131 Split `screens/settings/NotificationsSection.tsx`
   - Why: R-06 (106 lines; 1 q, 1 m, 0 e, 0 c)
