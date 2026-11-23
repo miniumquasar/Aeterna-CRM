@@ -108,7 +108,7 @@ function Identity({ i }: { i: ItsaIdentityState }): JSX.Element {
                   <Users size={14} strokeWidth={1.8} className="shrink-0 text-fg-muted" aria-hidden />
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 rounded text-accent-text underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    className="inline-flex items-center gap-1 rounded text-accent-text underline-offset-2 hover:underline focus-visible:underline"
                     onClick={() => i.onOpenClient(m.id)}
                     aria-label={`Open ${m.name}`}
                   >
