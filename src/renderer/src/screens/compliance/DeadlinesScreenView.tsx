@@ -2,13 +2,15 @@
  * Deadlines, drawn: the header with its line, Health check (managers and
  * partners, C6.18b) and HMRC submissions; the view, due window, kind and
  * whose chips and the search; the overdue ones in their own section above
- * the list (C6.14b); the list, with its empty states; and the deadline
+ * the list (C6.14b); the list, with its empty states; under every window
+ * that leaves out the rows due more than 90 days ahead, the footer "N more
+ * due later. Show", which switches to Later (07 §36.3); and the deadline
  * dialog. Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1):
  * everything it shows and does comes from useDeadlinesScreen(). Owned by the
  * compliance domain.
  */
 import { CalendarCheck2, CalendarClock, Landmark, SearchX, Stethoscope, Users, X } from 'lucide-react'
-import { DUE_WINDOWS, DUE_WINDOW_LABELS } from '@shared/contracts/compliance'
+import { DUE_WINDOWS, DUE_WINDOW_LABELS, LATER_AFTER_DAYS } from '@shared/contracts/compliance'
 import { EmptyState, GlassButton, GlassCard, Kbd, LoadProblem, PageHeader, SearchInput, Segmented, Select } from '@renderer/components/ui'
 import { formatCount, plural } from '@renderer/lib/format'
 import { DeadlineDialog } from './DeadlineDialog'
@@ -19,6 +21,8 @@ import type { DeadlinesScreenState } from './useDeadlinesScreen'
 
 export function DeadlinesScreenView({ searchBox, ...s }: DeadlinesScreenState): JSX.Element {
   const { view, due, kind, assignee, search, query, facets, filtered, manager, health } = s
+  // The open rows due later than any window before Later reaches, from its facet count: the footer under the list offers them.
+  const dueLater = view === 'open' && due !== 'later' && due !== 'all' ? (facets?.due.later ?? 0) : 0
 
   const header = (
     <PageHeader
@@ -163,8 +167,8 @@ export function DeadlinesScreenView({ searchBox, ...s }: DeadlinesScreenState): 
         size="sm"
         tone="success"
         icon={CalendarCheck2}
-        title={due === 'overdue' ? 'Nothing overdue' : `Nothing due in the ${DUE_WINDOW_LABELS[due].toLowerCase()}`}
-        body={due === 'overdue' ? 'Every deadline is on time.' : s.overdueRows.length > 0 ? 'Nothing falls due in this window. The overdue ones are above.' : 'Nothing is overdue, and nothing falls due in this window.'}
+        title={due === 'overdue' ? 'Nothing overdue' : due === 'later' ? 'Nothing due later' : `Nothing due in the ${DUE_WINDOW_LABELS[due].toLowerCase()}`}
+        body={due === 'overdue' ? 'Every deadline is on time.' : due === 'later' ? `Nothing falls due more than ${LATER_AFTER_DAYS} days ahead.` : s.overdueRows.length > 0 ? 'Nothing falls due in this window. The overdue ones are above.' : 'Nothing is overdue, and nothing falls due in this window.'}
         action={<GlassButton onClick={() => s.setDue(s.nextWindow)}>Show {DUE_WINDOW_LABELS[s.nextWindow].toLowerCase()}</GlassButton>}
       />
     )
@@ -200,6 +204,14 @@ export function DeadlinesScreenView({ searchBox, ...s }: DeadlinesScreenState): 
         <p className="mt-3 text-[13px] text-fg-muted">
           Showing the first {formatCount(s.rows.length)} of {plural(s.total, 'deadline')}. Narrow the list with the search or the chips.
         </p>
+      )}
+      {dueLater > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
+          <span>{formatCount(dueLater)} more due later.</span>
+          <GlassButton size="sm" variant="ghost" aria-label={`Show the ${plural(dueLater, 'deadline')} due later`} onClick={() => s.setDue('later')}>
+            Show
+          </GlassButton>
+        </div>
       )}
       {s.rows.length > 0 && (
         <p className="mt-4 hidden flex-wrap items-center gap-2 text-xs text-fg-muted lg:flex" data-print="hide">

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * The compliance screens with a fake main process: the Deadlines worklist
- * (the overdue section above the list, chips with counts, Mark filed with the HMRC log, Not
- * needed with a reason, the done view), the HMRC log, Onboarding gaps
+ * (the overdue section above the list, chips with counts, the Later window
+ * with the "N more due later" footer and the Period in progress badge, Mark
+ * filed with the HMRC log, Not needed with a reason, the done view), the HMRC log, Onboarding gaps
  * (chips, Provided and Waived) and the client file's Deadlines tab. Made-up
  * data only.
  */
@@ -249,6 +250,60 @@ describe('the Deadlines screen', () => {
     expect(await screen.findByRole('heading', { name: 'Nothing due in the next 7 days' })).toBeTruthy()
     expect(await screen.findByText('Nothing falls due in this window. The overdue ones are above.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Overdue', level: 2 })).toBeTruthy()
+  })
+
+  it('reads Overdue to All open with Later, offers the rows due later under every window that leaves them out, and badges a period in progress', async () => {
+    // A year in progress (07 §36.2 (b)): its period ends after today, and it is due more than 90 days ahead.
+    const yearInProgress = deadline({ id: 13, kind: 'accounts', kindLabel: 'Annual accounts', period: 'Year ending 31 Mar 2027', periodEnd: '2027-03-31', dueDate: '2027-12-31', daysLeft: 430, urgency: 'upcoming', submissionKind: null, basis: 'Accounts for the year ending 31 Mar 2027: 9 months after the year end (private company, Companies House)' })
+    expect(yearInProgress.periodInProgress).toBe(true)
+    const due = { overdue: 1, week: 1, month: 1, quarter: 1, later: 1, all: 3 }
+    installBridge({
+      'deadlines.list': (req) => {
+        const asked = (req as { due?: string }).due
+        const rows = asked === 'overdue' ? [accounts] : asked === 'later' ? [yearInProgress] : asked === 'all' ? [accounts, vat, yearInProgress] : [vat]
+        return ok(list(rows, { facets: { ...list([]).facets, due } }))
+      },
+      'deadlines.summary': () => ok(summary)
+    })
+    const user = userEvent.setup()
+    renderWithApp(<DeadlinesScreen params={{}} />)
+    const windows = (): HTMLElement => screen.getByRole('radiogroup', { name: 'Due' })
+    await waitFor(() => expect(within(windows()).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Overdue · 1', 'Next 7 days · 1', 'Next 30 days · 1', 'Next 90 days · 1', 'Later · 1', 'All open · 3']))
+
+    // The next 90 days leave the year in progress out: the footer says so, and neither row there is badged.
+    expect(await screen.findByText('1 more due later.')).toBeTruthy()
+    expect(screen.queryByText('Period in progress')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show the 1 deadline due later' }))
+    expect(useDeadlinesState.getState().due).toBe('later')
+    expect(within(windows()).getByRole('radio', { name: 'Later · 1' }).getAttribute('aria-checked')).toBe('true')
+
+    // Later holds it, with the badge beside its status; nothing is due later than Later, so no footer.
+    const row = await screen.findByRole('row', { name: /^Open Annual accounts for Alder Bakeries Ltd, due .+, upcoming, period in progress$/ })
+    expect(within(row).getByText('Upcoming')).toBeTruthy()
+    expect(within(row).getByText('Period in progress')).toBeTruthy()
+    expect(screen.queryByText(/more due later/)).toBeNull()
+
+    // Every window before Later has the footer; All open has none, and badges only the period in progress.
+    for (const name of [/^Overdue/, /^Next 7 days/, /^Next 30 days/, /^Next 90 days/]) {
+      await user.click(within(windows()).getByRole('radio', { name }))
+      expect(await screen.findByText('1 more due later.')).toBeTruthy()
+    }
+    await user.click(within(windows()).getByRole('radio', { name: /^All open/ }))
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(3))
+    expect(screen.queryByText(/more due later/)).toBeNull()
+    expect(screen.getAllByText('Period in progress')).toHaveLength(1)
+    expect(screen.getByRole('row', { name: /^Open VAT return for Alder Bakeries Ltd, due .+, due soon$/ })).toBeTruthy()
+  })
+
+  it('says when nothing is due later, and offers every open deadline', async () => {
+    installBridge({ 'deadlines.list': byWindow([], []), 'deadlines.summary': () => ok(summary) })
+    const user = userEvent.setup()
+    renderWithApp(<DeadlinesScreen params={{ due: 'later' }} />)
+    expect(await screen.findByRole('heading', { name: 'Nothing due later' })).toBeTruthy()
+    expect(screen.getByText('Nothing falls due more than 90 days ahead.')).toBeTruthy()
+    expect(screen.queryByText(/more due later/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show all open' }))
+    expect(useDeadlinesState.getState().due).toBe('all')
   })
 
   it('says when there is nothing open', async () => {
