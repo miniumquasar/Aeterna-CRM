@@ -4732,12 +4732,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.138 Split `screens/forecast/ForecastScreen.tsx`
   - Why: R-06 (265 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `src/renderer/src/screens/forecast/ForecastScreenView.tsx` (new), `src/renderer/src/screens/forecast/useForecastScreen.ts` (new)
+  - Files: `src/renderer/src/screens/forecast/ForecastScreenView.tsx` (new), `src/renderer/src/screens/forecast/useForecastScreen.ts` (new); the container `ForecastScreen.tsx` moves onto them in P3.138a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130 and P3.134 found)
   - Depends on: P3.3, P3.49, P3.4, P3.39, P3.46
-  - Acceptance: the split acceptance in §3G; its raw `<table>` becomes `GlassTable` or meets its checklist (GAP-UI-07); presenter-ratchet baseline lowered by one.
+  - Acceptance: `useForecastScreen()` holds the screen's one read, `forecast.get` for whose work and how many months are chosen (Everyone's and 12 months at first), the last figures kept while new ones load; the choices in Whose from the person signed in and the people the forecast names; the figures each card draws, worked out once from the forecast (the four at the top, the deadlines, kinds of work and people by month, tasks due this month and later, billing, money received and falling due on one shared scale, and main's words for each gap); and where each card's button goes; `ForecastScreenView` draws the header with its two choices, the problem with Try again, the four tiles while loading, and every card, from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; its work-in-progress table stays a plain `<table>` (a short summary inside a card, whose rows open nothing) and meets GlassTable's checklist (GAP-UI-07): a screen-reader caption, `scope` on every heading, `tabular` on the table and `h-row` rows with GlassTable's vertical cell padding; the screen has no mutation, so nothing invalidates; with P3.138a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-forecast-screen`
   - Commit: `refactor(analytics): split ForecastScreen into a hook and a presenter`
+
+- [ ] P3.138a Draw the Forecast screen from its hook and presenter
+  - Why: R-06; split off P3.138 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.138
+  - Acceptance: `ForecastScreen.tsx` keeps its file name and default export `ForecastScreen()`, so `navigation/routes.ts` does not change; it calls `useForecastScreen()` and draws `ForecastScreenView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/analytics` pass unchanged; the split acceptance in §3G holds for P3.138 and this task together.
+  - Verify: `npm test -- tests/renderer/analytics tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-forecast-screen`
+  - Commit: `refactor(analytics): draw the Forecast screen from its hook and presenter`
 
 - [ ] P3.139 Split the comms kit
   - Why: R-06 (232 lines; 1 q, 0 m, 0 e, 0 c)
