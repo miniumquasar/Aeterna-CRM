@@ -90,7 +90,7 @@ export const EGRESS: readonly EgressDestination[] = [
     schemes: ['http'],
     hosts: ['127.0.0.1'],
     ports: [11434],
-    modules: ['src/main/integrations/assistant/ollama.ts', 'src/main/ipc/integrations.ts']
+    modules: ['src/main/integrations/assistant/ollama.ts', 'src/main/integrations/assistant/verify.ts', 'src/main/ipc/integrations.ts']
   },
   {
     destination: 'https://login.microsoftonline.com/<tenant>/oauth2/v2.0/{authorize,token}',
