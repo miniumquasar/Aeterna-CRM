@@ -28,7 +28,7 @@ function Cell({ value, column, onOpenClient }: { value: RegisterValue; column: R
   if (value === null) return <span className="text-fg-subtle">—</span>
   if (onOpenClient && typeof value === 'number') {
     return (
-      <button type="button" className="ref-figures rounded text-accent-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={() => onOpenClient(value)}>
+      <button type="button" className="ref-figures rounded text-accent-text underline-offset-2 hover:underline" onClick={() => onOpenClient(value)}>
         {value}
       </button>
     )
@@ -138,7 +138,7 @@ export default function DataExplorer({ params }: ScreenProps): JSX.Element {
 
 function Registers({ catalogue, current, onChoose }: { catalogue: RegisterCatalogue; current: string | null; onChoose: (table: string) => void }): JSX.Element {
   return (
-    <nav aria-label="Registers" className="flex flex-col gap-5 lg:sticky lg:top-0 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pr-1" data-print="hide">
+    <nav aria-label="Registers" className="flex flex-col gap-5 lg:sticky lg:top-0 lg:max-h-[calc(100vh-8rem)] lg:-m-1 lg:overflow-y-auto lg:p-1" data-print="hide">
       {catalogue.domains.map((d) => (
         <div key={d.key}>
           <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted" title={d.description}>
@@ -153,7 +153,7 @@ function Registers({ catalogue, current, onChoose }: { catalogue: RegisterCatalo
                   aria-current={t.table === current ? 'page' : undefined}
                   title={t.description}
                   className={cx(
-                    'flex w-full items-baseline justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+                    'flex w-full items-baseline justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm',
                     t.table === current ? 'bg-accent-soft font-medium text-fg' : 'text-fg-muted hover:bg-surface-raised/60 hover:text-fg'
                   )}
                 >
@@ -199,7 +199,7 @@ function Register({ page, fetching, search, onSearch, sort, onSort, offset, onOf
         {clientId !== null && (
           <span className="hairline flex items-center gap-2 rounded-full border px-3 py-1 text-xs text-fg">
             {page.client ? `${page.client.name} (${page.client.code})` : `Client ${clientId}`}
-            <button type="button" className="rounded-full text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={onClearClient} aria-label="Show every client’s rows">
+            <button type="button" className="rounded-full text-fg-muted hover:text-fg" onClick={onClearClient} aria-label="Show every client’s rows">
               <X size={13} aria-hidden />
             </button>
           </span>

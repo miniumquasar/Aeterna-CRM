@@ -186,7 +186,7 @@ export default function CalendarScreen({ params }: ScreenProps): JSX.Element {
                               }}
                               onKeyDown={(e) => onKey(e, date)}
                               className={cx(
-                                'flex h-full w-full flex-col items-stretch gap-1 rounded-xl border p-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
+                                'flex h-full w-full flex-col items-stretch gap-1 rounded-xl border p-2 text-left transition-colors',
                                 isChosen ? 'border-accent/45 bg-accent-soft' : reading ? 'border-line/10 bg-fg/[0.015]' : list.length ? 'border-line/25 bg-fg/[0.03] hover:border-line/50' : 'border-line/10 bg-fg/[0.015] hover:border-line/30'
                               )}
                               data-testid={`calendar-day-${date}`}
