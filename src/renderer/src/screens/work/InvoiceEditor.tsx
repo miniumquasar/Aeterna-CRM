@@ -13,7 +13,7 @@ import { Amount, DateInput, Field, GlassButton, MoneyInput, Segmented, Select, T
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
-import { formatDate, formatMoney } from '@renderer/lib/format'
+import { formatAmountText, formatDate } from '@renderer/lib/format'
 import { ClientPicker } from '@renderer/screens/clients/kit/fields'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { WORK_QUERIES, WorkFormDialog, useToday } from './kit'
@@ -92,7 +92,7 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
   const clear = (field: string): void => setErrors((e) => (field in e ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== field)) : e))
 
   const totals = invoiceTotals(lines.map((l) => ({ netPence: l.netPence ?? 0, vatPence: vatOn(l.netPence ?? 0, VAT_RATE_PERCENT[l.vatRate]) })))
-  const targetOptions = (targets.data?.rows ?? []).filter((i) => i.status === 'open' || i.status === 'paid').map((i) => ({ value: String(i.id), label: `${i.number} · ${formatMoney(i.grossPence)}${i.invoiceDate ? ` · ${formatDate(i.invoiceDate)}` : ''}` }))
+  const targetOptions = (targets.data?.rows ?? []).filter((i) => i.status === 'open' || i.status === 'paid').map((i) => ({ value: String(i.id), label: `${i.number} · ${formatAmountText(i.grossPence)}${i.invoiceDate ? ` · ${formatDate(i.invoiceDate)}` : ''}` }))
   if (invoice?.creditsInvoice && !targetOptions.some((o) => o.value === String(invoice.creditsInvoice?.id))) targetOptions.unshift({ value: String(invoice.creditsInvoice.id), label: invoice.creditsInvoice.number ?? 'Invoice' })
 
   const setLine = (key: number, patch: Partial<LineDraft>): void => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
@@ -140,7 +140,7 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
     save.mutate(draftId !== null ? { id: draftId, values: v } : { values: v }, {
       onSuccess: (r) => {
         setDraftId(r.invoice.id)
-        toast.success(draftId !== null ? 'Draft saved' : `Draft ${INVOICE_KIND_LABELS[kind].toLowerCase()} made`, { description: `${r.invoice.client.name} · ${formatMoney(r.invoice.grossPence)}` })
+        toast.success(draftId !== null ? 'Draft saved' : `Draft ${INVOICE_KIND_LABELS[kind].toLowerCase()} made`, { description: `${r.invoice.client.name} · ${formatAmountText(r.invoice.grossPence)}` })
         onSaved(r.invoice.id)
       },
       onError: fail
@@ -162,7 +162,7 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
       return
     }
     const ok = await confirm({
-      title: `Issue this ${INVOICE_KIND_LABELS[kind].toLowerCase()} for ${formatMoney(totals.grossPence)}?`,
+      title: `Issue this ${INVOICE_KIND_LABELS[kind].toLowerCase()} for ${formatAmountText(totals.grossPence)}?`,
       body: `It gets the next number and its lines are fixed from then on. ${kind === 'invoice' ? 'A mistake is put right with a credit note.' : ''}`.trim(),
       confirmLabel: 'Issue'
     })
@@ -312,7 +312,7 @@ function EditorForm({ invoice, prefill, startClient, defaultVatRate, onClose, on
                 <Select aria-label={`Line ${i + 1}: VAT rate`} value={l.vatRate} options={VAT_OPTIONS} onChange={(v) => setLine(l.key, { vatRate: v })} />
                 <span className="flex h-9 flex-col items-end justify-center text-sm">
                   <Amount pence={(l.netPence ?? 0) + vat} className="text-fg" />
-                  <span className="text-[11px] text-fg-muted">VAT {formatMoney(vat)}</span>
+                  <span className="text-[11px] text-fg-muted">VAT {formatAmountText(vat)}</span>
                 </span>
                 <GlassButton
                   variant="ghost"

@@ -5,9 +5,9 @@
  */
 import { useState } from 'react'
 import { SERVICE_FEE_PER, SERVICE_FREQUENCIES, SERVICE_FREQUENCY_LABELS, SERVICE_KINDS, annualPence, serviceLabel, type ClientService, type ServiceFrequency, type ServiceInput } from '@shared/contracts/clients'
-import { formatPence } from '@shared/domain/money'
 import { DateInput, Field, MoneyInput, Select, TextArea, Toggle, toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation } from '@renderer/lib/api'
+import { formatAmountText } from '@renderer/lib/format'
 import { useFormErrors } from '../kit/form'
 import { CLIENT_QUERIES, FormDialog, Pair } from '../kit/ui'
 
@@ -92,7 +92,7 @@ export function ServiceDialog({ clientId, service, onClose }: { clientId: number
         />
       </Field>
       <Pair>
-        <Field label="Fee" optional hint={yearly !== null && frequency !== 'annual' && frequency !== 'one_off' ? `${formatPence(yearly)} over a year` : undefined} error={feeProblem ?? form.errors.feePence ?? null}>
+        <Field label="Fee" optional hint={yearly !== null && frequency !== 'annual' && frequency !== 'one_off' ? `${formatAmountText(yearly)} over a year` : undefined} error={feeProblem ?? form.errors.feePence ?? null}>
           <MoneyInput value={fee} onChange={setFee} onValidityChange={setFeeProblem} label="The fee" aria-label={`Fee, ${SERVICE_FEE_PER[frequency]}`} />
         </Field>
         <Field label="Charged" error={form.errors.frequency ?? null}>

@@ -7,7 +7,7 @@ import { CheckCircle2 } from 'lucide-react'
 import type { ClientBalance } from '@shared/contracts/work'
 import { Amount, EmptyState, GlassTable, LoadProblem, type Column } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
-import { formatMoney } from '@renderer/lib/format'
+import { formatAmountText } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { PersonChip } from '@renderer/screens/clients/kit/ui'
 import { ClientCell } from './kit'
@@ -45,7 +45,7 @@ export function OwedTab(): JSX.Element {
       rows={rows}
       rowKey={(r) => r.clientId}
       onRowClick={(r) => navigate('clientFile', { clientId: r.client.id, tab: 'work' })}
-      rowLabel={(r) => `Open ${r.client.name}’s work tab: ${r.owedPence > 0 ? `${formatMoney(r.owedPence)} owed` : 'nothing owed'}`}
+      rowLabel={(r) => `Open ${r.client.name}’s work tab: ${r.owedPence > 0 ? `${formatAmountText(r.owedPence)} owed` : 'nothing owed'}`}
       initialSort={null}
       loading={q.isPending}
       empty={<EmptyState size="sm" tone="success" icon={CheckCircle2} title="Nothing owed" body="Clients with issued invoices or money received show here, most owed first, aged from each invoice’s due date." />}

@@ -9,7 +9,7 @@ import { formatMinutes, type ClientWork, type InvoiceRow, type ReceiptRow, type 
 import { Amount, GlassButton, GlassCard, GlassTable, Loading, StatTile, toast, useConfirm, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
-import { formatDate, formatMoney, plural } from '@renderer/lib/format'
+import { formatAmountText, formatDate, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import type { ClientFileTabProps } from '@renderer/screens/clients/clientFileTabs'
 import { ClientProblem, PersonChip, QuietEmpty } from '@renderer/screens/clients/kit/ui'
@@ -57,10 +57,10 @@ function Balance({ work: d }: { work: ClientWork }): JSX.Element {
   const b = d.balance
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <StatTile label="Owed" value={formatMoney(b.owedPence)} icon={BadgePoundSterling} tone={b.owedPence > 0 ? 'accent' : 'neutral'} hint={b.openInvoices ? plural(b.openInvoices, 'open invoice') : 'Every invoice is settled'} />
-      <StatTile label="Overdue" value={formatMoney(b.overduePence)} icon={Receipt} tone={b.overduePence > 0 ? 'danger' : 'success'} hint={b.overdueInvoices ? plural(b.overdueInvoices, 'invoice past its due date', 'invoices past their due date') : 'Nothing past its due date'} />
-      <StatTile label="Held on account" value={formatMoney(b.creditPence)} icon={Wallet} tone={b.creditPence > 0 ? 'info' : 'neutral'} hint={`${formatMoney(b.receivedPence)} received in all`} />
-      <StatTile label="Unbilled work" value={formatMoney(d.wip.unbilledPence)} icon={Hourglass} tone={d.wip.unbilledPence > 0 ? 'warning' : 'neutral'} hint={d.wip.unbilledMinutes ? `${formatMinutes(d.wip.unbilledMinutes)} of time` : plural(d.wip.unbilled.length, 'entry', 'entries')} />
+      <StatTile label="Owed" value={<Amount pence={b.owedPence} />} icon={BadgePoundSterling} tone={b.owedPence > 0 ? 'accent' : 'neutral'} hint={b.openInvoices ? plural(b.openInvoices, 'open invoice') : 'Every invoice is settled'} />
+      <StatTile label="Overdue" value={<Amount pence={b.overduePence} />} icon={Receipt} tone={b.overduePence > 0 ? 'danger' : 'success'} hint={b.overdueInvoices ? plural(b.overdueInvoices, 'invoice past its due date', 'invoices past their due date') : 'Nothing past its due date'} />
+      <StatTile label="Held on account" value={<Amount pence={b.creditPence} />} icon={Wallet} tone={b.creditPence > 0 ? 'info' : 'neutral'} hint={`${formatAmountText(b.receivedPence)} received in all`} />
+      <StatTile label="Unbilled work" value={<Amount pence={d.wip.unbilledPence} />} icon={Hourglass} tone={d.wip.unbilledPence > 0 ? 'warning' : 'neutral'} hint={d.wip.unbilledMinutes ? `${formatMinutes(d.wip.unbilledMinutes)} of time` : plural(d.wip.unbilled.length, 'entry', 'entries')} />
     </div>
   )
 }
@@ -98,7 +98,7 @@ function WipCard({ work: d, clientId, onOpen, onInvoice }: { work: ClientWork; c
   const bill = useApiMutation('wip.bill', { invalidates: WORK_QUERIES })
   const entries = d.wip.unbilled
   const billAll = async (): Promise<void> => {
-    const ok = await confirm({ title: `Bill ${plural(entries.length, 'entry', 'entries')} for ${d.client.name}?`, body: `A draft invoice for ${formatMoney(d.wip.unbilledPence)} is made, with a line for each entry. You can change the lines before issuing it.`, confirmLabel: 'Make the draft invoice' })
+    const ok = await confirm({ title: `Bill ${plural(entries.length, 'entry', 'entries')} for ${d.client.name}?`, body: `A draft invoice for ${formatAmountText(d.wip.unbilledPence)} is made, with a line for each entry. You can change the lines before issuing it.`, confirmLabel: 'Make the draft invoice' })
     if (!ok) return
     bill.mutate(
       { clientId, entryIds: entries.map((e) => e.id) },
@@ -119,7 +119,7 @@ function WipCard({ work: d, clientId, onOpen, onInvoice }: { work: ClientWork; c
       cell: (e) => (
         <span className="block min-w-0">
           <span className="block truncate text-fg">{e.description}</span>
-          <Sub>{[e.serviceLabel, e.kind === 'time' ? `${formatMinutes(e.minutes)} at ${formatMoney(e.ratePence)} an hour` : 'Fixed fee', e.person?.name].filter(Boolean).join(' · ')}</Sub>
+          <Sub>{[e.serviceLabel, e.kind === 'time' ? `${formatMinutes(e.minutes)} at ${formatAmountText(e.ratePence)} an hour` : 'Fixed fee', e.person?.name].filter(Boolean).join(' · ')}</Sub>
         </span>
       )
     },
@@ -128,7 +128,7 @@ function WipCard({ work: d, clientId, onOpen, onInvoice }: { work: ClientWork; c
   return (
     <GlassCard
       title="Work in progress"
-      subtitle={entries.length ? `${formatMoney(d.wip.unbilledPence)} unbilled${d.wip.billedPence ? ` · ${formatMoney(d.wip.billedPence)} billed` : ''}` : d.wip.billedPence ? `${formatMoney(d.wip.billedPence)} billed` : undefined}
+      subtitle={entries.length ? `${formatAmountText(d.wip.unbilledPence)} unbilled${d.wip.billedPence ? ` · ${formatAmountText(d.wip.billedPence)} billed` : ''}` : d.wip.billedPence ? `${formatAmountText(d.wip.billedPence)} billed` : undefined}
       padding="sm"
       actions={
         <>
@@ -155,7 +155,7 @@ function WipCard({ work: d, clientId, onOpen, onInvoice }: { work: ClientWork; c
           <QuietEmpty icon={Hourglass} title="Nothing unbilled" body="Record time at an hourly rate, or a fixed fee, and bill it onto a draft invoice from here." />
         </div>
       ) : (
-        <GlassTable caption="Unbilled work in progress" columns={columns} rows={entries} rowKey={(e) => e.id} onRowClick={onOpen} rowLabel={(e) => `Open the entry “${e.description}”, ${formatMoney(e.valuePence)}`} initialSort={null} dense />
+        <GlassTable caption="Unbilled work in progress" columns={columns} rows={entries} rowKey={(e) => e.id} onRowClick={onOpen} rowLabel={(e) => `Open the entry “${e.description}”, ${formatAmountText(e.valuePence)}`} initialSort={null} dense />
       )}
     </GlassCard>
   )
@@ -233,7 +233,7 @@ function ReceiptsCard({ work: d, onOpen }: { work: ClientWork; onOpen: (receipt:
   return (
     <GlassCard
       title="Receipts"
-      subtitle={d.receipts.length ? `${formatMoney(d.balance.receivedPence)} received in all` : undefined}
+      subtitle={d.receipts.length ? `${formatAmountText(d.balance.receivedPence)} received in all` : undefined}
       padding="sm"
       actions={
         <WriteButton size="sm" icon={Wallet} onClick={() => onOpen(null)} data-testid="client-receipt-new">
@@ -246,7 +246,7 @@ function ReceiptsCard({ work: d, onOpen }: { work: ClientWork; onOpen: (receipt:
           <QuietEmpty icon={Wallet} title="Nothing received yet" body="Money received shows here, newest first: for a particular invoice, or on account." />
         </div>
       ) : (
-        <GlassTable caption="Receipts" columns={columns} rows={d.receipts} rowKey={(r) => r.id} onRowClick={onOpen} rowLabel={(r) => `Open the receipt of ${formatMoney(r.amountPence)} on ${formatDate(r.receivedOn)}`} initialSort={null} dense />
+        <GlassTable caption="Receipts" columns={columns} rows={d.receipts} rowKey={(r) => r.id} onRowClick={onOpen} rowLabel={(r) => `Open the receipt of ${formatAmountText(r.amountPence)} on ${formatDate(r.receivedOn)}`} initialSort={null} dense />
       )}
     </GlassCard>
   )

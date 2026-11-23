@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { RECEIPT_METHODS, RECEIPT_METHOD_LABELS, type ReceiptInput, type ReceiptMethod, type ReceiptRow } from '@shared/contracts/work'
 import { DateInput, Field, MoneyInput, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
-import { formatDate, formatMoney } from '@renderer/lib/format'
+import { formatAmountText, formatDate } from '@renderer/lib/format'
 import { ClientPicker } from '@renderer/screens/clients/kit/fields'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { Pair, WORK_QUERIES, WorkFormDialog, useToday } from './kit'
@@ -57,7 +57,7 @@ function ReceiptForm({ receipt, startClient, startInvoiceId, startAmount, onClos
   const clear = (field: string): void => setErrors((e) => (field in e ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== field)) : e))
 
   const open = (invoices.data?.rows ?? []).filter((i) => i.status === 'open' || i.id === invoiceId)
-  const options = [{ value: 'none', label: 'On account (no particular invoice)' }, ...open.map((i) => ({ value: String(i.id), label: `${i.number} · ${i.owedPence > 0 ? `${formatMoney(i.owedPence)} owed` : 'settled'}${i.dueDate ? ` · due ${formatDate(i.dueDate)}` : ''}` }))]
+  const options = [{ value: 'none', label: 'On account (no particular invoice)' }, ...open.map((i) => ({ value: String(i.id), label: `${i.number} · ${i.owedPence > 0 ? `${formatAmountText(i.owedPence)} owed` : 'settled'}${i.dueDate ? ` · due ${formatDate(i.dueDate)}` : ''}` }))]
   if (receipt?.invoice && !options.some((o) => o.value === String(receipt.invoice?.id))) options.push({ value: String(receipt.invoice.id), label: receipt.invoice.number ?? 'Invoice' })
   const chosen = open.find((i) => i.id === invoiceId)
 
@@ -74,7 +74,7 @@ function ReceiptForm({ receipt, startClient, startInvoiceId, startAmount, onClos
     const values: ReceiptInput = { clientId: client!.id, invoiceId, receivedOn: receivedOn!, amountPence: amount!, method: method === 'none' ? null : (method as ReceiptMethod), reference: reference.trim() || null, notes: notes.trim() || null }
     save.mutate(receipt ? { id: receipt.id, values } : { values }, {
       onSuccess: (r) => {
-        toast.success(receipt ? 'Receipt saved' : r.amountPence < 0 ? `Refund of ${formatMoney(-r.amountPence)} recorded` : `${formatMoney(r.amountPence)} recorded`, { description: `${r.client.name}${r.invoice ? ` · ${r.invoice.number}` : ' · on account'}` })
+        toast.success(receipt ? 'Receipt saved' : r.amountPence < 0 ? `Refund of ${formatAmountText(-r.amountPence)} recorded` : `${formatAmountText(r.amountPence)} recorded`, { description: `${r.client.name}${r.invoice ? ` · ${r.invoice.number}` : ' · on account'}` })
         onClose()
       },
       onError: (err) => {
@@ -87,7 +87,7 @@ function ReceiptForm({ receipt, startClient, startInvoiceId, startAmount, onClos
 
   const del = async (): Promise<void> => {
     if (!receipt) return
-    if (!(await confirm({ title: 'Delete this receipt?', body: `${formatMoney(receipt.amountPence)} from ${receipt.client.name}, received ${formatDate(receipt.receivedOn)}, goes from the record. Receipts are records the practice must keep; this can’t be undone.`, confirmLabel: 'Delete receipt', tone: 'danger' }))) return
+    if (!(await confirm({ title: 'Delete this receipt?', body: `${formatAmountText(receipt.amountPence)} from ${receipt.client.name}, received ${formatDate(receipt.receivedOn)}, goes from the record. Receipts are records the practice must keep; this can’t be undone.`, confirmLabel: 'Delete receipt', tone: 'danger' }))) return
     remove.mutate(
       { id: receipt.id },
       {
@@ -126,7 +126,7 @@ function ReceiptForm({ receipt, startClient, startInvoiceId, startAmount, onClos
         error={errors.clientId ?? null}
       />
       {client && (
-        <Field label="For" hint={chosen ? `${formatMoney(chosen.owedPence)} still owed on ${chosen.number}` : 'Money not for a particular invoice pays the oldest open ones first.'} error={errors.invoiceId ?? null}>
+        <Field label="For" hint={chosen ? `${formatAmountText(chosen.owedPence)} still owed on ${chosen.number}` : 'Money not for a particular invoice pays the oldest open ones first.'} error={errors.invoiceId ?? null}>
           <Select
             value={invoiceId === null ? 'none' : String(invoiceId)}
             options={options}
@@ -152,7 +152,7 @@ function ReceiptForm({ receipt, startClient, startInvoiceId, startAmount, onClos
             max={today}
           />
         </Field>
-        <Field label="Amount" required hint={amount !== null && amount < 0 ? `A refund of ${formatMoney(-amount)}` : 'Below zero for a refund'} error={errors.amountPence ?? null}>
+        <Field label="Amount" required hint={amount !== null && amount < 0 ? `A refund of ${formatAmountText(-amount)}` : 'Below zero for a refund'} error={errors.amountPence ?? null}>
           <MoneyInput
             value={amount}
             onChange={(p) => {

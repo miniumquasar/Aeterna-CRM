@@ -13,7 +13,7 @@ import { Checkbox, DateInput, Field, GlassButton, GlassModal, MoneyInput, Refere
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
-import { formatDate, formatDateTime, formatMoney } from '@renderer/lib/format'
+import { formatAmountText, formatDate, formatDateTime } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMPLIANCE_QUERIES, DeadlineStatusBadge, useDeadlineActions, useToday } from './kit'
@@ -330,7 +330,7 @@ function MarkFiledForm({ deadline: d, onBack, backLabel, onDone }: { deadline: D
                 <Field label="What HMRC said">
                   <Segmented size="sm" label="What HMRC said" value={outcome} onChange={setOutcome} options={OUTCOME_OPTIONS} />
                 </Field>
-                <Field label="Amount" optional hint={amount !== null && amount < 0 ? `A repayment of ${formatMoney(-amount)}` : 'Tax due on the return; below zero for a repayment'} error={amountError ?? errors.amountPence ?? null}>
+                <Field label="Amount" optional hint={amount !== null && amount < 0 ? `A repayment of ${formatAmountText(-amount)}` : 'Tax due on the return; below zero for a repayment'} error={amountError ?? errors.amountPence ?? null}>
                   <MoneyInput value={amount} onChange={setAmount} allowNegative label="The amount" onValidityChange={setAmountError} />
                 </Field>
               </div>

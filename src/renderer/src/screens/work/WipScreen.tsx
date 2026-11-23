@@ -14,7 +14,7 @@ import { daysBetween } from '@shared/domain/dates'
 import { Amount, EmptyState, GlassBadge, GlassButton, GlassCard, GlassTable, LoadProblem, PageHeader, Reference, SearchInput, Segmented, Select, StatTile, Skeleton, toast, useConfirm, type Column, type RowKey } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
-import { formatCount, formatDate, formatMoney, plural } from '@renderer/lib/format'
+import { formatAmountText, formatCount, formatDate, plural } from '@renderer/lib/format'
 import { useDebounced } from '@renderer/lib/hooks'
 import type { ScreenProps } from '@renderer/navigation/routes'
 import { navigate } from '@renderer/stores/router'
@@ -53,7 +53,7 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
   const askAndBill = async (client: { id: number; name: string }, count: number, total: number, req: BillWipInput): Promise<void> => {
     const ok = await confirm({
       title: `Bill ${plural(count, 'entry', 'entries')} for ${client.name}?`,
-      body: `A draft invoice for ${formatMoney(total)} is made, with a line for each entry. You can change the lines before issuing it.`,
+      body: `A draft invoice for ${formatAmountText(total)} is made, with a line for each entry. You can change the lines before issuing it.`,
       confirmLabel: 'Make the draft invoice'
     })
     if (!ok) return
@@ -108,7 +108,7 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
       cell: (r) => (
         <span className="block min-w-0">
           <span className="block truncate font-medium text-fg">{r.description}</span>
-          <Sub>{[r.serviceLabel, r.kind === 'time' ? `${formatMinutes(r.minutes)} at ${formatMoney(r.ratePence)} an hour` : 'Fixed fee'].filter(Boolean).join(' · ')}</Sub>
+          <Sub>{[r.serviceLabel, r.kind === 'time' ? `${formatMinutes(r.minutes)} at ${formatAmountText(r.ratePence)} an hour` : 'Fixed fee'].filter(Boolean).join(' · ')}</Sub>
         </span>
       )
     },
@@ -141,7 +141,7 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
     <PageHeader
       title="Work in progress"
       icon={Hourglass}
-      subtitle={totals ? (totals.unbilledEntries ? `${formatMoney(totals.unbilledPence)} unbilled across ${plural(data?.byClient.length ?? 0, 'client')}` : 'Time and work not yet billed') : 'Time and work not yet billed'}
+      subtitle={totals ? (totals.unbilledEntries ? `${formatAmountText(totals.unbilledPence)} unbilled across ${plural(data?.byClient.length ?? 0, 'client')}` : 'Time and work not yet billed') : 'Time and work not yet billed'}
       actions={
         <WriteButton variant="primary" icon={Plus} onClick={() => state.set({ dialog: { kind: 'new', clientId } })} data-testid="wip-new">
           Record work
@@ -193,7 +193,7 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
     <>
       {header}
       <div className="mb-[var(--gap-section)] grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatTile label="Unbilled" value={totals ? formatMoney(totals.unbilledPence) : ''} loading={!totals} icon={BadgePoundSterling} tone={totals && totals.unbilledPence > 0 ? 'accent' : 'neutral'} hint={totals ? plural(totals.unbilledEntries, 'entry', 'entries') : undefined} />
+        <StatTile label="Unbilled" value={totals ? <Amount pence={totals.unbilledPence} /> : ''} loading={!totals} icon={BadgePoundSterling} tone={totals && totals.unbilledPence > 0 ? 'accent' : 'neutral'} hint={totals ? plural(totals.unbilledEntries, 'entry', 'entries') : undefined} />
         <StatTile label="Unbilled time" value={totals ? formatMinutes(totals.unbilledMinutes) : ''} loading={!totals} icon={Clock} countUp={false} />
         <StatTile label="Clients with unbilled work" value={data ? formatCount(data.byClient.length) : ''} loading={!data} icon={Users} />
         <StatTile label="Oldest unbilled" value={data ? (oldestDays ? `${formatCount(oldestDays)} days` : '—') : ''} loading={!data} icon={Hourglass} tone={oldestDays > 60 ? 'warning' : 'neutral'} countUp={false} hint={oldestDays > 60 ? 'Worth billing soon' : undefined} />
@@ -261,7 +261,7 @@ export default function WipScreen({ params }: ScreenProps): JSX.Element {
             rows={data?.rows ?? []}
             rowKey={(r) => r.id}
             onRowClick={(r) => state.set({ dialog: { kind: 'edit', entry: r } })}
-            rowLabel={(r) => `Open the entry “${r.description}” for ${r.client.name}, ${formatMoney(r.valuePence)}`}
+            rowLabel={(r) => `Open the entry “${r.description}” for ${r.client.name}, ${formatAmountText(r.valuePence)}`}
             initialSort={null}
             selectedKeys={show === 'billed' ? undefined : selected}
             onSelectionChange={show === 'billed' ? undefined : setSelected}
