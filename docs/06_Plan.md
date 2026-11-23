@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/rule-strengths`, from the integration branch at `0bd044a`, with the integration branch at `482e6b7` merged in; the app's code is as at `68cb5c5` · **Last recorded pass:** 284, on `482e6b7` (the full check of `ci/hmrc-sandbox-regression`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `dc04e26`; the app's code is as at `3c5bf51` · **Last recorded pass:** 285, on `dc04e26` (the full check of `fix/rule-strengths`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
