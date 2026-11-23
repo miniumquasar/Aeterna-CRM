@@ -9,7 +9,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ClientDeadlines, DeadlineList, DeadlineRow, DeadlineSummary, GapsWorklist, HmrcList, HmrcSubmission } from '@shared/contracts/compliance'
+import {
+  CLIENT_DEADLINE_GROUPS,
+  CLIENT_DEADLINE_GROUP_LABELS,
+  type ClientDeadlineGroup,
+  type ClientDeadlines,
+  type DeadlineList,
+  type DeadlineRow,
+  type DeadlineSummary,
+  type GapsWorklist,
+  type HmrcList,
+  type HmrcSubmission
+} from '@shared/contracts/compliance'
 import ClientDeadlinesTab from '@renderer/screens/compliance/ClientDeadlinesTab'
 import { DeadlineDialog } from '@renderer/screens/compliance/DeadlineDialog'
 import { DeadlineTable } from '@renderer/screens/compliance/DeadlineTable'
@@ -26,6 +37,8 @@ const TODAY = '2026-10-27'
 const CLIENT = { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd', type: 'company' as const, noLonger: null }
 
 function deadline(over: Partial<DeadlineRow>): DeadlineRow {
+  // A period ending today or later is still under way, as main works it out.
+  const periodEnd = over.periodEnd ?? '2026-09-30'
   return {
     id: 10,
     client: CLIENT,
@@ -37,6 +50,7 @@ function deadline(over: Partial<DeadlineRow>): DeadlineRow {
     taxYear: null,
     dueDate: '2026-11-07',
     daysLeft: 11,
+    periodInProgress: periodEnd >= TODAY,
     status: 'open',
     historic: false,
     urgency: 'soon',
@@ -58,6 +72,14 @@ function deadline(over: Partial<DeadlineRow>): DeadlineRow {
 
 const accounts = deadline({ id: 11, kind: 'accounts', kindLabel: 'Annual accounts', period: 'Year ending 31 Mar 2026', periodEnd: '2026-03-31', dueDate: '2026-10-20', daysLeft: -7, urgency: 'overdue', submissionKind: null, assignee: null, basis: 'Accounts for the year ending 31 Mar 2026: 9 months after the year end (private company, Companies House)' })
 const vat = deadline({})
+
+/** The client file's two groups, as main gives them: due within 365 days (overdue included), then later. */
+function openGroups(open: DeadlineRow[]): ClientDeadlineGroup[] {
+  return CLIENT_DEADLINE_GROUPS.map((key) => {
+    const rows = open.filter((r) => (r.daysLeft <= 365 ? 'within12Months' : 'later') === key)
+    return { key, label: CLIENT_DEADLINE_GROUP_LABELS[key], count: rows.length, rows }
+  })
+}
 
 function list(rows: DeadlineRow[], over: Partial<DeadlineList> = {}): DeadlineList {
   return {
@@ -347,6 +369,7 @@ describe('the client file’s Deadlines tab', () => {
     const forClient: ClientDeadlines = {
       client: CLIENT,
       open: [vat],
+      openGroups: openGroups([vat]),
       done: [{ ...accounts, status: 'filed', doneOn: '2026-10-20', reference: 'X1Y2Z3', urgency: null }],
       historic: [],
       cannotWorkOut: [{ service: 'pension', serviceLabel: 'Auto-enrolment', kind: 'pension_redeclaration', need: 'Add the workplace pension, with its duties start date, under Registers to work out the re-declaration deadlines.', fix: 'registers' }],
@@ -368,7 +391,7 @@ describe('the client file’s Deadlines tab', () => {
   })
 
   it('says so for a client the practice no longer acts for', async () => {
-    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], historic: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
+    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], openGroups: openGroups([]), done: [], historic: [], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'No deadlines: former client' })).toBeTruthy()
   })
@@ -376,7 +399,7 @@ describe('the client file’s Deadlines tab', () => {
   const past = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
 
   it('lists the periods kept as history in their own card, and opens one in the deadline dialog', async () => {
-    const forClient: ClientDeadlines = { client: CLIENT, open: [vat], done: [], historic: [past], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
+    const forClient: ClientDeadlines = { client: CLIENT, open: [vat], openGroups: openGroups([vat]), done: [], historic: [past], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
     installBridge({ 'deadlines.forClient': () => ok(forClient), 'deadlines.get': () => ok(past) })
     const user = userEvent.setup()
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
@@ -391,7 +414,7 @@ describe('the client file’s Deadlines tab', () => {
   })
 
   it('shows the historic periods for a client the practice no longer acts for too', async () => {
-    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], done: [], historic: [past], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
+    installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], openGroups: openGroups([]), done: [], historic: [past], cannotWorkOut: [], noLonger: true, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'Historic periods' })).toBeTruthy()
     expect(within(screen.getByRole('table', { name: 'Historic periods' })).getByText('No filing date recorded')).toBeTruthy()

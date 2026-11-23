@@ -85,6 +85,10 @@ import {
   MAX_DEADLINE_LIMIT,
   SUBMISSION_OUTCOMES,
   type AssignDeadlinesInput,
+  CLIENT_DEADLINE_GROUPS,
+  CLIENT_DEADLINE_GROUP_LABELS,
+  type ClientDeadlineGroup,
+  type ClientDeadlineGroupKey,
   type ClientDeadlines,
   type DeadlineAssigneeFilter,
   type DeadlineChangeResult,
@@ -104,6 +108,7 @@ import {
 import { liveClientsSql, noLongerLabel, isNoLongerClient, type ClientStatus } from '@shared/domain/client-status'
 import { MONTHS_SHORT, addDays, addMonths, compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import {
+  CREATE_HORIZON_DAYS,
   RETIRED_RULE_PREFIX,
   WITHDRAWN_SUFFIX,
   deadlineKey,
@@ -242,6 +247,8 @@ function toRow(r: DeadlineDbRow, actor: Actor, today: CivilDate): DeadlineRow {
     taxYear: r.tax_year,
     dueDate: r.due_date,
     daysLeft: daysBetween(today, r.due_date),
+    // The period ends at the end of its last day, so on that day it is still under way.
+    periodInProgress: compareDates(r.period_end, today) >= 0,
     status: r.status,
     historic,
     // A historic row has no known outcome and is in no open list: it is never overdue (07 §6).
@@ -578,6 +585,19 @@ export function listDeadlines(db: Db, actor: Actor, req: DeadlineListQuery | und
 // ── One client ──────────────────────────────────────────────────────────────
 
 /** Services (and registers) that give deadlines. */
+/**
+ * The client file's open card in two groups (07 §36.3): due within 12 months
+ * (the rules' own horizon, CREATE_HORIZON_DAYS, overdue included), and due
+ * later, the periods under way. Both are given, in order, even when empty.
+ */
+export function clientDeadlineGroups(open: DeadlineRow[]): ClientDeadlineGroup[] {
+  const groupOf = (r: DeadlineRow): ClientDeadlineGroupKey => (r.daysLeft <= CREATE_HORIZON_DAYS ? 'within12Months' : 'later')
+  return CLIENT_DEADLINE_GROUPS.map((key) => {
+    const rows = open.filter((r) => groupOf(r) === key)
+    return { key, label: CLIENT_DEADLINE_GROUP_LABELS[key], count: rows.length, rows }
+  })
+}
+
 const DEADLINE_SERVICES = new Set(['accounts', 'ct600', 'confirmation_statement', 'company_secretarial', 'vat', 'payroll', 'pension', 'p11d', 'cis', 'self_assessment', 'partnership_return', 'trust_return', 'mtd_income_tax'])
 
 export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Date): ClientDeadlines {
@@ -607,6 +627,7 @@ export function clientDeadlines(db: Db, actor: Actor, clientId: number, now: Dat
   return {
     client: deadlineClient(row as unknown as Record<string, unknown>),
     open,
+    openGroups: clientDeadlineGroups(open),
     done,
     historic,
     cannotWorkOut,

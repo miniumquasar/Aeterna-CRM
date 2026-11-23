@@ -4,7 +4,7 @@
  * file finds it as it was. Owned by the compliance domain.
  */
 import { create } from 'zustand'
-import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, isDeadlineKind, type DeadlineAssigneeFilter, type DeadlineKind, type DueWindow } from '@shared/contracts/compliance'
+import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, isDeadlineKind, type DeadlineAssigneeFilter, type DeadlineKind, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
 import type { RouteParams } from '@renderer/navigation/routes'
 
 export interface DeadlinesState {
@@ -15,6 +15,14 @@ export interface DeadlinesState {
   search: string
   set(patch: Partial<Omit<DeadlinesState, 'set' | 'reset'>>): void
   reset(): void
+}
+
+/** The badge on a row whose period has not ended (`periodInProgress`, 07 §36.3); not a warning. */
+export const PERIOD_IN_PROGRESS_LABEL = 'Period in progress'
+
+/** The badge's words for a row, or null when its period has ended. */
+export function periodBadge(row: Pick<DeadlineRow, 'periodInProgress'>): string | null {
+  return row.periodInProgress ? PERIOD_IN_PROGRESS_LABEL : null
 }
 
 const START = { view: 'open' as const, due: DEFAULT_DUE_WINDOW, kind: null, assignee: null, search: '' }

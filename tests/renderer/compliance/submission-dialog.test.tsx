@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ClientDeadlines, DeadlineRow, HmrcSubmission } from '@shared/contracts/compliance'
+import { CLIENT_DEADLINE_GROUPS, CLIENT_DEADLINE_GROUP_LABELS, type ClientDeadlineGroup, type ClientDeadlines, type DeadlineRow, type HmrcSubmission } from '@shared/contracts/compliance'
 import { SubmissionDialog } from '@renderer/screens/compliance/SubmissionDialog'
 import { Toaster } from '@renderer/components/ui'
 import { callsTo, installBridge, ok, renderWithApp } from '../clients/kit'
@@ -18,6 +18,8 @@ const TODAY = '2026-10-27'
 const CLIENT = { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd', type: 'company' as const, noLonger: null }
 
 function deadline(over: Partial<DeadlineRow>): DeadlineRow {
+  // A period ending today or later is still under way, as main works it out.
+  const periodEnd = over.periodEnd ?? '2026-09-30'
   return {
     id: 10,
     client: CLIENT,
@@ -29,6 +31,7 @@ function deadline(over: Partial<DeadlineRow>): DeadlineRow {
     taxYear: null,
     dueDate: '2026-11-07',
     daysLeft: 11,
+    periodInProgress: periodEnd >= TODAY,
     status: 'open',
     historic: false,
     urgency: 'soon',
@@ -57,8 +60,16 @@ const saRunning = deadline({ id: 21, kind: 'self_assessment', kindLabel: 'Self A
 /** A CIS month still running: CIS may be filed early, so it stays a choice. */
 const cisRunning = deadline({ id: 30, kind: 'cis_return', kindLabel: 'CIS monthly return', period: 'Tax month to 5 Nov 2026', periodEnd: '2026-11-05', dueDate: '2026-11-19', daysLeft: 23, urgency: 'soon', submissionKind: 'cis_return' })
 
+/** The client file's two groups, as main gives them: due within 365 days (overdue included), then later. */
+function openGroups(open: DeadlineRow[]): ClientDeadlineGroup[] {
+  return CLIENT_DEADLINE_GROUPS.map((key) => {
+    const rows = open.filter((r) => (r.daysLeft <= 365 ? 'within12Months' : 'later') === key)
+    return { key, label: CLIENT_DEADLINE_GROUP_LABELS[key], count: rows.length, rows }
+  })
+}
+
 function forClient(open: DeadlineRow[]): ClientDeadlines {
-  return { client: CLIENT, open, done: [], historic: [], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
+  return { client: CLIENT, open, openGroups: openGroups(open), done: [], historic: [], cannotWorkOut: [], noLonger: false, hasDeadlineServices: true, today: TODAY }
 }
 
 function saved(over: Partial<HmrcSubmission>): { submission: HmrcSubmission; note: null } {
