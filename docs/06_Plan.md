@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/contract-logic-reexports`, from the integration branch at `1ba415a`; the app's code is as at `19d7841` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/contract-logic-reexports`, from the integration branch at `1ba415a`; the app's code is as at `985ad04` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 277 of 368 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 278 of 372 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **999 of 1204 done** |
+| **All** | | **1000 of 1208 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 254 (185 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 250 (124 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 254 (125 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -252,7 +252,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.125a, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.172aa–P3.172dp, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.125a, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -6140,7 +6140,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(licence): import shared rules from the domain module`
   - Note: tests/shared/licence/contract.test.ts imports the 11 names it took through @shared/contracts/licence from @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 11 to 0. The count is now 0, P3.172's acceptance. Targeted checks on 19d7841: typecheck (tsconfig.node.json) and eslint on the 2 changed files pass; no tests run, and the ratchet, tests/shared/licence/contract.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.173 Remove the logic re-exports from the contracts
+- [x] P3.173 Remove the logic re-exports from the contracts — 985ad04
   - Why: D-02
   - Files: rolling — the contract files from P2.32–P2.39, three per row (P3.173a…), and `eslint.config.mjs` (forbid re-exports of logic) in the last row
   - Depends on: P3.172
@@ -6148,6 +6148,43 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/contract-logic-reexports`
   - Commit: `refactor(shared): drop logic re-exports from the contracts`
+  - Note: Rolling (plan rule 10). Its first row: src/shared/contracts/aml.ts, auth.ts and comms.ts say export type * from their domain modules, so they pass on the types and none of the rules or vocabularies, which every importer already takes from @shared/domain (the P3.171 count is 0); their header comments say so. The other eight contracts with logic re-exports follow three a row in P3.173a to P3.173c (integrations, backup, licence; analytics, insights, compliance; clients and work with the P3.171 test, whose fixture case reads their re-exports), and P3.173d makes eslint.config.mjs refuse logic re-exports, this task's acceptance; a dry run of all eleven contracts together passed typecheck (both configs) first. Targeted checks on 985ad04: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [ ] P3.173a Drop the logic re-exports of the integrations, backup and licence contracts
+  - Why: D-02; a row of the rolling P3.173 (plan rule 10): three of the contract files P2.32–P2.39 left re-exporting their domain module (P2.37–P2.39). Three files a row (rule 2)
+  - Files: `src/shared/contracts/integrations.ts`, `src/shared/contracts/backup.ts`, `src/shared/contracts/licence.ts`
+  - Depends on: P3.173
+  - Acceptance: `export * from '../domain/companies-house'`, `'../domain/recovery'` and `'../domain/licence-keys'` become `export type * from …`, so each contract passes on its domain module's types and none of its values; each header comment says the rules are imported from the domain module, not re-exported; nothing else in them changes; both typecheck configs pass unchanged elsewhere (the P3.171 count is 0).
+  - Verify: `npm run typecheck`, `npm run lint`, `npm test -- tests/shared/contract-reexports.test.ts`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(shared): drop logic re-exports from the integrations, backup and licence contracts`
+
+- [ ] P3.173b Drop the logic re-exports of the analytics, insights and compliance contracts
+  - Why: D-02; a row of the rolling P3.173 (plan rule 10): `analytics.ts` and `insights.ts` re-export `domain/risk` and `domain/notifications` (P2.40a, P2.40b), and `compliance.ts` re-exports ten values of `domain/deadlines` by name. Three files a row (rule 2)
+  - Files: `src/shared/contracts/analytics.ts`, `src/shared/contracts/insights.ts`, `src/shared/contracts/compliance.ts`
+  - Depends on: P3.173a
+  - Acceptance: `analytics.ts` and `insights.ts` say `export type * from '../domain/risk'` and `'../domain/notifications'`; `compliance.ts`'s named re-export keeps only its four types (`export type { DeadlineKind, DeadlineUrgency, HmrcSubmissionKind, PlanFix } from '../domain/deadlines'`); nothing else in them changes; both typecheck configs pass unchanged elsewhere.
+  - Verify: `npm run typecheck`, `npm run lint`, `npm test -- tests/shared/contract-reexports.test.ts`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(shared): drop logic re-exports from the analytics, insights and compliance contracts`
+
+- [ ] P3.173c Drop the logic re-exports of the clients and work contracts
+  - Why: D-02 (`contracts/work.ts` re-exports money logic, `invoiceTotals` among it); a row of the rolling P3.173 (plan rule 10): the last two contract files P2.32–P2.39 left re-exporting their domain modules (P2.32, P2.36). The P3.171 test's "finds the re-exported logic" case reads these two contracts' re-exports, so it changes with them, the row's third code file (rule 2)
+  - Files: `src/shared/contracts/clients.ts`, `src/shared/contracts/work.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.173b
+  - Acceptance: `export * from '../domain/clients'` and `'../domain/work'` become `export type * from …`; `work.ts`'s money re-export keeps only its three types (`export type { AgedBucket, AgedBuckets, ClientReceivables } from '../domain/money'`); the header comments say the rules are imported from the domain modules; in `tests/shared/contract-reexports.test.ts`, `reexportedLogic` takes the contract sources (the contracts folder by default), the "finds the re-exported logic" case reads a fixture contract with an `export *` and a named re-export of `domain/work` and `domain/money`, and a new case holds that the real contracts re-export no logic; the ratchet's baseline stays 0; both typecheck configs pass unchanged elsewhere.
+  - Verify: `npm run typecheck`, `npm run lint`, `npm test -- tests/shared/contract-reexports.test.ts`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(shared): drop logic re-exports from the clients and work contracts`
+
+- [ ] P3.173d Refuse logic re-exports in the contracts
+  - Why: D-02; the last row of the rolling P3.173 (plan rule 10): `eslint.config.mjs` (forbid re-exports of logic), so the contracts stay as P3.173 to P3.173c left them; P2.40's rule allowed re-exports until P3.173
+  - Files: `eslint.config.mjs`; `docs/04_TRD.md` §4.5 (the rule)
+  - Depends on: P3.173c
+  - Acceptance: in `src/shared/contracts/**` (`import-dictionary.ts` still the one exception), `no-restricted-syntax` also refuses a value re-export of a domain module: `export * from` one, a named `export { … } from` one with a value specifier, and a value import from one (so a contract cannot import a rule to pass it on); `export type * from`, `export type { … } from` and `import type` stay allowed; the comment saying re-exports stay allowed until P3.173 goes; `04_TRD.md` §4.5 states the rule; lint passes on the contracts, which is P3.173's acceptance.
+  - Verify: `npm run lint`, `npm run typecheck`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(shared): refuse logic re-exports in contract files`
 
 - [ ] P3.174 Record the Phase 3 full check
   - Why: `CLAUDE.md` "Passes"
