@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 173 of 268 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 173 of 269 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 37 of 46 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **905 of 1107 done** |
+| **All** | | **905 of 1108 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (194 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 150 (20 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 151 (20 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -3887,12 +3887,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.88 Split `screens/companies-house/ClientCompaniesHouseTab.tsx`
   - Why: R-06 (256 lines; 3 q, 0 m, 1 e, 0 c)
-  - Files: `src/renderer/src/screens/companies-house/ClientCompaniesHouseTab.tsx`, `src/renderer/src/screens/companies-house/ClientCompaniesHouseTabView.tsx` (new), `src/renderer/src/screens/companies-house/useClientCompaniesHouseTab.ts` (new)
+  - Files: `src/renderer/src/screens/companies-house/ClientCompaniesHouseTabView.tsx` (new), `src/renderer/src/screens/companies-house/useClientCompaniesHouseTab.ts` (new); the container `ClientCompaniesHouseTab.tsx` moves onto them in P3.88a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.80 and P3.80a, P3.83 and P3.83a, and P3.85 and P3.85a found)
   - Depends on: P3.3, P3.49, P3.7
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useClientCompaniesHouseTab(clientId)` holds the tab's two queries (`clients.get` for the client's name; `companiesHouse.forClient` for what the app holds about the company: its number or why the number needs a look, the company as last seen, the changes noticed in the last year, whether the API key is saved and whether the person may change Settings) and its event (`companiesHouse.changed`, reading what was noticed again), and gives loading, a problem with Try again naming what couldn't be read ("The client", then "Companies House", in that order, as before), no company number with Open the overview (replacing the route, as before), or the company on the record; `useCompaniesHouseCompany(company)` holds the third query (`companiesHouse.company`, read only while the API key is saved, kept five minutes and not tried again, with Refresh and Try again), whether Update the client from Companies House is open, the officers' Show resigned, the cards' counts (current and resigned officers, people with significant control now and ceased), the card's title, the register's page, Open Settings, the red flags (the register's, or as last seen), the last check's problem (and whether it was not found), and the year end in words through `formatYearEnd()` from `@shared/domain/clients` (§3G (5): the screen spelt the month out itself); the tab writes nothing, so it invalidates nothing (the update dialog runs its own, through `COMPANIES_HOUSE_QUERIES`); `ClientCompaniesHouseTabView.tsx` exports `NoCompanyNumberView` (the empty card with Open the overview) and `ClientCompaniesHouseTabView` (the key and last-check banners, the company card with its facts, Refresh and Update the client, the officers, people with significant control and filing history in `GlassTable`, the changes noticed, and the update dialog while open), drawn from what the hooks return, with the same words, labels and test ids, and raises no presenter-lint warning; the tab has no raw `<table>`; `tests/renderer/integrations/companies-house.test.tsx` (P3.7) already exercises the tab (loading, both problems with Try again, no number and a number that needs a look, no API key for those who may and may not change Settings, the last check's not found, the register's problem, the company with its officers, people with significant control, filings and changes, a part that couldn't be read, red flags, reading again on `companiesHouse.changed`, and opening the update dialog), so no characterisation test is added (§3H); with P3.88a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/integrations`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-client-companies-house-tab`
   - Commit: `refactor(integrations): split ClientCompaniesHouseTab into a hook and a presenter`
+
+- [ ] P3.88a Draw the client's Companies House tab from its hooks and presenter
+  - Why: R-06; split off P3.88 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/companies-house/ClientCompaniesHouseTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.88
+  - Acceptance: `ClientCompaniesHouseTab.tsx` keeps its file name and its default export with the same props (`clientId`), so `clientFileTabs.ts` and the tests do not change; the default export calls `useClientCompaniesHouseTab()` and draws `ClientProblem` or `Loading` as before, `NoCompanyNumberView`, or, for a company on the record, an inner component that calls `useCompaniesHouseCompany()` and draws `ClientCompaniesHouseTabView` with what it returns, so the register is read, and Show resigned and the update dialog start afresh, only once the client and the company are read, as before (the inner `Company`, `SectionProblem`, `OfficersCard`, `PscCard` and `FilingsCard` go, now in the hooks and the presenter); `API_BASELINE` in the presenter ratchet falls from 86 to 85 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/integrations` pass unchanged; the split acceptance in §3G holds for P3.88 and this task together.
+  - Verify: `npm test -- tests/renderer/integrations tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-companies-house-tab`
+  - Commit: `refactor(integrations): draw the client's Companies House tab from its hooks and presenter`
 
 - [ ] P3.89 Split `screens/practice/IdentifierDialog.tsx`
   - Why: R-06 (248 lines; 0 q, 4 m, 0 e, 0 c)
