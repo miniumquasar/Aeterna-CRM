@@ -10,7 +10,7 @@
  * copies the setup link, into their app.
  */
 import { CircleAlert, Copy, ShieldCheck, ShieldOff, Smartphone } from 'lucide-react'
-import { TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_SECONDS } from '@shared/contracts/auth'
+import { TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_SECONDS } from '@shared/domain/auth'
 import { Field, GlassBadge, GlassButton, Loading, LoadProblem, TextInput } from '@renderer/components/ui'
 import { formatDateTime } from '@renderer/lib/format'
 import type { TotpReady, TotpSetupState } from './useTotpSetup'
