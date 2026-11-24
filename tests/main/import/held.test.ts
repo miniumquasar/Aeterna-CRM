@@ -15,21 +15,26 @@
  * recorded without it (P5.18). A partner can discard up to 5,000 held rows at
  * once: each still held loses its value and is recorded without it, with one
  * more entry for the counts, the rest are skipped and counted, and a re-import
- * of the same workbook leaves the discarded rows as they are (P5.19). The rows
- * are made by hand, sealed as the import seals them, or come from the
- * fabricated workbook; no real client data.
+ * of the same workbook leaves the discarded rows as they are (P5.19). On its
+ * retention date's next day (London) a row still held loses its value and
+ * becomes expired, a row on its date is kept, and the app records one entry
+ * with the count and nothing else, none when nothing expired (P5.20, OD-20;
+ * 07 §7.4). The rows are made by hand, sealed as the import seals them, or
+ * come from the fabricated workbook; no real client data.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
+import { SYSTEM_ACTOR } from '@main/access/audit'
 import { HELD_PAYLOAD_CONTEXT } from '@main/import/core/project'
-import { FROM_EMAIL_DIRECTORY, attributeHeld, discardHeld, heldList, heldSummary, maskEmail, maskUserId, revealHeld } from '@main/import/held'
+import { FROM_EMAIL_DIRECTORY, attributeHeld, discardHeld, expireHeld, heldList, heldSummary, maskEmail, maskUserId, revealHeld } from '@main/import/held'
 import { commitPreviewed, previewImport } from '@main/import/pipeline'
 import { saveContact } from '@main/records/clients'
 import { clearSelections, forgetSelection, lastPasswordsCounts, rememberSelection } from '@main/import/selections'
 import { previewPasswords } from '@main/import/service'
 import { encryptField } from '@main/security/field-crypto'
 import type { Db } from '@main/db/connection'
-import { HELD_DISCARD_MAX, IMPORT_TOKEN_MINUTES } from '@shared/contracts/import'
+import { HELD_DISCARD_MAX, HELD_RETENTION_DAYS, IMPORT_TOKEN_MINUTES } from '@shared/contracts/import'
 import type { WorkbookLoginOutcome } from '@shared/contracts/references'
+import { addDays } from '@shared/domain/dates'
 import { addClient } from '../../helpers/db'
 import { count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
 
@@ -559,5 +564,112 @@ describe('discardHeld (P5.19)', () => {
       ['discarded', null],
       ['discarded', null]
     ])
+  }, 60_000)
+})
+
+describe('expireHeld (P5.20)', () => {
+  interface ExpiryState {
+    status: string
+    payload_enc: string | null
+    resolved_at: string | null
+    resolved_by: number | null
+    updated_by: number | null
+  }
+  interface ExpiryEntry {
+    actor_kind: string
+    actor_id: number | null
+    actor_name: string
+    entity: string
+    entity_id: string | null
+    client_id: number | null
+    summary: string | null
+    before_json: string | null
+    after_json: string | null
+  }
+  const stateOf = (db: Db, id: number): ExpiryState => db.prepare('SELECT status, payload_enc, resolved_at, resolved_by, updated_by FROM import_held_rows WHERE id = ?').get(id) as ExpiryState
+  const expiries = (db: Db): ExpiryEntry[] =>
+    db.prepare("SELECT actor_kind, actor_id, actor_name, entity, entity_id, client_id, summary, before_json, after_json FROM audit_log WHERE action = 'import.expireHeld' ORDER BY id").all() as ExpiryEntry[]
+  const allRows = (db: Db): unknown[] => db.prepare('SELECT * FROM import_held_rows ORDER BY id').all()
+  /** Mid-morning on a day, when London's date and UTC's agree. */
+  const dayAt = (date: string): Date => new Date(`${date}T10:00:00.000Z`)
+
+  it('deletes the value of every held row past its date, keeps a row on its date or later, and records only the count, as the app', () => {
+    const { db } = freshDb()
+    const past = hold(db, email('EM-0470', 230, ADDRESS, { clientRef: 'C9999', expiresOn: addDays(TODAY, -1) }))
+    const longPast = hold(db, login('CRED-0010', 11, LOGIN_ID, { clientRef: 'C8888', expiresOn: '2026-01-01' }))
+    const onDate = hold(db, email('EM-0471', 231, 'kim@other.example', { expiresOn: TODAY }))
+    const later = hold(db, login('CRED-0011', 12, 'cd-later', { expiresOn: addDays(TODAY, 1) }))
+    expect(expireHeld(db, NOW)).toBe(2)
+    for (const id of [past, longPast]) expect(stateOf(db, id)).toEqual({ status: 'expired', payload_enc: null, resolved_at: NOW.toISOString(), resolved_by: null, updated_by: null })
+    for (const id of [onDate, later]) {
+      expect(stateOf(db, id)).toMatchObject({ status: 'held', resolved_at: null, resolved_by: null })
+      expect(stateOf(db, id).payload_enc).not.toBeNull()
+    }
+    expect(heldList(db, partner, { kind: 'email' }).map((r) => [r.sourceRef, r.status, r.masked, r.resolvedBy])).toEqual([
+      ['Email_Directory row 230 (EM-0470)', 'expired', null, null],
+      ['Email_Directory row 231 (EM-0471)', 'held', 'k•••@other.example', null]
+    ])
+    expect(heldSummary(db, partner)).toMatchObject({ counts: { email: { held: 1, expired: 1 }, login: { held: 1, expired: 1 } }, nextExpiry: TODAY })
+    // One entry, recorded as the app, with the count and nothing else: no row, no client, no source ref, no value.
+    expect(expiries(db)).toEqual([
+      {
+        actor_kind: 'system',
+        actor_id: null,
+        actor_name: SYSTEM_ACTOR.name,
+        entity: 'import_held_row',
+        entity_id: null,
+        client_id: null,
+        summary: 'Deleted the held values of 2 rows past their retention date',
+        before_json: null,
+        after_json: JSON.stringify({ expired: 2 })
+      }
+    ])
+    const log = JSON.stringify(db.prepare('SELECT * FROM audit_log').all())
+    for (const value of [ADDRESS, 'jane.made-up', NAME, 'made-up fair', LOGIN_ID, 'EM-0470', 'CRED-0010', 'C9999', 'C8888']) expect(log).not.toContain(value)
+  })
+
+  it('changes and records nothing when nothing held is past its date, leaves resolved rows alone, and takes a row on its date the day after', () => {
+    const { db } = freshDb()
+    const kept = hold(db, email('EM-0472', 232, ADDRESS, { expiresOn: TODAY }))
+    const discarded = hold(db, email('EM-0473', 233, 'kim@other.example', { status: 'discarded', expiresOn: '2026-01-01' }))
+    const attributed = hold(db, login('CRED-0012', 13, LOGIN_ID, { status: 'attributed', expiresOn: '2026-01-01' }))
+    const before = allRows(db)
+    expect(expireHeld(db, NOW)).toBe(0)
+    expect(allRows(db)).toEqual(before)
+    expect(expiries(db)).toEqual([])
+    const resolved = [discarded, attributed].map((id) => stateOf(db, id))
+    const tomorrow = dayAt(addDays(TODAY, 1))
+    expect(expireHeld(db, tomorrow)).toBe(1)
+    expect(stateOf(db, kept)).toEqual({ status: 'expired', payload_enc: null, resolved_at: tomorrow.toISOString(), resolved_by: null, updated_by: null })
+    expect([discarded, attributed].map((id) => stateOf(db, id))).toEqual(resolved)
+    expect(expiries(db).map((e) => [e.summary, e.after_json])).toEqual([['Deleted the held values of 1 row past its retention date', JSON.stringify({ expired: 1 })]])
+    // A second run on the same day has nothing to do, and records nothing.
+    expect(expireHeld(db, tomorrow)).toBe(0)
+    expect(expiries(db)).toHaveLength(1)
+  })
+
+  it('reads today in London: a row due on 20 October is kept until midnight there, 23:00 UTC in summer time', () => {
+    const { db } = freshDb()
+    const id = hold(db, email('EM-0474', 234, ADDRESS, { expiresOn: TODAY }))
+    expect(expireHeld(db, new Date(`${TODAY}T22:59:00.000Z`))).toBe(0)
+    expect(stateOf(db, id).status).toBe('held')
+    expect(expireHeld(db, new Date(`${TODAY}T23:00:00.000Z`))).toBe(1)
+    expect(stateOf(db, id)).toMatchObject({ status: 'expired', payload_enc: null })
+  })
+
+  it('deletes the values an import held back the day after their 90 days are up (OD-20)', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const first = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, first.report.fingerprint, { today: TODAY }, NOW)
+    expect(HELD_RETENTION_DAYS).toBe(90)
+    const lastDay = addDays(TODAY, HELD_RETENTION_DAYS)
+    expect(db.prepare("SELECT DISTINCT expires_on FROM import_held_rows WHERE status = 'held'").pluck().all()).toEqual([lastDay])
+    expect(count(db, 'import_held_rows', "status = 'held'")).toBe(3)
+    expect(expireHeld(db, dayAt(lastDay))).toBe(0)
+    expect(count(db, 'import_held_rows', "status = 'held'")).toBe(3)
+    expect(expireHeld(db, dayAt(addDays(lastDay, 1)))).toBe(3)
+    expect(count(db, 'import_held_rows', "status = 'held' OR payload_enc IS NOT NULL")).toBe(0)
+    expect(expiries(db).map((e) => e.after_json)).toEqual([JSON.stringify({ expired: 3 })])
   }, 60_000)
 })
