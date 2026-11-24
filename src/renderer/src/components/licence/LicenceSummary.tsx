@@ -8,7 +8,8 @@
  */
 import type { ReactNode } from 'react'
 import { CalendarClock, Clock3, Hourglass, KeyRound, Lock, ShieldAlert, ShieldQuestion, type LucideIcon } from 'lucide-react'
-import { dayCount, type LicenceStatus } from '@shared/contracts/licence'
+import type { LicenceStatus } from '@shared/contracts/licence'
+import { dayCount } from '@shared/domain/licence-keys'
 import { formatCivilDate } from '@shared/domain/dates'
 import { cx } from '../../lib/cx'
 import { GlassBadge, GlassPanel, ProgressRing, type Tone } from '../ui'
