@@ -9,7 +9,8 @@
  * and `tests/`. Type-only imports are not counted: the contracts keep their
  * shapes. P3.172 moves the importers it prints to `@shared/domain/*`, lowering
  * BASELINE in the same commit (plan rule 8); nothing may raise it. P3.173 then
- * removes the re-exports.
+ * removes the re-exports, and the contracts pass on only their domain
+ * modules' types; this test also holds that no contract re-exports logic.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -74,12 +75,17 @@ function contractOf(fromFile: string, spec: string): string | null {
   return relative(CONTRACTS, file).replace(/\.tsx?$/, '')
 }
 
+/** Each contract's name (`work` for `contracts/work.ts`) and source. */
+function contractSources(): { name: string; text: string }[] {
+  return readdirSync(CONTRACTS)
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => ({ name: f.replace(/\.ts$/, ''), text: readFileSync(join(CONTRACTS, f), 'utf8') }))
+}
+
 /** For each contract, the value names it re-exports from `src/shared/domain`. */
-function reexportedLogic(): Map<string, Set<string>> {
+function reexportedLogic(contracts: readonly { name: string; text: string }[] = contractSources()): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>()
-  for (const file of readdirSync(CONTRACTS).filter((f) => f.endsWith('.ts'))) {
-    const path = join(CONTRACTS, file)
-    const text = readFileSync(path, 'utf8')
+  for (const { name, text } of contracts) {
     const names = new Set<string>()
     const fromDomain = (spec: string): string | null => {
       const target = moduleFile(CONTRACTS, spec)
@@ -93,7 +99,7 @@ function reexportedLogic(): Map<string, Set<string>> {
       if (m[1] !== 'export' || m[2] || !fromDomain(m[4])) continue
       for (const n of valueNames(m[3])) names.add(n)
     }
-    if (names.size > 0) out.set(file.replace(/\.ts$/, ''), names)
+    if (names.size > 0) out.set(name, names)
   }
   return out
 }
@@ -135,10 +141,27 @@ describe('logic imported through contracts (P3.171)', () => {
     expect([...counts]).toEqual([['a.tsx', ['work.invoiceTotals', 'work.parseMinutes']]])
   })
 
-  it('finds the re-exported logic of the contracts', () => {
-    const logic = reexportedLogic()
+  it('finds the re-exported logic of a contract and skips type re-exports', () => {
+    const logic = reexportedLogic([
+      {
+        name: 'work',
+        text: [
+          "export type * from '../domain/clients'",
+          "export * from '../domain/work'",
+          "export { invoiceTotals, type AgedBucket } from '../domain/money'",
+          "export type { AgedBuckets } from '../domain/money'"
+        ].join('\n')
+      }
+    ])
     expect(logic.get('work')?.has('invoiceTotals')).toBe(true)
-    expect(logic.get('clients')?.has('annualPence')).toBe(true)
+    expect(logic.get('work')?.has('parseMinutes')).toBe(true)
+    expect(logic.get('work')?.has('annualPence')).toBe(false)
+    expect(logic.get('work')?.has('AgedBucket')).toBe(false)
+    expect(logic.get('work')?.has('AgedBuckets')).toBe(false)
+  })
+
+  it('finds no logic re-exported by the contracts (P3.173)', () => {
+    expect([...reexportedLogic().keys()]).toEqual([])
   })
 
   it(`stays at or below ${BASELINE}`, () => {

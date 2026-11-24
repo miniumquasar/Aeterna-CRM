@@ -20,8 +20,9 @@
  * The vocabularies both processes share (task statuses, priorities and
  * groups, how time is read and written, invoice kinds, statuses, VAT rates
  * and standings, receipt methods, the billing limits, invoice numbers and the
- * prefix rule) live in src/shared/domain/work.ts and are re-exported here;
- * this file holds the request and response shapes and the channels.
+ * prefix rule) live in src/shared/domain/work.ts, and importers take them
+ * from there; this file passes on their types and those of the money rules,
+ * and holds the request and response shapes and the channels.
  */
 import type { CivilDate } from '../domain/dates'
 import type { AgedBuckets, ClientReceivables } from '../domain/money'
@@ -30,8 +31,8 @@ import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { PersonRef } from './clients'
 import type { DeadlineStatus } from './compliance'
 
-export * from '../domain/work'
-export { AGED_BUCKETS, AGED_BUCKET_LABELS, computeReceivables, invoiceTotals, timeValue, type AgedBucket, type AgedBuckets, type ClientReceivables } from '../domain/money'
+export type * from '../domain/work'
+export type { AgedBucket, AgedBuckets, ClientReceivables } from '../domain/money'
 
 /** A client as work records name them. */
 export interface WorkClient {
