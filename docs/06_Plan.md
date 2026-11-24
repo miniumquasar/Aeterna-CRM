@@ -3935,13 +3935,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(integrations): split ClientCompaniesHouseTab into a hook and a presenter`
 
 - [ ] P3.89 Split `screens/practice/IdentifierDialog.tsx`
-  - Why: R-06 (248 lines; 0 q, 4 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/practice/IdentifierDialog.tsx`, `src/renderer/src/screens/practice/IdentifierDialogView.tsx` (new), `src/renderer/src/screens/practice/useIdentifierDialog.ts` (new)
+  - Why: R-06 (248 lines; 0 q, 4 m, 0 e, 0 c). `tests/renderer/references/screens.test.tsx` opens the dialog from Practice details to add a reference, so no characterisation row is needed first.
+  - Files: `src/renderer/src/screens/practice/IdentifierDialogView.tsx` (new), `src/renderer/src/screens/practice/useIdentifierDialog.ts` (new); the container `IdentifierDialog.tsx` moves onto them in P3.89a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.86 and P3.87 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useIdentifierDialog(props)` takes the dialog's props (the practice's reference, or a client's with `clientId` and `clientName`, and `onClose`) and holds its four mutations (`practice.saveIdentifier` or `references.saveIdentifier` for Save, and `practice.removeIdentifier` or `references.removeIdentifier` for Remove after the same ask, each invalidating through `REFERENCE_QUERIES`, with the same toasts), the title and description, the group and kind offered for the scope (chosen only for a new reference, a group starting at its first kind), the value's box with the catalogue's own check and its shape, the context and who issued it when the kind asks for them, the dates the kind asks for (a client's reference always takes Issued on, or Checked on, and Valid until), whether a client's reference is still in use, the notes, the dialog's own checks and the field a refusal names, and closing that waits while a save runs; the kinds, their dates and checks come from `@shared/domain/reference-types` as today (nothing else re-derives them, so nothing moves to `@shared/domain`); `IdentifierDialogView` draws the dialog (still `GlassModal`, `WriteButton` and `ReadOnlyNote`) from what the hook returns, with the same words, classes and test ids, and raises no presenter-lint warning; with P3.89a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/references`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-identifier-dialog`
   - Commit: `refactor(references): split IdentifierDialog into a hook and a presenter`
+
+- [ ] P3.89a Draw the reference dialog from its hook and presenter
+  - Why: R-06; split off P3.89 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/practice/IdentifierDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.89
+  - Acceptance: `IdentifierDialog.tsx` keeps its file name, its `IdentifierDialog` export with the same props and its `IdentifierDialogProps` type (re-exported from `useIdentifierDialog.ts`), so `PracticeScreen.tsx`, `ClientReferencesTabView.tsx` and `tests/renderer/references` import it unchanged; it calls `useIdentifierDialog()` and draws `IdentifierDialogView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.89 and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-identifier-dialog`
+  - Commit: `refactor(references): draw the reference dialog from its hook and presenter`
 
 - [ ] P3.90 Split `screens/settings/PeopleSection.tsx`
   - Why: R-06 (245 lines; 1 q, 3 m, 0 e, 0 c)
