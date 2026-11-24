@@ -6,6 +6,10 @@
  */
 import { useMemo, useState } from 'react'
 import { BadgePoundSterling, CalendarDays, ClipboardList, Landmark, Mail, Phone, Plus, StickyNote, Star, Users } from 'lucide-react'
+import type {
+  Client,
+  ClientService
+} from '@shared/contracts/clients'
 import {
   CONTACT_ROLE_LABELS,
   PAYROLL_STATUS_LABELS,
@@ -16,10 +20,8 @@ import {
   formatYearEnd,
   hasCompanyRecord,
   isPerson,
-  nextYearEnd,
-  type Client,
-  type ClientService
-} from '@shared/contracts/clients'
+  nextYearEnd
+} from '@shared/domain/clients'
 import { companyStatusLabel } from '@shared/domain/client-status'
 import { todayInLondon } from '@shared/domain/dates'
 import { formatUtr, formatVatNumber } from '@shared/domain/references'
