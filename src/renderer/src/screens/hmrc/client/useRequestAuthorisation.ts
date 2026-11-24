@@ -27,7 +27,7 @@ import {
   type HmrcConnectionState,
   type HmrcRequestAuthorisationInput
 } from '@shared/contracts/hmrc'
-import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/contracts/comms'
+import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/domain/comms'
 import type { CivilDate } from '@shared/domain/dates'
 import { checkNino, checkVatNumber } from '@shared/domain/references'
 import { toast } from '@renderer/components/ui'
