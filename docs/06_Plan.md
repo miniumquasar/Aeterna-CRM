@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/issues-workbench`, from the integration branch at `1ba415a`; the app's code is as at `ba8fe70` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/issues-workbench`, from the integration branch at `1ba415a`; the app's code is as at `d864f82` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -40,12 +40,12 @@
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 153 of 258 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 56 of 74 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 57 of 75 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **908 of 1104 done** |
+| **All** | | **909 of 1105 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (43 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 264 (218 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 265 (219 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -5997,14 +5997,24 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Commit: `feat(compliance): open the deadline a data issue points at`
   - Note: The Deadlines tab reads recordId from the route in its hook: on the client's own file the deadline with that id (open, historic, or filed and not needed) opens in the deadline dialog once the deadlines have come, and closing it takes recordId out of the route, replaced so Back doesn't reopen it; a row still opens its own deadline, and a recordId naming none of them, or on another client's file, is ignored; 02_AppFlow (the clientFile route, §11.17) says so. The compliance test opens the pointed-at deadline and checks the route and Back after closing; the references test checks P5.35a's marked and scrolled-to further reference and that an unheld recordId, or another client's, marks nothing. Targeted checks on ba8fe70: typecheck (web) and eslint on the changed files pass; the tests were written but not run (no testing, 23 Nov 2026), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.36 Next issue
-  - Why: §9 row 4; the dialog closes after every status change (`screens/aml/IssueDialog.tsx:31`)
-  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook after §3G), `tests/renderer/aml/screens.test.tsx`
+- [x] P5.36 Next issue — d864f82
+  - Why: §9 row 4; the dialog closes after every status change (`screens/aml/IssueDialog.tsx:31`). Split under plan rule 2: after the split of §3G the dialog is three files (its container, presenter and hook), and the two lists that open it must hand it their rows, so the dialog's half is here and the two lists and the test are P5.36a
+  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx`, `src/renderer/src/screens/aml/IssueDialogView.tsx`, `src/renderer/src/screens/aml/useIssueDialog.ts`
   - Depends on: P5.33a
-  - Acceptance: after a status change the dialog stays open on the next issue in the list (the previous one's new status is shown in a toast); **Next** and **Previous** buttons; Escape closes as before; the test walks three issues.
+  - Acceptance: `IssueDialog` takes an optional `issues` (the rows of the list it was opened from, in their order, as last read); given them, after a status change the dialog stays open on the next issue in the list (the previous one's new status is shown in the existing toast) and closes after the last; **Next** and **Previous** buttons with the issue's place in the list ("Issue 3 of 12"), shown when the list holds more than one, disabled while a change is on its way; the issue shown is read from the list as it stands, so a saved note or a new status shows; without `issues` the dialog behaves as today; Escape closes as before.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): work through issues without closing the dialog`
+  - Note: IssueDialog takes an optional issues prop (the rows of the list it was opened from): after a status change the dialog stays open on the next issue down, the existing toast saying the previous one's new status, and closes after the last; Previous and Next with the issue's place in the list (shown when it holds more than one, disabled while a change is on its way), and the issue shown read from the list as it stands, so a saved note or new status shows; without the rows it behaves as before, and Escape closes as before. Split under plan rule 2: the two lists that hand it their rows, 02_AppFlow §11.20 and the test that walks three issues are P5.36a. It walks the rows in the order the list read them, not a column sort the table applies on top. Targeted checks on d864f82: typecheck (web) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [ ] P5.36a Walk the list an issue was opened from
+  - Why: P5.36, split under plan rule 2; §9 row 4. The Data issues screen and the client file's Issues tab open the dialog with the issue alone, so it can't move down their lists until they hand it their rows
+  - Files: `src/renderer/src/screens/data/IssuesScreenView.tsx`, `src/renderer/src/screens/data/ClientIssuesTab.tsx`, `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.36
+  - Acceptance: both lists pass their rows to `IssueDialog` as `issues`; opened from either, a status change keeps the dialog open on the next issue of that list with the toast saying the previous one's new status, **Next** and **Previous** move through it, the last issue's change closes the dialog, and Escape closes it as before; the test walks three issues on the Data issues screen (resolve the first, move on to the second, waive it with a reason, back with **Previous**, on to the third with **Next**, resolve the last and the dialog closes) and checks Escape; 02_AppFlow §11.20 says so.
+  - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): walk the list an issue was opened from`
 
 - [ ] P5.37 Add and describe `data_issues.params_json` (aml migration 0703)
   - Why: §9 row 5; the alternative value exists only in the text; `CLAUDE.md` (*Schema changes only through migrations*: described in `05_Schema.md` and the import data dictionary in the same task)
