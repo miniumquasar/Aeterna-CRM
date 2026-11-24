@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { BUILT_IN_TEMPLATES, DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE, MERGE_FIELDS, MERGE_VALUE_KEYS, defaultTemplate, isMergeKey, placeholdersIn } from '@shared/contracts/comms'
+import { BUILT_IN_TEMPLATES, DEFAULT_TEMPLATES, HMRC_AUTHORISATION_TEMPLATE, MERGE_FIELDS, MERGE_VALUE_KEYS, defaultTemplate, isMergeKey, placeholdersIn } from '@shared/domain/comms'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { ensureDefaultTemplates, templateForDeadline } from '@main/records/comms/templates'
 import { manager, practice, staff, type Practice } from './helpers'
