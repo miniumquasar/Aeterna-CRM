@@ -3782,12 +3782,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.80 Split `screens/work/ReceiptDialog.tsx`
   - Why: R-06 (183 lines; 3 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/ReceiptDialog.tsx`, `src/renderer/src/screens/work/ReceiptDialogView.tsx` (new), `src/renderer/src/screens/work/useReceiptDialog.ts` (new)
+  - Files: `src/renderer/src/screens/work/ReceiptDialogView.tsx` (new), `src/renderer/src/screens/work/useReceiptDialog.ts` (new); the container `ReceiptDialog.tsx` moves onto them in P3.80a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49, P3.40
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useReceiptDialog(receipt, prefill, onClose)` holds the dialog's two opening queries (`clients.get` for the client a new receipt was opened for, and `invoices.get` for the invoice it was opened for, each only for a new receipt with that prefill) and says the dialog is opening until they have come or failed, then what the form starts from (the client; the invoice; the amount, the receipt's or what is still owed on the invoice); `useReceiptForm(start, onClose)` holds the form's `invoices.list` query (the chosen client's invoices, for For) and its two mutations (`receipts.save` for Record or Save, with its toast saying what was recorded, or the refund, and for which invoice or on account; `receipts.delete` for Delete, after asking, with its toast), each closing the dialog and both invalidating through `WORK_QUERIES`, with the fields as typed (choosing a client clears the invoice; choosing an invoice fills an empty amount with what is still owed on it), For's options (on account, the client's open invoices with what is owed and when due, and the one the receipt is for already), the dialog's own checks (a client, the date received, an amount that is not zero, and the amount box's typing mistake) and main's refusal put by field or above the form; `ReceiptDialogView.tsx` exports `ReceiptOpeningView` (the small dialog saying it is opening) and `ReceiptDialogView` (Client, For with what is still owed, Received on, Amount with the refund hint, How it was paid, Reference and Notes, with Record or Save, and Delete as allowed) drawn from what the hooks return, with the same words, labels and test ids, and raises no presenter-lint warning; `tests/renderer/work/screens.test.tsx` already exercises the dialog (Record a receipt from an invoice's details, starting with what is still owed on it), so no characterisation test is added (§3H); with P3.80a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/work`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-receipt-dialog`
   - Commit: `refactor(work): split ReceiptDialog into a hook and a presenter`
+
+- [ ] P3.80a Draw the receipt dialog from its hook and presenter
+  - Why: R-06; split off P3.80 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/work/ReceiptDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.80
+  - Acceptance: `ReceiptDialog.tsx` keeps its file name, its `ReceiptDialog` export and its `ReceiptDialogProps` with the same props (`receipt`, `prefill`, `onClose`), so `BillingScreen.tsx`, `ClientWorkTab.tsx`, `InvoiceDialog.tsx` and the tests do not change; it calls `useReceiptDialog()` and draws `ReceiptOpeningView` while the dialog is opening, or an inner form that calls `useReceiptForm()` with what the form starts from and draws `ReceiptDialogView` with what it returns, so what was typed starts afresh each time the dialog opens, as before (the inner `ReceiptForm`'s fields, checks and saves go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 89 to 88 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.80 and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-receipt-dialog`
+  - Commit: `refactor(work): draw the receipt dialog from its hook and presenter`
 
 - [ ] P3.81 Split `screens/security/OverviewTab.tsx`
   - Why: R-06 (178 lines since P3.94i; 176 at `8a01ebf`, the count §3H was ordered by; 1 q, 0 m, 4 e, 0 c)
