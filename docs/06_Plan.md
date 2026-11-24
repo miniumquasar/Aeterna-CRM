@@ -7563,14 +7563,23 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `feat(compliance): suggest Companies House's cessation date for a stop`
   - Note: previewStop (and the stop's result) gives suggestedCeasedOn for a company or LLP: Companies House's date_of_cessation from its fact source while fresh, never applied; the channel contract gains the field, optional so the renderer fixtures stand until P7.52d reads it. Gates on 77e2f45: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
 
-- [ ] P7.52d Show the Companies House notes on the periods card and the suggested stop date
-  - Why: C15.32d; 07 §36.7 (the card), §36.5
-  - Files: `src/renderer/src/screens/compliance/periods/AccountingPeriodsView.tsx`, `src/renderer/src/screens/compliance/stop/StopDeadlinesView.tsx`, `tests/renderer/compliance/periods.test.tsx`
-  - Depends on: P2.53, P7.50a, P7.50b, P7.44, P7.52b, P7.52c
-  - Acceptance: the card shows the Companies House notes with their two buttons; the stop dialog prefills the suggested date for a person to confirm; renderer tests cover both.
+- [ ] P7.52d Show the Companies House notes on the periods card
+  - Why: C15.32d; 07 §36.7 (the card); 02_AppFlow §13.10. Split under plan rule 2: a presenter is visual only, so the notes' two buttons need the card's hook (`useAccountingPeriods.ts`: the Change dialog opened prefilled, and `deadlines.edit` for the override), and the stop dialog's suggested date, which comes only with the stop preview, needs the Stop dialog's hook (`useStopDeadlines.ts`): five code files with the two presenters and the test. The card is this task; the stop dialog's suggested date is P7.52f
+  - Files: `src/renderer/src/screens/compliance/periods/useAccountingPeriods.ts`, `src/renderer/src/screens/compliance/periods/AccountingPeriodsView.tsx`, `tests/renderer/compliance/periods.test.tsx`
+  - Depends on: P2.53, P7.50a, P7.50b, P7.52b
+  - Acceptance: the card shows the Companies House notes (`companiesHouse` of `accountingPeriods.list`) to everyone who may see the client; for a manager or partner, `ch_period_differs` offers *Record Companies House's period*, opening the Change dialog prefilled from the note's `record` (origin `companies_house`, its reason, the recorded period it changes, the year end from now on when it gives one) for a person to preview and save, and `ch_due_differs` offers *Use Companies House's date* when the note names an open accounts row, asking first, then making the date an override through `deadlines.edit` with the note's reason; nothing is applied without a person (OD-27 (a)); the presenter is visual only; renderer tests cover both notes, who is offered the buttons, and what each sends.
   - Verify: `npm test -- tests/renderer/compliance/periods.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-period-check`
-  - Commit: `feat(compliance): show Companies House notes on periods and stops`
+  - Commit: `feat(compliance): show Companies House notes on the periods card`
+
+- [ ] P7.52f Suggest Companies House's cessation date in the Stop dialog
+  - Why: C15.32d; 07 §36.5 (for a company or LLP, Companies House's `date_of_cessation` is the date offered, never applied automatically, OD-27 (a)); 02_AppFlow §13.9; split off P7.52d under plan rule 2
+  - Files: `src/renderer/src/screens/compliance/stop/useStopDeadlines.ts`, `src/renderer/src/screens/compliance/stop/StopDeadlinesView.tsx`, `tests/renderer/compliance/stop.test.tsx`
+  - Depends on: P2.53, P7.44, P7.44a, P7.52c
+  - Acceptance: when the stop preview gives `suggestedCeasedOn` and it is not the date the business ceased that was sent, the preview shows Companies House's date with *Use Companies House's date*, which fills it in as the date the business ceased (a trading stop alone becomes both) and goes back to the first step for a person to preview and confirm; the first step shows the suggestion beside the date until the dialog closes; nothing is applied by itself; the presenter is visual only; renderer tests cover it.
+  - Verify: `npm test -- tests/renderer/compliance/stop.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/ch-period-check`
+  - Commit: `feat(compliance): suggest Companies House's cessation date in the Stop dialog`
 
 - [ ] P7.52e Add health check H15
   - Why: C15.32e; 07 §36.9
