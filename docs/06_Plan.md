@@ -4394,12 +4394,30 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.99 Split `screens/clients/PasteImportDialog.tsx`
   - Why: R-06 (262 lines; 1 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/clients/PasteImportDialog.tsx`, `src/renderer/src/screens/clients/PasteImportDialogView.tsx` (new), `src/renderer/src/screens/clients/usePasteImportDialog.ts` (new)
+  - Files: `src/renderer/src/screens/clients/PasteImportDialogView.tsx` (new), `src/renderer/src/screens/clients/usePasteImportDialog.ts` (new); no renderer test opens the dialog (`tests/renderer/clients/screens.test.tsx` only finds Paste a list on the list, and `screenshots.mjs` is a screenshot script), so its characterisation test is P3.99a (§3H), written against the container before it moves; the container `PasteImportDialog.tsx` moves onto the hook and presenter in P3.99b (rule 2: with the test and the presenter-ratchet baseline that falls with the container, the split is five code files, as P3.93 and P3.96 found for four)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `usePasteImportDialog(onClose)` holds the dialog's query (`clients.filterOptions`, for Looked after by) and its two mutations (`clients.importPreview`, which opens the check with what will be added; `clients.importRows`, invalidating through `CLIENT_QUERIES`, with the toast and the dialog closed), a refusal from either shown above the buttons; the step, the cells as pasted and what was read from them (`parsePasted`), the dialog's own checks before the columns (at least one row, at most `MAX_IMPORT_ROWS`), each column with its heading, its first cells and what it holds (`guessColumns`, a field given to one column taken from any other), whether a column holds the names, the type for rows that give none, who looks after every client added, the rows sent (`toImportRows`), the way to Import for a partner, and closing only while nothing is being added; `PasteImportDialogView.tsx` exports `PasteImportDialogView`, which draws the modal with the three steps, the preview table (`GlassTable`, no raw `<table>`) and the buttons from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; the rules it applies are already in `kit/paste.ts` and `@shared/contracts/clients`; with P3.99a and P3.99b, the split acceptance in §3G.
+  - Verify: `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-paste-import-dialog`
   - Commit: `refactor(clients): split PasteImportDialog into a hook and a presenter`
+
+- [ ] P3.99a Characterise the paste-import dialog
+  - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` exercises `PasteImportDialog.tsx`, so a characterisation test pins what it does before P3.99b moves the container onto the hook and presenter.
+  - Files: `tests/renderer/clients/paste-import.test.tsx` (new)
+  - Depends on: P3.99
+  - Acceptance: with the clients test kit's fake bridge and made-up names only, the test renders `PasteImportDialog` as it is and pins: Next: the columns held back until something is pasted, then what was read (rows, a row of headings, columns); the columns guessed from the headings, a field chosen for one column taken from another, and Check the list held back with the sentence while no column holds the names; the rows, the default type and who looks after them sent to `clients.importPreview`, and the check's sentence, rows and Add button from its answer; the same sent to `clients.importRows`, then the dialog closed; main's refusal shown above the buttons; more than `MAX_IMPORT_ROWS` rows refused with the sentence before anything is sent; and Open Import for a partner closing the dialog and going to Import.
+  - Verify: `npm test -- tests/renderer/clients/paste-import.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-paste-import-dialog`
+  - Commit: `test(clients): characterise the paste-import dialog`
+
+- [ ] P3.99b Draw the paste-import dialog from its hook and presenter
+  - Why: R-06; split off P3.99 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
+  - Files: `src/renderer/src/screens/clients/PasteImportDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.99, P3.99a
+  - Acceptance: `PasteImportDialog.tsx` keeps its file name and its `PasteImportDialog` export with the same props (`onClose`), so `ClientsScreen.tsx` and the tests do not change; it calls `usePasteImportDialog()` and draws `PasteImportDialogView` with what it returns (the options, the preview columns, the steps and the footer go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); `tests/renderer/clients/paste-import.test.tsx` (P3.99a) and the existing tests in `tests/renderer/clients` pass unchanged; the split acceptance in §3G holds for P3.99, P3.99a and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-paste-import-dialog`
+  - Commit: `refactor(clients): draw the paste-import dialog from its hook and presenter`
 
 - [ ] P3.100 Split `components/licence/KeyEntry.tsx`
   - Why: R-06 (242 lines; 0 q, 3 m, 0 e, 0 c)
