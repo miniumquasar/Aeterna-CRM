@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMinutes, invoiceNumber, invoiceStanding, isOpenTaskStatus, parseMinutes, prefixProblem, taskDueWords, taskGroup, vatRateShort } from '@shared/contracts/work'
+import { formatMinutes, invoiceNumber, invoiceStanding, isOpenTaskStatus, parseMinutes, prefixProblem, taskDueWords, taskGroup, vatRateShort } from '@shared/domain/work'
 
 describe('tasks', () => {
   it('groups tasks by when they are due', () => {
