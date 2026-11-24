@@ -787,6 +787,7 @@ export const DEADLINE_HEALTH_CHECKS = [
   'H9b',
   'H10',
   'H11',
+  'H15',
   'deadline_check_late',
   'vat_no_valid_vrn',
   'vat_number_shared',
