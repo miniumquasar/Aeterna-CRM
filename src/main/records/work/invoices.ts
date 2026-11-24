@@ -22,7 +22,27 @@
  *              stops the client being deleted, and only a partner deletes it,
  *              never while a credit note (of any status) is against it
  */
-import { serviceLabel } from '@shared/contracts/clients'
+import { serviceLabel } from '@shared/domain/clients'
+import type {
+  BillWipInput,
+  FirmOnInvoice,
+  InvoiceDetail,
+  InvoiceFileResult,
+  InvoiceFilter,
+  InvoiceInput,
+  InvoiceKind,
+  InvoiceLine,
+  InvoiceLineInput,
+  InvoiceList,
+  InvoiceListQuery,
+  InvoiceRow,
+  InvoiceSaveResult,
+  InvoiceStanding,
+  InvoiceStatus,
+  IssueInvoiceInput,
+  SaveInvoiceInput,
+  VatRate
+} from '@shared/contracts/work'
 import {
   BILLING_LIMITS,
   INVOICE_FILTERS,
@@ -30,26 +50,8 @@ import {
   INVOICE_STANDINGS,
   VAT_RATES,
   VAT_RATE_PERCENT,
-  invoiceStanding,
-  type BillWipInput,
-  type FirmOnInvoice,
-  type InvoiceDetail,
-  type InvoiceFileResult,
-  type InvoiceFilter,
-  type InvoiceInput,
-  type InvoiceKind,
-  type InvoiceLine,
-  type InvoiceLineInput,
-  type InvoiceList,
-  type InvoiceListQuery,
-  type InvoiceRow,
-  type InvoiceSaveResult,
-  type InvoiceStanding,
-  type InvoiceStatus,
-  type IssueInvoiceInput,
-  type SaveInvoiceInput,
-  type VatRate
-} from '@shared/contracts/work'
+  invoiceStanding
+} from '@shared/domain/work'
 import { addDays, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { daysBetween } from '@shared/domain/dates'
 import { dueDateProblem, lineAmountProblem, lineCountProblem, lineDescriptionProblem, type InvoiceProblem } from '@shared/domain/invoices'

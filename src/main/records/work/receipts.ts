@@ -6,7 +6,8 @@
  * see and change only their own clients' receipts. Owned by the work domain.
  */
 import type { PersonRef } from '@shared/contracts/clients'
-import { BILLING_LIMITS, RECEIPT_METHODS, type ReceiptInput, type ReceiptList, type ReceiptListQuery, type ReceiptMethod, type ReceiptRow, type SaveReceiptInput } from '@shared/contracts/work'
+import type { ReceiptInput, ReceiptList, ReceiptListQuery, ReceiptMethod, ReceiptRow, SaveReceiptInput } from '@shared/contracts/work'
+import { BILLING_LIMITS, RECEIPT_METHODS } from '@shared/domain/work'
 import { todayInLondon } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
