@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CH_DUE_DIFFERS,
+  CH_NOTES_FRESH_DAYS,
+  CH_PERIOD_DIFFERS,
   PERIOD_CHANGE_ASSUMED,
   accountsDueFor,
   checkAccountingPeriod,
   corporationTaxPeriods,
+  crossCheckCompaniesHouse,
   ct600DueFor,
   onYearEnd,
   periodsOfAccount,
+  type CompaniesHouseAccountsFacts,
   type CtPeriod,
   type PeriodCheckFacts,
   type PeriodInputs,
@@ -14,7 +19,7 @@ import {
   type RecordedPeriod
 } from '@shared/domain/accounting-periods'
 import { addDays, addMonths } from '@shared/domain/dates'
-import { DEADLINE_RULES_VERSION, dayInYear, deadlineOccurrences, type DeadlineFacts, type DeadlineOccurrence } from '@shared/domain/deadlines'
+import { COMPANIES_HOUSE_FRESH_DAYS, DEADLINE_RULES_VERSION, dayInYear, deadlineOccurrences, type DeadlineFacts, type DeadlineOccurrence } from '@shared/domain/deadlines'
 
 /**
  * The period generator (07 §36.7, *The generator*; C15.6a), and from C15.26
@@ -495,5 +500,106 @@ describe('checkAccountingPeriod() (07 §36.7, *Validation*)', () => {
     expect(differs[0]!.message).toContain('made up to 31 Mar 2027, not 30 Jun 2027')
     expect(warned({ startsOn: '2026-04-01', endsOn: '2027-03-31', change: 'one_off' }, ch)).toEqual([])
     expect(warned({ startsOn: '2025-10-01', endsOn: '2026-09-30', change: 'one_off' }, ch)).toEqual(['companies_house_differs'])
+  })
+})
+
+describe('the Companies House cross-check (07 §36.7; OD-27 (a))', () => {
+  // Year end 31 March: periods 1 Apr 2025 – 31 Mar 2026, 1 Apr 2026 – 31 Mar 2027, 1 Apr 2027 – 31 Mar 2028; the 2027 accounts due 31 Dec 2027.
+  const INPUTS: PeriodInputs = { yearEnd: MARCH, incorporated: '2014-06-02' }
+  const TODAY = '2026-11-24'
+  const AGREES: CompaniesHouseAccountsFacts = {
+    chLastAccountsPeriod: { startsOn: '2025-04-01', endsOn: '2026-03-31' },
+    chAccountsNextMadeUpTo: '2027-03-31',
+    chAccountsNextDue: '2027-12-31',
+    checkedOn: '2026-11-20'
+  }
+  const DUE_DIFFERS: CompaniesHouseAccountsFacts = { ...AGREES, chAccountsNextDue: '2027-12-30' }
+  const notes = (ch: CompaniesHouseAccountsFacts | null, inputs: PeriodInputs = INPUTS, rows?: Array<{ periodEnd: string; dueDate: string }>) => crossCheckCompaniesHouse(inputs, ch, TODAY, rows)
+  const codes = (ch: CompaniesHouseAccountsFacts | null, inputs: PeriodInputs = INPUTS): string[] => notes(ch, inputs).map((n) => n.code)
+
+  it('notes nothing when Companies House agrees, or gives nothing', () => {
+    expect(notes(AGREES)).toEqual([])
+    expect(notes(null)).toEqual([])
+    expect(notes({})).toEqual([])
+    expect(notes({ chLastAccountsPeriod: { startsOn: 'soon', endsOn: '2026-03-31' }, chAccountsNextMadeUpTo: 'later' })).toEqual([])
+  })
+
+  it('notes an extended next period, prefilled from the day after the last accounts, with no due note, and nothing once it is recorded', () => {
+    const ch: CompaniesHouseAccountsFacts = { ...AGREES, chAccountsNextMadeUpTo: '2027-06-30', chAccountsNextDue: '2028-03-31' }
+    const before = structuredClone({ ch, INPUTS })
+    expect(notes(ch)).toEqual([
+      {
+        code: CH_PERIOD_DIFFERS,
+        which: 'next',
+        companiesHouse: { startsOn: '2026-04-01', endsOn: '2027-06-30' },
+        ours: { start: '2026-04-01', end: '2027-03-31' },
+        message: 'Companies House has the next accounts made up to 30 Jun 2027, and the client’s file has the period 1 Apr 2026 to 31 Mar 2027. Check the period with Companies House, or use Record Companies House’s period.'
+      }
+    ])
+    // Nothing is applied: the facts and the periods are as they were.
+    expect({ ch, INPUTS }).toEqual(before)
+    // Record Companies House's period (origin companies_house): the period and its due date, 31 Mar 2028, agree.
+    const recorded: RecordedPeriod[] = [{ startsOn: '2026-04-01', endsOn: '2027-06-30', change: 'extended', origin: 'companies_house' }]
+    expect(notes(ch, { ...INPUTS, recorded })).toEqual([])
+  })
+
+  it('takes a shortened next period from the period on the file whose end is nearest it when no last accounts are given', () => {
+    expect(notes({ chAccountsNextMadeUpTo: '2026-12-31' })).toMatchObject([
+      { code: CH_PERIOD_DIFFERS, which: 'next', companiesHouse: { startsOn: '2026-04-01', endsOn: '2026-12-31' }, ours: { start: '2026-04-01', end: '2027-03-31' } }
+    ])
+  })
+
+  it('notes the last accounts filed for a period the file doesn’t have, or that starts on another day, before the next', () => {
+    expect(notes({ chLastAccountsPeriod: { startsOn: '2024-04-01', endsOn: '2025-06-30' } })).toEqual([
+      {
+        code: CH_PERIOD_DIFFERS,
+        which: 'last',
+        companiesHouse: { startsOn: '2024-04-01', endsOn: '2025-06-30' },
+        ours: { start: '2024-04-01', end: '2025-03-31' },
+        message: 'Companies House has the last accounts filed for 1 Apr 2024 to 30 Jun 2025, and the client’s file has the period 1 Apr 2024 to 31 Mar 2025. Check the period with Companies House, or use Record Companies House’s period.'
+      }
+    ])
+    expect(notes({ chLastAccountsPeriod: { startsOn: '2025-01-01', endsOn: '2026-03-31' } })).toMatchObject([{ which: 'last', ours: { start: '2025-04-01', end: '2026-03-31' } }])
+    const both = notes({ chLastAccountsPeriod: { startsOn: '2024-04-01', endsOn: '2025-06-30' }, chAccountsNextMadeUpTo: '2026-06-30' })
+    expect(both.map((n) => (n.code === CH_PERIOD_DIFFERS ? [n.which, n.companiesHouse] : null))).toEqual([
+      ['last', { startsOn: '2024-04-01', endsOn: '2025-06-30' }],
+      ['next', { startsOn: '2025-07-01', endsOn: '2026-06-30' }]
+    ])
+    // A next made-up-to date on or before the last accounts can't be the next.
+    expect(notes({ ...AGREES, chAccountsNextMadeUpTo: '2026-03-31', chAccountsNextDue: null })).toEqual([])
+  })
+
+  it('notes a due date that differs for the period it is for, and takes the accounts row’s date, an override among them, as the file’s', () => {
+    const expected = {
+      code: CH_DUE_DIFFERS,
+      period: { start: '2026-04-01', end: '2027-03-31' },
+      ours: '2027-12-31',
+      companiesHouse: '2027-12-30',
+      message: 'Companies House has the accounts for the period ending 31 Mar 2027 due on 30 Dec 2027, and the client’s file has 31 Dec 2027. Check the date with Companies House, or choose Use Companies House’s date.'
+    }
+    expect(notes(DUE_DIFFERS)).toEqual([expected])
+    // Use Companies House's date: the row's override ends the note.
+    expect(notes(DUE_DIFFERS, INPUTS, [{ periodEnd: '2027-03-31', dueDate: '2027-12-30' }])).toEqual([])
+    expect(notes(AGREES, INPUTS, [{ periodEnd: '2027-03-31', dueDate: '2028-01-15' }])).toMatchObject([{ code: CH_DUE_DIFFERS, ours: '2028-01-15', companiesHouse: '2027-12-31' }])
+    // With no made-up-to date, the period whose due date is nearest Companies House's.
+    expect(notes({ chAccountsNextDue: '2027-12-30' })).toEqual([expected])
+    expect(notes({ chAccountsNextDue: '2027-12-31' })).toEqual([])
+  })
+
+  it('reads a period made up within 7 days of its reference date as ending on it (CA 2006 s390(3))', () => {
+    const made: RecordedPeriod = { startsOn: '2026-04-01', endsOn: '2027-04-04', change: 'one_off', referenceDate: '2027-03-31' }
+    expect(notes(AGREES, { ...INPUTS, recorded: [made] })).toEqual([])
+    expect(notes(AGREES, { ...INPUTS, recorded: [{ ...made, referenceDate: null }] })).toMatchObject([
+      { code: CH_PERIOD_DIFFERS, which: 'next', companiesHouse: { startsOn: '2026-04-01', endsOn: '2027-03-31' }, ours: { start: '2026-04-01', end: '2027-04-04' } }
+    ])
+  })
+
+  it('notes only while Companies House’s data is under 30 days old', () => {
+    expect(CH_NOTES_FRESH_DAYS).toBe(COMPANIES_HOUSE_FRESH_DAYS)
+    expect(codes({ ...DUE_DIFFERS, checkedOn: '2026-10-26' })).toEqual([CH_DUE_DIFFERS])
+    expect(codes({ ...DUE_DIFFERS, checkedOn: '2026-10-25' })).toEqual([])
+    expect(codes({ ...DUE_DIFFERS, checkedOn: 'last month' })).toEqual([])
+    // Left out, the facts are taken as fresh, as the fact source supplies them only while they are.
+    expect(codes({ ...DUE_DIFFERS, checkedOn: undefined })).toEqual([CH_DUE_DIFFERS])
   })
 })

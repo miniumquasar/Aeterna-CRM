@@ -18,6 +18,10 @@
  *   ct600DueFor(period, account)           a CT period's CT600 date: the latest of the limbs of FA 1998 Sch 18
  *                                          para 14(1)(a) to (c), and (d) when HMRC's notice to file is recorded
  *   checkAccountingPeriod(period, facts)   the errors and warnings of 07 §36.7 for a period about to be recorded
+ *   crossCheckCompaniesHouse(inputs, ch, today, accountsRows)
+ *                                          the periods and the accounts due date as they stand, compared with
+ *                                          Companies House's: the notes `ch_period_differs` and `ch_due_differs`,
+ *                                          only while its data is under 30 days old, and never applied (OD-27 (a))
  *
  * What it is given:
  *   - the recorded periods (`recorded`, the accounting_periods table,
@@ -664,4 +668,197 @@ export function checkAccountingPeriod(period: RecordedPeriod, facts: PeriodCheck
     }
   }
   return { errors, warnings }
+}
+
+// ── The Companies House cross-check (07 §36.7; OD-27 (a)) ──────────────────
+
+/** The note of a period of account Companies House holds otherwise: *Record Companies House's period* puts it right. */
+export const CH_PERIOD_DIFFERS = 'ch_period_differs'
+
+/** The note of an accounts due date Companies House gives otherwise: *Use Companies House's date* (an override) puts it right. */
+export const CH_DUE_DIFFERS = 'ch_due_differs'
+
+/**
+ * Companies House's notes show only while its data was checked fewer than
+ * this many days before (07 §36.7: "only when the data is under 30 days
+ * old"). The same 30 days as COMPANIES_HOUSE_FRESH_DAYS in deadlines.ts,
+ * which imports this file and so can't be imported by it; a test holds the
+ * two together.
+ */
+export const CH_NOTES_FRESH_DAYS = 30
+
+/**
+ * What Companies House holds about a company's accounts, named as its fact
+ * source supplies them (CompaniesHouseDeadlineFacts,
+ * src/main/integrations/companies-house/facts.ts, C15.32a), each left out
+ * when it gives none.
+ */
+export interface CompaniesHouseAccountsFacts {
+  /** The period the last accounts filed cover (`accounts.last_accounts`). */
+  chLastAccountsPeriod?: { startsOn: CivilDate; endsOn: CivilDate } | null
+  /** The date the next accounts are to be made up to (`accounts.next_made_up_to`). */
+  chAccountsNextMadeUpTo?: CivilDate | null
+  /** The next accounts due date (`accounts_next_due`). */
+  chAccountsNextDue?: CivilDate | null
+  /**
+   * The London day Companies House was checked. Given, nothing is noted
+   * unless it is fewer than 30 days before `today`; left out, the facts are
+   * taken as fresh, as the fact source supplies them only while they are.
+   */
+  checkedOn?: CivilDate | null
+}
+
+/** A period of account Companies House holds otherwise than the client's file. */
+export interface ChPeriodDiffers {
+  code: typeof CH_PERIOD_DIFFERS
+  /** Which of Companies House's periods: the one the last accounts filed cover, or the next to be made up. */
+  which: 'last' | 'next'
+  /** Companies House's period, as *Record Companies House's period* prefills it (origin `companies_house`). */
+  companiesHouse: { startsOn: CivilDate; endsOn: CivilDate }
+  /** The period of account on the client's file it differs from, or null when the file has none by then. */
+  ours: { start: CivilDate; end: CivilDate } | null
+  /** What differs, and what to do, in a sentence or two. */
+  message: string
+}
+
+/** An accounts due date Companies House gives otherwise than the client's file. */
+export interface ChDueDiffers {
+  code: typeof CH_DUE_DIFFERS
+  /** The period of account the date is for: its accounts deadline's period. */
+  period: { start: CivilDate; end: CivilDate }
+  /** The due date on the client's file: its accounts row's when one is given, otherwise the one worked out (accountsDueFor()). */
+  ours: CivilDate
+  /** Companies House's date, as *Use Companies House's date* sets it (an override). */
+  companiesHouse: CivilDate
+  /** What differs, and what to do, in a sentence or two. */
+  message: string
+}
+
+export type CompaniesHouseNote = ChPeriodDiffers | ChDueDiffers
+
+const earlier = (a: CivilDate, b: CivilDate): CivilDate => (compareDates(a, b) <= 0 ? a : b)
+
+const spanOf = (p: PeriodOfAccount): { start: CivilDate; end: CivilDate } => ({ start: p.start, end: p.end })
+
+/** Of the periods that start on or before `date`, the one whose end is nearest it (the earlier on a tie), or null. */
+function nearestEnd(periods: readonly PeriodOfAccount[], date: CivilDate): PeriodOfAccount | null {
+  let best: { p: PeriodOfAccount; gap: number } | null = null
+  for (const p of periods) {
+    if (compareDates(p.start, date) > 0) continue
+    const gap = Math.abs(daysBetween(p.end, date))
+    if (!best || gap < best.gap) best = { p, gap }
+  }
+  return best?.p ?? null
+}
+
+/**
+ * The client's periods of account and accounts due date as they stand,
+ * compared with Companies House's (07 §36.7, *Companies House cross-check*).
+ * Pure, and it only notes: nothing is applied, as the daily check may change
+ * only the company status on the record (OD-27 (a)); a person acts on a note
+ * with its prefilled action. Nothing is noted unless Companies House's data
+ * is under 30 days old (`checkedOn`).
+ *
+ *   `ch_period_differs`, *Record Companies House's period* (prefilled, origin
+ *   `companies_house`):
+ *     - the last accounts filed: no period of account on the file ends on
+ *       the day they were made up to, or the one that does starts on
+ *       another day;
+ *     - the next to be made up: no period of account on the file ends on
+ *       Companies House's next made-up-to date, nor was made up within 7
+ *       days of it as its accounting reference date (CA 2006 s390(3)). The
+ *       period runs from the day after the last accounts filed, or, with
+ *       none given, from the start of the period on the file whose end is
+ *       nearest it (shortened or extended to it).
+ *   `ch_due_differs`, *Use Companies House's date* (an override): the
+ *     accounts due date of the period Companies House's next due date is for
+ *     differs from it. That period is the one ending on its next made-up-to
+ *     date; when the file has none (the period differs, and recording it
+ *     gives its date), there is no due note; with no made-up-to date given,
+ *     it is the period, ending in the 3 years before, whose due date is
+ *     nearest it. The date on the file is its accounts row's, when
+ *     `accountsRows` gives one for the period end (an override among them,
+ *     so using Companies House's date ends the note), otherwise the one
+ *     accountsDueFor() works out.
+ *
+ * Notes come in that order: the last period, the next, the due date.
+ */
+export function crossCheckCompaniesHouse(
+  inputs: PeriodInputs,
+  ch: CompaniesHouseAccountsFacts | null | undefined,
+  today: CivilDate,
+  accountsRows: ReadonlyArray<{ periodEnd: CivilDate; dueDate: CivilDate }> = []
+): CompaniesHouseNote[] {
+  if (!ch) return []
+  if (ch.checkedOn != null) {
+    const checkedOn = dateOrNull(ch.checkedOn)
+    if (!checkedOn || !parseCivilDate(today) || daysBetween(checkedOn, today) >= CH_NOTES_FRESH_DAYS) return []
+  }
+  const l = ch.chLastAccountsPeriod
+  const last = l && dateOrNull(l.startsOn) && dateOrNull(l.endsOn) && compareDates(l.startsOn, l.endsOn) <= 0 ? { startsOn: l.startsOn, endsOn: l.endsOn } : null
+  const nextGiven = dateOrNull(ch.chAccountsNextMadeUpTo)
+  // A next made-up-to date on or before the last accounts filed can't be the next.
+  const next = nextGiven && !(last && compareDates(nextGiven, last.endsOn) <= 0) ? nextGiven : null
+  const due = dateOrNull(ch.chAccountsNextDue)
+  const dates = [last?.startsOn, last?.endsOn, next, due].filter((x): x is CivilDate => !!x)
+  if (!dates.length) return []
+  const periods = periodsOfAccount(inputs, { from: addMonths(dates.reduce(earlier), -36), to: addMonths(dates.reduce(later), 24) })
+  const between = (p: PeriodOfAccount): string => `${d(p.start)} to ${d(p.end)}`
+  const notes: CompaniesHouseNote[] = []
+
+  if (last) {
+    const same = periods.find((p) => p.end === last.endsOn) ?? null
+    if (!same || same.start !== last.startsOn) {
+      const ours = same ?? nearestEnd(periods, last.endsOn)
+      notes.push({
+        code: CH_PERIOD_DIFFERS,
+        which: 'last',
+        companiesHouse: last,
+        ours: ours && spanOf(ours),
+        message: `Companies House has the last accounts filed for ${d(last.startsOn)} to ${d(last.endsOn)}${ours ? `, and the client’s file has the period ${between(ours)}` : ''}. Check the period with Companies House, or use Record Companies House’s period.`
+      })
+    }
+  }
+
+  const madeUpTo = next ? (periods.find((p) => p.end === next || p.referenceDate === next) ?? null) : null
+  if (next && !madeUpTo) {
+    const ours = nearestEnd(periods, next)
+    const startsOn = last ? addDays(last.endsOn, 1) : (ours?.start ?? null)
+    if (startsOn && compareDates(startsOn, next) < 0) {
+      notes.push({
+        code: CH_PERIOD_DIFFERS,
+        which: 'next',
+        companiesHouse: { startsOn, endsOn: next },
+        ours: ours && spanOf(ours),
+        message: `Companies House has the next accounts made up to ${d(next)}${ours ? `, and the client’s file has the period ${between(ours)}` : ''}. Check the period with Companies House, or use Record Companies House’s period.`
+      })
+    }
+  }
+
+  if (due) {
+    const onFile = new Map<CivilDate, CivilDate>()
+    for (const row of accountsRows) if (dateOrNull(row.periodEnd) && dateOrNull(row.dueDate) && !onFile.has(row.periodEnd)) onFile.set(row.periodEnd, row.dueDate)
+    const dueOf = (p: PeriodOfAccount): CivilDate => onFile.get(p.end) ?? accountsDueFor(p, inputs.incorporated).dueDate
+    let period: PeriodOfAccount | null = madeUpTo
+    if (!next) {
+      let best: { p: PeriodOfAccount; gap: number } | null = null
+      for (const p of periods) {
+        if (compareDates(p.end, due) >= 0 || compareDates(p.end, addMonths(due, -36)) < 0) continue
+        const gap = Math.abs(daysBetween(dueOf(p), due))
+        if (!best || gap < best.gap) best = { p, gap }
+      }
+      period = best?.p ?? null
+    }
+    const ours = period ? dueOf(period) : null
+    if (period && ours && ours !== due) {
+      notes.push({
+        code: CH_DUE_DIFFERS,
+        period: spanOf(period),
+        ours,
+        companiesHouse: due,
+        message: `Companies House has the accounts for the period ending ${d(period.end)} due on ${d(due)}, and the client’s file has ${d(ours)}. Check the date with Companies House, or choose Use Companies House’s date.`
+      })
+    }
+  }
+  return notes
 }
