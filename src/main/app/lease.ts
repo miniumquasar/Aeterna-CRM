@@ -239,3 +239,324 @@ export async function holdLease(root: string, o: HoldLeaseOptions): Promise<Held
     }
   }
 }
+
+/*
+ * The strict lease for a network folder (07 §58.2 items 1 to 3, OD-106).
+ * Nothing calls it yet: it waits for the `networkFolders` switch, and a local
+ * root keeps the lease above.
+ *
+ * `data-lease.lock` is made with an exclusive create (`wx`), which the share's
+ * server decides, not the PC's own cache:
+ *
+ *   { version: 1, pcId, pc, user, since, counter }
+ *
+ * "Own" means the same PC identity (§56.2), never the same computer name.
+ * Today's `data-lease.json` is written beside it, carrying the id as well, so
+ * that an older build on another PC finds the folder in use and refuses it.
+ * The new lock is read back after LEASE_SETTLE_MS; anything but this PC's id
+ * and `since` means another PC won.
+ *
+ * A lock the caller has been told is stale (P9.44 watches its counter) is
+ * taken over once the person confirms. It is renamed aside to a name fixed by
+ * the lock itself (`data-lease.lock.stale-<its pcId>-<its since and counter>`),
+ * and that name is first claimed with `wx`, so of two PCs taking over the same
+ * lock only one can move it. The lock is then created again with `wx`.
+ */
+
+export const LEASE_LOCK_FILE = 'data-lease.lock'
+/** How long a new lock is left before it is read back (*proposed*, 07 §58.2 item 2). */
+export const LEASE_SETTLE_MS = 2_000
+/** A lock that vanishes between the create and the read (another PC setting it aside) is tried again this often. */
+const LOCK_ATTEMPTS = 3
+
+/** Who this app is on a network folder: the PC's identity (P9.42), its name and the person. */
+export interface StrictLeaseHolder extends LeaseHolder {
+  pcId: string
+}
+
+export interface LeaseLock {
+  version: 1
+  /** The PC's identity (§56.2): what "own" means. */
+  pcId: string
+  /** The computer's name, for the message another PC shows. */
+  pc: string
+  user: string
+  /** When it took the lock (ISO 8601). */
+  since: string
+  /** Moved on by the holder's heartbeat (P9.44); its silence, not a clock, makes the lock stale. */
+  counter: number
+}
+
+/**
+ *   none        no lock
+ *   lock        a lock (another PC's or this one's)
+ *   unreadable  a file that isn't a lock: one being written just now, or a damaged one
+ */
+export type LeaseLockReading = { state: 'none' } | { state: 'unreadable' } | { state: 'lock'; lock: LeaseLock }
+
+export interface StrictLease {
+  lock: LeaseLock
+  /** Today's lease, written beside the lock for older builds. */
+  lease: DataLease
+}
+
+/** The points where the folder is read or changed; tests pause there to interleave two PCs. */
+export type StrictLeaseStep = 'create' | 'read' | 'read-again' | 'claim' | 'set-aside' | 'create-again' | 'older-build' | 'write-lease' | 'read-back'
+
+export interface AcquireStrictLeaseOptions {
+  self: StrictLeaseHolder
+  now: () => Date
+  /** Another PC's lock the caller has been told is stale. Only this lock, unchanged, is ever taken over. */
+  stale?: LeaseLock | null
+  /** Asked before the stale lock is set aside; `false` leaves it alone. */
+  confirmTakeOver: (lock: LeaseLock) => boolean | Promise<boolean>
+  /** How long the new lock is left before it is read back; LEASE_SETTLE_MS unless a test passes less. */
+  settleMs?: number
+  /** For tests: replaces the timer for the settle. */
+  wait?: (ms: number) => Promise<void>
+  /** For tests: awaited before each step on the folder. */
+  step?: (step: StrictLeaseStep) => void | Promise<void>
+}
+
+export function leaseLockFile(root: string): string {
+  return join(root, LEASE_LOCK_FILE)
+}
+
+/** Where a lock is set aside when it is taken over: named by the lock, so two PCs taking over one lock contend for one name. */
+export function setAsideLockFile(root: string, lock: LeaseLock): string {
+  const stamp = new Date(lock.since).toISOString().replace(/[-:.]/g, '')
+  return `${leaseLockFile(root)}.stale-${lock.pcId}-${stamp}-${lock.counter}`
+}
+
+const PC_ID = /^[0-9A-Za-z]{1,64}$/
+
+/** A lock's text, or null when it isn't `{ version: 1, pcId, pc, user, since, counter }`. */
+export function parseLeaseLock(text: string): LeaseLock | null {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const v = value as Partial<LeaseLock> | null
+  if (!v || typeof v !== 'object' || v.version !== 1) return null
+  if (typeof v.pcId !== 'string' || !PC_ID.test(v.pcId) || !isText(v.pc) || typeof v.user !== 'string' || !isTime(v.since)) return null
+  if (typeof v.counter !== 'number' || !Number.isSafeInteger(v.counter) || v.counter < 0) return null
+  return { version: 1, pcId: v.pcId, pc: v.pc, user: v.user, since: v.since, counter: v.counter }
+}
+
+function readLockFile(file: string): LeaseLockReading {
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { state: 'none' }
+    throw new PlainError(`The data folder’s lock (${file}) couldn’t be read: ${(err as Error).message}`, { cause: err })
+  }
+  const lock = parseLeaseLock(text)
+  return lock ? { state: 'lock', lock } : { state: 'unreadable' }
+}
+
+/** Reads `data-lease.lock` in `root`, each time through a new handle. */
+export function readLeaseLock(root: string): LeaseLockReading {
+  return readLockFile(leaseLockFile(root))
+}
+
+const sameLock = (a: LeaseLock, b: LeaseLock): boolean => a.pcId === b.pcId && a.since === b.since && a.counter === b.counter
+const isMine = (r: LeaseLockReading, mine: LeaseLock): boolean => r.state === 'lock' && r.lock.pcId === mine.pcId && r.lock.since === mine.since
+const lockText = (lock: LeaseLock): string => `${JSON.stringify(lock, null, 2)}\n`
+
+/** The lock as a lease, for LeaseInUseError's message. A lock has no heartbeat time: its counter is its sign of life. */
+const lockAsLease = (lock: LeaseLock): DataLease => ({ version: 1, pc: lock.pc, user: lock.user, since: lock.since, heartbeat: lock.since })
+
+/** Creates `file` holding `text` only when there is no such file; false when there is one. */
+function createExclusive(file: string, text: string): boolean {
+  try {
+    writeFileSync(file, text, { encoding: 'utf8', flag: 'wx' })
+    return true
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false
+    throw new PlainError(`The data folder’s lock (${file}) couldn’t be made: ${(err as Error).message}`, { cause: err })
+  }
+}
+
+/** Whoever has the folder now, as best it can be said: the lock, else today's lease, else "another PC". */
+function currentHolder(root: string, now: Date): DataLease {
+  try {
+    const r = readLeaseLock(root)
+    if (r.state === 'lock') return lockAsLease(r.lock)
+  } catch {
+    // Fall back to today's lease.
+  }
+  try {
+    const lease = parseLease(readFileSync(leaseFile(root), 'utf8'))
+    if (lease) return lease
+  } catch {
+    // Nothing more to say about the holder.
+  }
+  const at = now.toISOString()
+  return { version: 1, pc: 'another PC', user: '', since: at, heartbeat: at }
+}
+
+/** The id a lease file carries when a build with the strict lease wrote it; null for an older build's. */
+function leaseFilePcId(text: string): string | null {
+  try {
+    const v = JSON.parse(text) as { pcId?: unknown } | null
+    return v && typeof v.pcId === 'string' ? v.pcId : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A fresh lease from an older build on another PC: it writes only
+ * `data-lease.json` and never looks at the lock, so it holds the folder. A
+ * lease carrying an id comes from a build that keeps a lock beside it.
+ */
+function olderBuildLease(root: string, self: LeaseHolder, now: Date): DataLease | null {
+  let text: string
+  try {
+    text = readFileSync(leaseFile(root), 'utf8')
+  } catch {
+    return null
+  }
+  const lease = parseLease(text)
+  if (!lease || samePc(lease.pc, self.pc) || leaseFilePcId(text) !== null) return null
+  return Math.abs(now.getTime() - Date.parse(lease.heartbeat)) < LEASE_FRESH_MS ? lease : null
+}
+
+/** Removes the lock only while it is still `mine`. */
+function removeLockIfMine(root: string, mine: LeaseLock): void {
+  try {
+    if (isMine(readLeaseLock(root), mine)) rmSync(leaseLockFile(root), { force: true })
+  } catch {
+    // Left behind, it is this PC's own and taken back next time.
+  }
+}
+
+/** Removes today's lease only while it is the one written beside `mine`. */
+function removeLeaseFileIfMine(root: string, mine: LeaseLock): void {
+  try {
+    const text = readFileSync(leaseFile(root), 'utf8')
+    if (leaseFilePcId(text) === mine.pcId && parseLease(text)?.since === mine.since) rmSync(leaseFile(root), { force: true })
+  } catch {
+    // Not there, or not readable: nothing of this PC's to remove.
+  }
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+type Step = (name: StrictLeaseStep) => Promise<void>
+
+const newLock = (o: AcquireStrictLeaseOptions): LeaseLock => ({
+  version: 1,
+  pcId: o.self.pcId,
+  pc: o.self.pc,
+  user: o.self.user,
+  since: o.now().toISOString(),
+  counter: 0
+})
+
+/**
+ * Takes the strict lease on `root`, or throws: another PC's lock, a fresh
+ * lease from an older build, or a race lost → LeaseInUseError; a take-over
+ * declined → LeaseNotTakenError.
+ */
+export async function acquireStrictLease(root: string, o: AcquireStrictLeaseOptions): Promise<StrictLease> {
+  const file = leaseLockFile(root)
+  const step: Step = async (name) => {
+    await o.step?.(name)
+  }
+  for (let attempt = 1; attempt <= LOCK_ATTEMPTS; attempt++) {
+    await step('create')
+    const mine = newLock(o)
+    if (createExclusive(file, lockText(mine))) return settle(root, mine, o, step)
+    await step('read')
+    const found = readLockFile(file)
+    if (found.state === 'none') continue
+    // A lock being written just now, or a damaged one: the folder is in use.
+    if (found.state === 'unreadable') throw new LeaseInUseError(currentHolder(root, o.now()))
+    const theirs = found.lock
+    if (theirs.pcId !== o.self.pcId) {
+      if (!o.stale || !sameLock(theirs, o.stale)) throw new LeaseInUseError(lockAsLease(theirs))
+      if (!(await o.confirmTakeOver(theirs))) throw new LeaseNotTakenError()
+      // The other PC may have come back, or been taken over, while the question was open.
+      await step('read-again')
+      const again = readLockFile(file)
+      if (again.state === 'none') continue
+      if (again.state !== 'lock' || !sameLock(again.lock, theirs)) throw new LeaseInUseError(currentHolder(root, o.now()))
+    }
+    // A stale lock, confirmed, or one this PC left behind (a crash): taken back without asking.
+    return takeOver(root, theirs, o, step)
+  }
+  throw new LeaseInUseError(currentHolder(root, o.now()))
+}
+
+/** Sets `theirs` aside under its own name, claimed first with `wx`, and creates this PC's lock again with `wx`. */
+async function takeOver(root: string, theirs: LeaseLock, o: AcquireStrictLeaseOptions, step: Step): Promise<StrictLease> {
+  const file = leaseLockFile(root)
+  const aside = setAsideLockFile(root, theirs)
+  await step('claim')
+  const claim = `${JSON.stringify({ version: 1, claim: true, pcId: o.self.pcId, at: o.now().toISOString() })}\n`
+  // A claim this PC made before (it stopped half-way) is still its own.
+  if (!createExclusive(aside, claim) && claimedBy(aside) !== o.self.pcId) throw new LeaseInUseError(currentHolder(root, o.now()))
+  await step('set-aside')
+  let moved = true
+  try {
+    renameSync(file, aside)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw new PlainError(`The data folder’s old lock (${file}) couldn’t be set aside: ${(err as Error).message}`, { cause: err })
+    }
+    moved = false
+  }
+  if (moved) {
+    const set = readLockFile(aside)
+    // Its holder moved it on after it was judged stale: it is alive, so it is given back.
+    if (set.state !== 'lock' || !sameLock(set.lock, theirs)) giveBack(root, aside, set, o.now())
+  }
+  await step('create-again')
+  const mine = newLock(o)
+  if (!createExclusive(file, lockText(mine))) throw new LeaseInUseError(currentHolder(root, o.now()))
+  return settle(root, mine, o, step)
+}
+
+/** The PC named by a claim on a set-aside name, or null when the name holds a lock or nothing readable. */
+function claimedBy(aside: string): string | null {
+  try {
+    const v = JSON.parse(readFileSync(aside, 'utf8')) as { claim?: unknown; pcId?: unknown } | null
+    return v && v.claim === true && typeof v.pcId === 'string' ? v.pcId : null
+  } catch {
+    return null
+  }
+}
+
+/** Puts back a live lock moved aside by mistake, only where no lock has been made since, then throws. */
+function giveBack(root: string, aside: string, set: LeaseLockReading, now: Date): never {
+  try {
+    if (createExclusive(leaseLockFile(root), readFileSync(aside, 'utf8'))) rmSync(aside, { force: true })
+  } catch {
+    // The lock stays aside; its holder finds it gone at its next heartbeat.
+  }
+  throw new LeaseInUseError(set.state === 'lock' ? lockAsLease(set.lock) : currentHolder(root, now))
+}
+
+/** Writes today's lease beside the new lock, waits, and reads the lock back. */
+async function settle(root: string, mine: LeaseLock, o: AcquireStrictLeaseOptions, step: Step): Promise<StrictLease> {
+  await step('older-build')
+  const older = olderBuildLease(root, o.self, o.now())
+  if (older) {
+    removeLockIfMine(root, mine)
+    throw new LeaseInUseError(older)
+  }
+  const lease: DataLease = { version: 1, pc: mine.pc, user: mine.user, since: mine.since, heartbeat: mine.since }
+  await step('write-lease')
+  const beside: DataLease & { pcId: string } = { ...lease, pcId: mine.pcId }
+  writeLease(root, beside)
+  await (o.wait ?? sleep)(o.settleMs ?? LEASE_SETTLE_MS)
+  await step('read-back')
+  const back = readLeaseLock(root)
+  if (isMine(back, mine)) return { lock: mine, lease }
+  removeLeaseFileIfMine(root, mine)
+  throw new LeaseInUseError(back.state === 'lock' ? lockAsLease(back.lock) : currentHolder(root, o.now()))
+}
