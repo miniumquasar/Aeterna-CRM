@@ -5978,13 +5978,22 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Note: issueTarget now traces an import finding through import_links (the workbook row id as the external key, under the source system the issue's own link names) to the CRM row still on the issue's client and adds recordId to the client-file params (a PAYE scheme through its year row); IssueTarget documents the param, and untraced findings keep the tab-only target. Targeted checks on 37da016: typecheck (node and web) and eslint on the changed files pass; tests/main/aml/issues.test.ts gains the case but was not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P5.35a Open the record on the client-file tabs that can
-  - Why: §9 row 3
-  - Files: `src/renderer/src/screens/practice/ClientReferencesTab.tsx` (or its presenter), `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (or its presenter), `tests/renderer/clients/screens.test.tsx` (or the two tabs' test files)
+  - Why: §9 row 3. Split under plan rule 2: the tabs get only `clientId`, so each reads `recordId` from the route in its screen hook (03_UI_Spec §7.1), and `GlassTable` has no way to mark a row, so the References tab's half is three files (the table's new optional prop, the tab's hook and its view); the Deadlines tab's half, which is its hook alone, and the two tabs' tests are P5.35aa
+  - Files: `src/renderer/src/components/ui/GlassTable.tsx`, `src/renderer/src/screens/practice/useClientReferencesTab.ts`, `src/renderer/src/screens/practice/ClientReferencesTabView.tsx`
   - Depends on: P5.35
-  - Acceptance: with `params.recordId`, the references tab scrolls to and highlights the reference row and the deadlines tab opens that deadline's dialog; other tabs ignore the param.
+  - Acceptance: `GlassTable` gains an optional, documented `highlightKey`: that row takes the selection's accent tint and bar, is marked `aria-current="true"` and is scrolled into view as it is first drawn (not again on a re-render or re-sort), with no state or effect added; with `params.recordId` on the client's own file naming one of its further references, the References tab marks that row and brings it into view; a `recordId` naming none of them, and every other tab, ignores the param; 02_AppFlow (the `clientFile` route and §11.17) and 03_UI_Spec §7.3 say so.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(clients): open the record a data issue points at`
+
+- [ ] P5.35aa Open the deadline a data issue points at
+  - Why: P5.35a, split under plan rule 2; §9 row 3
+  - Files: `src/renderer/src/screens/compliance/useClientDeadlinesTab.ts`, `tests/renderer/compliance/screens.test.tsx`, `tests/renderer/references/screens.test.tsx`
+  - Depends on: P5.35a
+  - Acceptance: with `params.recordId` on the client's own file naming one of the client's deadlines (open, historic, or filed and not needed), the Deadlines tab opens that deadline's dialog once the deadlines have come; closing it takes `recordId` out of the route (replaced, so Back doesn't reopen it); a deadline opened from a row still opens as today; a `recordId` naming none of them is ignored; 02_AppFlow §11.17 says so. The compliance test opens the pointed-at deadline and checks the route after closing; the references test checks that the pointed-at further reference is marked (`aria-current`) and scrolled to, and that a `recordId` naming none marks nothing.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/references`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(compliance): open the deadline a data issue points at`
 
 - [ ] P5.36 Next issue
   - Why: §9 row 4; the dialog closes after every status change (`screens/aml/IssueDialog.tsx:31`)
