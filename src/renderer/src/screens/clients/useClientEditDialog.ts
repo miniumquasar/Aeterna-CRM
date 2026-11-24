@@ -19,7 +19,8 @@
  *   <ClientEditDialogView client={client} onClose={onClose} {...s} />
  */
 import { createElement, useMemo, useState } from 'react'
-import { codeProblem, emailProblem, hasCompanyRecord, isPerson, phoneProblem, type Client, type ClientInput, type ClientType, type PersonRef, type VatScheme, type VatStagger, type YearEnd } from '@shared/contracts/clients'
+import type { Client, ClientInput, ClientType, PersonRef, VatScheme, VatStagger, YearEnd } from '@shared/contracts/clients'
+import { codeProblem, emailProblem, hasCompanyRecord, isPerson, phoneProblem } from '@shared/domain/clients'
 import { isNoLongerStatus, type ClientStatus } from '@shared/domain/client-status'
 import { todayInLondon } from '@shared/domain/dates'
 import { toast, useConfirm } from '@renderer/components/ui'

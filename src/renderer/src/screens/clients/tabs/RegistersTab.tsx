@@ -7,6 +7,17 @@
  */
 import { useState, type ReactNode } from 'react'
 import { ArrowUpRight, BriefcaseBusiness, Link2, PiggyBank, Plus, Tags, UsersRound } from 'lucide-react'
+import type {
+  Client,
+  ClientLink,
+  ClientMember,
+  ClientRegisters,
+  IncomeSource,
+  OtherName,
+  PayrollScheme,
+  PayrollYear,
+  PensionScheme
+} from '@shared/contracts/clients'
 import {
   DECLARATION_STATUS_LABELS,
   FILING_ROUTE_LABELS,
@@ -19,17 +30,8 @@ import {
   SA_STATUS_LABELS,
   isPerson,
   memberKindsFor,
-  membersHeading,
-  type Client,
-  type ClientLink,
-  type ClientMember,
-  type ClientRegisters,
-  type IncomeSource,
-  type OtherName,
-  type PayrollScheme,
-  type PayrollYear,
-  type PensionScheme
-} from '@shared/contracts/clients'
+  membersHeading
+} from '@shared/domain/clients'
 import { formatAccountsOfficeReference, formatUtr } from '@shared/domain/references'
 import { Amount, GlassBadge, GlassButton, GlassCard, GlassTable, Loading, Reference, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
