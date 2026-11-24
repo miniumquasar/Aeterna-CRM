@@ -6,8 +6,10 @@
  */
 import { useId, useMemo, type FormEvent, type ReactNode } from 'react'
 import { Mail, MessageCircle, Phone, StickyNote, Users, type LucideIcon } from 'lucide-react'
-import { CONTACT_ROLE_LABELS, type ContactRole } from '@shared/contracts/clients'
-import { COMM_CHANNEL_LABELS, MERGE_FIELDS, MERGE_GROUP_LABELS, followUpWords, statusWords, type CommChannel, type Communication, type TimelineContact } from '@shared/contracts/comms'
+import type { ContactRole } from '@shared/contracts/clients'
+import { CONTACT_ROLE_LABELS } from '@shared/domain/clients'
+import type { CommChannel, Communication, TimelineContact } from '@shared/contracts/comms'
+import { COMM_CHANNEL_LABELS, MERGE_FIELDS, MERGE_GROUP_LABELS, followUpWords, statusWords } from '@shared/domain/comms'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
 import { FormProblem, GlassBadge, GlassButton, GlassModal, Select, type BadgeTone, type ModalSize, type SelectOption } from '@renderer/components/ui'
