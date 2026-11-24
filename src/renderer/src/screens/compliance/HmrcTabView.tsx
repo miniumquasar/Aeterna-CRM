@@ -8,13 +8,12 @@
  */
 import { Landmark, Plus, SearchX, X } from 'lucide-react'
 import {
-  HMRC_SUBMISSION_KINDS,
-  HMRC_SUBMISSION_LABELS,
   SUBMISSION_OUTCOMES,
   SUBMISSION_OUTCOME_LABELS,
   type HmrcSubmission,
   type SubmissionOutcome
 } from '@shared/contracts/compliance'
+import { HMRC_SUBMISSION_KINDS, HMRC_SUBMISSION_LABELS } from '@shared/domain/deadlines'
 import { Amount, DateInput, EmptyState, GlassBadge, GlassButton, GlassTable, LoadProblem, Reference, SearchInput, Select, type BadgeTone, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'

@@ -7,7 +7,8 @@
  */
 import type { ReactNode } from 'react'
 import { Check, RotateCcw } from 'lucide-react'
-import { doneWord, type DeadlineRow } from '@shared/contracts/compliance'
+import type { DeadlineRow } from '@shared/contracts/compliance'
+import { doneWord } from '@shared/domain/deadlines'
 import type { CivilDate } from '@shared/domain/dates'
 import { GlassTable, Reference, VisuallyHidden, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
