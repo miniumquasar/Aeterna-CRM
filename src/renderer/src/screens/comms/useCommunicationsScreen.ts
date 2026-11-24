@@ -21,7 +21,8 @@
  *   <CommunicationsScreenView {...s} />
  */
 import { useEffect } from 'react'
-import { COMM_CHANNELS, type CommChannel, type ConversationFilter, type ConversationList, type ConversationRow } from '@shared/contracts/comms'
+import type { CommChannel, ConversationFilter, ConversationList, ConversationRow } from '@shared/contracts/comms'
+import { COMM_CHANNELS } from '@shared/domain/comms'
 import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { useDebounced } from '@renderer/lib/hooks'
 import type { RouteParams } from '@renderer/navigation/routes'
