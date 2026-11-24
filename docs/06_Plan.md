@@ -3820,12 +3820,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.83 Split `screens/security/AuditLogTab.tsx`
   - Why: R-06 (338 lines; 2 q, 1 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/security/AuditLogTab.tsx`, `src/renderer/src/screens/security/AuditLogTabView.tsx` (new), `src/renderer/src/screens/security/useAuditLogTab.ts` (new)
+  - Files: `src/renderer/src/screens/security/AuditLogTabView.tsx` (new), `src/renderer/src/screens/security/useAuditLogTab.ts` (new); the container `AuditLogTab.tsx` moves onto them in P3.83a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.80 and P3.80a found)
   - Depends on: P3.3, P3.49, P3.5
-  - Acceptance: the split acceptance in §3G; its raw `<table>` becomes `GlassTable` or meets its checklist (GAP-UI-07); presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useAuditLogTab()` holds the tab's two queries (`audit.list` for the first hundred entries the choices match, newest first, the last page kept while the next comes, with the choices' options and their counts; `audit.check` for the chain check, kept for ten minutes, with Check again), its mutation (`audit.exportCsv` for Save as CSV, or Save these as CSV once anything is chosen, with its toast; no invalidation, as before) and its direct `audit.list` call with `beforeId` for Show the next 100 (its entries kept only for the choices they were asked for, its refusal in words), with the choices that narrow the log (the days from and to, who, the action, the kind of record, one client, and the words, debounced) and Clear, which entries are open to their detail, a client's name opening their file, and `prettyValue()` and `shortValue()`; `AuditLogTabView.tsx` exports `AuditLogTabView`, which draws the chain card, the line with Save as CSV, the choices, and the entries (reading, a problem with Try again, the two empty states, or the list with each entry's detail and Show the next 100) from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; the detail's table of the fields changed stays a raw `<table>` (a short list of changes inside one entry, not a sortable grid of records) and meets `GlassTable`'s checklist (GAP-UI-07): its caption names it, its headings are `scope="col"` and each field's name `scope="row"`, its figures are `tabular`, and its rows follow Settings → Appearance → Density (the cells' padding from `--pad-sm`, as before in Comfortable and tighter in Compact); `tests/renderer/analytics/reports-security.test.tsx` and `tests/renderer/aml/screens.test.tsx` already exercise the tab (reading, the problems and Try again, the empty states, narrowing, Show the next 100, Save as CSV, an entry's detail and the chain), so no characterisation test is added (§3H); with P3.83a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/analytics tests/renderer/aml`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-audit-log-tab`
   - Commit: `refactor(analytics): split AuditLogTab into a hook and a presenter`
+
+- [ ] P3.83a Draw the audit log tab from its hook and presenter
+  - Why: R-06; split off P3.83 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/security/AuditLogTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.83
+  - Acceptance: `AuditLogTab.tsx` keeps its file name, its default export and its `prettyValue` and `shortValue` exports (now re-exported from `useAuditLogTab.ts`), so `SecurityScreen.tsx`, `tests/renderer/slots.test.tsx` and the tests do not change; the default export draws `AuditLogTabView` with what `useAuditLogTab()` returns (the inner `ChainCard` and `EntryRow`, the choices, the paging and Save as CSV go, now in the hook and the presenter), so the table of the fields changed is the presenter's, which meets `GlassTable`'s checklist (GAP-UI-07); `API_BASELINE` in the presenter ratchet falls from 88 to 87 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/analytics` and `tests/renderer/aml` pass unchanged; the split acceptance in §3G holds for P3.83 and this task together.
+  - Verify: `npm test -- tests/renderer/analytics tests/renderer/aml tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-audit-log-tab`
+  - Commit: `refactor(analytics): draw the audit log tab from its hook and presenter`
 
 - [ ] P3.84 Split `screens/compliance/OnboardingGapsScreen.tsx`
   - Why: R-06 (335 lines; 1 q, 3 m, 0 e, 0 c)
