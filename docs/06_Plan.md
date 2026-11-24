@@ -5094,12 +5094,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.165 Split `screens/assistant/AssistantBriefing.tsx`
   - Why: R-06 (80 lines; 0 q, 0 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/assistant/AssistantBriefing.tsx`, `src/renderer/src/screens/assistant/AssistantBriefingView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantBriefing.ts` (new)
+  - Files: `src/renderer/src/screens/assistant/AssistantBriefingView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantBriefing.ts` (new); the container `AssistantBriefing.tsx` moves onto them in P3.165a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.153 and P3.161 found); `tests/renderer/integrations/assistant.test.tsx` (P3.6) already exercises the briefing, so no characterisation row is needed
   - Depends on: P3.3, P3.49, P3.6
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useAssistantBriefing(subject)` holds whether the assistant is ready on this computer (`useAiStatus()` from `./kit`), the one direct call, `assistant.briefing` with the subject, made on request, with whether it is being written, the briefing last written, the problem in words when it can't be written (the refusal's own message, or The assistant couldn’t answer. Try again.) and the status asked again then, and whether what the assistant was given is shown; it also defines the subject's words (the months ahead, this client) and the time the briefing was written; nothing is saved or invalidated (the briefing is not stored); `AssistantBriefingView` draws the card, Write a briefing and Write it again, the briefing, the problem and What the assistant was given from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; with P3.165a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-assistant-briefing`
   - Commit: `refactor(integrations): split AssistantBriefing into a hook and a presenter`
+
+- [ ] P3.165a Draw the assistant's briefing from its hook and presenter
+  - Why: R-06; split off P3.165 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/assistant/AssistantBriefing.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.165
+  - Acceptance: `AssistantBriefing.tsx` keeps its file name, its `AssistantBriefing` export with the same props (`AssistantBriefingProps`: `subject`) and its `BriefingSubject` type re-export, so `ForecastScreenView.tsx` and `OverviewTab.tsx` do not change; it calls `useAssistantBriefing(subject)`, draws nothing until the assistant is ready, and then draws `AssistantBriefingView` with what the hook returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (85 to 84; `QUERY_CLIENT_BASELINE` is unchanged: the file never called `useQueryClient()`); the existing tests in `tests/renderer/integrations` pass unchanged; the split acceptance in §3G holds for P3.165 and this task together.
+  - Verify: `npm test -- tests/renderer/integrations tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-assistant-briefing`
+  - Commit: `refactor(integrations): draw the assistant's briefing from its hook and presenter`
 
 - [ ] P3.166 Split `screens/data/ClientIssuesTab.tsx`
   - Why: R-06 (76 lines; 1 q, 0 m, 0 e, 0 c)
