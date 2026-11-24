@@ -1,31 +1,41 @@
 /**
- * The strict lease for a network folder (07 §58.2 items 1 to 3, OD-106;
- * P9.43): an exclusive create, a read-back after the settle, and a stale lock
- * set aside only once confirmed. The last blocks run two simulated PCs on one
- * folder through every interleaving of their steps, and pin that nothing
- * calls the new function yet.
+ * The strict lease for a network folder (07 §58.2 items 1 to 5, OD-106;
+ * P9.43, P9.44): an exclusive create, a read-back after the settle, and a
+ * stale lock set aside only once confirmed; then the holder's heartbeat on
+ * the lock's counter, its check and release, and another PC's watch, which
+ * judges silence by the counter and this PC's monotonic clock alone. The
+ * last blocks run two simulated PCs on one folder through every interleaving
+ * of their steps, and pin that nothing calls the new functions yet.
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   LEASE_FILE,
   LEASE_LOCK_FILE,
+  LEASE_REFRESH_MS,
   LEASE_SETTLE_MS,
+  LEASE_SILENT_MS,
+  LEASE_WATCH_MS,
   LeaseInUseError,
   LeaseNotTakenError,
   acquireLease,
   acquireStrictLease,
+  holdStrictLease,
   parseLease,
   parseLeaseLock,
   readLease,
   readLeaseLock,
   setAsideLockFile,
+  watchLease,
   writeLease,
   type AcquireStrictLeaseOptions,
   type DataLease,
+  type HoldStrictLeaseOptions,
   type LeaseLock,
+  type LeaseWatchReading,
+  type LeaseWatchState,
   type StrictLease,
   type StrictLeaseHolder,
   type StrictLeaseStep
@@ -469,14 +479,446 @@ describe('two PCs on one folder, through every interleaving of their steps', () 
   }, 120_000)
 })
 
+// ---------------------------------------------------------------------------
+// Holding the strict lease: the counter, the check and the release (P9.44)
+// ---------------------------------------------------------------------------
+
+interface FakeTimer {
+  fn: () => void
+  ms: number
+  stopped: boolean
+}
+
+/** A stand-in for setInterval: `tick()` runs each timer not yet stopped, once. */
+function fakeEvery(): { every: (fn: () => void, ms: number) => { stop: () => void }; timers: FakeTimer[]; tick: () => void } {
+  const timers: FakeTimer[] = []
+  const every = (fn: () => void, ms: number): { stop: () => void } => {
+    const timer: FakeTimer = { fn, ms, stopped: false }
+    timers.push(timer)
+    return { stop: () => void (timer.stopped = true) }
+  }
+  return { every, timers, tick: () => timers.filter((t) => !t.stopped).forEach((t) => t.fn()) }
+}
+
+/** A holder whose heartbeat runs on `tick()`, recording each loss and problem. */
+async function hold(r: string, self: StrictLeaseHolder = here, extra: Partial<HoldStrictLeaseOptions> = {}) {
+  const timer = fakeEvery()
+  const lostTo: (DataLease | null)[] = []
+  const problems: string[] = []
+  const held = await holdStrictLease(r, {
+    ...options(self),
+    every: timer.every,
+    onLost: (holder) => void lostTo.push(holder),
+    onProblem: (message) => void problems.push(message),
+    ...extra
+  })
+  return { held, timer, lostTo, problems }
+}
+
+describe('holding the strict lease', () => {
+  it('moves the counter on every minute through a temporary name, and refreshes today’s lease beside it', async () => {
+    const r = root()
+    let wall = t0
+    const { held, timer, lostTo, problems } = await hold(r, here, { now: () => wall })
+    expect(LEASE_REFRESH_MS).toBe(60_000)
+    expect(timer.timers.map((t) => t.ms)).toEqual([LEASE_REFRESH_MS])
+    expect(lockOnFile(r).counter).toBe(0)
+
+    wall = at(60_000)
+    timer.tick()
+    expect(lockOnFile(r)).toEqual({ version: 1, pcId: ID_A, pc: 'OFFICE-1', user: 'anna', since: t0.toISOString(), counter: 1 })
+    expect(held.lock.counter).toBe(1)
+    expect(rawLeaseOnFile(r)).toEqual({ version: 1, pc: 'OFFICE-1', user: 'anna', since: t0.toISOString(), heartbeat: at(60_000).toISOString(), pcId: ID_A })
+    expect(held.lease.heartbeat).toBe(at(60_000).toISOString())
+
+    wall = at(120_000)
+    timer.tick()
+    expect(lockOnFile(r).counter).toBe(2)
+    expect(readdirSync(r).sort()).toEqual([LEASE_FILE, LEASE_LOCK_FILE])
+    // An older build on another PC still finds the folder in use.
+    expect(readLease(r, { pc: 'OFFICE-2', user: 'ben' }, at(150_000)).state).toBe('fresh')
+    expect(held.check()).toBe('held')
+    expect(lostTo).toEqual([])
+    expect(problems).toEqual([])
+  })
+
+  it('leaves the lock whole when a heartbeat can’t write it, and moves it on a minute later', async () => {
+    const r = root()
+    const { held, timer, lostTo, problems } = await hold(r)
+    const temp = `${lockPath(r)}.${ID_A}.tmp`
+    mkdirSync(temp)
+    timer.tick()
+    expect(problems).toHaveLength(1)
+    expect(lockOnFile(r).counter).toBe(0)
+    expect(held.check()).toBe('held')
+    rmSync(temp, { recursive: true })
+    timer.tick()
+    expect(lockOnFile(r).counter).toBe(1)
+    expect(lostTo).toEqual([])
+  })
+
+  it('writes today’s lease again when it has gone, or isn’t a lease', async () => {
+    const r = root()
+    const { held, timer, lostTo } = await hold(r)
+    rmSync(leasePath(r))
+    timer.tick()
+    expect(rawLeaseOnFile(r)).toMatchObject({ pc: 'OFFICE-1', pcId: ID_A, since: t0.toISOString() })
+    writeFileSync(leasePath(r), '')
+    timer.tick()
+    expect(rawLeaseOnFile(r)).toMatchObject({ pc: 'OFFICE-1', pcId: ID_A })
+    expect(lockOnFile(r).counter).toBe(2)
+    expect(held.check()).toBe('held')
+    expect(lostTo).toEqual([])
+  })
+
+  it('is lost to another PC’s lock: onLost once, before anything more is written, and the heartbeat stops', async () => {
+    const r = root()
+    const { held, timer, lostTo } = await hold(r)
+    const theirs = writeLock(r, lockOf(there, at(90_000), 0))
+    const leaseBefore = readFileSync(leasePath(r), 'utf8')
+    timer.tick()
+    expect(lostTo).toEqual([expect.objectContaining({ pc: 'OFFICE-2', user: 'ben', since: theirs.since })])
+    expect(lockOnFile(r)).toEqual(theirs)
+    expect(readFileSync(leasePath(r), 'utf8')).toBe(leaseBefore)
+    expect(timer.timers[0].stopped).toBe(true)
+    // A tick that was already due writes nothing.
+    timer.timers[0].fn()
+    expect(lockOnFile(r)).toEqual(theirs)
+    expect(held.check()).toBe('lost')
+    expect(lostTo).toHaveLength(1)
+  })
+
+  it('is lost to a lock with its own id and another since, and to no lock at all', async () => {
+    const moved = root()
+    const a = await hold(moved)
+    const again = writeLock(moved, { ...lockOnFile(moved), since: at(1_000).toISOString() })
+    a.timer.tick()
+    expect(a.lostTo).toEqual([expect.objectContaining({ pc: 'OFFICE-1', since: again.since })])
+    expect(lockOnFile(moved)).toEqual(again)
+
+    const gone = root()
+    const b = await hold(gone)
+    rmSync(lockPath(gone))
+    b.timer.tick()
+    expect(b.lostTo).toEqual([null])
+    expect(existsSync(lockPath(gone))).toBe(false)
+    expect(b.timer.timers[0].stopped).toBe(true)
+  })
+
+  it('is lost when today’s lease beside the lock is another PC’s, and leaves that lease alone', async () => {
+    const older = root()
+    const a = await hold(older)
+    const theirs: DataLease = { version: 1, pc: 'OFFICE-2', user: 'ben', since: at(30_000).toISOString(), heartbeat: at(30_000).toISOString() }
+    writeLease(older, theirs)
+    a.timer.tick()
+    expect(a.lostTo).toEqual([theirs])
+    expect(leaseOnFile(older)).toEqual(theirs)
+    expect(lockOnFile(older).counter).toBe(0)
+
+    const strict = root()
+    const b = await hold(strict)
+    writeStrictLease(strict, lockOf(there, at(30_000), 0), at(30_000))
+    b.timer.tick()
+    expect(b.lostTo).toEqual([expect.objectContaining({ pc: 'OFFICE-2' })])
+    expect(rawLeaseOnFile(strict).pcId).toBe(ID_B)
+    expect(lockOnFile(strict).counter).toBe(0)
+  })
+
+  it('is lost when another PC set its lock aside while the counter was being moved on', async () => {
+    const r = root()
+    const { held, timer, lostTo } = await hold(r)
+    const before = { ...held.lock }
+    writeFileSync(setAsideLockFile(r, before), JSON.stringify(before))
+    timer.tick()
+    expect(lostTo).toEqual([null])
+    expect(timer.timers[0].stopped).toBe(true)
+    expect(rawLeaseOnFile(r).heartbeat).toBe(t0.toISOString())
+    expect(held.check()).toBe('lost')
+  })
+
+  it('stays held when another PC has only claimed its lock’s set-aside name: that PC finds the counter moved', async () => {
+    const r = root()
+    const { held, timer, lostTo } = await hold(r)
+    writeFileSync(setAsideLockFile(r, held.lock), JSON.stringify({ version: 1, claim: true, pcId: ID_B, at: t0.toISOString() }))
+    timer.tick()
+    expect(lostTo).toEqual([])
+    expect(lockOnFile(r).counter).toBe(1)
+    expect(held.check()).toBe('held')
+  })
+})
+
+describe('checking the strict lease', () => {
+  const cases: [string, (r: string) => void, (lostTo: (DataLease | null)[]) => void][] = [
+    ['another PC’s lock', (r) => void writeLock(r, lockOf(there, at(90_000), 0)), (lostTo) => expect(lostTo).toEqual([expect.objectContaining({ pc: 'OFFICE-2' })])],
+    ['a lock with its own id and another since', (r) => void writeLock(r, { ...lockOnFile(r), since: at(1_000).toISOString() }), (lostTo) => expect(lostTo).toHaveLength(1)],
+    ['no lock', (r) => rmSync(lockPath(r)), (lostTo) => expect(lostTo).toEqual([null])],
+    ['a file that isn’t a lock', (r) => writeFileSync(lockPath(r), ''), (lostTo) => expect(lostTo).toEqual([null])],
+    [
+      'a lock that can’t be read',
+      (r) => {
+        rmSync(lockPath(r))
+        mkdirSync(lockPath(r))
+      },
+      (lostTo) => expect(lostTo).toEqual([null])
+    ]
+  ]
+
+  it.each(cases)('gives lost, for good and without throwing, for %s', async (_name, change, lostTo) => {
+    const r = root()
+    const mine = await hold(r)
+    expect(mine.held.check()).toBe('held')
+    const own = lockOnFile(r)
+    change(r)
+    expect(() => mine.held.check()).not.toThrow()
+    expect(mine.held.check()).toBe('lost')
+    lostTo(mine.lostTo)
+    expect(mine.timer.timers[0].stopped).toBe(true)
+    // Its own lock back in place changes nothing: the heartbeat has stopped, so the lock is no longer kept fresh.
+    rmSync(lockPath(r), { recursive: true, force: true })
+    writeLock(r, own)
+    expect(mine.held.check()).toBe('lost')
+    expect(mine.lostTo).toHaveLength(1)
+  })
+
+  it('never throws when onLost does', async () => {
+    const r = root()
+    const { held, problems } = await hold(r, here, {
+      onLost: () => {
+        throw new Error('the caller failed')
+      }
+    })
+    rmSync(lockPath(r))
+    expect(held.check()).toBe('lost')
+    expect(problems).toHaveLength(1)
+  })
+})
+
+describe('releasing the strict lease', () => {
+  it('lets the lock and today’s lease go, and is safe to call twice', async () => {
+    const r = root()
+    const { held, timer } = await hold(r)
+    timer.tick()
+    held.release()
+    expect(readdirSync(r)).toEqual([])
+    expect(timer.timers[0].stopped).toBe(true)
+    held.release()
+    expect(readdirSync(r)).toEqual([])
+    expect(held.check()).toBe('lost')
+  })
+
+  it('moves the lock aside before removing it: one that can’t be moved is left in place', async () => {
+    const r = root()
+    const { held } = await hold(r)
+    const released = `${lockPath(r)}.released-${ID_A}-20261124T091200000Z`
+    mkdirSync(released)
+    writeFileSync(join(released, 'keep'), '')
+    held.release()
+    expect(lockOnFile(r)).toEqual(held.lock)
+    expect(existsSync(leasePath(r))).toBe(false)
+  })
+
+  it('leaves another PC’s lock and lease alone', async () => {
+    const r = root()
+    const { held, timer } = await hold(r)
+    const theirs = writeLock(r, lockOf(there, at(90_000), 0))
+    writeStrictLease(r, theirs, at(90_000))
+    timer.tick()
+    held.release()
+    expect(lockOnFile(r)).toEqual(theirs)
+    expect(rawLeaseOnFile(r).pcId).toBe(ID_B)
+    expect(readdirSync(r).sort()).toEqual([LEASE_FILE, LEASE_LOCK_FILE])
+  })
+
+  it('lets its own lock go but leaves an older build’s lease that took the folder', async () => {
+    const r = root()
+    const { held, timer, lostTo } = await hold(r)
+    const theirs: DataLease = { version: 1, pc: 'OFFICE-2', user: 'ben', since: at(30_000).toISOString(), heartbeat: at(30_000).toISOString() }
+    writeLease(r, theirs)
+    timer.tick()
+    expect(lostTo).toEqual([theirs])
+    held.release()
+    expect(existsSync(lockPath(r))).toBe(false)
+    expect(leaseOnFile(r)).toEqual(theirs)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Watching another PC's lock by its counter (P9.44)
+// ---------------------------------------------------------------------------
+
+/** This PC's monotonic clock, moved on by hand. */
+function steadyClock(start = 5_000_000): { now: () => number; advance: (ms: number) => void } {
+  let ms = start
+  return { now: () => ms, advance: (by) => void (ms += by) }
+}
+
+describe('watching another PC’s lock', () => {
+  it('is checking until the counter has been still for 75 seconds of this PC’s monotonic clock, then stale, not before', () => {
+    const r = root()
+    const theirs = writeLock(r, lockOf(there))
+    const clock = steadyClock()
+    const timer = fakeEvery()
+    const changes: LeaseWatchReading[] = []
+    const watch = watchLease(r, { self: here, monotonic: clock.now, every: timer.every, onChange: (x) => void changes.push(x) })
+    expect(LEASE_SILENT_MS).toBe(75_000)
+    expect(timer.timers.map((t) => t.ms)).toEqual([LEASE_WATCH_MS])
+    expect(watch.current()).toEqual({ state: 'checking', lock: theirs })
+    clock.advance(LEASE_SILENT_MS - 1)
+    timer.tick()
+    expect(watch.current().state).toBe('checking')
+    expect(changes).toEqual([])
+    clock.advance(1)
+    timer.tick()
+    expect(watch.current()).toEqual({ state: 'stale', lock: theirs })
+    expect(changes).toEqual([{ state: 'stale', lock: theirs }])
+    watch.stop()
+    watch.stop()
+    expect(timer.timers[0].stopped).toBe(true)
+  })
+
+  it('never judges a counter that moves every minute stale', () => {
+    const r = root()
+    let lock = writeLock(r, lockOf(there, at(-60_000), 0))
+    const clock = steadyClock()
+    const timer = fakeEvery()
+    const watch = watchLease(r, { self: here, monotonic: clock.now, every: timer.every })
+    const states = new Set<LeaseWatchState>([watch.current().state])
+    for (let s = LEASE_WATCH_MS; s <= 15 * 60_000; s += LEASE_WATCH_MS) {
+      clock.advance(LEASE_WATCH_MS)
+      if (s % 60_000 === 0) lock = writeLock(r, { ...lock, counter: lock.counter + 1 })
+      timer.tick()
+      states.add(watch.current().state)
+    }
+    expect([...states]).toEqual(['checking', 'fresh'])
+    expect(watch.current()).toEqual({ state: 'fresh', lock })
+  })
+
+  it('goes back to fresh when a stale lock’s counter moves, and to stale after 75 more still seconds', () => {
+    const r = root()
+    const theirs = writeLock(r, lockOf(there))
+    const clock = steadyClock()
+    const watch = watchLease(r, { self: here, monotonic: clock.now, every: fakeEvery().every })
+    clock.advance(LEASE_SILENT_MS)
+    expect(watch.read().state).toBe('stale')
+    const moved = writeLock(r, { ...theirs, counter: theirs.counter + 1 })
+    clock.advance(1)
+    expect(watch.read()).toEqual({ state: 'fresh', lock: moved })
+    clock.advance(LEASE_SILENT_MS - 1)
+    expect(watch.read().state).toBe('fresh')
+    clock.advance(1)
+    expect(watch.read()).toEqual({ state: 'stale', lock: moved })
+  })
+
+  it('reports a lock let go as none, another lock in its place as fresh, its own as own, and never throws', () => {
+    const r = root()
+    writeLock(r, lockOf(there))
+    const clock = steadyClock()
+    const watch = watchLease(r, { self: here, monotonic: clock.now, every: fakeEvery().every })
+    rmSync(lockPath(r))
+    expect(watch.read()).toEqual({ state: 'none', lock: null })
+    const next = writeLock(r, lockOf(third, at(30_000), 0))
+    expect(watch.read()).toEqual({ state: 'fresh', lock: next })
+    writeFileSync(lockPath(r), '')
+    expect(watch.read()).toEqual({ state: 'unreadable', lock: null })
+    rmSync(lockPath(r))
+    mkdirSync(lockPath(r))
+    expect(watch.read()).toEqual({ state: 'unreadable', lock: null })
+    rmSync(lockPath(r), { recursive: true })
+    const own = writeLock(r, lockOf(here, at(-60_000), 3))
+    expect(watch.read()).toEqual({ state: 'own', lock: own })
+  })
+
+  it('starts counting when it first reads a lock, so a lock that couldn’t be read at first isn’t stale at once', () => {
+    const r = root()
+    writeFileSync(lockPath(r), '')
+    const clock = steadyClock()
+    const watch = watchLease(r, { self: here, monotonic: clock.now, every: fakeEvery().every })
+    expect(watch.current().state).toBe('unreadable')
+    clock.advance(10 * 60_000)
+    const theirs = writeLock(r, lockOf(there))
+    expect(watch.read()).toEqual({ state: 'checking', lock: theirs })
+    clock.advance(LEASE_SILENT_MS)
+    expect(watch.read().state).toBe('stale')
+  })
+
+  it('changes no result when the wall clock moves an hour either way, here or on the other PC', () => {
+    const run = (shift: number): LeaseWatchState[] => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime(at(shift))
+        const r = root()
+        // The other PC's clock is off by the same hour the other way.
+        let lock = writeLock(r, lockOf(there, at(-shift - 60_000), 4))
+        const clock = steadyClock()
+        const watch = watchLease(r, { self: here, monotonic: clock.now, every: fakeEvery().every })
+        const states: LeaseWatchState[] = [watch.current().state]
+        for (let s = 1; s <= 60; s++) {
+          clock.advance(LEASE_WATCH_MS)
+          if (s === 30) vi.setSystemTime(at(-shift))
+          if (s === 10 || s === 20) lock = writeLock(r, { ...lock, counter: lock.counter + 1 })
+          states.push(watch.read().state)
+        }
+        return states
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+    const steady = run(0)
+    expect(steady).toContain('checking')
+    expect(steady).toContain('fresh')
+    expect(steady).toContain('stale')
+    expect(run(3_600_000)).toEqual(steady)
+    expect(run(-3_600_000)).toEqual(steady)
+  })
+})
+
+describe('a holder and a watcher on one folder', () => {
+  it('is never judged stale while its heartbeat runs, is taken over 75 seconds after it stops, and then finds its lease lost', async () => {
+    const r = root()
+    const b = await hold(r, there)
+    const clock = steadyClock()
+    const timer = fakeEvery()
+    const watch = watchLease(r, { self: here, monotonic: clock.now, every: timer.every })
+    for (let s = LEASE_WATCH_MS; s <= 10 * 60_000; s += LEASE_WATCH_MS) {
+      clock.advance(LEASE_WATCH_MS)
+      if (s % LEASE_REFRESH_MS === 0) b.timer.tick()
+      timer.tick()
+      expect(watch.current().state, `after ${s} ms`).not.toBe('stale')
+    }
+    expect(watch.current().state).toBe('fresh')
+
+    // The holder goes silent (a crash, a pulled cable): no more heartbeats.
+    let silent = 0
+    while (watch.current().state !== 'stale') {
+      clock.advance(LEASE_WATCH_MS)
+      silent += LEASE_WATCH_MS
+      timer.tick()
+    }
+    expect(silent).toBe(LEASE_SILENT_MS)
+    const stale = watch.current().lock
+    expect(stale).toEqual(lockOnFile(r))
+    watch.stop()
+
+    const a = await hold(r, here, { stale, confirmTakeOver: confirm(true) })
+    expect(lockOnFile(r)).toEqual(a.held.lock)
+    b.timer.tick()
+    expect(b.lostTo).toEqual([expect.objectContaining({ pc: 'OFFICE-1', user: 'anna' })])
+    expect(b.held.check()).toBe('lost')
+    b.held.release()
+    expect(lockOnFile(r)).toEqual(a.held.lock)
+    expect(rawLeaseOnFile(r).pcId).toBe(ID_A)
+    expect(a.held.check()).toBe('held')
+  })
+})
+
 describe('nothing calls the strict lease yet', () => {
-  it('is named only in src/main/app/lease.ts', () => {
+  it.each(['acquireStrictLease', 'holdStrictLease', 'watchLease'])('%s is named only in src/main/app/lease.ts', (name) => {
     const callers: string[] = []
     const walk = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const path = join(dir, entry.name)
         if (entry.isDirectory()) walk(path)
-        else if (/\.tsx?$/.test(entry.name) && readFileSync(path, 'utf8').includes('acquireStrictLease')) callers.push(path)
+        else if (/\.tsx?$/.test(entry.name) && readFileSync(path, 'utf8').includes(name)) callers.push(path)
       }
     }
     walk(join(ROOT, 'src'))

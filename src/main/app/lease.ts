@@ -560,3 +560,320 @@ async function settle(root: string, mine: LeaseLock, o: AcquireStrictLeaseOption
   removeLeaseFileIfMine(root, mine)
   throw new LeaseInUseError(back.state === 'lock' ? lockAsLease(back.lock) : currentHolder(root, o.now()))
 }
+
+/*
+ * Holding and watching the strict lease (07 §58.2 items 4 and 5; P9.44).
+ * Nothing calls these yet either.
+ *
+ * The holder moves its lock's counter on every minute, through a temporary
+ * name, while the lock is still its own, and refreshes today's lease beside
+ * it for older builds. Another PC judges the holder silent by that counter
+ * alone, watched for 75 seconds of its own monotonic clock (`watchLease`):
+ * two PCs' clocks are never compared. A lock found no longer this PC's is
+ * lost at once: `onLost` is called once, before anything more is written,
+ * and the heartbeat stops. `check()` gives the same answer on demand, for
+ * the lease gate (P9.50) and the jobs (P9.51).
+ */
+
+/** How long another PC's counter must stay still, by this PC's monotonic clock, before its lock is stale (07 §58.2 item 4). */
+export const LEASE_SILENT_MS = 75_000
+/** How often a watched lock is read (*proposed*). */
+export const LEASE_WATCH_MS = 5_000
+
+/** `held` while the lock is still this PC's; `lost` from the first time it isn't, for good. */
+export type StrictLeaseCheck = 'held' | 'lost'
+
+export interface HoldStrictLeaseOptions extends AcquireStrictLeaseOptions {
+  /**
+   * Called once, before anything more is written, when the lease is found
+   * lost: with whoever has the folder in its place, or null when that can't
+   * be said (no lock, one that can't be read, or the folder out of reach).
+   */
+  onLost?: (holder: DataLease | null) => void
+  /** A heartbeat that couldn't read or write the folder just now; it is tried again in a minute. */
+  onProblem?: (message: string, err?: unknown) => void
+  /** For tests: replaces setInterval. */
+  every?: (fn: () => void, ms: number) => { stop: () => void }
+}
+
+export interface HeldStrictLease extends StrictLease {
+  /** Reads the lock: `held` while it is still this PC's, else `lost`, and the lease is lost from then on. Never throws. */
+  check: () => StrictLeaseCheck
+  /** Stops the heartbeat and lets the lock and today's lease go, each only while it is still this PC's. Safe to call twice. */
+  release: () => void
+}
+
+/** Replaces `file` with `text` through a temporary name of this PC's own, so a reader never sees half of it. */
+function replaceThrough(file: string, text: string, pcId: string): void {
+  const temp = `${file}.${pcId}.tmp`
+  writeFileSync(temp, text, 'utf8')
+  try {
+    renameSync(temp, file)
+  } catch (err) {
+    rmSync(temp, { force: true })
+    throw err
+  }
+}
+
+/**
+ * Another PC's lease where this PC's should be beside its lock: an older
+ * build that took the folder over (it never looks at the lock) or another
+ * strict build's. Null when the file is this PC's, gone or not a lease, so
+ * it may be written again. Throws when the file can't be read.
+ */
+function leaseTakenBeside(root: string, mine: LeaseLock): DataLease | null {
+  let text: string
+  try {
+    text = readFileSync(leaseFile(root), 'utf8')
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw err
+  }
+  const lease = parseLease(text)
+  if (!lease) return null
+  const pcId = leaseFilePcId(text)
+  if (pcId === null) return samePc(lease.pc, mine.pc) ? null : lease
+  return pcId === mine.pcId ? null : lease
+}
+
+/** True when another PC set `before` aside (P9.43's take-over) while this PC was moving its counter on. */
+function setAsideWhileMoved(root: string, before: LeaseLock): boolean {
+  try {
+    const aside = readLockFile(setAsideLockFile(root, before))
+    return aside.state === 'lock' && sameLock(aside.lock, before)
+  } catch {
+    return false
+  }
+}
+
+/** Where this PC's lock is moved when it lets the folder go: a name only this lock has. */
+function releasedLockFile(root: string, mine: LeaseLock): string {
+  const stamp = new Date(mine.since).toISOString().replace(/[-:.]/g, '')
+  return `${leaseLockFile(root)}.released-${mine.pcId}-${stamp}`
+}
+
+/**
+ * Lets this PC's lock go only while it is still its own: it is renamed aside
+ * to a name of its own, read there, and removed. A lock that another PC made
+ * in the meantime, moved by mistake, is put back.
+ */
+function letLockGo(root: string, mine: LeaseLock): void {
+  try {
+    if (!isMine(readLeaseLock(root), mine)) return
+    const aside = releasedLockFile(root, mine)
+    renameSync(leaseLockFile(root), aside)
+    if (isMine(readLockFile(aside), mine) || createExclusive(leaseLockFile(root), readFileSync(aside, 'utf8'))) rmSync(aside, { force: true })
+  } catch {
+    // Left behind, it goes silent: another PC may take it over, and this PC takes it back without asking.
+  }
+}
+
+/**
+ * Takes the strict lease (P9.43), moves its counter on every minute while
+ * the lock is still this PC's, and gives the way to check and release it.
+ */
+export async function holdStrictLease(root: string, o: HoldStrictLeaseOptions): Promise<HeldStrictLease> {
+  const held = await acquireStrictLease(root, o)
+  const { lock, lease } = held
+  let lost = false
+  let released = false
+  let timer: { stop: () => void } | null = null
+
+  const problem = (message: string, err?: unknown): void => {
+    try {
+      o.onProblem?.(message, err)
+    } catch {
+      // A report that fails changes nothing about the lease.
+    }
+  }
+  const lose = (holder: DataLease | null): void => {
+    if (lost) return
+    lost = true
+    timer?.stop()
+    try {
+      o.onLost?.(holder)
+    } catch (err) {
+      problem('The data folder’s lease was lost, and telling the app about it failed.', err)
+    }
+  }
+  const holderOf = (found: LeaseLockReading): DataLease | null => (found.state === 'lock' ? lockAsLease(found.lock) : null)
+
+  const beat = (): void => {
+    if (lost || released) return
+    let taken: DataLease | null
+    try {
+      const found = readLeaseLock(root)
+      if (!isMine(found, lock)) {
+        lose(holderOf(found))
+        return
+      }
+      taken = leaseTakenBeside(root, lock)
+    } catch (err) {
+      problem('The data folder’s lock couldn’t be read just now; it will be tried again in a minute.', err)
+      return
+    }
+    if (taken) {
+      lose(taken)
+      return
+    }
+    const before: LeaseLock = { ...lock }
+    try {
+      replaceThrough(leaseLockFile(root), lockText({ ...lock, counter: lock.counter + 1 }), lock.pcId)
+    } catch (err) {
+      problem('The data folder’s lock couldn’t be moved on just now; it will be tried again in a minute.', err)
+      return
+    }
+    // Another PC took the lock over as it was moved on, so the lock now in place may have been written over that PC's.
+    if (setAsideWhileMoved(root, before)) {
+      lose(null)
+      return
+    }
+    lock.counter = before.counter + 1
+    const at = o.now().toISOString()
+    try {
+      replaceThrough(leaseFile(root), `${JSON.stringify({ ...lease, heartbeat: at, pcId: lock.pcId }, null, 2)}\n`, lock.pcId)
+      lease.heartbeat = at
+    } catch (err) {
+      problem('The data folder’s lease couldn’t be refreshed just now; it will be tried again in a minute.', err)
+    }
+  }
+
+  timer = (o.every ?? interval)(beat, LEASE_REFRESH_MS)
+  if (lost) timer.stop()
+
+  return {
+    lock,
+    lease,
+    check: () => {
+      if (lost || released) return 'lost'
+      let found: LeaseLockReading
+      try {
+        found = readLeaseLock(root)
+      } catch {
+        lose(null)
+        return 'lost'
+      }
+      if (isMine(found, lock)) return 'held'
+      lose(holderOf(found))
+      return 'lost'
+    },
+    release: () => {
+      if (released) return
+      released = true
+      timer?.stop()
+      letLockGo(root, lock)
+      removeLeaseFileIfMine(root, lock)
+    }
+  }
+}
+
+/**
+ *   none        no lock
+ *   unreadable  a file that isn't a lock, or the folder out of reach
+ *   own         a lock with this PC's id
+ *   checking    another PC's lock whose counter hasn't been seen to move yet, for up to 75 seconds
+ *   fresh       another PC's lock seen to change, its counter moved within the last 75 seconds
+ *   stale       another PC's lock whose counter hasn't moved for 75 seconds
+ */
+export type LeaseWatchState = 'none' | 'unreadable' | 'own' | 'checking' | 'fresh' | 'stale'
+
+export interface LeaseWatchReading {
+  state: LeaseWatchState
+  /** The lock read; null for `none` and `unreadable`. For `stale`, the lock to pass to `acquireStrictLease` as `stale`. */
+  lock: LeaseLock | null
+}
+
+export interface WatchLeaseOptions {
+  self: Pick<StrictLeaseHolder, 'pcId'>
+  /** This PC's monotonic clock in milliseconds: `performance.now` unless a test passes its own. */
+  monotonic?: () => number
+  /** Called with each reading unlike the one before it (another state, or another lock). */
+  onChange?: (reading: LeaseWatchReading) => void
+  /** How often the lock is read; LEASE_WATCH_MS unless a test passes its own. */
+  pollMs?: number
+  /** For tests: replaces setInterval. */
+  every?: (fn: () => void, ms: number) => { stop: () => void }
+}
+
+export interface LeaseWatch {
+  /** Reads the lock now and says what it means. Never throws. */
+  read: () => LeaseWatchReading
+  /** The last reading, without reading again. */
+  current: () => LeaseWatchReading
+  /** Stops reading the lock. Safe to call twice. */
+  stop: () => void
+}
+
+const sameReading = (a: LeaseWatchReading, b: LeaseWatchReading): boolean =>
+  a.state === b.state && (a.lock === null || b.lock === null ? a.lock === b.lock : sameLock(a.lock, b.lock))
+
+/**
+ * Watches the lock in `root`. A lock is judged stale only when it hasn't
+ * changed for LEASE_SILENT_MS of this PC's monotonic clock, counted from the
+ * last change seen (or from the first reading); any change it is seen to make,
+ * its counter moved on or another lock in its place, is a sign of life. The
+ * lock's own times are never compared with this PC's clock.
+ */
+export function watchLease(root: string, o: WatchLeaseOptions): LeaseWatch {
+  const clock = o.monotonic ?? (() => performance.now())
+  /** The last lock read; null for none; undefined until a first one is read. */
+  let seen: LeaseLock | null | undefined
+  let lifeAt = clock()
+  let alive = false
+
+  const judge = (): LeaseWatchReading => {
+    let found: LeaseLockReading
+    try {
+      found = readLeaseLock(root)
+    } catch {
+      found = { state: 'unreadable' }
+    }
+    const t = clock()
+    if (found.state === 'unreadable') return { state: 'unreadable', lock: null }
+    if (found.state === 'none') {
+      seen = null
+      return { state: 'none', lock: null }
+    }
+    const lock = found.lock
+    if (seen === undefined) {
+      seen = lock
+      lifeAt = t
+    } else if (seen === null || !sameLock(seen, lock)) {
+      seen = lock
+      lifeAt = t
+      alive = true
+    }
+    if (lock.pcId === o.self.pcId) return { state: 'own', lock }
+    if (t - lifeAt >= LEASE_SILENT_MS) return { state: 'stale', lock }
+    return { state: alive ? 'fresh' : 'checking', lock }
+  }
+
+  let last = judge()
+  const read = (): LeaseWatchReading => {
+    const reading = judge()
+    const changed = !sameReading(reading, last)
+    last = reading
+    if (changed) {
+      try {
+        o.onChange?.(reading)
+      } catch {
+        // The watch goes on; the caller can read `current()`.
+      }
+    }
+    return reading
+  }
+  let stopped = false
+  const timer = (o.every ?? interval)(() => {
+    if (!stopped) read()
+  }, o.pollMs ?? LEASE_WATCH_MS)
+
+  return {
+    read,
+    current: () => last,
+    stop: () => {
+      if (stopped) return
+      stopped = true
+      timer.stop()
+    }
+  }
+}
