@@ -15,7 +15,8 @@
  *               (and marks it done once the date moves on)
  */
 import type { FirmRecordReference, PracticeIdentifier, PracticeIdentifierSaveResult, PracticeOverview } from '@shared/contracts/references'
-import { FIRM_FIELD_LABELS, type FirmField } from '@shared/contracts/auth'
+import type { FirmField } from '@shared/contracts/auth'
+import { FIRM_FIELD_LABELS } from '@shared/domain/auth'
 import { formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { ALL_REFERENCE_TYPES, FIRM_RECORD_KINDS, checkReferenceType, isFirmRecordKind, referenceTypeOf, renewalFor } from '@shared/domain/reference-types'
 import { formatUtr, formatVatNumber, referenceTooLong } from '@shared/domain/references'
