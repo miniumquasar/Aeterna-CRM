@@ -17,7 +17,6 @@ import { basename, join, parse, resolve } from 'node:path'
 import {
   DEFAULT_BACKUP_TIME,
   KEEP_AUTOMATIC_BACKUPS,
-  parseBackupTime,
   type BackupActivity,
   type BackupActivityKind,
   type BackupFolderView,
@@ -27,6 +26,7 @@ import {
   type BackupSettings,
   type BackupTestResult
 } from '@shared/contracts/backup'
+import { parseBackupTime } from '@shared/domain/recovery'
 import { formatInstant } from '@shared/domain/dates'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { SEVERAL_PCS } from '@shared/several-pcs'

@@ -6,7 +6,8 @@
  *   keeping    the newest 14 automatic backups. Backups made with Back up now
  *              are kept until a partner deletes them.
  */
-import { KEEP_AUTOMATIC_BACKUPS, parseBackupTime } from '@shared/contracts/backup'
+import { KEEP_AUTOMATIC_BACKUPS } from '@shared/contracts/backup'
+import { parseBackupTime } from '@shared/domain/recovery'
 
 export interface Schedule {
   automatic: boolean
