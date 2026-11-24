@@ -5,7 +5,8 @@
  * which streams, where the daily check got to and where each stream had
  * reached. All in the settings table under the 'companiesHouse' group.
  */
-import { DEFAULT_STREAMS, isStreamEndpoint, type ChLastRun, type ChSettings, type ChSettingsInput, type ChStreamEndpoint } from '@shared/contracts/integrations'
+import type { ChLastRun, ChSettings, ChSettingsInput, ChStreamEndpoint } from '@shared/contracts/integrations'
+import { DEFAULT_STREAMS, isStreamEndpoint } from '@shared/domain/companies-house'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { changedFields, recordChange } from '../../access/audit'
 import type { Db } from '../../db/connection'
