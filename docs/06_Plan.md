@@ -4433,12 +4433,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.101 Split `screens/compliance/SubmissionDialog.tsx`
   - Why: R-06 (242 lines; 1 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/SubmissionDialog.tsx`, `src/renderer/src/screens/compliance/SubmissionDialogView.tsx` (new), `src/renderer/src/screens/compliance/useSubmissionDialog.ts` (new)
+  - Files: `src/renderer/src/screens/compliance/SubmissionDialogView.tsx` (new), `src/renderer/src/screens/compliance/useSubmissionDialog.ts` (new); the container `SubmissionDialog.tsx` moves onto them in P3.101a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.73 and P3.96 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useSubmissionDialog({ submission, clientId, clientName, clientCode, onClose })` holds the dialog's query (`deadlines.forClient`, only for a new submission once there is a client) and its two mutations (`hmrc.save` for Log submission or Save submission, with the toast, main's note and the dialog closed, a refusal on a field under it and any other above the buttons; `hmrc.delete` for Delete, asked first through `useConfirm()`, with its toast), both invalidating through `COMPLIANCE_QUERIES`; the fields as typed (a new submission starting from the client given, a VAT return, accepted and submitted today), the dialog's own checks (a client, the date submitted, an amount that reads), whether the kind is filed by tax year (`SUBMISSION_BY_TAX_YEAR`) and the hint while the tax year typed doesn't read as one (`normaliseTaxYear`), the open deadlines of the kind chosen as choices for The deadline it files (one whose period is still running listed disabled with the day it ends, through the shared `filingOpensOn()`), one chosen filling in its tax year or period end, a change of client or kind clearing the choice, and closing only while nothing is saving; `SubmissionDialogView.tsx` exports `SubmissionDialogView`, which draws the modal with the client (picked, or named), the kind with its tax year or period end, the deadline it files, the deadline a submission being changed files, the date submitted, HMRC's reference, what HMRC said, the amount and the notes, and Delete for a submission that can be deleted, from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; the dialog has no raw `<table>`, and the rules it applies are already in `@shared/domain/deadlines` and `@shared/contracts`; `tests/renderer/compliance/submission-dialog.test.tsx` already exercises the dialog (the filing guard's choices, a deadline chosen filling in the tax year, and what is sent to `hmrc.save`), so no characterisation test is added (§3H); with P3.101a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-submission-dialog`
   - Commit: `refactor(compliance): split SubmissionDialog into a hook and a presenter`
+
+- [ ] P3.101a Draw the submission dialog from its hook and presenter
+  - Why: R-06; split off P3.101 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/SubmissionDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.101
+  - Acceptance: `SubmissionDialog.tsx` keeps its file name, its `SubmissionDialog` export with the same props (`submission`, `clientId`, `clientName`, `clientCode`, `onClose`) and its `SubmissionDialogProps` type (re-exported from `useSubmissionDialog.ts`), so `HmrcTab.tsx` and the tests do not change; it calls `useSubmissionDialog()` and draws `SubmissionDialogView` with what it returns (the options, the fields, the checks and `deadlineChoice` go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 81 to 80 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/compliance` pass unchanged; the split acceptance in §3G holds for P3.101 and this task together.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-submission-dialog`
+  - Commit: `refactor(compliance): draw the submission dialog from its hook and presenter`
 
 - [ ] P3.102 Split `screens/settings/AccountSection.tsx`
   - Why: R-06 (205 lines; 1 q, 2 m, 0 e, 0 c)
