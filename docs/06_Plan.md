@@ -5141,12 +5141,30 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.169 Split `screens/work/OwedTab.tsx`
   - Why: R-06 (54 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/OwedTab.tsx`, `src/renderer/src/screens/work/OwedTabView.tsx` (new), `src/renderer/src/screens/work/useOwedTab.ts` (new)
+  - Files: `src/renderer/src/screens/work/OwedTabView.tsx` (new), `src/renderer/src/screens/work/useOwedTab.ts` (new); no renderer test reaches the tab (searching `tests/renderer` for `OwedTab` or `billing.owedByClient` finds none; the Billing tests in `tests/renderer/work/screens.test.tsx` stay on the Invoices tab, and only the smoke run's `tests/renderer/work/screenshots.mjs` opens it), so P3.169a characterises it before the container `OwedTab.tsx` moves onto the new files in P3.169b (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.157 and P3.161 found)
   - Depends on: P3.3, P3.49, P3.42
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useOwedTab()` holds the tab's one query, `billing.owedByClient`, with the rows (none before the first answer), whether the first answer is still coming, the problem with Try again when what is owed can't be worked out, and the way a row opens the client's Work tab (`navigate('clientFile', { clientId, tab: 'work' })`); the tab saves and invalidates nothing (the invoice and receipt dialogs that `BillingScreen` opens invalidate through `WORK_QUERIES`, which names `billing.owedByClient`); `OwedTabView` draws `LoadProblem` (What is owed couldn’t be worked out) or the `GlassTable` captioned Owed by client with its ten columns (Client, Looked after by, Owed, Overdue, the five aged buckets and Held, each figure an `<Amount>`), the row names (Open … ’s work tab: … owed, or nothing owed) and Nothing owed, from what the hook returns, with the same words, and raises no presenter-lint warning; the table is already a `GlassTable`; with P3.169a and P3.169b, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-owed-tab`
   - Commit: `refactor(work): split OwedTab into a hook and a presenter`
+
+- [ ] P3.169a Characterise the Owed by client tab
+  - Why: R-06; §3H's check before a split: no renderer test other than `tests/renderer/slots.test.tsx` exercises `OwedTab.tsx` (the smoke run only opens it for a screenshot), so its behaviour is pinned before the container moves in P3.169b.
+  - Files: `tests/renderer/work/owed-tab.test.tsx` (new)
+  - Depends on: P3.169
+  - Acceptance: with the fake bridge of `tests/renderer/clients/kit.tsx`, `OwedTab` as it is today: it asks `billing.owedByClient` once, with nothing; it lists the clients in the table captioned Owed by client, with the client, who looks after it (or Nobody yet), what is owed, what is overdue, the five aged buckets and what is held, a dash where a figure is nothing; a row is named Open <client>’s work tab: <amount> owed, or nothing owed, and opens the client file on its Work tab (`clientFile` with the client's id and `tab: 'work'`); no client shows Nothing owed; what is owed that can't be worked out shows the problem with Try again, which asks again and shows the table. Made-up data only; the test imports no logic through a contract (P3.171).
+  - Verify: `npm test -- tests/renderer/work/owed-tab.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-owed-tab`
+  - Commit: `test(work): characterise the Owed by client tab`
+
+- [ ] P3.169b Draw the Owed by client tab from its hook and presenter
+  - Why: R-06; split off P3.169 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/work/OwedTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.169, P3.169a
+  - Acceptance: `OwedTab.tsx` keeps its file name and its `OwedTab` export with no props, so `BillingScreen.tsx` does not change; it calls `useOwedTab()` and draws `OwedTabView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (84 to 83; `QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the contract re-export count does not change (the container's only contract import is type-only); P3.169a's test and the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.169, P3.169a and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-owed-tab`
+  - Commit: `refactor(work): draw the Owed by client tab from its hook and presenter`
 
 ### 3I. Closing Phase 3
 
