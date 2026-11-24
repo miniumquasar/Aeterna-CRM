@@ -945,7 +945,7 @@ The `deadlines` tab's target additions (07 §30.5, §36.3, §36.5–§36.7; C15.
 | Aspect | Detail | Status |
 |---|---|---|
 | Channels | `issues.list`, `issues.summary`, `issues.setStatus`, `issues.setNote` | current |
-| Actions | Tiles (Open, In progress, …) switch the view; filters, **Clear**, **Clear the search and filters**; per issue status and note; with issues ticked, a bar of **Mark in progress**, **Mark resolved**, **Waive…**, **Reopen** and **Clear** (`IssuesTable.tsx:103-115`, the same lines at `8a01ebf`) | current |
+| Actions | Tiles (Open, In progress, …) switch the view; filters, **Clear**, **Clear the search and filters**; per issue status and note; with issues ticked, a bar of **Mark in progress**, **Mark resolved**, **Waive…**, **Reopen** and **Clear** (`IssuesTable.tsx:103-115`, the same lines at `8a01ebf`); with none ticked and more than one issue matching, **All N matching…**: a dialog that chooses the status (In progress, Resolved, Waived, Open), counts first (`issues.setStatus` with the list's query and `preview: true`; "Waive 110 issues of this kind?", the issues already so counted apart, a refusal above 5,000 shown in place of the count), asks why when waiving, and sends the query (P5.34a, `IssuesTableView.tsx`, `useIssuesTable.ts`) | current |
 | Loading | Tiles `loading`; table `loading` | current |
 | Empty | "No data issues" (page); table: "{empty.title}" from `IssuesTable` | current |
 | Error | `LoadProblem` "The issues couldn’t be loaded" with Try again | current |

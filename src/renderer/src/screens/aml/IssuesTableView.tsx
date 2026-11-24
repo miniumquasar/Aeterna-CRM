@@ -2,20 +2,21 @@
  * The data issues table the Data issues screen and the client file's Issues
  * tab share, drawn: severity, the issue, its kind, the client and record it
  * concerns, when it was last seen and its status, with tick boxes; the bulk
- * bar over the ticked issues; and the dialog that asks why issues are
- * waived. Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): what
- * they show and do comes from useIssuesTable.ts through IssuesTable.tsx.
- * Owned by the aml domain.
+ * bar over the ticked issues, or, with nothing ticked, All N matching…; the
+ * dialog that asks why issues are waived; and the one that counts every
+ * matching issue before changing them all. Visual only (CLAUDE.md, State
+ * Separation; 03_UI_Spec §7.1): what they show and do comes from
+ * useIssuesTable.ts through IssuesTable.tsx. Owned by the aml domain.
  */
 import type { ReactNode } from 'react'
-import { CircleCheck, RotateCcw, SearchX, Timer, X } from 'lucide-react'
+import { CircleCheck, ListChecks, RotateCcw, SearchX, Timer, X } from 'lucide-react'
 import type { DataIssue } from '@shared/contracts/aml'
-import { ISSUE_SEVERITY_RANK, issueRecordLines } from '@shared/domain/aml'
-import { EmptyState, Field, GlassButton, GlassModal, GlassTable, Reference, TextArea, type Column, type RowKey } from '@renderer/components/ui'
+import { ISSUE_SEVERITY_RANK, ISSUE_STATUS_LABELS, issueRecordLines, type IssueStatus } from '@shared/domain/aml'
+import { EmptyState, Field, FormProblem, GlassButton, GlassModal, GlassTable, Reference, Segmented, TextArea, type Column, type RowKey } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
-import { formatDate, plural } from '@renderer/lib/format'
+import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { IssueStatusBadge, SeverityBadge } from './kit'
-import type { IssuesBulkBarState, WaiveDialogState } from './useIssuesTable'
+import type { IssuesBulkBarState, MatchingDialogState, WaiveDialogState } from './useIssuesTable'
 
 export interface WaiveDialogViewProps {
   count: number
@@ -53,6 +54,56 @@ export function WaiveDialogView({ count, pending, onClose, dialog }: WaiveDialog
   )
 }
 
+const MATCHING_STATUSES: IssueStatus[] = ['in_progress', 'resolved', 'waived', 'open']
+const MATCHING_OPTIONS = MATCHING_STATUSES.map((s) => ({ value: s, label: ISSUE_STATUS_LABELS[s] }))
+
+export interface MatchingDialogViewProps {
+  dialog: MatchingDialogState
+  pending: boolean
+  onClose: () => void
+}
+
+/** One status for every issue the filters match: counted first, with a reason when waiving. */
+export function MatchingDialogView({ dialog, pending, onClose }: MatchingDialogViewProps): JSX.Element {
+  return (
+    <GlassModal
+      open
+      onClose={pending ? () => undefined : onClose}
+      title={dialog.title}
+      description="Every issue the view, search and filters match, not only the ones shown. Each is checked against what you may see, and the audit log records each change and the filters used."
+      size="sm"
+      closeOnBackdrop={false}
+      onSubmit={dialog.submit}
+      footer={
+        <>
+          <GlassButton variant="ghost" onClick={onClose} disabled={pending}>
+            Cancel
+          </GlassButton>
+          <WriteButton variant="primary" type="submit" loading={pending || dialog.counting} disabled={!dialog.canConfirm} data-testid="issues-matching-confirm">
+            {dialog.confirmLabel}
+          </WriteButton>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Segmented label="Change them to" value={dialog.status} onChange={dialog.choose} options={MATCHING_OPTIONS} size="sm" fullWidth />
+        {dialog.problem ? (
+          <FormProblem message={dialog.problem} spaced={false} />
+        ) : (
+          <p className="text-sm text-fg-muted" aria-live="polite" data-testid="issues-matching-count">
+            {dialog.countLine}
+          </p>
+        )}
+        {dialog.status === 'waived' && (
+          <Field label="Why they aren’t a problem" required error={dialog.reasonError}>
+            <TextArea value={dialog.reason} onChange={(e) => dialog.setReason(e.target.value)} rows={3} maxLength={500} placeholder="Informational: checked once, nothing to put right." />
+          </Field>
+        )}
+      </div>
+    </GlassModal>
+  )
+}
+
 export interface BulkBarViewProps {
   bar: IssuesBulkBarState
   pending: boolean
@@ -61,9 +112,22 @@ export interface BulkBarViewProps {
   waiveDialog: ReactNode
 }
 
-/** The actions on the ticked issues; nothing while none is ticked. */
+/** With nothing ticked: the way to change every issue the filters match. */
+function MatchingBarView({ bar, pending }: { bar: IssuesBulkBarState; pending: boolean }): JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-1" role="region" aria-label="Actions on every matching issue" data-print="hide">
+      <span className="text-[13px] text-fg-muted">Tick issues to change them, or change every issue that matches at once.</span>
+      <WriteButton size="sm" variant="secondary" icon={ListChecks} onClick={bar.openMatching} disabled={pending} className="ml-auto" data-testid="issues-matching-open">
+        All {formatCount(bar.matchingTotal)} matching…
+      </WriteButton>
+      {bar.matchingDialog && <MatchingDialogView dialog={bar.matchingDialog} pending={pending} onClose={bar.closeMatching} />}
+    </div>
+  )
+}
+
+/** The actions on the ticked issues; with none ticked, All N matching… where the list offers it, else nothing. */
 export function BulkBarView({ bar, pending, onClear, waiveDialog }: BulkBarViewProps): JSX.Element | null {
-  if (bar.count === 0) return null
+  if (bar.count === 0) return bar.matchingTotal > 0 || bar.matchingDialog ? <MatchingBarView bar={bar} pending={pending} /> : null
   return (
     <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl bg-surface-raised px-3 py-2 shadow-sm ring-1 ring-[color:var(--hairline)]" role="region" aria-label="Actions on the ticked issues" data-print="hide">
       <span className="text-sm font-medium text-fg">{plural(bar.count, 'issue')} ticked</span>

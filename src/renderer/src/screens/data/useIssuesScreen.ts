@@ -12,14 +12,16 @@
  * source, kind, search, clientId }); the tick boxes; the issue the dialog is
  * open on; Clear, which also takes a client off the route; and the bulk
  * actions from useIssueActions(), whose changes invalidate through
- * ISSUE_QUERIES.
+ * ISSUE_QUERIES, given the list's filters and total so that the bulk bar
+ * offers All N matching… with nothing ticked (`issues.setStatus` with the
+ * query, counted first with `preview: true`).
  *
  *   const s = useIssuesScreen(params)
  *   <IssuesScreenView {...s} />
  */
 import { useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
-import type { DataIssue, IssueList, IssueSeverity, IssueSummary, IssueView } from '@shared/contracts/aml'
+import type { DataIssue, IssueList, IssueListQuery, IssueSeverity, IssueSummary, IssueView } from '@shared/contracts/aml'
 import { ISSUE_SEVERITIES, ISSUE_VIEWS } from '@shared/domain/aml'
 import type { RowKey } from '@renderer/components/ui'
 import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
@@ -100,10 +102,12 @@ export function useIssuesScreen(params: RouteParams): IssuesScreenState {
   const [selected, setSelected] = useState<Set<RowKey>>(new Set())
   const [openIssue, setOpenIssue] = useState<DataIssue | null>(null)
   const query = useDebounced(search.trim(), 150)
-  const list = useApiQuery('issues.list', { view, severity: severity || null, source: source || null, kind: kind || null, search: query, clientId }, { placeholderData: keepPreviousData })
+  const listQuery: IssueListQuery = { view, severity: severity || null, source: source || null, kind: kind || null, search: query, clientId }
+  const list = useApiQuery('issues.list', listQuery, { placeholderData: keepPreviousData })
   const summary = useApiQuery('issues.summary', undefined)
-  const actions = useIssueActions()
   const data = list.data
+  // Every matching issue at once, once the list for these filters has come (not the previous one kept while it loads).
+  const actions = useIssueActions(data && !list.isPlaceholderData ? { query: listQuery, total: data.total } : null)
   const s = summary.data
   const filtered = view !== 'open' || severity !== '' || source !== '' || kind !== '' || query !== '' || clientId !== null
 
