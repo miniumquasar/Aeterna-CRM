@@ -10,7 +10,8 @@
  */
 import { useId, type FormEvent, type ReactNode } from 'react'
 import { Ban, Check, Copy, FileQuestion, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { CLIENT_TYPE_LABELS, type ClientType, type ReferenceNote } from '@shared/contracts/clients'
+import type { ClientType, ReferenceNote } from '@shared/contracts/clients'
+import { CLIENT_TYPE_LABELS } from '@shared/domain/clients'
 import { CLIENT_STATUS_LABELS, CLIENT_STATUS_TONES, type ClientStatus } from '@shared/domain/client-status'
 import { MASKED } from '@shared/domain/references'
 import { Avatar, EmptyState, FormProblem, GlassBadge, GlassButton, GlassModal, LoadProblem, Reference, SealedValue, Tooltip, type ModalSize } from '@renderer/components/ui'
