@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/network-folders`, from the integration branch at `1ba415a`; the app's code is as at `0f27355` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/network-folders`, from the integration branch at `1ba415a`; the app's code is as at `b41acbc` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 36 of 49 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 40 of 55 done |
-| **All** | | **889 of 1120 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 41 of 55 done |
+| **All** | | **890 of 1120 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -226,7 +226,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (73 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 77 (52 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
+| **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 77 (53 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 247 (190 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -11628,7 +11628,7 @@ Phase 6's data-folder tasks are 9D's and keep their ids in 6A: P6.3, P6.3a and P
   - Commit: `feat(system): keep a network folder's database key on this PC`
   - Note: dataPathsFor takes { pcFolder, networkFolders } (DataPathsOptions, extending dataRootKind's options): with the switch on, a network root's keyFile is <pcFolder>/keys/database-key-<dataRootDigest>.json, the digest being 16 hex characters of SHA-256 of the root's real path (deepest existing part's real path with the rest put back; RootProbe gains an optional realPath, the host's realpathSync.native), case-folded on Windows; a local root, or any root with the switch off, keeps <root>/database-key.json, and ensureDataFolders makes the key's folder. Step 2 passes pcFolderFor's folder and SEVERAL_PCS.networkFolders (off); a key file already in a network root is never read, so a database there without this PC's key goes to today's recovery-sheet unlock, which writes paths.keyFile; a search finds KEY_FILE joined only in paths.ts, and read only by the sync guard's look inside a synced folder (pinned by a test). Targeted checks on 0f27355: typecheck (node) and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). Left: pcFolderFor's ignored-override warning is not yet logged (P9.49), and the comments in src/shared/several-pcs.ts and src/main/app/pc-folder.ts that say nothing passes or imports them yet are stale (three-file limit).
 
-- [ ] P9.47 Let a shared licence copy carry keys only (unused)
+- [x] P9.47 Let a shared licence copy carry keys only (unused) — b41acbc
   - Why: §56.6; GAP-25. *Current:* on a second PC, `merge` counts the root's copies as tampered and forfeits the trial (`src/main/licence/store.ts:110-120`)
   - Files: `src/main/licence/store.ts`, `tests/main/licence/store.test.ts`
   - Depends on: P9.1, P9.40d
@@ -11640,6 +11640,7 @@ Phase 6's data-folder tasks are 9D's and keep their ids in 6A: P6.3, P6.3a and P
   - Verify: `npm test -- tests/main/licence/store.test.ts tests/main/licence/service.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/network-folders`
   - Commit: `feat(licence): let a shared licence copy carry keys only`
+  - Note: A MarkerSink may be marked shared (fileSink and dbSink take the mark), open() passes it to the copy, and merge() takes only keys from a shared copy, never counting it in present, valid or tampered nor taking its dates; four new tests in store.test.ts cover the second PC's first start. Targeted checks on b41acbc: typecheck and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). Nothing marks a sink shared yet (P9.47a).
 
 - [ ] P9.47a Treat a network folder's licence copies as shared (behind the switch)
   - Why: §56.6. *Current:* the database's copy is made inside the service (`src/main/licence/service.ts:236`) and `persist()` reseals every copy for this PC (`:291`), so two PCs on one folder spoil each other's
