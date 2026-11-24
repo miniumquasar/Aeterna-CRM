@@ -5918,13 +5918,22 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Note: issues.list takes a kind and returns the kinds facet (counted in the view, the kind filter itself left out, the chosen kind always listed), issues.summary gains byKind for open and in-progress issues by source and kind, and each DataIssue carries kindLabel; the renderer aml tests' typed fixtures gain the new fields. Targeted checks on fd81ea6: typecheck (node and web) and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). No new test of the filter, facet or counts was written (none asked for; no testing, 23 Nov 2026).
 
 - [ ] P5.33a The kind select and column
-  - Why: §9 row 1
-  - Files: `src/renderer/src/screens/data/IssuesScreen.tsx` (or its hook after §3G), `src/renderer/src/screens/aml/IssuesTable.tsx`, `tests/renderer/aml/screens.test.tsx` (or the issues screen's test file)
+  - Why: §9 row 1. Split under plan rule 2: since the screen, the table and the dialog were split into hooks and views (P3.94's containers), the select is drawn in `IssuesScreenView.tsx` from `useIssuesScreen.ts`, the column in `IssuesTableView.tsx` and the dialog in `IssueDialogView.tsx`, which with the test file makes five; the select, the route param and the column are this task, the dialog's kind label and the test are P5.33aa
+  - Files: `src/renderer/src/screens/data/useIssuesScreen.ts`, `src/renderer/src/screens/data/IssuesScreenView.tsx`, `src/renderer/src/screens/aml/IssuesTableView.tsx`
   - Depends on: P5.33b
-  - Acceptance: a Kind `Select` fed by the facet (label and count), the `kind` route param, a Kind column (`hideBelow: 'lg'`), and the dialog shows the kind label.
+  - Acceptance: a Kind `Select` fed by the facet (label and count), the `kind` route param (read once, as the other filters are, and taken off by **Clear**), `kind` sent to `issues.list`, and a Kind column (`hideBelow: 'lg'`) with the kind's label.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): show and filter issues by kind`
+
+- [ ] P5.33aa The kind in the issue dialog, and the tests
+  - Why: P5.33a, split under plan rule 2; §9 row 1
+  - Files: `src/renderer/src/screens/aml/IssueDialogView.tsx`, `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.33a
+  - Acceptance: the issue dialog shows the kind's label (`kindLabel`) among its facts; the Data issues screen's test asserts that choosing a kind in the Kind select sends `kind` to `issues.list`, that a `kind` route param is sent on the first read and shown as chosen, that **Clear** takes it off, that the table shows the Kind column, and that the dialog shows the kind's label.
+  - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): show the kind of an issue in its dialog`
 
 - [ ] P5.34 Change the status of every issue that matches the current filters
   - Why: §9 row 2; `issues.setStatus` takes ids only, ≤ 1,000 (`issues.ts:254-256`)
