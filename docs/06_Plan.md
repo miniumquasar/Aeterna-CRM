@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 172 of 264 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 172 of 265 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **900 of 1101 done** |
+| **All** | | **900 of 1102 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 146 (19 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 147 (19 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -3751,12 +3751,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.77 Split `screens/assistant/AssistantScreen.tsx`
   - Why: R-06 (298 lines since P3.94i; 296 at `8a01ebf`, the count §3H was ordered by; 3 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/assistant/AssistantScreen.tsx`, `src/renderer/src/screens/assistant/AssistantScreenView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantScreen.ts` (new)
+  - Files: `src/renderer/src/screens/assistant/AssistantScreenView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantScreen.ts` (new); the container `AssistantScreen.tsx` moves onto them in P3.77a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49, P3.6
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useAssistantScreen(params)` holds the screen's two queries (`clients.get` for the client named in the address, read only until another is chosen, and `assistant.conversations`), its mutation (`assistant.deleteConversation`, after the same ask and with the same toast, the one open making way for a new conversation), the status from `useAiStatus(10_000)` and the header's words for it, the set-up panel's props while the assistant isn't ready, the conversation open and the client it is about, New conversation and opening a past one (each putting the address right), and the conversation panel's key; `useAssistantConversation(props)` holds the panel's query (`assistant.conversation`) and mutation (`assistant.chat`, with the messages sent since the conversation was read, why it couldn't answer and a fresh status check), the question typed (Enter sends), the log kept scrolled to the newest message, the box focused again after an answer, and which messages' look-ups are open; asking invalidates through `CHAT_QUERIES` and a delete through `CONVERSATION_LIST_QUERIES`, both named parts of `ASSISTANT_QUERIES` (neither reads the status again, whose check of Ollama would hold the answer back, and a delete doesn't read again the conversation it removes, as today); `AssistantScreenView` and `ConversationView` draw the screen, the list, the messages with their look-ups and the question box from what they return, with slots for the set-up panel, the conversation panel and the client picker that the container fills, the same words and test ids, and raise no presenter-lint warning; with P3.77a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/integrations/assistant.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-assistant-screen`
   - Commit: `refactor(integrations): split AssistantScreen into a hook and a presenter`
+
+- [ ] P3.77a Draw the Assistant screen from its hooks and presenter
+  - Why: R-06; split off P3.77 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/assistant/AssistantScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.77
+  - Acceptance: `AssistantScreen.tsx` keeps its file name and default export with the same `ScreenProps`, so `navigation/routes.ts` and `tests/renderer/integrations/assistant.test.tsx` import it unchanged; it calls `useAssistantScreen(params)` and draws `AssistantScreenView` with what it returns, filling the set-up slot with `AssistantSetup` while the assistant isn't ready, and the conversation slot with a panel keyed by the conversation open that draws `ConversationView` from `useAssistantConversation()`, with `ClientPicker` in its client-picker slot; `API_BASELINE` in the presenter ratchet falls from 89 to 88 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/integrations` pass unchanged; the split acceptance in §3G holds for P3.77 and this task together.
+  - Verify: `npm test -- tests/renderer/integrations tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-assistant-screen`
+  - Commit: `refactor(integrations): draw the Assistant screen from its hooks and presenter`
 
 - [ ] P3.78 Split `screens/comms/TemplatesTab.tsx`
   - Why: R-06 (273 lines; 2 q, 3 m, 0 e, 0 c)
