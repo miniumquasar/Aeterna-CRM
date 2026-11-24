@@ -194,6 +194,15 @@ export type HeldRowStatus = 'held' | 'attributed' | 'discarded' | 'expired'
 export const HELD_ROW_KINDS = ['email', 'login'] as const satisfies readonly HeldRowKind[]
 export const HELD_ROW_STATUSES = ['held', 'attributed', 'discarded', 'expired'] as const satisfies readonly HeldRowStatus[]
 
+/**
+ * How many days after the import a held email address or login is kept for
+ * a partner to attach or discard (OD-20: 90, then automatic deletion, no
+ * per-row extension; 07 §7.4). The one number the projector dates a held row
+ * with and the screen states; the `import.heldExpiry` job deletes the value
+ * of a row still held once that date has passed.
+ */
+export const HELD_RETENTION_DAYS = 90
+
 /** The logins the last passwords preview waits on (07 §4.2's *Logins waiting* tile), never a value. */
 export interface HeldLoginsWaiting {
   /** Rows waiting for their client's permission to be recorded. */

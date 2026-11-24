@@ -6,18 +6,20 @@
  * shown in clear after a recent password, one attached to a client, some
  * discarded), and the data explorer. The rules live in src/main/import/.
  *
- * Registering also tells the setup wizard whether an import has been made
- * and tells auth which imports name a person.
+ * Registering also tells the setup wizard whether an import has been made,
+ * tells auth which imports name a person, and starts the job that deletes
+ * the value of every held row past its retention date (OD-20; 07 §7.4).
  */
 import { HELD_REVEAL_ACTIONS, type HeldRowKind } from '@shared/contracts/import'
 import { requireRole } from '../access/policy'
 import { registerPersonLinkCheck, registerSetupProbe, requireRecentReauth } from '../auth'
 import type { Db } from '../db/connection'
 import { catalogue, readRegister } from '../import/explorer'
-import { attributeHeld, discardHeld, heldList, heldSummary, revealHeld } from '../import/held'
+import { attributeHeld, discardHeld, expireHeld, heldList, heldSummary, revealHeld } from '../import/held'
 import { lastPasswordsCounts } from '../import/selections'
 import { chooseFile, commit, countImportsBy, importDone, importStatus, loadPasswords, preview, previewPasswords, saveReport, undo } from '../import/service'
 import { companiesHouseWatch } from '../integrations'
+import { intervalJob, registerJob } from '../jobs'
 import { handle } from './registry'
 
 /**
@@ -46,6 +48,9 @@ function revealAction(db: Db, req: unknown): string {
   return HELD_REVEAL_ACTIONS[row?.kind ?? 'email']
 }
 
+/** The retention date (07 §7.4): held rows past it are looked for two minutes after start, then every six hours. */
+export const HELD_EXPIRY = { name: 'import.heldExpiry', firstRunAfterMs: 120_000, everyMs: 6 * 60 * 60_000 } as const
+
 export function registerImportHandlers(): void {
   registerSetupProbe('import', (db) => importDone(db))
   registerPersonLinkCheck({
@@ -53,6 +58,12 @@ export function registerImportHandlers(): void {
     count: countImportsBy,
     describe: (n) => (n === 1 ? '1 workbook import they made' : `${n.toLocaleString('en-GB')} workbook imports they made`)
   })
+  registerJob(
+    intervalJob(HELD_EXPIRY.name, HELD_EXPIRY, (ctx) => {
+      const n = expireHeld(ctx.db, ctx.now())
+      if (n) ctx.log.info(`Held rows past their retention date: ${n} value${n === 1 ? '' : 's'} deleted.`)
+    })
+  )
 
   handle('import.status', (_req, ctx) => importStatus(ctx.db, ctx.requireActor()))
   handle('import.chooseFile', (_req, ctx) => chooseFile(ctx.requireActor(), ctx.now()))

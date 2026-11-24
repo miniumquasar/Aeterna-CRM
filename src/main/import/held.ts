@@ -57,6 +57,16 @@
  *       list the screen read a moment ago still discards what it can; when
  *       nothing was discarded, nothing is recorded. A re-import never revives
  *       a discarded row: the projector's intent for it is insert-only (§7.2).
+ *
+ *   expireHeld(db, now)
+ *       The retention date (OD-20; 07 §7.4), run by the import.heldExpiry
+ *       job. Every row still held whose expires_on is before today (London)
+ *       becomes 'expired', its value deleted, resolved now by nobody (the
+ *       app did it). One entry ('import.expireHeld', entity
+ *       'import_held_row', recorded as the app) gives the count and nothing
+ *       else; none is written when nothing expired. A row on its date is
+ *       kept. Nobody can extend a date: it is the practice's policy, not a
+ *       per-row choice. Returns how many rows expired.
  */
 import {
   HELD_DISCARD_MAX,
@@ -78,9 +88,9 @@ import {
 } from '@shared/contracts/import'
 import { CLIENT_LIMITS } from '@shared/contracts/clients'
 import type { WorkbookLoginOutcome } from '@shared/contracts/references'
-import { isCivilDate, type CivilDate } from '@shared/domain/dates'
+import { isCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
-import { recordChange } from '../access/audit'
+import { SYSTEM_ACTOR, recordChange } from '../access/audit'
 import { assertClientAccess, requireRole } from '../access/policy'
 import type { Db } from '../db/connection'
 import type { ImportHeldRowsRow } from '../db/schema.generated'
@@ -372,5 +382,30 @@ export function discardHeld(db: Db, actor: Actor, req: HeldDiscardInput | undefi
       recordChange(db, actor, { action: 'import.discardHeld', entity: 'import_held_row', entityId: null, summary: `Discarded ${rowsWord(discarded)} the import held back${left}`, after: { discarded, skipped } }, now)
     }
     return { discarded, skipped }
+  })()
+}
+
+// ── Retention (07 §7.4) ─────────────────────────────────────────────────────
+
+export function expireHeld(db: Db, now: Date): number {
+  const today = todayInLondon(now)
+  const at = now.toISOString()
+  return db.transaction((): number => {
+    const expired = db
+      .prepare(
+        `UPDATE import_held_rows
+            SET status = 'expired', payload_enc = NULL, resolved_at = ?, resolved_by = NULL, updated_at = ?, updated_by = NULL
+          WHERE status = 'held' AND expires_on < ?`
+      )
+      .run(at, at, today).changes
+    if (expired > 0) {
+      recordChange(
+        db,
+        SYSTEM_ACTOR,
+        { action: 'import.expireHeld', entity: 'import_held_row', entityId: null, summary: `Deleted the held values of ${rowsWord(expired)} past ${expired === 1 ? 'its' : 'their'} retention date`, after: { expired } },
+        now
+      )
+    }
+    return expired
   })()
 }
