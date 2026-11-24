@@ -7,7 +7,8 @@
  */
 import { useState, type ReactNode } from 'react'
 import { Ban, Check, FileDown, FileMinus, FolderOpen, Pencil, Printer, RotateCcw, Trash2, Wallet } from 'lucide-react'
-import { INVOICE_KIND_LABELS, RECEIPT_METHOD_LABELS, vatRateShort, type InvoiceDetail, type ReceiptRow } from '@shared/contracts/work'
+import type { InvoiceDetail, ReceiptRow } from '@shared/contracts/work'
+import { INVOICE_KIND_LABELS, RECEIPT_METHOD_LABELS, vatRateShort } from '@shared/domain/work'
 import { roleAtLeast } from '@shared/domain/roles'
 import { Amount, DateInput, Field, GlassButton, GlassModal, GlassTable, LoadProblem, Loading, Reference, TextArea, TextInput, toast, useConfirm, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
