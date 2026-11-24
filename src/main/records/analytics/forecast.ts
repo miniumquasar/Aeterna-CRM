@@ -23,7 +23,8 @@
  * progress by who did it, fees and money by the client's person.
  */
 import { FORECAST_MONTH_CHOICES, type Forecast, type ForecastKindRow, type ForecastMonth, type ForecastMonths, type ForecastPersonRow, type ForecastQuery, type ForecastWhose, type ForecastWipPerson } from '@shared/contracts/analytics'
-import { annualPence, type PersonRef, type ServiceFrequency } from '@shared/contracts/clients'
+import type { PersonRef, ServiceFrequency } from '@shared/contracts/clients'
+import { annualPence } from '@shared/domain/clients'
 import { DEADLINE_KIND_INFO, type DeadlineKind } from '@shared/domain/deadlines'
 import { liveClientsSql } from '@shared/domain/client-status'
 import { MONTHS_SHORT, todayInLondon, type CivilDate } from '@shared/domain/dates'
