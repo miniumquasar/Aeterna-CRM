@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 188 of 272 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 188 of 273 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **916 of 1109 done** |
+| **All** | | **916 of 1110 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 154 (35 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 155 (35 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -252,7 +252,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85, P3.87–P3.91a, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -3964,13 +3964,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(auth): split PeopleSection into a hook and a presenter`
 
 - [ ] P3.91 Split `screens/work/TaskDialog.tsx`
-  - Why: R-06 (222 lines; 2 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/TaskDialog.tsx`, `src/renderer/src/screens/work/TaskDialogView.tsx` (new), `src/renderer/src/screens/work/useTaskDialog.ts` (new)
+  - Why: R-06 (222 lines; 2 q, 2 m, 0 e, 0 c). `tests/renderer/work/screens.test.tsx` opens a new task for a client from a link and a task from a link, so no characterisation row is needed first.
+  - Files: `src/renderer/src/screens/work/TaskDialogView.tsx` (new), `src/renderer/src/screens/work/useTaskDialog.ts` (new); the container `TaskDialog.tsx` moves onto them in P3.91a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.87 and P3.89 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: two hooks, because a new task for a client starts from the client's name (as `useComposeDialog()` and `useComposeForm()` do): `useTaskDialog(task, prefill)` reads that client first (`clients.get`, only for a new task with a client to start from) and says when the form can open, with the client it starts from; `useTaskForm({ task, startClient, prefill, onClose, showClientLink })` holds the form once it can, so its state starts afresh from that client as today: what needs doing, the client (choosing another clears the deadline) and which of its open deadlines (`deadlines.forClient`, with the task's own deadline kept when it is no longer open), who has it (the person signed in for a new one), when it is due with Today, Tomorrow, Next week and No date, its priority, where it stands for a task being changed, notes, the dialog's own check and the fields a refusal names; Save runs `tasks.save` and Delete, after the same ask, `tasks.delete`, each invalidating through `WORK_QUERIES`, with the same toasts; Open the client file closes the dialog and goes to the client's Work tab from the hook, so the presenter imports no store; the deadline labels are only words for this dialog (nothing else re-derives them, so nothing moves to `@shared/domain`); `TaskDialogView` draws the form (still `WorkFormDialog`, `ClientPicker` and `Pair`) from what `useTaskForm()` returns, with the same words, classes and test ids, and raises no presenter-lint warning; with P3.91a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/work`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-task-dialog`
   - Commit: `refactor(work): split TaskDialog into a hook and a presenter`
+
+- [ ] P3.91a Draw the task dialog from its hooks and presenter
+  - Why: R-06; split off P3.91 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/work/TaskDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.91
+  - Acceptance: `TaskDialog.tsx` keeps its file name, its `TaskDialog` export with the same props and its `TaskDialogProps` and `TaskPrefill` types (re-exported from `useTaskDialog.ts`), so `TasksScreen.tsx`, `ClientWorkTab.tsx`, `HomeScreen.tsx`, `QuickActions.tsx`, `CalendarScreen.tsx` and `tests/renderer/work` import it unchanged; it calls `useTaskDialog()`, shows the same Opening… dialog while the client is read, then draws `TaskDialogView` with what `useTaskForm()` returns from a form component that mounts once the client is read, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.91 and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-task-dialog`
+  - Commit: `refactor(work): draw the task dialog from its hooks and presenter`
 
 - [x] P3.92 Split `screens/import/PasswordsPanel.tsx` — 266035d
   - Why: R-06 (213 lines; 0 q, 1 m, 0 e, 3 c)
