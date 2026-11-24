@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 190 of 273 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 190 of 274 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **918 of 1110 done** |
+| **All** | | **918 of 1111 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 155 (37 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 156 (37 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4375,13 +4375,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Note: Each of the HMRC and AML screens' header comments says what it shows, that the two were one screen with a tab each until OD-63, and which domain owns it (compliance, aml), without the old title or route id; git diff of each file shows only its header comment, and git grep -n "HMRC & AML\|hmrcAml" finds only the redirect in router.ts, its tests in router.test.ts, 02's note under the route table and the history in this plan and docs/PASSES.md. Gates on 78314e4: typecheck, lint, npm test 1,580 of 1,580 (renderer 301 of 301) and electron-vite build pass; no smoke, as nothing a person sees changed. The branch's merge with one Full check follows.
 
 - [ ] P3.95 Split the assistant kit
-  - Why: R-06 (162 lines; 1 q, 2 m, 1 e, 0 c)
-  - Files: `src/renderer/src/screens/assistant/kit.tsx`, `src/renderer/src/screens/assistant/AssistantKitView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantKit.ts` (new)
+  - Why: R-06 (162 lines; 1 q, 2 m, 1 e, 0 c). `tests/renderer/integrations/assistant.test.tsx` draws the set-up panel (its steps, Download, Check again and Choose another model) on the Assistant screen and in Settings → Assistant, and `tests/renderer/integrations/kit.test.ts` holds the kit's words, so no characterisation row is needed first (P3.6).
+  - Files: `src/renderer/src/screens/assistant/kit.tsx`, `src/renderer/src/screens/assistant/AssistantKitView.tsx` (new); the hook `useAssistantKit.ts` follows in P3.95a (rule 2: with the presenter-ratchet baselines that fall when `kit.tsx` stops calling the API and `useQueryClient()`, the split is four code files, as P3.75 found)
   - Depends on: P3.3, P3.49, P3.6
-  - Acceptance: the split acceptance in §3G; every component the kit exports keeps its name and props, so importers do not change; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `AssistantKitView.tsx` holds the kit's words (`aiStateText`, `bytesText`, `pullText`, `pullFraction`) and its drawn pieces, `PullProgressView` (the bar that fills, the sentence and Cancel the download) and `AssistantSetupView` (what is missing, the steps or the download, the last download to finish, Download the model here, Check again and Choose another model in Settings), each drawn from props with the same words, classes, test ids and roles, and raises no presenter-lint warning (Choose another model goes to Settings → Assistant through a callback, so the presenter imports no store); the words are only the kit's (nothing else re-derives them, so nothing moves to `@shared/domain`); `kit.tsx` re-exports the words by the same names, and `PullProgress` and `AssistantSetup` keep their names and props and draw their views, so `AssistantScreen.tsx`, `AssistantBriefing.tsx`, `useAssistantScreen.ts`, `settings/AssistantSection.tsx` and `tests/renderer/integrations` import from it unchanged; the existing renderer tests pass unchanged; with P3.95a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/integrations`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-assistant-kit`
   - Commit: `refactor(integrations): split the assistant kit into a hook and a presenter`
+
+- [ ] P3.95a Move the assistant kit's state and actions into its hook
+  - Why: R-06; split off P3.95 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as `kit.tsx` stops calling the API and `useQueryClient()`, which makes the split four code files.
+  - Files: `src/renderer/src/screens/assistant/useAssistantKit.ts` (new), `src/renderer/src/screens/assistant/kit.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.95
+  - Acceptance: `useAssistantKit.ts` holds `ASSISTANT_QUERIES`, `AiStatusState` and `useAiStatus(pollMs)` (`assistant.status`, polled every `pollMs` while not ready, and the `assistant.pullProgressed` event: the download as it moves along, the last one to finish, and the status and settings read again through a named part of `ASSISTANT_QUERIES` once it ends, where the hand-written keys were), Cancel the download (`assistant.cancelPull`, with the same toast) and the set-up panel's actions (`assistant.pullModel`, invalidating through a named part of `ASSISTANT_QUERIES` where `['assistant.status']` was written by hand, with the same toasts, and Choose another model, which goes to Settings → Assistant); `kit.tsx` keeps its file name and re-exports every name it exported before, so importers do not change, its `PullProgress` and `AssistantSetup` call the hook and draw their views, and it no longer calls the API or `useQueryClient()`; `API_BASELINE` in the presenter ratchet falls from 80 to 79 and `QUERY_CLIENT_BASELINE` from 8 to 7 in the same commit; the existing renderer tests pass unchanged; the split acceptance in §3G holds for P3.95 and this task together.
+  - Verify: `npm test -- tests/renderer/integrations tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-assistant-kit`
+  - Commit: `refactor(integrations): move the assistant kit's state and actions into its hook`
 
 - [ ] P3.96 Split `screens/aml/AmlCheckDialog.tsx`
   - Why: R-06 (485 lines; 1 q, 2 m, 0 e, 0 c)
