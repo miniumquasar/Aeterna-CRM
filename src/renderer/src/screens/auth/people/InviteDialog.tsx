@@ -6,13 +6,10 @@
  */
 import { useState } from 'react'
 import { Check, Copy, Mail, UserPlus } from 'lucide-react'
-import {
-  DEFAULT_INVITE_DAYS,
-  INVITE_EXPIRY_CHOICES,
-  ROLE_DESCRIPTIONS,
-  looksLikeEmail,
-  type InviteCreated
+import type {
+  InviteCreated
 } from '@shared/contracts/auth'
+import { DEFAULT_INVITE_DAYS, INVITE_EXPIRY_CHOICES, ROLE_DESCRIPTIONS, looksLikeEmail } from '@shared/domain/auth'
 import { ROLE_LABELS, ROLES, type Role } from '@shared/domain/roles'
 import { PRODUCT_NAME } from '@shared/product'
 import { instantToLondonDate } from '@shared/domain/dates'

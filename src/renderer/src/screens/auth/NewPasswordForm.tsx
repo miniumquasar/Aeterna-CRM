@@ -6,7 +6,8 @@
  */
 import { useState } from 'react'
 import { ArrowLeft, KeyRound } from 'lucide-react'
-import { MIN_PASSWORD_LENGTH, normaliseTotpCode, passwordProblem, TOTP_DIGITS, type PasswordChangeNeeded } from '@shared/contracts/auth'
+import type { PasswordChangeNeeded } from '@shared/contracts/auth'
+import { MIN_PASSWORD_LENGTH, normaliseTotpCode, passwordProblem, TOTP_DIGITS } from '@shared/domain/auth'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassButton, TextInput } from '@renderer/components/ui'
 import { useApiMutation } from '@renderer/lib/api'
