@@ -10,7 +10,7 @@
  * are marked for sealing.
  */
 import { SERVICE_KINDS, VAT_SCHEMES, type VatScheme, type VatStagger } from '@shared/contracts/clients'
-import type { ImportDueDateStat, ImportLeftOut } from '@shared/contracts/import'
+import { HELD_RETENTION_DAYS, type ImportDueDateStat, type ImportLeftOut } from '@shared/contracts/import'
 import { tableSpec } from '@shared/contracts/import-dictionary'
 import { addDays, addMonths, compareDates, daysBetween, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'
@@ -228,9 +228,10 @@ export const HISTORY_AFTER_DAYS = 90
 
 /**
  * How many days after the import a held email address or login is kept for
- * attribution before it is deleted (OD-20: 90, no per-row extension; 07 §7.4).
+ * attribution before it is deleted: the import contract's one number (OD-20;
+ * 07 §7.4), which the screen and the import.heldExpiry job read too.
  */
-export const HELD_RETENTION_DAYS = 90
+export { HELD_RETENTION_DAYS }
 
 /** The field-crypto context of a held row's sealed value (07 §7.1). */
 export const HELD_PAYLOAD_CONTEXT = 'import_held_rows.payload'
