@@ -1286,7 +1286,7 @@ stateDiagram-v2
 
 ### 13.10 Change the accounting period (target)
 
-07 §36.7; tasks C15.28 to C15.30a, C15.32b, C15.32d. Managers (a period over 18 months, or a second extension within 5 years, needs a partner with the exception and evidence); channels `accountingPeriods.list`, `.preview`, `.save`, `.remove` (proposed). Opened from the *Accounting periods* card on the client file's Deadlines tab, which lists each period with its source (*Recorded*, *From a filing*, *Worked out*, *Assumed shortened*) and the Companies House notes (*Record Companies House's period*, *Use Companies House's date*).
+07 §36.7; tasks C15.28 to C15.30a, C15.32b, C15.32d. Managers (a period over 18 months, or a second extension within 5 years, needs a partner with the exception and evidence); channels `accountingPeriods.list`, `.preview`, `.save`, `.remove` (declared and handled, P7.49; the screen is target). Opened from the *Accounting periods* card on the client file's Deadlines tab, which lists each period with its source (*Recorded*, *From a filing*, *Worked out*, *Assumed shortened*) and the Companies House notes (*Record Companies House's period*, *Use Companies House's date*).
 
 | Step | Behaviour | Status |
 |---|---|---|

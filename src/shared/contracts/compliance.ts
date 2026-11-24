@@ -16,14 +16,18 @@
  * managers and partners only.
  *
  * Deadlines can also be added, changed and removed by hand (07 §36.6):
- * see AddDeadlineInput and EditDeadlineInput; and a client's deadlines can
- * be stopped from a date and the stop undone (07 §36.5): see StopInput.
+ * see AddDeadlineInput and EditDeadlineInput; a client's deadlines can be
+ * stopped from a date and the stop undone (07 §36.5): see StopInput; and a
+ * client's accounting period can be changed, its deadlines moving with it
+ * (07 §36.7): see PeriodPreviewInput.
  *
  * Staff see only their own clients' deadlines, submissions and gaps;
  * managers and partners see everyone's. Only partners delete an HMRC
  * submission (a record the practice must keep).
  */
 import type { ClientStatus, ClientType, PersonRef } from './clients'
+import type { PeriodCheck } from '../domain/accounting-periods'
+import type { YearEnd } from '../domain/clients'
 import type { CivilDate } from '../domain/dates'
 import type { DeadlineKind, DeadlineUrgency, HmrcSubmissionKind, PlanFix } from '../domain/deadlines'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
@@ -67,6 +71,191 @@ export type AccountingPeriodOrigin = (typeof ACCOUNTING_PERIOD_ORIGINS)[number]
 /** A partner's exception to a limit of CA 2006 s392 (more than 18 months; an extension within 5 years). */
 export const ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS = ['over_18_months', 'align_group', 'administration', 'secretary_of_state'] as const
 export type AccountingPeriodLimitException = (typeof ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS)[number]
+
+/*
+ * Changing a client's accounting period (07 §36.7, C15.29; who may, OD-53
+ * and §30.7): the Accounting periods card's list, and the Change dialog's
+ * preview, save and remove. Listing is for everyone who may see the client;
+ * the preview, the save and the remove are for managers and partners, and a
+ * period over 18 months or a second extension within 5 years (CA 2006
+ * s392(5), s392(3)) only for a partner recording the exception, with its
+ * reason. The preview runs the save and rolls it back, so it shows what the
+ * save does and writes nothing; the save and the remove are writes, refused
+ * while read-only. Each carries the day HMRC's notice to file was served
+ * (`ctNoticeServedOn`, FA 1998 Sch 18 para 14(1)(d), P7.46b). The service is
+ * src/main/records/compliance/periods.ts.
+ */
+
+/** Where a listed period came from, as the Accounting periods card names it (07 §36.7, *The screens*). */
+export const LISTED_PERIOD_SOURCES = ['recorded', 'filing', 'worked_out', 'assumed_shortened'] as const
+export type ListedPeriodSource = (typeof LISTED_PERIOD_SOURCES)[number]
+
+export const LISTED_PERIOD_SOURCE_LABELS: Record<ListedPeriodSource, string> = {
+  recorded: 'Recorded',
+  filing: 'From a filing',
+  worked_out: 'Worked out',
+  assumed_shortened: 'Assumed shortened'
+}
+
+/** Who a person can record a period as fixed by: their own change, or Companies House's period as it is. A stop records its own (07 §36.5). */
+export const PERIOD_INPUT_ORIGINS = ['person', 'companies_house'] as const satisfies readonly AccountingPeriodOrigin[]
+export type PeriodInputOrigin = (typeof PERIOD_INPUT_ORIGINS)[number]
+
+/** The longest each text may be. */
+export const PERIOD_LIMITS = { reason: 500, evidence: 2000, exceptionReason: 500 } as const
+
+/** A period as the card lists it. */
+export interface ListedPeriod {
+  /** The accounting_periods row, for a recorded period; null for one the generator gives. */
+  id: number | null
+  /** A period of account, or a Corporation Tax period only. */
+  scope: AccountingPeriodScope
+  startsOn: CivilDate
+  endsOn: CivilDate
+  source: ListedPeriodSource
+  /** 'Recorded', 'From a filing', 'Worked out' or 'Assumed shortened'. */
+  sourceLabel: string
+  /** The company's first period, from incorporation. */
+  first: boolean
+  /** A recorded period's values; null for the others. */
+  change: AccountingPeriodChange | null
+  origin: AccountingPeriodOrigin | null
+  referenceDate: CivilDate | null
+  noticeOn: CivilDate | null
+  /** The day HMRC's notice to file was served (P7.46b). */
+  ctNoticeServedOn: CivilDate | null
+  reason: string | null
+  evidence: string | null
+  limitException: AccountingPeriodLimitException | null
+  limitExceptionReason: string | null
+}
+
+export interface PeriodList {
+  clientId: number
+  client: string
+  /** The year end the periods follow after the last recorded one: the record's, or Companies House's accounting reference date; null for neither. */
+  yearEnd: YearEnd | null
+  /** By end, periods of account before Corporation Tax periods ending the same day. */
+  periods: ListedPeriod[]
+}
+
+export interface PeriodPreviewInput {
+  clientId: number
+  /** The recorded period to change; left out, a new one is recorded. */
+  id?: number | null
+  /** Left out, a period of account. */
+  scope?: AccountingPeriodScope
+  startsOn: CivilDate
+  endsOn: CivilDate
+  change: AccountingPeriodChange
+  /** Left out, a person's change. */
+  origin?: PeriodInputOrigin
+  /** The accounting reference date, when the period is made up to a date within 7 days of it (CA 2006 s390(3)). */
+  referenceDate?: CivilDate | null
+  /** The day the AA01 notice was given: required for a person's shortened or extended change. */
+  noticeOn?: CivilDate | null
+  /** The day HMRC's notice to file was served (FA 1998 Sch 18 para 14(1)(d), P7.46b). */
+  ctNoticeServedOn?: CivilDate | null
+  /** Required to save; a preview can be asked without it. */
+  reason?: string | null
+  evidence?: string | null
+  /** A partner's exception to a limit of CA 2006 s392, with why. */
+  limitException?: AccountingPeriodLimitException | null
+  limitExceptionReason?: string | null
+  /**
+   * A change of the accounting reference date (change the year end from now
+   * on): the client's year end becomes it, and the period recorded is the
+   * transitional one, ending on it. Left out, or the same as the year end
+   * now, the year end stays.
+   */
+  yearEnd?: YearEnd | null
+}
+
+export interface PeriodSaveInput extends PeriodPreviewInput {
+  reason: string
+}
+
+/** The period as the change records it. */
+export interface PeriodValues {
+  /** The recorded period changed, or null for a new one (the save's result gives its id). */
+  id: number | null
+  scope: AccountingPeriodScope
+  startsOn: CivilDate
+  endsOn: CivilDate
+  change: AccountingPeriodChange
+  origin: AccountingPeriodOrigin
+  referenceDate: CivilDate | null
+  noticeOn: CivilDate | null
+  /** The day HMRC's notice to file was served (P7.46b). */
+  ctNoticeServedOn: CivilDate | null
+  reason: string | null
+  evidence: string | null
+  limitException: AccountingPeriodLimitException | null
+  limitExceptionReason: string | null
+}
+
+/** A deadline as the preview and the results list it: the stop's shape (`StopRow`). */
+export type PeriodDeadline = StopRow
+
+/** An open generated row moved in place onto another period, keeping its id: as it is after, and where it was. */
+export interface MovedDeadline extends PeriodDeadline {
+  fromPeriodEnd: CivilDate
+  fromDueDate: CivilDate
+  /** What it was for before: 'Annual accounts · Year ending 31 Mar 2027'. */
+  fromLabel: string
+}
+
+/** An open generated row on the same period with another due date. */
+export interface RedatedDeadline extends PeriodDeadline {
+  fromDueDate: CivilDate
+}
+
+/** An open imported or manual row of a period the change touches, which the rules never change: the plan's note on it. */
+export interface NotedDeadline extends PeriodDeadline {
+  note: string
+}
+
+/** What a change did, or would do, to the client's deadlines. */
+export interface PeriodEffect {
+  moved: MovedDeadline[]
+  redated: RedatedDeadline[]
+  /** Rows the rules added. */
+  added: PeriodDeadline[]
+  /** Retired rows back on the list, on the same id. */
+  revived: PeriodDeadline[]
+  /** Touched or overdue rows of periods that are gone: kept as not needed. */
+  retired: PeriodDeadline[]
+  /** Untouched rows of periods that are gone: deleted. */
+  removed: PeriodDeadline[]
+  noted: NotedDeadline[]
+}
+
+export interface PeriodPreview extends PeriodEffect {
+  clientId: number
+  client: string
+  period: PeriodValues
+  /** The year end on the client's record, and the one the change sets (null: it stays). */
+  yearEnd: { before: YearEnd | null; after: YearEnd | null }
+  /** checkAccountingPeriod()'s errors and warnings; with an error, nothing is run and the lists are empty. */
+  check: PeriodCheck
+  /** The steps Part C's circuit breaker would count (§36.8): 0 until it counts a previewed change. */
+  breakerCount: number
+}
+
+export interface PeriodSaveResult extends PeriodPreview {
+  /** The accounting_periods row recorded or changed. */
+  periodId: number
+}
+
+export interface PeriodRemoveResult extends PeriodEffect {
+  clientId: number
+  client: string
+  /** The accounting_periods row removed, as it was. */
+  periodId: number
+  period: PeriodValues
+  /** The year end before, and the one put back (null: it stays). */
+  yearEnd: { before: YearEnd | null; after: YearEnd | null }
+}
 
 /**
  * Which open deadlines to show by due date. 'overdue' is those past their due
@@ -877,6 +1066,19 @@ export interface ComplianceContract {
   /** Undoes the client's latest stop (managers and partners). */
   'deadlines.undoStop': ChannelSpec<{ clientId: number }, UndoStopResult>
 
+  /** The client's accounting periods with their sources, for the Accounting periods card (everyone who may see the client). */
+  'accountingPeriods.list': ChannelSpec<{ clientId: number }, PeriodList>
+  /** What recording or changing a period would do (managers and partners): the check, and the save run and rolled back, so nothing is written. */
+  'accountingPeriods.preview': ChannelSpec<PeriodPreviewInput, PeriodPreview>
+  /**
+   * Records a period or changes a recorded one, and moves its deadlines, in
+   * one transaction (managers and partners; over 18 months or a second
+   * extension within 5 years, a partner recording the exception).
+   */
+  'accountingPeriods.save': ChannelSpec<PeriodSaveInput, PeriodSaveResult>
+  /** Removes a recorded period and works its deadlines out again (managers and partners); refused while a filed row depends on it. */
+  'accountingPeriods.remove': ChannelSpec<{ id: number }, PeriodRemoveResult>
+
   'hmrc.list': ChannelSpec<HmrcListQuery, HmrcList>
   'hmrc.get': ChannelSpec<{ id: number }, HmrcSubmission>
   'hmrc.save': ChannelSpec<SaveSubmissionInput, SubmissionSaveResult>
@@ -910,6 +1112,11 @@ export const complianceChannels = {
   'deadlines.previewStop': { kind: 'read' },
   'deadlines.stop': { kind: 'write' },
   'deadlines.undoStop': { kind: 'write' },
+
+  'accountingPeriods.list': { kind: 'read' },
+  'accountingPeriods.preview': { kind: 'read' },
+  'accountingPeriods.save': { kind: 'write' },
+  'accountingPeriods.remove': { kind: 'write' },
 
   'hmrc.list': { kind: 'read' },
   'hmrc.get': { kind: 'read' },
