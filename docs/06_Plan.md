@@ -3916,12 +3916,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.90 Split `screens/settings/PeopleSection.tsx`
   - Why: R-06 (245 lines; 1 q, 3 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/settings/PeopleSection.tsx`, `src/renderer/src/screens/settings/PeopleSectionView.tsx` (new), `src/renderer/src/screens/settings/usePeopleSection.ts` (new)
+  - Files: `src/renderer/src/screens/settings/PeopleSectionView.tsx` (new), `src/renderer/src/screens/settings/usePeopleSection.ts` (new); the container `PeopleSection.tsx` moves onto them in P3.90a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.85 and P3.85a, and P3.88 and P3.88a found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `usePeopleSection()` holds the section's query (`people.list`: everyone who can sign in, the invitations waiting, the practice's idle policy and how many wrong passwords lock an account) with the firm's name from `useAuthStatus()`, and gives loading, a problem with Try again, or the section; it holds the open person (by id, so the dialog shows them as last read), whether Invite someone is open, a renewed invitation's code shown once, how many are signed in now and whose account is locked, and the section's three mutations: `people.renewInvite` (New code, showing the code dialog, with the busy invitation named) and `people.cancelInvite` (after asking, with its toast), both invalidating through the auth domain's `PEOPLE_QUERIES` (from `usePersonDialog.ts`, not a hand-written key), and `people.setIdlePolicy` (with its toast), invalidating through `IDLE_POLICY_QUERIES` (defined and exported there: the people list, `auth.session` and `account.get`, as before); `PeopleSectionView.tsx` exports `PeopleSectionView`, which draws the line of counts, Invite someone, the locked line, the people in `GlassTable`, the empty state for a practice of one, the invitations with New code and Cancel, Keeping sign-ins safe with the idle choice and the wrong-password words, and the person, invitation and new-code dialogs, from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; the section has no raw `<table>`; `tests/renderer/auth/people.test.tsx` already exercises the section (the counts, the locked line, the invitation, opening a person, inviting someone and the code shown once) and `tests/renderer/auth/totp.test.tsx` draws it too, so no characterisation test is added (§3H); with P3.90a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-people-section`
   - Commit: `refactor(auth): split PeopleSection into a hook and a presenter`
+
+- [ ] P3.90a Draw Settings → People from its hook and presenter
+  - Why: R-06; split off P3.90 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/settings/PeopleSection.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.90
+  - Acceptance: `PeopleSection.tsx` keeps its file name and its default export with no props, so `sections.ts` and the tests do not change; it calls `usePeopleSection()` and draws `Loading` ("Loading people…") or `LoadProblem` ("People couldn’t be loaded", with Try again) as before, or `PeopleSectionView` with what the hook returns (the columns and the inner `Invitations` and `IdlePolicy` go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 85 to 84 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the section never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.90 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-people-section`
+  - Commit: `refactor(auth): draw Settings → People from its hook and presenter`
 
 - [ ] P3.91 Split `screens/work/TaskDialog.tsx`
   - Why: R-06 (222 lines; 2 q, 2 m, 0 e, 0 c)
