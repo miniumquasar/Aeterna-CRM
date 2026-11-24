@@ -8,6 +8,12 @@
  * or both, each with its own date), then the preview, then the stop; and
  * Undo, on the banner and on the toast after stopping.
  *
+ * The client edit dialog's offer on Ceased or Dissolved (07 §36.5, C15.30a)
+ * arrives with `stop: 'facts'` in the client file's route: the dialog is
+ * open at its first step while the route asks, for a manager or partner
+ * and not while read-only (as the route's `edit` param), and closing it
+ * takes the param out of the route, so Back doesn't open it again.
+ *
  * The channels:
  *  - `deadlines.previewStop`: what the stop would do, written and rolled
  *    back by main, so it writes nothing;
@@ -31,8 +37,10 @@ import type { StopFact, StopPreview, StopRow, StopStatus } from '@shared/contrac
 import type { CivilDate } from '@shared/domain/dates'
 import { roleAtLeast } from '@shared/domain/roles'
 import { toast } from '@renderer/components/ui'
+import { useReadOnly } from '@renderer/components/licence/useLicence'
 import { useApiMutation, type ApiCallError } from '@renderer/lib/api'
 import { formatDate } from '@renderer/lib/format'
+import { navigate, useRoute } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
 import { CLIENT_QUERIES, refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMPLIANCE_QUERIES, useDeadlineActions } from '../kit'
@@ -105,6 +113,10 @@ export interface StopDeadlinesOptions {
 
 export function useStopDeadlines(clientId: number, { available, stoppedOn, tradingStoppedOn }: StopDeadlinesOptions): StopDeadlinesState {
   const manager = roleAtLeast(useActor()?.role, 'manager')
+  const readOnly = useReadOnly().readOnly
+  const route = useRoute()
+  /** The edit dialog's offer asks for the dialog at its first step. */
+  const asked = route.id === 'clientFile' && route.params.stop === 'facts'
   const problemId = useId()
   const actions = useDeadlineActions()
 
@@ -144,9 +156,25 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
     else setProblem(f.message)
   }
 
+  /** Back to the first step with nothing filled in. */
+  const reset = (): void => {
+    setStep('facts')
+    setFactRaw('ceased')
+    setCeasedOnRaw(null)
+    setTradingCeasedOnRaw(null)
+    setPreview(null)
+    setNotNeededRaw(new Set())
+    setStatusRaw(STATUS_UNCHANGED)
+    fresh()
+  }
+
   const close = (): void => {
     setOpen(false)
-    setPreview(null)
+    reset()
+    if (!asked) return
+    // Out of the route, replaced, so Back doesn't open the dialog again.
+    const { stop: _stop, ...rest } = route.params
+    navigate('clientFile', rest, { replace: true })
   }
 
   /** What the form says before anything is sent: only the dates left empty. */
@@ -239,9 +267,10 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
   }
 
   const from = stoppedOn ?? tradingStoppedOn
+  const offered = available && manager
 
   return {
-    available: available && manager,
+    available: offered,
     stopped: from ? { from, ceasedOn: stoppedOn, tradingStoppedOn } : null,
     canUndo: manager,
     undoing: undoIt.isPending,
@@ -254,7 +283,7 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
     },
     dismissReopen: () => setReopenRows([]),
 
-    open,
+    open: open || (asked && offered && !readOnly),
     step,
     fact,
     setFact: changed(setFactRaw),
@@ -284,14 +313,7 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
     problemId,
     stopping: stopIt.isPending,
     start: () => {
-      setStep('facts')
-      setFactRaw('ceased')
-      setCeasedOnRaw(null)
-      setTradingCeasedOnRaw(null)
-      setPreview(null)
-      setNotNeededRaw(new Set())
-      setStatusRaw(STATUS_UNCHANGED)
-      fresh()
+      reset()
       setOpen(true)
     },
     submit,

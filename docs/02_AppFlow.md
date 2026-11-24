@@ -633,7 +633,7 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `activity` | Activity | — | staff | `tab` (`today` default \| `notifications`) | `screens/activity/ActivityScreen.tsx` |
 | `onboardingGaps` | Onboarding gaps | — | staff | — | `screens/compliance/OnboardingGapsScreen.tsx` |
 | `practice` | Practice details | — | staff | — | `screens/practice/PracticeScreen.tsx` |
-| `clientFile` | Client file | — | staff | `clientId` (required), `tab` (§11.17), `edit` (`details`, `references`, `contact` or `practice`: opens the edit dialog at that group on arrival, and closing it takes the param out of the route; anything else is ignored, and so is the param while read-only) | `screens/clients/ClientFileScreen.tsx` |
+| `clientFile` | Client file | — | staff | `clientId` (required), `tab` (§11.17), `edit` (`details`, `references`, `contact` or `practice`: opens the edit dialog at that group on arrival, and closing it takes the param out of the route; anything else is ignored, and so is the param while read-only), `stop` (`facts`, with `tab: 'deadlines'`: opens *Stop deadlines…* at its first step on arrival for a manager or partner, sent by the edit dialog's offer on Ceased or Dissolved, §13.9; closing it takes the param out of the route; ignored for staff and while read-only; `useStopDeadlines.ts`) | `screens/clients/ClientFileScreen.tsx` |
 | `import` | Import | — | partner | — | `screens/import/ImportScreen.tsx` |
 | `data` | Data explorer | — | manager | `table`, `clientId` (initial values) | `screens/data/DataExplorer.tsx` |
 | `issues` | Data issues | — | staff | `view`, `severity`, `source`, `search`, `clientId` (initial values) | `screens/data/IssuesScreen.tsx` |
