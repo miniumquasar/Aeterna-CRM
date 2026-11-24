@@ -1,7 +1,7 @@
 /**
  * The client file's Issues tab: the data issues about this client, open
- * ones first, worked through one at a time or many with the tick boxes.
- * Owned by the aml domain.
+ * ones first, worked through one at a time (the dialog moves down the list,
+ * P5.36) or many with the tick boxes. Owned by the aml domain.
  */
 import { useState } from 'react'
 import { CircleCheck } from 'lucide-react'
@@ -70,7 +70,7 @@ export default function ClientIssuesTab({ clientId }: ClientFileTabProps): JSX.E
           />
         </div>
       </GlassCard>
-      {open && <IssueDialog issue={open} onClose={() => setOpen(null)} />}
+      {open && <IssueDialog issue={open} issues={d.rows} onClose={() => setOpen(null)} />}
     </div>
   )
 }

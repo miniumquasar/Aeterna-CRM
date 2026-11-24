@@ -4,7 +4,8 @@
  * due first, tiles, chips, Record a check), the client file's AML tab (the
  * standing, the retention rule, the check dialog's enhanced due diligence
  * rule), Data issues (bulk resolve, waiving with a reason, the dialog's
- * record link, a problem with Try again in place of the totals, the kind
+ * record link, working down the list in the dialog with Previous and Next,
+ * a problem with Try again in place of the totals, the kind
  * select, column and label, and All N matching… counted first) and the
  * audit log (changed fields in words, the detail, the chain check).
  * Made-up data only.
@@ -369,6 +370,84 @@ describe('the Data issues screen', () => {
     await waitFor(() => expect(callsTo(bridge, 'issues.setNote')).toEqual([{ id: 7, note: 'Asked the client for the HMRC letter.' }]))
     await user.click(within(dialog).getByRole('button', { name: 'Open the client' }))
     expect(useRouter.getState().location).toMatchObject({ id: 'clientFile', params: { clientId: 1, tab: 'overview' } })
+  })
+
+  it('works down the list in the dialog: each change moves on to the next issue, Previous and Next move through it, the last change closes it, and Escape closes it', async () => {
+    const held = [
+      issue({ id: 21, title: 'The UTR doesn’t pass its check' }),
+      issue({ id: 22, title: 'The VAT number doesn’t pass its check', field: 'vat_number', fieldLabel: 'VAT number' }),
+      issue({ id: 23, title: 'The PAYE reference is a placeholder', field: 'paye_reference', fieldLabel: 'PAYE reference' })
+    ]
+    const changed = new Map<number, string>()
+    const bridge = installBridge({
+      // The open view: an issue leaves it once resolved or waived.
+      'issues.list': () => {
+        const open = issues(held.filter((i) => !changed.has(i.id)))
+        return ok({ ...open, facets: { ...open.facets, status: { ...open.facets.status, resolved: changed.size } } })
+      },
+      'issues.summary': () => ok(issueSummary),
+      'issues.setStatus': (req) => {
+        const r = req as { ids: number[]; status: string }
+        for (const id of r.ids) changed.set(id, r.status)
+        return ok({ changed: r.ids.length, issues: [] })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <IssuesScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    const shows = (dialog: HTMLElement, title: string): void => {
+      expect(within(dialog).getByText(title)).toBeTruthy()
+    }
+    // Escape closes it as before, changing nothing.
+    await user.click(await screen.findByRole('row', { name: /Open the issue “The UTR doesn’t pass its check”/ }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(callsTo(bridge, 'issues.setStatus')).toHaveLength(0)
+
+    // Next and Previous move through the list, with the issue's place in it.
+    await user.click(screen.getByRole('row', { name: /Open the issue “The UTR doesn’t pass its check”/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('issue-position').textContent).toBe('Issue 1 of 3')
+    expect((within(dialog).getByTestId('issue-previous') as HTMLButtonElement).disabled).toBe(true)
+    await user.click(within(dialog).getByTestId('issue-next'))
+    shows(dialog, 'The VAT number doesn’t pass its check')
+    expect(within(dialog).getByText('Field: VAT number')).toBeTruthy()
+    expect(within(dialog).getByTestId('issue-position').textContent).toBe('Issue 2 of 3')
+    await user.click(within(dialog).getByTestId('issue-previous'))
+    shows(dialog, 'The UTR doesn’t pass its check')
+    expect(within(dialog).getByTestId('issue-position').textContent).toBe('Issue 1 of 3')
+
+    // Resolving the first keeps the dialog open on the second, the toast saying what became of the first.
+    await user.click(within(dialog).getByTestId('issue-resolve'))
+    await waitFor(() => expect(callsTo(bridge, 'issues.setStatus')).toEqual([{ ids: [21], status: 'resolved', reason: null }]))
+    expect(await screen.findByText('1 issue marked resolved')).toBeTruthy()
+    await waitFor(() => shows(dialog, 'The VAT number doesn’t pass its check'))
+    await waitFor(() => expect(within(dialog).getByTestId('issue-position').textContent).toBe('Issue 1 of 2'))
+
+    // Waiving the second, with a reason, moves on to the third.
+    await user.click(within(dialog).getByRole('button', { name: 'Waive…' }))
+    const waive = await screen.findByRole('dialog', { name: 'Waive this issue?' })
+    await user.type(within(waive).getByLabelText(/Why it isn’t a problem/), 'HMRC confirmed it by letter.')
+    await user.click(within(waive).getByTestId('issues-waive-confirm'))
+    await waitFor(() => expect(callsTo(bridge, 'issues.setStatus').at(-1)).toEqual({ ids: [22], status: 'waived', reason: 'HMRC confirmed it by letter.' }))
+    expect(await screen.findByText('1 issue waived')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Waive this issue?' })).toBeNull())
+    await waitFor(() => shows(dialog, 'The PAYE reference is a placeholder'))
+    expect(within(dialog).getByText('Field: PAYE reference')).toBeTruthy()
+    // The only issue left in the list: no place to show, nothing to move to.
+    await waitFor(() => expect(within(dialog).queryByTestId('issue-position')).toBeNull())
+
+    // Resolving the last one closes the dialog.
+    await user.click(within(dialog).getByTestId('issue-resolve'))
+    await waitFor(() => expect(callsTo(bridge, 'issues.setStatus').at(-1)).toEqual({ ids: [23], status: 'resolved', reason: null }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(callsTo(bridge, 'issues.setStatus')).toHaveLength(3)
+    expect((await screen.findAllByText('1 issue marked resolved')).length).toBeGreaterThan(0)
   })
 
   it('shows a problem with Try again in place of the totals when they can’t be worked out, and the list still works', async () => {

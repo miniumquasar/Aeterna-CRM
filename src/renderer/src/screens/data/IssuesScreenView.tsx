@@ -2,8 +2,8 @@
  * Data issues, drawn: the header with its line and four totals (each a link
  * to the list narrowed), the search, the view, severity, source and kind
  * filters, the bulk bar, the list with its empty states, and the issue
- * dialog; or the screen's load problem, or the welcome when nothing has ever
- * been raised.
+ * dialog, given the list's rows to work down (P5.36); or the screen's load
+ * problem, or the welcome when nothing has ever been raised.
  * Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it
  * shows and does comes from useIssuesScreen(). Owned by the aml domain.
  */
@@ -20,7 +20,7 @@ const SEVERITY_OPTIONS = ISSUE_SEVERITIES.map((s) => ({ value: s, label: ISSUE_S
 
 export function IssuesScreenView(s: IssuesScreenState): JSX.Element {
   const { data, summary: t, filtered } = s
-  const dialog = s.openIssue && <IssueDialog issue={s.openIssue} onClose={() => s.setOpenIssue(null)} />
+  const dialog = s.openIssue && <IssueDialog issue={s.openIssue} issues={data?.rows} onClose={() => s.setOpenIssue(null)} />
 
   if (s.problem) {
     return (
