@@ -29,6 +29,15 @@ export type CommDirection = (typeof COMM_DIRECTIONS)[number]
 
 export const COMM_DIRECTION_LABELS: Record<CommDirection, string> = { outgoing: 'To the client', incoming: 'From the client' }
 
+/** Whether an item on this channel went one way or the other: calls and messages do, notes and meetings don't. */
+export const channelHasDirection = (channel: CommChannel): boolean => channel !== 'note' && channel !== 'meeting'
+
+/** Which way an item logged by hand usually went: a call is usually one made, a message one received. */
+export const usualDirection = (channel: CommChannel): CommDirection => (channel === 'call' ? 'outgoing' : 'incoming')
+
+/** Whether an item on this channel takes how long it lasted: calls and meetings. */
+export const channelHasDuration = (channel: CommChannel): boolean => channel === 'call' || channel === 'meeting'
+
 /**
  * What happened to a message sent from the app:
  *   logged   recorded by hand (a call, a meeting, a note, a message received)

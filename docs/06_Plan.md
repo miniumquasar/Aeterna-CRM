@@ -3906,13 +3906,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Note: OverviewTab.tsx now draws OverviewTabView with what useOverviewTab(clientId) returns (name, default export and ClientFileTabProps kept, so clientFileTabs.ts and tests/renderer/clients import it unchanged), filling the briefing slot with AssistantBriefing and, once the client is read, the overview slot with a panel that draws ClientOverviewView from useClientOverview(client), its dialog slot holding ServiceDialog, ClientEditDialog or ContactDialog while one is open; the presenter ratchet's API_BASELINE falls from 86 to 85 in the same commit (QUERY_CLIENT_BASELINE unchanged at 9, both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.86 the split acceptance holds. Targeted checks on c64f01c: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/clients, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.87 Split `screens/comms/LogDialog.tsx`
-  - Why: R-06 (261 lines; 1 q, 3 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/comms/LogDialog.tsx`, `src/renderer/src/screens/comms/LogDialogView.tsx` (new), `src/renderer/src/screens/comms/useLogDialog.ts` (new)
+  - Why: R-06 (261 lines; 1 q, 3 m, 0 e, 0 c). `tests/renderer/comms/screens.test.tsx` logs a call through the dialog, so no characterisation row is needed first.
+  - Files: `src/renderer/src/screens/comms/LogDialogView.tsx` (new), `src/renderer/src/screens/comms/useLogDialog.ts` (new), `src/shared/domain/comms.ts`; the container `LogDialog.tsx` moves onto them in P3.87a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.84 and P3.86 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useLogDialog(props)` takes the dialog's props (`clientId`, `item`, `channel`, `onClose`) and holds its query (`comms.timeline`, for the client's name and code in the description and the contacts offered for Who it was with) and its three mutations (`comms.log` for a new item, `comms.update` for a change, and `comms.completeFollowUp` after a save that ticks or unticks The follow-up is done, each invalidating through `COMMS_QUERIES`, with the same toasts), the title, the save label, saving, Save, the problem and the field errors (the dialog's own checks for the text, when and how long, and a refusal that names a field), a message sent from the app changing only its follow-up, what happened (fixed once an item exists) and which way, when (no later than today) and the time, how long, who it was with, the subject for an email, the text and its label, the follow-up date with Tomorrow, In a week, In a month and No follow-up, and the follow-up done; which channels have a direction, which way one logged by hand usually went and which take how long they lasted come from `@shared/domain/comms` (`channelHasDirection`, `usualDirection`, `channelHasDuration`, the rule `directionFor` in `src/main/records/comms/communications.ts` follows), and the channels, labels and limits from `@shared/domain/comms`, not the contract; `LogDialogView` draws the dialog (still `CommsFormDialog`) from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; with P3.87a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/comms/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-log-dialog`
   - Commit: `refactor(comms): split LogDialog into a hook and a presenter`
+
+- [ ] P3.87a Draw the log dialog from its hook and presenter
+  - Why: R-06; split off P3.87 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/comms/LogDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.87
+  - Acceptance: `LogDialog.tsx` keeps its file name, its `LogDialog` export with the same props and its `LogDialogProps` type (re-exported from `useLogDialog.ts`), so `ClientConversation.tsx` and `tests/renderer/comms` import it unchanged; it calls `useLogDialog()` and draws `LogDialogView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/comms` pass unchanged; the split acceptance in §3G holds for P3.87 and this task together.
+  - Verify: `npm test -- tests/renderer/comms tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-log-dialog`
+  - Commit: `refactor(comms): draw the log dialog from its hook and presenter`
 
 - [ ] P3.88 Split `screens/companies-house/ClientCompaniesHouseTab.tsx`
   - Why: R-06 (256 lines; 3 q, 0 m, 1 e, 0 c)
