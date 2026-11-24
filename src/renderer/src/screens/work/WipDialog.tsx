@@ -6,8 +6,10 @@
  */
 import { useState } from 'react'
 import { FileText } from 'lucide-react'
-import { SERVICE_KINDS } from '@shared/contracts/clients'
-import { WIP_KINDS, WIP_KIND_LABELS, formatMinutes, timeValue, type WipEntry, type WipInput, type WipKind } from '@shared/contracts/work'
+import { SERVICE_KINDS } from '@shared/domain/clients'
+import type { WipEntry, WipInput, WipKind } from '@shared/contracts/work'
+import { WIP_KINDS, WIP_KIND_LABELS, formatMinutes } from '@shared/domain/work'
+import { timeValue } from '@shared/domain/money'
 import { Amount, Checkbox, DateInput, Field, GlassButton, GlassModal, MoneyInput, Segmented, Select, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatAmountText, formatDate } from '@renderer/lib/format'
