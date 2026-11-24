@@ -6,6 +6,27 @@
  * note, when they don't pass.
  */
 import { useMemo, useState, type ReactNode } from 'react'
+import type {
+  ClientContact,
+  ClientLink,
+  ClientMember,
+  DeclarationStatus,
+  FilingRoute,
+  IncomeSource,
+  IncomeSourceKind,
+  LinkKind,
+  MemberKind,
+  OtherName,
+  OtherNameKind,
+  PayrollFrequency,
+  PayrollScheme,
+  PayrollStatus,
+  PayrollYear,
+  PensionScheme,
+  RtiStatus,
+  SaRegistration,
+  SaStatus
+} from '@shared/contracts/clients'
 import {
   DECLARATION_STATUSES,
   DECLARATION_STATUS_LABELS,
@@ -32,27 +53,8 @@ import {
   linkStatement,
   normaliseTaxYear,
   phoneProblem,
-  taxYearOn,
-  type ClientContact,
-  type ClientLink,
-  type ClientMember,
-  type DeclarationStatus,
-  type FilingRoute,
-  type IncomeSource,
-  type IncomeSourceKind,
-  type LinkKind,
-  type MemberKind,
-  type OtherName,
-  type OtherNameKind,
-  type PayrollFrequency,
-  type PayrollScheme,
-  type PayrollStatus,
-  type PayrollYear,
-  type PensionScheme,
-  type RtiStatus,
-  type SaRegistration,
-  type SaStatus
-} from '@shared/contracts/clients'
+  taxYearOn
+} from '@shared/domain/clients'
 import { todayInLondon } from '@shared/domain/dates'
 import { payeReferenceProblem, taxYearProblem, validateLinkInput } from '@shared/domain/registers'
 import { checkAccountsOfficeReference, checkLetterCode, checkNino, checkPayeReference, checkUtr, formatAccountsOfficeReference, formatUtr } from '@shared/domain/references'
