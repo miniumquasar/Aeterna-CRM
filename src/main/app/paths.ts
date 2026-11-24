@@ -15,11 +15,16 @@
  * what it points at) and never in a backup (a restore on another PC must not
  * inherit a path).
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { isAbsolute, join, posix, resolve, win32 } from 'node:path'
 import { DATA_FOLDER_NAME } from '@shared/product'
 
-/** `network` for a UNC path or a mapped network drive; everything else is `local`. */
+/**
+ * `network` for a UNC path or a mapped network drive, and, with the
+ * `networkFolders` switch on, for a root on a Mac that is on another device
+ * from the home folder (07 §56.5); everything else is `local`.
+ */
 export type DataRootKind = 'local' | 'network'
 
 export interface DataPaths {
@@ -122,6 +127,13 @@ export interface RootProbe {
   platform: NodeJS.Platform
   /** True when a drive letter (`Z:`) is mapped to a network share. */
   isNetworkDrive: (drive: string) => boolean
+  /**
+   * The id of the device a path is on (`stat`'s `dev`), or null when nothing
+   * is there; throws when it can't be read. Asked only on a Mac with the
+   * `networkFolders` switch on, never on Windows or Linux; on a Mac a probe
+   * without it counts as one whose devices can't be read.
+   */
+  deviceOf?: (path: string) => number | null
 }
 
 /** On Windows the real path of a mapped drive's root is the share's UNC path. */
@@ -133,7 +145,18 @@ function driveIsMappedToShare(drive: string): boolean {
   }
 }
 
-const hostProbe: RootProbe = { platform: process.platform, isNetworkDrive: driveIsMappedToShare }
+/** The device a path is on, or null when nothing is there (it, or a part of it, is missing). */
+function deviceOfPath(path: string): number | null {
+  try {
+    return statSync(path).dev
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null
+    throw err
+  }
+}
+
+const hostProbe: RootProbe = { platform: process.platform, isNetworkDrive: driveIsMappedToShare, deviceOf: deviceOfPath }
 
 /** `\\server\share\…`, `//server/share/…` or `\\?\UNC\server\share\…`; not `\\?\C:\` or a `\\.\` device. */
 export function isUncPath(path: string): boolean {
@@ -141,8 +164,78 @@ export function isUncPath(path: string): boolean {
   return /^[\\/]{2}[^\\/?.]/.test(path)
 }
 
-export function dataRootKind(root: string, probe: RootProbe = hostProbe): DataRootKind {
+/** The source-only override (07 §57.2) that makes a data root count as a network folder, for tests and smoke runs. */
+export const ROOT_KIND_OVERRIDE = 'AETERNA_ROOT_KIND'
+
+/** The warning logged when an installed copy finds AETERNA_ROOT_KIND set. */
+export const ROOT_KIND_IGNORED_WARNING = 'AETERNA_ROOT_KIND is set but ignored: an installed copy always works out the kind of its data folder for itself.'
+
+export interface RootKindOptions {
+  /**
+   * The `networkFolders` switch (`SEVERAL_PCS.networkFolders`). Off, the
+   * default, the kind is today's and nothing new is read or asked.
+   */
+  networkFolders?: boolean
+  /**
+   * Where AETERNA_ROOT_KIND is read, with the switch on. None by default:
+   * pass it only for the data root, never for the PC folder.
+   */
+  env?: Readonly<Record<string, string | undefined>>
+  /** True in an installed copy (installedCopy), which ignores AETERNA_ROOT_KIND; false when run from source. */
+  packaged?: boolean
+  /** Told when AETERNA_ROOT_KIND is set but ignored. */
+  warn?: (message: string) => void
+}
+
+/** True when AETERNA_ROOT_KIND is `network` in a copy run from source; an installed copy ignores it and warns. */
+function forcedToNetwork(options: RootKindOptions): boolean {
+  const value = options.env?.[ROOT_KIND_OVERRIDE]?.trim()
+  if (!value) return false
+  if (options.packaged) {
+    options.warn?.(ROOT_KIND_IGNORED_WARNING)
+    return false
+  }
+  if (value === 'network') return true
+  options.warn?.(`${ROOT_KIND_OVERRIDE} is "${value}", which is not network, so it is ignored.`)
+  return false
+}
+
+/**
+ * On a Mac (07 §56.5): true when the deepest part of `root` that exists is on
+ * another device from the home folder, or a device can't be read. Node's
+ * `statfs` doesn't name a Mac's file-system type, so devices are compared
+ * rather than `mount` parsed; a local external disk counts too, which costs
+ * it only speed.
+ */
+function onAnotherDevice(root: string, probe: RootProbe): boolean {
+  const deviceOf = probe.deviceOf
+  if (!deviceOf) return true
+  try {
+    const home = deviceOf(homedir())
+    if (home === null) return true
+    for (let path = root; ; path = posix.dirname(path)) {
+      const device = deviceOf(path)
+      if (device !== null) return device !== home
+      if (posix.dirname(path) === path) return true
+    }
+  } catch {
+    return true
+  }
+}
+
+/**
+ * The root's kind. With `networkFolders` off (the default) it is today's: a
+ * UNC path or a mapped network drive is `network`, everything else `local`.
+ * With it on, AETERNA_ROOT_KIND=network forces `network` in a copy run from
+ * source, and on a Mac a root on another device from the home folder is
+ * `network`; Windows and Linux are as before, and the Windows probe is asked
+ * nothing new.
+ */
+export function dataRootKind(root: string, probe: RootProbe = hostProbe, options: RootKindOptions = {}): DataRootKind {
+  const networkFolders = options.networkFolders ?? false
+  if (networkFolders && forcedToNetwork(options)) return 'network'
   if (isUncPath(root)) return 'network'
+  if (networkFolders && probe.platform === 'darwin') return onAnotherDevice(root, probe) ? 'network' : 'local'
   if (probe.platform !== 'win32') return 'local'
   const drive = /^(?:[\\/]{2}\?[\\/])?([a-z]):/i.exec(root)?.[1]
   return drive && probe.isNetworkDrive(`${drive.toUpperCase()}:`) ? 'network' : 'local'
