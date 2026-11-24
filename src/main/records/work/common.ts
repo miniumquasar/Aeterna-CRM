@@ -4,7 +4,8 @@
  * reading what a screen sent field by field. Owned by the work domain.
  */
 import type { PersonRef } from '@shared/contracts/clients'
-import { DEFAULT_WORK_LIMIT, MAX_WORK_LIMIT, type WorkClient } from '@shared/contracts/work'
+import type { WorkClient } from '@shared/contracts/work'
+import { DEFAULT_WORK_LIMIT, MAX_WORK_LIMIT } from '@shared/domain/work'
 import { noLongerLabel } from '@shared/domain/client-status'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'

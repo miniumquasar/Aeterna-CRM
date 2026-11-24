@@ -5,7 +5,8 @@
  * is printed in the footer (the licence policy: a shared key is visible).
  * Owned by the work domain.
  */
-import { INVOICE_KIND_LABELS, vatRateShort, type InvoiceDetail } from '@shared/contracts/work'
+import type { InvoiceDetail } from '@shared/contracts/work'
+import { INVOICE_KIND_LABELS, vatRateShort } from '@shared/domain/work'
 import { formatCivilDate, formatInstant } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
 import { PRODUCT_NAME } from '@shared/product'
