@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { raiseIssue } from '@main/access/issues'
 import { issueTarget } from '@main/records/aml/issues'
+import { issueKindLabel } from '@shared/domain/aml'
 import { manager, practice, staff, type Practice } from './helpers'
 
 describe('the data issue register', () => {
@@ -88,6 +89,68 @@ describe('the data issue register', () => {
     const reopened = await p.ok('manager', 'issues.setStatus', { ids: [utrIssue], status: 'open' })
     expect(reopened.issues[0]).toMatchObject({ status: 'open', waivedReason: null, resolvedAt: null })
     expect(p.audit('issues.setStatus').at(-1)?.summary).toBe('Reopened the issue “The UTR doesn’t pass its check” for Alder Bakeries Ltd')
+  })
+
+  it('changes every issue matching the filters, counted first, auditing each and the whole', async () => {
+    const reason = 'Seen at the import; nothing to do.'
+    // A preview counts (the query's limit is not used) and changes nothing; it needs no reason yet.
+    const count = p.ipc.auditCount()
+    expect(await p.ok('manager', 'issues.setStatus', { query: { source: 'import', limit: 1 }, status: 'waived', preview: true })).toEqual({ matched: 2, changed: 2, issues: [] })
+    expect(p.ipc.auditCount()).toBe(count)
+    expect((await p.ok('manager', 'issues.list', { source: 'import' })).total).toBe(2)
+    expect((await p.refused('manager', 'issues.setStatus', { query: { source: 'import' }, status: 'waived' })).field).toBe('reason')
+    const waived = await p.ok('manager', 'issues.setStatus', { query: { source: 'import' }, status: 'waived', reason })
+    expect(waived).toEqual({ matched: 2, changed: 2, issues: [] })
+    expect(p.audit('issues.setStatus').map((e) => e.summary)).toEqual([
+      `Waived the issue “Two rows in the workbook name this client” for Cedar Consulting Ltd: ${reason}`,
+      `Waived the issue “Three rows had no email address”: ${reason}`
+    ])
+    const bulk = p.audit('issues.setStatusBulk')
+    expect(bulk).toHaveLength(1)
+    expect(bulk[0]).toMatchObject({ summary: `Waived 2 issues matching the filters: ${reason}`, client_id: null, before: null })
+    expect(bulk[0].after).toEqual({ query: { view: 'open', source: 'import' }, status: 'waived', waived_reason: reason, matched: 2, changed: 2 })
+    expect((await p.ok('manager', 'issues.list', { view: 'waived' })).rows.map((r) => r.waivedReason)).toEqual([reason, reason])
+    // Nothing left to match: nothing changes and no summary is recorded.
+    expect(await p.ok('manager', 'issues.setStatus', { query: { source: 'import' }, status: 'waived', reason })).toEqual({ matched: 0, changed: 0, issues: [] })
+    expect(p.audit('issues.setStatusBulk')).toHaveLength(1)
+    // Every filter narrows the selection as it narrows the list: one kind, in the waived view, for one client.
+    const reopened = await p.ok('manager', 'issues.setStatus', { query: { view: 'waived', kind: 'duplicate', clientId: cedar }, status: 'open' })
+    expect(reopened).toMatchObject({ matched: 1, changed: 1 })
+    expect(p.audit('issues.setStatusBulk').at(-1)).toMatchObject({
+      summary: `Reopened 1 issue matching the filters (${issueKindLabel('duplicate')})`,
+      client_id: cedar,
+      after: { query: { view: 'waived', kind: 'duplicate', clientId: cedar }, status: 'open', waived_reason: null, matched: 1, changed: 1 }
+    })
+    // Some already so: the counts say how many of the matches changed.
+    await p.ok('manager', 'issues.setStatus', { ids: [utrIssue], status: 'resolved' })
+    expect(await p.ok('manager', 'issues.setStatus', { query: { view: 'all', source: 'reference_check' }, status: 'resolved', preview: true })).toEqual({ matched: 2, changed: 1, issues: [] })
+    await p.ok('manager', 'issues.setStatus', { query: { view: 'all', source: 'reference_check' }, status: 'resolved' })
+    expect(p.audit('issues.setStatusBulk').at(-1)?.summary).toBe('Marked resolved 1 of 2 issues matching the filters')
+  })
+
+  it('selects by query within what the person may see, and refuses more than 5,000 or ticks and filters together', async () => {
+    // Staff reach their own clients' issues only, and a client they can't see is refused.
+    expect(await p.ok('staff', 'issues.setStatus', { query: {}, status: 'in_progress', preview: true })).toEqual({ matched: 1, changed: 1, issues: [] })
+    expect(await p.ok('staff', 'issues.setStatus', { query: { view: 'all' }, status: 'in_progress' })).toEqual({ matched: 1, changed: 1, issues: [] })
+    expect((await p.ok('manager', 'issues.get', { id: utrIssue })).status).toBe('in_progress')
+    expect((await p.ok('manager', 'issues.get', { id: firmIssue })).status).toBe('open')
+    expect((await p.refused('staff', 'issues.setStatus', { query: { clientId: cedar }, status: 'resolved' })).code).toBe('forbidden')
+    // A preview by id counts and changes nothing.
+    expect(await p.ok('manager', 'issues.setStatus', { ids: [firmIssue], status: 'resolved', preview: true })).toEqual({ matched: 1, changed: 1, issues: [] })
+    expect((await p.ok('manager', 'issues.get', { id: firmIssue })).status).toBe('open')
+    // Ticked ids and a query together are refused.
+    const both = { ids: [firmIssue], query: { source: 'import' }, status: 'resolved' } as unknown as { ids: number[]; status: 'resolved' }
+    expect((await p.refused('manager', 'issues.setStatus', both)).field).toBe('ids')
+    // More than 5,000 matching issues are refused, preview or not, and nothing changes.
+    p.db.transaction(() => {
+      for (let i = 1; i <= 5001; i += 1) raiseIssue(p.db, { dedupeKey: `bulk:${i}`, source: 'bulk', kind: 'note', severity: 'info', title: `Made-up issue ${i}` })
+    })()
+    const tooMany = await p.refused('manager', 'issues.setStatus', { query: { source: 'bulk' }, status: 'resolved', preview: true })
+    expect(tooMany).toMatchObject({ code: 'invalid', field: 'query' })
+    expect(tooMany.message).toContain('5,001 issues match the filters')
+    expect((await p.refused('manager', 'issues.setStatus', { query: { source: 'bulk' }, status: 'resolved' })).field).toBe('query')
+    expect((await p.ok('manager', 'issues.list', { source: 'bulk', limit: 1 })).total).toBe(5001)
+    expect(p.audit('issues.setStatusBulk')).toHaveLength(0)
   })
 
   it('keeps a note on an issue', async () => {

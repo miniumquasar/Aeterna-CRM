@@ -332,16 +332,28 @@ export interface IssueSummary {
   byKind: Array<IssueKindCount & { source: string }>
 }
 
-export interface IssueStatusInput {
-  ids: number[]
+/**
+ * Which issues a status change is for: the ticked ones by id (at most
+ * 1,000), or every issue the register's filters match (at most 5,000; the
+ * query's limit is not used), each still checked against what the person
+ * may see.
+ */
+export type IssueSelection = { ids: number[]; query?: undefined } | { query: IssueListQuery; ids?: undefined }
+
+export type IssueStatusInput = IssueSelection & {
   status: IssueStatus
-  /** Why it isn't a problem (required when waiving). */
+  /** Why it isn't a problem (required when waiving, except for a preview). */
   reason?: string | null
+  /** Count the issues only: nothing is changed or recorded. */
+  preview?: true
 }
 
 export interface IssueStatusResult {
+  /** How many issues the selection holds: the ids given, or the issues the filters match. */
+  matched: number
+  /** How many changed status (with preview, how many would). */
   changed: number
-  /** The issues as they stand now. */
+  /** The issues as they stand now, for a selection by id; none for a query or a preview (the list is read again). */
   issues: DataIssue[]
 }
 
@@ -461,7 +473,7 @@ export interface AmlContract {
   'issues.list': ChannelSpec<IssueListQuery, IssueList>
   'issues.summary': ChannelSpec<void, IssueSummary>
   'issues.get': ChannelSpec<{ id: number }, DataIssue>
-  /** Open, in progress, resolved or waived (with a reason), one or many at once. */
+  /** Open, in progress, resolved or waived (with a reason): the ticked issues, or every issue matching the filters, counted first with preview. */
   'issues.setStatus': ChannelSpec<IssueStatusInput, IssueStatusResult>
   'issues.setNote': ChannelSpec<IssueNoteInput, DataIssue>
 

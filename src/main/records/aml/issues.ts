@@ -2,7 +2,8 @@
  * The data issue register, worked through: everything the other domains
  * raise (src/main/access/issues.ts) listed with filters, the record each
  * concerns and where to put it right; marked open, in progress, resolved
- * or waived (with a reason), one or many at once; with a note. Owned by
+ * or waived (with a reason), one or many at once (the ticked ones, or
+ * every issue the filters match, counted first); with a note. Owned by
  * the aml domain.
  *
  * Staff see the issues of their own clients; issues about the practice
@@ -37,7 +38,7 @@ import { recordChange } from '../../access/audit'
 import { assertClientAccess, clientScopeSql, seesAllClients } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { invalid, notFound } from '../../ipc/errors'
-import { oneOf, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
+import { oneOf, optionalBoolean, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
 
 export const ISSUE_LIMITS = { note: 2000, reason: 500 } as const
 const DEFAULT_LIMIT = 500
@@ -182,40 +183,81 @@ const words = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}
 /** Most first, then by label. */
 const byCount = (a: IssueKindCount, b: IssueKindCount): number => b.count - a.count || a.label.localeCompare(b.label, 'en-GB')
 
-export function listIssues(db: Db, actor: Actor, req: IssueListQuery | undefined): IssueList {
-  const body = req ? record(req) : {}
+/** The register's order: open before in progress, most serious first, then newest. */
+const registerOrder = (a: IssueDbRow, b: IssueDbRow): number =>
+  STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.last_seen_at.localeCompare(a.last_seen_at) || b.id - a.id
+
+/** The register's filters, checked: what issues.list shows and a change of status by query selects. */
+interface IssueFilters {
+  view: IssueView
+  status: IssueStatus | null
+  severity: IssueSeverity | null
+  source: string | null
+  kind: string | null
+  clientId: number | null
+  search: string | null
+}
+
+/** Checks the filters a screen sent; a client the actor may not see is refused here. */
+function issueFilters(db: Db, actor: Actor, body: Record<string, unknown>): IssueFilters {
   const view = optionalOneOf(body.view, ['open', 'all', 'resolved', 'waived'] as const, 'view', 'The view') ?? 'open'
   const status = optionalOneOf(body.status, ISSUE_STATUSES, 'status', 'The status')
   const severity = optionalOneOf(body.severity, ISSUE_SEVERITIES, 'severity', 'The severity')
   const source = optionalText(body.source, 'source', 'The source', { max: 100 })
   const kind = optionalText(body.kind, 'kind', 'The kind', { max: 100 })
-  const query = words(optionalText(body.search, 'search', 'The search', { max: 200 }) ?? '')
-  const limit = body.limit === undefined || body.limit === null ? DEFAULT_LIMIT : Math.min(MAX_LIMIT, requiredId(body.limit, 'limit', 'The number of issues'))
+  const search = optionalText(body.search, 'search', 'The search', { max: 200 })
+  let clientId: number | null = null
+  if (body.clientId !== undefined && body.clientId !== null) {
+    clientId = requiredId(body.clientId, 'clientId', 'The client')
+    assertClientAccess(db, actor, clientId)
+  }
+  return { view, status: status ?? null, severity: severity ?? null, source, kind, clientId, search }
+}
+
+/** The statuses the filters show: the chosen status, or the view's. */
+const statusesOf = (f: IssueFilters): readonly IssueStatus[] => (f.status ? [f.status] : VIEW_STATUSES[f.view])
+
+/** The issues within the actor's scope that the client, severity, source and words match (any status, any kind). */
+function filteredRows(db: Db, actor: Actor, f: IssueFilters): IssueDbRow[] {
   const scope = scopeFor(actor)
   const parts = [scope.sql]
   const params: unknown[] = [...scope.params]
-  if (body.clientId !== undefined && body.clientId !== null) {
-    const clientId = requiredId(body.clientId, 'clientId', 'The client')
-    assertClientAccess(db, actor, clientId)
+  if (f.clientId !== null) {
     parts.push('i.client_id = ?')
-    params.push(clientId)
+    params.push(f.clientId)
   }
-  if (severity) {
+  if (f.severity) {
     parts.push('i.severity = ?')
-    params.push(severity)
+    params.push(f.severity)
   }
-  if (source) {
+  if (f.source) {
     parts.push('i.source = ?')
-    params.push(source)
+    params.push(f.source)
   }
-  let rows = db.prepare(`${SELECT_ISSUE} WHERE ${parts.join(' AND ')}`).all(...params) as IssueDbRow[]
-  if (query) {
-    rows = rows.filter((r) => {
-      const hay = words([r.title, r.detail ?? '', r.note ?? '', r.client_name ?? '', r.client_code ?? '', r.field ? fieldWords(r.field) : '', r.entity ? entityWords(r.entity) : '', issueSourceLabel(r.source)].join(' '))
-      return query.split(' ').every((q) => hay.includes(q))
-    })
-  }
-  const statuses = status ? [status] : VIEW_STATUSES[view]
+  const rows = db.prepare(`${SELECT_ISSUE} WHERE ${parts.join(' AND ')}`).all(...params) as IssueDbRow[]
+  const query = words(f.search ?? '')
+  if (!query) return rows
+  return rows.filter((r) => {
+    const hay = words([r.title, r.detail ?? '', r.note ?? '', r.client_name ?? '', r.client_code ?? '', r.field ? fieldWords(r.field) : '', r.entity ? entityWords(r.entity) : '', issueSourceLabel(r.source)].join(' '))
+    return query.split(' ').every((q) => hay.includes(q))
+  })
+}
+
+/** Every issue the filters match, in the register's order, with no limit. */
+function matchingRows(db: Db, actor: Actor, f: IssueFilters): IssueDbRow[] {
+  const statuses = statusesOf(f)
+  return filteredRows(db, actor, f)
+    .filter((r) => statuses.includes(r.status) && (!f.kind || r.kind === f.kind))
+    .sort(registerOrder)
+}
+
+export function listIssues(db: Db, actor: Actor, req: IssueListQuery | undefined): IssueList {
+  const body = req ? record(req) : {}
+  const filters = issueFilters(db, actor, body)
+  const limit = body.limit === undefined || body.limit === null ? DEFAULT_LIMIT : Math.min(MAX_LIMIT, requiredId(body.limit, 'limit', 'The number of issues'))
+  const { kind } = filters
+  let rows = filteredRows(db, actor, filters)
+  const statuses = statusesOf(filters)
   // The kinds are counted before the kind filter, so the choice can move to another kind.
   const kindCount = new Map<string, number>()
   for (const r of rows) if (statuses.includes(r.status)) kindCount.set(r.kind, (kindCount.get(r.kind) ?? 0) + 1)
@@ -236,9 +278,7 @@ export function listIssues(db: Db, actor: Actor, req: IssueListQuery | undefined
     sourceCount.set(r.source, (sourceCount.get(r.source) ?? 0) + 1)
   }
   facets.sources = [...sourceCount.entries()].map(([s, count]) => ({ source: s, label: issueSourceLabel(s), count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'en-GB'))
-  const shown = rows
-    .filter((r) => statuses.includes(r.status))
-    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.last_seen_at.localeCompare(a.last_seen_at) || b.id - a.id)
+  const shown = rows.filter((r) => statuses.includes(r.status)).sort(registerOrder)
   return { rows: shown.slice(0, limit).map(toIssue), total: shown.length, facets }
 }
 
@@ -278,29 +318,86 @@ export function issueSummary(db: Db, actor: Actor, now: Date): IssueSummary {
 
 const STATUS_WORDS: Record<IssueStatus, string> = { open: 'reopened', in_progress: 'marked in progress', resolved: 'marked resolved', waived: 'waived' }
 
-/** Marks one or many issues open, in progress, resolved or waived (with a reason). Each change is audited. */
+const capitalised = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+
+/** How many issues a status change takes at once: ticked by id, or matched by the filters. */
+export const ISSUE_SELECTION_LIMITS = { ids: 1000, query: 5000 } as const
+
+/** The filters a change by query used, as the audit log keeps them (those not set left out). */
+function filtersRecord(f: IssueFilters): Record<string, string | number> {
+  const kept: Record<string, string | number> = { view: f.view }
+  for (const key of ['status', 'severity', 'source', 'kind', 'clientId', 'search'] as const) {
+    const value = f[key]
+    if (value !== null) kept[key] = value
+  }
+  return kept
+}
+
+/** '1 issue', '110 issues', '108 of 110 issues'. */
+function issueCount(changed: number, matched: number): string {
+  const n = (count: number): string => count.toLocaleString('en-GB')
+  if (changed === matched) return changed === 1 ? '1 issue' : `${n(changed)} issues`
+  return `${n(changed)} of ${n(matched)} issues`
+}
+
+/**
+ * Marks issues open, in progress, resolved or waived (with a reason): the
+ * ticked ones by id, or every issue the register's filters match (at most
+ * 5,000). Either way each issue is checked against what the actor may see,
+ * and each change is audited, in one transaction; a change by query also
+ * records one summary entry with the filters and the counts. With preview,
+ * the issues are only counted: nothing changes and nothing is recorded.
+ */
 export function setIssueStatus(db: Db, actor: Actor, req: IssueStatusInput | undefined, now: Date): IssueStatusResult {
   const body = record(req)
-  if (!Array.isArray(body.ids) || body.ids.length === 0) throw invalid('Choose at least one issue.', 'ids')
-  if (body.ids.length > 1000) throw invalid('Change at most 1,000 issues at once.', 'ids')
-  const ids = [...new Set(body.ids.map((id) => requiredId(id, 'ids', 'The issue')))]
+  const preview = optionalBoolean(body.preview, 'preview', 'Preview') === true
+  const byQuery = body.query !== undefined && body.query !== null
+  if (byQuery && body.ids !== undefined && body.ids !== null) throw invalid('Choose the issues by ticking them or by the filters, not both.', 'ids')
+  let ids: number[] = []
+  let filters: IssueFilters | null = null
+  if (byQuery) filters = issueFilters(db, actor, record(body.query))
+  else {
+    if (!Array.isArray(body.ids) || body.ids.length === 0) throw invalid('Choose at least one issue.', 'ids')
+    if (body.ids.length > ISSUE_SELECTION_LIMITS.ids) throw invalid('Change at most 1,000 issues at once.', 'ids')
+    ids = [...new Set(body.ids.map((id) => requiredId(id, 'ids', 'The issue')))]
+  }
   const status = oneOf(body.status, ISSUE_STATUSES, 'status', 'The status')
-  const reason = status === 'waived' ? requiredText(body.reason, 'reason', 'Why it isn’t a problem', { max: ISSUE_LIMITS.reason }) : null
+  // A preview counts before the reason is asked for.
+  const reason =
+    status !== 'waived'
+      ? null
+      : preview
+        ? optionalText(body.reason, 'reason', 'Why it isn’t a problem', { max: ISSUE_LIMITS.reason })
+        : requiredText(body.reason, 'reason', 'Why it isn’t a problem', { max: ISSUE_LIMITS.reason })
+  // Already so: the same status (and, for a waive, the same reason; a preview with no reason yet counts every issue not yet waived).
+  const unchanged = (r: IssueDbRow): boolean => r.status === status && (status !== 'waived' || reason === null || r.waived_reason === reason)
   const at = now.toISOString()
   return db.transaction((): IssueStatusResult => {
+    let selected: IssueDbRow[]
+    if (filters) {
+      const matches = matchingRows(db, actor, filters)
+      if (matches.length > ISSUE_SELECTION_LIMITS.query) {
+        throw invalid(`${matches.length.toLocaleString('en-GB')} issues match the filters; change at most 5,000 at once. Narrow the filters first.`, 'query')
+      }
+      // The same scope and access checks as a change by id, issue by issue.
+      selected = matches.map((r) => issueFor(db, actor, r.id))
+    } else selected = ids.map((id) => issueFor(db, actor, id))
+    const update = db.prepare(
+      `UPDATE data_issues SET status = @status, waived_reason = @reason,
+         resolved_at = @resolved_at, resolved_by = @resolved_by, status_by = @by, status_at = @at, updated_at = @at
+       WHERE id = @id`
+    )
     let changed = 0
     const issues: DataIssue[] = []
-    for (const id of ids) {
-      const before = issueFor(db, actor, id)
-      if (before.status === status && (status !== 'waived' || before.waived_reason === reason)) {
-        issues.push(toIssue(before))
+    for (const before of selected) {
+      const id = before.id
+      if (unchanged(before)) {
+        if (!filters && !preview) issues.push(toIssue(before))
         continue
       }
-      db.prepare(
-        `UPDATE data_issues SET status = @status, waived_reason = @reason,
-           resolved_at = @resolved_at, resolved_by = @resolved_by, status_by = @by, status_at = @at, updated_at = @at
-         WHERE id = @id`
-      ).run({
+      changed += 1
+      if (preview) continue
+      update.run({
         id,
         status,
         reason,
@@ -318,16 +415,31 @@ export function setIssueStatus(db: Db, actor: Actor, req: IssueStatusInput | und
           entity: 'data_issue',
           entityId: id,
           clientId: after.client_id,
-          summary: `${STATUS_WORDS[status].charAt(0).toUpperCase()}${STATUS_WORDS[status].slice(1)} the issue “${after.title}”${after.client_name ? ` for ${after.client_name}` : ''}${reason ? `: ${reason}` : ''}`,
+          summary: `${capitalised(STATUS_WORDS[status])} the issue “${after.title}”${after.client_name ? ` for ${after.client_name}` : ''}${reason ? `: ${reason}` : ''}`,
           before: { status: before.status, waived_reason: before.waived_reason },
           after: { status: after.status, waived_reason: after.waived_reason }
         },
         now
       )
-      changed += 1
-      issues.push(toIssue(after))
+      if (!filters) issues.push(toIssue(after))
     }
-    return { changed, issues }
+    if (filters && !preview && changed > 0) {
+      recordChange(
+        db,
+        actor,
+        {
+          action: 'issues.setStatusBulk',
+          entity: 'data_issue',
+          entityId: null,
+          clientId: filters.clientId,
+          summary: `${capitalised(STATUS_WORDS[status])} ${issueCount(changed, selected.length)} matching the filters${filters.kind ? ` (${issueKindLabel(filters.kind)})` : ''}${reason ? `: ${reason}` : ''}`,
+          before: null,
+          after: { query: filtersRecord(filters), status, waived_reason: reason, matched: selected.length, changed }
+        },
+        now
+      )
+    }
+    return { matched: selected.length, changed, issues }
   })()
 }
 
