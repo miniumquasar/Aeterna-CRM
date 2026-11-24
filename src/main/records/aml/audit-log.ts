@@ -7,19 +7,15 @@
  * inspection, which is itself recorded. Partners and managers only. Owned
  * by the aml domain; ported from the earlier build's security.ts.
  */
-import {
-  actionWords,
-  auditWho,
-  entityWords,
-  fieldWords,
-  fingerprintOf,
-  type AuditChainReport,
-  type AuditChangedField,
-  type AuditEntry,
-  type AuditExportResult,
-  type AuditPage,
-  type AuditQuery
+import type {
+  AuditChainReport,
+  AuditChangedField,
+  AuditEntry,
+  AuditExportResult,
+  AuditPage,
+  AuditQuery
 } from '@shared/contracts/aml'
+import { actionWords, auditWho, entityWords, fieldWords, fingerprintOf } from '@shared/domain/aml'
 import type { PersonRef } from '@shared/contracts/clients'
 import { compareDates, formatInstant, londonDateTime, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'

@@ -15,8 +15,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-/** 723 (in 192 files) when P3.171 landed, 719 after the split Issues screen imported its lists from @shared/domain, 718 after its table (P3.141), 715 after the split compliance kit imported its deadline helpers from @shared/domain (P3.155), 713 after the split Communications screen imported its filters from @shared/domain (P3.125, not lowered then), 712 after the temporary password dialog's check moved to its hook, from @shared/domain (P3.157b), 711 after the Receipts tab's method labels moved to its presenter, from @shared/domain (P3.161b); 0 is the goal (P3.172). Lower it, never raise it. */
-const BASELINE = 711
+/** 723 (in 192 files) when P3.171 landed, 719 after the split Issues screen imported its lists from @shared/domain, 718 after its table (P3.141), 715 after the split compliance kit imported its deadline helpers from @shared/domain (P3.155), 713 after the split Communications screen imported its filters from @shared/domain (P3.125, not lowered then), 712 after the temporary password dialog's check moved to its hook, from @shared/domain (P3.157b), 711 after the Receipts tab's method labels moved to its presenter, from @shared/domain (P3.161b), 682 after P3.172 moved the AML audit log and checks and this test stopped counting its own examples; each of P3.172's lettered rows lowers it by the imports it moves, to 0. Lower it, never raise it. */
+const BASELINE = 682
 
 const ROOT = join(__dirname, '..', '..')
 const CONTRACTS = join(ROOT, 'src', 'shared', 'contracts')
@@ -143,7 +143,11 @@ describe('logic imported through contracts (P3.171)', () => {
 
   it(`stays at or below ${BASELINE}`, () => {
     const logic = reexportedLogic()
-    const files = SCANNED.flatMap(sourceFiles).map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, 'utf8') }))
+    // This file's own examples are strings that read like contract imports, so it is not scanned.
+    const self = join(ROOT, 'tests', 'shared', 'contract-reexports.test.ts')
+    const files = SCANNED.flatMap(sourceFiles)
+      .filter((p) => p !== self)
+      .map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, 'utf8') }))
     const counts = logicImports(files, logic, (file, spec) => contractOf(join(ROOT, file), spec))
     const total = [...counts.values()].reduce((a, b) => a + b.length, 0)
     const listing = [...counts]

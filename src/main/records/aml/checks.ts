@@ -22,6 +22,30 @@
  *                new check marks it done.
  */
 import type { PersonRef } from '@shared/contracts/clients'
+import type {
+  AmlCheck,
+  AmlCheckKind,
+  AmlClient,
+  AmlClientRow,
+  AmlLatestSummary,
+  AmlList,
+  AmlListFilter,
+  AmlListQuery,
+  AmlRetention,
+  AmlRevealResult,
+  AmlSaveResult,
+  AmlStanding,
+  AmlState,
+  AmlSummary,
+  CddOutcome,
+  ClientAml,
+  IdEvidenceType,
+  PepOutcome,
+  RiskLevel,
+  SanctionsOutcome,
+  SaveAmlCheckInput,
+  VerificationMethod
+} from '@shared/contracts/aml'
 import {
   AML_CHECK_KINDS,
   AML_CHECK_KIND_LABELS,
@@ -44,30 +68,8 @@ import {
   idExpiredOn,
   retentionEndsOn,
   reviewDateFor,
-  reviewDueWords,
-  type AmlCheck,
-  type AmlCheckKind,
-  type AmlClient,
-  type AmlClientRow,
-  type AmlLatestSummary,
-  type AmlList,
-  type AmlListFilter,
-  type AmlListQuery,
-  type AmlRetention,
-  type AmlRevealResult,
-  type AmlSaveResult,
-  type AmlStanding,
-  type AmlState,
-  type AmlSummary,
-  type CddOutcome,
-  type ClientAml,
-  type IdEvidenceType,
-  type PepOutcome,
-  type RiskLevel,
-  type SanctionsOutcome,
-  type SaveAmlCheckInput,
-  type VerificationMethod
-} from '@shared/contracts/aml'
+  reviewDueWords
+} from '@shared/domain/aml'
 import { clientViewSql, noLongerLabel } from '@shared/domain/client-status'
 import { compareDates, daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
