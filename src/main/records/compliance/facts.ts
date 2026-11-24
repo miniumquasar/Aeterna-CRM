@@ -29,8 +29,20 @@
  * (`vatNumber`, `hasVatHistory`) are given only when present: evidence the
  * rules weigh against the running services, so VAT work with no VAT service
  * is named, not silent (07 §24 item 4, DC-3).
+ *
+ * The recorded accounting periods (`accountingPeriods`, the
+ * accounting_periods table, compliance migrations 0505 and 0506) are read
+ * for every client loaded in one query, as the generator keeps them: the
+ * periods of account and the Corporation Tax periods a person, Companies
+ * House or a stop fixed, each with its change, reference date, AA01 notice,
+ * exception, evidence and the day HMRC's notice to file was served
+ * (`ctNoticeServedOn`, FA 1998 Sch 18 para 14(1)(d), P7.46b), so its CT600s
+ * are never due before 3 months after it (07 §36.7, C15.27). They are the
+ * client's own record: no fact source supplies them.
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '@shared/contracts/clients'
+import type { AccountingPeriodChange, AccountingPeriodLimitException, AccountingPeriodOrigin, AccountingPeriodScope } from '@shared/contracts/compliance'
+import type { RecordedPeriod } from '@shared/domain/accounting-periods'
 import type { ClientStatus } from '@shared/domain/client-status'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { RETIRED_RULE_PREFIX } from '@shared/domain/deadline-plan'
@@ -118,12 +130,19 @@ export interface ClientFacts {
   accountsOnFile: CivilDate[]
   /** A VAT return is on file, open or filed, whoever made it (one marked not needed is not history). */
   hasVatHistory: boolean
+  /**
+   * Its recorded accounting periods (accounting_periods), periods of account
+   * (scope `accounts`) first, then Corporation Tax periods (`ct`), each scope
+   * by its end: every value the generator and checkAccountingPeriod() read,
+   * the day HMRC's notice to file was served among them. Empty for none.
+   */
+  accountingPeriods: RecordedPeriod[]
 }
 
 // ── Facts from other domains ────────────────────────────────────────────────
 
 /** The facts the client's own records give (deadlineFacts below), which no source may replace. */
-const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa', 'vatNumber', 'hasVatHistory', 'accountsOnFile', 'stopsOn', 'tradingStoppedOn'] as const satisfies ReadonlyArray<
+const RECORD_FACTS = ['type', 'yearEnd', 'incorporationDate', 'companyNumber', 'vatStagger', 'services', 'payrollSchemes', 'pensions', 'sa', 'vatNumber', 'hasVatHistory', 'accountsOnFile', 'accountingPeriods', 'stopsOn', 'tradingStoppedOn'] as const satisfies ReadonlyArray<
   keyof DeadlineFacts
 >
 
@@ -360,6 +379,28 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
   const vatHistory = new Set(
     forIds<{ client_id: number }>(db, `SELECT DISTINCT client_id FROM deadlines WHERE kind = 'vat_return' AND status <> 'not_needed' AND client_id IN (${IDS})`, ids).map((r) => r.client_id)
   )
+  // Each client's recorded accounting periods, with the day HMRC's notice to file was served (07 §36.7, C15.27; P7.46b).
+  const periods = group(
+    forIds<{
+      client_id: number
+      id: number
+      scope: AccountingPeriodScope
+      starts_on: string
+      ends_on: string
+      change: AccountingPeriodChange
+      origin: AccountingPeriodOrigin
+      reference_date: string | null
+      notice_on: string | null
+      ct_notice_served_on: string | null
+      limit_exception: AccountingPeriodLimitException | null
+      evidence: string | null
+    }>(
+      db,
+      `SELECT client_id, id, scope, starts_on, ends_on, change, origin, reference_date, notice_on, ct_notice_served_on, limit_exception, evidence
+       FROM accounting_periods WHERE client_id IN (${IDS}) ORDER BY client_id, scope, ends_on, starts_on`,
+      ids
+    )
+  )
 
   for (const client of clients) {
     const all = services.get(client.id) ?? []
@@ -390,7 +431,20 @@ export function loadFacts(db: Db, clients: readonly ClientFactsRow[], now: Date 
         today
       ),
       accountsOnFile: (accountsOnFile.get(client.id) ?? []).map((r) => r.period_end),
-      hasVatHistory: vatHistory.has(client.id)
+      hasVatHistory: vatHistory.has(client.id),
+      accountingPeriods: (periods.get(client.id) ?? []).map((r) => ({
+        id: r.id,
+        scope: r.scope,
+        startsOn: r.starts_on,
+        endsOn: r.ends_on,
+        change: r.change,
+        origin: r.origin,
+        referenceDate: r.reference_date,
+        noticeOn: r.notice_on,
+        ctNoticeServedOn: r.ct_notice_served_on,
+        limitException: r.limit_exception,
+        evidence: r.evidence
+      }))
     })
   }
   return out
@@ -405,7 +459,8 @@ export function clientFactsRow(db: Db, clientId: number): ClientFactsRow | null 
  * What deadlines are worked out from (the shared rules' shape): the
  * client's own records, then what the fact sources supply, with the last
  * made-up-to date in confirmationMadeUpTo()'s order (left out for none),
- * the VAT number, the VAT history, the accounts on file and the stop dates
+ * the VAT number, the VAT history, the accounts on file, the recorded
+ * accounting periods (`accountingPeriods`, 07 §36.7) and the stop dates
  * (`stopsOn`, `tradingStoppedOn`, 07 §36.5; each left out for none).
  */
 export function deadlineFacts(f: ClientFacts): DeadlineFacts {
@@ -418,6 +473,7 @@ export function deadlineFacts(f: ClientFacts): DeadlineFacts {
     ...(vatNumber ? { vatNumber } : {}),
     ...(f.hasVatHistory ? { hasVatHistory: true } : {}),
     ...(f.accountsOnFile.length ? { accountsOnFile: f.accountsOnFile } : {}),
+    ...(f.accountingPeriods.length ? { accountingPeriods: f.accountingPeriods } : {}),
     ...(c.ceased_on ? { stopsOn: c.ceased_on } : {}),
     ...(c.trading_ceased_on ? { tradingStoppedOn: c.trading_ceased_on } : {}),
     type: c.type,
