@@ -3753,12 +3753,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.78 Split `screens/comms/TemplatesTab.tsx`
   - Why: R-06 (273 lines; 2 q, 3 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/comms/TemplatesTab.tsx`, `src/renderer/src/screens/comms/TemplatesTabView.tsx` (new), `src/renderer/src/screens/comms/useTemplatesTab.ts` (new)
+  - Files: `src/renderer/src/screens/comms/TemplatesTabView.tsx` (new), `src/renderer/src/screens/comms/useTemplatesTab.ts` (new); the container `TemplatesTab.tsx` moves onto them in P3.78a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useTemplatesTab()` holds the tab's `templates.list` query (the templates, or a problem with Try again), whether the person signed in can change them (a manager or a partner, through `roleAtLeast`) and which template is open, or a new one; `useTemplateDialog(template, canChange, onClose)` holds the dialog's three mutations (`templates.save` for Save or Add template, `templates.delete` for Delete on the practice's own after asking, `templates.reset` for Reset to original on a changed built-in one after asking), each with its toast and closing the dialog and all invalidating through `COMMS_QUERIES`, and its `templates.merge` query for the preview (from the subject and message as typed, debounced, only while the preview is shown, for the client chosen), with the name that makes a new template's key until the key is typed, the dialog's own checks (a name, a message, a key that fits for a new one), main's refusal put by field or above the form, the merge field put in at the cursor, and the fields and blanks the text holds; `TemplatesTabView.tsx` exports `TemplatesTabView` (the line, New template, the table or the empty state, the open dialog as children) and `TemplateDialogView` (read only in a plain modal, or the comms form dialog with Save, Delete and Reset to original as allowed, the fields and the preview) drawn from what the hooks return, with the same words, labels and test ids, and raises no presenter-lint warning; `tests/renderer/comms/screens.test.tsx` already exercises the tab (the table, and Reset offered only for a changed built-in template), so no characterisation test is added (§3H); with P3.78a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/comms`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-templates-tab`
   - Commit: `refactor(comms): split TemplatesTab into a hook and a presenter`
+
+- [ ] P3.78a Draw the templates tab from its hook and presenter
+  - Why: R-06; split off P3.78 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/comms/TemplatesTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.78
+  - Acceptance: `TemplatesTab.tsx` keeps its file name, its default export and its `TemplateDialog` export with the same props (`template`, `canChange`, `onClose`), so `CommunicationsScreen.tsx` and the tests do not change; the default export calls `useTemplatesTab()` and draws `LoadProblem` or `Loading` as before, or `TemplatesTabView` with the open template's `TemplateDialog` as its children; `TemplateDialog` calls `useTemplateDialog()` and draws `TemplateDialogView` with what it returns, so what was typed starts afresh each time the dialog opens, as before (the columns, the fields and the preview go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 90 to 89 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/comms` pass unchanged; the split acceptance in §3G holds for P3.78 and this task together.
+  - Verify: `npm test -- tests/renderer/comms tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-templates-tab`
+  - Commit: `refactor(comms): draw the templates tab from its hook and presenter`
 
 - [ ] P3.79 Split `screens/settings/EmailSection.tsx`
   - Why: R-06 (242 lines; 1 q, 4 m, 0 e, 0 c)
