@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/accounting-periods`, from the integration branch at `1ba415a`; the app's code is as at `eb4e419` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/accounting-periods`, from the integration branch at `1ba415a`; the app's code is as at `bac5b99` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 20 of 62 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 115 of 125 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 116 of 126 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **885 of 1097 done** |
+| **All** | | **886 of 1098 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (43 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (194 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 258 (195 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -7493,14 +7493,24 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `feat(compliance): add the Accounting periods card and Change dialog`
   - Note: Added screens/compliance/periods/: useAccountingPeriods() (the card's list through accountingPeriods.list; the Change dialog's three modes, this period only with a period of account or a Corporation Tax period only, the year end from now on and the year end recorded wrongly as a correction, the year end the change sets taken from the last day or the 7-day option's reference date; the AA01 date required for a person's shortened or extended change; the optional HMRC notice to file served on, P7.46b, on either scope; a partner's s392 exception with why; the preview through accountingPeriods.preview with its check, then the reason, evidence and accountingPeriods.save; Confirm as shortened and It was extended opening it prefilled for an assumed-shortened period; Change… and Remove, asked first, for a recorded period a person or Companies House fixed), and the visual-only AccountingPeriodsView (periods with their source, Assumed shortened a warning badge) and ChangePeriodView (details, then the errors, warnings with the annual VAT one, year end before and after, and the rows moved, redated, added, brought back, retired, removed and to check). Targeted checks on eb4e419: typecheck (web) and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). Mounting the card on the Deadlines tab and its renderer tests are P7.50a's.
 
-- [ ] P7.50a Wire the periods card, the year-end hint and the Stop offer, with renderer tests
+- [x] P7.50a Wire the periods card, the year-end hint and the Stop offer — bac5b99
   - Why: C15.30a; 07 §36.7 (the screens), §36.5 (choosing Ceased or Dissolved offers *Stop deadlines…*)
-  - Files: `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (the container from P3.126), `src/renderer/src/screens/clients/ClientEditDialogView.tsx` (after P3.72), `tests/renderer/compliance/periods.test.tsx` (new, proposed name)
+  - Files: `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (the container from P3.126), `src/renderer/src/screens/clients/useClientEditDialog.ts` and `src/renderer/src/screens/clients/ClientEditDialogView.tsx` (after P3.72); the Stop dialog opening on arrival and the renderer tests move to P7.50b (rule 2: a presenter can't navigate, so the offer needs the edit dialog's hook, and the Stop dialog's hook must open it on arrival, which with `tests/renderer/compliance/periods.test.tsx` makes the task five code files)
   - Depends on: P2.53, P7.50, P7.44, P3.126, P3.72
-  - Acceptance: the card sits on the client file's Deadlines tab; the client edit dialog's year end carries a hint pointing to the card; choosing Ceased or Dissolved offers *Stop deadlines…*; renderer tests cover the card, the three modes and the offer.
-  - Verify: `npm test -- tests/renderer/compliance/periods.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: the card sits on the client file's Deadlines tab, below the deadlines, while the practice acts for the client; the client edit dialog's year end carries a hint pointing to the card; choosing Ceased or Dissolved offers *Stop deadlines…* to a manager or partner while no ceased date is recorded, which saves the changes as *Save changes* does and opens the Deadlines tab with `stop: 'facts'` in the route; the presenters are visual only.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/accounting-periods`
   - Commit: `feat(compliance): show accounting periods on the client file`
+  - Note: Mounted the Accounting periods card (useAccountingPeriods and AccountingPeriodsView, with its Change dialog) on the client file's Deadlines tab below the deadlines, offered while the practice acts for the client; the client edit dialog's year end has a hint pointing to the card, and choosing Ceased or Dissolved shows, to a manager or partner while no ceased date is recorded, a note with Stop deadlines…, which saves the changes as Save changes does and opens the Deadlines tab with stop: 'facts' in the route (useClientEditDialog's offerStop and stopDeadlines, drawn by ClientEditDialogView). Targeted checks on bac5b99: typecheck (web) and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). The Stop dialog opening on arrival and the renderer tests are P7.50b's (split under rule 2).
+
+- [ ] P7.50b Open Stop deadlines… from the edit dialog's offer, with the periods renderer tests
+  - Why: C15.30a; 07 §36.7 (the screens), §36.5 (choosing Ceased or Dissolved offers *Stop deadlines…*); split off P7.50a under rule 2
+  - Files: `src/renderer/src/screens/compliance/stop/useStopDeadlines.ts`, `tests/renderer/compliance/periods.test.tsx` (new, proposed name)
+  - Depends on: P2.53, P7.50a
+  - Acceptance: arriving on the client file's Deadlines tab with `stop: 'facts'` in the route opens *Stop deadlines…* at its first step for a manager or partner (not while read-only, as the route's `edit` param), and closing it takes the param out of the route; renderer tests cover the card (each period with its source, *Change the accounting period…* and the row actions for managers only), the three modes (what each sends to the preview), *Confirm as shortened* and *It was extended* opening the dialog prefilled, and the offer (shown for Ceased or Dissolved to a manager or partner, never to staff or once a ceased date is recorded; it saves, then opens the Stop dialog on the Deadlines tab).
+  - Verify: `npm test -- tests/renderer/compliance/periods.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/accounting-periods`
+  - Commit: `feat(compliance): open Stop deadlines from the edit dialog's offer`
 
 - [ ] P7.51 Propose the final CT period when a stop records a trading stop
   - Why: C15.31; 07 §36.5 (the final CT period); OD-54
@@ -7552,7 +7562,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
 - [ ] P7.52d Show the Companies House notes on the periods card and the suggested stop date
   - Why: C15.32d; 07 §36.7 (the card), §36.5
   - Files: `src/renderer/src/screens/compliance/periods/AccountingPeriodsView.tsx`, `src/renderer/src/screens/compliance/stop/StopDeadlinesView.tsx`, `tests/renderer/compliance/periods.test.tsx`
-  - Depends on: P2.53, P7.50a, P7.44, P7.52b, P7.52c
+  - Depends on: P2.53, P7.50a, P7.50b, P7.44, P7.52b, P7.52c
   - Acceptance: the card shows the Companies House notes with their two buttons; the stop dialog prefills the suggested date for a person to confirm; renderer tests cover both.
   - Verify: `npm test -- tests/renderer/compliance/periods.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-period-check`
