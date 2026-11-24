@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-audit-log-tab`, from the integration branch at `1ba415a`; the app's code is as at `5e57b2e` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-audit-log-tab`, from the integration branch at `1ba415a`; the app's code is as at `0e7844f` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 170 of 267 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 171 of 267 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 37 of 46 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **902 of 1106 done** |
+| **All** | | **903 of 1106 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (194 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 149 (17 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 149 (18 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -3828,7 +3828,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(analytics): split AuditLogTab into a hook and a presenter`
   - Note: useAuditLogTab.ts holds the audit log tab's choices (the days, who, the action, the kind of record, one client and the words, debounced) with Clear, audit.list for the first hundred entries with the choices' options, the direct audit.list call with beforeId for Show the next 100, audit.check for the chain check, audit.exportCsv for Save as CSV with its toast, which entries are open, a client's name opening their file, and prettyValue() and shortValue(); AuditLogTabView.tsx draws the tab from it with no presenter-lint warning, its table of the fields changed meeting GlassTable's checklist (GAP-UI-07: caption, scope on every heading including each field's name, tabular, cell padding from --pad-sm so rows follow the density). The container moves onto them, with the ratchet baseline, in P3.83a (split off under rule 2); tests/renderer/analytics/reports-security.test.tsx and tests/renderer/aml/screens.test.tsx already exercise the tab, so no characterisation test. Targeted checks on 5e57b2e: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; tests not run (finish-fast, 23 Nov 2026); no screen changed yet, so no smoke; the full test, build and smoke wait for the merge.
 
-- [ ] P3.83a Draw the audit log tab from its hook and presenter
+- [x] P3.83a Draw the audit log tab from its hook and presenter — 0e7844f
   - Why: R-06; split off P3.83 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
   - Files: `src/renderer/src/screens/security/AuditLogTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
   - Depends on: P3.83
@@ -3836,6 +3836,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/analytics tests/renderer/aml tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-audit-log-tab`
   - Commit: `refactor(analytics): draw the audit log tab from its hook and presenter`
+  - Note: AuditLogTab.tsx now draws AuditLogTabView with what useAuditLogTab() returns (file name, default export and the prettyValue and shortValue exports kept, re-exported from the hook, so SecurityScreen.tsx, tests/renderer/slots.test.tsx and the tests are unchanged; the inner ChainCard and EntryRow, the choices, the paging and Save as CSV gone into the hook and presenter, whose table of the fields changed meets GlassTable's checklist, GAP-UI-07); the presenter ratchet's API_BASELINE falls from 88 to 87 in the same commit (QUERY_CLIENT_BASELINE unchanged; a count with the ratchet's patterns gives 87 and 11), so with P3.83 the split acceptance holds. Targeted checks on 0e7844f: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; tests/renderer/analytics, tests/renderer/aml and the ratchet test not run (finish-fast, 23 Nov 2026: no testing); the full test, build and smoke wait for the merge.
 
 - [ ] P3.84 Split `screens/compliance/OnboardingGapsScreen.tsx`
   - Why: R-06 (335 lines; 1 q, 3 m, 0 e, 0 c)
