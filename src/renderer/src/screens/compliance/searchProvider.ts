@@ -6,7 +6,7 @@
  * Owned by the compliance domain.
  */
 import { CalendarClock, CalendarX2 } from 'lucide-react'
-import { dueInWords } from '@shared/contracts/compliance'
+import { dueInWords } from '@shared/domain/deadlines'
 import { formatCivilDate } from '@shared/domain/dates'
 import { call } from '@renderer/lib/api'
 import { SearchFailed } from '@renderer/navigation/searchFailed'
