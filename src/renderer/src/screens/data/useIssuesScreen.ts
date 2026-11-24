@@ -3,15 +3,16 @@
  * this returns (03_UI_Spec §7.1, OD-2 strict). Owned by the aml domain.
  *
  * The channels:
- *  - `issues.list`: the issues in the chosen view, severity, source and
- *    words (and for one client, when the route names one), with the counts
- *    for the filters; the previous page stays while the next loads;
+ *  - `issues.list`: the issues in the chosen view, severity, source, kind
+ *    and words (and for one client, when the route names one), with the
+ *    counts for the filters; the previous page stays while the next loads;
  *  - `issues.summary`: the header's line and its four totals.
  *
  * Also here: the filters, read once from the route ({ view, severity,
- * source, search, clientId }); the tick boxes; the issue the dialog is open
- * on; Clear, which also takes a client off the route; and the bulk actions
- * from useIssueActions(), whose changes invalidate through ISSUE_QUERIES.
+ * source, kind, search, clientId }); the tick boxes; the issue the dialog is
+ * open on; Clear, which also takes a client off the route; and the bulk
+ * actions from useIssueActions(), whose changes invalidate through
+ * ISSUE_QUERIES.
  *
  *   const s = useIssuesScreen(params)
  *   <IssuesScreenView {...s} />
@@ -46,6 +47,9 @@ export interface IssuesScreenState {
   setSeverity: (s: IssueSeverity | '') => void
   source: string
   setSource: (s: string) => void
+  /** One kind of problem, as stored ('conflicting_value'), or '' for any. */
+  kind: string
+  setKind: (k: string) => void
   /** The search as typed. */
   search: string
   setSearch: (s: string) => void
@@ -69,6 +73,8 @@ export interface IssuesScreenState {
   shownClient: string | null
   /** The source filter's options, with their counts. */
   sourceOptions: { value: string; label: string }[]
+  /** The kind filter's options, in words, with their counts (the chosen kind always among them). */
+  kindOptions: { value: string; label: string }[]
   /** Puts the view back to Open, takes every filter off and clears the tick boxes. */
   clear: () => void
   /** The totals' links: open ones, the open errors, and the resolved ones. */
@@ -88,17 +94,18 @@ export function useIssuesScreen(params: RouteParams): IssuesScreenState {
   const [view, setView] = useState<IssueView>(isView(params.view) ? params.view : 'open')
   const [severity, setSeverity] = useState<IssueSeverity | ''>(isSeverity(params.severity) ? params.severity : '')
   const [source, setSource] = useState(typeof params.source === 'string' ? params.source : '')
+  const [kind, setKind] = useState(typeof params.kind === 'string' ? params.kind : '')
   const [search, setSearch] = useState(typeof params.search === 'string' ? params.search : '')
   const clientId = typeof params.clientId === 'number' && params.clientId > 0 ? params.clientId : null
   const [selected, setSelected] = useState<Set<RowKey>>(new Set())
   const [openIssue, setOpenIssue] = useState<DataIssue | null>(null)
   const query = useDebounced(search.trim(), 150)
-  const list = useApiQuery('issues.list', { view, severity: severity || null, source: source || null, search: query, clientId }, { placeholderData: keepPreviousData })
+  const list = useApiQuery('issues.list', { view, severity: severity || null, source: source || null, kind: kind || null, search: query, clientId }, { placeholderData: keepPreviousData })
   const summary = useApiQuery('issues.summary', undefined)
   const actions = useIssueActions()
   const data = list.data
   const s = summary.data
-  const filtered = view !== 'open' || severity !== '' || source !== '' || query !== '' || clientId !== null
+  const filtered = view !== 'open' || severity !== '' || source !== '' || kind !== '' || query !== '' || clientId !== null
 
   return {
     view,
@@ -110,6 +117,8 @@ export function useIssuesScreen(params: RouteParams): IssuesScreenState {
     setSeverity,
     source,
     setSource,
+    kind,
+    setKind,
     search,
     setSearch,
     data,
@@ -124,10 +133,12 @@ export function useIssuesScreen(params: RouteParams): IssuesScreenState {
     filtered,
     shownClient: clientId !== null ? (data?.rows[0]?.client?.name ?? null) : null,
     sourceOptions: (data?.facets.sources ?? []).map((x) => ({ value: x.source, label: `${x.label} (${formatCount(x.count)})` })),
+    kindOptions: (data?.facets.kinds ?? []).map((x) => ({ value: x.kind, label: `${x.label} (${formatCount(x.count)})` })),
     clear: () => {
       setView('open')
       setSeverity('')
       setSource('')
+      setKind('')
       setSearch('')
       setSelected(new Set())
       if (clientId !== null) navigate('issues', {}, { replace: true })

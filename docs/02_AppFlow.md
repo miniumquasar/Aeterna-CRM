@@ -638,7 +638,7 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `clientFile` | Client file | — | staff | `clientId` (required), `tab` (§11.17), `edit` (`details`, `references`, `contact` or `practice`: opens the edit dialog at that group on arrival, and closing it takes the param out of the route; anything else is ignored, and so is the param while read-only) | `screens/clients/ClientFileScreen.tsx` |
 | `import` | Import | — | partner | — | `screens/import/ImportScreen.tsx` |
 | `data` | Data explorer | — | manager | `table`, `clientId` (initial values) | `screens/data/DataExplorer.tsx` |
-| `issues` | Data issues | — | staff | `view`, `severity`, `source`, `search`, `clientId` (initial values) | `screens/data/IssuesScreen.tsx` |
+| `issues` | Data issues | — | staff | `view`, `severity`, `source`, `kind` (P5.33a), `search`, `clientId` (initial values) | `screens/data/IssuesScreen.tsx` |
 | `licence` | Licence | — | staff | — | `screens/licence/LicenceScreen.tsx` |
 | `assistant` | Assistant | — | staff | `conversation` (id), `clientId` | `screens/assistant/AssistantScreen.tsx` |
 | `about` | About and help | — | staff | — | `screens/about/AboutScreen.tsx` |

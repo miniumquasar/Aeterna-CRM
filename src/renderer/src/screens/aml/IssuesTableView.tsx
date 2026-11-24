@@ -1,11 +1,11 @@
 /**
  * The data issues table the Data issues screen and the client file's Issues
- * tab share, drawn: severity, the issue, the client and record it concerns,
- * when it was last seen and its status, with tick boxes; the bulk bar over
- * the ticked issues; and the dialog that asks why issues are waived. Visual
- * only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): what they show and do
- * comes from useIssuesTable.ts through IssuesTable.tsx. Owned by the aml
- * domain.
+ * tab share, drawn: severity, the issue, its kind, the client and record it
+ * concerns, when it was last seen and its status, with tick boxes; the bulk
+ * bar over the ticked issues; and the dialog that asks why issues are
+ * waived. Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): what
+ * they show and do comes from useIssuesTable.ts through IssuesTable.tsx.
+ * Owned by the aml domain.
  */
 import type { ReactNode } from 'react'
 import { CircleCheck, RotateCcw, SearchX, Timer, X } from 'lucide-react'
@@ -144,6 +144,7 @@ export function IssuesTableView({ rows, loading, selected, onSelectionChange, on
         </span>
       )
     },
+    { id: 'kind', header: 'Kind', width: '10rem', hideBelow: 'lg', sortValue: (r) => r.kindLabel, cell: (r) => <span className="line-clamp-2 text-[13px] text-fg-muted">{r.kindLabel}</span> },
     ...(showClient ? [CLIENT_COLUMN] : []),
     { id: 'record', header: 'Record', width: '9rem', hideBelow: 'lg', cell: (r) => <RecordCell issue={r} /> },
     { id: 'seen', header: 'Last seen', width: '7.5rem', hideBelow: 'lg', sortValue: (r) => r.lastSeenAt, cell: (r) => <span className="tabular text-fg-muted">{formatDate(r.lastSeenAt.slice(0, 10))}</span> },
