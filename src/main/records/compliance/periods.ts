@@ -49,10 +49,24 @@
  *                  CT600, or a paid CT payment, is in a period it would change
  *                  ("Reopen it first").
  *
+ * Companies House's cross-check (07 §36.7, C15.32b): the list, the preview
+ * and the save carry crossCheckCompaniesHouse()'s notes (`companiesHouse`),
+ * from what Companies House's fact source supplies with the facts (C15.32a:
+ * only while its data is under 30 days old). `ch_period_differs` comes with
+ * *Record Companies House's period* prefilled for the Change dialog (origin
+ * `companies_house`, the recorded period it changes, the year end from now
+ * on when Companies House's next period ends on its accounting reference
+ * date), and `ch_due_differs` with *Use Companies House's date*:
+ * `deadlines.edit`'s input making it an override of the period's open
+ * accounts row. Neither is applied here: a person previews and saves the
+ * one, or changes the date with the other (OD-27 (a)). The preview's notes
+ * are the periods as they would stand after the change, and its actions
+ * name only what outlasts the rollback. The check is also given Companies
+ * House's made-up-to dates, for its warning on a period that differs.
+ *
  * The channels that call these, `accountingPeriods.list`, `.preview`,
  * `.save` and `.remove`, and their inputs and results, are declared in
- * src/shared/contracts/compliance.ts (P7.49). The Companies House
- * cross-check of the list and the preview is C15.32b's.
+ * src/shared/contracts/compliance.ts (P7.49).
  */
 import {
   ACCOUNTING_PERIOD_CHANGES,
@@ -68,6 +82,7 @@ import {
   type DeadlineStatus,
   type ListedPeriod,
   type ListedPeriodSource,
+  type PeriodChNote,
   type PeriodDeadline,
   type PeriodEffect,
   type PeriodList,
@@ -78,9 +93,20 @@ import {
   type PeriodSaveResult,
   type PeriodValues
 } from '@shared/contracts/compliance'
-import { checkAccountingPeriod, corporationTaxPeriods, onYearEnd, periodsOfAccount, type PeriodCheck, type PeriodInputs, type RecordedPeriod } from '@shared/domain/accounting-periods'
+import {
+  CH_PERIOD_DIFFERS,
+  checkAccountingPeriod,
+  corporationTaxPeriods,
+  crossCheckCompaniesHouse,
+  onYearEnd,
+  periodsOfAccount,
+  type CompaniesHouseAccountsFacts,
+  type PeriodCheck,
+  type PeriodInputs,
+  type RecordedPeriod
+} from '@shared/domain/accounting-periods'
 import { formatYearEnd, maxYearEndDay, type YearEnd } from '@shared/domain/clients'
-import { addMonths, addYears, compareDates, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
+import { addMonths, addYears, compareDates, formatCivilDate, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { isRetired } from '@shared/domain/deadline-plan'
 import { DEADLINE_KIND_INFO, deadlinePeriod, yearEndInUse, type DeadlineFacts, type DeadlineKind } from '@shared/domain/deadlines'
 import type { Actor } from '@shared/domain/roles'
@@ -173,6 +199,111 @@ const valuesOf = (r: AccountingPeriodsRow): PeriodValues => ({
 const storedPeriods = (db: Db, clientId: number): AccountingPeriodsRow[] =>
   db.prepare('SELECT * FROM accounting_periods WHERE client_id = ? ORDER BY scope, ends_on, starts_on').all(clientId) as AccountingPeriodsRow[]
 
+// ── Companies House's cross-check (07 §36.7; C15.32b) ───────────────────────
+
+/** A date as a fact source supplied it, or null when it isn't one. */
+const suppliedDate = (value: unknown): CivilDate | null => (typeof value === 'string' && parseCivilDate(value) ? value : null)
+
+/**
+ * Companies House's accounts dates among the facts, as its fact source
+ * supplies them (chLastAccountsPeriod, chAccountsNextMadeUpTo and
+ * chAccountsNextDue, C15.32a), or null when it supplies none. The source
+ * supplies them only while its data is under 30 days old, so they are taken
+ * as fresh.
+ */
+function companiesHouseOf(f: DeadlineFacts | null): CompaniesHouseAccountsFacts | null {
+  if (!f) return null
+  const supplied = f as DeadlineFacts & { chLastAccountsPeriod?: unknown; chAccountsNextMadeUpTo?: unknown }
+  const l = supplied.chLastAccountsPeriod
+  const last = l !== null && typeof l === 'object' ? (l as { startsOn?: unknown; endsOn?: unknown }) : null
+  const startsOn = suppliedDate(last?.startsOn)
+  const endsOn = suppliedDate(last?.endsOn)
+  const ch: CompaniesHouseAccountsFacts = {
+    chLastAccountsPeriod: startsOn && endsOn ? { startsOn, endsOn } : null,
+    chAccountsNextMadeUpTo: suppliedDate(supplied.chAccountsNextMadeUpTo),
+    chAccountsNextDue: suppliedDate(f.chAccountsNextDue)
+  }
+  return ch.chLastAccountsPeriod || ch.chAccountsNextMadeUpTo || ch.chAccountsNextDue ? ch : null
+}
+
+/** Companies House's accounting reference date among the facts, or null. */
+function referenceDateOf(f: DeadlineFacts): YearEnd | null {
+  const ard = f.chAccountingReferenceDate
+  return ard && Number.isInteger(ard.month) && Number.isInteger(ard.day) && ard.month >= 1 && ard.month <= 12 && ard.day >= 1 && ard.day <= maxYearEndDay(ard.month)
+    ? { month: ard.month, day: ard.day }
+    : null
+}
+
+/** What recording Companies House's period is, against the period on file it differs from. */
+function changeTo(ch: { startsOn: CivilDate; endsOn: CivilDate }, ours: Span | null, incorporated: CivilDate | null): AccountingPeriodChange {
+  const by = ours ? compareDates(ch.endsOn, ours.end) : 0
+  if (by > 0) return 'extended'
+  if (by < 0) return 'shortened'
+  if (incorporated && ch.startsOn === incorporated) return 'first'
+  return ours ? 'correction' : 'one_off'
+}
+
+/** What a rolled-back preview's notes may name: only what outlasts it. */
+interface Outlasting {
+  /** The period the preview wrote, and the id the dialog's own period has (null for a new one). */
+  written: { id: number; as: number | null }
+  /** The client's deadlines from before the preview ran. */
+  rows: ReadonlySet<number>
+}
+
+/**
+ * Companies House's notes on the client's periods and accounts due date as
+ * they stand in the transaction, each with its action prefilled (see the
+ * top of this file); empty when Companies House supplies nothing, or the
+ * client has no year end to work its periods out from.
+ */
+function companiesHouseNotes(db: Db, clientId: number, facts: DeadlineFacts | null, today: CivilDate, outlasting: Outlasting | null = null): PeriodChNote[] {
+  const inputs = periodInputsOf(facts)
+  const ch = companiesHouseOf(facts)
+  if (!facts || !inputs || !ch) return []
+  // The accounts rows on file, open ones first, so a period's open row gives its date (an override among them, so using Companies House's date ends the note).
+  const accounts = db
+    .prepare(
+      "SELECT id, period_end AS periodEnd, due_date AS dueDate, status FROM deadlines WHERE client_id = ? AND kind = 'accounts' AND status != 'not_needed' ORDER BY status = 'open' DESC, id"
+    )
+    .all(clientId) as Array<{ id: number; periodEnd: CivilDate; dueDate: CivilDate; status: DeadlineStatus }>
+  const recorded = storedPeriods(db, clientId).filter((r) => r.scope === 'accounts')
+  const yearEnd = recordYearEnd(clientOf(db, clientId))
+  const ard = referenceDateOf(facts)
+  const recordedId = (span: Span | null): number | null => {
+    const r = span ? recorded.find((x) => x.starts_on === span.start && x.ends_on === span.end) : undefined
+    if (!r) return null
+    return outlasting && r.id === outlasting.written.id ? outlasting.written.as : r.id
+  }
+  return crossCheckCompaniesHouse(inputs, ch, today, accounts).map((n): PeriodChNote => {
+    if (n.code === CH_PERIOD_DIFFERS) {
+      const { startsOn, endsOn } = n.companiesHouse
+      const fromNowOn = n.which === 'next' && ard && yearEnd && !sameYearEnd(ard, yearEnd) && onYearEnd(endsOn, ard) ? ard : null
+      const reason =
+        n.which === 'last'
+          ? `Companies House has the last accounts filed for ${formatCivilDate(startsOn)} to ${formatCivilDate(endsOn)}.`
+          : `Companies House has the next accounts made up to ${formatCivilDate(endsOn)}, for the period from ${formatCivilDate(startsOn)}.`
+      return {
+        ...n,
+        record: {
+          clientId,
+          id: recordedId(n.ours),
+          scope: 'accounts',
+          startsOn,
+          endsOn,
+          change: changeTo(n.companiesHouse, n.ours, inputs.incorporated),
+          origin: 'companies_house',
+          reason,
+          yearEnd: fromNowOn
+        }
+      }
+    }
+    const row = accounts.find((r) => r.status === 'open' && r.periodEnd === n.period.end && (!outlasting || outlasting.rows.has(r.id)))
+    const why = `Companies House has the accounts for the period ending ${formatCivilDate(n.period.end)} due on ${formatCivilDate(n.companiesHouse)}.`
+    return { ...n, use: row ? { id: row.id, dueDate: n.companiesHouse, why } : null }
+  })
+}
+
 // ── Listing ─────────────────────────────────────────────────────────────────
 
 function listed(source: ListedPeriodSource, scope: AccountingPeriodScope, startsOn: CivilDate, endsOn: CivilDate, first: boolean, row: AccountingPeriodsRow | null): ListedPeriod {
@@ -227,7 +358,7 @@ export function listPeriods(db: Db, actor: Actor, req: { clientId: number } | un
   }
   for (const r of stored.filter((s) => s.scope === 'ct')) periods.push(listed('recorded', 'ct', r.starts_on, r.ends_on, r.change === 'first', r))
   periods.sort((a, b) => compareDates(a.endsOn, b.endsOn) || (a.scope === b.scope ? 0 : a.scope === 'accounts' ? -1 : 1))
-  return { clientId, client: client.name, yearEnd: inputs?.yearEnd ?? null, periods }
+  return { clientId, client: client.name, yearEnd: inputs?.yearEnd ?? null, periods, companiesHouse: companiesHouseNotes(db, clientId, facts, today) }
 }
 
 // ── What a change touches ───────────────────────────────────────────────────
@@ -409,6 +540,7 @@ function ready(db: Db, p: Parsed, client: ClientBits, now: Date): Ready {
   const rows = db
     .prepare("SELECT id, kind, period_end AS periodEnd, status FROM deadlines WHERE client_id = ? AND kind IN ('accounts', 'ct600', 'ct_payment')")
     .all(p.clientId) as Array<{ id: number; kind: string; periodEnd: CivilDate; status: DeadlineStatus }>
+  const ch = companiesHouseOf(facts)
   const check = checkAccountingPeriod(asRecorded(p.values), {
     yearEnd: pattern,
     incorporated: facts.incorporationDate,
@@ -416,7 +548,7 @@ function ready(db: Db, p: Parsed, client: ClientBits, now: Date): Ready {
     anchors: facts.accountsOnFile ?? [],
     rows,
     annualVat: facts.vatStagger === 'annual',
-    companiesHouse: null
+    companiesHouse: ch ? { lastMadeUpTo: ch.chLastAccountsPeriod?.endsOn ?? null, nextMadeUpTo: ch.chAccountsNextMadeUpTo ?? null } : null
   })
   return { yearEndBefore, yearEndAfter, check }
 }
@@ -477,8 +609,8 @@ function applyChange(db: Db, actor: Actor, p: Parsed, r: Ready, now: Date): { pe
   return { periodId, effect: effectOf(before, after, windows, today) }
 }
 
-function previewOf(client: ClientBits, p: Parsed, r: Ready, effect: PeriodEffect): PeriodPreview {
-  return { clientId: client.id, client: client.name, period: p.values, yearEnd: { before: r.yearEndBefore, after: r.yearEndAfter }, check: r.check, breakerCount: 0, ...effect }
+function previewOf(client: ClientBits, p: Parsed, r: Ready, effect: PeriodEffect, companiesHouse: PeriodChNote[]): PeriodPreview {
+  return { clientId: client.id, client: client.name, period: p.values, yearEnd: { before: r.yearEndBefore, after: r.yearEndAfter }, check: r.check, breakerCount: 0, ...effect, companiesHouse }
 }
 
 class RolledBack extends Error {}
@@ -494,7 +626,16 @@ export function previewPeriod(db: Db, actor: Actor, req: PeriodPreviewInput | un
       const client = clientOf(db, p.clientId)
       existingPeriod(db, p)
       const r = ready(db, p, client, now)
-      preview = previewOf(client, p, r, r.check.errors.length ? NO_EFFECT() : applyChange(db, actor, p, r, now).effect)
+      const today = todayInLondon(now)
+      if (r.check.errors.length) {
+        preview = previewOf(client, p, r, NO_EFFECT(), companiesHouseNotes(db, p.clientId, factsOf(db, p.clientId, now), today))
+      } else {
+        const rows = new Set((db.prepare('SELECT id FROM deadlines WHERE client_id = ?').all(p.clientId) as Array<{ id: number }>).map((x) => x.id))
+        const { periodId, effect } = applyChange(db, actor, p, r, now)
+        // Companies House's notes as the periods would stand, naming only what outlasts the rollback.
+        const notes = companiesHouseNotes(db, p.clientId, factsOf(db, p.clientId, now), today, { written: { id: periodId, as: p.values.id }, rows })
+        preview = previewOf(client, p, r, effect, notes)
+      }
       throw new RolledBack()
     })()
   } catch (err) {
@@ -564,6 +705,7 @@ export function savePeriod(db: Db, actor: Actor, req: PeriodSaveInput | undefine
     const errors = r.check.errors
     if (errors.length) throw invalid(errors.map((e) => e.message).join(' '))
     const { periodId, effect } = applyChange(db, actor, p, r, now)
+    const companiesHouse = companiesHouseNotes(db, p.clientId, factsOf(db, p.clientId, now), todayInLondon(now))
     const period: PeriodValues = { ...p.values, id: periodId }
     const saved: SaveRecord = { period, yearEnd: r.yearEndAfter ? { before: r.yearEndBefore, after: r.yearEndAfter } : null }
     const yearEndWords = r.yearEndAfter ? `; the year end is now ${formatYearEnd(r.yearEndAfter, true)}` : ''
@@ -581,7 +723,7 @@ export function savePeriod(db: Db, actor: Actor, req: PeriodSaveInput | undefine
       },
       now
     )
-    return { ...previewOf(client, p, r, effect), period, periodId }
+    return { ...previewOf(client, p, r, effect, companiesHouse), period, periodId }
   })()
 }
 

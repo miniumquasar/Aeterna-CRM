@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clearDeadlineFactSources, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
 import { listPeriods, periodNote, previewPeriod, removePeriod, savePeriod, type PeriodEffect } from '@main/records/compliance/periods'
+import type { PeriodChDueNote, PeriodChPeriodNote } from '@shared/contracts/compliance'
 import { NOW, manager, partner, practice, staff, type Practice } from './helpers'
 
 /** A made-up company: year end 31 March, VAT quarters to March, June, September and December. */
@@ -239,5 +241,135 @@ describe('changing a client’s accounting period (07 §36.7)', () => {
       evidence: 'The administrator’s letter'
     })
     expect(yearEnd()).toEqual({ month: 11, day: 30 })
+  })
+})
+
+describe('Companies House’s period and due date in the list and the preview (07 §36.7, C15.32b)', () => {
+  let p: Practice
+  let alder: number
+  /** What the fake Companies House source supplies, by client id, as P7.52a's source does while its data is under 30 days old. */
+  const supplied = new Map<number, SuppliedDeadlineFacts & { chAccountsNextMadeUpTo?: string; chLastAccountsPeriod?: { startsOn: string; endsOn: string } }>()
+  /** The last accounts filed, as Companies House has them: the year to 31 Mar 2025, as on the client's file. */
+  const LAST = { startsOn: '2024-04-01', endsOn: '2025-03-31' }
+  /** Companies House has the year to 31 Mar 2026 extended to 30 Jun 2026, the year end now 30 June. */
+  const EXTENDED_AT_CH = { chLastAccountsPeriod: LAST, chAccountsNextMadeUpTo: '2026-06-30', chAccountsNextDue: '2027-03-31', chAccountingReferenceDate: { month: 6, day: 30 } }
+  const accountsRow = (periodEnd: string): { id: number; due_date: string; origin: string } =>
+    p.db.prepare("SELECT id, due_date, origin FROM deadlines WHERE client_id = ? AND kind = 'accounts' AND period_end = ?").get(alder, periodEnd) as { id: number; due_date: string; origin: string }
+  const yearEnd = (): unknown => p.db.prepare('SELECT year_end_month AS month, year_end_day AS day FROM clients WHERE id = ?').get(alder)
+  const recorded = (): number => (p.db.prepare('SELECT count(*) AS n FROM accounting_periods WHERE client_id = ?').get(alder) as { n: number }).n
+
+  beforeEach(async () => {
+    p = practice()
+    supplied.clear()
+    registerDeadlineFactSource({
+      id: 'integrations.companiesHouse.test',
+      supply: (_db, clientIds) => new Map(clientIds.filter((id) => supplied.has(id)).map((id) => [id, supplied.get(id)! as SuppliedDeadlineFacts]))
+    })
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, SERVICES)
+  })
+  afterEach(() => clearDeadlineFactSources())
+
+  it('notes nothing while Companies House supplies nothing, or agrees', () => {
+    expect(listPeriods(p.db, staff, { clientId: alder }, NOW).companiesHouse).toEqual([])
+    supplied.set(alder, { chLastAccountsPeriod: LAST, chAccountsNextMadeUpTo: '2026-03-31', chAccountsNextDue: '2026-12-31' })
+    expect(listPeriods(p.db, staff, { clientId: alder }, NOW).companiesHouse).toEqual([])
+    expect(previewPeriod(p.db, manager, { clientId: alder, ...SHORTENED }, NOW)).toMatchObject({ check: { errors: [], warnings: [] }, companiesHouse: [] })
+  })
+
+  it('offers Record Companies House’s period prefilled, and records it only when a person saves it', () => {
+    supplied.set(alder, EXTENDED_AT_CH)
+    const before = p.deadlines(alder)
+    const list = listPeriods(p.db, staff, { clientId: alder }, NOW)
+    expect(list.companiesHouse).toEqual([
+      {
+        code: 'ch_period_differs',
+        which: 'next',
+        companiesHouse: { startsOn: '2025-04-01', endsOn: '2026-06-30' },
+        ours: { start: '2025-04-01', end: '2026-03-31' },
+        message: expect.stringContaining('Companies House has the next accounts made up to 30 Jun 2026'),
+        record: {
+          clientId: alder,
+          id: null,
+          scope: 'accounts',
+          startsOn: '2025-04-01',
+          endsOn: '2026-06-30',
+          change: 'extended',
+          origin: 'companies_house',
+          reason: 'Companies House has the next accounts made up to 30 Jun 2026, for the period from 1 Apr 2025.',
+          yearEnd: { month: 6, day: 30 }
+        }
+      }
+    ])
+    // Nothing is applied by itself: the rows, the periods and the year end are as they were.
+    expect(p.deadlines(alder)).toEqual(before)
+    expect(recorded()).toBe(0)
+    expect(yearEnd()).toEqual({ month: 3, day: 31 })
+
+    // A person's other change is warned of the difference, and still shows the note.
+    const other = previewPeriod(p.db, manager, { clientId: alder, ...SHORTENED }, NOW)
+    expect(other.check.warnings.map((w) => w.code)).toEqual(['companies_house_differs'])
+    expect(other.companiesHouse?.map((n) => n.code)).toEqual(['ch_period_differs'])
+
+    // The prefilled period previews clean, and once saved Companies House and the file agree.
+    const record = (list.companiesHouse![0] as PeriodChPeriodNote).record
+    const preview = previewPeriod(p.db, manager, record, NOW)
+    expect(preview).toMatchObject({
+      check: { errors: [], warnings: [] },
+      period: { id: null, startsOn: '2025-04-01', endsOn: '2026-06-30', change: 'extended', origin: 'companies_house' },
+      yearEnd: { before: { month: 3, day: 31 }, after: { month: 6, day: 30 } },
+      companiesHouse: []
+    })
+    expect(recorded()).toBe(0)
+    const saved = savePeriod(p.db, manager, record, NOW)
+    expect(saved.companiesHouse).toEqual([])
+    expect(p.db.prepare('SELECT starts_on, ends_on, change, origin FROM accounting_periods WHERE id = ?').get(saved.periodId)).toEqual({
+      starts_on: '2025-04-01',
+      ends_on: '2026-06-30',
+      change: 'extended',
+      origin: 'companies_house'
+    })
+    expect(yearEnd()).toEqual({ month: 6, day: 30 })
+    expect(listPeriods(p.db, staff, { clientId: alder }, NOW).companiesHouse).toEqual([])
+  })
+
+  it('names the recorded period the note would change, and in a preview only what outlasts it', () => {
+    supplied.set(alder, EXTENDED_AT_CH)
+    const oneOff = { clientId: alder, startsOn: '2025-04-01', endsOn: '2026-03-31', change: 'one_off' } as const
+    const preview = previewPeriod(p.db, manager, oneOff, NOW)
+    expect(preview.check).toEqual({ errors: [], warnings: [expect.objectContaining({ code: 'companies_house_differs' })] })
+    // The period the preview wrote is rolled back, so the note records a new one, as the dialog's own does.
+    expect(preview.companiesHouse).toMatchObject([{ code: 'ch_period_differs', which: 'next', ours: { start: '2025-04-01', end: '2026-03-31' }, record: { id: null } }])
+    expect(recorded()).toBe(0)
+
+    const saved = savePeriod(p.db, manager, { ...oneOff, reason: 'The year to 31 Mar 2026, as the directors made it up' }, NOW)
+    const note = listPeriods(p.db, staff, { clientId: alder }, NOW).companiesHouse![0] as PeriodChPeriodNote
+    expect(note.record).toMatchObject({ id: saved.periodId, startsOn: '2025-04-01', endsOn: '2026-06-30', change: 'extended', origin: 'companies_house' })
+    // Recorded as Companies House has it, the recorded period changes in place and the note ends.
+    const changed = savePeriod(p.db, manager, note.record, NOW)
+    expect(changed).toMatchObject({ periodId: saved.periodId, period: { id: saved.periodId, origin: 'companies_house' }, companiesHouse: [] })
+    expect(recorded()).toBe(1)
+  })
+
+  it('offers Use Companies House’s date as an override of the accounts row, which ends the note', async () => {
+    supplied.set(alder, { chLastAccountsPeriod: LAST, chAccountsNextMadeUpTo: '2026-03-31', chAccountsNextDue: '2027-01-31' })
+    const row = accountsRow('2026-03-31')
+    const due = {
+      code: 'ch_due_differs',
+      period: { start: '2025-04-01', end: '2026-03-31' },
+      ours: '2026-12-31',
+      companiesHouse: '2027-01-31',
+      message: expect.stringContaining('due on 31 Jan 2027'),
+      use: { id: row.id, dueDate: '2027-01-31', why: 'Companies House has the accounts for the period ending 31 Mar 2026 due on 31 Jan 2027.' }
+    }
+    expect(listPeriods(p.db, staff, { clientId: alder }, NOW).companiesHouse).toEqual([due])
+    // A preview names the same row: it was there before, so it outlasts the rollback.
+    expect(previewPeriod(p.db, manager, { clientId: alder, ...SHORTENED }, NOW).companiesHouse).toEqual([due])
+    // Nothing is applied by itself.
+    expect(accountsRow('2026-03-31')).toEqual(row)
+
+    const use = (listPeriods(p.db, staff, { clientId: alder }, NOW).companiesHouse![0] as PeriodChDueNote).use!
+    await p.ok('manager', 'deadlines.edit', use)
+    expect(accountsRow('2026-03-31')).toMatchObject({ id: row.id, due_date: '2027-01-31', origin: 'manual' })
+    expect(listPeriods(p.db, staff, { clientId: alder }, NOW).companiesHouse).toEqual([])
   })
 })

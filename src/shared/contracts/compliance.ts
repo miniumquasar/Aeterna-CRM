@@ -26,7 +26,7 @@
  * submission (a record the practice must keep).
  */
 import type { ClientStatus, ClientType, PersonRef } from './clients'
-import type { PeriodCheck } from '../domain/accounting-periods'
+import type { ChDueDiffers, ChPeriodDiffers, CompaniesHouseNote, PeriodCheck } from '../domain/accounting-periods'
 import type { YearEnd } from '../domain/clients'
 import type { CivilDate } from '../domain/dates'
 import type { DeadlineKind, DeadlineUrgency, HmrcSubmissionKind, PlanFix } from '../domain/deadlines'
@@ -130,6 +130,46 @@ export interface ListedPeriod {
   limitExceptionReason: string | null
 }
 
+/*
+ * Companies House's notes on a client's periods (07 §36.7, *Companies House
+ * cross-check*; C15.32b), as crossCheckCompaniesHouse() gives them, each
+ * with the action that puts it right prefilled. Only while Companies
+ * House's data is under 30 days old, and never applied: a person acts on a
+ * note (OD-27 (a)).
+ */
+
+/** The action each note offers. */
+export const CH_NOTE_ACTION_LABELS = {
+  ch_period_differs: 'Record Companies House’s period',
+  ch_due_differs: 'Use Companies House’s date'
+} as const satisfies Record<CompaniesHouseNote['code'], string>
+
+/** A period of account Companies House holds otherwise, with *Record Companies House's period*. */
+export interface PeriodChPeriodNote extends ChPeriodDiffers {
+  /**
+   * What the Change dialog opens with for it, for a person to preview and
+   * save: Companies House's period of account, origin `companies_house`,
+   * the change it is to the period on file, a reason saying what Companies
+   * House has, the recorded period it changes (`id`, null for a new one)
+   * and, for the next period when it ends on Companies House's accounting
+   * reference date and the record's year end is another, that year end from
+   * now on (`yearEnd`, null otherwise).
+   */
+  record: PeriodPreviewInput & { scope: 'accounts'; origin: 'companies_house'; reason: string }
+}
+
+/** An accounts due date Companies House gives otherwise, with *Use Companies House's date*. */
+export interface PeriodChDueNote extends ChDueDiffers {
+  /**
+   * `deadlines.edit`'s input that makes Companies House's date an override
+   * of the period's open accounts row, with why (managers and partners);
+   * null when no open accounts row of the period is on file.
+   */
+  use: { id: number; dueDate: CivilDate; why: string } | null
+}
+
+export type PeriodChNote = PeriodChPeriodNote | PeriodChDueNote
+
 export interface PeriodList {
   clientId: number
   client: string
@@ -137,6 +177,13 @@ export interface PeriodList {
   yearEnd: YearEnd | null
   /** By end, periods of account before Corporation Tax periods ending the same day. */
   periods: ListedPeriod[]
+  /**
+   * Companies House's notes on the periods and the accounts due date, each
+   * with its action prefilled; empty while they agree, or while Companies
+   * House supplies nothing under 30 days old. The main process always sends
+   * it; optional so the renderer's fixtures stand until P7.52d shows them.
+   */
+  companiesHouse?: PeriodChNote[]
 }
 
 export interface PeriodPreviewInput {
@@ -240,6 +287,15 @@ export interface PeriodPreview extends PeriodEffect {
   check: PeriodCheck
   /** The steps Part C's circuit breaker would count (§36.8): 0 until it counts a previewed change. */
   breakerCount: number
+  /**
+   * Companies House's notes as the periods would stand after the change
+   * (as they stand, when the check has an error and nothing is run), each
+   * with its action prefilled; a preview's actions name only what outlasts
+   * it (the dialog's own period by its id, null for a new one, and the
+   * deadlines there before). The main process always sends it; optional as
+   * on PeriodList.
+   */
+  companiesHouse?: PeriodChNote[]
 }
 
 export interface PeriodSaveResult extends PeriodPreview {
