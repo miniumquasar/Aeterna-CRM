@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-owed-tab`, from the integration branch at `1ba415a`; the app's code is as at `6efce10` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/contract-logic-reexports`, from the integration branch at `1ba415a`; the app's code is as at `f9aab4d` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 182 of 274 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 183 of 368 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **904 of 1110 done** |
+| **All** | | **905 of 1204 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 254 (185 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 156 (29 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 250 (30 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -252,7 +252,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.125a, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.125a, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.172aa–P3.172dp, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -5190,7 +5190,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(shared): hold logic imported through contracts at its current count`
   - Note: Added tests/shared/contract-reexports.test.ts: it reads the value names each contract re-exports from src/shared/domain and counts value imports of them through a contract across src/ and tests/ (type imports not counted), printing each importer for P3.172; baseline 723 in 192 files. Gates on a926f0f: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
 
-- [ ] P3.172 Move the remaining logic imports to `@shared/domain`
+- [x] P3.172 Move the remaining logic imports to `@shared/domain` — f9aab4d
   - Why: D-02
   - Files: rolling — the importer files the P3.171 test prints, three per row (P3.172a…)
   - Depends on: P3.171, P3.169
@@ -5198,6 +5198,853 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/contract-logic-reexports`
   - Commit: `refactor(<domain>): import shared rules from the domain module`
+  - Note: Rolling (plan rule 10). Its first row: src/main/records/aml/audit-log.ts and checks.ts import the 27 rules and vocabularies they took through @shared/contracts/aml from @shared/domain/aml, their type imports staying on the contract; the P3.171 ratchet stops scanning its own examples (strings that read like contract imports, 2 of the count), and its baseline falls from 711 to 682. The other 187 importers it prints move two a row in P3.172aa to P3.172dp (94 rows, double letters as there are more than 26; the last row has one importer and leaves the count at 0, this task's acceptance); a dry run of all of them together passed typecheck (both configs) and eslint before the first. Targeted checks on f9aab4d: typecheck (tsconfig.node.json) and eslint on the three changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [ ] P3.172aa Move the logic imports of `main/records/analytics/forecast.ts` and `main/records/analytics/practice-report.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/analytics/forecast.ts`, `src/main/records/analytics/practice-report.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172
+  - Acceptance: `main/records/analytics/forecast.ts` imports `annualPence` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/analytics/practice-report.ts` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 682 to 680, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172ab Move the logic imports of `main/records/analytics/risk.ts` and `main/records/analytics/security.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/analytics/risk.ts`, `src/main/records/analytics/security.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172aa
+  - Acceptance: `main/records/analytics/risk.ts` imports `riskBandFor` from `@shared/domain/risk` rather than `@shared/contracts/analytics`; `main/records/analytics/security.ts` imports `signInFailureLabel` and `signInFailureNote` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 680 to 677, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172ac Move the logic imports of `main/auth/account.ts` and `main/auth/firm.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/account.ts`, `src/main/auth/firm.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ab
+  - Acceptance: `main/auth/account.ts` imports `effectiveIdleMinutes`, `idleLabel` and `isIdleChoice` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/firm.ts` imports `FIRM_FIELDS`, `FIRM_FIELD_LABELS`, `FIRM_REFERENCE_FIELDS` and `checkFirmField` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 677 to 670, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172ad Move the logic imports of `main/auth/invites.ts` and `main/auth/lockout.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/invites.ts`, `src/main/auth/lockout.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ac
+  - Acceptance: `main/auth/invites.ts` imports `DEFAULT_INVITE_DAYS`, `INVITE_ALPHABET`, `INVITE_CODE_LENGTH`, `INVITE_EXPIRY_CHOICES` and 3 more from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/lockout.ts` imports `LOCK_AFTER_FAILURES`, `SELF_UNLOCK_MINUTES` and `WARN_FROM_FAILURE` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 670 to 660, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172ae Move the logic imports of `main/auth/passwords.ts` and `main/auth/people.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/passwords.ts`, `src/main/auth/people.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ad
+  - Acceptance: `main/auth/passwords.ts` imports `MAX_PASSWORD_LENGTH`, `MIN_PASSWORD_LENGTH` and `passwordProblem` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/people.ts` imports `IDLE_GRACE_SECONDS`, `LOCK_AFTER_FAILURES`, `idleLabel` and `isIdleChoice` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 660 to 653, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172af Move the logic imports of `main/auth/reauth.ts` and `main/auth/service.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/reauth.ts`, `src/main/auth/service.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ae
+  - Acceptance: `main/auth/reauth.ts` imports `REAUTH_MINUTES` and `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/service.ts` imports `WARN_FROM_FAILURE`, `looksLikeEmail` and `usernameProblem` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 653 to 648, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172ag Move the logic imports of `main/auth/sessions.ts` and `main/auth/setup-state.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/sessions.ts`, `src/main/auth/setup-state.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172af
+  - Acceptance: `main/auth/sessions.ts` imports `DEFAULT_IDLE_MINUTES`, `IDLE_GRACE_SECONDS`, `effectiveIdleMinutes` and `isIdleChoice` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/setup-state.ts` imports `SETUP_STEP_IDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 648 to 643, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172ah Move the logic imports of `main/auth/setup.ts` and `main/auth/totp.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/setup.ts`, `src/main/auth/totp.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ag
+  - Acceptance: `main/auth/setup.ts` imports `SETUP_STEP_IDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/totp.ts` imports `LOCK_AFTER_FAILURES`, `TOTP_DIGITS`, `TOTP_ISSUER`, `TOTP_PERIOD_SECONDS` and 3 more from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 8, from 643 to 635, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172ai Move the logic imports of `main/backup/schedule.ts` and `main/backup/service.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/backup/schedule.ts`, `src/main/backup/service.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ah
+  - Acceptance: `main/backup/schedule.ts` imports `parseBackupTime` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `main/backup/service.ts` imports `parseBackupTime` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 635 to 633, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+
+- [ ] P3.172aj Move the logic imports of `main/records/clients/clients.ts` and `main/records/clients/codes.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/clients/clients.ts`, `src/main/records/clients/codes.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ai
+  - Acceptance: `main/records/clients/clients.ts` imports `CLIENT_LIMITS`, `CLIENT_TYPES`, `VAT_SCHEMES`, `VAT_STAGGERS` and 4 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/clients/codes.ts` imports `CLIENT_LIMITS` and `codeProblem` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 633 to 623, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172ak Move the logic imports of `main/records/clients/contacts.ts` and `main/records/clients/list.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/clients/contacts.ts`, `src/main/records/clients/list.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172aj
+  - Acceptance: `main/records/clients/contacts.ts` imports `CLIENT_LIMITS`, `CONTACT_ROLES`, `IDV_STATUSES`, `emailProblem` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/clients/list.ts` imports `CLIENT_TYPE_LABELS`, `isClientType`, `serviceLabel`, `CONTACT_ROLE_LABELS` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 12, from 623 to 611, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172al Move the logic imports of `main/records/clients/paste-import.ts` and `main/records/clients/registers.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/clients/paste-import.ts`, `src/main/records/clients/registers.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ak
+  - Acceptance: `main/records/clients/paste-import.ts` imports `CLIENT_TYPE_LABELS`, `CLIENT_TYPES`, `codeProblem`, `emailProblem` and 3 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/clients/registers.ts` imports `CLIENT_LIMITS`, `DECLARATION_STATUSES`, `FILING_ROUTES`, `INCOME_SOURCE_KINDS` and 15 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 26, from 611 to 585, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172am Move the logic imports of `main/records/comms/communications.ts` and `main/records/comms/documents.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/comms/communications.ts`, `src/main/records/comms/documents.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172al
+  - Acceptance: `main/records/comms/communications.ts` imports `COMMS_LIMITS`, `COMM_CHANNELS`, `COMM_CHANNEL_LABELS` and `COMM_DIRECTIONS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `main/records/comms/documents.ts` imports `DOCUMENT_CATEGORIES`, `DOCUMENT_CATEGORY_LABELS` and `MAX_DOCUMENT_BYTES` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 585 to 578, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172an Move the logic imports of `main/records/comms/templates.ts` and `main/records/comms/whatsapp.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/comms/templates.ts`, `src/main/records/comms/whatsapp.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172am
+  - Acceptance: `main/records/comms/templates.ts` imports `CLIENT_TYPE_LABELS`, `formatYearEnd`, `isPerson`, `nextYearEnd` and `taxYearOn` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `COMMS_LIMITS`, `DEFAULT_TEMPLATE_KEYS`, `MERGE_VALUE_KEYS`, `TEMPLATE_CHANNELS` and 6 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; `main/records/comms/whatsapp.ts` imports `COMMS_LIMITS`, `whatsappLink` and `whatsappNumber` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 18, from 578 to 560, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172ao Move the logic imports of `main/records/compliance/deadlines.ts` and `main/records/compliance/hmrc.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/hmrc.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172an
+  - Acceptance: `main/records/compliance/deadlines.ts` imports `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/compliance/hmrc.ts` imports `normaliseTaxYear` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 560 to 558, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172ap Move the logic imports of `main/email/message.ts` and `main/email/service.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/email/message.ts`, `src/main/email/service.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ao
+  - Acceptance: `main/email/message.ts` imports `COMMS_LIMITS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `main/email/service.ts` imports `EMAIL_METHODS` and `EMAIL_METHOD_LABELS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 558 to 555, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172aq Move the logic imports of `main/import/core/engine.ts` and `main/import/core/normalise.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/import/core/engine.ts`, `src/main/import/core/normalise.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ap
+  - Acceptance: `main/import/core/engine.ts` imports `codeProblem` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/import/core/normalise.ts` imports `emailProblem` and `normaliseTaxYear` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 555 to 552, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172ar Move the logic imports of `main/integrations/assistant/context.ts` and `main/integrations/assistant/tools.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/assistant/context.ts`, `src/main/integrations/assistant/tools.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172aq
+  - Acceptance: `main/integrations/assistant/context.ts` imports `annualPence` and `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/integrations/assistant/tools.ts` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 552 to 549, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172as Move the logic imports of `main/integrations/companies-house/client.ts` and `main/integrations/companies-house/facts.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/companies-house/client.ts`, `src/main/integrations/companies-house/facts.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ar
+  - Acceptance: `main/integrations/companies-house/client.ts` imports `companyNumber`, `companyTypeLabel`, `humanise`, `isRedStatus` and 4 more from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/companies-house/facts.ts` imports `maxYearEndDay` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `companyNumber` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 549 to 539, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+
+- [ ] P3.172at Move the logic imports of `main/integrations/companies-house/index.ts` and `main/integrations/companies-house/preview.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/companies-house/index.ts`, `src/main/integrations/companies-house/preview.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172as
+  - Acceptance: `main/integrations/companies-house/index.ts` imports `companyNumber` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/companies-house/preview.ts` imports `CH_UPDATE_FIELD_LABELS`, `companyNumber` and `isUpdateField` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 539 to 535, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+
+- [ ] P3.172au Move the logic imports of `main/integrations/companies-house/settings.ts` and `main/integrations/companies-house/stream.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/companies-house/settings.ts`, `src/main/integrations/companies-house/stream.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172at
+  - Acceptance: `main/integrations/companies-house/settings.ts` imports `DEFAULT_STREAMS` and `isStreamEndpoint` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/companies-house/stream.ts` imports `CH_STREAM_LABELS` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 535 to 532, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+
+- [ ] P3.172av Move the logic imports of `main/integrations/companies-house/watch.ts` and `main/integrations/hmrc/preview.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/companies-house/watch.ts`, `src/main/integrations/hmrc/preview.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172au
+  - Acceptance: `main/integrations/companies-house/watch.ts` imports `CH_CHANGE_CATEGORY_LABELS`, `companyNumber`, `isRedStatus`, `STRIKE_OFF_DETAIL` and `humanise` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/hmrc/preview.ts` imports `INCOME_SOURCE_LABELS`, `VAT_SCHEME_LABELS`, `VAT_STAGGER_LABELS` and `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 532 to 523, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+
+- [ ] P3.172aw Move the logic imports of `main/integrations/hmrc/vat-check-run.ts` and `main/integrations/risk-reasons.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/hmrc/vat-check-run.ts`, `src/main/integrations/risk-reasons.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172av
+  - Acceptance: `main/integrations/hmrc/vat-check-run.ts` imports `companyNumber` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/risk-reasons.ts` imports `STRIKE_OFF_DETAIL` and `isRedStatus` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 523 to 520, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+
+- [ ] P3.172ax Move the logic imports of `main/ipc/aml.ts` and `main/ipc/integrations.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/ipc/aml.ts`, `src/main/ipc/integrations.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172aw
+  - Acceptance: `main/ipc/aml.ts` imports `REAUTH_ACTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/ipc/integrations.ts` imports `companyNumber` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 520 to 518, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172ay Move the logic imports of `main/ipc/licence.ts` and `main/ipc/references.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/ipc/licence.ts`, `src/main/ipc/references.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ax
+  - Acceptance: `main/ipc/licence.ts` imports `findKeyInText` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `main/ipc/references.ts` imports `REAUTH_ACTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 518 to 516, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+
+- [ ] P3.172az Move the logic imports of `main/licence/format.ts` and `main/licence/gate.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/licence/format.ts`, `src/main/licence/gate.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ay
+  - Acceptance: `main/licence/format.ts` imports `KEY_ALPHABET`, `OLDER_KEY_CHARS`, `groupKey` and `normaliseKeyText` from `../../shared/domain/licence-keys` rather than `../../shared/contracts/licence`; `main/licence/gate.ts` imports `licensedFileName` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 516 to 511, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+
+- [ ] P3.172ba Move the logic imports of `main/records/work/common.ts` and `main/records/work/invoice-html.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/work/common.ts`, `src/main/records/work/invoice-html.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172az
+  - Acceptance: `main/records/work/common.ts` imports `DEFAULT_WORK_LIMIT` and `MAX_WORK_LIMIT` from `@shared/domain/work` rather than `@shared/contracts/work`; `main/records/work/invoice-html.ts` imports `INVOICE_KIND_LABELS` and `vatRateShort` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 511 to 507, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172bb Move the logic imports of `main/records/work/invoices.ts` and `main/records/work/receipts.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/work/invoices.ts`, `src/main/records/work/receipts.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ba
+  - Acceptance: `main/records/work/invoices.ts` imports `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `BILLING_LIMITS`, `INVOICE_FILTERS`, `INVOICE_KINDS`, `INVOICE_STANDINGS` and 3 more from `@shared/domain/work` rather than `@shared/contracts/work`; `main/records/work/receipts.ts` imports `BILLING_LIMITS` and `RECEIPT_METHODS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 507 to 497, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172bc Move the logic imports of `main/records/work/settings.ts` and `main/records/work/tasks.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/work/settings.ts`, `src/main/records/work/tasks.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bb
+  - Acceptance: `main/records/work/settings.ts` imports `BILLING_LIMITS`, `VAT_RATES`, `invoiceNumber` and `prefixProblem` from `@shared/domain/work` rather than `@shared/contracts/work`; `main/records/work/tasks.ts` imports `TASK_PRIORITIES`, `TASK_STATUSES`, `isOpenTaskStatus`, `taskGroup` and `BILLING_LIMITS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 497 to 488, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172bd Move the logic imports of `screens/aml/AmlCheckDialog.tsx` and `screens/aml/kit.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/aml/AmlCheckDialog.tsx`, `src/renderer/src/screens/aml/kit.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bc
+  - Acceptance: `screens/aml/AmlCheckDialog.tsx` imports `AML_CHECK_KINDS`, `AML_CHECK_KIND_HINTS`, `AML_CHECK_KIND_LABELS`, `CDD_OUTCOMES` and 15 more from `@shared/domain/aml` rather than `@shared/contracts/aml`; `screens/aml/kit.tsx` imports `AML_STATE_LABELS`, `AML_STATE_TONES`, `CDD_OUTCOME_LABELS`, `CDD_OUTCOME_TONES` and 9 more from `@shared/domain/aml` rather than `@shared/contracts/aml`; and `REAUTH_ACTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 33, from 488 to 455, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+
+- [ ] P3.172be Move the logic imports of `screens/auth/firm/FirmFields.tsx` and `screens/auth/InviteFlow.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/auth/firm/FirmFields.tsx`, `src/renderer/src/screens/auth/InviteFlow.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bd
+  - Acceptance: `screens/auth/firm/FirmFields.tsx` imports `FIRM_FIELDS`, `FIRM_FIELD_LABELS` and `checkFirmField` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/auth/InviteFlow.tsx` imports `MIN_PASSWORD_LENGTH`, `normaliseInviteCode`, `passwordProblem` and `usernameProblem` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 455 to 448, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172bf Move the logic imports of `screens/auth/NewPasswordForm.tsx` and `screens/auth/people/InviteDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/auth/NewPasswordForm.tsx`, `src/renderer/src/screens/auth/people/InviteDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172be
+  - Acceptance: `screens/auth/NewPasswordForm.tsx` imports `MIN_PASSWORD_LENGTH`, `normaliseTotpCode`, `passwordProblem` and `TOTP_DIGITS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/auth/people/InviteDialog.tsx` imports `DEFAULT_INVITE_DAYS`, `INVITE_EXPIRY_CHOICES`, `ROLE_DESCRIPTIONS` and `looksLikeEmail` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 8, from 448 to 440, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172bg Move the logic imports of `screens/auth/people/PersonDialog.tsx` and `screens/auth/SecondFactorCard.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/auth/people/PersonDialog.tsx`, `src/renderer/src/screens/auth/SecondFactorCard.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bf
+  - Acceptance: `screens/auth/people/PersonDialog.tsx` imports `ROLE_DESCRIPTIONS` and `looksLikeEmail` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/auth/SecondFactorCard.tsx` imports `TOTP_DIGITS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 440 to 437, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172bh Move the logic imports of `screens/clients/ClientEditDialogView.tsx` and `screens/clients/ClientFileScreen.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/ClientEditDialogView.tsx`, `src/renderer/src/screens/clients/ClientFileScreen.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bg
+  - Acceptance: `screens/clients/ClientEditDialogView.tsx` imports `CLIENT_TYPES`, `CLIENT_TYPE_LABELS`, `VAT_SCHEMES`, `VAT_SCHEME_LABELS` and 3 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/ClientFileScreen.tsx` imports `CLIENT_TYPE_LABELS`, `hasCompanyRecord` and `isPerson` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 437 to 427, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bi Move the logic imports of `screens/clients/ClientsScreen.tsx` and `screens/clients/dialogs/ContactDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/dialogs/ContactDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bh
+  - Acceptance: `screens/clients/ClientsScreen.tsx` imports `CLIENT_TYPES`, `CLIENT_TYPE_LABELS` and `formatYearEnd` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/dialogs/ContactDialog.tsx` imports `CONTACT_ROLES`, `CONTACT_ROLE_LABELS`, `IDV_STATUSES`, `IDV_STATUS_LABELS` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 427 to 418, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bj Move the logic imports of `screens/clients/dialogs/RegisterDialogs.tsx` and `screens/clients/dialogs/ServiceDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/dialogs/RegisterDialogs.tsx`, `src/renderer/src/screens/clients/dialogs/ServiceDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bi
+  - Acceptance: `screens/clients/dialogs/RegisterDialogs.tsx` imports `DECLARATION_STATUSES`, `DECLARATION_STATUS_LABELS`, `FILING_ROUTES`, `FILING_ROUTE_LABELS` and 22 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/dialogs/ServiceDialog.tsx` imports `SERVICE_FEE_PER`, `SERVICE_FREQUENCIES`, `SERVICE_FREQUENCY_LABELS`, `SERVICE_KINDS` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 32, from 418 to 386, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bk Move the logic imports of `screens/clients/kit/ClientKitUiView.tsx` and `screens/clients/kit/fields.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/kit/ClientKitUiView.tsx`, `src/renderer/src/screens/clients/kit/fields.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bj
+  - Acceptance: `screens/clients/kit/ClientKitUiView.tsx` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/kit/fields.tsx` imports `maxYearEndDay` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 386 to 384, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bl Move the logic imports of `screens/clients/kit/paste.ts` and `screens/clients/PasteImportDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/kit/paste.ts`, `src/renderer/src/screens/clients/PasteImportDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bk
+  - Acceptance: `screens/clients/kit/paste.ts` imports `IMPORT_FIELDS`, `importFieldFor` and `parseClientType` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/PasteImportDialog.tsx` imports `CLIENT_TYPES`, `CLIENT_TYPE_LABELS` and `IMPORT_FIELD_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 384 to 378, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bm Move the logic imports of `screens/clients/QuickAddDialog.tsx` and `screens/clients/searchProvider.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/QuickAddDialog.tsx`, `src/renderer/src/screens/clients/searchProvider.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bl
+  - Acceptance: `screens/clients/QuickAddDialog.tsx` imports `CLIENT_TYPES`, `CLIENT_TYPE_LABELS`, `codeProblem`, `emailProblem` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/searchProvider.ts` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 378 to 371, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bn Move the logic imports of `screens/clients/tabs/ContactsTab.tsx` and `screens/clients/tabs/OverviewTab.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/tabs/ContactsTab.tsx`, `src/renderer/src/screens/clients/tabs/OverviewTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bm
+  - Acceptance: `screens/clients/tabs/ContactsTab.tsx` imports `CONTACT_ROLE_LABELS` and `IDV_STATUS_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/tabs/OverviewTab.tsx` imports `CONTACT_ROLE_LABELS`, `PAYROLL_STATUS_LABELS`, `SA_STATUS_LABELS`, `SERVICE_FEE_PER` and 6 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 12, from 371 to 359, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bo Move the logic imports of `screens/clients/tabs/RegistersTab.tsx` and `screens/clients/useClientEditDialog.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/tabs/RegistersTab.tsx`, `src/renderer/src/screens/clients/useClientEditDialog.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bn
+  - Acceptance: `screens/clients/tabs/RegistersTab.tsx` imports `DECLARATION_STATUS_LABELS`, `FILING_ROUTE_LABELS`, `INCOME_SOURCE_LABELS`, `MEMBER_KIND_LABELS` and 8 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/useClientEditDialog.ts` imports `codeProblem`, `emailProblem`, `hasCompanyRecord`, `isPerson` and `phoneProblem` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 17, from 359 to 342, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bp Move the logic imports of `screens/comms/ClientDocumentsTab.tsx` and `screens/comms/ComposeDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/comms/ClientDocumentsTab.tsx`, `src/renderer/src/screens/comms/ComposeDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bo
+  - Acceptance: `screens/comms/ClientDocumentsTab.tsx` imports `DOCUMENT_CATEGORIES` and `DOCUMENT_CATEGORY_LABELS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/comms/ComposeDialog.tsx` imports `COMMS_LIMITS` and `unfilled` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 342 to 338, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172bq Move the logic imports of `screens/comms/kit.tsx` and `screens/comms/LogDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/comms/kit.tsx`, `src/renderer/src/screens/comms/LogDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bp
+  - Acceptance: `screens/comms/kit.tsx` imports `CONTACT_ROLE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `COMM_CHANNEL_LABELS`, `MERGE_FIELDS`, `MERGE_GROUP_LABELS`, `followUpWords` and `statusWords` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/comms/LogDialog.tsx` imports `COMM_CHANNELS`, `COMM_CHANNEL_LABELS` and `COMMS_LIMITS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 338 to 329, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172br Move the logic imports of `screens/comms/TemplatesTab.tsx` and `screens/comms/useCommunicationsScreen.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/comms/TemplatesTab.tsx`, `src/renderer/src/screens/comms/useCommunicationsScreen.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bq
+  - Acceptance: `screens/comms/TemplatesTab.tsx` imports `COMMS_LIMITS`, `TEMPLATE_CHANNELS`, `TEMPLATE_CHANNEL_LABELS`, `templateKeyFrom` and 2 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/comms/useCommunicationsScreen.ts` imports `COMM_CHANNELS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 329 to 322, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172bs Move the logic imports of `screens/compliance/AmlTab.tsx` and `screens/compliance/ClientAmlTab.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/AmlTab.tsx`, `src/renderer/src/screens/compliance/ClientAmlTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172br
+  - Acceptance: `screens/compliance/AmlTab.tsx` imports `AML_LIST_FILTERS`, `AML_LIST_FILTER_LABELS`, `RISK_LEVELS` and `RISK_LEVEL_LABELS` from `@shared/domain/aml` rather than `@shared/contracts/aml`; `screens/compliance/ClientAmlTab.tsx` imports `AML_RETENTION_YEARS`, `ID_EVIDENCE_LABELS` and `VERIFICATION_METHOD_LABELS` from `@shared/domain/aml` rather than `@shared/contracts/aml`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 322 to 315, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+
+- [ ] P3.172bt Move the logic imports of `screens/compliance/DeadlineDialogView.tsx` and `screens/compliance/deadlinesState.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialogView.tsx`, `src/renderer/src/screens/compliance/deadlinesState.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bs
+  - Acceptance: `screens/compliance/DeadlineDialogView.tsx` imports `DEADLINE_KIND_INFO` and `dueInWords` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; `screens/compliance/deadlinesState.ts` imports `isDeadlineKind` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 315 to 312, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(compliance): import shared rules from the domain module`
+
+- [ ] P3.172bu Move the logic imports of `screens/compliance/DeadlineTable.tsx` and `screens/compliance/HmrcTabView.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/DeadlineTable.tsx`, `src/renderer/src/screens/compliance/HmrcTabView.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bt
+  - Acceptance: `screens/compliance/DeadlineTable.tsx` imports `doneWord` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; `screens/compliance/HmrcTabView.tsx` imports `HMRC_SUBMISSION_KINDS` and `HMRC_SUBMISSION_LABELS` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 312 to 309, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(compliance): import shared rules from the domain module`
+
+- [ ] P3.172bv Move the logic imports of `screens/compliance/OnboardingGapsScreen.tsx` and `screens/compliance/searchProvider.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx`, `src/renderer/src/screens/compliance/searchProvider.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bu
+  - Acceptance: `screens/compliance/OnboardingGapsScreen.tsx` imports `CLIENT_TYPES` and `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/compliance/searchProvider.ts` imports `dueInWords` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 309 to 306, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172bw Move the logic imports of `screens/compliance/SubmissionDialog.tsx` and `screens/compliance/useDeadlineDialog.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/SubmissionDialog.tsx`, `src/renderer/src/screens/compliance/useDeadlineDialog.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bv
+  - Acceptance: `screens/compliance/SubmissionDialog.tsx` imports `HMRC_SUBMISSION_KINDS`, `HMRC_SUBMISSION_LABELS` and `SUBMISSION_BY_TAX_YEAR` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; and `normaliseTaxYear` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/compliance/useDeadlineDialog.ts` imports `doneWord` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 306 to 301, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(compliance): import shared rules from the domain module`
+
+- [ ] P3.172bx Move the logic imports of `components/licence/KeyEntry.tsx` and `components/licence/LicenceSummary.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/licence/KeyEntry.tsx`, `src/renderer/src/components/licence/LicenceSummary.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bw
+  - Acceptance: `components/licence/KeyEntry.tsx` imports `keyShape` and `keyShapeProblem` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `components/licence/LicenceSummary.tsx` imports `dayCount` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 301 to 298, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+
+- [ ] P3.172by Move the logic imports of `components/licence/words.ts` and `components/recovery/RecoveryKeyInput.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/licence/words.ts`, `src/renderer/src/components/recovery/RecoveryKeyInput.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bx
+  - Acceptance: `components/licence/words.ts` imports `dayCount` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `components/recovery/RecoveryKeyInput.tsx` imports `RECOVERY_GROUPS`, `RECOVERY_GROUP_LENGTH`, `checkRecoveryGroup`, `normaliseRecoveryText` and `recoverySymbol` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 298 to 292, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+
+- [ ] P3.172bz Move the logic imports of `components/recovery/RestoreDialog.tsx` and `components/recovery/UnlockApp.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/recovery/RestoreDialog.tsx`, `src/renderer/src/components/recovery/UnlockApp.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172by
+  - Acceptance: `components/recovery/RestoreDialog.tsx` imports `parseRecoveryKey` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `components/recovery/UnlockApp.tsx` imports `parseRecoveryKey` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 292 to 290, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+
+- [ ] P3.172ca Move the logic imports of `components/session/IdleWarning.tsx` and `components/session/PasswordField.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/session/IdleWarning.tsx`, `src/renderer/src/components/session/PasswordField.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bz
+  - Acceptance: `components/session/IdleWarning.tsx` imports `ACTIVITY_REPORT_SECONDS`, `DEFAULT_IDLE_MINUTES`, `IDLE_WARNING_SECONDS` and `idleLabel` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `components/session/PasswordField.tsx` imports `passwordStrength` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 290 to 285, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172cb Move the logic imports of `screens/security/TotpSetupView.tsx` and `screens/security/useTotpSetup.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/security/TotpSetupView.tsx`, `src/renderer/src/screens/security/useTotpSetup.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ca
+  - Acceptance: `screens/security/TotpSetupView.tsx` imports `TOTP_DIGITS`, `TOTP_ISSUER` and `TOTP_PERIOD_SECONDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/security/useTotpSetup.ts` imports `formatTotpSecret`, `normaliseTotpCode` and `TOTP_DIGITS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 285 to 279, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172cc Move the logic imports of `screens/settings/AccountSection.tsx` and `screens/settings/BackupsSectionView.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/settings/AccountSection.tsx`, `src/renderer/src/screens/settings/BackupsSectionView.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cb
+  - Acceptance: `screens/settings/AccountSection.tsx` imports `IDLE_CHOICES`, `MIN_PASSWORD_LENGTH`, `idleLabel`, `passwordProblem` and 2 more from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/settings/BackupsSectionView.tsx` imports `BACKUP_TIME_CHOICES` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 279 to 272, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172cd Move the logic imports of `screens/settings/EmailSection.tsx` and `screens/settings/FirmSection.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/settings/EmailSection.tsx`, `src/renderer/src/screens/settings/FirmSection.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cc
+  - Acceptance: `screens/settings/EmailSection.tsx` imports `EMAIL_METHODS`, `EMAIL_METHOD_DESCRIPTIONS` and `EMAIL_METHOD_LABELS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/settings/FirmSection.tsx` imports `FIRM_FIELDS` and `FIRM_FIELD_LABELS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 272 to 267, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172ce Move the logic imports of `screens/settings/PeopleSection.tsx` and `screens/settings/useCompaniesHouseSection.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/settings/PeopleSection.tsx`, `src/renderer/src/screens/settings/useCompaniesHouseSection.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cd
+  - Acceptance: `screens/settings/PeopleSection.tsx` imports `IDLE_CHOICES`, `SELF_UNLOCK_MINUTES` and `idleLabel` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/settings/useCompaniesHouseSection.ts` imports `CH_STREAM_ENDPOINTS` and `CH_STREAM_LABELS` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 267 to 262, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172cf Move the logic imports of `screens/setup/LicenceStepView.tsx` and `screens/setup/PartnerStep.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/setup/LicenceStepView.tsx`, `src/renderer/src/screens/setup/PartnerStep.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ce
+  - Acceptance: `screens/setup/LicenceStepView.tsx` imports `dayCount` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `screens/setup/PartnerStep.tsx` imports `MIN_PASSWORD_LENGTH`, `looksLikeEmail`, `passwordProblem`, `suggestUsername` and `usernameProblem` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 262 to 256, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172cg Move the logic imports of `screens/work/BillingScreen.tsx` and `screens/work/BillingSettingsDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/BillingScreen.tsx`, `src/renderer/src/screens/work/BillingSettingsDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cf
+  - Acceptance: `screens/work/BillingScreen.tsx` imports `AGED_BUCKETS` and `AGED_BUCKET_LABELS` from `@shared/domain/money` rather than `@shared/contracts/work`; `screens/work/BillingSettingsDialog.tsx` imports `VAT_RATES`, `VAT_RATE_LABELS`, `invoiceNumber` and `prefixProblem` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 256 to 250, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172ch Move the logic imports of `screens/work/ClientWorkTab.tsx` and `screens/work/InvoiceDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/ClientWorkTab.tsx`, `src/renderer/src/screens/work/InvoiceDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cg
+  - Acceptance: `screens/work/ClientWorkTab.tsx` imports `formatMinutes` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/InvoiceDialog.tsx` imports `INVOICE_KIND_LABELS`, `RECEIPT_METHOD_LABELS` and `vatRateShort` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 250 to 246, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172ci Move the logic imports of `screens/work/InvoiceEditor.tsx` and `screens/work/InvoicesTab.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/InvoiceEditor.tsx`, `src/renderer/src/screens/work/InvoicesTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ch
+  - Acceptance: `screens/work/InvoiceEditor.tsx` imports `SERVICE_KINDS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `INVOICE_KINDS`, `INVOICE_KIND_LABELS`, `VAT_RATES`, `VAT_RATE_LABELS` and `VAT_RATE_PERCENT` from `@shared/domain/work` rather than `@shared/contracts/work`; and `invoiceTotals` from `@shared/domain/money` rather than `@shared/contracts/work`; `screens/work/InvoicesTab.tsx` imports `INVOICE_FILTERS`, `INVOICE_FILTER_LABELS` and `INVOICE_KIND_LABELS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 246 to 236, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172cj Move the logic imports of `screens/work/kit.tsx` and `screens/work/ReceiptDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/kit.tsx`, `src/renderer/src/screens/work/ReceiptDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ci
+  - Acceptance: `screens/work/kit.tsx` imports `INVOICE_STANDING_LABELS`, `TASK_PRIORITY_LABELS`, `TASK_STATUS_LABELS`, `formatMinutes` and 2 more from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/ReceiptDialog.tsx` imports `RECEIPT_METHODS` and `RECEIPT_METHOD_LABELS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 8, from 236 to 228, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172ck Move the logic imports of `screens/work/searchProvider.ts` and `screens/work/TaskDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/searchProvider.ts`, `src/renderer/src/screens/work/TaskDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cj
+  - Acceptance: `screens/work/searchProvider.ts` imports `INVOICE_KIND_LABELS`, `INVOICE_STANDING_LABELS` and `taskDueWords` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/TaskDialog.tsx` imports `TASK_PRIORITIES`, `TASK_PRIORITY_LABELS`, `TASK_STATUSES` and `TASK_STATUS_LABELS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 228 to 221, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172cl Move the logic imports of `screens/work/TasksScreen.tsx` and `screens/work/tasksState.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/TasksScreen.tsx`, `src/renderer/src/screens/work/tasksState.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ck
+  - Acceptance: `screens/work/TasksScreen.tsx` imports `TASK_GROUPS`, `TASK_GROUP_LABELS`, `TASK_PRIORITIES` and `TASK_PRIORITY_LABELS` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/tasksState.ts` imports `TASK_PRIORITIES` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 221 to 216, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172cm Move the logic imports of `screens/work/TaskTable.tsx` and `screens/work/WipDialog.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/TaskTable.tsx`, `src/renderer/src/screens/work/WipDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cl
+  - Acceptance: `screens/work/TaskTable.tsx` imports `isOpenTaskStatus` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/WipDialog.tsx` imports `SERVICE_KINDS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `WIP_KINDS`, `WIP_KIND_LABELS` and `formatMinutes` from `@shared/domain/work` rather than `@shared/contracts/work`; and `timeValue` from `@shared/domain/money` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 216 to 210, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172cn Move the logic imports of `tests/main/analytics/risk.test.ts` and `tests/main/analytics/security.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/analytics/risk.test.ts`, `tests/main/analytics/security.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cm
+  - Acceptance: `tests/main/analytics/risk.test.ts` imports `riskBandFor` from `@shared/domain/risk` rather than `@shared/contracts/analytics`; `tests/main/analytics/security.test.ts` imports `LOCK_AFTER_FAILURES`, `signInFailureLabel`, `signInFailureNote` and `TOTP_PERIOD_SECONDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 210 to 205, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/analytics/risk.test.ts tests/main/analytics/security.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172co Move the logic imports of `tests/main/auth/invites.test.ts` and `tests/main/auth/sessions.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/auth/invites.test.ts`, `tests/main/auth/sessions.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cn
+  - Acceptance: `tests/main/auth/invites.test.ts` imports `INVITE_ALPHABET` and `normaliseInviteCode` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `tests/main/auth/sessions.test.ts` imports `DEFAULT_IDLE_MINUTES`, `IDLE_GRACE_SECONDS`, `REAUTH_MINUTES` and `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 205 to 199, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/auth/invites.test.ts tests/main/auth/sessions.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172cp Move the logic imports of `tests/main/auth/sign-in.test.ts` and `tests/main/auth/totp.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/auth/sign-in.test.ts`, `tests/main/auth/totp.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172co
+  - Acceptance: `tests/main/auth/sign-in.test.ts` imports `LOCK_AFTER_FAILURES` and `SELF_UNLOCK_MINUTES` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `tests/main/auth/totp.test.ts` imports `LOCK_AFTER_FAILURES`, `REAUTH_MINUTES` and `TOTP_PERIOD_SECONDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 199 to 194, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/auth/sign-in.test.ts tests/main/auth/totp.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172cq Move the logic imports of `tests/main/backup/engine.test.ts` and `tests/main/backup/handlers.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/backup/engine.test.ts`, `tests/main/backup/handlers.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cp
+  - Acceptance: `tests/main/backup/engine.test.ts` imports `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `tests/main/backup/handlers.test.ts` imports `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 194 to 192, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/backup/engine.test.ts tests/main/backup/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+
+- [ ] P3.172cr Move the logic imports of `tests/main/integrations/client.test.ts` and `tests/main/integrations/hmrc/handlers.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/integrations/client.test.ts`, `tests/main/integrations/hmrc/handlers.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cq
+  - Acceptance: `tests/main/integrations/client.test.ts` imports `companyNumber`, `natureOfControlLabel`, `officerRoleLabel` and `companyTypeLabel` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `tests/main/integrations/hmrc/handlers.test.ts` imports `REAUTH_MINUTES` and `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 192 to 186, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/integrations/client.test.ts tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+
+- [ ] P3.172cs Move the logic imports of `tests/main/licence/format.test.ts` and `tests/main/licence/handlers.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/licence/format.test.ts`, `tests/main/licence/handlers.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cr
+  - Acceptance: `tests/main/licence/format.test.ts` imports `KEY_MAX_CHARS` and `KEY_MIN_CHARS` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `tests/main/licence/handlers.test.ts` imports `ROLE_DESCRIPTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 186 to 183, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/licence/format.test.ts tests/main/licence/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+
+- [ ] P3.172ct Move the logic imports of `tests/main/schema-enums.test.ts` and `tests/main/schema.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/schema-enums.test.ts`, `tests/main/schema.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cs
+  - Acceptance: `tests/main/schema-enums.test.ts` imports `AML_CHECK_KINDS`, `CDD_OUTCOMES`, `ID_EVIDENCE_TYPES`, `ISSUE_SEVERITIES` and 5 more from `@shared/domain/aml` rather than `@shared/contracts/aml`; and `CLIENT_TYPES`, `CONTACT_ROLES`, `DECLARATION_STATUSES`, `IDV_STATUSES` and 11 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `COMM_CHANNELS`, `COMM_DIRECTIONS`, `COMM_STATUSES`, `DOCUMENT_CATEGORIES` and 2 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; and `CH_CHANGE_CATEGORIES` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; and `INVOICE_KINDS`, `INVOICE_STATUSES`, `RECEIPT_METHODS`, `TASK_PRIORITIES` and 3 more from `@shared/domain/work` rather than `@shared/contracts/work`; `tests/main/schema.test.ts` imports `HMRC_AUTHORISATION_TEMPLATE` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 39, from 183 to 144, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/schema-enums.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172cu Move the logic imports of `tests/main/work/invoices.test.ts` and `tests/main/work/tasks.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/work/invoices.test.ts`, `tests/main/work/tasks.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ct
+  - Acceptance: `tests/main/work/invoices.test.ts` imports `INVOICE_FILTERS` and `INVOICE_STANDINGS` from `@shared/domain/work` rather than `@shared/contracts/work`; `tests/main/work/tasks.test.ts` imports `taskGroup` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 144 to 141, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/work/invoices.test.ts tests/main/work/tasks.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172cv Move the logic imports of `tests/renderer/auth/first-run.test.tsx` and `tests/renderer/auth/sign-in-history.test.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/renderer/auth/first-run.test.tsx`, `tests/renderer/auth/sign-in-history.test.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cu
+  - Acceptance: `tests/renderer/auth/first-run.test.tsx` imports `SETUP_STEP_IDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `tests/renderer/auth/sign-in-history.test.tsx` imports `signInFailureLabel` and `signInFailureNote` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 141 to 138, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/renderer/auth/first-run.test.tsx tests/renderer/auth/sign-in-history.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172cw Move the logic imports of `tests/shared/clients/registers.test.ts` and `tests/shared/clients/rules.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/clients/registers.test.ts`, `tests/shared/clients/rules.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cv
+  - Acceptance: `tests/shared/clients/registers.test.ts` imports `normaliseTaxYear` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `tests/shared/clients/rules.test.ts` imports `annualPence`, `codeProblem`, `emailProblem`, `formatYearEnd` and 12 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 17, from 138 to 121, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/clients/registers.test.ts tests/shared/clients/rules.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172cx Move the logic imports of `tests/shared/work/invoices.test.ts` and `tests/shared/work/vocab.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/work/invoices.test.ts`, `tests/shared/work/vocab.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cw
+  - Acceptance: `tests/shared/work/invoices.test.ts` imports `BILLING_LIMITS` from `@shared/domain/work` rather than `@shared/contracts/work`; `tests/shared/work/vocab.test.ts` imports `formatMinutes`, `invoiceNumber`, `invoiceStanding`, `isOpenTaskStatus` and 5 more from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 121 to 111, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/work/invoices.test.ts tests/shared/work/vocab.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172cy Move the logic imports of `main/records/aml/issues.ts` and `main/backup/store.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/aml/issues.ts`, `src/main/backup/store.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cx
+  - Acceptance: `main/records/aml/issues.ts` imports `ISSUE_SEVERITIES`, `ISSUE_STATUSES`, `entityWords`, `fieldWords` and `issueSourceLabel` from `@shared/domain/aml` rather than `@shared/contracts/aml`; `main/backup/store.ts` imports `licensedFileName` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 111 to 105, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+
+- [ ] P3.172cz Move the logic imports of `main/records/clients/services.ts` and `main/records/compliance/onboarding.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/clients/services.ts`, `src/main/records/compliance/onboarding.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cy
+  - Acceptance: `main/records/clients/services.ts` imports `CLIENT_LIMITS`, `SERVICE_FREQUENCIES`, `annualPence`, `isServiceKey` and `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/compliance/onboarding.ts` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 105 to 99, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172da Move the logic imports of `main/db/migrations/0800_comms/0801_comms.ts` and `main/import/core/project.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/db/migrations/0800_comms/0801_comms.ts`, `src/main/import/core/project.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cz
+  - Acceptance: `main/db/migrations/0800_comms/0801_comms.ts` imports `DEFAULT_TEMPLATES` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `main/import/core/project.ts` imports `SERVICE_KINDS` and `VAT_SCHEMES` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 99 to 96, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+
+- [ ] P3.172db Move the logic imports of `main/records/insights/notifications.ts` and `main/licence/reminders.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/insights/notifications.ts`, `src/main/licence/reminders.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172da
+  - Acceptance: `main/records/insights/notifications.ts` imports `notificationGroup` from `@shared/domain/notifications` rather than `@shared/contracts/insights`; `main/licence/reminders.ts` imports `dayCount` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 96 to 94, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(insights): import shared rules from the domain module`
+
+- [ ] P3.172dc Move the logic imports of `main/references/practice.ts` and `main/security/recovery-sheet.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/references/practice.ts`, `src/main/security/recovery-sheet.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172db
+  - Acceptance: `main/references/practice.ts` imports `FIRM_FIELD_LABELS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/security/recovery-sheet.ts` imports `parseRecoveryKey` and `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 94 to 91, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+
+- [ ] P3.172dd Move the logic imports of `main/records/work/wip.ts` and `screens/activity/NotificationsTab.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/work/wip.ts`, `src/renderer/src/screens/activity/NotificationsTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dc
+  - Acceptance: `main/records/work/wip.ts` imports `SERVICE_KINDS` and `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `BILLING_LIMITS`, `WIP_KINDS` and `WIP_VIEWS` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/activity/NotificationsTab.tsx` imports `notificationGroup` from `@shared/domain/notifications` rather than `@shared/contracts/insights`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 91 to 85, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172de Move the logic imports of `screens/auth/SignInScreenView.tsx` and `screens/companies-house/useWatch.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/auth/SignInScreenView.tsx`, `src/renderer/src/screens/companies-house/useWatch.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dd
+  - Acceptance: `screens/auth/SignInScreenView.tsx` imports `idleLabel` and `PRACTICE_DATA_CLOSED` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/companies-house/useWatch.ts` imports `CH_CHANGE_CATEGORIES` and `CH_CHANGE_CATEGORY_LABELS` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 85 to 81, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172df Move the logic imports of `components/session/reauth.ts` and `screens/data/ClientIssuesTab.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/session/reauth.ts`, `src/renderer/src/screens/data/ClientIssuesTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172de
+  - Acceptance: `components/session/reauth.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/data/ClientIssuesTab.tsx` imports `ISSUE_VIEWS` and `ISSUE_VIEW_LABELS` from `@shared/domain/aml` rather than `@shared/contracts/aml`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 81 to 78, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+
+- [ ] P3.172dg Move the logic imports of `screens/hmrc/client/useRequestAuthorisation.ts` and `screens/licence/LicenceScreen.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts`, `src/renderer/src/screens/licence/LicenceScreen.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172df
+  - Acceptance: `screens/hmrc/client/useRequestAuthorisation.ts` imports `HMRC_AUTHORISATION_TEMPLATE` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/licence/LicenceScreen.tsx` imports `licenceLabel` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 78 to 76, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172dh Move the logic imports of `screens/practice/AuthorisationDialog.tsx` and `screens/risk/RiskScreen.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/practice/AuthorisationDialog.tsx`, `src/renderer/src/screens/risk/RiskScreen.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dg
+  - Acceptance: `screens/practice/AuthorisationDialog.tsx` imports `REAUTH_ACTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/risk/RiskScreen.tsx` imports `RISK_THRESHOLDS` from `@shared/domain/risk` rather than `@shared/contracts/analytics`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 76 to 74, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172di Move the logic imports of `screens/work/WipScreen.tsx` and `tests/main/aml/checks.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/WipScreen.tsx`, `tests/main/aml/checks.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dh
+  - Acceptance: `screens/work/WipScreen.tsx` imports `WIP_VIEWS`, `WIP_VIEW_LABELS` and `formatMinutes` from `@shared/domain/work` rather than `@shared/contracts/work`; `tests/main/aml/checks.test.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 74 to 70, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/aml/checks.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+
+- [ ] P3.172dj Move the logic imports of `tests/main/backup/startup-and-system.test.ts` and `tests/main/clients/clients.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/backup/startup-and-system.test.ts`, `tests/main/clients/clients.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172di
+  - Acceptance: `tests/main/backup/startup-and-system.test.ts` imports `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `tests/main/clients/clients.test.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 70 to 68, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/backup/startup-and-system.test.ts tests/main/clients/clients.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+
+- [ ] P3.172dk Move the logic imports of `tests/main/comms/templates.test.ts` and `tests/main/integrations/hmrc/vat-return.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/comms/templates.test.ts`, `tests/main/integrations/hmrc/vat-return.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dj
+  - Acceptance: `tests/main/comms/templates.test.ts` imports `BUILT_IN_TEMPLATES`, `DEFAULT_TEMPLATES`, `HMRC_AUTHORISATION_TEMPLATE`, `MERGE_FIELDS` and 4 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; `tests/main/integrations/hmrc/vat-return.test.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 68 to 59, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/comms/templates.test.ts tests/main/integrations/hmrc/vat-return.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172dl Move the logic imports of `tests/main/references/authorisations.test.ts` and `tests/renderer/backup/screens.test.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/references/authorisations.test.ts`, `tests/renderer/backup/screens.test.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dk
+  - Acceptance: `tests/main/references/authorisations.test.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `tests/renderer/backup/screens.test.tsx` imports `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 59 to 57, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/references/authorisations.test.ts tests/renderer/backup/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+
+- [ ] P3.172dm Move the logic imports of `tests/renderer/comms/screens.test.tsx` and `tests/renderer/integrations/hmrc/client.test.tsx` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/renderer/comms/screens.test.tsx`, `tests/renderer/integrations/hmrc/client.test.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dl
+  - Acceptance: `tests/renderer/comms/screens.test.tsx` imports `DEFAULT_TEMPLATES` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `tests/renderer/integrations/hmrc/client.test.tsx` imports `HMRC_AUTHORISATION_TEMPLATE` and `fillMergeFields` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 57 to 54, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/renderer/comms/screens.test.tsx tests/renderer/integrations/hmrc/client.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172dn Move the logic imports of `tests/shared/aml/words.test.ts` and `tests/shared/auth/rules.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/aml/words.test.ts`, `tests/shared/auth/rules.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dm
+  - Acceptance: `tests/shared/aml/words.test.ts` imports `actionWords`, `amlStateFor`, `auditWho`, `entityWords` and 7 more from `@shared/domain/aml` rather than `@shared/contracts/aml`; `tests/shared/auth/rules.test.ts` imports `checkFirmField`, `effectiveIdleMinutes`, `formatInviteCode`, `idleLabel` and 7 more from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 22, from 54 to 32, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/aml/words.test.ts tests/shared/auth/rules.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+
+- [ ] P3.172do Move the logic imports of `tests/shared/backup/recovery-key.test.ts` and `tests/shared/comms/rules.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/backup/recovery-key.test.ts`, `tests/shared/comms/rules.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dn
+  - Acceptance: `tests/shared/backup/recovery-key.test.ts` imports `BACKUP_TIME_CHOICES`, `RECOVERY_ALPHABET`, `RECOVERY_GROUPS`, `RECOVERY_GROUP_LENGTH` and 5 more from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `tests/shared/comms/rules.test.ts` imports `DEFAULT_TEMPLATES`, `MERGE_FIELDS`, `fillMergeFields`, `followUpWords` and 8 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 21, from 32 to 11, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/backup/recovery-key.test.ts tests/shared/comms/rules.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+
+- [ ] P3.172dp Move the logic imports of `tests/shared/licence/contract.test.ts` to `@shared/domain`
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): the last importer the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/licence/contract.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172do
+  - Acceptance: `tests/shared/licence/contract.test.ts` imports `KEY_MAX_CHARS`, `KEY_MIN_CHARS`, `OLDER_KEY_CHARS`, `dayCount` and 7 more from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 11, from 11 to 0, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8); the count is then 0, which is P3.172's acceptance.
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/licence/contract.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
 
 - [ ] P3.173 Remove the logic re-exports from the contracts
   - Why: D-02
