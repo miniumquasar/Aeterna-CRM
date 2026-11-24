@@ -34,8 +34,8 @@
  * until the next check; with the daily check off or its key refused,
  * nothing is checked, and the data goes stale after 30 days.
  */
-import { maxYearEndDay } from '@shared/contracts/clients'
-import { companyNumber } from '@shared/contracts/integrations'
+import { maxYearEndDay } from '@shared/domain/clients'
+import { companyNumber } from '@shared/domain/companies-house'
 import { instantToLondonDate, parseCivilDate, type CivilDate } from '@shared/domain/dates'
 import { companiesHouseFresh, confirmationMadeUpTo } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
