@@ -15,7 +15,8 @@
  * furthest step reached, setup / reached), because moving past a step
  * leaves no other trace.
  */
-import { SETUP_STEP_IDS, type ProbedSetupStep, type SetupStepId, type SetupStepState } from '@shared/contracts/auth'
+import type { ProbedSetupStep, SetupStepId, SetupStepState } from '@shared/contracts/auth'
+import { SETUP_STEP_IDS } from '@shared/domain/auth'
 import type { Db } from '../db/connection'
 import { getSetting, setSetting } from '../db/settings'
 
