@@ -4,7 +4,8 @@
  * PSC their Companies House personal code and identity verification.
  */
 import { useMemo, useState } from 'react'
-import { CONTACT_ROLES, CONTACT_ROLE_LABELS, IDV_STATUSES, IDV_STATUS_LABELS, emailProblem, phoneProblem, type ClientContact, type ContactInput, type ContactRole, type IdvStatus } from '@shared/contracts/clients'
+import type { ClientContact, ContactInput, ContactRole, IdvStatus } from '@shared/contracts/clients'
+import { CONTACT_ROLES, CONTACT_ROLE_LABELS, IDV_STATUSES, IDV_STATUS_LABELS, emailProblem, phoneProblem } from '@shared/domain/clients'
 import { todayInLondon } from '@shared/domain/dates'
 import { checkPersonalCode } from '@shared/domain/references'
 import { Checkbox, DateInput, Field, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
