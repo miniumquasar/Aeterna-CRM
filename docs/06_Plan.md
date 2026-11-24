@@ -3724,12 +3724,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.76 Split `screens/work/WipScreen.tsx`
   - Why: R-06 (309 lines; 2 q, 2 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/work/WipScreen.tsx`, `src/renderer/src/screens/work/WipScreenView.tsx` (new), `src/renderer/src/screens/work/useWipScreen.ts` (new)
+  - Files: `src/renderer/src/screens/work/WipScreenView.tsx` (new), `src/renderer/src/screens/work/useWipScreen.ts` (new); the container `WipScreen.tsx` moves onto them in P3.76a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49, P2.21, P3.40
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useWipScreen(params)` holds the screen's two queries (`wip.list` with the last list kept while the next comes, and `clients.get` for the chosen client) and its two mutations (`wip.bill` for a client's Bill and Bill these, asked first, with the toast and Open the draft and the "Nothing unbilled" toast when main finds none (R-05); `wip.setBillable` for Mark billable and Mark not billable, with its toast), both invalidating through `WORK_QUERIES`; the link that filters to one client or starts Record work for them (read once, then taken off the route); the view, client, person, search and dialog through `wipState.ts`; the ticked rows and what they allow (one client's, all unbilled, all billable, what they come to); the header's line, the tiles' figures and the oldest unbilled (`daysBetween` from `@shared/domain/dates`); and Billing opened for an invoice; `WipScreenView.tsx` exports `WipScreenView`, which draws the header, the tiles, the clients with unbilled work, the filters, the table, the empty states, the bulk bar and the entry dialog from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; `tests/renderer/work/screens.test.tsx` already exercises the screen (a client's Bill, and the refusal when nothing is unbilled), so no characterisation test is added (§3H); with P3.76a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/work`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-wip-screen`
   - Commit: `refactor(work): split WipScreen into a hook and a presenter`
+
+- [ ] P3.76a Draw work in progress from its hook and presenter
+  - Why: R-06; split off P3.76 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/work/WipScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.76
+  - Acceptance: `WipScreen.tsx` keeps its file name and its default export with the same props (`params`), so `routes.ts` and the tests do not change, and draws `WipScreenView` with what `useWipScreen(params)` returns (the columns, the asks and the dialog's choice go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 91 to 90 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.76 and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-wip-screen`
+  - Commit: `refactor(work): draw work in progress from its hook and presenter`
 
 - [ ] P3.77 Split `screens/assistant/AssistantScreen.tsx`
   - Why: R-06 (298 lines since P3.94i; 296 at `8a01ebf`, the count §3H was ordered by; 3 q, 2 m, 0 e, 0 c)
