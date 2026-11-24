@@ -5,7 +5,8 @@
  * domain's source plugs in through the registry. Made-up clients only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { RISK_POINTS, riskBandFor } from '@shared/contracts/analytics'
+import { RISK_POINTS } from '@shared/contracts/analytics'
+import { riskBandFor } from '@shared/domain/risk'
 import { raiseIssue } from '@main/access/issues'
 import { registerRiskReasonSource, riskReport } from '@main/records/analytics'
 import { day, fakePlatform, manager, NOW, partner, practice, resetPlatform, staff, type Practice } from './helpers'
