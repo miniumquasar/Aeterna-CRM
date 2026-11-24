@@ -3624,12 +3624,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.69 Split `screens/clients/ClientsScreen.tsx`
   - Why: R-06 (516 lines; 3 q, 2 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/ClientsScreenView.tsx` (new), `src/renderer/src/screens/clients/useClientsScreen.ts` (new)
+  - Files: `src/renderer/src/screens/clients/ClientsScreenView.tsx` (new), `src/renderer/src/screens/clients/useClientsScreen.ts` (new); the container `ClientsScreen.tsx` moves onto them in P3.69a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useClientsScreen(params)` holds the screen's three queries (`clients.list` for the page, `clients.list` for everyone, `clients.filterOptions`), its two mutations (`clients.assign`, `clients.setStatus`, each invalidating through `CLIENT_QUERIES`, after the same asks and with the same toasts) and its direct `clients.matchingIds` call for Tick all, the link that opens the list filtered (read once, then taken off the route), the `/` and N shortcuts, ↓ from the search box to the first row, the view, search, filters, sort, page and ticks through `listState.ts`, the row order the main process gave, the pages, whether Quick add or Paste a list is open, and where the buttons go; the no-longer and client-type checks come from `@shared/domain` (`isNoLongerStatus`, `isClientType`) and the type labels and year end from `@shared/domain/clients`, not the contract; `ClientsScreenView` draws the header, filters, table (still `GlassTable`), its empty states, the pages, the ticked bar and the keys from what it returns, with a slot for the two dialogs the container fills, the same words and test ids, and raises no presenter-lint warning; with P3.69a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/clients`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-clients-screen`
   - Commit: `refactor(clients): split ClientsScreen into a hook and a presenter`
+
+- [ ] P3.69a Draw the client list from its hook and presenter
+  - Why: R-06; split off P3.69 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.69
+  - Acceptance: `ClientsScreen.tsx` keeps its file name and default export with the same `ScreenProps`, so `navigation/routes.ts` and `tests/renderer/clients` import it unchanged; it calls `useClientsScreen(params)` and draws `ClientsScreenView` with what it returns, filling the view's dialog slot with `QuickAddDialog` and `PasteImportDialog` while each is open; `API_BASELINE` in the presenter ratchet falls from 92 to 91 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/clients` pass unchanged; the split acceptance in §3G holds for P3.69 and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-clients-screen`
+  - Commit: `refactor(clients): draw the client list from its hook and presenter`
 
 - [ ] P3.70 Split `screens/auth/people/PersonDialog.tsx`
   - Why: R-06 (280 lines; 0 q, 5 m, 0 e, 1 c)
