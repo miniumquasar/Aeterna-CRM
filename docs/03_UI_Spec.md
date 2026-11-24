@@ -676,7 +676,7 @@ Both bundled fonts load from the app (`styles/fonts.css`, `font-display: swap`);
 | Role | Name (`text-…`) | Size / line height, tracking | Weight, family | Where |
 |---|---|---|---|---|
 | Page title (the screen's one `h1`) | `page-title` | 30px / 1.15, −0.015em | 600, **serif** | `ui/PageHeader.tsx` |
-| Unlock and setup page title (the full-window screens shown before the shell) | `unlock-title` | 26px / 32px, −0.01em | 600, serif | `components/recovery/UnlockApp.tsx:123`, `screens/setup/SetupWizard.tsx:89` |
+| Unlock and setup page title (the full-window screens shown before the shell) | `unlock-title` | 26px / 32px, −0.01em | 600, serif | `components/recovery/UnlockAppView.tsx:101`, `screens/setup/SetupWizard.tsx:89` |
 | Empty-state and load-problem headline | `headline` (md), `headline-sm` (sm) | 22px / 32px; 17px / 24px; −0.01em | 600, serif | `ui/EmptyState.tsx`, `ui/LoadProblem.tsx` |
 | Stat figure | `stat` | 30px / 1.1, −0.02em | 600, sans | `ui/StatTile.tsx` |
 | Hero figures | `hero` (About version), `hero-lg` (licence valid-until), `hero-sm` (valid-until when `compact`, days left) | 40px; 44px / 1.1; 28px / 36px | 600, display, `tabular-nums` | `screens/about/AboutScreen.tsx:87`, `licence/LicenceSummary.tsx:51`, `:79` (days left when `compact` stays `text-xl`) |
