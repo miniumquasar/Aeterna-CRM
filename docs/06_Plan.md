@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/ch-period-check`, from the integration branch at `1ba415a`; the app's code is as at `8733389` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/ch-period-check`, from the integration branch at `1ba415a`; the app's code is as at `610e8c3` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 20 of 62 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 120 of 126 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 121 of 127 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **890 of 1098 done** |
+| **All** | | **891 of 1099 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (43 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 258 (199 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 259 (200 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -7563,7 +7563,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `feat(compliance): suggest Companies House's cessation date for a stop`
   - Note: previewStop (and the stop's result) gives suggestedCeasedOn for a company or LLP: Companies House's date_of_cessation from its fact source while fresh, never applied; the channel contract gains the field, optional so the renderer fixtures stand until P7.52d reads it. Gates on 77e2f45: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
 
-- [ ] P7.52d Show the Companies House notes on the periods card
+- [x] P7.52d Show the Companies House notes on the periods card — 610e8c3
   - Why: C15.32d; 07 §36.7 (the card); 02_AppFlow §13.10. Split under plan rule 2: a presenter is visual only, so the notes' two buttons need the card's hook (`useAccountingPeriods.ts`: the Change dialog opened prefilled, and `deadlines.edit` for the override), and the stop dialog's suggested date, which comes only with the stop preview, needs the Stop dialog's hook (`useStopDeadlines.ts`): five code files with the two presenters and the test. The card is this task; the stop dialog's suggested date is P7.52f
   - Files: `src/renderer/src/screens/compliance/periods/useAccountingPeriods.ts`, `src/renderer/src/screens/compliance/periods/AccountingPeriodsView.tsx`, `tests/renderer/compliance/periods.test.tsx`
   - Depends on: P2.53, P7.50a, P7.50b, P7.52b
@@ -7571,6 +7571,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/renderer/compliance/periods.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/ch-period-check`
   - Commit: `feat(compliance): show Companies House notes on the periods card`
+  - Note: The Accounting periods card shows Companies House's notes from accountingPeriods.list above the periods, for everyone who may see the client; for a manager or partner, ch_period_differs offers Record Companies House's period (useAccountingPeriods opens the Change dialog prefilled from the note's record: origin companies_house, its reason, the recorded period's id, the year end from now on in that mode when it gives one, a correction in its own mode, otherwise this period only) and ch_due_differs offers Use Companies House's date when the note names an open accounts row (asked first, then deadlines.edit with the note's id, date and reason, invalidating the compliance queries and the list); nothing is sent until a person acts. periods.test.tsx covers both notes, staff seeing them with no actions, a manager with no date to use without a row, the prefilled dialog in both modes and what its preview and save send, and the override's question and call. Targeted checks on 610e8c3: typecheck (web and node) and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing now). Split under plan rule 2: the Stop dialog's suggested date is P7.52f; the preview's own notes in the Change dialog are not shown (ChangePeriodView was not in this task's files).
 
 - [ ] P7.52f Suggest Companies House's cessation date in the Stop dialog
   - Why: C15.32d; 07 §36.5 (for a company or LLP, Companies House's `date_of_cessation` is the date offered, never applied automatically, OD-27 (a)); 02_AppFlow §13.9; split off P7.52d under plan rule 2
