@@ -7,6 +7,8 @@
  */
 import type { ImportIssueSeverity, ImportLeftOut, ImportOmission, ImportReport, ImportTableStats } from '@shared/contracts/import'
 import { columnLabel, tableSpec } from '@shared/contracts/import-dictionary'
+// The register's label map: a kind reads the same here as on the Data issues screen.
+import { issueKindLabel } from '@shared/domain/aml'
 import { addDays, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
 import type { CanonicalBundle } from './canonical'
@@ -16,39 +18,6 @@ import type { Projection } from './project'
 const emptyStats = (): ImportTableStats => ({ insert: 0, update: 0, unchanged: 0, link: 0, conflicts: 0 })
 const cut = (s: string, n = 140): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 const n = (v: number): string => v.toLocaleString('en-GB')
-
-/** 'invalid_identifier' → 'Reference fails its check', with a few named outright. */
-const KIND_LABELS: Record<string, string> = {
-  invalid_identifier: 'A reference that doesn’t pass its check',
-  invalid_date: 'A date that can’t be read',
-  invalid_contact: 'A phone number or email address that can’t be right',
-  invalid_value: 'A value that can’t be read',
-  unknown_value: 'A value the app doesn’t recognise',
-  orphan_row: 'A row that doesn’t join to a client',
-  orphan_link: 'A link to a client that isn’t in the workbook',
-  duplicate_id: 'The same id on more than one row',
-  duplicate_period: 'The same period twice',
-  duplicate_identifier: 'The same reference on two rows',
-  conflicting_value: 'Two different values for one field',
-  multiple_primary: 'More than one primary contact',
-  missing_name: 'A contact with no name',
-  missing_input: 'Something the rules need is missing',
-  code_without_director: 'A personal code with no director named',
-  status_in_code_column: 'A status written where a code belongs',
-  scheme_without_employees: 'A PAYE scheme open with no employees',
-  due_date_differs_from_rule: 'A due date that differs from the statutory rule',
-  vat_stagger_unreadable: 'A VAT periods text that gives no stagger',
-  vat_stagger_conflict: 'A VAT periods text the VAT period ends contradict',
-  service_from_evidence: 'A service switched on from the workbook’s evidence',
-  vat_number_historic: 'A VAT number for a VAT service recorded as no longer running'
-}
-
-export function issueKindLabel(kind: string): string {
-  if (KIND_LABELS[kind]) return KIND_LABELS[kind]
-  if (kind.startsWith('workbook_')) return `From the workbook’s own issue log (${kind.slice(9).replace(/_/g, ' ')})`
-  const words = kind.replace(/_/g, ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
 
 export function buildReport(args: { bundle: CanonicalBundle; projection: Projection; plan: Plan; today: CivilDate; now: Date; omitted?: ImportOmission }): ImportReport {
   const { bundle, projection, plan, today, now } = args
