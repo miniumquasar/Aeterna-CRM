@@ -9,7 +9,8 @@
  */
 import { useState, type ReactNode } from 'react'
 import { CircleCheck, KeyRound, LifeBuoy, LogOut } from 'lucide-react'
-import { parseRecoveryKey, type UnlockProblem } from '@shared/contracts/backup'
+import type { UnlockProblem } from '@shared/contracts/backup'
+import { parseRecoveryKey } from '@shared/domain/recovery'
 import { PRODUCT_NAME, SUPPORT_EMAIL, SUPPORT_PHONE } from '@shared/product'
 import { ApiCallError, errorMessage, useApiMutation, useApiQuery } from '../../lib/api'
 import { BrandMark } from '../layout/BrandMark'
