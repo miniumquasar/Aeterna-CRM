@@ -16,8 +16,9 @@
  *
  * The vocabularies both processes share (channels, statuses, merge fields,
  * the built-in templates, the document categories, the WhatsApp number rule)
- * live in src/shared/domain/comms.ts and are re-exported here; this file
- * holds the request and response shapes and the channels.
+ * live in src/shared/domain/comms.ts, and importers take them from there;
+ * this file passes on their types and holds the request and response shapes
+ * and the channels.
  */
 import type {
   CommChannel,
@@ -35,7 +36,7 @@ import type { CivilDate } from '../domain/dates'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { PersonRef } from './clients'
 
-export * from '../domain/comms'
+export type * from '../domain/comms'
 
 // ── Email settings ──────────────────────────────────────────────────────────
 
