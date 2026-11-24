@@ -7,7 +7,8 @@
  */
 import { useState } from 'react'
 import { CalendarClock, LockKeyhole, RefreshCw, Timer, UserPlus, Users, X } from 'lucide-react'
-import { IDLE_CHOICES, SELF_UNLOCK_MINUTES, idleLabel, type InviteCreated, type PendingInvite, type Person } from '@shared/contracts/auth'
+import type { InviteCreated, PendingInvite, Person } from '@shared/contracts/auth'
+import { IDLE_CHOICES, SELF_UNLOCK_MINUTES, idleLabel } from '@shared/domain/auth'
 import { instantToLondonDate } from '@shared/domain/dates'
 import { Avatar, EmptyState, Field, GlassBadge, GlassButton, GlassTable, Loading, LoadProblem, Select, toast, useConfirm, type Column } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
