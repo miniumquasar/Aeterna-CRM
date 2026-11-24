@@ -10,7 +10,8 @@
  * comma in it ("Smith, Jones & Co") stays whole. Commas only separate cells
  * when the first line is a row of headings this app knows.
  */
-import { IMPORT_FIELDS, importFieldFor, parseClientType, type ImportField, type ImportRow } from '@shared/contracts/clients'
+import type { ImportField, ImportRow } from '@shared/contracts/clients'
+import { IMPORT_FIELDS, importFieldFor, parseClientType } from '@shared/domain/clients'
 
 export interface PastedTable {
   /** The first row, when it holds headings. */
