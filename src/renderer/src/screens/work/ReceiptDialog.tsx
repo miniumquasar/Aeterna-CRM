@@ -4,7 +4,8 @@
  * below zero for a refund. Owned by the work domain.
  */
 import { useState } from 'react'
-import { RECEIPT_METHODS, RECEIPT_METHOD_LABELS, type ReceiptInput, type ReceiptMethod, type ReceiptRow } from '@shared/contracts/work'
+import type { ReceiptInput, ReceiptMethod, ReceiptRow } from '@shared/contracts/work'
+import { RECEIPT_METHODS, RECEIPT_METHOD_LABELS } from '@shared/domain/work'
 import { DateInput, Field, MoneyInput, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatAmountText, formatDate } from '@renderer/lib/format'
