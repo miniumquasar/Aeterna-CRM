@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-overview-tab`, from the integration branch at `1ba415a`; the app's code is as at `c64f01c` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-home-screen`, from the integration branch at `1ba415a`; the app's code is as at `684c0b4` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 180 of 268 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 181 of 269 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **908 of 1105 done** |
+| **All** | | **909 of 1106 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 150 (27 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 151 (28 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -3827,14 +3827,24 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(analytics): draw Security → Overview from its hook and presenter`
   - Note: OverviewTab.tsx now draws OverviewTabView with what useOverviewTab() returns (name and default export kept, so SecurityScreen.tsx and tests/renderer/analytics import it unchanged), filling the recovery slot with RecoverySheetActions (small, without its status) and the sign-in history slot with SignInHistory for the manager or not; the presenter ratchet's API_BASELINE falls from 87 to 86 and QUERY_CLIENT_BASELINE from 10 to 9 in the same commit (counted over the scanned .tsx files with the ratchet's own patterns), so with P3.81 the split acceptance holds. Targeted checks on 3785207: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/analytics, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.82 Split `screens/home/HomeScreen.tsx`
+- [x] P3.82 Split `screens/home/HomeScreen.tsx` — 684c0b4
   - Why: R-06 (516 lines since P3.94f; 495 at `8a01ebf`, the count §3H was ordered by; 1 q, 0 m, 3 e, 0 c)
-  - Files: `src/renderer/src/screens/home/HomeScreen.tsx`, `src/renderer/src/screens/home/HomeScreenView.tsx` (new), `src/renderer/src/screens/home/useHomeScreen.ts` (new)
+  - Files: `src/renderer/src/screens/home/HomeScreenView.tsx` (new), `src/renderer/src/screens/home/useHomeScreen.ts` (new); the container `HomeScreen.tsx` moves onto them in P3.82a (rule 2: with the presenter-ratchet baselines that fall with it, the split is four code files, as P3.71 and P3.86 found)
   - Depends on: P3.3, P3.49, P3.18, P3.43
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useHomeScreen()` holds the screen's query (`home.summary`, kept for ten seconds, read again on every opening and every five minutes, the last summary kept while it is read again) and its three events (`notifications.changed`, `backup.changed`, `system.statusChanged`), each reading the summary again through `HOME_SUMMARY_QUERIES`, as closing a task opened from Your tasks does (the two hand-written `['home.summary']` keys go); the greeting, which follows the clock while the screen stays open, the date above it and the line under it (`greetingFor`, `longDate` and `dayWords`, exported as today); what the person's role opens (the whole practice's figures for managers and partners, the workbook import for partners, Security on the Database line for the roles its route admits, OD-3); the priorities' due words and labels; the status lines' tones and words; whether the deadlines by month show as the chart or the table, with the chart's colours from the theme; the task open from Your tasks; and where every figure, line and button goes, so the view never reaches the router; `HomeScreenView` draws the header, the problem with Try again, the skeleton, the first day, the figures, the priorities, the deadlines by month (the chart still loaded lazily from the shared kit inside a `Suspense` with `Skeleton`; its table with a screen-reader caption, header scopes and tabular figures, GAP-UI-07), Your tasks (still `TaskTable`), Recent activity and the status lines from what it returns, with slots for the quick actions and the task dialog that the container fills, the same words, classes and test ids, and raises no presenter-lint warning; with P3.82a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/insights`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-home-screen`
   - Commit: `refactor(insights): split HomeScreen into a hook and a presenter`
+  - Note: useHomeScreen.ts holds Home's home.summary query and its three events, each reading the summary again through HOME_SUMMARY_QUERIES as closing a task from Your tasks does (the two hand-written keys go), the greeting that follows the clock, the date and the line under it (greetingFor, longDate, dayWords exported as before), what the role opens (managers' whole-practice figures, partners' workbook import, Security on the Database line, OD-3), the priorities' due words and labels, the status lines' tones and words, the chart-or-table choice with the chart's theme colours, the task open and where every figure, line and button goes; HomeScreenView.tsx draws the screen from it with the same words, classes and test ids, the chart still lazy inside a Suspense with Skeleton, the month table given a screen-reader caption (GAP-UI-07), slots for the quick actions and the task dialog, and no presenter-lint warning. The words and tones stay in the hook, as useTodayTab's do: Home re-derives no rule that @shared/domain holds. The container moves onto them, with both ratchet baselines, in P3.82a (split off under rule 2). Targeted checks on 684c0b4: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/insights, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [ ] P3.82a Draw Home from its hook and presenter
+  - Why: R-06; split off P3.82 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as the container stops calling the API and `useQueryClient()`, which makes the split four code files.
+  - Files: `src/renderer/src/screens/home/HomeScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.82
+  - Acceptance: `HomeScreen.tsx` keeps its file name and default export, so `navigation/routes.ts` (which loads it lazily) and `tests/renderer/insights` import it unchanged, and re-exports `greetingFor`, `longDate` and `dayWords` from `useHomeScreen.ts`; it calls `useHomeScreen()` and draws `HomeScreenView` with what it returns, filling the quick-actions slot with `QuickActions` and the task-dialog slot with `TaskDialog` while a task from Your tasks is open; `API_BASELINE` in the presenter ratchet falls by one and `QUERY_CLIENT_BASELINE` by one in the same commit (Home called `useQueryClient()` to read its summary again by hand); the existing tests in `tests/renderer/insights` pass unchanged; the split acceptance in §3G holds for P3.82 and this task together.
+  - Verify: `npm test -- tests/renderer/insights tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-home-screen`
+  - Commit: `refactor(insights): draw Home from its hook and presenter`
 
 - [ ] P3.83 Split `screens/security/AuditLogTab.tsx`
   - Why: R-06 (338 lines; 2 q, 1 m, 0 e, 1 c)
