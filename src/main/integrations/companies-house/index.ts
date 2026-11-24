@@ -20,7 +20,7 @@ export { listChanges, companyStateFor, watchCounts, changeSubjectKey, notFoundIs
 export { CompaniesHouseClient, CompaniesHouseError, parseProfile, personName } from './client'
 export { CompaniesHouseWatch, type WatchDeps } from './service'
 export { apiKey as companiesHouseApiKey, readSettings as companiesHouseSettings } from './settings'
-export { companyNumber } from '@shared/contracts/integrations'
+export { companyNumber } from '@shared/domain/companies-house'
 
 import type { CompaniesHouseWatch as Watch } from './service'
 

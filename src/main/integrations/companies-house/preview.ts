@@ -7,7 +7,8 @@
  * year end or status. Also, for the watch screen, which clients' records
  * differ from their company as the check last saw it (OD-27 (a)).
  */
-import { CH_UPDATE_FIELD_LABELS, companyNumber, isUpdateField, type ChApplyInput, type ChApplyResult, type ChDifferingClient, type ChUpdateField, type ChUpdateFieldId, type ChUpdatePreview, type CompanyProfile } from '@shared/contracts/integrations'
+import type { ChApplyInput, ChApplyResult, ChDifferingClient, ChUpdateField, ChUpdateFieldId, ChUpdatePreview, CompanyProfile } from '@shared/contracts/integrations'
+import { CH_UPDATE_FIELD_LABELS, companyNumber, isUpdateField } from '@shared/domain/companies-house'
 import { companyStatusLabel, liveClientsSql } from '@shared/domain/client-status'
 import { formatCivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
