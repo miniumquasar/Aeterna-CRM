@@ -18,7 +18,7 @@
  * for want of it is forbidden with field 'reauth', which the screen answers
  * by asking for the password and trying once more.
  */
-import { REAUTH_ACTIONS } from '@shared/contracts/auth'
+import { REAUTH_ACTIONS } from '@shared/domain/auth'
 import type { VaultSheetResult } from '@shared/contracts/references'
 import { requireRole } from '../access/policy'
 import { registerPersonLinkCheck, registerSetupProbe, requireRecentReauth } from '../auth'
