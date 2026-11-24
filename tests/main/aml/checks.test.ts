@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { reviewNotices } from '@main/records/aml/checks'
 import { decryptField } from '@main/security/field-crypto'
-import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import type { Role } from '@shared/domain/roles'
 import { TEST_PASSWORD } from '../../helpers/db'
 import type { TestIpc } from '../../helpers/ipc'
