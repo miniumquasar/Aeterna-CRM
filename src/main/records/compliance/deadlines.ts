@@ -78,7 +78,8 @@
  *                the client when it is given to someone else (a retired one
  *                too, so it comes back with the right person).
  */
-import { serviceLabel, type PersonRef } from '@shared/contracts/clients'
+import type { PersonRef } from '@shared/contracts/clients'
+import { serviceLabel } from '@shared/domain/clients'
 import type { HmrcAgentService } from '@shared/contracts/hmrc'
 import {
   DEFAULT_DEADLINE_LIMIT,
