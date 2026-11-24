@@ -8,7 +8,7 @@
  */
 import { useId, useState } from 'react'
 import { KeyRound } from 'lucide-react'
-import { REAUTH_ACTIONS } from '@shared/contracts/auth'
+import { REAUTH_ACTIONS } from '@shared/domain/auth'
 import type { ClientType } from '@shared/contracts/clients'
 import type { AgentAuthorisation, VaultStatus } from '@shared/contracts/references'
 import {
