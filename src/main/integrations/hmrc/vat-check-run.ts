@@ -45,7 +45,7 @@
  * SDST's answer (A4 g): a check with trigger `periodic` is refused here,
  * before anything is sent, while PERIODIC_VAT_CHECKS_ALLOWED is false.
  */
-import { companyNumber } from '@shared/contracts/integrations'
+import { companyNumber } from '@shared/domain/companies-house'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { raiseIssue, resolveIssue } from '../../access/issues'

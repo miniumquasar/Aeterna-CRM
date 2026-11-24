@@ -12,7 +12,7 @@
  *       what a flag is worth is the Risk screen's (RISK_POINTS), and it
  *       reaches Risk through analytics' registry (app/cross-domain.ts).
  */
-import { STRIKE_OFF_DETAIL, isRedStatus } from '@shared/contracts/integrations'
+import { STRIKE_OFF_DETAIL, isRedStatus } from '@shared/domain/companies-house'
 import { companyStatusLabel } from '@shared/domain/client-status'
 import type { Db } from '../db/connection'
 
