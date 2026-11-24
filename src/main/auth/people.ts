@@ -16,17 +16,14 @@
  *    (person-links.ts) — turn access off instead.
  *  - The practice's idle sign-out.
  */
-import {
-  IDLE_GRACE_SECONDS,
-  LOCK_AFTER_FAILURES,
-  idleLabel,
-  isIdleChoice,
-  type DirectoryPerson,
-  type PeopleOverview,
-  type Person,
-  type RemovalCheck,
-  type SecondFactorState
+import type {
+  DirectoryPerson,
+  PeopleOverview,
+  Person,
+  RemovalCheck,
+  SecondFactorState
 } from '@shared/contracts/auth'
+import { IDLE_GRACE_SECONDS, LOCK_AFTER_FAILURES, idleLabel, isIdleChoice } from '@shared/domain/auth'
 import { ROLE_LABELS, isRole, type Actor, type Role } from '@shared/domain/roles'
 import { changedFields, recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
