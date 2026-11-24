@@ -16,7 +16,7 @@
  *                                          in periods of at most 12 months from its start (CTA 2009 s10(1)(a)),
  *                                          with the recorded Corporation Tax periods in place of the ones they cover
  *   ct600DueFor(period, account)           a CT period's CT600 date: the latest of the limbs of FA 1998 Sch 18
- *                                          para 14(1)(a) to (c)
+ *                                          para 14(1)(a) to (c), and (d) when HMRC's notice to file is recorded
  *   checkAccountingPeriod(period, facts)   the errors and warnings of 07 §36.7 for a period about to be recorded
  *
  * What it is given:
@@ -52,8 +52,12 @@
  *
  * The statutory readings the due dates and the checks use are the ones the
  * owner signed off (OD-54, docs/OD-54_SIGN-OFF.md), and each is named where
- * it is used. FA 1998 Sch 18 para 14(1)(d), HMRC's notice to file, joins
- * ct600DueFor() once its served date is recorded (P7.46b, P7.46c).
+ * it is used. FA 1998 Sch 18 para 14(1)(d), HMRC's notice to file, is read
+ * from the day it was served, when that is recorded on the period
+ * (`ctNoticeServedOn`, accounting_periods.ct_notice_served_on, P7.46b): a
+ * notice recorded on a period of account covers every Corporation Tax
+ * period in it, one recorded on a Corporation Tax period that period
+ * (P7.46c).
  */
 import type { AccountingPeriodChange, AccountingPeriodLimitException, AccountingPeriodOrigin, AccountingPeriodScope, DeadlineStatus } from '../contracts/compliance'
 import { addDays, addMonths, addYears, compareDates, daysBetween, formatCivilDate, isLastDayOfMonth, isLeapYear, parseCivilDate, type CivilDate } from './dates'
@@ -82,6 +86,13 @@ export interface RecordedPeriod {
   referenceDate?: CivilDate | null
   /** The day the AA01 notice was given to Companies House (CA 2006 s392; s442(4) for a shortened period). */
   noticeOn?: CivilDate | null
+  /**
+   * The day HMRC's notice to deliver a company tax return (CT603) was served
+   * for the period (accounting_periods.ct_notice_served_on, P7.46b): its
+   * CT600s are never due before 3 months after it (FA 1998 Sch 18 para
+   * 14(1)(d)). Left out, that limb is ignored, as it can only make a date later.
+   */
+  ctNoticeServedOn?: CivilDate | null
   /** A partner's exception to a limit of CA 2006 s392. */
   limitException?: AccountingPeriodLimitException | null
   /** The evidence for the change, and for an exception. */
@@ -116,6 +127,8 @@ export interface PeriodOfAccount {
   referenceDate: CivilDate | null
   /** A recorded period's AA01 notice date, or null. */
   noticeOn: CivilDate | null
+  /** The day HMRC's notice to file was served on a recorded period (FA 1998 Sch 18 para 14(1)(d)), or null. */
+  ctNoticeServedOn: CivilDate | null
 }
 
 /** Whether a recorded period is a period of account (scope `accounts`, the default). */
@@ -238,7 +251,8 @@ export function periodsOfAccount(inputs: PeriodInputs, range: { from: CivilDate;
         change: r.change,
         problem: null,
         referenceDate: dateOrNull(r.referenceDate),
-        noticeOn: dateOrNull(r.noticeOn)
+        noticeOn: dateOrNull(r.noticeOn),
+        ctNoticeServedOn: dateOrNull(r.ctNoticeServedOn)
       })
       return
     }
@@ -256,7 +270,8 @@ export function periodsOfAccount(inputs: PeriodInputs, range: { from: CivilDate;
       change: null,
       problem: short ? PERIOD_CHANGE_ASSUMED : null,
       referenceDate: null,
-      noticeOn: null
+      noticeOn: null,
+      ctNoticeServedOn: null
     })
   })
   return out
@@ -310,11 +325,17 @@ export function accountsDueFor(p: Pick<PeriodOfAccount, 'start' | 'end' | 'first
 }
 
 /** The limb of FA 1998 Sch 18 para 14(1) that decides a CT600 date. */
-export type Ct600Limb = 'a' | 'b' | 'c'
+export type Ct600Limb = 'a' | 'b' | 'c' | 'd'
 
 export interface Ct600Due {
   dueDate: CivilDate
   limb: Ct600Limb
+  /** The latest of limbs (a) to (c), before any notice to file. */
+  base: CivilDate
+  /** The limb of (a) to (c) that gives the base date. */
+  baseLimb: Exclude<Ct600Limb, 'd'>
+  /** 3 months after HMRC's notice to file was served (para 14(1)(d)), when that day is recorded; otherwise null. */
+  afterNotice: CivilDate | null
 }
 
 /** A period of account longer than 18 months (FA 1998 Sch 18 para 14(1)(c)). */
@@ -324,16 +345,27 @@ const overEighteenMonths = (account: { start: CivilDate; end: CivilDate }): bool
  * A Corporation Tax period's CT600 date (FA 1998 Sch 18 para 14(1)): the
  * latest of (a) 12 months after the CT period ends; (b) 12 months after its
  * period of account ends, if that is 18 months or less; (c) 30 months from
- * the start of the period of account, if it is longer. 30 months from 1 Apr
- * 2026 is 30 Sep 2028, the last day of the 30 months that begin on it. With
- * no period of account known, (a) alone. A tie goes to the earlier limb.
+ * the start of the period of account, if it is longer; and (d) 3 months
+ * after the day HMRC's notice to deliver the return was served, when that
+ * day is recorded (`ctNoticeServedOn`; OD-54, row 12 as corrected). 30
+ * months from 1 Apr 2026 is 30 Sep 2028, the last day of the 30 months that
+ * begin on it. The notice's 3 months are the signed-off reading, "3 months
+ * after" the day it was served, in calendar months: the same day of the
+ * month, or the last day of a shorter one (a notice served 15 Feb 2028 gives
+ * 15 May 2028). With no period of account known, (b) and (c) are left out;
+ * with no notice recorded, (d) is, as it can only make the date later. A
+ * tie goes to the earlier limb.
  */
-export function ct600DueFor(period: { end: CivilDate }, account: { start: CivilDate; end: CivilDate } | null): Ct600Due {
+export function ct600DueFor(period: { end: CivilDate; ctNoticeServedOn?: CivilDate | null }, account: { start: CivilDate; end: CivilDate } | null): Ct600Due {
   const a = monthsOn(period.end, 12)
-  if (!account) return { dueDate: a, limb: 'a' }
-  const long = overEighteenMonths(account)
-  const other = long ? addDays(addMonths(account.start, 30), -1) : monthsOn(account.end, 12)
-  return compareDates(other, a) > 0 ? { dueDate: other, limb: long ? 'c' : 'b' } : { dueDate: a, limb: 'a' }
+  const long = !!account && overEighteenMonths(account)
+  const other = !account ? null : long ? addDays(addMonths(account.start, 30), -1) : monthsOn(account.end, 12)
+  const baseLimb: Ct600Due['baseLimb'] = other && compareDates(other, a) > 0 ? (long ? 'c' : 'b') : 'a'
+  const base = baseLimb === 'a' ? a : other!
+  const served = dateOrNull(period.ctNoticeServedOn)
+  const afterNotice = served ? addMonths(served, 3) : null
+  if (afterNotice && compareDates(afterNotice, base) > 0) return { dueDate: afterNotice, limb: 'd', base, baseLimb, afterNotice }
+  return { dueDate: base, limb: baseLimb, base, baseLimb, afterNotice }
 }
 
 // ── Corporation Tax periods (07 §36.7; CTA 2009 s10) ────────────────────────
@@ -354,6 +386,12 @@ export interface CtPeriod {
   /** The recorded Corporation Tax period it is, or null when worked out from its period of account. */
   recorded: RecordedPeriod | null
   part: CtPart
+  /**
+   * The day HMRC's notice to file that covers it was served (FA 1998 Sch 18
+   * para 14(1)(d)): a recorded CT period's own, otherwise its recorded period
+   * of account's; or null when none is recorded.
+   */
+  ctNoticeServedOn: CivilDate | null
 }
 
 /** A period of account in Corporation Tax periods of 12 months from its start, the last taking the rest (CTA 2009 s10(1)(a)). */
@@ -382,7 +420,8 @@ const span = (r: RecordedPeriod): { start: CivilDate; end: CivilDate } => ({ sta
  * exactly and replaces the worked-out ones it covers: what is left of them
  * beside it stays a CT period of its own, and nothing worked out starts
  * after a final CT period (trading stopped, CTA 2009 s10(1)(c)). Each knows
- * its period of account, for the CT600 date (ct600DueFor()).
+ * its period of account and the notice to file that covers it, for the
+ * CT600 date (ct600DueFor()).
  */
 export function corporationTaxPeriods(inputs: PeriodInputs, range: { from: CivilDate; to: CivilDate }): CtPeriod[] {
   const all = (inputs.recorded ?? []).filter(wellFormed)
@@ -410,14 +449,14 @@ export function corporationTaxPeriods(inputs: PeriodInputs, range: { from: Civil
       }
       for (const x of parts) {
         if (finalEnd && compareDates(x.start, finalEnd) > 0) continue
-        if (inRange(x.end)) out.push({ start: x.start, end: x.end, account, recorded: null, part: x.part })
+        if (inRange(x.end)) out.push({ start: x.start, end: x.end, account, recorded: null, part: x.part, ctNoticeServedOn: account.ctNoticeServedOn })
       }
     }
   }
   for (const r of fixed) {
     if (!inRange(r.endsOn)) continue
     const account = accounts.find((a) => compareDates(a.start, r.endsOn) <= 0 && compareDates(a.end, r.endsOn) >= 0) ?? null
-    out.push({ start: r.startsOn, end: r.endsOn, account, recorded: r, part: 'recorded' })
+    out.push({ start: r.startsOn, end: r.endsOn, account, recorded: r, part: 'recorded', ctNoticeServedOn: dateOrNull(r.ctNoticeServedOn) ?? account?.ctNoticeServedOn ?? null })
   }
   return out.sort((a, b) => compareDates(a.end, b.end) || compareDates(a.start, b.start))
 }

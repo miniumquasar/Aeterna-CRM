@@ -14,7 +14,7 @@ import {
   type RecordedPeriod
 } from '@shared/domain/accounting-periods'
 import { addDays, addMonths } from '@shared/domain/dates'
-import { DEADLINE_RULES_VERSION, dayInYear, deadlineOccurrences, type DeadlineFacts } from '@shared/domain/deadlines'
+import { DEADLINE_RULES_VERSION, dayInYear, deadlineOccurrences, type DeadlineFacts, type DeadlineOccurrence } from '@shared/domain/deadlines'
 
 /**
  * The period generator (07 §36.7, *The generator*; C15.6a), and from C15.26
@@ -289,6 +289,124 @@ describe('deadlines from a recorded period (07 §36.7)', () => {
       ['2027-06-30', '2028-04-01']
     ])
     expect(pick('ct_payment').every((o) => o.basis.includes('TMA 1970 s59D') && o.opensOn === '2026-04-01')).toBe(true)
+  })
+})
+
+describe('HMRC’s notice to file (FA 1998 Sch 18 para 14(1)(d); OD-54, row 12 as corrected)', () => {
+  /** A plain year recorded on the client's file, its CT600 normally due 31 Mar 2028. */
+  const YEAR: RecordedPeriod = { startsOn: '2026-04-01', endsOn: '2027-03-31', change: 'one_off' }
+  const ACCOUNT = { start: '2026-04-01', end: '2027-03-31' }
+  const factsOf = (inputs: PeriodInputs): DeadlineFacts => ({
+    type: 'company',
+    yearEnd: inputs.yearEnd,
+    incorporationDate: inputs.incorporated,
+    companyNumber: '01234567',
+    vatStagger: null,
+    services: [
+      { service: 'accounts', startsOn: null, endsOn: null },
+      { service: 'ct600', startsOn: null, endsOn: null }
+    ],
+    payrollSchemes: [],
+    pensions: [],
+    sa: null,
+    accountingPeriods: inputs.recorded
+  })
+  const WIDE = { from: '2026-01-01', to: '2029-12-31' }
+  /** The occurrences of one kind for the periods ending inside the recorded period, in period order. */
+  const within = (list: DeadlineOccurrence[], kind: string, r: RecordedPeriod): DeadlineOccurrence[] =>
+    list.filter((o) => o.kind === kind && o.periodEnd >= r.startsOn && o.periodEnd <= r.endsOn).sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
+
+  it('moves the CT600 of the CT period ending 31 Mar 2027 from 31 Mar 2028 to 15 May 2028 for a notice served 15 Feb 2028, and cites (d)', () => {
+    expect(ct600DueFor({ end: '2027-03-31' }, ACCOUNT)).toEqual({ dueDate: '2028-03-31', limb: 'a', base: '2028-03-31', baseLimb: 'a', afterNotice: null })
+    expect(ct600DueFor({ end: '2027-03-31', ctNoticeServedOn: '2028-02-15' }, ACCOUNT)).toEqual({ dueDate: '2028-05-15', limb: 'd', base: '2028-03-31', baseLimb: 'a', afterNotice: '2028-05-15' })
+
+    const noticed: RecordedPeriod = { ...YEAR, ctNoticeServedOn: '2028-02-15' }
+    expect(periodEnding({ yearEnd: MARCH, incorporated: '2014-06-02', recorded: [noticed] }, '2027-03-31').ctNoticeServedOn).toBe('2028-02-15')
+    const list = deadlineOccurrences(factsOf({ yearEnd: MARCH, incorporated: '2014-06-02', recorded: [noticed] }), WIDE)
+    const ct600 = within(list, 'ct600', noticed)
+    expect(ct600.map((o) => [o.periodStart, o.periodEnd, o.dueDate, o.rule])).toEqual([['2026-04-01', '2027-03-31', '2028-05-15', `ct600.notice.3m@${DEADLINE_RULES_VERSION}`]])
+    expect(ct600[0]!.basis).toBe(
+      'Corporation Tax return for 1 Apr 2026 to 31 Mar 2027 (a period of accounts, recorded on the client’s file): 3 months after HMRC’s notice to file was served on 15 Feb 2028 (FA 1998 Sch 18 para 14(1)(d)), as that is later than 12 months after the period end (FA 1998 Sch 18 para 14(1)(a))'
+    )
+    // The notice moves the return only: the payment and the accounts keep their dates.
+    expect(within(list, 'ct_payment', noticed).map((o) => o.dueDate)).toEqual(['2028-01-01'])
+    expect(within(list, 'accounts', noticed).map((o) => o.dueDate)).toEqual(['2027-12-31'])
+  })
+
+  it('covers every CT period of the period of account it is recorded on, moving only the CT600s it is later than', () => {
+    const noticed: PeriodInputs = { ...THIRTY_MONTHS, recorded: [{ ...THIRTY_MONTHS.recorded![0]!, ctNoticeServedOn: '2029-01-15' }] }
+    const list = corporationTaxPeriods(noticed, { from: '2026-01-01', to: '2030-12-31' })
+    const recorded = list.filter((p) => p.account?.source === 'recorded')
+    expect(
+      recorded.map((p) => {
+        const r = ct600DueFor(p, p.account)
+        return [p.end, p.ctNoticeServedOn, r.base, r.dueDate, r.limb]
+      })
+    ).toEqual([
+      ['2027-03-31', '2029-01-15', '2028-09-30', '2029-04-15', 'd'],
+      ['2028-03-31', '2029-01-15', '2029-03-31', '2029-04-15', 'd'],
+      ['2028-09-30', '2029-01-15', '2029-09-30', '2029-09-30', 'a']
+    ])
+    // The worked-out periods around it carry no notice.
+    expect(list.filter((p) => p.account?.source !== 'recorded').every((p) => p.ctNoticeServedOn === null)).toBe(true)
+  })
+
+  it('takes a recorded Corporation Tax period’s own notice, otherwise its period of account’s', () => {
+    const ct = (ctNoticeServedOn: string | null): RecordedPeriod => ({ scope: 'ct', startsOn: '2026-04-01', endsOn: '2026-09-30', change: 'one_off', ctNoticeServedOn })
+    const brief = (recorded: RecordedPeriod[]): Array<[string, string, string | null, string]> =>
+      corporationTaxPeriods({ yearEnd: MARCH, incorporated: '2014-06-02', recorded }, { from: '2026-06-01', to: '2027-06-30' }).map((p): [string, string, string | null, string] => [p.end, p.part, p.ctNoticeServedOn, ct600DueFor(p, p.account).dueDate])
+    // On the CT period alone: its own return moves (12 months after the period of account, 31 Mar 2028, is earlier); the part beside it doesn't.
+    expect(brief([ct('2028-02-01')])).toEqual([
+      ['2026-09-30', 'recorded', '2028-02-01', '2028-05-01'],
+      ['2027-03-31', 'beside', null, '2028-03-31']
+    ])
+    // On the period of account: both returns in it move, unless the CT period has a notice of its own.
+    const account: RecordedPeriod = { ...YEAR, ctNoticeServedOn: '2028-02-15' }
+    expect(brief([account, ct(null)])).toEqual([
+      ['2026-09-30', 'recorded', '2028-02-15', '2028-05-15'],
+      ['2027-03-31', 'beside', '2028-02-15', '2028-05-15']
+    ])
+    expect(brief([account, ct('2028-03-01')])).toEqual([
+      ['2026-09-30', 'recorded', '2028-03-01', '2028-06-01'],
+      ['2027-03-31', 'beside', '2028-02-15', '2028-05-15']
+    ])
+  })
+
+  it('counts calendar months, ignores a notice that is not a date, and keeps the date a notice is too early to move', () => {
+    // The same day of the month, or the last day of a shorter one; with no period of account, against (a) alone.
+    expect(ct600DueFor({ end: '2027-03-31', ctNoticeServedOn: '2028-11-30' }, null)).toMatchObject({ dueDate: '2029-02-28', limb: 'd' })
+    expect(ct600DueFor({ end: '2027-03-31', ctNoticeServedOn: '2028-02-30' }, ACCOUNT)).toEqual({ dueDate: '2028-03-31', limb: 'a', base: '2028-03-31', baseLimb: 'a', afterNotice: null })
+    expect(ct600DueFor({ end: '2027-03-31', ctNoticeServedOn: '2027-06-01' }, ACCOUNT)).toEqual({ dueDate: '2028-03-31', limb: 'a', base: '2028-03-31', baseLimb: 'a', afterNotice: '2027-09-01' })
+    // A tie goes to the earlier limb.
+    expect(ct600DueFor({ end: '2027-03-31', ctNoticeServedOn: '2027-12-31' }, ACCOUNT)).toMatchObject({ dueDate: '2028-03-31', limb: 'a', afterNotice: '2028-03-31' })
+
+    const early: RecordedPeriod = { ...YEAR, ctNoticeServedOn: '2027-06-01' }
+    const ct600 = within(deadlineOccurrences(factsOf({ yearEnd: MARCH, incorporated: '2014-06-02', recorded: [early] }), WIDE), 'ct600', early)
+    expect(ct600.map((o) => [o.dueDate, o.rule])).toEqual([['2028-03-31', `ct600.12m@${DEADLINE_RULES_VERSION}`]])
+    expect(ct600[0]!.basis).toBe(
+      'Corporation Tax return for 1 Apr 2026 to 31 Mar 2027 (a period of accounts, recorded on the client’s file): 12 months after the period end (FA 1998 Sch 18 para 14(1)(a)), as that is no earlier than 3 months after HMRC’s notice to file was served on 1 Jun 2027'
+    )
+  })
+
+  it('leaves every 07 §36.7 example as it was when no notice is recorded', () => {
+    const shortenedFirst = (noticeOn: string): PeriodInputs => ({ yearEnd: MARCH, incorporated: '2026-04-15', recorded: [{ startsOn: '2026-04-15', endsOn: '2027-03-31', change: 'shortened', noticeOn }] })
+    // [the example, its accounts due date, its CT600 dates where 07 §36.7 gives them].
+    const examples: Array<[PeriodInputs, string, string[] | null]> = [
+      [EXTENDED, '2028-03-31', ['2028-06-30', '2028-06-30']],
+      [{ yearEnd: JUNE, incorporated: '2026-01-01', recorded: [{ startsOn: '2026-01-01', endsOn: '2027-06-30', change: 'extended', noticeOn: '2026-09-01' }] }, '2027-10-01', null],
+      [shortenedFirst('2027-09-01'), '2027-12-31', null],
+      [shortenedFirst('2027-12-01'), '2028-03-01', null],
+      [{ yearEnd: { month: 12, day: 31 }, incorporated: '2014-06-02', recorded: [{ startsOn: '2026-04-01', endsOn: '2026-12-31', change: 'shortened', noticeOn: '2026-10-15' }] }, '2027-09-30', null],
+      [THIRTY_MONTHS, '2029-06-30', ['2028-09-30', '2029-03-31', '2029-09-30']]
+    ]
+    for (const [inputs, accounts, ct600s] of examples) {
+      const r = inputs.recorded![0]!
+      const plain = deadlineOccurrences(factsOf(inputs), WIDE)
+      expect(deadlineOccurrences(factsOf({ ...inputs, recorded: [{ ...r, ctNoticeServedOn: null }] }), WIDE)).toEqual(plain)
+      expect(within(plain, 'accounts', r).map((o) => o.dueDate)).toEqual([accounts])
+      if (ct600s) expect(within(plain, 'ct600', r).map((o) => o.dueDate)).toEqual(ct600s)
+      expect(plain.some((o) => o.rule.startsWith('ct600.notice.') || o.basis.includes('notice to file'))).toBe(false)
+    }
   })
 })
 

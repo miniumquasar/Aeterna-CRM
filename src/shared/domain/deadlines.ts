@@ -17,7 +17,8 @@
  *   accountsDue(periodEnd, { incorporated })   9 months (corresponding date); first accounts longer than 12 months: the later of
  *                                               9 months from the first anniversary of incorporation and 3 months (s442(3))
  *   ct600Due(periodEnd)                         12 months (a CT period that is a whole period of account of 12 months or
- *                                               less; a longer one's by FA 1998 Sch 18 para 14(1), ct600DueFor())
+ *                                               less; a longer one's, or one with HMRC's notice to file recorded, by FA
+ *                                               1998 Sch 18 para 14(1), ct600DueFor())
  *   ctPaymentDue(periodEnd)                     9 months and 1 day
  *   vatReturnDue(periodEnd)                     1 month and 7 days
  *   confirmationStatementDue(confirmationDate)  14 days
@@ -52,7 +53,7 @@
  *                                               (period end within 10 days), which needs a confirmation (07 §36.6)
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
-import { accountsDueFor, corporationTaxPeriods, ct600DueFor, periodsOfAccount, type AccountsDue, type CtPeriod, type PeriodInputs, type PeriodOfAccount, type RecordedPeriod } from './accounting-periods'
+import { accountsDueFor, corporationTaxPeriods, ct600DueFor, periodsOfAccount, type AccountsDue, type Ct600Due, type CtPeriod, type PeriodInputs, type PeriodOfAccount, type RecordedPeriod } from './accounting-periods'
 import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, MONTHS_LONG, parseCivilDate, startOfMonth, type CivilDate } from './dates'
 
 /**
@@ -86,8 +87,12 @@ import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, 
  * after the period of account ends (a 13-month first period's moves from
  * 12 months after its first twelve months, 1 Jun 2027, to 30 Jun 2027).
  * With no recorded period, only those CT600s change.
+ * 2026.16: a CT600 is never due before 3 months after the day HMRC's notice
+ * to file was served, when that day is recorded on the accounting period
+ * (FA 1998 Sch 18 para 14(1)(d); OD-54, row 12 as corrected; P7.46c). With
+ * no notice recorded, no date changes.
  */
-export const DEADLINE_RULES_VERSION = '2026.15'
+export const DEADLINE_RULES_VERSION = '2026.16'
 
 // ── Kinds of deadline ───────────────────────────────────────────────────────
 
@@ -1255,14 +1260,18 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
       // The sections are named for a split, recorded or replaced period; a worked-out whole one reads as it always did.
       const cite = p.part !== 'whole' || a?.source === 'recorded'
       const due = ct600DueFor(p, a)
-      const words =
-        due.limb === 'b'
+      const limbWords = (limb: Ct600Due['baseLimb']): string =>
+        limb === 'b'
           ? `12 months after the period of accounts ends on ${d(a!.end)} (FA 1998 Sch 18 para 14(1)(b))`
-          : due.limb === 'c'
+          : limb === 'c'
             ? `30 months from the start of the period of accounts on ${d(a!.start)}, as it is longer than 18 months (FA 1998 Sch 18 para 14(1)(c))`
             : cite
               ? '12 months after the period end (FA 1998 Sch 18 para 14(1)(a))'
               : '12 months after the period end'
+      // HMRC's notice to file, when its served day is recorded: named when it decides the date, and when it doesn't.
+      const notice = due.afterNotice && p.ctNoticeServedOn ? `3 months after HMRC’s notice to file was served on ${d(p.ctNoticeServedOn)}` : null
+      const base = limbWords(due.baseLimb)
+      const words = !notice ? base : due.limb === 'd' ? `${notice} (FA 1998 Sch 18 para 14(1)(d)), as that is later than ${base}` : `${base}, as that is no earlier than ${notice}`
       push(
         {
           kind: 'ct600',
@@ -1273,7 +1282,7 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
           dueDate: due.dueDate,
           opensOn,
           basis: `Corporation Tax return for ${what}${note}: ${words}`,
-          rule: rule(due.limb === 'b' ? 'ct600.account.12m' : due.limb === 'c' ? 'ct600.account.30m' : 'ct600.12m')
+          rule: rule(due.limb === 'd' ? 'ct600.notice.3m' : due.limb === 'b' ? 'ct600.account.12m' : due.limb === 'c' ? 'ct600.account.30m' : 'ct600.12m')
         },
         ct
       )
