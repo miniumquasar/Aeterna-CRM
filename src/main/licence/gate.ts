@@ -8,7 +8,7 @@
  * use currentLicenceHash(); main's HMRC settings, alone, use
  * currentLicenceKey() to open the HMRC block delivered with the licence.
  */
-import { licensedFileName as fileNameFor } from '@shared/contracts/licence'
+import { licensedFileName as fileNameFor } from '@shared/domain/licence-keys'
 import { todayInLondon } from '@shared/domain/dates'
 import { licenceService } from './runtime'
 
