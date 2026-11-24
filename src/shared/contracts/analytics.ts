@@ -27,8 +27,8 @@ export type RiskBand = (typeof RISK_BANDS)[number]
 export const RISK_BAND_LABELS: Record<RiskBand, string> = { high: 'High', medium: 'Medium', low: 'Low', clear: 'Nothing found' }
 export const RISK_BAND_TONES: Record<RiskBand, 'danger' | 'warning' | 'info' | 'success'> = { high: 'danger', medium: 'warning', low: 'info', clear: 'success' }
 
-/** The thresholds and the band a score falls in (RISK_THRESHOLDS, riskBandFor). */
-export * from '../domain/risk'
+// The thresholds and the band a score falls in (RISK_THRESHOLDS, riskBandFor)
+// are in src/shared/domain/risk.ts.
 
 /**
  * The points each reason carries: the only set. The built-in sources use

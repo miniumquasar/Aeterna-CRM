@@ -28,22 +28,7 @@ import type { CivilDate } from '../domain/dates'
 import type { DeadlineKind, DeadlineUrgency, HmrcSubmissionKind, PlanFix } from '../domain/deadlines'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-export {
-  DEADLINE_KINDS,
-  DEADLINE_KIND_INFO,
-  HMRC_SUBMISSION_KINDS,
-  HMRC_SUBMISSION_LABELS,
-  SUBMISSION_BY_TAX_YEAR,
-  deadlineKindLabel,
-  deadlinePeriod,
-  doneWord,
-  dueInWords,
-  isDeadlineKind,
-  type DeadlineKind,
-  type DeadlineUrgency,
-  type HmrcSubmissionKind,
-  type PlanFix
-} from '../domain/deadlines'
+export type { DeadlineKind, DeadlineUrgency, HmrcSubmissionKind, PlanFix } from '../domain/deadlines'
 
 // ── Deadlines ───────────────────────────────────────────────────────────────
 
