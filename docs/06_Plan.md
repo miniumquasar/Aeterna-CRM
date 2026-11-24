@@ -4462,12 +4462,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.103 Split `components/recovery/UnlockApp.tsx`
   - Why: R-06 (176 lines; 1 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/components/recovery/UnlockApp.tsx`, `src/renderer/src/components/recovery/UnlockAppView.tsx` (new), `src/renderer/src/components/recovery/useUnlockApp.ts` (new)
+  - Files: `src/renderer/src/components/recovery/UnlockAppView.tsx` (new), `src/renderer/src/components/recovery/useUnlockApp.ts` (new); the container `UnlockApp.tsx` moves onto them in P3.103a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.73, P3.96 and P3.101 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useUnlockApp()` holds the page's query (`unlock.status`, read once with no retry) and its two mutations (`unlock.submit` for Unlock, sent only once the key as typed reads through `parseRecoveryKey()`, a slip or a refusal naming a group (`group1` to `group13`) shown against that group and any other under the boxes; `unlock.quit` for Close AETERNA CRM, a refusal shown under the boxes), neither invalidating anything (the database isn't open, and once the key opens it start-up carries on and the window closes), with the 13 boxes as typed (a change taking the slip or refusal away), and gives one of five stages in the order the page shows them: Opening…, the problem with Try again, Nothing to unlock (not the unlock window, or no problem), Unlocked with the key's fingerprint, or the form with why the key file didn't open the database and where the data folder is; `UnlockAppView.tsx` exports `UnlockAppView`, which draws the full-window frame and the stage from what the hook returns, with the same words, labels and test ids (`unlock-submit`), and raises no presenter-lint warning; the page has no raw `<table>`, and the rules it applies are already in `@shared/contracts/backup` (`parseRecoveryKey`) and `RecoveryKeyInput.tsx`; `tests/renderer/backup/screens.test.tsx` already exercises the page (the problem explained, the key checked as typed, the unlock, and a refusal against the group it names), so no characterisation test is added (§3H); with P3.103a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/backup`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-unlock-app`
   - Commit: `refactor(backup): split UnlockApp into a hook and a presenter`
+
+- [ ] P3.103a Draw the unlock page from its hook and presenter
+  - Why: R-06; split off P3.103 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/components/recovery/UnlockApp.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.103
+  - Acceptance: `UnlockApp.tsx` keeps its file name and its `UnlockApp` export (no props), so `App.tsx` and the tests do not change; it calls `useUnlockApp()` and draws `UnlockAppView` with what it returns (`WHY`, `Page`, `groupOf` and the form go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 80 to 79 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the page never called `useQueryClient()`); the existing tests in `tests/renderer/backup` pass unchanged; `03_UI_Spec.md` §4.3 names `UnlockAppView.tsx` for the unlock page's title; the split acceptance in §3G holds for P3.103 and this task together.
+  - Verify: `npm test -- tests/renderer/backup tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-unlock-app`
+  - Commit: `refactor(backup): draw the unlock page from its hook and presenter`
 
 - [ ] P3.104 Split `components/session/IdleWarning.tsx`
   - Why: R-06 (167 lines; 1 q, 0 m, 1 e, 1 c); GAP-UI-15 (shell component fetching data)
