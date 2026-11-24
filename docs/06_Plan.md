@@ -3695,12 +3695,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.74 Split `screens/settings/VaultSection.tsx`
   - Why: R-06 (363 lines; 0 q, 5 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/settings/VaultSection.tsx`, `src/renderer/src/screens/settings/VaultSectionView.tsx` (new), `src/renderer/src/screens/settings/useVaultSection.ts` (new)
+  - Files: `src/renderer/src/screens/settings/VaultSectionView.tsx` (new), `src/renderer/src/screens/settings/useVaultSection.ts` (new); the container `VaultSection.tsx` moves onto them in P3.74a (rule 2: with the presenter-ratchet baselines that fall with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useVaultSection.ts` holds the section's query and its five mutations: `useVaultSection()` reads `vault.status` (through the practice kit's `useVaultStatus()`) and gives loading, a problem with Try again, or the status; `useVault(status)` holds `vault.setGovernmentSignIn` with its two asks and toasts, which dialog is open, and the sheet's start (at once while the passphrase just chosen is held, otherwise the dialog for typing it); `useVaultSheet()` holds `vault.printSheet` and `vault.saveSheetPdf` with the partner's password again (`withReauth`) and the toast; `useVaultSetUp(onDone)` holds `vault.setUp` with the passphrase typed twice, checked first through `passphraseProblem()` and main's refusal put by field; `useChangePassphrase(onClose)` holds `vault.changePassphrase` with its checks, `withReauth`, the count sealed again and the new sheet's print; `useTypedSheet()` holds the typed passphrase for the sheet; every change invalidates through `VAULT_QUERIES`, the sheet's by hand as before (it now calls `useQueryClient()` in the hook, not in a rendering file); `VaultSectionView.tsx` exports `VaultSectionView` (the four blocks, with the set-up form and the open dialogs as given), `VaultSetUpView`, `ChangePassphraseDialogView` and `TypedSheetDialogView`, drawn from what the hooks return, with the same words, labels and test ids, and raises no presenter-lint warning; `tests/renderer/references/screens.test.tsx` already exercises the section (setting up, the switch) and the setup wizard's vault step, so no characterisation test is added (§3H); with P3.74a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/references`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-vault-section`
   - Commit: `refactor(references): split VaultSection into a hook and a presenter`
+
+- [ ] P3.74a Draw the vault section from its hooks and presenter
+  - Why: R-06; split off P3.74 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/settings/VaultSection.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.74
+  - Acceptance: `VaultSection.tsx` keeps its file name, its default export and its `SetUp` export with the same props (`onDone`), so `sections.ts`, `screens/setup/VaultStepView.tsx` and the tests do not change; the default export calls `useVaultSection()` and draws `Loading` or `LoadProblem` as before, or, while the status is shown, an inner component that calls `useVault(status)` and draws `VaultSectionView` with what it returns, the set-up form (`SetUp`) and the open dialogs (each an inner component calling `useChangePassphrase()` or `useTypedSheet()` and drawing its view), so the section's state and each dialog's start afresh as before; `SetUp` calls `useVaultSetUp()` and draws `VaultSetUpView`; the inner `Vault`, `useSheet`, `ChangePassphraseDialog`, `TypedSheetDialog` and `Block` go, now in the hooks and the presenter; `API_BASELINE` in the presenter ratchet falls from 92 to 91 and `QUERY_CLIENT_BASELINE` from 12 to 11 in the same commit (the section called `useQueryClient()` for the sheet); the existing tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.74 and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-vault-section`
+  - Commit: `refactor(references): draw the vault section from its hooks and presenter`
 
 - [ ] P3.75 Split the practice kit
   - Why: R-06 (329 lines; 1 q, 2 m, 2 e, 0 c)
