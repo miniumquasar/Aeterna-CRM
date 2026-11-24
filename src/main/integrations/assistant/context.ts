@@ -8,7 +8,8 @@
  * like one, are withheld even when an issue or a note quotes them. The
  * person sees exactly this text beside the summary, to check it against.
  */
-import { annualPence, serviceLabel, type ServiceFrequency } from '@shared/contracts/clients'
+import type { ServiceFrequency } from '@shared/contracts/clients'
+import { annualPence, serviceLabel } from '@shared/domain/clients'
 import { companyStatusLabel, CLIENT_STATUS_LABELS, type ClientStatus } from '@shared/domain/client-status'
 import { addDays, formatCivilDate, todayInLondon } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
