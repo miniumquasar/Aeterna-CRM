@@ -4,7 +4,8 @@
  * and the usual VAT rate. Managers and partners. Owned by the work domain.
  */
 import { useState } from 'react'
-import { VAT_RATES, VAT_RATE_LABELS, invoiceNumber, prefixProblem, type BillingSettings, type VatRate } from '@shared/contracts/work'
+import type { BillingSettings, VatRate } from '@shared/contracts/work'
+import { VAT_RATES, VAT_RATE_LABELS, invoiceNumber, prefixProblem } from '@shared/domain/work'
 import { Field, GlassModal, LoadProblem, Loading, Select, TextInput, toast } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatCount } from '@renderer/lib/format'

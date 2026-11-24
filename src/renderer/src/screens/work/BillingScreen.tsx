@@ -8,7 +8,8 @@
  */
 import { useEffect } from 'react'
 import { BadgePoundSterling, Hourglass, PiggyBank, Plus, Receipt, Settings2, TriangleAlert, Wallet } from 'lucide-react'
-import { AGED_BUCKETS, AGED_BUCKET_LABELS, type AgedBuckets } from '@shared/contracts/work'
+import type { AgedBuckets } from '@shared/contracts/work'
+import { AGED_BUCKETS, AGED_BUCKET_LABELS } from '@shared/domain/money'
 import { roleAtLeast } from '@shared/domain/roles'
 import { Amount, GlassButton, GlassCard, LoadProblem, PageHeader, StatTile, Tabs } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
