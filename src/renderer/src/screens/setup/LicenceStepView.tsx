@@ -8,7 +8,8 @@
  */
 import type { ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, CircleCheck, Hourglass, Lock } from 'lucide-react'
-import { TRIAL_DAYS, dayCount } from '@shared/contracts/licence'
+import { TRIAL_DAYS } from '@shared/contracts/licence'
+import { dayCount } from '@shared/domain/licence-keys'
 import { formatCivilDate } from '@shared/domain/dates'
 import { KeyEntry } from '@renderer/components/licence/KeyEntry'
 import { PRICE } from '@renderer/components/licence/words'

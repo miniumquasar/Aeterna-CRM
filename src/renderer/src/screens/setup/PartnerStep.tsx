@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { ArrowLeft, UserRoundCheck } from 'lucide-react'
-import { MIN_PASSWORD_LENGTH, looksLikeEmail, passwordProblem, suggestUsername, usernameProblem } from '@shared/contracts/auth'
+import { MIN_PASSWORD_LENGTH, looksLikeEmail, passwordProblem, suggestUsername, usernameProblem } from '@shared/domain/auth'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassButton, TextInput } from '@renderer/components/ui'
 import { useApiMutation } from '@renderer/lib/api'
