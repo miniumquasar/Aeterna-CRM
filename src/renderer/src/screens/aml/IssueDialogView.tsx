@@ -1,12 +1,14 @@
 /**
  * One data issue, drawn: what it is and its kind, the record it concerns
  * with the way to put it right, its history, a note, and its status (open, in progress,
- * resolved, waived with a reason). Visual only (CLAUDE.md, State Separation;
- * 03_UI_Spec §7.1): what it shows and does comes from useIssueDialog.ts
- * through IssueDialog.tsx. Owned by the aml domain.
+ * resolved, waived with a reason); above them, when it was opened from a
+ * list of more than one, its place in the list with **Previous** and
+ * **Next**. Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): what
+ * it shows and does comes from useIssueDialog.ts through IssueDialog.tsx.
+ * Owned by the aml domain.
  */
 import type { ReactNode } from 'react'
-import { CircleCheck, ExternalLink, RotateCcw, Timer } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleCheck, ExternalLink, RotateCcw, Timer } from 'lucide-react'
 import type { DataIssue } from '@shared/contracts/aml'
 import { issueStatusChangeLabel } from '@shared/domain/aml'
 import { Field, GlassButton, GlassModal, Reference, TextArea } from '@renderer/components/ui'
@@ -69,6 +71,21 @@ export function IssueDialogView({ issue: i, onClose, dialog: d, waiveDialog }: I
       }
     >
       <div className="flex flex-col gap-5 pt-1">
+        {d.positionLabel && (
+          <nav aria-label="The issues in the list" className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-fg-muted" data-print="hide">
+            <span className="tabular" aria-live="polite" data-testid="issue-position">
+              {d.positionLabel}
+            </span>
+            <span className="flex items-center gap-2">
+              <GlassButton size="sm" variant="ghost" icon={ChevronLeft} disabled={!d.hasPrevious || pending} onClick={d.goPrevious} data-testid="issue-previous">
+                Previous
+              </GlassButton>
+              <GlassButton size="sm" variant="ghost" icon={ChevronRight} iconPosition="end" disabled={!d.hasNext || pending} onClick={d.goNext} data-testid="issue-next">
+                Next
+              </GlassButton>
+            </span>
+          </nav>
+        )}
         <ReadOnlyNote what="change issues" />
         {i.detail && <p className="text-sm leading-6 text-fg">{i.detail}</p>}
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
