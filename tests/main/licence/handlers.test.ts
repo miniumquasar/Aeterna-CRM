@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ROLE_DESCRIPTIONS } from '@shared/contracts/auth'
+import { ROLE_DESCRIPTIONS } from '@shared/domain/auth'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import type { Role } from '@shared/domain/roles'
 import { personLinks, resetPersonLinkChecks } from '@main/auth/person-links'
