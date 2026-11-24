@@ -6,7 +6,7 @@
  * since the client's records are kept under it. Codes are kept in capitals
  * and are unique whatever their case.
  */
-import { CLIENT_LIMITS, codeProblem } from '@shared/contracts/clients'
+import { CLIENT_LIMITS, codeProblem } from '@shared/domain/clients'
 import { seesAllClients, type Actor } from '../../access/policy'
 import type { Db } from '../../db/connection'
 import { conflict, invalid } from '../../ipc/errors'
