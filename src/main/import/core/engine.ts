@@ -26,7 +26,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { ImportClientMatching, ImportTableStats } from '@shared/contracts/import'
 import { tableWords } from '@shared/contracts/import-dictionary'
-import { codeProblem } from '@shared/contracts/clients'
+import { codeProblem } from '@shared/domain/clients'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { completeSubject } from '../../access/notify'
