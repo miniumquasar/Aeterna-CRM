@@ -19,7 +19,7 @@
  *
  * Nothing existing is changed.
  */
-import { DEFAULT_TEMPLATES } from '@shared/contracts/comms'
+import { DEFAULT_TEMPLATES } from '@shared/domain/comms'
 import type { Migration } from '../../migrate'
 import { TIMESTAMPS, boolCheck, dateCheck } from '../../sql'
 
