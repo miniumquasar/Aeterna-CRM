@@ -5890,26 +5890,35 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Why: §4.2; `tests/renderer/import/screenshots.mjs` documents the import screens
   - Files: `src/renderer/src/screens/import/LeftOutTab.tsx` (new, with its hook inlined as a `useLeftOut` export of `useCorrections.ts`), `src/renderer/src/screens/import/IssuesTab.tsx` (new), `tests/renderer/import/screenshots.mjs`
   - Depends on: P5.31, P5.33a
-  - Acceptance: the left-out tab lists each batch's `omitted` (clients, sheets, cascade) with **Import again** → `import`; the issues tab shows counts by kind from `issues.summary` (P5.33) with **Open the register** → `issues { source: 'import', kind }`; the screenshot script visits `#/importCorrections?tab=…` for every tab in Day and Night.
+  - Acceptance: the left-out tab lists each batch's `omitted` (clients, sheets, cascade) with **Import again** → `import`; the issues tab shows counts by kind from `issues.summary` (P5.33b) with **Open the register** → `issues { source: 'import', kind }`; the screenshot script visits `#/importCorrections?tab=…` for every tab in Day and Night.
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): the left-out and issues tabs`
 
 ### 5F. The data-issues workbench
 
-- [ ] P5.33 A kind facet and one label map for issue kinds
-  - Why: §9 row 1; `kind` has no label, filter or facet in the register (`src/main/records/aml/issues.ts:211-222`); labels live only in the import report (`report.ts:19-45`)
-  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `src/main/import/core/report.ts`
+- [ ] P5.33 One label map for data issue kinds
+  - Why: §9 row 1; `kind` has no label, filter or facet in the register (`src/main/records/aml/issues.ts:211-222`); labels live only in the import report (`report.ts:19-45`). Split under plan rule 2: a contract holds no function (04 §4.5, the lint rule since P2.40), so `issueKindLabel()` lives in `src/shared/domain/aml.ts`, which the aml contract re-exports; and the contract's new fields need the typed fixtures in `tests/renderer/aml/screens.test.tsx` changed with them, a fourth and fifth file. The label map and the report are this task; the filter, the facet and the counts are P5.33b
+  - Files: `src/shared/domain/aml.ts`, `src/main/import/core/report.ts`
   - Depends on: P2.53
-  - Acceptance: `ISSUE_KIND_LABELS` and `issueKindLabel()` move to the aml contract (pattern kinds `<field>_check`, `firm_*_check`, `workbook_<table>` covered); the report imports them; `IssueListQuery` gains `kind`; `IssueFacets` gains `kinds: Array<{ kind; label; count }>` within scope; `issues.summary` gains `byKind` for open issues; `DataIssue` gains `kindLabel`.
+  - Acceptance: `ISSUE_KIND_LABELS` and `issueKindLabel()` move to `src/shared/domain/aml.ts`, re-exported by the aml contract (pattern kinds `<field>_check`, `firm_*_check`, `workbook_<table>` covered; any other kind reads as its key in words, as `issueSourceLabel()` does); the report imports them from there and keeps no map of its own; the report's labels for the kinds it named are unchanged.
   - Verify: `npm test -- tests/main/aml tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): one label map for data issue kinds`
+
+- [ ] P5.33b Filter and count data issues by kind
+  - Why: P5.33, split under plan rule 2; §9 row 1: `kind` has no filter or facet in the register (`src/main/records/aml/issues.ts:211-222`)
+  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `tests/renderer/aml/screens.test.tsx` (its typed `DataIssue`, `IssueList` and `IssueSummary` fixtures gain the new fields)
+  - Depends on: P5.33
+  - Acceptance: `IssueListQuery` gains `kind`; `IssueFacets` gains `kinds: Array<{ kind; label; count }>` within scope (the search, severity, source and client applied, the kind filter itself left out; counted in the view; the chosen kind always listed); `issues.summary` gains `byKind` for open and in-progress issues, by source and kind with the kind's label; `DataIssue` gains `kindLabel`.
+  - Verify: `npm test -- tests/main/aml tests/renderer/aml`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): filter and count data issues by kind`
 
 - [ ] P5.33a The kind select and column
   - Why: §9 row 1
   - Files: `src/renderer/src/screens/data/IssuesScreen.tsx` (or its hook after §3G), `src/renderer/src/screens/aml/IssuesTable.tsx`, `tests/renderer/aml/screens.test.tsx` (or the issues screen's test file)
-  - Depends on: P5.33
+  - Depends on: P5.33b
   - Acceptance: a Kind `Select` fed by the facet (label and count), the `kind` route param, a Kind column (`hideBelow: 'lg'`), and the dialog shows the kind label.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/issues-workbench`
@@ -5918,7 +5927,7 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 - [ ] P5.34 Change the status of every issue that matches the current filters
   - Why: §9 row 2; `issues.setStatus` takes ids only, ≤ 1,000 (`issues.ts:254-256`)
   - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `tests/main/aml/issues.test.ts`
-  - Depends on: P5.33
+  - Depends on: P5.33b
   - Acceptance: `IssueStatusInput` becomes `{ ids: number[] } | { query: IssueListQuery }` plus `status`, `reason?`, `preview?: true`; a query selection runs through the same scope and access checks row by row, caps at 5,000 (`invalid` above it), `preview: true` returns the count only; every change is audited per row inside one transaction plus a summary entry `issues.setStatusBulk` with the query and counts.
   - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
@@ -5936,7 +5945,7 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 - [ ] P5.35 Point an import finding at its record
   - Why: §9 row 3; `entity_id` of an import finding is the workbook's row id (`project.ts:437`), so the target is a tab only (`issues.ts:105-115`)
   - Files: `src/main/records/aml/issues.ts`, `src/shared/contracts/aml.ts`, `tests/main/aml/issues.test.ts`
-  - Depends on: P5.33
+  - Depends on: P5.33b
   - Acceptance: `issueTarget` resolves `source = 'import'` findings through `import_links (source_system, entity_table, external_key)` to the CRM row and adds `recordId` to `target.params` when found; `IssueTarget` documents the param; unresolved findings keep today's tab-only target.
   - Verify: `npm test -- tests/main/aml tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
@@ -5963,7 +5972,7 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 - [ ] P5.37 Add and describe `data_issues.params_json` (aml migration 0703)
   - Why: §9 row 5; the alternative value exists only in the text; `CLAUDE.md` (*Schema changes only through migrations*: described in `05_Schema.md` and the import data dictionary in the same task)
   - Files: `src/main/db/migrations/0700_aml/0703_issue_params.ts` (new, proposed id), `src/main/db/migrations/0700_aml/index.ts`, `src/shared/contracts/import-dictionary.ts`; `src/main/db/schema.generated.ts` (regenerated, not counted: OD-60); `docs/05_Schema.md` §4.1, §6.5.2 — the document edits are not code files
-  - Depends on: P5.33
+  - Depends on: P5.33b
   - Acceptance: `ALTER TABLE data_issues ADD COLUMN params_json TEXT CHECK (params_json IS NULL OR json_valid(params_json))`; the dictionary lists `params_json` under `hidden`; `05_Schema.md` §6.5.2 gains the column and §4.1 the aml range's new migration; `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` pass unchanged; the generated types carry the column.
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
