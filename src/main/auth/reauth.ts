@@ -17,7 +17,7 @@
  * (components/session/reauth.ts) and tries again. A proof ends with its
  * session, at sign-out, and when the password changes.
  */
-import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { UserFacingError } from '../ipc/errors'
 
 const proofs = new Map<string, number>()

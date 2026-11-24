@@ -16,7 +16,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /** 723 (in 192 files) when P3.171 landed, 719 after the split Issues screen imported its lists from @shared/domain, 718 after its table (P3.141), 715 after the split compliance kit imported its deadline helpers from @shared/domain (P3.155), 713 after the split Communications screen imported its filters from @shared/domain (P3.125, not lowered then), 712 after the temporary password dialog's check moved to its hook, from @shared/domain (P3.157b), 711 after the Receipts tab's method labels moved to its presenter, from @shared/domain (P3.161b), 682 after P3.172 moved the AML audit log and checks and this test stopped counting its own examples; each of P3.172's lettered rows lowers it by the imports it moves, to 0. Lower it, never raise it. */
-const BASELINE = 653
+const BASELINE = 648
 
 const ROOT = join(__dirname, '..', '..')
 const CONTRACTS = join(ROOT, 'src', 'shared', 'contracts')
