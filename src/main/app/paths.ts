@@ -14,10 +14,19 @@
  * names the root. It is a file, never a row in the database (the database is
  * what it points at) and never in a backup (a restore on another PC must not
  * inherit a path).
+ *
+ * With the `networkFolders` switch on, a network root's key is not in the
+ * root: each PC keeps its own, given once from the recovery sheet (OD-26 (a),
+ * 07 §58.3), in this PC's folder (pc-folder.ts), named by the root's real path:
+ *
+ *   <PC folder>/keys/database-key-<16 hex of SHA-256 of the root's real path>.json
+ *
+ * A key file already in a network root is left where it is and never read.
  */
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, posix, resolve, win32 } from 'node:path'
+import { dirname, isAbsolute, join, posix, resolve, win32 } from 'node:path'
 import { DATA_FOLDER_NAME } from '@shared/product'
 
 /**
@@ -41,6 +50,9 @@ export interface DataPaths {
 
 export const DATABASE_FILE = 'aeterna.db'
 export const KEY_FILE = 'database-key.json'
+
+/** The folder in the PC folder that holds a network root's database key, with the switch on (07 §58.3). */
+export const PC_KEYS_FOLDER = 'keys'
 
 /** Folders earlier builds used, which this build reports but never reads. */
 export const LEGACY_DATA_FOLDERS: readonly string[] = ['Companies House CRM', 'companies-house-crm', 'COMPANIES HOUSE CRM']
@@ -134,6 +146,14 @@ export interface RootProbe {
    * without it counts as one whose devices can't be read.
    */
   deviceOf?: (path: string) => number | null
+  /**
+   * The real path, links resolved (on Windows a mapped drive's is the share's
+   * UNC path), or null when nothing is there; throws only on a fault. Asked
+   * only for a network root with the `networkFolders` switch on, to name its
+   * database key in the PC folder; a probe without it names the key by the
+   * root as given.
+   */
+  realPath?: (path: string) => string | null
 }
 
 /** On Windows the real path of a mapped drive's root is the share's UNC path. */
@@ -156,7 +176,18 @@ function deviceOfPath(path: string): number | null {
   }
 }
 
-const hostProbe: RootProbe = { platform: process.platform, isNetworkDrive: driveIsMappedToShare, deviceOf: deviceOfPath }
+/** The real path, or null when nothing is there (it, or a part of it, is missing). */
+function realPathOf(path: string): string | null {
+  try {
+    return realpathSync.native(path)
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null
+    throw err
+  }
+}
+
+const hostProbe: RootProbe = { platform: process.platform, isNetworkDrive: driveIsMappedToShare, deviceOf: deviceOfPath, realPath: realPathOf }
 
 /** `\\server\share\…`, `//server/share/…` or `\\?\UNC\server\share\…`; not `\\?\C:\` or a `\\.\` device. */
 export function isUncPath(path: string): boolean {
@@ -241,13 +272,72 @@ export function dataRootKind(root: string, probe: RootProbe = hostProbe, options
   return drive && probe.isNetworkDrive(`${drive.toUpperCase()}:`) ? 'network' : 'local'
 }
 
-export function dataPathsFor(root: string, probe: RootProbe = hostProbe): DataPaths {
+/** Normalised, without a trailing separator, and on Windows without a long path's `\\?\` or `\\?\UNC\` prefix. */
+function cleanPath(path: string, windows: boolean): string {
+  const p = windows ? win32 : posix
+  const n = p.normalize(path)
+  const bare = windows ? n.replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\\?\\([a-z]:)/i, '$1') : n
+  return bare.length > p.parse(bare).root.length ? bare.replace(/[\\/]+$/, '') : bare
+}
+
+/**
+ * The root's real path: the real path of its deepest part that exists, with
+ * the parts not there yet put back, so a root not made yet is named as it
+ * will be once it is. Without the probe's `realPath`, the root as given. A
+ * fault reading a real path is thrown: start-up stops rather than name the
+ * key by a guess.
+ */
+function realRoot(root: string, probe: RootProbe): string {
+  const windows = probe.platform === 'win32'
+  const p = windows ? win32 : posix
+  const given = cleanPath(root, windows)
+  const realPath = probe.realPath
+  if (!realPath) return given
+  const missing: string[] = []
+  let current = given
+  for (;;) {
+    const found = realPath(current)
+    if (found !== null) return cleanPath(p.join(found, ...missing.reverse()), windows)
+    const parent = p.dirname(current)
+    if (parent === current) return given
+    missing.push(p.basename(current))
+    current = parent
+  }
+}
+
+/**
+ * 16 hex characters of the SHA-256 of the root's real path, case-folded on
+ * Windows, so a mapped drive and its share's UNC path, in any case, name the
+ * same key (07 §58.3).
+ */
+export function dataRootDigest(root: string, probe: RootProbe = hostProbe): string {
+  const real = realRoot(root, probe)
+  const folded = probe.platform === 'win32' ? real.toLowerCase() : real
+  return createHash('sha256').update(folded, 'utf8').digest('hex').slice(0, 16)
+}
+
+export interface DataPathsOptions extends RootKindOptions {
+  /**
+   * This PC's folder (pcFolderFor, 07 §56.2). With `networkFolders` on, a
+   * network root's database key is kept in it, and it must be given.
+   */
+  pcFolder?: string
+}
+
+/**
+ * The data folder's paths. The kind is `dataRootKind`'s, with the same
+ * options. With `networkFolders` on, a `network` root's key file is
+ * `<pcFolder>/keys/database-key-<dataRootDigest>.json`; otherwise, and for
+ * every local root, it is `<root>/database-key.json`, as before.
+ */
+export function dataPathsFor(root: string, probe: RootProbe = hostProbe, options: DataPathsOptions = {}): DataPaths {
   const logs = join(root, 'logs')
+  const kind = dataRootKind(root, probe, options)
   return {
     root,
-    kind: dataRootKind(root, probe),
+    kind,
     database: join(root, DATABASE_FILE),
-    keyFile: join(root, KEY_FILE),
+    keyFile: kind === 'network' && options.networkFolders ? networkKeyFile(root, probe, options.pcFolder) : join(root, KEY_FILE),
     documents: join(root, 'documents'),
     backups: join(root, 'backups'),
     logs,
@@ -256,8 +346,15 @@ export function dataPathsFor(root: string, probe: RootProbe = hostProbe): DataPa
   }
 }
 
+/** A network root's key file in the PC folder (07 §58.3). */
+function networkKeyFile(root: string, probe: RootProbe, pcFolder: string | undefined): string {
+  if (!pcFolder?.trim()) throw new Error('A network folder’s database key is kept in this PC’s folder, and no PC folder was given.')
+  return join(pcFolder, PC_KEYS_FOLDER, `database-key-${dataRootDigest(root, probe)}.json`)
+}
+
+/** Makes the data folders, and the folder the key file is in: the root, or for a network root with the switch on, the PC folder's `keys`. */
 export function ensureDataFolders(paths: DataPaths): void {
-  for (const dir of [paths.root, paths.documents, paths.backups, paths.logs]) mkdirSync(dir, { recursive: true })
+  for (const dir of [paths.root, paths.documents, paths.backups, paths.logs, dirname(paths.keyFile)]) mkdirSync(dir, { recursive: true })
 }
 
 /** Folders left by earlier builds that still hold files, beside the current data folder. */

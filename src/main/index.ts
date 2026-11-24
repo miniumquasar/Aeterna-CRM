@@ -42,6 +42,7 @@ import { holdLease, readLease, thisComputer, type HeldLease } from './app/lease'
 import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
+import { pcFolderFor } from './app/pc-folder'
 import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { installAppMenu } from './app/menu'
 import { installOfflineSpellCheck } from './release/spellcheck'
@@ -164,7 +165,10 @@ async function start(): Promise<void> {
     })
     if (guarded !== 'proceed') return null
     const ignored: string[] = []
-    const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: installed, warn: (m) => ignored.push(m) }))
+    const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: installed, warn: (m) => ignored.push(m) }), undefined, {
+      pcFolder: pcFolderFor(appData, process.env, installed).folder,
+      networkFolders: SEVERAL_PCS.networkFolders
+    })
     ensureDataFolders(p)
     setDataPaths(p)
     runner.attachLog(p.startupLog)

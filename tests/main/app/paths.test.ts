@@ -1,20 +1,28 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   DATA_LOCATION_FILE,
+  DATABASE_FILE,
   dataLocationFile,
   dataPathsFor,
+  dataRootDigest,
   dataRootKind,
+  ensureDataFolders,
   isUncPath,
+  KEY_FILE,
   parseDataLocation,
+  PC_KEYS_FOLDER,
   readDataLocation,
   resolveDataRoot,
   ROOT_KIND_IGNORED_WARNING,
+  type DataPathsOptions,
   type RootKindOptions,
   type RootProbe
 } from '@main/app/paths'
+import { KeyFileError, loadOrCreateDatabaseKey } from '@main/db/key-file'
 
 const scratches: string[] = []
 function appDataWith(pointer?: string): string {
@@ -228,5 +236,153 @@ describe('AETERNA_ROOT_KIND (P9.45)', () => {
     expect(dataRootKind('C:\\Data', windows(), { networkFolders: true, env: { AETERNA_ROOT_KIND: 'local' }, warn: (m) => warnings.push(m) })).toBe('local')
     expect(dataRootKind('C:\\Data', windows(), { networkFolders: true, env: { AETERNA_ROOT_KIND: '  ' }, warn: (m) => warnings.push(m) })).toBe('local')
     expect(warnings).toEqual(['AETERNA_ROOT_KIND is "local", which is not network, so it is ignored.'])
+  })
+})
+
+describe("a network folder's database key, with the networkFolders switch (P9.46)", () => {
+  const pcFolder = join('/pc', 'AETERNA CRM')
+  const on: DataPathsOptions = { networkFolders: true, pcFolder }
+  /** 16 hex characters of the SHA-256 of a real path's text, as the acceptance gives it. */
+  const digestOf = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16)
+  const keyIn = (folder: string, text: string): string => join(folder, 'keys', `database-key-${digestOf(text)}.json`)
+
+  /** A Windows PC where Z: is mapped to \\office-nas\practice, recording every real path asked for. */
+  function mappedPc(): { probe: RootProbe; asked: string[] } {
+    const asked: string[] = []
+    const probe: RootProbe = {
+      ...windows(['Z:']),
+      realPath: (path) => {
+        asked.push(path)
+        const lower = path.toLowerCase()
+        if (lower === 'z:\\') return '\\\\Office-NAS\\Practice\\'
+        if (lower.startsWith('\\\\office-nas\\practice\\aeterna crm')) return '\\\\office-nas\\practice\\AETERNA CRM'
+        if (lower.startsWith('z:\\aeterna crm')) return '\\\\Office-NAS\\Practice\\AETERNA CRM'
+        return null
+      }
+    }
+    return { probe, asked }
+  }
+
+  it("keeps a network root's key in the PC folder, named by its real path, case-folded on Windows", () => {
+    const { probe } = mappedPc()
+    const expected = keyIn(pcFolder, '\\\\office-nas\\practice\\aeterna crm')
+    for (const root of ['Z:\\AETERNA CRM', 'z:\\aeterna crm\\', '\\\\OFFICE-NAS\\practice\\AETERNA CRM', '\\\\?\\UNC\\office-nas\\practice\\AETERNA CRM']) {
+      const paths = dataPathsFor(root, probe, on)
+      expect(paths.kind).toBe('network')
+      expect(paths.keyFile).toBe(expected)
+      expect(paths.database).toBe(join(root, DATABASE_FILE))
+    }
+    expect(dataRootDigest('Z:\\AETERNA CRM', probe)).toBe(digestOf('\\\\office-nas\\practice\\aeterna crm'))
+  })
+
+  it('names a root not made yet as it will be once it is, and without a real path by the root as given', () => {
+    const { probe } = mappedPc()
+    const unc = '\\\\office-nas\\practice\\new\\aeterna crm'
+    expect(dataPathsFor('Z:\\New\\AETERNA CRM', probe, on).keyFile).toBe(keyIn(pcFolder, unc))
+    expect(dataPathsFor('\\\\Office-NAS\\Practice\\New\\AETERNA CRM', windows(), on).keyFile).toBe(keyIn(pcFolder, unc))
+  })
+
+  it('folds no case on a Mac, and names a share there by its real path', () => {
+    const mac: RootProbe = {
+      platform: 'darwin',
+      isNetworkDrive: () => false,
+      deviceOf: (path) => (path.startsWith('/Volumes/office-nas') ? 7 : 1),
+      realPath: (path) => (path.startsWith('/Volumes/office-nas') ? path.replace('/Volumes/office-nas', '/Volumes/Office-NAS') : path)
+    }
+    expect(dataPathsFor('/Volumes/office-nas/AETERNA CRM', mac, on)).toMatchObject({
+      kind: 'network',
+      keyFile: keyIn(pcFolder, '/Volumes/Office-NAS/AETERNA CRM')
+    })
+    const local = '/Users/a/Library/Application Support/AETERNA CRM'
+    expect(dataPathsFor(local, mac, on)).toMatchObject({ kind: 'local', keyFile: join(local, KEY_FILE) })
+  })
+
+  it('keeps the key in the root for a local root, and for every root with the switch off, asking no real path', () => {
+    const { probe, asked } = mappedPc()
+    expect(dataPathsFor('C:\\Data', probe, on)).toMatchObject({ kind: 'local', keyFile: join('C:\\Data', KEY_FILE) })
+    for (const options of [undefined, {}, { pcFolder }, { networkFolders: false, pcFolder }]) {
+      expect(dataPathsFor('Z:\\AETERNA CRM', probe, options)).toMatchObject({ kind: 'network', keyFile: join('Z:\\AETERNA CRM', KEY_FILE) })
+      expect(dataPathsFor('\\\\office-nas\\practice', probe, options).keyFile).toBe(join('\\\\office-nas\\practice', KEY_FILE))
+      expect(dataPathsFor('/data', undefined, options).keyFile).toBe(join('/data', KEY_FILE))
+    }
+    expect(asked).toEqual([])
+  })
+
+  it('stops when a network root with the switch on is given no PC folder', () => {
+    expect(() => dataPathsFor('\\\\office-nas\\practice', windows(), { networkFolders: true })).toThrow(/no PC folder was given/)
+    expect(() => dataPathsFor('\\\\office-nas\\practice', windows(), { networkFolders: true, pcFolder: '  ' })).toThrow(/no PC folder was given/)
+  })
+
+  /** A scratch folder on this PC, by its real path, with a root forced to `network` (AETERNA_ROOT_KIND, a run from source). */
+  function forcedNetwork(): { scratch: string; options: DataPathsOptions } {
+    const scratch = realpathSync.native(appDataWith())
+    return { scratch, options: { networkFolders: true, env: { AETERNA_ROOT_KIND: 'network' }, packaged: false, pcFolder: join(scratch, 'pc') } }
+  }
+  const fold = (path: string): string => (process.platform === 'win32' ? path.toLowerCase() : path)
+
+  it("follows links on this PC to the root's real path, with the host's own probe", () => {
+    const { scratch, options } = forcedNetwork()
+    const target = join(scratch, 'share', 'AETERNA CRM')
+    mkdirSync(target, { recursive: true })
+    const link = join(scratch, 'link')
+    symlinkSync(join(scratch, 'share'), link, 'junction')
+    const direct = dataPathsFor(target, undefined, options)
+    expect(direct.kind).toBe('network')
+    expect(direct.keyFile).toBe(keyIn(join(scratch, 'pc'), fold(target)))
+    expect(dataPathsFor(join(link, 'AETERNA CRM'), undefined, options).keyFile).toBe(direct.keyFile)
+    expect(dataPathsFor(join(link, 'AETERNA CRM', 'not yet made'), undefined, options).keyFile).toBe(
+      keyIn(join(scratch, 'pc'), fold(join(target, 'not yet made')))
+    )
+  })
+
+  it('leaves a key file already in a network root where it is and never reads it, so start-up asks for the recovery sheet', () => {
+    const { scratch, options } = forcedNetwork()
+    const root = join(scratch, 'share', 'AETERNA CRM')
+    mkdirSync(root, { recursive: true })
+    writeFileSync(join(root, DATABASE_FILE), 'the practice database')
+    const stray = JSON.stringify({ version: 1, key: 'a'.repeat(64), createdAt: '2026-11-01T09:00:00.000Z' })
+    writeFileSync(join(root, KEY_FILE), stray)
+
+    const paths = dataPathsFor(root, undefined, options)
+    ensureDataFolders(paths)
+    expect(dirname(paths.keyFile)).toBe(join(scratch, 'pc', PC_KEYS_FOLDER))
+    expect(existsSync(dirname(paths.keyFile))).toBe(true)
+    let thrown: unknown = null
+    try {
+      loadOrCreateDatabaseKey({ keyFile: paths.keyFile, databaseFile: paths.database })
+    } catch (err) {
+      thrown = err
+    }
+    expect(thrown).toBeInstanceOf(KeyFileError)
+    expect((thrown as KeyFileError).reason).toBe('missing')
+    expect(existsSync(paths.keyFile)).toBe(false)
+    expect(readFileSync(join(root, KEY_FILE), 'utf8')).toBe(stray)
+
+    // With the switch off, the same root's own key file is the one read, as today.
+    const today = dataPathsFor(root, undefined, { ...options, networkFolders: false })
+    expect(today.keyFile).toBe(join(root, KEY_FILE))
+    expect(loadOrCreateDatabaseKey({ keyFile: today.keyFile, databaseFile: today.database })).toEqual({ key: 'a'.repeat(64), created: false })
+  })
+
+  it("makes a new network folder's key in the PC folder, and none in the root", () => {
+    const { scratch, options } = forcedNetwork()
+    const root = join(scratch, 'share', 'AETERNA CRM')
+    const paths = dataPathsFor(root, undefined, options)
+    ensureDataFolders(paths)
+    expect(loadOrCreateDatabaseKey({ keyFile: paths.keyFile, databaseFile: paths.database }).created).toBe(true)
+    expect(readdirSync(join(scratch, 'pc', PC_KEYS_FOLDER))).toEqual([basename(paths.keyFile)])
+    expect(existsSync(join(root, KEY_FILE))).toBe(false)
+  })
+
+  it("is the only module that joins the key file's name; the sync guard only reads a synced folder's, to judge it", () => {
+    const ROOT = resolve(__dirname, '../../..')
+    const sources = (dir: string): string[] =>
+      readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
+        const path = `${dir}/${e.name}`
+        if (e.isDirectory()) return sources(path)
+        return /\.tsx?$/.test(e.name) ? [path] : []
+      })
+    const naming = sources('src').filter((file) => /(?<![A-Z_])KEY_FILE\b/.test(readFileSync(join(ROOT, file), 'utf8')))
+    expect(naming.sort()).toEqual(['src/main/app/paths.ts', 'src/main/startup/sync-guard.ts'])
   })
 })
