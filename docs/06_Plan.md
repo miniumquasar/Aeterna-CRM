@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-home-screen`, from the integration branch at `1ba415a`; the app's code is as at `212605d` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-onboarding-gaps-screen`, from the integration branch at `1ba415a`; the app's code is as at `7841e1f` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 182 of 269 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 183 of 270 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **910 of 1106 done** |
+| **All** | | **911 of 1107 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 151 (29 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 152 (30 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -3856,14 +3856,24 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-audit-log-tab`
   - Commit: `refactor(analytics): split AuditLogTab into a hook and a presenter`
 
-- [ ] P3.84 Split `screens/compliance/OnboardingGapsScreen.tsx`
+- [x] P3.84 Split `screens/compliance/OnboardingGapsScreen.tsx` — 7841e1f
   - Why: R-06 (335 lines; 1 q, 3 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx`, `src/renderer/src/screens/compliance/OnboardingGapsScreenView.tsx` (new), `src/renderer/src/screens/compliance/useOnboardingGapsScreen.ts` (new)
+  - Files: `src/renderer/src/screens/compliance/OnboardingGapsScreenView.tsx` (new), `src/renderer/src/screens/compliance/useOnboardingGapsScreen.ts` (new); the container `OnboardingGapsScreen.tsx` moves onto them in P3.84a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.79 and P3.82 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useOnboardingGapsScreen()` holds the screen's query (`onboarding.gaps`, the last list kept while it is read again: the problem with Try again under the same title while nothing was read yet, or the list as read) and its mutation (`onboarding.recheck`, invalidating through `COMPLIANCE_QUERIES`, with the same toasts), the header's line, the requirement chip, the search (debounced as today), the type of client, who looks after them (offered to managers and partners only, with Nobody), the sort and their options, the rows they leave in that order, whether anything is filtered and Clear, Copy as table, the gap being marked, and where a client's name and Open the client list go, so the view never reaches the router; `useMarkDialog(row, gap, onClose)` holds the dialog's two mutations (`onboarding.mark`, and `onboarding.unmark` for the toast's Undo, each invalidating through `COMPLIANCE_QUERIES`, with the same toasts), Provided or Not needed, the reason and the ask for one before a waiver, a refusal shown as given, and no closing while it saves; the client types and their labels come from `@shared/domain/clients`, not the contract; `OnboardingGapsScreenView` draws the header with its chips, filters and buttons, the problem, the loading line, the two empty states, the no-match state and the list from what the first returns, with a slot for the mark dialog that the container fills, and `MarkDialogView` the dialog from what the second returns, both with the same words and test ids, and they raise no presenter-lint warning; with P3.84a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/compliance/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-onboarding-gaps-screen`
   - Commit: `refactor(compliance): split OnboardingGapsScreen into a hook and a presenter`
+  - Note: useOnboardingGapsScreen.ts holds the screen's onboarding.gaps query (the last list kept while it is read again, the problem with Try again while nothing was read yet) and its onboarding.recheck mutation with the same toasts, both through COMPLIANCE_QUERIES, the header's line, the chip, search, type, who looks after them (managers and partners only, with Nobody), sort and their options, the rows they leave in that order, Clear, Copy as table, the gap being marked and where a client's name and Open the client list go, so the view never reaches the router; useMarkDialog holds onboarding.mark and the toast's onboarding.unmark (both through COMPLIANCE_QUERIES, same toasts), Provided or Not needed, the reason and its ask, refusals as given and no closing while it saves; the client types come from @shared/domain/clients, not the contract; OnboardingGapsScreenView.tsx draws the screen with a slot for the mark dialog and MarkDialogView the dialog, with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.84a (split off under rule 2). Targeted checks on 7841e1f: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/compliance/screens.test.tsx, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [ ] P3.84a Draw Onboarding gaps from its hooks and presenter
+  - Why: R-06; split off P3.84 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.84
+  - Acceptance: `OnboardingGapsScreen.tsx` keeps its file name and default export, so `navigation/routes.ts` (which loads it lazily) and `tests/renderer/compliance/screens.test.tsx` import it unchanged; it calls `useOnboardingGapsScreen()` and draws `OnboardingGapsScreenView` with what it returns, filling the dialog slot with `MarkDialog` while a gap is being marked; `MarkDialog` keeps its name, export and props, calls `useMarkDialog()` and draws `MarkDialogView`; the file no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/compliance` pass unchanged; the split acceptance in §3G holds for P3.84 and this task together.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-onboarding-gaps-screen`
+  - Commit: `refactor(compliance): draw Onboarding gaps from its hooks and presenter`
 
 - [ ] P3.85 Split `screens/practice/AuthorisationDialog.tsx`
   - Why: R-06 (327 lines; 0 q, 3 m, 0 e, 1 c)
