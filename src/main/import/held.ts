@@ -47,6 +47,18 @@
  *       longer held is refused 'conflict'; an address that won't open is
  *       refused 'unavailable'; nothing is changed by a refusal.
  *
+ *   attributeMatchedHeld(db, actor, sourceSystem, now)
+ *       Run by the pipeline straight after an import's commit, in the same
+ *       transaction (07 §7.2, last bullet). Every email row still held whose
+ *       EMAIL_ID is now an import_links key for client_contacts (the workbook
+ *       has matched the address to a client since, so the import made it a
+ *       contact) becomes 'attributed' with that contact and its client, its
+ *       value deleted, resolved now by whoever committed the import. Each is
+ *       recorded once as 'import.attributeHeld' with the source ref, the
+ *       client and after.by 'workbook', never the value (§7.5). A row no
+ *       longer held is left as it is, so a person's discard or attachment
+ *       stands. Returns how many rows were attributed.
+ *
  *   discardHeld(db, actor, { ids }, now)
  *       Partners only. 1 to HELD_DISCARD_MAX ids, each counted once: every
  *       row among them still held becomes 'discarded', its value deleted, and
@@ -328,6 +340,49 @@ export function attributeHeld(db: Db, actor: Actor, req: HeldAttributeInput | un
       now
     )
     return { id: row.id, sourceRef, clientId, contactId, contactReused }
+  })()
+}
+
+// ── Matched by a later import (07 §7.2) ─────────────────────────────────────
+
+type MatchedRow = Pick<ImportHeldRowsRow, 'id' | 'source_sheet' | 'source_row' | 'source_id'> & { contact_id: number; client_id: number }
+
+export function attributeMatchedHeld(db: Db, actor: Actor, sourceSystem: string, now: Date): number {
+  return db.transaction((): number => {
+    // A held email's link key is `email:<EMAIL_ID>`; the contact the import makes of a matched address is linked by the EMAIL_ID alone.
+    const matched = db
+      .prepare(
+        `SELECT h.id, h.source_sheet, h.source_row, h.source_id, c.id AS contact_id, c.client_id
+           FROM import_held_rows h
+           JOIN import_links l ON l.source_system = h.source_system AND l.entity_table = 'client_contacts' AND h.external_key = 'email:' || l.external_key
+           JOIN client_contacts c ON c.id = l.entity_id
+          WHERE h.source_system = ? AND h.kind = 'email' AND h.status = 'held'
+          ORDER BY h.id`
+      )
+      .all(sourceSystem) as MatchedRow[]
+    const settle = db.prepare(
+      `UPDATE import_held_rows
+          SET client_id = ?, contact_id = ?, status = 'attributed', payload_enc = NULL, resolved_at = ?, resolved_by = ?, updated_at = ?, updated_by = ?
+        WHERE id = ? AND status = 'held'`
+    )
+    const at = now.toISOString()
+    for (const row of matched) {
+      settle.run(row.client_id, row.contact_id, at, actor.id, at, actor.id, row.id)
+      recordChange(
+        db,
+        actor,
+        {
+          action: 'import.attributeHeld',
+          entity: 'import_held_row',
+          entityId: row.id,
+          clientId: row.client_id,
+          summary: `Attached the held ${SHOWN.email} from ${heldSourceRef(row)} to ${clientLabel(db, row.client_id)}, as the workbook now matches it`,
+          after: { status: 'attributed', client_id: row.client_id, contact_id: row.contact_id, by: 'workbook' }
+        },
+        now
+      )
+    }
+    return matched.length
   })()
 }
 

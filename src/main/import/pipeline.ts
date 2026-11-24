@@ -7,8 +7,9 @@
  *                    projector, and the set is bound into the plan.
  *   commitPreviewed  re-extract and re-plan inside one transaction; writes
  *                    only if the plan's fingerprint equals the reviewed one,
- *                    then has compliance work out the deadlines of every
- *                    client written.
+ *                    then settles the held email addresses the workbook
+ *                    now matches to a contact (07 §7.2) and has compliance
+ *                    work out the deadlines of every client written.
  *   undoImport       undo the most recent import (engine.ts), then work the
  *                    touched clients' deadlines and reference flags out again.
  *   workbookLogins   the Credentials sheet as the vault's loader takes it,
@@ -30,6 +31,7 @@ import type { CanonicalBundle, ImportAdapter, SourceFile } from './core/canonica
 import { commitImport, planImport, undoImport as undoInEngine, type Plan } from './core/engine'
 import { project, type Projection } from './core/project'
 import { buildReport, renderMarkdown } from './core/report'
+import { attributeMatchedHeld } from './held'
 
 export { describeFile } from './core/xlsx'
 export { FingerprintMismatchError, UndoBlockedError, undoRefusal, listImportBatches } from './core/engine'
@@ -82,12 +84,15 @@ export async function previewImport(db: Db, file: SourceFile, opts: ImportRunOpt
  * (or refuses with FingerprintMismatchError), then works out the deadlines.
  * What leaving the clients out also left out, as the projector counted it for
  * this run, goes to the batch and the audit entry with the omission, and the
- * result carries what the batch recorded.
+ * result carries what the batch recorded. A held email address whose EMAIL_ID
+ * the commit linked to a contact is marked attributed in the same transaction.
  */
 export async function commitPreviewed(db: Db, actor: Actor, file: SourceFile, expectedFingerprint: string, opts: ImportRunOptions, now: Date = new Date()): Promise<ImportCommitResult> {
   const { adapter, bundle, projection, today } = await extractAndProject(db, file, opts, now)
   return db.transaction((): ImportCommitResult => {
     const done = commitImport(db, actor, bundle.sourceSystem, projection.intents, expectedFingerprint, { adapter: { id: adapter.id, version: adapter.version }, file: bundle.file, today, omitted: opts.omit, cascade: projection.leftOut.cascade }, now)
+    // A held email address the workbook has matched since is now a contact: the row is settled, not left held beside it.
+    attributeMatchedHeld(db, actor, bundle.sourceSystem, now)
     const touched = new Set(done.clientIds)
     const deadlines = touched.size ? regenerateAllDeadlines(db, { actor, now, trigger: 'import' }, (row) => touched.has(row.id)) : { clients: 0, added: 0, removed: 0, updated: 0 }
     return { batchId: done.batchId, totals: done.totals, clientMatching: done.clientMatching, deadlines: { clients: deadlines.clients, added: deadlines.added }, omitted: done.omitted }

@@ -13,6 +13,7 @@ import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerpri
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
 import { forgetWorkbook, masterWorkbook } from '@main/import/adapters/master-workbook'
 import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
+import { discardHeld } from '@main/import/held'
 import { HISTORY_AFTER_DAYS, TABLE_ORDER, project } from '@main/import/core/project'
 import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
@@ -1319,6 +1320,91 @@ describe('a plan held after an import', () => {
     expect(runs[0]).toMatchObject({ trigger_kind: 'import', outcome: 'held' })
     expect(runs[0]!.held).toBeGreaterThan(0)
     expect(db.prepare('SELECT client_id, outcome FROM hmrc_sync_client_results').all()).toEqual([{ client_id: alder, outcome: 'held' }])
+  }, 60_000)
+})
+
+/**
+ * P5.21 (07 §7.2, last bullet): an email address the first import held back
+ * that the workbook has matched to a client since becomes, at the next
+ * import, the contact the import makes of it; the held row is settled in the
+ * same commit, its value deleted, and recorded once as the workbook's doing,
+ * never with the address. A row a partner discarded first stays discarded.
+ */
+describe('a held email address a later import matches (P5.21)', () => {
+  interface HeldEmail {
+    id: number
+    status: string
+    payload_enc: string | null
+    client_id: number | null
+    contact_id: number | null
+    resolved_at: string | null
+    resolved_by: number | null
+  }
+  interface Attribution {
+    actor_id: number | null
+    entity: string
+    entity_id: string | null
+    client_id: number | null
+    summary: string | null
+    after_json: string | null
+  }
+  const MATCHED: Record<string, Array<string | null>> = {
+    'EM-0003': ['EM-0003', 'someone@nowhere.example', 'Unknown person', 'Matched', 'C0001', 'Alder Bakeries Ltd', 'N', 'Add', 'Outlook', null],
+    'EM-0004': ['EM-0004', 'another@nowhere.example', null, 'Matched', 'C0001', 'Alder Bakeries Ltd', 'N', 'Add', 'Outlook', null]
+  }
+
+  it('settles the held row with the contact the import made of it, in the same commit, recorded once by the workbook', async () => {
+    const { db } = freshDb()
+    const heldEmail = (emailId: string): HeldEmail =>
+      db.prepare("SELECT id, status, payload_enc, client_id, contact_id, resolved_at, resolved_by FROM import_held_rows WHERE kind = 'email' AND source_id = ?").get(emailId) as HeldEmail
+    const attributions = (): Attribution[] => db.prepare("SELECT actor_id, entity, entity_id, client_id, summary, after_json FROM audit_log WHERE action = 'import.attributeHeld' ORDER BY id").all() as Attribution[]
+    const first = await fixtureFile()
+    const preview = await previewImport(db, first, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, first, preview.report.fingerprint, { today: TODAY }, NOW)
+    expect(heldEmail('EM-0003')).toMatchObject({ status: 'held', client_id: null, contact_id: null, resolved_at: null })
+    expect(heldEmail('EM-0003').payload_enc).not.toBeNull()
+    // A partner discards EM-0004 before the workbook matches it.
+    discardHeld(db, partner, { ids: [heldEmail('EM-0004').id] }, NOW)
+    expect(attributions()).toEqual([])
+
+    // The workbook has since matched both addresses to Alder Bakeries Ltd.
+    const later = new Date(NOW.getTime() + 60 * 60 * 1000)
+    const matched = await fixtureFile('master-matched.xlsx', withRows('Email_Directory', (rows) => rows.map((r) => MATCHED[String(r[0])] ?? r)))
+    const again = await previewImport(db, matched, { today: TODAY }, later)
+    await commitPreviewed(db, partner, matched, again.report.fingerprint, { today: TODAY }, later)
+    const alder = Number(clientByLegacy(db, 'C0001').id)
+    const contactOf = (emailId: string): { id: number; client_id: number; email: string | null } =>
+      db.prepare("SELECT c.id, c.client_id, c.email FROM import_links l JOIN client_contacts c ON c.id = l.entity_id WHERE l.entity_table = 'client_contacts' AND l.external_key = ?").get(emailId) as never
+    const contact = contactOf('EM-0003')
+    expect(contact).toEqual({ id: contact.id, client_id: alder, email: 'someone@nowhere.example' })
+    const settled = heldEmail('EM-0003')
+    expect(settled).toEqual({ id: settled.id, status: 'attributed', payload_enc: null, client_id: alder, contact_id: contact.id, resolved_at: later.toISOString(), resolved_by: partner.id })
+    // The discarded row stays as the partner left it, though the import made a contact of its address too.
+    expect(contactOf('EM-0004')).toMatchObject({ client_id: alder, email: 'another@nowhere.example' })
+    expect(heldEmail('EM-0004')).toMatchObject({ status: 'discarded', payload_enc: null, client_id: null, contact_id: null, resolved_at: NOW.toISOString() })
+    // The orphan login is not an email: nothing matched it, so it is still held.
+    expect(count(db, 'import_held_rows', "kind = 'login' AND status = 'held'")).toBe(1)
+
+    const [entry, ...more] = attributions()
+    expect(more).toEqual([])
+    expect(entry).toEqual({
+      actor_id: partner.id,
+      entity: 'import_held_row',
+      entity_id: String(settled.id),
+      client_id: alder,
+      summary: expect.stringMatching(/^Attached the held email address from Email_Directory row \d+ \(EM-0003\) to Alder Bakeries Ltd\b.*, as the workbook now matches it$/),
+      after_json: JSON.stringify({ status: 'attributed', client_id: alder, contact_id: contact.id, by: 'workbook' })
+    })
+    for (const text of [entry.summary, entry.after_json]) {
+      expect(text ?? '').not.toContain('someone@nowhere.example')
+      expect(text ?? '').not.toContain('Unknown person')
+    }
+
+    // A third import of the same workbook finds nothing more to settle.
+    const third = await previewImport(db, matched, { today: TODAY }, later)
+    await commitPreviewed(db, partner, matched, third.report.fingerprint, { today: TODAY }, later)
+    expect(attributions()).toHaveLength(1)
+    expect(heldEmail('EM-0003')).toEqual(settled)
   }, 60_000)
 })
 
