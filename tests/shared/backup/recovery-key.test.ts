@@ -10,7 +10,7 @@ import {
   parseBackupTime,
   parseRecoveryKey,
   recoveryGroups
-} from '@shared/contracts/backup'
+} from '@shared/domain/recovery'
 
 const KEY = '0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff'
 

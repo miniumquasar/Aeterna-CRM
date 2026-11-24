@@ -12,7 +12,7 @@ import {
   unfilled,
   whatsappLink,
   whatsappNumber
-} from '@shared/contracts/comms'
+} from '@shared/domain/comms'
 
 describe('WhatsApp numbers', () => {
   it('puts UK numbers into international form and leaves others alone', () => {
