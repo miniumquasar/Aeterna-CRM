@@ -19,7 +19,7 @@
  */
 import type { AuditChainReport } from '@shared/contracts/aml'
 import { SIGN_IN_DAY_CHOICES, type SecurityOverview, type SecurityPeople, type SecurityTone, type SignInHistory, type SignInHistoryEvent, type SignInKind, type SignInQuery } from '@shared/contracts/analytics'
-import { signInFailureLabel, signInFailureNote } from '@shared/contracts/auth'
+import { signInFailureLabel, signInFailureNote } from '@shared/domain/auth'
 import type { PersonRef } from '@shared/contracts/clients'
 import { formatCivilDate, formatInstant } from '@shared/domain/dates'
 import type { Role } from '@shared/domain/roles'
