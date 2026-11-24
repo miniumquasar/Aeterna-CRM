@@ -8,7 +8,7 @@
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { recoveryGroups } from '@shared/contracts/backup'
+import { recoveryGroups } from '@shared/domain/recovery'
 import { readDatabaseKey } from '@main/db/key-file'
 import { MIGRATIONS } from '@main/db/migrations'
 import { recordChange } from '@main/access/audit'
