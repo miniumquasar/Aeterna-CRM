@@ -7,7 +7,8 @@
  */
 import { useRef, useState } from 'react'
 import { Lightbulb, Mail, MessageCircle } from 'lucide-react'
-import { COMMS_LIMITS, unfilled, type ClientTimeline, type EmailStatus, type EmailTemplate, type TemplateSuggestion } from '@shared/contracts/comms'
+import type { ClientTimeline, EmailStatus, EmailTemplate, TemplateSuggestion } from '@shared/contracts/comms'
+import { COMMS_LIMITS, unfilled } from '@shared/domain/comms'
 import { addDays, type CivilDate } from '@shared/domain/dates'
 import { DateInput, Field, GlassBadge, GlassButton, GlassModal, GlassPanel, Loading, LoadProblem, Segmented, Select, TextArea, TextInput, toast, useConfirm, type BadgeTone } from '@renderer/components/ui'
 import { invoke, useApiMutation, useApiQuery } from '@renderer/lib/api'
