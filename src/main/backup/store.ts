@@ -14,7 +14,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, type Dirent } from 'node:fs'
 import { join } from 'node:path'
 import { PRODUCT_NAME } from '@shared/product'
-import { licensedFileName } from '@shared/contracts/licence'
+import { licensedFileName } from '@shared/domain/licence-keys'
 import { londonDateTime, todayInLondon } from '@shared/domain/dates'
 
 export const BACKUP_EXTENSION = 'aeterna'
