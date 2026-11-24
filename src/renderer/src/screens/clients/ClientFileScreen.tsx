@@ -12,7 +12,8 @@
  */
 import { Suspense, useState } from 'react'
 import { ArrowLeft, FolderOpen, FolderSearch, ListPlus, Mail, Pencil, Phone, TriangleAlert, UserCog } from 'lucide-react'
-import { CLIENT_TYPE_LABELS, hasCompanyRecord, isPerson, type Client } from '@shared/contracts/clients'
+import type { Client } from '@shared/contracts/clients'
+import { CLIENT_TYPE_LABELS, hasCompanyRecord, isPerson } from '@shared/domain/clients'
 import { companyStatusLabel, companyStatusNeedsLook } from '@shared/domain/client-status'
 import { formatAccountsOfficeReference, formatUtr, formatVatNumber } from '@shared/domain/references'
 import { roleAtLeast } from '@shared/domain/roles'
