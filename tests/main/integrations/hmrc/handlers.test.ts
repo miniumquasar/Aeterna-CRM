@@ -59,7 +59,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { hmrcChannels, type HmrcDeauthoriseInput } from '@shared/contracts/hmrc'
 import type { Role } from '@shared/domain/roles'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
