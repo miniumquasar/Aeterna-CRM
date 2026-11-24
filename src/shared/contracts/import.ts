@@ -482,6 +482,7 @@ export interface ImportContract {
    * Partners only, after a recent password (OD-23): one held row in clear, the
    * look recorded in the audit log without the value (07 §4.4, §7.5). Without
    * a proof it refuses `forbidden`, field `reauth`, before anything is opened.
+   * Open while read-only, as a look (07 §10).
    */
   'import.revealHeld': ChannelSpec<HeldRevealInput, HeldReveal>
   /**
@@ -495,6 +496,7 @@ export interface ImportContract {
    * Partners only: 1 to HELD_DISCARD_MAX held rows discarded, each value
    * deleted (07 §7.3); rows no longer held are skipped and counted. One audit
    * entry per row plus a summary with the counts, never a value (§7.5).
+   * Open while read-only: deleting held personal data never waits for a licence (§10).
    */
   'import.discardHeld': ChannelSpec<HeldDiscardInput, HeldDiscardResult>
 
@@ -515,12 +517,12 @@ export const importChannels = {
   'import.loadPasswords': { kind: 'write' },
   'import.heldSummary': { kind: 'read' },
   'import.heldList': { kind: 'read' },
-  // A look, audited; refused while read-only until P5.23 allows it.
-  'import.revealHeld': { kind: 'write' },
+  // A look, audited, like clients.reveal: it works while the licence has run out (07 §10; 01_PRD.md §6.3).
+  'import.revealHeld': { kind: 'write', allowWhenReadOnly: true },
   // Refused while read-only (07 §10): it adds a contact to a client.
   'import.attributeHeld': { kind: 'write' },
-  // Deleting held personal data; refused while read-only until P5.23 allows it.
-  'import.discardHeld': { kind: 'write' },
+  // Deleting held personal data works with a lapsed licence, as vault.withdrawConsent does (07 §7.3, §10).
+  'import.discardHeld': { kind: 'write', allowWhenReadOnly: true },
 
   'data.catalogue': { kind: 'read' },
   'data.rows': { kind: 'read' }

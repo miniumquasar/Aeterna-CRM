@@ -8,7 +8,9 @@
  * by the result and the list of imports; the data explorer's channels; one
  * held value shown in clear through `import.revealHeld`, only to a partner
  * who has confirmed their password in the last REAUTH_MINUTES (07 §4.4), the
- * look recorded without the value (07 §7.5, P5.17b).
+ * look recorded without the value (07 §7.5, P5.17b); and, with the licence
+ * read-only, that look and a discard still served while an attachment is
+ * refused (07 §10, P5.23).
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,7 +27,7 @@ import { REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
 import { HELD_REVEAL_ACTIONS, type HeldRowKind, type ImportOmissionRequest, type ImportReport } from '@shared/contracts/import'
 import { setupProgressStates } from '@main/auth/setup-state'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
-import { createTestDb, TEST_PASSWORD } from '../../helpers/db'
+import { addClient, createTestDb, TEST_PASSWORD } from '../../helpers/db'
 import { fixtureSheets, writeFixtureWorkbook } from '../../fixtures/workbook'
 import { changes, count, fixtureFile, NOW, tempDir } from './helpers'
 
@@ -454,5 +456,31 @@ describe('import.revealHeld: a held value shown only after a recent password (P5
     }
     expect(looks(db)).toBe(0)
     expect(stillSealed(db)).toBe(2)
+  })
+
+  it('while read-only, still shows a value after auth.reauth and discards held rows, and refuses an attachment read_only (P5.23)', async () => {
+    const { ipc, db, email, login } = heldPractice()
+    ipc.deps.isReadOnly = () => true
+    ipc.signInAs('partner')
+    const client = addClient(db, { name: 'Made Up Trading Ltd' })
+    // Attaching adds a contact to a client: the licence's gate refuses it before anything is looked up (07 §10).
+    const before = ipc.auditCount()
+    expect(await ipc.call('import.attributeHeld', { id: email, clientId: client })).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    expect(ipc.auditCount()).toBe(before)
+    expect(count(db, 'client_contacts', 'client_id = ?', client)).toBe(0)
+    expect(stillSealed(db)).toBe(2)
+    // A look still asks for the password, which can be confirmed while read-only, and is recorded without the value.
+    expect(await ipc.call('import.revealHeld', { id: email })).toEqual(askedFor('email'))
+    await ipc.ok('auth.reauth', { password: TEST_PASSWORD })
+    expect(await ipc.ok('import.revealHeld', { id: email })).toMatchObject({ id: email, sourceRef: 'Email_Directory row 212 (EM-0457)', value: { kind: 'email', address: ADDRESS } })
+    expect(looks(db)).toBe(1)
+    // Deleting held personal data works with a lapsed licence, as withdrawing a client's permission does (07 §7.3).
+    expect(await ipc.ok('import.discardHeld', { ids: [email, login] })).toEqual({ discarded: 2, skipped: 0 })
+    expect(count(db, 'import_held_rows', "status = 'discarded' AND payload_enc IS NULL")).toBe(2)
+    expect(stillSealed(db)).toBe(0)
+    // One entry per row and a summary, none with the value.
+    const discards = JSON.stringify(db.prepare("SELECT summary, before_json, after_json FROM audit_log WHERE action = 'import.discardHeld'").all())
+    expect(count(db, 'audit_log', "action = 'import.discardHeld'")).toBe(3)
+    for (const value of [ADDRESS, NAME, LOGIN_ID]) expect(discards).not.toContain(value)
   })
 })

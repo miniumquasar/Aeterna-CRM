@@ -456,7 +456,7 @@ stateDiagram-v2
 
 ### 7.2 Writes that stay open while read-only
 
-63 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`). Reads are never gated.
+66 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`; `01_PRD.md` §6.3 is the policy and `tests/main/licence/handlers.test.ts` pins it). Reads are never gated.
 
 | Group | Channels |
 |---|---|
@@ -467,9 +467,11 @@ stateDiagram-v2
 | Exports and printing | `audit.exportCsv`, `risk.exportCsv`, `reports.exportPdf`, `import.saveReport`, `invoices.savePdf`, `invoices.print` |
 | Revealing sealed values (records the look) | `clients.reveal`, `aml.reveal`, `references.revealAuthorisationCode`, `vault.reveal` |
 | Vault | `vault.unlock`, `vault.changePassphrase`, `vault.withdrawConsent` |
+| What the import held back (P5.23; `07_Onboarding_Corrections.md` §10) | `import.revealHeld` (still behind a recent password), `import.discardHeld` |
 | Your notifications | `notifications.refresh`, `notifications.markRead`, `notifications.markDone`, `notifications.reopen`, `notifications.saveSettings` |
 | This PC's appearance | `appearance.set` |
 | HMRC (OD-37; §12.1) | `hmrcConnection.disconnect`, `hmrcApiLog.export` |
+| The window's own error reports (P2.4) | `system.reportRendererError` |
 
 ---
 
