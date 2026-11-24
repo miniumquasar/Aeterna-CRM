@@ -242,6 +242,15 @@ export interface AmlRevealResult {
 /** Where to put an issue right: a route and its parameters, with the button's words. */
 export interface IssueTarget {
   route: string
+  /**
+   * The route's parameters. On the client file ('clientFile'): `clientId`,
+   * `tab` (the tab the record lives on) and, for a finding the import raised
+   * whose workbook row is traced through import_links to a CRM row still on
+   * that client, `recordId`: that row's id in its own table (the deadline,
+   * the contact, the PAYE scheme, the pension scheme, the Self Assessment
+   * registration or the client), for the tab to open the record. A finding
+   * that can't be traced gives the tab alone.
+   */
   params: Record<string, string | number>
   label: string
 }

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { raiseIssue } from '@main/access/issues'
 import { issueTarget } from '@main/records/aml/issues'
+import type { IssueTarget } from '@shared/contracts/aml'
 import { issueKindLabel } from '@shared/domain/aml'
-import { manager, practice, staff, type Practice } from './helpers'
+import { NOW, manager, practice, staff, type Practice } from './helpers'
 
 describe('the data issue register', () => {
   let p: Practice
@@ -163,6 +164,54 @@ describe('the data issue register', () => {
     expect((await p.ok('staff', 'issues.setNote', { id: utrIssue, note: '' })).note).toBeNull()
     expect((await p.ok('manager', 'issues.list', { search: 'letter' })).total).toBe(0)
     expect((await p.refused('staff', 'issues.setNote', { id: firmIssue, note: 'x' })).code).toBe('not_found')
+  })
+
+  it('points an import finding at the record its workbook row became, through the import links', async () => {
+    const at = NOW.toISOString()
+    const link = (table: string, key: string, id: number, system = 'master-workbook'): void => {
+      p.db
+        .prepare(`INSERT INTO import_links (source_system, entity_table, external_key, entity_id, snapshot_json, created_at, updated_at) VALUES (?, ?, ?, ?, '{}', ?, ?)`)
+        .run(system, table, key, id, at, at)
+    }
+    // A finding as the import writes it: the workbook row id as entity_id, and a link for the issue itself.
+    const finding = (key: string, entity: string, rowId: string, clientId: number, system = 'master-workbook'): number => {
+      const id = raiseIssue(p.db, { dedupeKey: `import:${key}`, source: 'import', kind: 'missing_input', title: `Made-up finding ${key}`, clientId, entity, entityId: rowId }).id
+      link('data_issues', key, id, system)
+      return id
+    }
+    const target = async (id: number): Promise<IssueTarget | null> => (await p.ok('manager', 'issues.get', { id })).target
+    const deadline = Number(
+      p.db.prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin) VALUES (?, 'accounts', '2025-12-31', '2026-09-30', 'Made up for the test', 'imported')").run(alder).lastInsertRowid
+    )
+    link('deadlines', 'ACC-0001', deadline)
+    const contact = Number(p.db.prepare("INSERT INTO client_contacts (client_id, name) VALUES (?, 'Ann Alder')").run(alder).lastInsertRowid)
+    link('client_contacts', 'CON-0001', contact)
+    const scheme = Number(p.db.prepare("INSERT INTO payroll_schemes (client_id, paye_reference) VALUES (?, '123/AB456')").run(alder).lastInsertRowid)
+    const year = Number(p.db.prepare("INSERT INTO payroll_scheme_years (scheme_id, tax_year) VALUES (?, '2025-26')").run(scheme).lastInsertRowid)
+    link('payroll_scheme_years', 'PAY-0001', year)
+
+    const onDeadline = finding('due_rule:ACC-0001', 'deadline', 'ACC-0001', alder)
+    expect(await target(onDeadline)).toEqual({ route: 'clientFile', params: { clientId: alder, tab: 'deadlines', recordId: deadline }, label: 'Open the deadlines' })
+    const listed = (await p.ok('manager', 'issues.list', { clientId: alder })).rows.find((r) => r.id === onDeadline)
+    expect(listed?.target?.params.recordId).toBe(deadline)
+    expect((await target(finding('invalid_contact:Contacts:CON-0001:EMAIL', 'client_contact', 'CON-0001', alder)))?.params).toEqual({ clientId: alder, tab: 'contacts', recordId: contact })
+    // A PAYE scheme is keyed by its reference, so it is reached through the year row the finding was read from.
+    expect((await target(finding('scheme_without_employees:Payroll_PAYE:PAY-0001:EMPLOYEES', 'payroll_scheme', 'PAY-0001', alder)))?.params).toEqual({ clientId: alder, tab: 'registers', recordId: scheme })
+
+    // Not traced, so the tab alone: a row the import didn't write, a finding from another source system,
+    // another client's issue naming the same row, a finding with no link of its own, and one not raised by the import.
+    const tabOnly = { clientId: alder, tab: 'deadlines' }
+    expect((await target(finding('due_rule:ACC-0404', 'deadline', 'ACC-0404', alder)))?.params).toEqual(tabOnly)
+    expect((await target(finding('elsewhere:ACC-0001', 'deadline', 'ACC-0001', alder, 'another-workbook')))?.params).toEqual(tabOnly)
+    expect((await target(finding('cedar:ACC-0001', 'deadline', 'ACC-0001', cedar)))?.params).toEqual({ clientId: cedar, tab: 'deadlines' })
+    const unlinked = raiseIssue(p.db, { dedupeKey: 'import:unlinked', source: 'import', kind: 'missing_input', title: 'Made-up finding with no link', clientId: alder, entity: 'deadline', entityId: 'ACC-0001' }).id
+    expect((await target(unlinked))?.params).toEqual(tabOnly)
+    const checked = raiseIssue(p.db, { dedupeKey: 'reference:ACC-0001', source: 'reference_check', kind: 'missing_input', title: 'Made-up check', clientId: alder, entity: 'deadline', entityId: 'ACC-0001' }).id
+    link('data_issues', 'reference:ACC-0001', checked)
+    expect((await target(checked))?.params).toEqual(tabOnly)
+    // A record deleted since is no longer named.
+    p.db.prepare('DELETE FROM deadlines WHERE id = ?').run(deadline)
+    expect((await target(onDeadline))?.params).toEqual(tabOnly)
   })
 
   it('knows where each kind of record is put right', () => {

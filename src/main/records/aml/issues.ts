@@ -104,20 +104,76 @@ const CLIENT_TABS: Record<string, { tab: string; label: string }> = {
   company: { tab: 'companiesHouse', label: 'Open Companies House' }
 }
 
-/** Where to put the issue right, from the record it concerns. */
-export function issueTarget(entity: string | null, entityId: string | null, clientId: number | null): IssueTarget | null {
+/**
+ * How an import finding is traced to the CRM row it concerns. Its entity_id
+ * is the workbook row id it was read from, which the import keeps as the
+ * external key of that row's link: `table` is the link's entity_table, and
+ * `record` turns the linked row's id into the record's, on the issue's client
+ * (a row since deleted, or on another client, gives nothing). A PAYE scheme is
+ * keyed by its reference, so it is reached through the year row the finding
+ * was read from. The kinds the workbook's sheets name (SHEET_ENTITY); a
+ * reference or the import itself has no CRM row to open.
+ */
+const IMPORTED_RECORDS: Record<string, { table: string; record: string }> = {
+  client: { table: 'clients', record: 'SELECT id FROM clients WHERE id = ? AND id = ?' },
+  client_contact: { table: 'client_contacts', record: 'SELECT id FROM client_contacts WHERE id = ? AND client_id = ?' },
+  deadline: { table: 'deadlines', record: 'SELECT id FROM deadlines WHERE id = ? AND client_id = ?' },
+  payroll_scheme: { table: 'payroll_scheme_years', record: 'SELECT s.id FROM payroll_scheme_years y JOIN payroll_schemes s ON s.id = y.scheme_id WHERE y.id = ? AND s.client_id = ?' },
+  pension_scheme: { table: 'pension_schemes', record: 'SELECT id FROM pension_schemes WHERE id = ? AND client_id = ?' },
+  sa_registration: { table: 'sa_registrations', record: 'SELECT id FROM sa_registrations WHERE id = ? AND client_id = ?' }
+}
+
+/** The issue a target is worked out for, as stored: what an import finding is traced by. */
+export interface IssueOrigin {
+  db: Db
+  issueId: number
+  source: string
+}
+
+/**
+ * The CRM row an import finding concerns, or null: the finding's workbook row
+ * id looked up in import_links (source_system, entity_table, external_key),
+ * under the source system the issue's own link names (the import links every
+ * row it writes, data_issues included), so a finding is only traced within
+ * the workbook it came from.
+ */
+function importedRecordId(db: Db, issueId: number, entity: string | null, entityId: string | null, clientId: number): number | null {
+  const way = entity ? IMPORTED_RECORDS[entity] : undefined
+  if (!way || !entityId) return null
+  const link = db
+    .prepare(
+      `SELECT rec.entity_id AS id FROM import_links own
+         JOIN import_links rec ON rec.source_system = own.source_system AND rec.entity_table = ? AND rec.external_key = ?
+        WHERE own.entity_table = 'data_issues' AND own.entity_id = ?`
+    )
+    .get(way.table, entityId, issueId) as { id: number } | undefined
+  if (!link) return null
+  const row = db.prepare(way.record).get(link.id, clientId) as { id: number } | undefined
+  return row?.id ?? null
+}
+
+/**
+ * Where to put the issue right, from the record it concerns. Given the issue
+ * (`origin`), a finding the import raised (source 'import') that traces to its
+ * CRM row on the client file also names that row, as `recordId`; otherwise
+ * the tab alone.
+ */
+export function issueTarget(entity: string | null, entityId: string | null, clientId: number | null, origin?: IssueOrigin): IssueTarget | null {
   if (entity === 'firm') return { route: 'settings', params: { section: 'firm' }, label: 'Open the firm’s details' }
   if (entity === 'practice_reference') return { route: 'practice', params: {}, label: 'Open Practice details' }
   if (entity === 'user' && entityId) return { route: 'settings', params: { section: 'people' }, label: 'Open People' }
   if (clientId !== null) {
     const known = entity ? CLIENT_TABS[entity] : undefined
-    return { route: 'clientFile', params: { clientId, tab: known?.tab ?? 'overview' }, label: known?.label ?? 'Open the client' }
+    const params: IssueTarget['params'] = { clientId, tab: known?.tab ?? 'overview' }
+    const recordId = origin?.source === 'import' ? importedRecordId(origin.db, origin.issueId, entity, entityId, clientId) : null
+    if (recordId !== null) params.recordId = recordId
+    return { route: 'clientFile', params, label: known?.label ?? 'Open the client' }
   }
   if (entity === 'import' || entity === 'import_run') return { route: 'settings', params: { section: 'import' }, label: 'Open Import' }
   return null
 }
 
-function toIssue(r: IssueDbRow): DataIssue {
+function toIssue(db: Db, r: IssueDbRow): DataIssue {
   return {
     id: r.id,
     status: r.status,
@@ -141,7 +197,7 @@ function toIssue(r: IssueDbRow): DataIssue {
     statusAt: r.status_at,
     resolvedAt: r.resolved_at,
     waivedReason: r.waived_reason,
-    target: issueTarget(r.entity, r.entity_id, r.client_id)
+    target: issueTarget(r.entity, r.entity_id, r.client_id, { db, issueId: r.id, source: r.source })
   }
 }
 
@@ -165,7 +221,7 @@ function issueFor(db: Db, actor: Actor, id: number): IssueDbRow {
 }
 
 export function getIssue(db: Db, actor: Actor, id: number): DataIssue {
-  return toIssue(issueFor(db, actor, id))
+  return toIssue(db, issueFor(db, actor, id))
 }
 
 const VIEW_STATUSES: Record<IssueView, readonly IssueStatus[]> = {
@@ -279,7 +335,7 @@ export function listIssues(db: Db, actor: Actor, req: IssueListQuery | undefined
   }
   facets.sources = [...sourceCount.entries()].map(([s, count]) => ({ source: s, label: issueSourceLabel(s), count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'en-GB'))
   const shown = rows.filter((r) => statuses.includes(r.status)).sort(registerOrder)
-  return { rows: shown.slice(0, limit).map(toIssue), total: shown.length, facets }
+  return { rows: shown.slice(0, limit).map((r) => toIssue(db, r)), total: shown.length, facets }
 }
 
 export function issueSummary(db: Db, actor: Actor, now: Date): IssueSummary {
@@ -392,7 +448,7 @@ export function setIssueStatus(db: Db, actor: Actor, req: IssueStatusInput | und
     for (const before of selected) {
       const id = before.id
       if (unchanged(before)) {
-        if (!filters && !preview) issues.push(toIssue(before))
+        if (!filters && !preview) issues.push(toIssue(db, before))
         continue
       }
       changed += 1
@@ -421,7 +477,7 @@ export function setIssueStatus(db: Db, actor: Actor, req: IssueStatusInput | und
         },
         now
       )
-      if (!filters) issues.push(toIssue(after))
+      if (!filters) issues.push(toIssue(db, after))
     }
     if (filters && !preview && changed > 0) {
       recordChange(
@@ -450,7 +506,7 @@ export function setIssueNote(db: Db, actor: Actor, req: IssueNoteInput | undefin
   const note = optionalText(body.note, 'note', 'The note', { max: ISSUE_LIMITS.note })
   return db.transaction((): DataIssue => {
     const before = issueFor(db, actor, id)
-    if (before.note === note) return toIssue(before)
+    if (before.note === note) return toIssue(db, before)
     const at = now.toISOString()
     db.prepare('UPDATE data_issues SET note = ?, updated_at = ? WHERE id = ?').run(note, at, id)
     const after = issueRow(db, id)!
@@ -468,6 +524,6 @@ export function setIssueNote(db: Db, actor: Actor, req: IssueNoteInput | undefin
       },
       now
     )
-    return toIssue(after)
+    return toIssue(db, after)
   })()
 }
