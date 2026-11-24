@@ -5,6 +5,16 @@
  * queries a change makes stale, and a "when" cell. Owned by the aml domain.
  */
 import { useState, type ReactNode } from 'react'
+import type {
+  AmlRevealResult,
+  AmlState,
+  CddOutcome,
+  IssueSeverity,
+  IssueStatus,
+  PepOutcome,
+  RiskLevel,
+  SanctionsOutcome
+} from '@shared/contracts/aml'
 import {
   AML_STATE_LABELS,
   AML_STATE_TONES,
@@ -18,17 +28,9 @@ import {
   RISK_LEVEL_LABELS,
   RISK_LEVEL_TONES,
   SANCTIONS_OUTCOME_LABELS,
-  reviewDueWords,
-  type AmlRevealResult,
-  type AmlState,
-  type CddOutcome,
-  type IssueSeverity,
-  type IssueStatus,
-  type PepOutcome,
-  type RiskLevel,
-  type SanctionsOutcome
-} from '@shared/contracts/aml'
-import { REAUTH_ACTIONS } from '@shared/contracts/auth'
+  reviewDueWords
+} from '@shared/domain/aml'
+import { REAUTH_ACTIONS } from '@shared/domain/auth'
 import type { CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
 import { GlassBadge, SealedValue, toast } from '@renderer/components/ui'
