@@ -4356,12 +4356,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.96 Split `screens/aml/AmlCheckDialog.tsx`
   - Why: R-06 (485 lines; 1 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/aml/AmlCheckDialog.tsx`, `src/renderer/src/screens/aml/AmlCheckDialogView.tsx` (new), `src/renderer/src/screens/aml/useAmlCheckDialog.ts` (new)
+  - Files: `src/renderer/src/screens/aml/AmlCheckDialogView.tsx` (new), `src/renderer/src/screens/aml/useAmlCheckDialog.ts` (new); the container `AmlCheckDialog.tsx` moves onto them in P3.96a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.93 and P3.93a found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useAmlCheckDialog({ check, client, defaultKind, onClose })` holds the dialog's query (`people.directory`, for Checked by) and its two mutations (`aml.save` for Record check or Save check, with the toast, main's note on the next review and the dialog closed, a refusal on a field under it and any other above the buttons; `aml.delete` for Delete, asked first through `useConfirm()`, with its toast), both invalidating through `AML_QUERIES`; the fields as typed (a new check starting from the client given and the kind given, or customer due diligence), the dialog's own checks (a client, a date checked), the review date the risk level gives (`reviewDateFor`) and one chosen instead, whether enhanced due diligence is required (high risk, or `SCREENING_NEEDS_EDD`), whether the kind of ID evidence expires (`ID_EVIDENCE_EXPIRES`), the sealed ID document number kept, removed or replaced, and closing only while nothing is saving; `AmlCheckDialogView.tsx` exports `AmlCheckDialogView`, which draws the modal with the client (picked, or named), the check, the risk, enhanced due diligence, the ID evidence with the sealed number (`SealedIdNumber`), the screening and the outcome with the next review, and Delete for a check that can be deleted, from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; the dialog has no raw `<table>`, and the rules it applies are already in `@shared/domain/aml` (through `@shared/contracts/aml`); `tests/renderer/aml/screens.test.tsx` already exercises the dialog (recording a check, refused while high risk until enhanced due diligence is done, the refusal under its field, what is sent and the note), so no characterisation test is added (§3H); with P3.96a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-aml-check-dialog`
   - Commit: `refactor(aml): split AmlCheckDialog into a hook and a presenter`
+
+- [ ] P3.96a Draw the AML check dialog from its hook and presenter
+  - Why: R-06; split off P3.96 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/aml/AmlCheckDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.96
+  - Acceptance: `AmlCheckDialog.tsx` keeps its file name, its `AmlCheckDialog` export with the same props (`check`, `client`, `defaultKind`, `onClose`) and its `AmlCheckDialogProps` type (re-exported from `useAmlCheckDialog.ts`), so `compliance/ClientAmlTab.tsx`, `compliance/AmlTab.tsx` and the tests do not change; it calls `useAmlCheckDialog()` and draws `AmlCheckDialogView` with what it returns (the options, the fields, the checks and the section titles go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 83 to 82 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/aml` pass unchanged; the split acceptance in §3G holds for P3.96 and this task together.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-aml-check-dialog`
+  - Commit: `refactor(aml): draw the AML check dialog from its hook and presenter`
 
 - [ ] P3.97 Split `screens/clients/tabs/RegistersTab.tsx`
   - Why: R-06 (434 lines; 3 q, 0 m, 0 e, 0 c)
