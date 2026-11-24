@@ -13,7 +13,9 @@
  *   undoImport       undo the most recent import (engine.ts), then work the
  *                    touched clients' deadlines and reference flags out again.
  *   workbookLogins   the Credentials sheet as the vault's loader takes it,
- *                    each row matched to the client the import linked.
+ *                    each row matched to the client the import linked, or
+ *                    an orphan row to the client its held login was
+ *                    attached to (07 §8 (2)).
  */
 import type { ImportCommitResult, ImportOmission, ImportReport, ImportUndoResult } from '@shared/contracts/import'
 import type { WorkbookLoginRow } from '@shared/contracts/references'
@@ -122,20 +124,42 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date = ne
 /**
  * The Credentials sheet's rows for the vault's loader, each matched to the
  * client the import linked (or the client whose record keeps the workbook
- * id). Passwords are carried here and nowhere else. What an import left out
- * does not narrow it: the sheet is read whole.
+ * id). A row whose CLIENT_ID joins no client is the import's held login
+ * (07 §7.2): left out while it is held, discarded or past its date, and,
+ * once a partner has attached it to a client, matched to that client by its
+ * CRED_ID like any other row (07 §8 (2)), so it is not unmatched. Passwords
+ * are carried here and nowhere else: a held login never had one, so an
+ * attached row's password is the workbook's, read now. What an import left
+ * out does not narrow it: the sheet is read whole.
  */
 export async function workbookLogins(db: Db, file: SourceFile, opts: ImportRunOptions = {}, now: Date = new Date()): Promise<{ rows: WorkbookLoginRow[]; unmatched: string[] }> {
   const adapter = await resolveAdapter(file)
-  const bundle = await adapter.extract(file, { today: opts.today ?? todayInLondon(now), firmName: firmName(db) })
+  const extract: ExtractOptions = { today: opts.today ?? todayInLondon(now), firmName: firmName(db), withOrphanLogins: true }
+  const bundle = await adapter.extract(file, extract)
   const linked = new Map<string, number>()
   for (const r of db.prepare("SELECT external_key, entity_id FROM import_links WHERE source_system = ? AND entity_table = 'clients'").all(bundle.sourceSystem) as Array<{ external_key: string; entity_id: number }>) linked.set(r.external_key, r.entity_id)
   for (const r of db.prepare('SELECT id, legacy_ref FROM clients WHERE legacy_ref IS NOT NULL').all() as Array<{ id: number; legacy_ref: string }>) if (!linked.has(r.legacy_ref)) linked.set(r.legacy_ref, r.id)
+  // A held login is keyed `login:<CRED_ID>`; one a partner attached names its client.
+  const attached = new Map<string, number>()
+  const attachedRows = db
+    .prepare("SELECT external_key, client_id FROM import_held_rows WHERE source_system = ? AND kind = 'login' AND status = 'attributed' AND client_id IS NOT NULL")
+    .all(bundle.sourceSystem) as Array<{ external_key: string; client_id: number }>
+  for (const r of attachedRows) attached.set(r.external_key.replace(/^login:/, ''), r.client_id)
+  // The adapter gives a row that joins a client that client's key; an orphan row keeps its CLIENT_ID as written.
+  const workbookClients = new Set(bundle.clients.map((c) => c.key))
   const unmatched = new Set<string>()
-  const rows = bundle.logins.map((l) => {
-    const clientId = l.clientRef ? (linked.get(l.clientRef) ?? null) : null
-    if (clientId === null && l.clientRef) unmatched.add(l.clientRef)
-    return { ...l, clientId }
-  })
+  const rows: WorkbookLoginRow[] = []
+  for (const l of bundle.logins) {
+    const attachedTo = attached.get(l.credId)
+    if (attachedTo !== undefined) {
+      rows.push({ ...l, clientId: attachedTo })
+      continue
+    }
+    // An orphan row not attached (held, discarded or past its date) is the import's to triage, not the loader's.
+    if (l.clientRef === null || !workbookClients.has(l.clientRef)) continue
+    const clientId = linked.get(l.clientRef) ?? null
+    if (clientId === null) unmatched.add(l.clientRef)
+    rows.push({ ...l, clientId })
+  }
   return { rows, unmatched: [...unmatched].sort() }
 }

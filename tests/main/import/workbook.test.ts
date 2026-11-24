@@ -11,9 +11,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { setSetting } from '@main/db/settings'
 import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
-import { forgetWorkbook, masterWorkbook } from '@main/import/adapters/master-workbook'
+import { forgetWorkbook, masterWorkbook, type ExtractOptions } from '@main/import/adapters/master-workbook'
 import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
-import { discardHeld } from '@main/import/held'
+import { attributeHeld, discardHeld } from '@main/import/held'
 import { HISTORY_AFTER_DAYS, TABLE_ORDER, project } from '@main/import/core/project'
 import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
@@ -1406,6 +1406,97 @@ describe('a held email address a later import matches (P5.21)', () => {
     expect(attributions()).toHaveLength(1)
     expect(heldEmail('EM-0003')).toEqual(settled)
   }, 60_000)
+})
+
+/**
+ * P5.22 (07 §8 (2)): the fixture's orphan Credentials row (CRED-0005, whose
+ * CLIENT_ID C0099 joins no client) is held as a login with no password, and
+ * the passwords loader leaves it out. Once a partner attaches it to a client,
+ * the loader matches its CRED_ID to that client: it is not unmatched, the
+ * vault's preview gives it an outcome like any other row, and its password is
+ * the workbook's, read when the loader reads the sheet, never one the
+ * database kept.
+ */
+describe('an orphan login attached to a client (P5.22)', () => {
+  const imported = async (): Promise<{ db: ReturnType<typeof freshDb>['db']; file: Awaited<ReturnType<typeof fixtureFile>>; heldId: number }> => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const held = db.prepare("SELECT id FROM import_held_rows WHERE kind = 'login' AND source_id = 'CRED-0005'").get() as { id: number }
+    return { db, file, heldId: held.id }
+  }
+
+  it('is matched to that client by its CRED_ID the next time the passwords are read, with the workbook’s password', async () => {
+    const { db, file, heldId } = await imported()
+    // Held, not attached: the loader's rows are the four that join a client, and nothing is unmatched.
+    const before = await workbookLogins(db, file, { today: TODAY }, NOW)
+    expect(before.rows.map((r) => r.credId)).toEqual(['CRED-0001', 'CRED-0002', 'CRED-0003', 'CRED-0004'])
+    expect(before.unmatched).toEqual([])
+
+    const ann = Number(clientByLegacy(db, 'C0002').id)
+    attributeHeld(db, partner, { id: heldId, clientId: ann }, NOW)
+    // The database never had the password: the held row kept none, and attaching it deleted the rest of its value.
+    expect(db.prepare('SELECT status, client_id, payload_enc FROM import_held_rows WHERE id = ?').get(heldId)).toEqual({ status: 'attributed', client_id: ann, payload_enc: null })
+    expect(JSON.stringify(db.prepare('SELECT * FROM import_held_rows').all())).not.toContain('made-up-')
+
+    const after = await workbookLogins(db, file, { today: TODAY }, NOW)
+    expect(after.unmatched).toEqual([])
+    expect(after.rows.map((r) => [r.credId, r.clientId !== null])).toEqual([
+      ['CRED-0001', true],
+      ['CRED-0002', true],
+      ['CRED-0003', true],
+      ['CRED-0004', true],
+      ['CRED-0005', true]
+    ])
+    // The workbook's row as the loader reads it now: its CLIENT_ID as written, matched by its CRED_ID.
+    expect(after.rows.find((r) => r.credId === 'CRED-0005')).toEqual({
+      credId: 'CRED-0005',
+      clientId: ann,
+      clientRef: 'C0099',
+      platform: 'HMRC Government Gateway',
+      loginId: 'orphan',
+      password: 'made-up-orphan-password',
+      lastVerified: null,
+      notes: 'Orphan row'
+    })
+
+    // The vault's preview gives it an outcome like any other row: waiting for the client's permission, not "No client matched".
+    await setUpVault(db, partner, { passphrase: 'a made-up vault passphrase', confirm: 'a made-up vault passphrase' }, NOW)
+    setGovernmentSignIn(db, partner, { allowed: true }, NOW)
+    const waiting = previewWorkbookLogins(db, manager, { sha256: file.sha256, rows: after.rows }, NOW)
+    expect(waiting.rows.find((r) => r.credId === 'CRED-0005')).toMatchObject({ client: { id: ann }, clientRef: 'C0099', outcome: 'needs_permission' })
+    expect(waiting.counts.unknown_client).toBe(0)
+    expect(JSON.stringify(waiting)).not.toContain('made-up-')
+    recordConsents(db, partner, { clientIds: [ann], givenOn: TODAY, method: 'signed_agreement' }, NOW)
+    const ready = previewWorkbookLogins(db, manager, { sha256: file.sha256, rows: after.rows }, NOW)
+    expect(ready.rows.find((r) => r.credId === 'CRED-0005')?.outcome).toBe('load')
+    loadWorkbookLogins(db, manager, { sha256: file.sha256, rows: after.rows }, ready.fingerprint, NOW)
+    expect(db.prepare("SELECT client_id, platform, login_id FROM credential_vault WHERE login_id = 'orphan'").all()).toEqual([{ client_id: ann, platform: 'HMRC Government Gateway', login_id: 'orphan' }])
+    expect(JSON.stringify(db.prepare('SELECT * FROM credential_secrets').all())).not.toContain('made-up-')
+  }, 60_000)
+
+  it('stays out of the loader once discarded: the row is still in the workbook, but the practice decided against it', async () => {
+    const { db, file, heldId } = await imported()
+    discardHeld(db, partner, { ids: [heldId] }, NOW)
+    const { rows, unmatched } = await workbookLogins(db, file, { today: TODAY }, NOW)
+    expect(rows.map((r) => r.credId)).toEqual(['CRED-0001', 'CRED-0002', 'CRED-0003', 'CRED-0004'])
+    expect(unmatched).toEqual([])
+  }, 60_000)
+
+  it('the loader’s read of the sheet changes nothing an import sees', async () => {
+    const file = await fixtureFile()
+    const imports = await masterWorkbook.extract(file, { today: TODAY })
+    const loaderRead: ExtractOptions = { today: TODAY, withOrphanLogins: true }
+    const loader = await masterWorkbook.extract(file, loaderRead)
+    expect(loader.excluded).toEqual(imports.excluded)
+    expect(loader.heldLogins).toEqual(imports.heldLogins)
+    expect(loader.findings).toEqual(imports.findings)
+    // Only the loader's rows gain the orphan, password and all, in sheet order (CRED-0005 is the last row).
+    expect(imports.logins.map((l) => l.credId)).not.toContain('CRED-0005')
+    expect(loader.logins.slice(0, imports.logins.length)).toEqual(imports.logins)
+    expect(loader.logins.slice(imports.logins.length)).toMatchObject([{ credId: 'CRED-0005', clientId: null, clientRef: 'C0099', password: 'made-up-orphan-password' }])
+  })
 })
 
 /**

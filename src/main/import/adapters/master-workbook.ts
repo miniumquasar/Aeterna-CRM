@@ -54,6 +54,15 @@ export interface ExtractOptions extends AdapterContext {
    * about what they hold. Never one of REQUIRED_SHEETS.
    */
   skipSheets?: readonly string[]
+  /**
+   * The vault loader's read (workbookLogins): a Credentials row whose
+   * CLIENT_ID joins no client is carried in `logins` too, password and all,
+   * with the CLIENT_ID as written, so the pipeline can match it by its
+   * CRED_ID once a partner has attached its held login to a client (07 §8
+   * (2)). An import never sets it: its rows, findings, held rows and counts
+   * are the same either way.
+   */
+  withOrphanLogins?: boolean
 }
 
 /** The register each sheet's findings concern, in the issue register's words. */
@@ -1150,12 +1159,25 @@ export const masterWorkbook: ImportAdapter = {
 
     // ── Credentials: auth codes to the client record; logins (with passwords) only to the vault's loader ──
     let passwords = 0
+    let loginRows = 0
     const credSheet = sheet('Credentials', 'CRED_ID')
     for (const rec of credSheet?.records ?? []) {
       const v = rec.values
       const source = ref(credSheet!, rec, 'CRED_ID')
       const password = typeof v.PASSWORD === 'number' ? String(v.PASSWORD) : text(v.PASSWORD)
       if (password) passwords += 1
+      const user = text(v.USER_ID)
+      /** The row as the vault's loader takes it; the pipeline matches it to a client. */
+      const login = (clientRef: string | null): CanonicalBundle['logins'][number] => ({
+        credId: source.id,
+        clientId: null,
+        clientRef,
+        platform: text(v.SYSTEM) ?? 'Unknown system',
+        loginId: user,
+        password,
+        lastVerified: isoDate(v.LAST_VERIFIED).value,
+        notes: cleanNote(v.NOTES)
+      })
       const clientKey = clientOf(rec, source)
       if (!clientKey) {
         // Held for triage (07 §7.2), without the password: the orphan_row finding stands.
@@ -1165,30 +1187,23 @@ export const masterWorkbook: ImportAdapter = {
           clientRef: text(v.CLIENT_ID),
           payload: { platform: text(v.SYSTEM), loginId: typeof v.USER_ID === 'number' ? String(v.USER_ID) : text(v.USER_ID), lastVerified: isoDate(v.LAST_VERIFIED).value, notes: cleanNote(v.NOTES) }
         })
+        // Only the loader's read carries the whole row, for a held login attached to a client since (07 §8 (2)).
+        if (ctx.withOrphanLogins && (user || password)) bundle.logins.push(login(text(v.CLIENT_ID)))
         continue
       }
       const auth = authCode(v.AUTH_CODE)
       if (auth.problem) finding('invalid_identifier', 'info', source, clientKey, 'Companies House authentication code is not 6 characters', 'Request a new code if needed.', 'AUTH_CODE')
       if (auth.value) setOnClient(clientKey, 'authCode', auth.value, source, 'AUTH_CODE')
-      const user = text(v.USER_ID)
       if (user || password) {
-        bundle.logins.push({
-          credId: source.id,
-          clientId: null,
-          clientRef: clientKey,
-          platform: text(v.SYSTEM) ?? 'Unknown system',
-          loginId: user,
-          password,
-          lastVerified: isoDate(v.LAST_VERIFIED).value,
-          notes: cleanNote(v.NOTES)
-        })
+        bundle.logins.push(login(clientKey))
+        loginRows += 1
       }
     }
     // A sheet left out on purpose was not read, so nothing is counted for it.
     if (!skipped.has('Credentials')) {
       const loadedLater = 'Import → The workbook’s passwords (Settings → Import → Import again, or load the passwords)'
       bundle.excluded.push({ what: 'Passwords', count: passwords, reason: 'Not written by the import. Loaded into the vault afterwards, from the workbook, once each client’s permission is on record.', later: loadedLater })
-      bundle.excluded.push({ what: 'Login IDs', count: bundle.logins.length, reason: 'Loaded into the vault with the passwords, not into the client record.', later: loadedLater })
+      bundle.excluded.push({ what: 'Login IDs', count: loginRows, reason: 'Loaded into the vault with the passwords, not into the client record.', later: loadedLater })
     }
 
     // ── The workbook's own issue log ────────────────────────────────────────
