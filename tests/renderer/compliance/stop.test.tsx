@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 /**
- * Stop deadlines… in the renderer (07 §36.5; P7.44): the three facts it
+ * Stop deadlines… in the renderer (07 §36.5; P7.44, P7.52f): the three facts it
  * asks for (the business ceased, trading stopped, or both with two dates
  * side by side), the preview with keep or not needed for each imported and
  * manual row, the status change offered only when the date is today or
  * earlier, and Undo, on the toast and on the banner, with main's refusal
- * shown as given when the status has changed since. Managers and partners
- * only. A fake main process and made-up data only.
+ * shown as given when the status has changed since; and Companies House's
+ * cessation date, offered with the preview and on the first step, filled
+ * in only by a person and sent only with the next preview. Managers and
+ * partners only. A fake main process and made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { StopPreview, StopResult, StopRow, UndoStopResult } from '@shared/contracts/compliance'
+import type { StopPreview, StopPreviewInput, StopResult, StopRow, UndoStopResult } from '@shared/contracts/compliance'
 import type { CivilDate } from '@shared/domain/dates'
 import { Toaster } from '@renderer/components/ui'
 import { StopDeadlinesView } from '@renderer/screens/compliance/stop/StopDeadlinesView'
@@ -238,6 +240,88 @@ describe('the preview and the stop', () => {
     await waitFor(() => expect(callsTo(bridge, 'deadlines.previewStop')).toHaveLength(2))
     expect(callsTo(bridge, 'deadlines.previewStop')[1]).toMatchObject({ ceasedOn: '2026-09-01' })
     expect(callsTo(bridge, 'deadlines.stop')).toHaveLength(0)
+  })
+})
+
+describe('Companies House’s cessation date (07 §36.5)', () => {
+  const CH_CEASED = '2026-09-15'
+  /** Main's preview for the dates sent, with Companies House's date suggested. */
+  const suggesting =
+    (suggestedCeasedOn: CivilDate | null = CH_CEASED): Answer =>
+    (req) => {
+      const r = req as StopPreviewInput
+      const ceasedOn = r.ceasedOn ?? null
+      const tradingCeasedOn = r.tradingCeasedOn ?? null
+      return ok(preview({ fact: r.fact, ceasedOn, tradingCeasedOn, from: (ceasedOn ?? tradingCeasedOn)!, suggestedCeasedOn }))
+    }
+
+  it('offers it with the preview and on the first step, and fills it in only when a person uses it', async () => {
+    const bridge = installBridge({ 'deadlines.previewStop': suggesting() })
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    expect(within(dialog).queryByTestId('stop-ch-suggestion')).toBeNull()
+    date(/^The business ceased on/, '2026-10-01')
+    await user.click(screen.getByTestId('stop-preview'))
+    await within(dialog).findByTestId('stop-preview-rows')
+    expect(within(dialog).getByTestId('stop-ch-suggestion').textContent).toContain('Companies House has 15 September 2026 as the date this business ceased')
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }))
+    const offer = within(dialog).getByTestId('stop-ch-suggestion')
+    expect((within(dialog).getByLabelText(/^The business ceased on/) as HTMLInputElement).value).toBe('2026-10-01')
+    await user.click(within(offer).getByRole('button', { name: 'Use Companies House’s date' }))
+    expect((within(dialog).getByLabelText(/^The business ceased on/) as HTMLInputElement).value).toBe(CH_CEASED)
+    expect(within(dialog).getByText('Companies House’s date: check it before you preview.')).toBeTruthy()
+    expect(within(dialog).queryByTestId('stop-ch-suggestion')).toBeNull()
+    // Nothing is sent until the person previews again, and nothing is stopped.
+    expect(callsTo(bridge, 'deadlines.previewStop')).toHaveLength(1)
+    await user.click(screen.getByTestId('stop-preview'))
+    await waitFor(() => expect(callsTo(bridge, 'deadlines.previewStop')).toHaveLength(2))
+    expect(callsTo(bridge, 'deadlines.previewStop')[1]).toEqual({ clientId: 1, fact: 'ceased', ceasedOn: CH_CEASED })
+    await within(dialog).findByTestId('stop-preview-rows')
+    expect(within(dialog).queryByTestId('stop-ch-suggestion')).toBeNull()
+    expect(callsTo(bridge, 'deadlines.stop')).toEqual([])
+  })
+
+  it('makes a trading stop alone both, keeping the day trading stopped, from the preview', async () => {
+    const bridge = installBridge({ 'deadlines.previewStop': suggesting() })
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    await user.click(within(dialog).getByRole('radio', { name: /^Trading stopped/ }))
+    date(/^Trading stopped on/, '2026-06-30')
+    await user.click(screen.getByTestId('stop-preview'))
+    await within(dialog).findByTestId('stop-preview-rows')
+    await user.click(within(within(dialog).getByTestId('stop-ch-suggestion')).getByRole('button', { name: 'Use Companies House’s date' }))
+    expect(within(dialog).getByRole('radio', { name: /^Both/ }).getAttribute('aria-checked')).toBe('true')
+    expect((within(dialog).getByLabelText(/^Trading stopped on/) as HTMLInputElement).value).toBe('2026-06-30')
+    expect((within(dialog).getByLabelText(/^The business ceased on/) as HTMLInputElement).value).toBe(CH_CEASED)
+    await user.click(screen.getByTestId('stop-preview'))
+    await waitFor(() => expect(callsTo(bridge, 'deadlines.previewStop')).toHaveLength(2))
+    expect(callsTo(bridge, 'deadlines.previewStop')[1]).toEqual({ clientId: 1, fact: 'both', ceasedOn: CH_CEASED, tradingCeasedOn: '2026-06-30' })
+  })
+
+  it('offers nothing when Companies House gives no date, or the date already given, and forgets it when the dialog closes', async () => {
+    installBridge({ 'deadlines.previewStop': suggesting(null) })
+    const user = userEvent.setup()
+    let dialog = await openDialog(user)
+    date(/^The business ceased on/, '2026-10-01')
+    await user.click(screen.getByTestId('stop-preview'))
+    await within(dialog).findByTestId('stop-preview-rows')
+    expect(within(dialog).queryByTestId('stop-ch-suggestion')).toBeNull()
+    cleanup()
+
+    installBridge({ 'deadlines.previewStop': suggesting() })
+    dialog = await openDialog(user)
+    date(/^The business ceased on/, CH_CEASED)
+    await user.click(screen.getByTestId('stop-preview'))
+    await within(dialog).findByTestId('stop-preview-rows')
+    expect(within(dialog).queryByTestId('stop-ch-suggestion')).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }))
+    date(/^The business ceased on/, '2026-10-01')
+    expect(within(dialog).getByTestId('stop-ch-suggestion')).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Stop deadlines' })).toBeNull())
+    await user.click(screen.getByTestId('deadlines-stop'))
+    dialog = await screen.findByRole('dialog', { name: 'Stop deadlines' })
+    expect(within(dialog).queryByTestId('stop-ch-suggestion')).toBeNull()
   })
 })
 

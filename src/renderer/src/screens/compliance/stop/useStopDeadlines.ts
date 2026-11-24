@@ -8,6 +8,14 @@
  * or both, each with its own date), then the preview, then the stop; and
  * Undo, on the banner and on the toast after stopping.
  *
+ * Companies House's cessation date (07 §36.5, C15.32c, C15.32d): for a
+ * company or LLP, the preview gives `suggestedCeasedOn` while Companies
+ * House's data is fresh. It is offered, never applied (OD-27 (a)): when it
+ * isn't the date the business ceased in the form, *Use Companies House's
+ * date* fills it in (a trading stop alone becomes both) and goes back to
+ * the first step, for a person to check it and preview again. The
+ * suggestion stays with the dialog until it closes.
+ *
  * The client edit dialog's offer on Ceased or Dissolved (07 §36.5, C15.30a)
  * arrives with `stop: 'facts'` in the client file's route: the dialog is
  * open at its first step while the route asks, for a manager or partner
@@ -80,6 +88,14 @@ export interface StopDeadlinesState {
   /** The preview, once it has come. */
   preview: StopPreview | null
   previewing: boolean
+  /**
+   * Companies House's cessation date from the last preview, for a person to
+   * confirm (never applied by itself); `filledIn` once it is the date the
+   * business ceased in the form. Null when Companies House gives none.
+   */
+  suggestion: { ceasedOn: CivilDate; filledIn: boolean } | null
+  /** Use Companies House's date: the date the business ceased becomes it (a trading stop alone becomes both), back at the first step. */
+  takeSuggestion: () => void
   /** Of the preview's imported and manual rows, the ids marked not needed; the others are kept. */
   notNeeded: ReadonlySet<number>
   setNotNeeded: (id: number, notNeeded: boolean) => void
@@ -126,6 +142,7 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
   const [ceasedOn, setCeasedOnRaw] = useState<CivilDate | null>(null)
   const [tradingCeasedOn, setTradingCeasedOnRaw] = useState<CivilDate | null>(null)
   const [preview, setPreview] = useState<StopPreview | null>(null)
+  const [suggested, setSuggested] = useState<CivilDate | null>(null)
   const [notNeeded, setNotNeededRaw] = useState<ReadonlySet<number>>(new Set())
   const [status, setStatusRaw] = useState<StopStatusChoice>(STATUS_UNCHANGED)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -163,6 +180,7 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
     setCeasedOnRaw(null)
     setTradingCeasedOnRaw(null)
     setPreview(null)
+    setSuggested(null)
     setNotNeededRaw(new Set())
     setStatusRaw(STATUS_UNCHANGED)
     fresh()
@@ -196,6 +214,7 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
       {
         onSuccess: (p) => {
           setPreview(p)
+          setSuggested(p.suggestedCeasedOn ?? null)
           setNotNeededRaw(new Set())
           setStatusRaw(STATUS_UNCHANGED)
           setStep('preview')
@@ -266,6 +285,16 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
     askPreview()
   }
 
+  /** Companies House's date as the date the business ceased, back at the first step to check and preview; nothing is sent. */
+  const takeSuggestion = (): void => {
+    if (!suggested || working) return
+    if (fact === 'trading') setFactRaw('both')
+    setCeasedOnRaw(suggested)
+    setPreview(null)
+    setStep('facts')
+    fresh()
+  }
+
   const from = stoppedOn ?? tradingStoppedOn
   const offered = available && manager
 
@@ -293,6 +322,8 @@ export function useStopDeadlines(clientId: number, { available, stoppedOn, tradi
     setTradingCeasedOn: changed(setTradingCeasedOnRaw),
     preview,
     previewing: previewStop.isPending,
+    suggestion: suggested ? { ceasedOn: suggested, filledIn: fact !== 'trading' && ceasedOn === suggested } : null,
+    takeSuggestion,
     notNeeded,
     setNotNeeded: (id, yes) => {
       setNotNeededRaw((s) => {
