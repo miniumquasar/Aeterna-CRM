@@ -5,7 +5,8 @@
  * row. Owned by the work domain.
  */
 import { useState } from 'react'
-import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_STATUS_LABELS, type TaskInput, type TaskPriority, type TaskRow, type TaskStatus } from '@shared/contracts/work'
+import type { TaskInput, TaskPriority, TaskRow, TaskStatus } from '@shared/contracts/work'
+import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_STATUS_LABELS } from '@shared/domain/work'
 import { addDays, formatCivilDate } from '@shared/domain/dates'
 import { DateInput, Field, GlassButton, Segmented, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
