@@ -3626,12 +3626,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.70 Split `screens/auth/people/PersonDialog.tsx`
   - Why: R-06 (280 lines; 0 q, 5 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/auth/people/PersonDialog.tsx`, `src/renderer/src/screens/auth/people/PersonDialogView.tsx` (new), `src/renderer/src/screens/auth/people/usePersonDialog.ts` (new)
+  - Files: `src/renderer/src/screens/auth/people/PersonDialogView.tsx` (new), `src/renderer/src/screens/auth/people/usePersonDialog.ts` (new); the container `PersonDialog.tsx` moves onto them in P3.70a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `usePersonDialog(person, onClose, lockAfter)` holds the dialog's six mutations (`people.update` for the details, invalidating through `PERSON_DETAILS_QUERIES`; `people.setRole`, `people.setAccess`, `people.unlock`, `people.turnOffSecondFactor` and `people.remove`, invalidating through `PEOPLE_QUERIES`; both constants defined and exported there, as the auth domain had none) and its direct `people.removalCheck` call, with the same toasts and asks (making someone a partner, turning access off, turning off the second factor with the partner's password again through `withReauth`, and removing once the check allows it), the refused removal kept to show why, the temporary password dialog's open state, the details as typed with the dialog's own checks (a name, and an email that looks like one or none) and main's refusal by field, and Open Your sign-in (closing and going to the account section); `PersonDialogView.tsx` exports `PersonDialogView` (the modal's frame, its title and description from the person, its body as children) and `PersonBodyView` (the details, role, signing in and removing, or for the partner themselves only the details and the way to Your sign-in) drawn from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; tests in `tests/renderer/auth` (`people.test.tsx`, `totp.test.tsx`) already exercise the dialog, so no characterisation test is added (§3H); with P3.70a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-person-dialog`
   - Commit: `refactor(auth): split PersonDialog into a hook and a presenter`
+
+- [ ] P3.70a Draw the person dialog from its hook and presenter
+  - Why: R-06; split off P3.70 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/auth/people/PersonDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.70
+  - Acceptance: `PersonDialog.tsx` keeps its file name and its `PersonDialog` export with the same props (`person`, `onClose`, `lockAfter`), so `PeopleSection.tsx` does not change; it draws `PersonDialogView` with the person and, while one is shown, an inner body keyed by their id that calls `usePersonDialog()` and draws `PersonBodyView` with what it returns, so what was typed, a refused removal and the saves under way start afresh for each person as before (the inner `PersonBody`, `DetailsForm` and `Section` go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 93 to 92 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.70 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-person-dialog`
+  - Commit: `refactor(auth): draw the person dialog from its hook and presenter`
 
 - [ ] P3.71 Split `screens/activity/NotificationsTab.tsx`
   - Why: R-06 (147 lines; 2 q, 4 m, 0 e, 0 c)
