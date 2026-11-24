@@ -29,7 +29,8 @@
  *                so the client must not look complete. Adding the service
  *                closes it; a person may waive it with a reason.
  */
-import { CLIENT_TYPE_LABELS, type ClientType, type PersonRef } from '@shared/contracts/clients'
+import type { ClientType, PersonRef } from '@shared/contracts/clients'
+import { CLIENT_TYPE_LABELS } from '@shared/domain/clients'
 import type { ClientGapItem, ClientGaps, GapClientRow, GapsWorklist, MarkGapInput, RecheckGapsResult, Requirement } from '@shared/contracts/compliance'
 import { isNoLongerClient, liveClientsSql } from '@shared/domain/client-status'
 import { VAT_EVIDENCE_WITHOUT_SERVICE } from '@shared/domain/deadlines'
