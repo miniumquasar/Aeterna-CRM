@@ -329,6 +329,45 @@ describe('the client file’s References tab', () => {
     expect(screen.queryByText('Permission to hold sign-in details')).toBeNull()
     expect(screen.getByText(/A partner sets the vault up once/)).toBeTruthy()
   })
+
+  it('marks the further reference a data issue points at and brings it into view, and ignores a recordId it doesn’t hold', async () => {
+    // jsdom draws no layout, so it has no scrollIntoView: record which elements are asked to come into view.
+    const proto = HTMLElement.prototype as { scrollIntoView?: HTMLElement['scrollIntoView'] }
+    const original = proto.scrollIntoView
+    const scrolled: HTMLElement[] = []
+    proto.scrollIntoView = function (this: HTMLElement): void {
+      scrolled.push(this)
+    }
+    try {
+      installBridge({ 'references.forClient': () => ok(sheet({ identifiers: [identifier(), identifier({ id: 10, kind: 'eori_xi', kindLabel: 'EORI number (XI)', value: 'XI123456782000' })] })) })
+      useRouter.getState().navigate('clientFile', { clientId: 1, tab: 'references', recordId: 10 })
+      renderWithApp(<ClientReferencesTab clientId={1} />)
+      const row = await screen.findByRole('row', { name: 'Open the EORI number (XI)' })
+      expect(row.getAttribute('aria-current')).toBe('true')
+      expect(screen.getByRole('row', { name: 'Open the EORI number (GB)' }).getAttribute('aria-current')).toBeNull()
+      expect(scrolled.length).toBeGreaterThan(0)
+      expect(scrolled.every((el) => el === row)).toBe(true)
+      cleanup()
+      scrolled.length = 0
+
+      // A record that isn't one of this client's further references: nothing is marked or scrolled to.
+      useRouter.getState().navigate('clientFile', { clientId: 1, tab: 'references', recordId: 77 })
+      renderWithApp(<ClientReferencesTab clientId={1} />)
+      const table = await screen.findByRole('table', { name: 'Further references' })
+      expect(within(table).getAllByRole('row').filter((r) => r.hasAttribute('aria-current'))).toHaveLength(0)
+      expect(scrolled).toHaveLength(0)
+      cleanup()
+
+      // Another client's file names its own records, not this client's.
+      useRouter.getState().navigate('clientFile', { clientId: 2, tab: 'references', recordId: 10 })
+      renderWithApp(<ClientReferencesTab clientId={1} />)
+      expect((await screen.findByRole('row', { name: 'Open the EORI number (XI)' })).hasAttribute('aria-current')).toBe(false)
+      expect(scrolled).toHaveLength(0)
+    } finally {
+      if (original) proto.scrollIntoView = original
+      else delete proto.scrollIntoView
+    }
+  })
 })
 
 describe('Settings → Vault', () => {

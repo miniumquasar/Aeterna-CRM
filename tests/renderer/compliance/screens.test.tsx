@@ -422,6 +422,38 @@ describe('the client file’s Deadlines tab', () => {
     expect(await screen.findByRole('heading', { name: 'Historic periods' })).toBeTruthy()
     expect(within(screen.getByRole('table', { name: 'Historic periods' })).getByText('No filing date recorded')).toBeTruthy()
   })
+
+  it('opens the deadline a data issue points at, and takes it out of the route on closing', async () => {
+    const forClient: ClientDeadlines = { client: CLIENT, open: [vat], openGroups: openGroups([vat]), done: [], historic: [past], cannotWorkOut: [], noLonger: false, stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 0, hasDeadlineServices: true, today: TODAY }
+    installBridge({ 'deadlines.forClient': () => ok(forClient), 'deadlines.get': (req) => ok((req as { id: number }).id === past.id ? past : vat), 'people.directory': () => ok([]) })
+    useRouter.getState().navigate('clientFile', { clientId: 1, tab: 'deadlines', recordId: 12 })
+    const user = userEvent.setup()
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    const dialog = await screen.findByRole('dialog', { name: 'VAT return' })
+    expect(within(dialog).getByText('Period ending 31 Mar 2019 · Alder Bakeries Ltd (CL0001)')).toBeTruthy()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Replaced, so Back goes to where the person was before, not to the dialog again.
+    expect(useRouter.getState().location).toEqual({ id: 'clientFile', params: { clientId: 1, tab: 'deadlines' } })
+    expect(useRouter.getState().back).toEqual([{ id: 'home', params: {} }])
+    // A row still opens its own deadline.
+    await user.click(within(screen.getByRole('table', { name: 'Open deadlines' })).getByRole('row', { name: /Open VAT return for Alder Bakeries Ltd/ }))
+    expect(await screen.findByRole('dialog', { name: 'VAT return' })).toBeTruthy()
+  })
+
+  it('ignores a recordId that names none of the client’s deadlines, or names them on another client’s file', async () => {
+    const forClient: ClientDeadlines = { client: CLIENT, open: [vat], openGroups: openGroups([vat]), done: [], historic: [past], cannotWorkOut: [], noLonger: false, stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 0, hasDeadlineServices: true, today: TODAY }
+    installBridge({ 'deadlines.forClient': () => ok(forClient), 'deadlines.get': () => ok(past), 'people.directory': () => ok([]) })
+    useRouter.getState().navigate('clientFile', { clientId: 1, tab: 'deadlines', recordId: 99 })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByRole('heading', { name: 'Open deadlines' })).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    cleanup()
+    useRouter.getState().navigate('clientFile', { clientId: 2, tab: 'deadlines', recordId: 12 })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByRole('heading', { name: 'Open deadlines' })).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })
 
 describe('a historic period', () => {
