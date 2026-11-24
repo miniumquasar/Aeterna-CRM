@@ -161,7 +161,24 @@ export interface CanonicalIssue extends Keyed {
   status: IssueStatus
   resolvedAt: CivilDate | null
   waivedReason: string | null
+  /** The two values a choose-a-value finding offers (07 §9 row 5); absent on every other finding. */
+  choice?: CanonicalChoice
 }
+
+/**
+ * The two values a choose-a-value finding offers, so the register can apply
+ * the other in one step (07 §9 row 5). `value`: the source gave one field two
+ * values; `kept` is the one the bundle carries (the first read) and `other`
+ * the one set aside, each as read, and `record` and `field` name the field in
+ * the bundle's own terms. The projection maps them to this schema's table and
+ * column, and offers none for a value sealed on the record. `due_date`: the
+ * source's due date for a period, which was kept, and the statutory rule's.
+ */
+export type CanonicalChoice =
+  | { of: 'value'; record: 'client'; field: 'utr' | 'nino' | 'authCode' | 'vatNumber' | 'ctUtr' | 'payeRef' | 'accountsOfficeRef'; kept: string; other: string }
+  | { of: 'value'; record: 'contact'; field: 'personalCode'; kept: string; other: string }
+  | { of: 'value'; record: 'payroll_scheme'; field: 'accountsOfficeRef'; kept: string; other: string }
+  | { of: 'due_date'; workbook: CivilDate; rule: CivilDate }
 
 /**
  * An Email_Directory row the workbook did not attribute to a known client,

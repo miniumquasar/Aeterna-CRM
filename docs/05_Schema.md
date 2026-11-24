@@ -2137,7 +2137,7 @@ Columns:
 | `note` | TEXT |  |  |  | Added by `0702_issue_notes`. |
 | `status_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Added by `0702_issue_notes`. |
 | `status_at` | TEXT |  |  |  | instant, ISO 8601 UTC (not CHECKed) Added by `0702_issue_notes`. |
-| `params_json` | TEXT |  |  | `params_json IS NULL OR json_valid(params_json)` | Added by `0704_issue_params`. The two values a choose-a-value issue offers, as JSON, so the register can apply the other one in one step (07 §9 row 5): for `conflicting_value` `{ table, column, kept, other }`, for `due_date_differs_from_rule` `{ workbook, rule }` as civil dates (filled by P5.37a); NULL for every other issue. Hidden in the Data explorer (`import-dictionary.ts`). |
+| `params_json` | TEXT |  |  | `params_json IS NULL OR json_valid(params_json)` | Added by `0704_issue_params`. The two values a choose-a-value issue offers, as JSON, so the register can apply the other one in one step (07 §9 row 5): for `conflicting_value` `{ table, column, kept, other }`, each value as the column holds it, the row being the issue's client, or the client's contact or PAYE scheme holding `kept`; for `due_date_differs_from_rule` `{ workbook, rule }` as civil dates, the workbook's kept (written by the import's projection, `project.ts` `issueParams`, P5.37a; the adapter names the two values, P5.37aa); NULL for every other issue, and for a sealed value (a NINO or an authentication code), which is never written in clear. Hidden in the Data explorer (`import-dictionary.ts`). |
 
 Table constraints:
 

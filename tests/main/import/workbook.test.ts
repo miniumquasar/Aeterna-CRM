@@ -23,7 +23,7 @@ import { addDeadline, editDeadline } from '@main/records/compliance/manual'
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
-import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeVat, staleFixtureSheets, withRows, writeFixtureWorkbook } from '../../fixtures/workbook'
+import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeUtr, makeVat, staleFixtureSheets, withRows, writeFixtureWorkbook } from '../../fixtures/workbook'
 import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
 import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
 import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
@@ -1629,4 +1629,54 @@ describe('a stale workbook imported at a later today', () => {
       { period_end: '2026-06-30' }
     ])
   }, 60_000)
+})
+
+/**
+ * 07 §9 row 5 (P5.37a): a choose-a-value finding carries its two values in
+ * data_issues.params_json, so the register can apply the other in one step.
+ */
+describe('a choose-a-value finding carries both values (P5.37a)', () => {
+  afterEach(() => {
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+  })
+
+  it('a due date the rule disagrees with: the workbook’s date and the rule’s, read back from the register', async () => {
+    const { db } = freshDb()
+    const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`)
+    // Rowan Fields (C0006): the calendar's 2025-26 return due 15 Jan 2027, where the statutory rule gives 31 Jan 2027.
+    const sheets = withRows('Deadline_Calendar', (rows) => rows.map((r) => (r[0] === 'DL-0009' ? [...r.slice(0, 4), day('2027-01-15'), ...r.slice(5)] : r)))
+    const file = await fixtureFile('due-rule-params.xlsx', sheets)
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const row = db.prepare("SELECT kind, client_id, params_json FROM data_issues WHERE dedupe_key = 'import:due_rule:DL-0009'").get() as { kind: string; client_id: number; params_json: string | null }
+    expect(row).toMatchObject({ kind: 'due_date_differs_from_rule', client_id: clientByLegacy(db, 'C0006').id })
+    expect(JSON.parse(row.params_json!)).toEqual({ workbook: '2027-01-15', rule: '2027-01-31' })
+    // No other kind of issue carries any.
+    expect(count(db, 'data_issues', "params_json IS NOT NULL AND kind NOT IN ('due_date_differs_from_rule', 'conflicting_value')")).toBe(0)
+  }, 60_000)
+
+  it('two values for one field: the table and column, and the value kept and the other as the column holds them; none for a sealed value', async () => {
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    const otherUtr = makeUtr('111222333')
+    const base = { severity: 'warning' as const, kind: 'conflicting_value', title: 'Two different values for one field', detail: 'Confirm which is right.', status: 'open' as const, resolvedAt: null, waivedReason: null }
+    bundle.findings.push(
+      { ...base, key: 'choice:ct_utr', source: { sheet: 'Corporation_Tax', row: 3, id: 'CT-0002' }, clientKey: 'C0001', entity: 'deadline', field: 'CT_UTR', choice: { of: 'value', record: 'client', field: 'ctUtr', kept: UTR_ALDER, other: `${otherUtr.slice(0, 5)} ${otherUtr.slice(5)}` } },
+      { ...base, key: 'choice:ao', source: { sheet: 'Payroll_PAYE', row: 3, id: 'PAY-0002' }, clientKey: 'C0001', entity: 'payroll_scheme', field: 'ACCOUNTS_OFFICE_REF', choice: { of: 'value', record: 'payroll_scheme', field: 'accountsOfficeRef', kept: '123PA00123456', other: '123pa 0065 4321' } },
+      { ...base, key: 'choice:code', source: { sheet: 'Confirmation_Statement', row: 2, id: 'CS-0001' }, clientKey: 'C0001', entity: 'client_contact', field: 'PERSONAL_CODE', choice: { of: 'value', record: 'contact', field: 'personalCode', kept: 'Q7R-K2LM-9XZ4', other: 'Q7R-K2LM-0000' } },
+      { ...base, key: 'choice:nino', source: { sheet: 'Self_Assessment', row: 2, id: 'SA-0001' }, clientKey: 'C0002', entity: 'client', field: 'NINO', choice: { of: 'value', record: 'client', field: 'nino', kept: 'AB123456C', other: 'AB654321C' } }
+    )
+    const intents = project(bundle, { today: TODAY, people: [] }).intents
+    const params = (key: string): unknown => {
+      const raw = intents.find((i) => i.table === 'data_issues' && i.key === key)?.values.params_json
+      return typeof raw === 'string' ? JSON.parse(raw) : raw
+    }
+    expect(params('choice:ct_utr')).toEqual({ table: 'clients', column: 'ct_utr', kept: UTR_ALDER, other: otherUtr })
+    expect(params('choice:ao')).toEqual({ table: 'payroll_schemes', column: 'accounts_office_ref', kept: '123PA00123456', other: '123PA00654321' })
+    expect(params('choice:code')).toEqual({ table: 'client_contacts', column: 'ch_personal_code', kept: 'Q7R-K2LM-9XZ4', other: 'Q7R-K2LM-0000' })
+    // A sealed value is never written in clear: the issue offers no one-click fix.
+    expect(params('choice:nino')).toBeNull()
+    // Every data issue intent names the column, so the engine's schema-drift guard checks it.
+    expect(intents.filter((i) => i.table === 'data_issues').every((i) => 'params_json' in i.values)).toBe(true)
+  })
 })

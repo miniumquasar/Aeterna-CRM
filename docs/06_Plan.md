@@ -6029,17 +6029,26 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
 
 - [ ] P5.37a Fill the params for the two choose-a-value kinds
   - Why: §9 row 5
-  - Files: `src/main/import/core/project.ts`, `tests/main/import/workbook.test.ts`
+  - Files: `src/main/import/core/project.ts`, `src/main/import/core/canonical.ts` (the finding's `choice`, which the adapter needs to hand the two values over), `tests/main/import/workbook.test.ts`; the adapter's part, a fourth code file, is P5.37aa (rule 2)
   - Depends on: P5.37
-  - Acceptance: `conflicting_value` findings carry `{ table, column, kept, other }` and `due_date_differs_from_rule` findings carry `{ workbook: CivilDate, rule: CivilDate }` in `params_json` (the import intent includes the column; the schema-drift guard passes); a test reads both back.
+  - Acceptance: `conflicting_value` findings carry `{ table, column, kept, other }` and `due_date_differs_from_rule` findings carry `{ workbook: CivilDate, rule: CivilDate }` in `params_json` (the import intent includes the column; the schema-drift guard passes); a test reads both back. A sealed value (the NINO, the authentication code) is never written in clear: its issue's `params_json` is NULL. Here the conflicting-value mapping is proved through `project()` with a finding that carries its `choice`; P5.37aa makes the adapter set it.
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(import): carry both values on a choose-a-value finding`
 
+- [ ] P5.37aa The workbook's conflicting-value findings name both values
+  - Why: §9 row 5; split from P5.37a under rule 2 (the canonical `choice`, the projection, the adapter and the test were four code files)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.37a
+  - Acceptance: the master workbook adapter's three `conflicting_value` findings (a client reference read twice, a director's personal code, a PAYE scheme's Accounts Office reference) carry `choice: { of: 'value', record, field, kept, other }`, `kept` the value the bundle carries and `other` the one set aside; after a commit, a workbook giving one client two valid Corporation Tax UTRs leaves a `conflicting_value` issue whose `params_json` is `{ table: 'clients', column: 'ct_utr', kept, other }`, and one giving a client two NINOs leaves it NULL; a test reads both back.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(import): name both values on the workbook's conflicting-value findings`
+
 - [ ] P5.37b Use the other value in one step: the service
   - Why: §9 row 5
   - Files: `src/shared/contracts/aml.ts` (the request type; no channel yet), `src/main/records/aml/issues.ts`, `tests/main/aml/issues.test.ts`
-  - Depends on: P5.37a
+  - Depends on: P5.37a, P5.37aa
   - Acceptance: `applyValue(db, actor, { id, choice: 'other' | 'rule' }, now)` returns the `DataIssue`; for `conflicting_value` it writes `other` to the named client column through the clients domain's save path (never raw SQL on another domain's table); for `due_date_differs_from_rule` it sets the deadline's `due_date` to the rule's date with a basis sentence through compliance; then resolves the issue; audited through the domain that wrote plus `issues.applyValue`; refused `conflict` when `params_json` is missing; tests cover both kinds, the audit entries and the refusal.
   - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
