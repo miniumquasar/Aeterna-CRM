@@ -7,11 +7,16 @@
  * as a warning badge. For a manager or partner, *Change the accounting
  * period…* in the card's header; on an assumed-shortened period, *Confirm
  * as shortened* and *It was extended*; on a recorded one, *Change…* and
- * *Remove*. The Change dialog (ChangePeriodView) opens over it. Visual only
- * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
- * does comes from useAccountingPeriods(). Owned by the compliance domain.
+ * *Remove*. Above the periods, Companies House's notes where its period or
+ * accounts due date differs, each with its action for a manager or
+ * partner: *Record Companies House's period* (the Change dialog,
+ * prefilled) or *Use Companies House's date* (an override, asked first);
+ * nothing is applied without a person (C15.32d). The Change dialog
+ * (ChangePeriodView) opens over it. Visual only (CLAUDE.md, State
+ * Separation; 03_UI_Spec §7.1): everything it shows and does comes from
+ * useAccountingPeriods(). Owned by the compliance domain.
  */
-import { CalendarRange, Check, Pencil, Trash2, TrendingUp } from 'lucide-react'
+import { CalendarCheck, CalendarRange, Check, Landmark, Pencil, Trash2, TrendingUp } from 'lucide-react'
 import type { AccountingPeriodChange, ListedPeriod } from '@shared/contracts/compliance'
 import { formatYearEnd } from '@shared/domain/clients'
 import { GlassBadge, GlassCard, GlassTable, Loading, type Column } from '@renderer/components/ui'
@@ -19,7 +24,7 @@ import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatDate, plural } from '@renderer/lib/format'
 import { ClientProblem, QuietEmpty } from '@renderer/screens/clients/kit/ui'
 import { ChangePeriodView } from './ChangePeriodView'
-import type { AccountingPeriodsState } from './useAccountingPeriods'
+import type { AccountingPeriodsState, ChNoteState } from './useAccountingPeriods'
 
 /** How a recorded period changed, after its source: 'Recorded · shortened'. */
 const CHANGE_WORDS: Record<AccountingPeriodChange, string> = {
@@ -59,15 +64,19 @@ export function AccountingPeriodsView(s: AccountingPeriodsState): JSX.Element | 
         ) : !d ? (
           <Loading label="Loading the accounting periods…" />
         ) : d.periods.length === 0 ? (
-          <div className="px-2 py-2">
-            <QuietEmpty
-              icon={CalendarRange}
-              title="No periods yet"
-              body="Periods are worked out from the client’s year end and incorporation date. Add the year end on the record, or record a period with Change the accounting period…."
-            />
+          <div className="flex flex-col gap-3">
+            <CompaniesHouseNotes notes={s.companiesHouse} />
+            <div className="px-2 py-2">
+              <QuietEmpty
+                icon={CalendarRange}
+                title="No periods yet"
+                body="Periods are worked out from the client’s year end and incorporation date. Add the year end on the record, or record a period with Change the accounting period…."
+              />
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-3">
+            <CompaniesHouseNotes notes={s.companiesHouse} />
             {assumed && (
               <p role="note" className="mx-2 rounded-xl border border-warning/25 bg-warning-soft px-3 py-2 text-[13px] leading-5 text-fg">
                 The year end changed, so a period that ends sooner was taken as shortened. Confirm it, or record that it was extended: its deadlines follow what is recorded.
@@ -79,6 +88,34 @@ export function AccountingPeriodsView(s: AccountingPeriodsState): JSX.Element | 
       </GlassCard>
       {s.dialog.open && <ChangePeriodView {...s.dialog} />}
     </>
+  )
+}
+
+/** Companies House's notes, each with its action when it is offered. */
+function CompaniesHouseNotes({ notes }: { notes: readonly ChNoteState[] }): JSX.Element | null {
+  if (notes.length === 0) return null
+  return (
+    <section aria-label="Companies House" className="mx-2 flex flex-col gap-2" data-testid="period-ch-notes">
+      {notes.map((n) => (
+        <div key={n.key} role="note" data-ch-note={n.code} className="flex flex-wrap items-center gap-3 rounded-xl border border-info/25 bg-info-soft px-3 py-2">
+          <Landmark size={15} className="shrink-0 text-info" aria-hidden />
+          <p className="min-w-0 flex-1 text-[13px] leading-5 text-fg">{n.message}</p>
+          {n.offered && (
+            <WriteButton
+              size="sm"
+              icon={n.code === 'ch_period_differs' ? CalendarRange : CalendarCheck}
+              onClick={n.act}
+              loading={n.acting}
+              disabled={n.disabled}
+              data-print="hide"
+              data-testid={n.code === 'ch_period_differs' ? 'period-ch-record' : 'period-ch-use-date'}
+            >
+              {n.actionLabel}
+            </WriteButton>
+          )}
+        </div>
+      ))}
+    </section>
   )
 }
 

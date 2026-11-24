@@ -3,19 +3,23 @@
  * The Accounting periods card on the client file's Deadlines tab, its
  * Change the accounting period… dialog, and the client edit dialog's
  * year-end hint and Stop deadlines… offer (07 §36.5, §36.7; P7.50, P7.50a,
- * P7.50b): each period listed with its source, the change and row actions
+ * P7.50b, P7.52d): each period listed with its source, the change and row actions
  * for managers and partners only; the three modes and what each sends to
  * the preview (the AA01 date asked for a shortened or extended change, the
  * 7-day option); the preview's check and rows, then the save with its
  * reason; Confirm as shortened and It was extended opening the dialog
  * prefilled; and choosing Ceased or Dissolved offering Stop deadlines…,
- * which saves the changes and opens the Stop dialog on the Deadlines tab.
+ * which saves the changes and opens the Stop dialog on the Deadlines tab;
+ * and Companies House's notes on the card, for everyone, with *Record
+ * Companies House's period* (the dialog prefilled, then the preview and the
+ * save) and *Use Companies House's date* (asked first, then the override)
+ * for a manager or partner, nothing sent before a person acts.
  * A fake main process and made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ClientDeadlines, ListedPeriod, PeriodList, PeriodPreview, PeriodPreviewInput, PeriodSaveResult } from '@shared/contracts/compliance'
+import type { ClientDeadlines, ListedPeriod, PeriodChNote, PeriodList, PeriodPreview, PeriodPreviewInput, PeriodSaveResult } from '@shared/contracts/compliance'
 import { Toaster } from '@renderer/components/ui'
 import { ClientEditDialog } from '@renderer/screens/clients/ClientEditDialog'
 import ClientDeadlinesTab from '@renderer/screens/compliance/ClientDeadlinesTab'
@@ -71,8 +75,41 @@ const shortened = period({ id: 7, startsOn: '2025-04-01', endsOn: '2025-12-31', 
 const workedOut = period({ startsOn: '2026-01-01', endsOn: '2026-12-31', source: 'worked_out', sourceLabel: 'Worked out' })
 const assumed = period({ startsOn: '2026-04-01', endsOn: '2026-12-31', source: 'assumed_shortened', sourceLabel: 'Assumed shortened' })
 
-function list(periods: ListedPeriod[]): PeriodList {
-  return { clientId: 1, client: CLIENT.name, yearEnd: { month: 12, day: 31 }, periods }
+function list(periods: ListedPeriod[], companiesHouse?: PeriodChNote[]): PeriodList {
+  return { clientId: 1, client: CLIENT.name, yearEnd: { month: 12, day: 31 }, periods, ...(companiesHouse ? { companiesHouse } : {}) }
+}
+
+/** Companies House's next accounts made up to 31 Mar 2027: the worked-out period extended, the year end 31 March from now on. */
+const NEXT_REASON = 'Companies House has the next accounts made up to 31 Mar 2027, for the period from 1 Jan 2026.'
+const chNext: PeriodChNote = {
+  code: 'ch_period_differs',
+  which: 'next',
+  companiesHouse: { startsOn: '2026-01-01', endsOn: '2027-03-31' },
+  ours: { start: '2026-01-01', end: '2026-12-31' },
+  message: 'Companies House has the next accounts made up to 31 Mar 2027, and the client’s file has the period 1 Jan 2026 to 31 Dec 2026. Check the period with Companies House, or use Record Companies House’s period.',
+  record: { clientId: 1, id: null, scope: 'accounts', startsOn: '2026-01-01', endsOn: '2027-03-31', change: 'extended', origin: 'companies_house', reason: NEXT_REASON, yearEnd: { month: 3, day: 31 } }
+}
+
+/** Companies House's last accounts filed to 30 Nov 2025: the recorded shortened period (id 7) shorter still, the year end left as it is. */
+const LAST_REASON = 'Companies House has the last accounts filed for 1 Apr 2025 to 30 Nov 2025.'
+const chLast: PeriodChNote = {
+  code: 'ch_period_differs',
+  which: 'last',
+  companiesHouse: { startsOn: '2025-04-01', endsOn: '2025-11-30' },
+  ours: { start: '2025-04-01', end: '2025-12-31' },
+  message: 'Companies House has the last accounts filed for 1 Apr 2025 to 30 Nov 2025, and the client’s file has the period 1 Apr 2025 to 31 Dec 2025. Check the period with Companies House, or use Record Companies House’s period.',
+  record: { clientId: 1, id: 7, scope: 'accounts', startsOn: '2025-04-01', endsOn: '2025-11-30', change: 'shortened', origin: 'companies_house', reason: LAST_REASON, yearEnd: null }
+}
+
+/** Companies House's accounts due date for the period ending 31 Dec 2026, with its open accounts row (id 41) to change. */
+const DUE_WHY = 'Companies House has the accounts for the period ending 31 Dec 2026 due on 31 Oct 2027.'
+const chDue: PeriodChNote = {
+  code: 'ch_due_differs',
+  period: { start: '2026-01-01', end: '2026-12-31' },
+  ours: '2027-09-30',
+  companiesHouse: '2027-10-31',
+  message: 'Companies House has the accounts for the period ending 31 Dec 2026 due on 31 Oct 2027, and the client’s file has 30 Sep 2027. Check the date with Companies House, or choose Use Companies House’s date.',
+  use: { id: 41, dueDate: '2027-10-31', why: DUE_WHY }
 }
 
 /** What main's preview answers for the input sent: the period as given, with no deadline changes unless asked. */
@@ -343,6 +380,131 @@ describe('an assumed-shortened period', () => {
     expect(field(dialog, /^First day/).value).toBe('2026-04-01')
     expect(field(dialog, /^Last day/).value).toBe('2027-12-31')
     expect((within(dialog).getByRole('combobox', { name: /^How the period changed/ }) as HTMLSelectElement).value).toBe('extended')
+  })
+})
+
+describe('Companies House’s notes on the card', () => {
+  it('shows each note with its action to a partner, and sends nothing until a person acts', async () => {
+    const bridge = installBridge({ 'deadlines.forClient': () => ok(forClient()), 'accountingPeriods.list': () => ok(list([workedOut], [chNext, chDue])) })
+    renderTab()
+    const notes = await screen.findByRole('region', { name: 'Companies House' })
+    const [period, due] = within(notes).getAllByRole('note')
+    expect(period!.textContent).toContain('Companies House has the next accounts made up to 31 Mar 2027')
+    expect(within(period!).getByRole('button', { name: 'Record Companies House’s period' })).toBeTruthy()
+    expect(due!.textContent).toContain('due on 31 Oct 2027, and the client’s file has 30 Sep 2027')
+    expect(within(due!).getByRole('button', { name: 'Use Companies House’s date' })).toBeTruthy()
+    // Above the periods, and nothing applied by itself.
+    expect(notes.compareDocumentPosition(screen.getByRole('table', { name: 'Accounting periods' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(callsTo(bridge, 'accountingPeriods.preview')).toEqual([])
+    expect(callsTo(bridge, 'accountingPeriods.save')).toEqual([])
+    expect(callsTo(bridge, 'deadlines.edit')).toEqual([])
+  })
+
+  it('shows the notes to staff with neither action, and no notes while Companies House agrees', async () => {
+    installBridge({ 'auth.status': signedIn('staff'), 'deadlines.forClient': () => ok(forClient()), 'accountingPeriods.list': () => ok(list([workedOut], [chNext, chDue])) })
+    renderTab()
+    const notes = await screen.findByRole('region', { name: 'Companies House' })
+    expect(within(notes).getAllByRole('note')).toHaveLength(2)
+    await waitFor(() => expect(screen.queryByTestId('period-change')).toBeNull())
+    expect(within(notes).queryByRole('button')).toBeNull()
+    cleanup()
+
+    installBridge({ 'deadlines.forClient': () => ok(forClient()), 'accountingPeriods.list': () => ok(list([workedOut], [])) })
+    renderTab()
+    await screen.findByRole('table', { name: 'Accounting periods' })
+    expect(screen.queryByTestId('period-ch-notes')).toBeNull()
+  })
+
+  it('Record Companies House’s period opens the dialog prefilled, changing the year end from now on, then previews and saves it as Companies House’s', async () => {
+    const bridge = installBridge({
+      'deadlines.forClient': () => ok(forClient()),
+      'accountingPeriods.list': () => ok(list([workedOut], [chNext])),
+      'accountingPeriods.preview': previewing(),
+      'accountingPeriods.save': (req) => ok({ ...previewOf(req as PeriodPreviewInput), periodId: 9 } satisfies PeriodSaveResult)
+    })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await screen.findByTestId('period-ch-record'))
+    const dialog = await screen.findByRole('dialog', { name: 'Change the accounting period' })
+    expect(within(dialog).getByRole('radio', { name: /^Change the year end from now on/ }).getAttribute('aria-checked')).toBe('true')
+    expect(field(dialog, /^First day/).value).toBe('2026-01-01')
+    expect(field(dialog, /^Last day/).value).toBe('2027-03-31')
+    expect((within(dialog).getByRole('combobox', { name: /^How the period changed/ }) as HTMLSelectElement).value).toBe('extended')
+    expect(within(dialog).getByTestId('period-new-year-end').textContent).toBe('The year end becomes 31 March (now 31 December).')
+    expect(callsTo(bridge, 'accountingPeriods.preview')).toEqual([])
+    // Companies House's period needs no AA01 date of the practice's own.
+    await user.click(within(dialog).getByTestId('period-preview'))
+    await waitFor(() => expect(callsTo(bridge, 'accountingPeriods.preview')).toHaveLength(1))
+    expect(callsTo(bridge, 'accountingPeriods.preview')[0]).toEqual({
+      clientId: 1,
+      id: null,
+      scope: 'accounts',
+      startsOn: '2026-01-01',
+      endsOn: '2027-03-31',
+      change: 'extended',
+      origin: 'companies_house',
+      referenceDate: null,
+      noticeOn: null,
+      ctNoticeServedOn: null,
+      limitException: null,
+      limitExceptionReason: null,
+      reason: NEXT_REASON,
+      evidence: null,
+      yearEnd: { month: 3, day: 31 }
+    })
+    expect((within(dialog).getByRole('textbox', { name: /^Why/ }) as HTMLTextAreaElement).value).toBe(NEXT_REASON)
+    expect(callsTo(bridge, 'accountingPeriods.save')).toEqual([])
+    await user.click(within(dialog).getByTestId('period-save'))
+    await waitFor(() => expect(callsTo(bridge, 'accountingPeriods.save')).toHaveLength(1))
+    expect(callsTo(bridge, 'accountingPeriods.save')[0]).toMatchObject({ id: null, origin: 'companies_house', startsOn: '2026-01-01', endsOn: '2027-03-31', change: 'extended', reason: NEXT_REASON, yearEnd: { month: 3, day: 31 } })
+    expect(await screen.findByText('The accounting period is recorded')).toBeTruthy()
+  })
+
+  it('Record Companies House’s period changes the recorded period it differs from, for this period only', async () => {
+    const bridge = installBridge({ 'deadlines.forClient': () => ok(forClient()), 'accountingPeriods.list': () => ok(list([shortened, workedOut], [chLast])), 'accountingPeriods.preview': previewing() })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await screen.findByTestId('period-ch-record'))
+    const dialog = await screen.findByRole('dialog', { name: 'Change the accounting period' })
+    expect(within(dialog).getByRole('radio', { name: /^This period only/ }).getAttribute('aria-checked')).toBe('true')
+    expect(within(dialog).queryByTestId('period-new-year-end')).toBeNull()
+    expect(field(dialog, /^Last day/).value).toBe('2025-11-30')
+    expect((within(dialog).getByRole('combobox', { name: /^How the period changed/ }) as HTMLSelectElement).value).toBe('shortened')
+    await user.click(within(dialog).getByTestId('period-preview'))
+    await waitFor(() => expect(callsTo(bridge, 'accountingPeriods.preview')).toHaveLength(1))
+    expect(callsTo(bridge, 'accountingPeriods.preview')[0]).toMatchObject({ id: 7, scope: 'accounts', startsOn: '2025-04-01', endsOn: '2025-11-30', change: 'shortened', origin: 'companies_house', noticeOn: null, reason: LAST_REASON, yearEnd: null })
+  })
+
+  it('Use Companies House’s date asks first, then makes it an override of the open accounts row with the note’s reason', async () => {
+    const bridge = installBridge({
+      'deadlines.forClient': () => ok(forClient()),
+      'accountingPeriods.list': () => ok(list([workedOut], [chDue])),
+      'deadlines.edit': () => ok({ deadline: null, note: 'Annual accounts for the period ending 31 Dec 2026 are now due 31 Oct 2027.' })
+    })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await screen.findByTestId('period-ch-use-date'))
+    let ask = await screen.findByRole('alertdialog', { name: 'Use Companies House’s date?' })
+    expect(ask.textContent).toContain('become due on 31 October 2027, Companies House’s date, instead of 30 September 2027')
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(callsTo(bridge, 'deadlines.edit')).toEqual([])
+
+    await user.click(screen.getByTestId('period-ch-use-date'))
+    ask = await screen.findByRole('alertdialog', { name: 'Use Companies House’s date?' })
+    await user.click(within(ask).getByRole('button', { name: 'Use Companies House’s date' }))
+    await waitFor(() => expect(callsTo(bridge, 'deadlines.edit')).toEqual([{ id: 41, dueDate: '2027-10-31', why: DUE_WHY }]))
+    expect(await screen.findByText('Companies House’s date is used')).toBeTruthy()
+  })
+
+  it('offers a manager both actions, but no date to use when no open accounts row of the period is on file', async () => {
+    installBridge({ 'auth.status': signedIn('manager'), 'deadlines.forClient': () => ok(forClient()), 'accountingPeriods.list': () => ok(list([workedOut], [chNext, { ...chDue, use: null }])) })
+    renderTab()
+    const notes = await screen.findByRole('region', { name: 'Companies House' })
+    const [period, due] = within(notes).getAllByRole('note')
+    expect(await within(period!).findByRole('button', { name: 'Record Companies House’s period' })).toBeTruthy()
+    expect(due!.textContent).toContain('due on 31 Oct 2027')
+    expect(within(due!).queryByRole('button')).toBeNull()
   })
 })
 

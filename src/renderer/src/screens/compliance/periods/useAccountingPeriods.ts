@@ -14,6 +14,19 @@
  * offers *Confirm as shortened* and *It was extended*, each opening the
  * dialog prefilled; a recorded period offers *Change…* and *Remove*.
  *
+ * Companies House's notes (07 §36.7, *Companies House cross-check*;
+ * C15.32b, C15.32d) are on the card for everyone who may see the client,
+ * as main gives them with the list: only while its data is under 30 days
+ * old, and never applied by themselves (OD-27 (a)). For a manager or
+ * partner, `ch_period_differs` offers *Record Companies House's period*,
+ * which opens the dialog prefilled from the note's `record` (origin
+ * `companies_house`, its reason, the recorded period it changes, and the
+ * year end from now on when it gives one) for a person to preview and
+ * save; `ch_due_differs` offers *Use Companies House's date* when the note
+ * names an open accounts row, which asks first and then makes the date an
+ * override of that row through `deadlines.edit` with the note's reason
+ * (Undo the override on the deadline puts the worked-out date back).
+ *
  * The dialog asks for the period's first and last day, how it changed, the
  * AA01 notice date (required for a person's shortened or extended change),
  * the 7-day option (made up to a date within 7 days of the accounting
@@ -33,28 +46,34 @@
  *  - `accountingPeriods.preview`: what saving would do, run and rolled back
  *    by main, so it writes nothing;
  *  - `accountingPeriods.save`: the change, in one transaction;
- *  - `accountingPeriods.remove`: a recorded period removed, asked first.
+ *  - `accountingPeriods.remove`: a recorded period removed, asked first;
+ *  - `deadlines.edit`: Companies House's accounts due date as an override,
+ *    asked first.
  *
  * Main decides; a refusal is shown as main gives it, on its field when it
  * names one (a refusal of a detail while the preview shows goes back to
  * the details). The save and the remove invalidate through
  * COMPLIANCE_QUERIES, CLIENT_QUERIES (the year end may change) and the
- * list.
+ * list; the override through COMPLIANCE_QUERIES and the list.
  *
  *   const s = useAccountingPeriods(clientId, { available: true })
  *   <AccountingPeriodsView {...s} />
  */
 import { useId, useState, type FormEvent } from 'react'
-import type {
-  AccountingPeriodChange,
-  AccountingPeriodLimitException,
-  AccountingPeriodScope,
-  ListedPeriod,
-  PeriodEffect,
-  PeriodInputOrigin,
-  PeriodList,
-  PeriodPreview,
-  PeriodPreviewInput
+import {
+  CH_NOTE_ACTION_LABELS,
+  type AccountingPeriodChange,
+  type AccountingPeriodLimitException,
+  type AccountingPeriodScope,
+  type ListedPeriod,
+  type PeriodChDueNote,
+  type PeriodChNote,
+  type PeriodChPeriodNote,
+  type PeriodEffect,
+  type PeriodInputOrigin,
+  type PeriodList,
+  type PeriodPreview,
+  type PeriodPreviewInput
 } from '@shared/contracts/compliance'
 import type { YearEnd } from '@shared/domain/clients'
 import { addYears, type CivilDate } from '@shared/domain/dates'
@@ -68,6 +87,8 @@ import { CLIENT_QUERIES, refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMPLIANCE_QUERIES } from '../kit'
 
 const INVALIDATES: readonly Channel[] = [...COMPLIANCE_QUERIES, ...CLIENT_QUERIES, 'accountingPeriods.list']
+/** Companies House's date as an override changes a deadline, and ends its note. */
+const OVERRIDE_INVALIDATES: readonly Channel[] = [...COMPLIANCE_QUERIES, 'accountingPeriods.list']
 
 /** The three ways of changing a period (07 §36.7, *The screens*). */
 export const CHANGE_MODES = ['this_period', 'year_end', 'correction'] as const
@@ -173,6 +194,25 @@ export interface ChangePeriodState {
   dismiss: () => void
 }
 
+/** A Companies House note on the card, with its action (07 §36.7; C15.32d). */
+export interface ChNoteState {
+  /** Unique on the card. */
+  key: string
+  code: PeriodChNote['code']
+  /** What differs, and what to do, as main gives it. */
+  message: string
+  /** *Record Companies House's period* or *Use Companies House's date*. */
+  actionLabel: string
+  /** The action is offered: to a manager or partner, and for the date only with an open accounts row to change. */
+  offered: boolean
+  /** Its date is being saved as an override. */
+  acting: boolean
+  /** Another note's date is being saved. */
+  disabled: boolean
+  /** The period: open the dialog prefilled. The date: ask, then make it an override. */
+  act: () => void
+}
+
 export interface AccountingPeriodsState {
   /** The card is shown. */
   available: boolean
@@ -194,6 +234,8 @@ export interface AccountingPeriodsState {
   removeRecorded: (p: ListedPeriod) => void
   /** The recorded period being removed, by id; null for none. */
   removing: number | null
+  /** Companies House's notes on the periods and the accounts due date; empty while they agree, or while it supplies nothing fresh. */
+  companiesHouse: ChNoteState[]
   dialog: ChangePeriodState
 }
 
@@ -210,6 +252,33 @@ const PREVIEW_FIELDS = ['reason', 'evidence'] as const
 const yearEndOf = (date: CivilDate): YearEnd => ({ month: Number(date.slice(5, 7)), day: Number(date.slice(8, 10)) })
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
+/**
+ * What *Record Companies House's period* opens the dialog with: the note's
+ * period as main prefilled it, in the mode its change belongs to (a
+ * correction in its own mode; a shortened or extended period that sets the
+ * year end from now on in that mode; otherwise this period only).
+ */
+function companiesHousePrefill(r: PeriodChPeriodNote['record']): ChangePrefill {
+  const mode: ChangeMode = r.change === 'correction' ? 'correction' : r.yearEnd && MODE_CHANGES.year_end.includes(r.change) ? 'year_end' : 'this_period'
+  return {
+    mode,
+    id: r.id ?? null,
+    scope: r.scope,
+    startsOn: r.startsOn,
+    endsOn: r.endsOn,
+    change: r.change,
+    origin: r.origin,
+    referenceDate: r.referenceDate ?? null,
+    noticeOn: r.noticeOn ?? null,
+    ctNoticeServedOn: r.ctNoticeServedOn ?? null,
+    reason: r.reason,
+    evidence: r.evidence ?? null
+  }
+}
+
+const chNoteKey = (n: PeriodChNote): string =>
+  n.code === 'ch_period_differs' ? `${n.code}:${n.which}:${n.companiesHouse.startsOn}:${n.companiesHouse.endsOn}` : `${n.code}:${n.period.end}`
 
 /** What a change did, in a sentence for its toast; undefined for nothing. */
 function effectSentence(e: PeriodEffect): string | undefined {
@@ -235,6 +304,7 @@ export function useAccountingPeriods(clientId: number, { available = true }: Acc
   const previewIt = useApiMutation('accountingPeriods.preview')
   const saveIt = useApiMutation('accountingPeriods.save', { invalidates: INVALIDATES })
   const removeIt = useApiMutation('accountingPeriods.remove', { invalidates: INVALIDATES })
+  const overrideIt = useApiMutation('deadlines.edit', { invalidates: OVERRIDE_INVALIDATES })
   const working = previewIt.isPending || saveIt.isPending
 
   const [open, setOpen] = useState(false)
@@ -258,6 +328,7 @@ export function useAccountingPeriods(clientId: number, { available = true }: Acc
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState<string | null>(null)
   const [removing, setRemoving] = useState<number | null>(null)
+  const [overriding, setOverriding] = useState<number | null>(null)
 
   const fresh = (): void => {
     setErrors({})
@@ -423,7 +494,44 @@ export function useAccountingPeriods(clientId: number, { available = true }: Acc
     })()
   }
 
+  /** *Use Companies House's date*: asked first, then the open accounts row's date as an override, with the note's reason. */
+  const takeCompaniesHouseDate = (n: PeriodChDueNote): void => {
+    const use = n.use
+    if (!use || overrideIt.isPending) return
+    void (async () => {
+      const ok = await confirmAction({
+        title: 'Use Companies House’s date?',
+        body: `The accounts for the period ending ${formatDate(n.period.end, 'long')} become due on ${formatDate(use.dueDate, 'long')}, Companies House’s date, instead of ${formatDate(n.ours, 'long')}. The deadline is changed by hand with the reason “${use.why}” Undo the override on the deadline puts the worked-out date back.`,
+        confirmLabel: 'Use Companies House’s date'
+      })
+      if (!ok) return
+      setOverriding(use.id)
+      overrideIt.mutate(
+        { id: use.id, dueDate: use.dueDate, why: use.why },
+        {
+          onSuccess: (r) =>
+            toast.success('Companies House’s date is used', { description: r.note ?? `${r.deadline.kindLabel}, ${r.deadline.period}: due ${formatDate(r.deadline.dueDate)}.` }),
+          onError: (e) => toast.error('Companies House’s date couldn’t be used', { description: refusedField(e).message }),
+          onSettled: () => setOverriding(null)
+        }
+      )
+    })()
+  }
+
   const list = q.data
+
+  const companiesHouse = (list?.companiesHouse ?? []).map((n): ChNoteState => {
+    const base = { key: chNoteKey(n), code: n.code, message: n.message, actionLabel: CH_NOTE_ACTION_LABELS[n.code] }
+    if (n.code === 'ch_period_differs') return { ...base, offered: manager, acting: false, disabled: false, act: () => openWith(companiesHousePrefill(n.record)) }
+    const id = n.use?.id ?? null
+    return {
+      ...base,
+      offered: manager && id !== null,
+      acting: id !== null && overriding === id,
+      disabled: overriding !== null && overriding !== id,
+      act: () => takeCompaniesHouseDate(n)
+    }
+  })
 
   return {
     available,
@@ -455,6 +563,7 @@ export function useAccountingPeriods(clientId: number, { available = true }: Acc
     },
     removeRecorded,
     removing,
+    companiesHouse,
 
     dialog: {
       open,
