@@ -8,18 +8,20 @@
  * Staff work on their own clients' contacts; managers and partners on
  * everyone's. Every change is in the audit log.
  */
+import type {
+  ClientContact,
+  ContactRole,
+  IdvStatus,
+  SaveContactInput
+} from '@shared/contracts/clients'
 import {
   CLIENT_LIMITS,
   CONTACT_ROLES,
   IDV_STATUSES,
   emailProblem,
   phoneProblem,
-  tidyPostcode,
-  type ClientContact,
-  type ContactRole,
-  type IdvStatus,
-  type SaveContactInput
-} from '@shared/contracts/clients'
+  tidyPostcode
+} from '@shared/domain/clients'
 import { MAX_REFERENCE_LENGTH, checkPersonalCode, keptAsEntered } from '@shared/domain/references'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
