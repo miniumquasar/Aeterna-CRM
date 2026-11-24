@@ -1,6 +1,6 @@
 /**
- * One data issue, drawn: what it is, the record it concerns with the way to
- * put it right, its history, a note, and its status (open, in progress,
+ * One data issue, drawn: what it is and its kind, the record it concerns
+ * with the way to put it right, its history, a note, and its status (open, in progress,
  * resolved, waived with a reason). Visual only (CLAUDE.md, State Separation;
  * 03_UI_Spec §7.1): what it shows and does comes from useIssueDialog.ts
  * through IssueDialog.tsx. Owned by the aml domain.
@@ -72,6 +72,9 @@ export function IssueDialogView({ issue: i, onClose, dialog: d, waiveDialog }: I
         <ReadOnlyNote what="change issues" />
         {i.detail && <p className="text-sm leading-6 text-fg">{i.detail}</p>}
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
+          <Fact label="Kind" className="sm:col-span-2">
+            {i.kindLabel}
+          </Fact>
           <Fact label="Client">
             {i.client ? (
               <span className="flex items-center gap-2">

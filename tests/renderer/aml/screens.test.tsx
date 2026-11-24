@@ -4,8 +4,9 @@
  * due first, tiles, chips, Record a check), the client file's AML tab (the
  * standing, the retention rule, the check dialog's enhanced due diligence
  * rule), Data issues (bulk resolve, waiving with a reason, the dialog's
- * record link, a problem with Try again in place of the totals) and the
- * audit log (changed fields in words, the detail, the chain check).
+ * record link, a problem with Try again in place of the totals, the kind
+ * select, column and label) and the audit log (changed fields in words, the
+ * detail, the chain check).
  * Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -132,6 +133,15 @@ function issue(over: Partial<DataIssue> = {}): DataIssue {
 }
 
 const issues = (rows: DataIssue[]): IssueList => ({ rows, total: rows.length, facets: { status: { open: rows.length, in_progress: 0, resolved: 0, waived: 0 }, severity: { error: 1, warning: 1, info: 0 }, sources: [{ source: 'reference_check', label: 'Reference checks', count: rows.length }], kinds: [{ kind: 'utr_check', label: 'A reference that doesn’t pass its check (UTR)', count: rows.length }] } })
+const UTR_KIND = 'A reference that doesn’t pass its check (UTR)'
+const CONFLICT_KIND = 'Two different values for one field'
+/** issues.list answered by kind: the UTR issue, or the conflicting value when that kind is asked for; both kinds in the facet. */
+function issuesByKind(req: unknown): IssueList {
+  const kind = (req as { kind?: string | null }).kind ?? null
+  const conflict = issue({ id: 9, kind: 'conflicting_value', kindLabel: CONFLICT_KIND, title: 'Two values for the year end', source: 'import', sourceLabel: 'Workbook import', field: 'year_end', fieldLabel: 'Year end' })
+  const list = issues(kind === 'conflicting_value' ? [conflict] : [issue()])
+  return { ...list, facets: { ...list.facets, kinds: [{ kind: 'utr_check', label: UTR_KIND, count: 1 }, { kind: 'conflicting_value', label: CONFLICT_KIND, count: 1 }] } }
+}
 const issueSummary: IssueSummary = { open: 2, inProgress: 0, needFixing: 1, waived: 0, resolvedRecently: 3, byKind: [{ source: 'reference_check', kind: 'utr_check', label: 'A reference that doesn’t pass its check (UTR)', count: 2 }] }
 
 beforeEach(() => {
@@ -380,6 +390,39 @@ describe('the Data issues screen', () => {
     expect(screen.getByText('Resolved this month')).toBeTruthy()
     expect(screen.queryByText('The totals couldn’t be worked out')).toBeNull()
     expect(callsTo(bridge, 'issues.summary')).toHaveLength(2)
+  })
+
+  it('narrows the list by kind with the Kind select, shows the kind in the table and the dialog, and Clear takes it off', async () => {
+    const bridge = installBridge({ 'issues.list': (req) => ok(issuesByKind(req)), 'issues.summary': () => ok(issueSummary) })
+    const user = userEvent.setup()
+    renderWithApp(<IssuesScreen params={{}} />)
+    const utrRow = await screen.findByRole('row', { name: /Open the issue “The UTR doesn’t pass its check”/ })
+    expect(callsTo(bridge, 'issues.list')[0]).toMatchObject({ kind: null })
+    expect(within(screen.getByRole('table')).getByRole('columnheader', { name: /Kind/ })).toBeTruthy()
+    expect(utrRow.textContent).toContain(UTR_KIND)
+    const select = screen.getByRole('combobox', { name: 'Kind' }) as HTMLSelectElement
+    expect(within(select).getByRole('option', { name: `${CONFLICT_KIND} (1)` })).toBeTruthy()
+    await user.selectOptions(select, 'conflicting_value')
+    await waitFor(() => expect(callsTo(bridge, 'issues.list').at(-1)).toMatchObject({ kind: 'conflicting_value' }))
+    const conflictRow = await screen.findByRole('row', { name: /Open the issue “Two values for the year end”/ })
+    expect(conflictRow.textContent).toContain(CONFLICT_KIND)
+    expect(screen.queryByRole('row', { name: /Open the issue “The UTR doesn’t pass its check”/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await waitFor(() => expect(callsTo(bridge, 'issues.list').at(-1)).toMatchObject({ kind: null }))
+    expect((screen.getByRole('combobox', { name: 'Kind' }) as HTMLSelectElement).value).toBe('')
+    await user.click(await screen.findByRole('row', { name: /Open the issue “The UTR doesn’t pass its check”/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Kind')).toBeTruthy()
+    expect(within(dialog).getByText(UTR_KIND)).toBeTruthy()
+  })
+
+  it('reads the kind from the route and shows it as chosen', async () => {
+    const bridge = installBridge({ 'issues.list': (req) => ok(issuesByKind(req)), 'issues.summary': () => ok(issueSummary) })
+    renderWithApp(<IssuesScreen params={{ kind: 'conflicting_value' }} />)
+    expect(await screen.findByRole('row', { name: /Open the issue “Two values for the year end”/ })).toBeTruthy()
+    expect(callsTo(bridge, 'issues.list')[0]).toMatchObject({ kind: 'conflicting_value' })
+    expect((screen.getByRole('combobox', { name: 'Kind' }) as HTMLSelectElement).value).toBe('conflicting_value')
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy()
   })
 
   it('celebrates an empty register', async () => {
