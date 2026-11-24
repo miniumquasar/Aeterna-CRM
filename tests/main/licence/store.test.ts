@@ -2,7 +2,8 @@
  * The licence state's copies: sealed per PC, merged so tampering never
  * helps, and kept outside the app's folders — the Windows registry through
  * reg.exe (a stand-in here, so the real registry is never touched), the
- * macOS Library, and ~/.config on Linux.
+ * macOS Library, and ~/.config on Linux. A copy in a folder several PCs
+ * share is marked shared and gives its licence keys only (§56.6).
  */
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -66,6 +67,42 @@ describe('merging the copies', () => {
 
   it('starts afresh when there are no copies at all', () => {
     expect(merge([null, null]).markers).toEqual({ trialStartedOn: null, highWater: null, keys: [], lastReminderOn: null })
+  })
+})
+
+describe('a shared copy (a folder several PCs share)', () => {
+  const PC_TWO = stateKey('linux:pc-two')
+  const firstPcState = markers({ trialStartedOn: '2026-10-02', highWater: '2026-11-01T10:00:00.000Z', keys: ['B', 'A'], lastReminderOn: '2026-10-30' })
+
+  it('carries the mark when opened from a sink marked shared, and only then', () => {
+    const text = seal(firstPcState, KEY)
+    expect(open(text, KEY, { name: 'database', shared: true })).toMatchObject({ sink: 'database', valid: true, shared: true })
+    expect(open(text, PC_TWO, fileSink(join(tmpdir(), 'never-written'), 'data folder', { shared: true }))).toMatchObject({ sink: 'data folder', valid: false, shared: true })
+    expect(open('not json', KEY, { name: 'database', shared: true })).toMatchObject({ valid: false, shared: true })
+    expect(fileSink(join(tmpdir(), 'never-written'), 'data folder')).not.toHaveProperty('shared')
+    expect(open(text, KEY, fileSink(join(tmpdir(), 'never-written'), 'data folder'))).not.toHaveProperty('shared')
+    expect(open(text, KEY, 'data folder')).not.toHaveProperty('shared')
+    expect(open(null, KEY, { name: 'database', shared: true })).toBeNull()
+  })
+
+  it('lets a second PC’s first start keep the first PC’s keys, untampered and with its own trial still to start', () => {
+    const text = seal(firstPcState, KEY) // sealed by the first PC: fails the second PC’s seal
+    const m = merge([open(text, PC_TWO, { name: 'database', shared: true }), open(text, PC_TWO, { name: 'data folder', shared: true }), null, null])
+    expect(m).toEqual({ tampered: false, present: 0, valid: 0, markers: { trialStartedOn: null, highWater: null, keys: ['A', 'B'], lastReminderOn: null } })
+    expect(m.markers.trialStartedOn).not.toBe(TRIAL_FORFEITED)
+  })
+
+  it('gives no dates even when its seal holds, and is never counted', () => {
+    const own = open(seal(markers({ trialStartedOn: '2026-11-10', highWater: '2026-11-10T09:00:00.000Z' }), PC_TWO), PC_TWO, 'outside')
+    const shared = open(seal(firstPcState, PC_TWO), PC_TWO, { name: 'database', shared: true })
+    expect(merge([own, shared])).toEqual({ tampered: false, present: 1, valid: 1, markers: { trialStartedOn: '2026-11-10', highWater: '2026-11-10T09:00:00.000Z', keys: ['A', 'B'], lastReminderOn: null } })
+    expect(merge([shared], { trustUnsealed: true })).toMatchObject({ tampered: false, present: 0, markers: { trialStartedOn: null, highWater: null } })
+  })
+
+  it('still lets a copy of this PC’s own that fails its seal count as tampered', () => {
+    const shared = open(seal(firstPcState, KEY), PC_TWO, { name: 'database', shared: true })
+    const edited = open(seal(markers({ trialStartedOn: '2026-12-01', keys: ['C'] }), PC_TWO).replace('"mac":"', '"mac":"x'), PC_TWO, 'outside')
+    expect(merge([shared, edited])).toEqual({ tampered: true, present: 1, valid: 0, markers: { trialStartedOn: TRIAL_FORFEITED, highWater: null, keys: ['A', 'B', 'C'], lastReminderOn: null } })
   })
 })
 
