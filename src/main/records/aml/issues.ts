@@ -18,6 +18,7 @@ import {
   issueSourceLabel,
   type DataIssue,
   type IssueFacets,
+  type IssueKindCount,
   type IssueList,
   type IssueListQuery,
   type IssueNoteInput,
@@ -30,6 +31,7 @@ import {
   type IssueView
 } from '@shared/contracts/aml'
 import type { PersonRef } from '@shared/contracts/clients'
+import { issueKindLabel } from '@shared/domain/aml'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess, clientScopeSql, seesAllClients } from '../../access/policy'
@@ -122,6 +124,7 @@ function toIssue(r: IssueDbRow): DataIssue {
     source: r.source,
     sourceLabel: issueSourceLabel(r.source),
     kind: r.kind,
+    kindLabel: issueKindLabel(r.kind),
     title: r.title,
     detail: r.detail,
     client: r.client_id !== null && r.client_code !== null && r.client_name !== null ? { id: r.client_id, code: r.client_code, name: r.client_name } : null,
@@ -176,12 +179,16 @@ const STATUS_ORDER: Record<IssueStatus, number> = { open: 0, in_progress: 1, wai
 
 const words = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
+/** Most first, then by label. */
+const byCount = (a: IssueKindCount, b: IssueKindCount): number => b.count - a.count || a.label.localeCompare(b.label, 'en-GB')
+
 export function listIssues(db: Db, actor: Actor, req: IssueListQuery | undefined): IssueList {
   const body = req ? record(req) : {}
   const view = optionalOneOf(body.view, ['open', 'all', 'resolved', 'waived'] as const, 'view', 'The view') ?? 'open'
   const status = optionalOneOf(body.status, ISSUE_STATUSES, 'status', 'The status')
   const severity = optionalOneOf(body.severity, ISSUE_SEVERITIES, 'severity', 'The severity')
   const source = optionalText(body.source, 'source', 'The source', { max: 100 })
+  const kind = optionalText(body.kind, 'kind', 'The kind', { max: 100 })
   const query = words(optionalText(body.search, 'search', 'The search', { max: 200 }) ?? '')
   const limit = body.limit === undefined || body.limit === null ? DEFAULT_LIMIT : Math.min(MAX_LIMIT, requiredId(body.limit, 'limit', 'The number of issues'))
   const scope = scopeFor(actor)
@@ -208,10 +215,19 @@ export function listIssues(db: Db, actor: Actor, req: IssueListQuery | undefined
       return query.split(' ').every((q) => hay.includes(q))
     })
   }
+  const statuses = status ? [status] : VIEW_STATUSES[view]
+  // The kinds are counted before the kind filter, so the choice can move to another kind.
+  const kindCount = new Map<string, number>()
+  for (const r of rows) if (statuses.includes(r.status)) kindCount.set(r.kind, (kindCount.get(r.kind) ?? 0) + 1)
+  if (kind) {
+    if (!kindCount.has(kind)) kindCount.set(kind, 0)
+    rows = rows.filter((r) => r.kind === kind)
+  }
   const facets: IssueFacets = {
     status: { open: 0, in_progress: 0, resolved: 0, waived: 0 },
     severity: { error: 0, warning: 0, info: 0 },
-    sources: []
+    sources: [],
+    kinds: [...kindCount.entries()].map(([k, count]) => ({ kind: k, label: issueKindLabel(k), count })).sort(byCount)
   }
   const sourceCount = new Map<string, number>()
   for (const r of rows) {
@@ -220,7 +236,6 @@ export function listIssues(db: Db, actor: Actor, req: IssueListQuery | undefined
     sourceCount.set(r.source, (sourceCount.get(r.source) ?? 0) + 1)
   }
   facets.sources = [...sourceCount.entries()].map(([s, count]) => ({ source: s, label: issueSourceLabel(s), count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'en-GB'))
-  const statuses = status ? [status] : VIEW_STATUSES[view]
   const shown = rows
     .filter((r) => statuses.includes(r.status))
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.last_seen_at.localeCompare(a.last_seen_at) || b.id - a.id)
@@ -241,7 +256,22 @@ export function issueSummary(db: Db, actor: Actor, now: Date): IssueSummary {
        FROM data_issues i LEFT JOIN clients c ON c.id = i.client_id WHERE ${scope.sql}`
     )
     .get(since, ...scope.params) as { open: number | null; in_progress: number | null; need_fixing: number | null; waived: number | null; resolved_recently: number | null }
-  return { open: r.open ?? 0, inProgress: r.in_progress ?? 0, needFixing: r.need_fixing ?? 0, waived: r.waived ?? 0, resolvedRecently: r.resolved_recently ?? 0 }
+  const kinds = db
+    .prepare(
+      `SELECT i.source, i.kind, count(*) AS count
+       FROM data_issues i LEFT JOIN clients c ON c.id = i.client_id
+       WHERE ${scope.sql} AND i.status IN ('open', 'in_progress')
+       GROUP BY i.source, i.kind`
+    )
+    .all(...scope.params) as Array<{ source: string; kind: string; count: number }>
+  return {
+    open: r.open ?? 0,
+    inProgress: r.in_progress ?? 0,
+    needFixing: r.need_fixing ?? 0,
+    waived: r.waived ?? 0,
+    resolvedRecently: r.resolved_recently ?? 0,
+    byKind: kinds.map((k) => ({ source: k.source, kind: k.kind, label: issueKindLabel(k.kind), count: k.count })).sort(byCount)
+  }
 }
 
 // ── Changing status and notes ───────────────────────────────────────────────

@@ -110,6 +110,7 @@ function issue(over: Partial<DataIssue> = {}): DataIssue {
     source: 'reference_check',
     sourceLabel: 'Reference checks',
     kind: 'utr_check',
+    kindLabel: 'A reference that doesn’t pass its check (UTR)',
     title: 'The UTR doesn’t pass its check',
     detail: 'The check digit is wrong. It was saved as entered.',
     client: { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd' },
@@ -130,8 +131,8 @@ function issue(over: Partial<DataIssue> = {}): DataIssue {
   }
 }
 
-const issues = (rows: DataIssue[]): IssueList => ({ rows, total: rows.length, facets: { status: { open: rows.length, in_progress: 0, resolved: 0, waived: 0 }, severity: { error: 1, warning: 1, info: 0 }, sources: [{ source: 'reference_check', label: 'Reference checks', count: rows.length }] } })
-const issueSummary: IssueSummary = { open: 2, inProgress: 0, needFixing: 1, waived: 0, resolvedRecently: 3 }
+const issues = (rows: DataIssue[]): IssueList => ({ rows, total: rows.length, facets: { status: { open: rows.length, in_progress: 0, resolved: 0, waived: 0 }, severity: { error: 1, warning: 1, info: 0 }, sources: [{ source: 'reference_check', label: 'Reference checks', count: rows.length }], kinds: [{ kind: 'utr_check', label: 'A reference that doesn’t pass its check (UTR)', count: rows.length }] } })
+const issueSummary: IssueSummary = { open: 2, inProgress: 0, needFixing: 1, waived: 0, resolvedRecently: 3, byKind: [{ source: 'reference_check', kind: 'utr_check', label: 'A reference that doesn’t pass its check (UTR)', count: 2 }] }
 
 beforeEach(() => {
   useRouter.getState().reset()
@@ -382,7 +383,7 @@ describe('the Data issues screen', () => {
   })
 
   it('celebrates an empty register', async () => {
-    installBridge({ 'issues.list': () => ok({ rows: [], total: 0, facets: { status: { open: 0, in_progress: 0, resolved: 0, waived: 0 }, severity: { error: 0, warning: 0, info: 0 }, sources: [] } }), 'issues.summary': () => ok({ open: 0, inProgress: 0, needFixing: 0, waived: 0, resolvedRecently: 0 }) })
+    installBridge({ 'issues.list': () => ok({ rows: [], total: 0, facets: { status: { open: 0, in_progress: 0, resolved: 0, waived: 0 }, severity: { error: 0, warning: 0, info: 0 }, sources: [], kinds: [] } }), 'issues.summary': () => ok({ open: 0, inProgress: 0, needFixing: 0, waived: 0, resolvedRecently: 0, byKind: [] }) })
     renderWithApp(<IssuesScreen params={{}} />)
     expect(await screen.findByText('No data issues')).toBeTruthy()
   })

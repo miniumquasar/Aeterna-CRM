@@ -252,7 +252,9 @@ export interface DataIssue {
   severity: IssueSeverity
   source: string
   sourceLabel: string
+  /** What kind of problem, as stored ('conflicting_value', 'utr_check') and in words (issueKindLabel). */
   kind: string
+  kindLabel: string
   title: string
   detail: string | null
   client: { id: number; code: string; name: string } | null
@@ -280,6 +282,8 @@ export interface IssueListQuery {
   status?: IssueStatus | null
   severity?: IssueSeverity | null
   source?: string | null
+  /** One kind of problem, as stored ('conflicting_value', 'workbook_clients'). */
+  kind?: string | null
   clientId?: number | null
   /** Words in the title, detail, note, client or field. */
   search?: string
@@ -287,12 +291,26 @@ export interface IssueListQuery {
   limit?: number
 }
 
+/** A kind of problem, in words, with how many issues are of that kind. */
+export interface IssueKindCount {
+  kind: string
+  label: string
+  count: number
+}
+
 export interface IssueFacets {
-  /** Issues in each status (with the search, severity, source and client applied). */
+  /** Issues in each status (with the search, severity, source, kind and client applied). */
   status: Record<IssueStatus, number>
   /** Open and in-progress issues by severity. */
   severity: Record<IssueSeverity, number>
   sources: Array<{ source: string; label: string; count: number }>
+  /**
+   * The kinds among the issues the view (or status) shows, most first, with
+   * the search, severity, source and client applied and the kind filter
+   * itself left out, so that another kind can be chosen. The chosen kind is
+   * always listed, at 0 when the view shows none of it.
+   */
+  kinds: IssueKindCount[]
 }
 
 export interface IssueList {
@@ -310,6 +328,8 @@ export interface IssueSummary {
   waived: number
   /** Resolved in the last 30 days. */
   resolvedRecently: number
+  /** Open and in-progress issues by where they came from and their kind, most first. */
+  byKind: Array<IssueKindCount & { source: string }>
 }
 
 export interface IssueStatusInput {
