@@ -5,8 +5,8 @@
  * standing, the retention rule, the check dialog's enhanced due diligence
  * rule), Data issues (bulk resolve, waiving with a reason, the dialog's
  * record link, a problem with Try again in place of the totals, the kind
- * select, column and label) and the audit log (changed fields in words, the
- * detail, the chain check).
+ * select, column and label, and All N matching… counted first) and the
+ * audit log (changed fields in words, the detail, the chain check).
  * Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -423,6 +423,67 @@ describe('the Data issues screen', () => {
     expect(callsTo(bridge, 'issues.list')[0]).toMatchObject({ kind: 'conflicting_value' })
     expect((screen.getByRole('combobox', { name: 'Kind' }) as HTMLSelectElement).value).toBe('conflicting_value')
     expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy()
+  })
+
+  it('changes every matching issue from the bulk bar with nothing ticked: counted first, a reason asked before waiving, the filters sent', async () => {
+    const bridge = installBridge({
+      'issues.list': (req) => ok({ ...issuesByKind(req), total: 110 }),
+      'issues.summary': () => ok(issueSummary),
+      'issues.setStatus': (req) => {
+        const r = req as { status: string; preview?: true }
+        if (r.preview) return ok({ matched: 110, changed: r.status === 'resolved' ? 108 : 110, issues: [] })
+        return ok({ matched: 110, changed: 110, issues: [] })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <IssuesScreen params={{ kind: 'conflicting_value' }} />
+        <Toaster />
+      </>
+    )
+    expect(await screen.findByRole('row', { name: /Open the issue “Two values for the year end”/ })).toBeTruthy()
+    const query = { view: 'open', severity: null, source: null, kind: 'conflicting_value', search: '', clientId: null }
+    await user.click(await screen.findByRole('button', { name: 'All 110 matching…' }))
+    const dialog = await screen.findByRole('dialog')
+    // Counted first, for resolving, with the list's own filters.
+    await waitFor(() => expect(callsTo(bridge, 'issues.setStatus')).toEqual([{ query, status: 'resolved', preview: true }]))
+    expect(await within(dialog).findByText('Resolve 108 issues of this kind?')).toBeTruthy()
+    expect(within(dialog).getByTestId('issues-matching-count').textContent).toContain('2 are already resolved and stay as they are')
+    // Waiving is counted again, and asks why before anything is sent.
+    await user.click(within(dialog).getByRole('radio', { name: 'Waived' }))
+    await waitFor(() => expect(callsTo(bridge, 'issues.setStatus').at(-1)).toEqual({ query, status: 'waived', preview: true }))
+    expect(await within(dialog).findByText('Waive 110 issues of this kind?')).toBeTruthy()
+    await user.click(within(dialog).getByTestId('issues-matching-confirm'))
+    expect(within(dialog).getByText('Say why they aren’t a problem, for whoever reads the register later.')).toBeTruthy()
+    expect(callsTo(bridge, 'issues.setStatus').filter((r) => !(r as { preview?: true }).preview)).toHaveLength(0)
+    await user.type(within(dialog).getByLabelText(/Why they aren’t a problem/), 'Checked once; nothing to put right.')
+    await user.click(within(dialog).getByTestId('issues-matching-confirm'))
+    await waitFor(() => expect(callsTo(bridge, 'issues.setStatus').at(-1)).toEqual({ query, status: 'waived', reason: 'Checked once; nothing to put right.' }))
+    expect(await screen.findByText('110 issues waived')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('shows a refused count in its place and can’t be confirmed, and ticking a row brings back the bar over the ticked issues', async () => {
+    const bridge = installBridge({
+      'issues.list': () => ok({ ...issues([issue(), issue({ id: 8, title: 'The VAT number doesn’t pass its check' })]), total: 6200 }),
+      'issues.summary': () => ok(issueSummary),
+      'issues.setStatus': () => refuse('invalid', '6,200 issues match the filters; change at most 5,000 at once. Narrow the filters first.', 'query')
+    })
+    const user = userEvent.setup()
+    renderWithApp(<IssuesScreen params={{}} />)
+    await user.click(await screen.findByRole('button', { name: 'All 6,200 matching…' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('6,200 issues match the filters; change at most 5,000 at once. Narrow the filters first.')).toBeTruthy()
+    expect(within(dialog).getByText('Resolve 6,200 matching issues?')).toBeTruthy()
+    expect((within(dialog).getByTestId('issues-matching-confirm') as HTMLButtonElement).disabled).toBe(true)
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(callsTo(bridge, 'issues.setStatus')).toEqual([{ query: { view: 'open', severity: null, source: null, kind: null, search: '', clientId: null }, status: 'resolved', preview: true }])
+    await user.click(within(screen.getByRole('table')).getAllByRole('checkbox')[1])
+    expect(screen.getByText('1 issue ticked')).toBeTruthy()
+    expect(screen.getByTestId('issues-bulk-resolve')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /matching…/ })).toBeNull()
   })
 
   it('celebrates an empty register', async () => {
