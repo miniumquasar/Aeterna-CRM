@@ -633,9 +633,10 @@ describe('deadlines from a client’s facts', () => {
     // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c);
     // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54); 2026.13 for periods of account from anchors (P7.26);
     // 2026.14 for first accounts over 12 months from the first anniversary of incorporation (s442(3), P7.27);
-    // 2026.15 for deadlines from the recorded accounting periods and every CT600 on the latest limb of FA 1998 Sch 18 para 14(1) (P7.46).
-    expect(DEADLINE_RULES_VERSION).toBe('2026.15')
-    expect(everything.every((o) => o.rule.endsWith('@2026.15'))).toBe(true)
+    // 2026.15 for deadlines from the recorded accounting periods and every CT600 on the latest limb of FA 1998 Sch 18 para 14(1) (P7.46);
+    // 2026.16 for a CT600 never before 3 months after HMRC's notice to file, when its served day is recorded (para 14(1)(d), P7.46c).
+    expect(DEADLINE_RULES_VERSION).toBe('2026.16')
+    expect(everything.every((o) => o.rule.endsWith('@2026.16'))).toBe(true)
   })
 
   it('gives the same deadlines, field by field, when the accounts on file follow the year end (P7.26, the metamorphic check)', () => {
