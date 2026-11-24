@@ -9,7 +9,7 @@
  *    lock itself out for good.
  *  - A good password clears the count.
  */
-import { LOCK_AFTER_FAILURES, SELF_UNLOCK_MINUTES, WARN_FROM_FAILURE } from '@shared/contracts/auth'
+import { LOCK_AFTER_FAILURES, SELF_UNLOCK_MINUTES, WARN_FROM_FAILURE } from '@shared/domain/auth'
 import { londonDateTime } from '@shared/domain/dates'
 import type { Role } from '@shared/domain/roles'
 import type { Db } from '../db/connection'
