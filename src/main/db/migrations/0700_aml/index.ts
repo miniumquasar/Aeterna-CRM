@@ -7,5 +7,6 @@ import type { Migration } from '../../migrate'
 import { migration0701AmlChecks } from './0701_aml_checks'
 import { migration0702IssueNotes } from './0702_issue_notes'
 import { migration0703InstantShape } from './0703_instant_shape'
+import { migration0704IssueParams } from './0704_issue_params'
 
-export const amlMigrations: readonly Migration[] = [migration0701AmlChecks, migration0702IssueNotes, migration0703InstantShape]
+export const amlMigrations: readonly Migration[] = [migration0701AmlChecks, migration0702IssueNotes, migration0703InstantShape, migration0704IssueParams]
