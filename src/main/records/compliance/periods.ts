@@ -49,20 +49,34 @@
  *                  CT600, or a paid CT payment, is in a period it would change
  *                  ("Reopen it first").
  *
- * The channels that call these are declared by P7.49; the inputs and results
- * are typed here until then. The Companies House cross-check of the list and
- * the preview is C15.32b's.
+ * The channels that call these, `accountingPeriods.list`, `.preview`,
+ * `.save` and `.remove`, and their inputs and results, are declared in
+ * src/shared/contracts/compliance.ts (P7.49). The Companies House
+ * cross-check of the list and the preview is C15.32b's.
  */
 import {
   ACCOUNTING_PERIOD_CHANGES,
   ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS,
   ACCOUNTING_PERIOD_SCOPES,
+  LISTED_PERIOD_SOURCE_LABELS,
+  PERIOD_INPUT_ORIGINS,
+  PERIOD_LIMITS,
   type AccountingPeriodChange,
   type AccountingPeriodLimitException,
   type AccountingPeriodOrigin,
   type AccountingPeriodScope,
   type DeadlineStatus,
-  type StopRow
+  type ListedPeriod,
+  type ListedPeriodSource,
+  type PeriodDeadline,
+  type PeriodEffect,
+  type PeriodList,
+  type PeriodPreview,
+  type PeriodPreviewInput,
+  type PeriodRemoveResult,
+  type PeriodSaveInput,
+  type PeriodSaveResult,
+  type PeriodValues
 } from '@shared/contracts/compliance'
 import { checkAccountingPeriod, corporationTaxPeriods, onYearEnd, periodsOfAccount, type PeriodCheck, type PeriodInputs, type RecordedPeriod } from '@shared/domain/accounting-periods'
 import { formatYearEnd, maxYearEndDay, type YearEnd } from '@shared/domain/clients'
@@ -80,174 +94,8 @@ import { updateClient } from '../clients/clients'
 import { regenerateDeadlines } from './deadlines'
 import { clientFactsRow, deadlineFacts, loadFacts } from './facts'
 
-/** Where a listed period came from, as the Accounting periods card names it (07 §36.7, *The screens*). */
-export const LISTED_PERIOD_SOURCES = ['recorded', 'filing', 'worked_out', 'assumed_shortened'] as const
-export type ListedPeriodSource = (typeof LISTED_PERIOD_SOURCES)[number]
-
-export const LISTED_PERIOD_SOURCE_LABELS: Record<ListedPeriodSource, string> = {
-  recorded: 'Recorded',
-  filing: 'From a filing',
-  worked_out: 'Worked out',
-  assumed_shortened: 'Assumed shortened'
-}
-
-/** Who a person can record a period as fixed by: their own change, or Companies House's period as it is. A stop records its own (07 §36.5). */
-export const PERIOD_INPUT_ORIGINS = ['person', 'companies_house'] as const satisfies readonly AccountingPeriodOrigin[]
-export type PeriodInputOrigin = (typeof PERIOD_INPUT_ORIGINS)[number]
-
-/** The longest each text may be. */
-export const PERIOD_LIMITS = { reason: 500, evidence: 2000, exceptionReason: 500 } as const
-
-/** A period as the card lists it. */
-export interface ListedPeriod {
-  /** The accounting_periods row, for a recorded period; null for one the generator gives. */
-  id: number | null
-  /** A period of account, or a Corporation Tax period only. */
-  scope: AccountingPeriodScope
-  startsOn: CivilDate
-  endsOn: CivilDate
-  source: ListedPeriodSource
-  /** 'Recorded', 'From a filing', 'Worked out' or 'Assumed shortened'. */
-  sourceLabel: string
-  /** The company's first period, from incorporation. */
-  first: boolean
-  /** A recorded period's values; null for the others. */
-  change: AccountingPeriodChange | null
-  origin: AccountingPeriodOrigin | null
-  referenceDate: CivilDate | null
-  noticeOn: CivilDate | null
-  ctNoticeServedOn: CivilDate | null
-  reason: string | null
-  evidence: string | null
-  limitException: AccountingPeriodLimitException | null
-  limitExceptionReason: string | null
-}
-
-export interface PeriodList {
-  clientId: number
-  client: string
-  /** The year end the periods follow after the last recorded one: the record's, or Companies House's accounting reference date; null for neither. */
-  yearEnd: YearEnd | null
-  /** By end, periods of account before Corporation Tax periods ending the same day. */
-  periods: ListedPeriod[]
-}
-
-export interface PeriodPreviewInput {
-  clientId: number
-  /** The recorded period to change; left out, a new one is recorded. */
-  id?: number | null
-  /** Left out, a period of account. */
-  scope?: AccountingPeriodScope
-  startsOn: CivilDate
-  endsOn: CivilDate
-  change: AccountingPeriodChange
-  /** Left out, a person's change. */
-  origin?: PeriodInputOrigin
-  /** The accounting reference date, when the period is made up to a date within 7 days of it (CA 2006 s390(3)). */
-  referenceDate?: CivilDate | null
-  /** The day the AA01 notice was given: required for a person's shortened or extended change. */
-  noticeOn?: CivilDate | null
-  /** The day HMRC's notice to file was served (FA 1998 Sch 18 para 14(1)(d), P7.46b). */
-  ctNoticeServedOn?: CivilDate | null
-  /** Required to save; a preview can be asked without it. */
-  reason?: string | null
-  evidence?: string | null
-  /** A partner's exception to a limit of CA 2006 s392, with why. */
-  limitException?: AccountingPeriodLimitException | null
-  limitExceptionReason?: string | null
-  /**
-   * A change of the accounting reference date (change the year end from now
-   * on): the client's year end becomes it, and the period recorded is the
-   * transitional one, ending on it. Left out, or the same as the year end
-   * now, the year end stays.
-   */
-  yearEnd?: YearEnd | null
-}
-
-export interface PeriodSaveInput extends PeriodPreviewInput {
-  reason: string
-}
-
-/** The period as the change records it. */
-export interface PeriodValues {
-  /** The recorded period changed, or null for a new one (the save's result gives its id). */
-  id: number | null
-  scope: AccountingPeriodScope
-  startsOn: CivilDate
-  endsOn: CivilDate
-  change: AccountingPeriodChange
-  origin: AccountingPeriodOrigin
-  referenceDate: CivilDate | null
-  noticeOn: CivilDate | null
-  ctNoticeServedOn: CivilDate | null
-  reason: string | null
-  evidence: string | null
-  limitException: AccountingPeriodLimitException | null
-  limitExceptionReason: string | null
-}
-
-/** A deadline as the preview and the results list it: the stop's shape (`StopRow`). */
-export type PeriodDeadline = StopRow
-
-/** An open generated row moved in place onto another period, keeping its id: as it is after, and where it was. */
-export interface MovedDeadline extends PeriodDeadline {
-  fromPeriodEnd: CivilDate
-  fromDueDate: CivilDate
-  /** What it was for before: 'Annual accounts · Year ending 31 Mar 2027'. */
-  fromLabel: string
-}
-
-/** An open generated row on the same period with another due date. */
-export interface RedatedDeadline extends PeriodDeadline {
-  fromDueDate: CivilDate
-}
-
-/** An open imported or manual row of a period the change touches, which the rules never change: the plan's note on it. */
-export interface NotedDeadline extends PeriodDeadline {
-  note: string
-}
-
-/** What a change did, or would do, to the client's deadlines. */
-export interface PeriodEffect {
-  moved: MovedDeadline[]
-  redated: RedatedDeadline[]
-  /** Rows the rules added. */
-  added: PeriodDeadline[]
-  /** Retired rows back on the list, on the same id. */
-  revived: PeriodDeadline[]
-  /** Touched or overdue rows of periods that are gone: kept as not needed. */
-  retired: PeriodDeadline[]
-  /** Untouched rows of periods that are gone: deleted. */
-  removed: PeriodDeadline[]
-  noted: NotedDeadline[]
-}
-
-export interface PeriodPreview extends PeriodEffect {
-  clientId: number
-  client: string
-  period: PeriodValues
-  /** The year end on the client's record, and the one the change sets (null: it stays). */
-  yearEnd: { before: YearEnd | null; after: YearEnd | null }
-  /** checkAccountingPeriod()'s errors and warnings; with an error, nothing is run and the lists are empty. */
-  check: PeriodCheck
-  /** The steps Part C's circuit breaker would count (§36.8): 0 until it counts a previewed change. */
-  breakerCount: number
-}
-
-export interface PeriodSaveResult extends PeriodPreview {
-  /** The accounting_periods row recorded or changed. */
-  periodId: number
-}
-
-export interface PeriodRemoveResult extends PeriodEffect {
-  clientId: number
-  client: string
-  /** The accounting_periods row removed, as it was. */
-  periodId: number
-  period: PeriodValues
-  /** The year end before, and the one put back (null: it stays). */
-  yearEnd: { before: YearEnd | null; after: YearEnd | null }
-}
+/** The type tests/main/compliance/periods.test.ts imports from here; the channel contract declares it (P7.49). */
+export type { PeriodEffect } from '@shared/contracts/compliance'
 
 /** The plan's note on an open imported or manual row of a period the change touches. */
 export const periodNote = (origin: 'imported' | 'manual'): string =>
