@@ -6,13 +6,10 @@
  */
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, CalendarClock, CircleAlert, UserPlus } from 'lucide-react'
-import {
-  MIN_PASSWORD_LENGTH,
-  normaliseInviteCode,
-  passwordProblem,
-  usernameProblem,
-  type InvitePreview
+import type {
+  InvitePreview
 } from '@shared/contracts/auth'
+import { MIN_PASSWORD_LENGTH, normaliseInviteCode, passwordProblem, usernameProblem } from '@shared/domain/auth'
 import { ROLE_LABELS, type Role } from '@shared/domain/roles'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassBadge, GlassButton, TextInput } from '@renderer/components/ui'
