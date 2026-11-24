@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-assistant-kit`, from the integration branch at `1ba415a`; the app's code is as at `5373eed` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-registers-tab`, from the integration branch at `1ba415a`; the app's code is as at `5ea231f` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 192 of 274 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 193 of 276 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **920 of 1111 done** |
+| **All** | | **921 of 1113 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 156 (39 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 158 (40 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4403,14 +4403,33 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-aml-check-dialog`
   - Commit: `refactor(aml): split AmlCheckDialog into a hook and a presenter`
 
-- [ ] P3.97 Split `screens/clients/tabs/RegistersTab.tsx`
-  - Why: R-06 (434 lines; 3 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/clients/tabs/RegistersTab.tsx`, `src/renderer/src/screens/clients/tabs/RegistersTabView.tsx` (new), `src/renderer/src/screens/clients/tabs/useRegistersTab.ts` (new)
+- [x] P3.97 Split `screens/clients/tabs/RegistersTab.tsx` — 5ea231f
+  - Why: R-06 (434 lines; 3 q, 0 m, 0 e, 0 c). No renderer test other than `tests/renderer/slots.test.tsx` draws the tab (`tests/renderer/clients/screens.test.tsx` only answers `clients.registers` for the Overview, and the compliance and Companies House watch tests only go to it), so §3H's characterisation test comes first, in P3.97a, before the container moves onto the hook and presenter in P3.97b.
+  - Files: `src/renderer/src/screens/clients/tabs/RegistersTabView.tsx` (new), `src/renderer/src/screens/clients/tabs/useRegistersTab.ts` (new); the characterisation test follows in P3.97a and the container `RegistersTab.tsx` moves onto them in P3.97b (rule 2: with that test and the presenter-ratchet baseline that falls with the container, the split is five code files, as P3.69 and P3.95 found for four)
   - Depends on: P3.3, P3.49, P3.59
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useRegistersTab(clientId)` holds the tab's three queries (`clients.get` and `clients.registers` for the tab: being read, the problem with Try again that reads both again, or both as read; `clients.contacts` for the PAYE scheme dialog's payroll contact), the cards shown for the client in their order (the people where the client's type has them or someone is on the register, Self Assessment for a person, a partnership or a trust or when a registration or a source of income is held, then Payroll, Workplace pensions, Linked clients and Other names), who is on the register now and their current shares added up, the kinds of member the member dialog offers, which register dialog is open, and a linked client's Open; nothing on the tab changes a record, so there is no invalidation of its own (the register dialogs save and invalidate through `CLIENT_QUERIES`); the kinds of member, the members' heading and the labels come from `@shared/domain/clients`, not the contract, and nothing the tab works out is worked out anywhere else, so nothing moves to `@shared/domain`; `RegistersTabView` draws the problem, the loading line and the six cards from what it returns, with a slot for the dialog the container fills, the same words, classes and roles, and raises no presenter-lint warning; with P3.97a and P3.97b, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/clients`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-registers-tab`
   - Commit: `refactor(clients): split RegistersTab into a hook and a presenter`
+  - Note: useRegistersTab.ts now holds the tab's three queries (clients.get and clients.registers for the tab, with the problem and Try again that reads both again; clients.contacts for the PAYE scheme dialog), the cards shown for the client in order, who is on the register now with their current shares, the kinds the member dialog offers, the dialog open and a linked client's Open; RegistersTabView.tsx draws the problem, the loading line and the six cards from it with the same words, classes and roles, a slot for the open dialog and no presenter-lint warning; labels and member kinds come from @shared/domain/clients, and nothing the tab works out is worked out elsewhere, so nothing moves to @shared/domain. No renderer test drew the tab, so §3H's characterisation test follows in P3.97a and the container moves onto the hook and view, with the ratchet baseline, in P3.97b (split off under rule 2). Targeted checks on 5ea231f: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/clients, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [ ] P3.97a Pin what the client file's Registers tab shows and opens
+  - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` draws `RegistersTab.tsx`, so a characterisation test pins it, as it is, before the container moves onto its hook and presenter in P3.97b; split off P3.97 under rule 2.
+  - Files: `tests/renderer/clients/registers.test.tsx` (new)
+  - Depends on: none
+  - Acceptance: with a fake main process and made-up data, the test draws `RegistersTab` (its default export, with `clientId`) for a partnership with every register held and finds each card with its words (Partners with how many are on the register now and their current shares, the PAYE scheme's reference, status and tax year, the workplace pension's provider, the Self Assessment registration's UTR and a source of income, the link's sentence and the other name), and opens the PAYE scheme dialog from Add a PAYE scheme; for an individual with nothing held it finds the Self Assessment card and the empty Payroll, Workplace pensions, Linked clients and Other names cards, and no people's card; a linked client's Open goes to that client's file; when `clients.registers` can't be read it shows that the registers couldn't be loaded, and Try again reads the client and the registers again; nothing in the test reaches the network or touches `RegistersTab.tsx`.
+  - Verify: `npm test -- tests/renderer/clients/registers.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-registers-tab`
+  - Commit: `test(clients): pin what the client file's Registers tab shows and opens`
+
+- [ ] P3.97b Draw the client file's Registers from its hook and presenter
+  - Why: R-06; split off P3.97 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
+  - Files: `src/renderer/src/screens/clients/tabs/RegistersTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.97, P3.97a
+  - Acceptance: `RegistersTab.tsx` keeps its file name and default export with the same `ClientFileTabProps`, so `clientFileTabs.ts` (which loads it lazily) and the tests import it unchanged; it calls `useRegistersTab(clientId)` and draws `RegistersTabView` with what it returns, filling the dialog slot, once the client and the registers are read, with the register dialog open (`PayrollSchemeDialog` with the client's contacts, `PayrollYearDialog`, `PensionDialog`, `SaDialog`, `IncomeSourceDialog`, `LinkDialog`, `OtherNameDialog` or `MemberDialog` with the kinds the hook gives), each closing through the hook; `API_BASELINE` in the presenter ratchet falls from 79 to 78 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); P3.97a's test and the other tests in `tests/renderer/clients` pass unchanged; the split acceptance in §3G holds for P3.97, P3.97a and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-registers-tab`
+  - Commit: `refactor(clients): draw the client file's Registers from its hook and presenter`
 
 - [ ] P3.98 Split `screens/work/WipDialog.tsx`
   - Why: R-06 (274 lines; 1 q, 2 m, 0 e, 0 c)
