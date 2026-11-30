@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { raiseIssue } from '@main/access/issues'
-import { issueTarget } from '@main/records/aml/issues'
+import { UserFacingError } from '@main/ipc/errors'
+import { applyValue, issueTarget } from '@main/records/aml/issues'
 import type { IssueTarget } from '@shared/contracts/aml'
 import { issueKindLabel } from '@shared/domain/aml'
+import { makeUtr } from '../../fixtures/workbook'
 import { NOW, manager, practice, staff, type Practice } from './helpers'
 
 describe('the data issue register', () => {
@@ -220,5 +222,125 @@ describe('the data issue register', () => {
     expect(issueTarget('something_new', null, 7)).toEqual({ route: 'clientFile', params: { clientId: 7, tab: 'overview' }, label: 'Open the client' })
     expect(issueTarget('firm', '1', null)?.route).toBe('settings')
     expect(issueTarget(null, null, null)).toBeNull()
+  })
+})
+
+describe('applying the other value of a choose-a-value issue', () => {
+  let p: Practice
+  let alder: number
+  const kept = makeUtr('234567891')
+  const other = makeUtr('111222333')
+  const link = (table: string, key: string, id: number): void => {
+    const at = NOW.toISOString()
+    p.db
+      .prepare(`INSERT INTO import_links (source_system, entity_table, external_key, entity_id, snapshot_json, created_at, updated_at) VALUES ('master-workbook', ?, ?, ?, '{}', ?, ?)`)
+      .run(table, key, id, at, at)
+  }
+  /** A choose-a-value finding as the import writes it: the workbook row id as entity_id, its two values in params_json, and a link of its own. */
+  const finding = (key: string, kind: string, params: unknown, over: { entity: string; entityId: string; field: string; title: string }): number => {
+    const id = raiseIssue(p.db, { dedupeKey: `import:${key}`, source: 'import', kind, clientId: alder, ...over }).id
+    p.db.prepare('UPDATE data_issues SET params_json = ? WHERE id = ?').run(params === null ? null : JSON.stringify(params), id)
+    link('data_issues', key, id)
+    return id
+  }
+  const ctUtrFinding = (): number =>
+    finding('conflicting_value:Corporation_Tax:CT-0002:CT_UTR', 'conflicting_value', { table: 'clients', column: 'ct_utr', kept, other }, {
+      entity: 'deadline',
+      entityId: 'CT-0002',
+      field: 'CT_UTR',
+      title: 'Two different values for CT_UTR on one client; the first was kept'
+    })
+  const refusal = (run: () => unknown): { code: string; message: string; field?: string } => {
+    try {
+      run()
+    } catch (err) {
+      if (err instanceof UserFacingError) return { code: err.code, message: err.message, field: err.field }
+      throw err
+    }
+    throw new Error('It was allowed, but should have been refused.')
+  }
+  const statusOf = (id: number): unknown => (p.db.prepare('SELECT status FROM data_issues WHERE id = ?').get(id) as { status: string }).status
+
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id, ctUtr: kept })
+  })
+
+  it('writes the value set aside to the client through the clients domain, resolves the issue and audits both', () => {
+    const id = ctUtrFinding()
+    const issue = applyValue(p.db, staff, { id, choice: 'other' }, NOW)
+    expect(issue).toMatchObject({ id, status: 'resolved', resolvedAt: NOW.toISOString(), waivedReason: null, statusBy: { id: staff.id, name: staff.name } })
+    expect(p.db.prepare('SELECT ct_utr FROM clients WHERE id = ?').get(alder)).toEqual({ ct_utr: other })
+    expect(p.audit('clients.update').at(-1)).toMatchObject({ actor_name: staff.name, client_id: alder, before: { ct_utr: kept }, after: { ct_utr: other } })
+    expect(p.audit('issues.applyValue')).toEqual([
+      {
+        actor_name: staff.name,
+        client_id: alder,
+        summary: 'Used the other value for the issue “Two different values for CT_UTR on one client; the first was kept” for Alder Bakeries Ltd and marked it resolved',
+        before: { status: 'open', waived_reason: null },
+        after: { status: 'resolved', waived_reason: null, choice: 'other', table: 'clients', column: 'ct_utr', record_id: alder, written: true }
+      }
+    ])
+    // Applied again: the client holds the value and the issue is resolved, so nothing changes and nothing is recorded.
+    const count = p.ipc.auditCount()
+    expect(applyValue(p.db, staff, { id, choice: 'other' }, NOW).status).toBe('resolved')
+    expect(p.ipc.auditCount()).toBe(count)
+  })
+
+  it('makes the deadline due on the rule’s date through compliance, a manager’s change by hand, resolves the issue and audits both', () => {
+    const deadline = Number(
+      p.db
+        .prepare("INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, rule, origin) VALUES (?, 'accounts', '2025-12-31', '2026-10-31', 'Recorded in the master workbook (Accounts ACC-0001).', 'workbook', 'imported')")
+        .run(alder).lastInsertRowid
+    )
+    link('deadlines', 'ACC-0001', deadline)
+    const title = 'Accounts for the period ending 31 Dec 2025: the workbook says due 31 Oct 2026, the statutory rule gives 30 Sep 2026'
+    const id = finding('due_rule:ACC-0001', 'due_date_differs_from_rule', { workbook: '2026-10-31', rule: '2026-09-30' }, { entity: 'deadline', entityId: 'ACC-0001', field: 'due_date', title })
+    // Changing a date the workbook gave is a manager's (compliance refuses staff), and nothing is written.
+    expect(refusal(() => applyValue(p.db, staff, { id, choice: 'rule' }, NOW)).code).toBe('forbidden')
+    expect(statusOf(id)).toBe('open')
+    expect(p.audit('deadlines.edit')).toHaveLength(0)
+    expect(p.audit('issues.applyValue')).toHaveLength(0)
+
+    const issue = applyValue(p.db, manager, { id, choice: 'rule' }, NOW)
+    expect(issue).toMatchObject({ id, status: 'resolved', statusBy: { id: manager.id, name: manager.name } })
+    expect(p.db.prepare('SELECT due_date, basis, rule, origin FROM deadlines WHERE id = ?').get(deadline)).toEqual({
+      due_date: '2026-09-30',
+      basis: `Due date changed by ${manager.name} on 27 Oct 2026: set to the statutory rule’s date from the data issue register. The workbook gave 31 Oct 2026.`,
+      rule: 'manual:override:imported:workbook',
+      origin: 'manual'
+    })
+    const edits = p.audit('deadlines.edit')
+    expect(edits).toHaveLength(1)
+    expect(edits[0]).toMatchObject({ actor_name: manager.name, client_id: alder, before: { due_date: '2026-10-31', origin: 'imported' }, after: { due_date: '2026-09-30', origin: 'manual' } })
+    expect(edits[0].summary).toContain('by hand from 31 Oct 2026 to 30 Sep 2026')
+    expect(p.audit('issues.applyValue')).toEqual([
+      {
+        actor_name: manager.name,
+        client_id: alder,
+        summary: `Used the statutory rule’s date (30 Sep 2026) for the issue “${title}” for Alder Bakeries Ltd and marked it resolved`,
+        before: { status: 'open', waived_reason: null },
+        after: { status: 'resolved', waived_reason: null, choice: 'rule', table: 'deadlines', column: 'due_date', record_id: deadline, written: true }
+      }
+    ])
+  })
+
+  it('refuses an issue without its two values, the wrong choice, and a value changed since the import', async () => {
+    // A sealed value's issue (the NI number) holds no values: there is nothing to apply.
+    const sealed = finding('conflicting_value:Clients:C0001:NINO', 'conflicting_value', null, { entity: 'client', entityId: 'C0001', field: 'NINO', title: 'Two different values for NINO on one client; the first was kept' })
+    expect(refusal(() => applyValue(p.db, manager, { id: sealed, choice: 'other' }, NOW))).toMatchObject({ code: 'conflict', message: expect.stringContaining('doesn’t hold the two values') })
+    // Nor does an issue of another kind.
+    const utr = raiseIssue(p.db, { dedupeKey: `reference:client:${alder}:utr`, source: 'reference_check', kind: 'utr_check', title: 'The UTR doesn’t pass its check', clientId: alder, entity: 'client', entityId: alder, field: 'utr' }).id
+    expect(refusal(() => applyValue(p.db, manager, { id: utr, choice: 'other' }, NOW)).code).toBe('conflict')
+    // The choice must suit the kind.
+    const ct = ctUtrFinding()
+    expect(refusal(() => applyValue(p.db, manager, { id: ct, choice: 'rule' }, NOW))).toMatchObject({ code: 'invalid', field: 'choice' })
+    // Changed since the import: the client holds neither value, so it is left as it is.
+    const corrected = makeUtr('555666777')
+    await p.ok('partner', 'clients.update', { id: alder, values: { ctUtr: corrected } })
+    expect(refusal(() => applyValue(p.db, manager, { id: ct, choice: 'other' }, NOW))).toMatchObject({ code: 'conflict', message: expect.stringContaining('changed since the import') })
+    expect(p.db.prepare('SELECT ct_utr FROM clients WHERE id = ?').get(alder)).toEqual({ ct_utr: corrected })
+    expect([statusOf(sealed), statusOf(utr), statusOf(ct)]).toEqual(['open', 'open', 'open'])
+    expect(p.audit('issues.applyValue')).toHaveLength(0)
   })
 })

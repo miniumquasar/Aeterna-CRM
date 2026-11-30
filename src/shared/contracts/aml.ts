@@ -371,6 +371,28 @@ export interface IssueNoteInput {
   note: string | null
 }
 
+/**
+ * The value a choose-a-value issue applies in one step (07 §9 row 5):
+ * `other`, for a `conflicting_value` issue, writes the value the source gave
+ * that was set aside in place of the one kept; `rule`, for a
+ * `due_date_differs_from_rule` issue, makes the deadline due on the
+ * statutory rule's date instead of the workbook's.
+ */
+export const ISSUE_VALUE_CHOICES = ['other', 'rule'] as const
+export type IssueValueChoice = (typeof ISSUE_VALUE_CHOICES)[number]
+
+/**
+ * Applies the other value of a choose-a-value issue and resolves it. Only an
+ * issue whose two values are on file can (`data_issues.params_json`): one
+ * about a sealed value (the NI number, the authentication code) is put right
+ * on the client file. The change is written by the domain that owns the
+ * record (clients, or compliance for a due date) and audited there too.
+ */
+export interface IssueApplyValueInput {
+  id: number
+  choice: IssueValueChoice
+}
+
 // ── The audit log ───────────────────────────────────────────────────────────
 
 export interface AuditActor {

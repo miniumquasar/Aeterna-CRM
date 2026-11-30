@@ -3,8 +3,9 @@
  * raise (src/main/access/issues.ts) listed with filters, the record each
  * concerns and where to put it right; marked open, in progress, resolved
  * or waived (with a reason), one or many at once (the ticked ones, or
- * every issue the filters match, counted first); with a note. Owned by
- * the aml domain.
+ * every issue the filters match, counted first); with a note; and a
+ * choose-a-value issue put right in one step with its other value, written
+ * by the domain that owns the record (applyValue). Owned by the aml domain.
  *
  * Staff see the issues of their own clients; issues about the practice
  * itself (the firm's references) are for managers and partners. A waived
@@ -14,10 +15,12 @@
 import {
   ISSUE_SEVERITIES,
   ISSUE_STATUSES,
+  ISSUE_VALUE_CHOICES,
   entityWords,
   fieldWords,
   issueSourceLabel,
   type DataIssue,
+  type IssueApplyValueInput,
   type IssueFacets,
   type IssueKindCount,
   type IssueList,
@@ -29,16 +32,22 @@ import {
   type IssueStatusResult,
   type IssueSummary,
   type IssueTarget,
+  type IssueValueChoice,
   type IssueView
 } from '@shared/contracts/aml'
 import type { PersonRef } from '@shared/contracts/clients'
 import { issueKindLabel } from '@shared/domain/aml'
+import { formatCivilDate, isCivilDate, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess, clientScopeSql, seesAllClients } from '../../access/policy'
 import type { Db } from '../../db/connection'
-import { invalid, notFound } from '../../ipc/errors'
+import { conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalBoolean, optionalOneOf, optionalText, record, requiredId, requiredText } from '../../ipc/input'
+import { saveContact } from '../clients'
+import { updateClient } from '../clients/clients'
+import { savePayrollScheme } from '../clients/registers'
+import { editDeadline } from '../compliance/manual'
 
 export const ISSUE_LIMITS = { note: 2000, reason: 500 } as const
 const DEFAULT_LIMIT = 500
@@ -65,6 +74,8 @@ interface IssueDbRow {
   note: string | null
   status_by: number | null
   status_at: string | null
+  /** A choose-a-value issue's two values as JSON (07 §9 row 5); null on every other issue. */
+  params_json: string | null
   client_code: string | null
   client_name: string | null
   status_by_name: string | null
@@ -521,6 +532,191 @@ export function setIssueNote(db: Db, actor: Actor, req: IssueNoteInput | undefin
         summary: `${note ? 'Changed the note on' : 'Removed the note from'} the issue “${after.title}”${after.client_name ? ` for ${after.client_name}` : ''}`,
         before: { note: before.note },
         after: { note: after.note }
+      },
+      now
+    )
+    return toIssue(db, after)
+  })()
+}
+
+// ── Applying the other value of a choose-a-value issue ──────────────────────
+
+/** The kind of issue each choice answers (07 §9 row 5). */
+const CHOICE_KINDS: Record<IssueValueChoice, string> = { other: 'conflicting_value', rule: 'due_date_differs_from_rule' }
+
+/** `conflicting_value`: where the two values are kept, as the import wrote them (05 §6.5.2). */
+interface ValueParams {
+  table: 'clients' | 'client_contacts' | 'payroll_schemes'
+  column: string
+  kept: string
+  other: string
+}
+
+/** `due_date_differs_from_rule`: the workbook's due date, which was kept, and the statutory rule's. */
+interface DueDateParams {
+  workbook: CivilDate
+  rule: CivilDate
+}
+
+const NO_VALUES = 'This issue doesn’t hold the two values, so there is nothing to apply in one step. Put it right on the client file instead.'
+
+/** The client column a conflicting value names, and the field clients.update takes it as (a sealed column is never named). */
+const CLIENT_VALUE_FIELDS = new Map<string, string>([
+  ['utr', 'utr'],
+  ['ct_utr', 'ctUtr'],
+  ['vat_number', 'vatNumber'],
+  ['paye_ref', 'payeRef'],
+  ['accounts_office_ref', 'accountsOfficeRef']
+])
+
+/**
+ * The client's other records a conflicting value can name: the one column
+ * each may name, the record in words, and the clients domain's save path
+ * that writes it (with every check, audit entry and announcement it makes).
+ */
+const RECORD_VALUE_COLUMNS: Record<'client_contacts' | 'payroll_schemes', { column: string; what: string; save: (db: Db, actor: Actor, clientId: number, id: number, value: string, now: Date) => void }> = {
+  client_contacts: {
+    column: 'ch_personal_code',
+    what: 'The director’s personal code',
+    save: (db, actor, clientId, id, value, now) => {
+      saveContact(db, actor, { clientId, id, values: { chPersonalCode: value } }, now)
+    }
+  },
+  payroll_schemes: {
+    column: 'accounts_office_ref',
+    what: 'The PAYE scheme’s Accounts Office reference',
+    save: (db, actor, clientId, id, value, now) => {
+      savePayrollScheme(db, actor, { clientId, id, values: { accountsOfficeRef: value } }, now)
+    }
+  }
+}
+
+const filled = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+
+function storedParams(row: IssueDbRow): Record<string, unknown> {
+  try {
+    const p = JSON.parse(row.params_json ?? 'null') as unknown
+    if (p && typeof p === 'object' && !Array.isArray(p)) return p as Record<string, unknown>
+  } catch {
+    // Unreadable: refused below like missing values.
+  }
+  throw conflict(NO_VALUES)
+}
+
+function valueParams(row: IssueDbRow): ValueParams {
+  const p = storedParams(row)
+  if ((p.table !== 'clients' && p.table !== 'client_contacts' && p.table !== 'payroll_schemes') || !filled(p.column) || !filled(p.kept) || !filled(p.other)) throw conflict(NO_VALUES)
+  return { table: p.table, column: p.column, kept: p.kept, other: p.other }
+}
+
+function dueDateParams(row: IssueDbRow): DueDateParams {
+  const p = storedParams(row)
+  if (!isCivilDate(p.workbook) || !isCivilDate(p.rule)) throw conflict(NO_VALUES)
+  return { workbook: p.workbook, rule: p.rule }
+}
+
+/** What a one-step fix wrote: the table, column and row it changed (wrote false: the record already held the value). */
+interface Applied {
+  wrote: boolean
+  table: string
+  column: string
+  recordId: number
+}
+
+/**
+ * Writes the value set aside on the record that holds the one kept, through
+ * the clients domain's save path. A record already holding it needs nothing
+ * written; one holding neither value was changed since the import, and is
+ * left for the person to put right on the client file.
+ */
+function applyOtherValue(db: Db, actor: Actor, p: ValueParams, clientId: number, now: Date): Applied {
+  if (p.table === 'clients') {
+    const field = CLIENT_VALUE_FIELDS.get(p.column)
+    if (!field) throw conflict(NO_VALUES)
+    const current = (db.prepare(`SELECT ${p.column} AS value FROM clients WHERE id = ?`).get(clientId) as { value: string | null } | undefined)?.value ?? null
+    const applied = { table: p.table, column: p.column, recordId: clientId }
+    if (current === p.other) return { wrote: false, ...applied }
+    if (current !== p.kept) throw conflict(`The client’s ${fieldWords(p.column)} has changed since the import and is neither of the two values, so it is left as it is. Put it right on the client file.`)
+    updateClient(db, actor, { id: clientId, values: { [field]: p.other } }, now)
+    return { wrote: true, ...applied }
+  }
+  const spec = RECORD_VALUE_COLUMNS[p.table]
+  if (p.column !== spec.column) throw conflict(NO_VALUES)
+  const holding = (value: string): number[] =>
+    (db.prepare(`SELECT id FROM ${p.table} WHERE client_id = ? AND ${spec.column} = ? ORDER BY id LIMIT 2`).all(clientId, value) as Array<{ id: number }>).map((r) => r.id)
+  const kept = holding(p.kept)
+  if (kept.length > 1) throw conflict(`${spec.what} kept is on more than one of the client’s records, so it is left as it is. Put it right on the client file.`)
+  if (kept.length === 0) {
+    const other = holding(p.other)
+    if (other.length === 0) throw conflict(`${spec.what} has changed since the import and is neither of the two values, so it is left as it is. Put it right on the client file.`)
+    return { wrote: false, table: p.table, column: spec.column, recordId: other[0] }
+  }
+  spec.save(db, actor, clientId, kept[0], p.other, now)
+  return { wrote: true, table: p.table, column: spec.column, recordId: kept[0] }
+}
+
+/**
+ * Makes the deadline the issue is about due on the rule's date, through
+ * compliance's change by hand (a manager's, with the basis sentence it
+ * writes and the workbook's date kept in it, so the override can be undone).
+ * The deadline is the one the finding's workbook row became (import_links).
+ */
+function applyRuleDate(db: Db, actor: Actor, issue: IssueDbRow, p: DueDateParams, clientId: number, now: Date): Applied {
+  const deadlineId = issue.entity === 'deadline' ? importedRecordId(db, issue.id, issue.entity, issue.entity_id, clientId) : null
+  if (deadlineId === null) throw conflict('The deadline this issue is about is no longer on file, so its date can’t be changed from here. Open the client’s deadlines instead.')
+  const applied = { table: 'deadlines', column: 'due_date', recordId: deadlineId }
+  const current = (db.prepare('SELECT due_date FROM deadlines WHERE id = ?').get(deadlineId) as { due_date: CivilDate }).due_date
+  if (current === p.rule) return { wrote: false, ...applied }
+  if (current !== p.workbook) {
+    throw conflict(`The deadline’s due date has changed since the import (it is now ${formatCivilDate(current)}), so it is left as it is. Open the client’s deadlines to change it.`)
+  }
+  editDeadline(db, actor, { id: deadlineId, dueDate: p.rule, why: 'set to the statutory rule’s date from the data issue register' }, now)
+  return { wrote: true, ...applied }
+}
+
+/**
+ * Applies the other value of a choose-a-value issue in one step (07 §9 row
+ * 5) and resolves it: for `conflicting_value` (`other`), the value set aside
+ * is written to the client's record in place of the one kept, through the
+ * clients domain's save path; for `due_date_differs_from_rule` (`rule`), the
+ * deadline is made due on the statutory rule's date through compliance. The
+ * domain that writes audits its change, and the issue's resolution is
+ * audited as issues.applyValue, in one transaction. An issue without its two
+ * values on file (params_json) is refused. Applied again, nothing changes.
+ */
+export function applyValue(db: Db, actor: Actor, req: IssueApplyValueInput | undefined, now: Date): DataIssue {
+  const body = record(req)
+  const id = requiredId(body.id, 'id', 'The issue')
+  const choice = oneOf(body.choice, ISSUE_VALUE_CHOICES, 'choice', 'The value to use')
+  return db.transaction((): DataIssue => {
+    const before = issueFor(db, actor, id)
+    const choosable = before.kind === CHOICE_KINDS.other || before.kind === CHOICE_KINDS.rule
+    if (!choosable || before.client_id === null || before.params_json === null) throw conflict(NO_VALUES)
+    if (before.kind !== CHOICE_KINDS[choice]) {
+      throw invalid(before.kind === CHOICE_KINDS.other ? 'This issue is about two values for one field: use the other value.' : 'This issue is about a due date: use the rule’s date.', 'choice')
+    }
+    const rule = choice === 'rule' ? dueDateParams(before) : null
+    const applied = rule ? applyRuleDate(db, actor, before, rule, before.client_id, now) : applyOtherValue(db, actor, valueParams(before), before.client_id, now)
+    if (!applied.wrote && before.status === 'resolved') return toIssue(db, before)
+    const at = now.toISOString()
+    if (before.status !== 'resolved') {
+      db.prepare(
+        `UPDATE data_issues SET status = 'resolved', waived_reason = NULL, resolved_at = @at, resolved_by = @by, status_by = @by, status_at = @at, updated_at = @at WHERE id = @id`
+      ).run({ id, by: actor.id, at })
+    }
+    const after = issueRow(db, id)!
+    const used = rule ? `the statutory rule’s date (${formatCivilDate(rule.rule)})` : 'the other value'
+    recordChange(
+      db,
+      actor,
+      {
+        action: 'issues.applyValue',
+        entity: 'data_issue',
+        entityId: id,
+        clientId: after.client_id,
+        summary: `Used ${used} for the issue “${after.title}”${after.client_name ? ` for ${after.client_name}` : ''} and marked it resolved`,
+        before: { status: before.status, waived_reason: before.waived_reason },
+        after: { status: after.status, waived_reason: after.waived_reason, choice, table: applied.table, column: applied.column, record_id: applied.recordId, written: applied.wrote }
       },
       now
     )
