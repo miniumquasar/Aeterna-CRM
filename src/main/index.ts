@@ -24,9 +24,14 @@
  *      holds the gate's handle as its database from here on. With a
  *      `keep-open` file in the data folder there is none, and every step
  *      below is as it was before the data closed after the last sign-out.
+ *      For a network folder's strict lease, what the app holds is put behind
+ *      a database gate of its own, with the lease gate on it, which closes the
+ *      data when another PC takes the folder (app/lease-gate.ts, 07 §58.2).
  *   4. One-time conversion of values sealed under an older scheme.
  *   5. Licence.
- *   6. Every handler group; the controller's gate is asked before each call.
+ *   6. Every handler group; the controller's gate is asked before each call,
+ *      and for a network folder's strict lease the lease gate after it
+ *      (alone with `keep-open`), which checks the lease before a write.
  *   7. Wiring report: any contract channel without a handler.
  *   8. Main window, its page served from the app scheme (aeterna://app/).
  *   9. Background jobs: started by the controller, as before while nobody is
@@ -39,10 +44,11 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, dialog, ipcMain, nativeTheme, protocol, session } from 'electron'
-import { APP_ID } from '@shared/product'
+import { APP_ID, PRODUCT_NAME } from '@shared/product'
 import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createFileLogger, log, setAppLogger } from './app/logger'
 import { holdLease, readLease, thisComputer, type HeldLease } from './app/lease'
+import { composeGates, guardNetworkFolder, type NetworkFolderGuard } from './app/lease-gate'
 import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
@@ -57,7 +63,7 @@ import { migrate } from './db/migrate'
 import { markSendingReturnsUnknown } from './integrations/hmrc/vat-return'
 import { MIGRATIONS } from './db/migrations'
 import { emit, setEventTarget } from './events'
-import { closeAbandonedSessions, endSessionForSender } from './ipc/context'
+import { clearSessionBindings, closeAbandonedSessions, endSessionForSender } from './ipc/context'
 import { registerAllHandlers } from './ipc/register-all'
 import { defaultRegistryDeps, installIpc, wiringReport } from './ipc/registry'
 import { startJobs, stopJobs } from './jobs'
@@ -71,7 +77,7 @@ import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { osKeyProtector } from './app/key-store'
 import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
 import { buildAutoClose, KEEP_OPEN_FILE, type AutoCloseBuild } from './startup/auto-close'
-import { takeStartupLease } from './startup/data-folder'
+import { takeStartupLease, type StartupLeaseHeld } from './startup/data-folder'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 import { hostGuardHost, messageBoxQuestion, runSyncGuard } from './startup/sync-guard'
@@ -80,6 +86,12 @@ const runner = new StartupRunner(9)
 
 /** The data folder's lease while this app holds it; released at quit. */
 let heldLease: HeldLease | null = null
+
+/** What step 2 took, with the choices it was taken by: the later steps read it. */
+let startupLease: StartupLeaseHeld | null = null
+
+/** For a network folder's strict lease, the handle the app holds and the lease gate on it (app/lease-gate.ts); null otherwise. */
+let leaseGuard: NetworkFolderGuard | null = null
 
 /** The closing controller and its handle (07 §53), built at the end of step 3; null with `keep-open` in the data folder. */
 let autoClose: AutoCloseBuild | null = null
@@ -212,6 +224,7 @@ async function start(): Promise<void> {
       return null
     }
     heldLease = taken.lease
+    startupLease = taken
     runner.line(`data folder lease held by ${heldLease.lease.pc}`)
     startCrashReports({ paths: p, log: log().child('crash') })
     for (const legacy of findLegacyData(appData, p.root)) {
@@ -271,6 +284,21 @@ async function start(): Promise<void> {
     })
     if (autoClose) setDb(autoClose.handle)
     runner.line(autoClose ? 'the practice’s data closes after the last sign-out' : 'keep-open is in the data folder: the practice’s data stays open after the last sign-out')
+    // A network folder's strict lease: what the app holds goes behind a database gate of its own, and the lease gate closes
+    // the data there when another PC takes the folder. For today's lease there is none, and the steps below are as above.
+    leaseGuard = guardNetworkFolder(startupLease, {
+      db: autoClose?.handle ?? opened.db,
+      stopJobs: () => stopJobs(),
+      stopReopening: () => autoClose?.controller.quit(),
+      forgetSessions: clearSessionBindings,
+      show: (message) =>
+        void dialog.showMessageBox({ type: 'warning', title: PRODUCT_NAME, message, buttons: ['OK'], noLink: true }).catch((err: unknown) => {
+          log().warn('The message that the practice’s data closed couldn’t be shown.', err)
+        }),
+      log: log().child('lease'),
+      line: (message) => runner.line(message)
+    })
+    if (leaseGuard) setDb(leaseGuard.handle)
   })
 
   // 4 ─ Values sealed under an older scheme, once.
@@ -288,7 +316,9 @@ async function start(): Promise<void> {
   await runner.run(6, 'Handlers', () => {
     registerAllHandlers()
     const deps = defaultRegistryDeps()
-    installIpc(ipcMain, autoClose ? { ...deps, gate: autoClose.controller.gate } : deps, {
+    // Part E's gate, then the lease gate (07 §57.4); either alone, or none.
+    const gate = composeGates(autoClose?.controller.gate, leaseGuard?.gate)
+    installIpc(ipcMain, gate ? { ...deps, gate } : deps, {
       isTrustedSender: (event) => !!event.senderFrame && !event.senderFrame.parent && isAppUrl(event.senderFrame.url)
     })
   })
