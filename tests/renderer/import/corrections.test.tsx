@@ -17,7 +17,12 @@
  * with something past due live as its days and choice change, offers only
  * Treat as history and Leave open for VAT returns, asks with the totals,
  * sweeps each kind chosen with the counts in its toast, and stays open
- * saying where a refused sweep stopped. Made-up data only.
+ * saying where a refused sweep stopped. The Logins tab (07 §4.2, §8)
+ * chooses a workbook and hands its token to the passwords panel with no
+ * import preview and no Import, keeps the panel's vault banners and unlock,
+ * shows the flow's banner for a file that isn't the workbook, and lists the
+ * logins held with no client, masked, with Show after the password and
+ * Attach to a client…. Made-up data only.
  */
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -32,10 +37,12 @@ import {
   type SweepDeadlinesInput,
   type SweepDeadlinesResult
 } from '@shared/contracts/compliance'
-import type { HeldAttributeInput, HeldAttribution, HeldDiscardInput, HeldReveal, HeldRevealInput, HeldRow, HeldSummary } from '@shared/contracts/import'
+import type { HeldAttributeInput, HeldAttribution, HeldDiscardInput, HeldReveal, HeldRevealInput, HeldRow, HeldSummary, ImportFileToken, ImportPasswordsPreview } from '@shared/contracts/import'
+import type { VaultStatus } from '@shared/contracts/references'
 import { AttachHeldDialog } from '@renderer/screens/import/AttachHeldDialog'
 import HeldEmailsTab from '@renderer/screens/import/HeldEmailsTab'
 import HistoryTab from '@renderer/screens/import/HistoryTab'
+import LoginsTab from '@renderer/screens/import/LoginsTab'
 import { SweepDialog } from '@renderer/screens/import/SweepDialog'
 import { Toaster } from '@renderer/components/ui'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
@@ -764,5 +771,212 @@ describe('the sweep dialog', () => {
     expect(within(dialog).queryByRole('group')).toBeNull()
     expect(within(dialog).getByTestId('sweep-apply').hasAttribute('disabled')).toBe(true)
     expect(callsTo(bridge, 'deadlines.sweep')).toHaveLength(14)
+  })
+})
+
+const USER_ID = 'ab12cd34ef'
+
+/** A workbook the master adapter recognises, chosen through the main-process dialog. */
+const workbookFile = (token = 'tok-logins'): ImportFileToken => ({ token, fileName: 'master.xlsx', size: 240_000, adapter: { id: 'master-workbook-v2', label: 'Master client workbook (v2)' }, sheets: [] })
+
+function vaultStatus(over: Partial<VaultStatus> = {}): VaultStatus {
+  return {
+    setUp: true,
+    unlocked: false,
+    locksAt: null,
+    keyVersion: 1,
+    governmentSignIn: { allowed: true, changedBy: null, changedAt: null },
+    sheet: { availableUntil: null, last: null, outOfDate: false },
+    pausedUntil: null,
+    counts: { logins: 0, clientsWithPermission: 0, toFollowUp: 0 },
+    can: { manage: true, setUp: false, administer: true },
+    ...over
+  }
+}
+
+/** The Credentials sheet read for one token: one login to load for Alder, one row naming no client here. */
+function credentials(token: string, vault: VaultStatus = vaultStatus()): ImportPasswordsPreview {
+  return {
+    token,
+    preview: {
+      rows: [
+        { index: 0, credId: 'CR-0101', client: { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd' }, clientRef: 'C0001', platform: 'Xero', loginId: 'alder.books', kind: 'other', flags: [], outcome: 'load' },
+        { index: 1, credId: 'CR-0102', client: null, clientRef: 'C0404', platform: 'HMRC online services', loginId: null, kind: 'government_sign_in', flags: [], outcome: 'unknown_client' }
+      ],
+      rowsRead: 2,
+      passwordRows: 1,
+      switchOn: true,
+      counts: { load: 1, stored: 0, needs_permission: 0, switch_off: 0, unknown_client: 1, duplicate: 0 },
+      flagged: { no_user_id: 0, no_password: 0 },
+      clientsNeedingPermission: [],
+      fingerprint: 'c'.repeat(64)
+    },
+    vault,
+    unmatchedClientIds: ['C0404']
+  }
+}
+
+const heldLogin = (over: Partial<HeldRow> = {}): HeldRow => heldRow({ id: 7, kind: 'login', sourceRef: 'Credentials row 41 (CR-0102)', clientRef: 'C0404', matchWords: null, masked: 'ab•••', ...over })
+
+async function renderLogins(): Promise<void> {
+  const { ReauthHost } = await import('@renderer/components/session/ReauthDialog')
+  renderWithApp(
+    <>
+      <LoginsTab />
+      <ReauthHost />
+      <Toaster />
+    </>
+  )
+}
+
+describe('the Logins tab', () => {
+  it('chooses the workbook and gives its token to the passwords panel, with no preview of the import and no Import', async () => {
+    let chosen = 0
+    const bridge = installBridge({
+      'import.heldList': () => ok([]),
+      'import.chooseFile': () => ok(workbookFile(`tok-logins-${++chosen}`)),
+      'import.previewPasswords': (req) => ok(credentials((req as { token: string }).token))
+    })
+    const user = userEvent.setup()
+    await renderLogins()
+
+    // Nothing opens at load: the file dialog waits for the button, and the panel for a file.
+    expect(await screen.findByText('No logins are held')).toBeTruthy()
+    expect(callsTo(bridge, 'import.heldList')).toEqual([{ kind: 'login' }])
+    expect(callsTo(bridge, 'import.chooseFile')).toEqual([])
+    expect(screen.queryByTestId('passwords-preview')).toBeNull()
+
+    await user.click(screen.getByTestId('logins-choose'))
+    expect(await screen.findByTestId('passwords-preview')).toBeTruthy()
+    expect(screen.getByText('master.xlsx')).toBeTruthy()
+    expect(screen.getByTestId('logins-choose').textContent).toContain('Choose another file…')
+    // Only the Credentials sheet: the import itself is never read, and there is nothing to import.
+    expect(callsTo(bridge, 'import.preview')).toEqual([])
+    expect(screen.queryByTestId('import-commit')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
+
+    // The panel as it is under the report: the outcomes, and the vault to unlock before Load.
+    await user.click(screen.getByTestId('passwords-preview'))
+    expect(await screen.findByTestId('passwords-panel')).toBeTruthy()
+    expect(callsTo(bridge, 'import.previewPasswords')).toEqual([{ token: 'tok-logins-1' }])
+    expect(screen.getByText('Unlock the vault to load the passwords')).toBeTruthy()
+    expect(screen.getByTestId('vault-unlock')).toBeTruthy()
+    expect((screen.getByTestId('passwords-load') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByText(USER_ID)).toBeNull()
+
+    // Another file starts the panel afresh, on its own token.
+    await user.click(screen.getByTestId('logins-choose'))
+    await waitFor(() => expect(screen.queryByTestId('passwords-panel')).toBeNull())
+    await user.click(await screen.findByTestId('passwords-preview'))
+    await screen.findByTestId('passwords-panel')
+    expect(callsTo(bridge, 'import.previewPasswords')).toEqual([{ token: 'tok-logins-1' }, { token: 'tok-logins-2' }])
+    expect(callsTo(bridge, 'import.preview')).toEqual([])
+  })
+
+  it('keeps the panel’s vault banners: a vault not set up says where to set it up', async () => {
+    installBridge({
+      'import.heldList': () => ok([]),
+      'import.chooseFile': () => ok(workbookFile()),
+      'import.previewPasswords': (req) => ok(credentials((req as { token: string }).token, vaultStatus({ setUp: false, keyVersion: 0, can: { manage: true, setUp: true, administer: true } })))
+    })
+    const user = userEvent.setup()
+    await renderLogins()
+    await user.click(await screen.findByTestId('logins-choose'))
+    await user.click(await screen.findByTestId('passwords-preview'))
+    expect(await screen.findByText('The vault hasn’t been set up yet')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open Settings → Vault' })).toBeTruthy()
+    expect(screen.queryByTestId('vault-unlock')).toBeNull()
+  })
+
+  it('shows the flow’s banner for a file that isn’t the workbook, with no passwords panel', async () => {
+    let answer: ImportFileToken | null = null
+    const bridge = installBridge({
+      'import.heldList': () => ok([]),
+      'import.chooseFile': () => ok(answer)
+    })
+    const user = userEvent.setup()
+    await renderLogins()
+
+    // A cancelled dialog changes nothing.
+    await user.click(await screen.findByTestId('logins-choose'))
+    await waitFor(() => expect(callsTo(bridge, 'import.chooseFile')).toHaveLength(1))
+    expect(screen.getByText('Choose the workbook')).toBeTruthy()
+
+    answer = { token: 'tok-other', fileName: 'other.xlsx', size: 1024, adapter: null, sheets: ['Sheet1', 'Sheet2'] }
+    await user.click(screen.getByTestId('logins-choose'))
+    expect(await screen.findByText('This file isn’t laid out like the master workbook, so it can’t be imported')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Workbook not recognised' })).toBeTruthy()
+    expect(screen.getByText(/This file has: Sheet1, Sheet2/)).toBeTruthy()
+    expect(screen.queryByTestId('passwords-preview')).toBeNull()
+    expect(callsTo(bridge, 'import.previewPasswords')).toEqual([])
+    expect(callsTo(bridge, 'import.preview')).toEqual([])
+  })
+
+  it('lists the logins held with no client masked, shows one only after the password, and attaches one to a client', async () => {
+    let confirmed = 0
+    let rows: HeldRow[] = [
+      heldLogin(),
+      heldLogin({ id: 8, sourceRef: 'Credentials row 42 (CR-0103)', clientRef: 'C0405', status: 'attributed', masked: null, resolvedAt: '2026-11-20T10:00:00.000Z', resolvedBy: { id: 1, name: 'Pat Partner' } })
+    ]
+    const bridge = installBridge({
+      'import.heldList': () => ok(rows),
+      'import.revealHeld': (req) =>
+        confirmed === 0
+          ? refuse('forbidden', 'For your security, enter your password again to show a held user ID.', 'reauth')
+          : ok({ id: (req as HeldRevealInput).id, sourceRef: 'Credentials row 41 (CR-0102)', value: { kind: 'login', platform: 'HMRC online services', loginId: USER_ID, lastVerified: '2026-03-31', notes: 'The agent’s own sign-in' } }),
+      'auth.reauth': () => {
+        confirmed++
+        return ok({ until: new Date(Date.now() + 300_000).toISOString() })
+      },
+      'clients.search': () => ok([BIRCH]),
+      'import.attributeHeld': (req) => {
+        const r = req as HeldAttributeInput
+        rows = rows.map((row) => (row.id === r.id ? { ...row, status: 'attributed', masked: null } : row))
+        return ok(attributed(r, { sourceRef: 'Credentials row 41 (CR-0102)', contactId: null }))
+      }
+    })
+    const user = userEvent.setup()
+    await renderLogins()
+
+    const cell = await screen.findByTestId('held-login-7')
+    expect(callsTo(bridge, 'import.heldList')).toEqual([{ kind: 'login' }])
+    const held = within(screen.getByTestId('logins-held'))
+    for (const name of ['Row', 'Client ref', 'User ID', 'Expires', 'Status']) expect(held.getByRole('columnheader', { name: new RegExp(`^${name}`) })).toBeTruthy()
+    expect(held.getByText('C0404')).toBeTruthy()
+    // Masked until Show: the user ID is nowhere on the page.
+    expect(within(cell).getByText('ab•••')).toBeTruthy()
+    expect(screen.queryByText(USER_ID)).toBeNull()
+    expect(within(screen.getByTestId('held-login-8')).getByText('No longer held')).toBeTruthy()
+    expect(within(screen.getByTestId('held-login-8')).queryByRole('button')).toBeNull()
+
+    // Refused for want of the password: asked, entered, tried once more; the row expands and the look is said to be recorded.
+    await user.click(screen.getByRole('button', { name: 'Show the user ID from Credentials row 41 (CR-0102)' }))
+    expect(await screen.findByText('To show a held user ID, confirm it’s you.')).toBeTruthy()
+    expect(screen.queryByText(USER_ID)).toBeNull()
+    await user.type(screen.getByTestId('reauth-password'), 'a made-up password{Enter}')
+    expect(await within(cell).findByText(USER_ID)).toBeTruthy()
+    expect(within(cell).getByText('HMRC online services')).toBeTruthy()
+    expect(within(cell).getByText('The agent’s own sign-in')).toBeTruthy()
+    expect(await screen.findByText('This look is recorded in the audit log')).toBeTruthy()
+    expect(callsTo(bridge, 'import.revealHeld')).toEqual([{ id: 7 }, { id: 7 }])
+    expect(callsTo(bridge, 'auth.reauth')).toHaveLength(1)
+
+    // Hide folds it back to the masked form.
+    await user.click(screen.getByRole('button', { name: 'Hide the user ID from Credentials row 41 (CR-0102)' }))
+    expect(within(cell).getByText('ab•••')).toBeTruthy()
+    expect(screen.queryByText(USER_ID)).toBeNull()
+
+    // Attach to a client… opens the dialog for the row, and the row reads attached afterwards.
+    await user.click(screen.getByRole('button', { name: 'Attach to a client: the login from Credentials row 41 (CR-0102)' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Attach the login to a client' })
+    expect(within(dialog).getByText('Credentials row 41 (CR-0102)')).toBeTruthy()
+    expect(within(dialog).queryByTestId('attach-held-name')).toBeNull()
+    await chooseBirch(user, dialog)
+    await user.click(within(dialog).getByTestId('attach-held'))
+    await waitFor(() => expect(callsTo(bridge, 'import.attributeHeld')).toEqual([{ id: 7, clientId: 9 }]))
+    expect(await screen.findByText('Attached to Birch Accountants LLP')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(within(screen.getByTestId('held-login-7')).getByText('No longer held')).toBeTruthy())
+    expect(screen.queryByRole('button', { name: /^Attach to a client/ })).toBeNull()
   })
 })
