@@ -5021,12 +5021,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.164 Split `screens/auth/NewPasswordForm.tsx`
   - Why: R-06 (81 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/auth/NewPasswordForm.tsx`, `src/renderer/src/screens/auth/NewPasswordFormView.tsx` (new), `src/renderer/src/screens/auth/useNewPasswordForm.ts` (new)
+  - Files: `src/renderer/src/screens/auth/NewPasswordFormView.tsx` (new), `src/renderer/src/screens/auth/useNewPasswordForm.ts` (new); the container `NewPasswordForm.tsx` moves onto them in P3.164a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.116 and P3.160 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useNewPasswordForm(person, currentPassword)` holds the new password, the same again and the authenticator app's code (asked for only when the person's second factor is on), checks them before sending as the form did (`passwordProblem()` leaving out their username and name, the two matching, a code of `TOTP_DIGITS` digits), and holds `auth.completePasswordChange`, invalidating through an exported `NEW_PASSWORD_QUERIES` (`auth.status`), remembering the username and clearing the sign-out notice when it saves, and putting a refusal under the new password, under the code (which empties) or above Save my password; it returns them with the strength guide's context, `submit()` and whether it is saving; the checks already come from the pure `passwordProblem()` and `normaliseTotpCode()` in `@shared`, so nothing moves to `@shared/domain`; `NewPasswordFormView` draws the card, the boxes, the code box, the form's problem and Save my password from the person, Back and what the hook returns, with the same words, icons, classes, attributes, labels and test ids, and raises no presenter-lint warning; with P3.164a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-new-password-form`
   - Commit: `refactor(auth): split NewPasswordForm into a hook and a presenter`
+
+- [ ] P3.164a Draw the new-password form from its hook and presenter
+  - Why: R-06; split off P3.164 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/auth/NewPasswordForm.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.164
+  - Acceptance: `NewPasswordForm.tsx` keeps its file name and its `NewPasswordForm({ person, currentPassword, onBack })` export, so `SignInScreenView.tsx` and `tests/renderer/auth/totp.test.tsx` (which draws it) import it unchanged; it calls `useNewPasswordForm(person, currentPassword)` and draws `NewPasswordFormView` with the person, Back and what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the form never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.164 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-new-password-form`
+  - Commit: `refactor(auth): draw the new-password form from its hook and presenter`
 
 - [ ] P3.165 Split `screens/assistant/AssistantBriefing.tsx`
   - Why: R-06 (80 lines; 0 q, 0 m, 0 e, 1 c)
