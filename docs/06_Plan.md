@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-billing-settings-dialog`, from the integration branch at `1ba415a`; the app's code is as at `f4abfc6` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-assistant-section`, from the integration branch at `1ba415a`; the app's code is as at `a5e1291` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 205 of 286 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 206 of 287 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 37 of 46 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **937 of 1125 done** |
+| **All** | | **938 of 1126 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (194 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 168 (52 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 169 (53 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -252,7 +252,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.63a, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85a, P3.87–P3.91, P3.93, P3.93a, P3.95–P3.108, P3.110, P3.110a, P3.111, P3.112, P3.112a, P3.114, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.63a, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85a, P3.87–P3.91, P3.93, P3.93a, P3.95–P3.108, P3.110, P3.110a, P3.111, P3.112, P3.112a, P3.114, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.125, P3.127, P3.127a, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -4869,14 +4869,24 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(compliance): draw the client file's Deadlines tab from its hook and presenter`
   - Note: ClientDeadlinesTab.tsx keeps its name and default export and draws ClientDeadlinesTabView from useClientDeadlinesTab(clientId); API_BASELINE falls from 101 to 100 (QUERY_CLIENT_BASELINE unchanged). Gates on 67d219b: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P3.127 Split `screens/settings/AssistantSection.tsx`
+- [x] P3.127 Split `screens/settings/AssistantSection.tsx` — a5e1291
   - Why: R-06 (119 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/settings/AssistantSection.tsx`, `src/renderer/src/screens/settings/AssistantSectionView.tsx` (new), `src/renderer/src/screens/settings/useAssistantSection.ts` (new)
+  - Files: `src/renderer/src/screens/settings/AssistantSectionView.tsx` (new), `src/renderer/src/screens/settings/useAssistantSection.ts` (new); the container `AssistantSection.tsx` moves onto them in P3.127a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.123 and P3.126 found); `tests/renderer/integrations/assistant.test.tsx` (P3.6) already exercises the section, so no characterisation test is added (§3H); the section re-derives no shared rule (`MODEL_NAME` is in `@shared/contracts/integrations` and `aiStateText` in the assistant kit), so nothing moves under §3G (5)
   - Depends on: P3.3, P3.49, P3.6
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useAssistantSection()` holds the section's status from the assistant kit's `useAiStatus(10_000)` (checked on open and every 10 seconds until it is ready), its query (`assistant.settings`) and its mutation (`assistant.saveSettings` for Use this model, with the same toasts, invalidating through `ASSISTANT_QUERIES`), and gives loading, a problem with Try again (the status couldn't be checked, or the settings couldn't be read), or the section: the badge's words for each state, the line once it is ready (with Ollama's version), the set-up panel's props while it isn't, the model used and whether it is the default, whether this person may change it, the hint under Model, the choice (the saved model until something is changed) and the options with Another model, by name, the name typed and its check against `MODEL_NAME`, whether Use this model can be pressed, and the way to the Assistant screen; `AssistantSectionView.tsx` exports `AssistantSectionView`, which draws On this PC (with the set-up panel the container gives while the assistant isn't ready), The model and the way to the assistant from what the hook returns, with the same words and labels, and raises no presenter-lint warning; with P3.127a, the split acceptance in §3G.
+  - Verify: `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-assistant-section`
   - Commit: `refactor(integrations): split AssistantSection into a hook and a presenter`
+  - Note: useAssistantSection.ts holds the section's status from useAiStatus(10_000), assistant.settings and assistant.saveSettings (same toasts, invalidating through ASSISTANT_QUERIES, so the status is read again for the new model), and gives loading, a problem with Try again or the section: the badge's words, the line once ready, the set-up panel's props while not, the model and whether it is the default, the hint, the choice and options with Another model, by name, the name typed with its MODEL_NAME check, whether Use this model can be pressed, and the way to the Assistant screen; AssistantSectionView.tsx draws it with the same words and labels and the set-up panel as a slot, with no presenter-lint warning. Nothing moves to @shared/domain; tests/renderer/integrations/assistant.test.tsx (P3.6) already exercises the section, so no characterisation test; the container moves onto them, with the ratchet baseline, in P3.127a (split off under rule 2). Targeted checks on a5e1291: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; tests not run (finish-fast, 23 Nov 2026); no screen changed yet, so no smoke; the full test, build and smoke wait for the merge.
+
+- [ ] P3.127a Draw Settings → Assistant from its hook and presenter
+  - Why: R-06; split off P3.127 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/settings/AssistantSection.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.127
+  - Acceptance: `AssistantSection.tsx` keeps its file name and its default export with no props, so `sections.ts` and the tests do not change; it calls `useAssistantSection()` and draws `Loading` or `LoadProblem` as before, or `AssistantSectionView` with what the hook returns and, while the assistant isn't ready, the kit's `AssistantSetup` (compact) from the hook's set-up props; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the section never called `useQueryClient()`); the existing tests in `tests/renderer/integrations` pass unchanged; the split acceptance in §3G holds for P3.127 and this task together.
+  - Verify: `npm test -- tests/renderer/integrations tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-assistant-section`
+  - Commit: `refactor(integrations): draw Settings → Assistant from its hook and presenter`
 
 - [ ] P3.128 Split `screens/clients/dialogs/ServiceDialog.tsx`
   - Why: R-06 (116 lines; 0 q, 2 m, 0 e, 0 c)
