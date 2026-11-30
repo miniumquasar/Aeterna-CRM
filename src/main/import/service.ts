@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import type { ImportBatch, ImportClientMatching, ImportCommitResult, ImportFileToken, ImportLeftOut, ImportPasswordsPreview, ImportPreview, ImportSaveReportResult, ImportStatus, ImportTableStats, ImportUndoResult } from '@shared/contracts/import'
+import type { ImportBatch, ImportClientMatching, ImportCommitResult, ImportFileToken, ImportLeaveOutChoices, ImportLeftOut, ImportPasswordsPreview, ImportPreview, ImportSaveReportResult, ImportStatus, ImportTableStats, ImportUndoResult } from '@shared/contracts/import'
 import type { WorkbookLoginLoadResult } from '@shared/contracts/references'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -26,7 +26,8 @@ import { loadWorkbookLogins, previewWorkbookLogins, vaultStatus } from '../refer
 import { writeFileAtomic } from '../system/atomic-write'
 import { ADAPTERS, detectAdapter } from './adapters'
 import { forgetWorkbook, HANDLED, REQUIRED_SHEETS } from './adapters/master-workbook'
-import { commitPreviewed, describeFile, listImportBatches, previewImport, undoImport, workbookLogins, type ImportOmission } from './pipeline'
+import type { SourceFile } from './core/canonical'
+import { commitPreviewed, describeFile, listImportBatches, previewImport, undoImport, workbookLogins, type ImportOmission, type PreviewResult } from './pipeline'
 import { importPlatform } from './platform'
 import { forgetSelection, rememberSelection, selectionFor } from './selections'
 
@@ -148,7 +149,29 @@ export function omissionOf(value: unknown): ImportOmission {
 
 const sameOmission = (a: ImportOmission, b: ImportOmission): boolean => JSON.stringify(a) === JSON.stringify(b)
 
-/** The dry run of the chosen file as it is on disk now. Partners only. */
+/**
+ * What a preview offers to leave out (07 §5, OD-22): the optional sheets the
+ * workbook has, in its order (the master workbook's, the one layout there
+ * is; never a required one), and every client with an open or in-progress
+ * issue that needs fixing, by CLIENT_ID, with how many. What the run leaves
+ * out stays listed, so it can be brought back in; a client left out has
+ * only the issues reading the workbook found, as its rows aren't checked.
+ */
+async function leaveOutChoices(run: PreviewResult, file: SourceFile, omit: ImportOmission): Promise<ImportLeaveOutChoices> {
+  const present = (await run.adapter.sheets(file)).filter((name) => Object.hasOwn(HANDLED, name) && !REQUIRED_SHEETS.includes(name))
+  const needsFixing = new Map<string, number>()
+  for (const i of [...run.bundle.issues, ...run.bundle.findings, ...run.projection.findings]) {
+    if (i.severity === 'error' && i.clientKey !== null && (i.status === 'open' || i.status === 'in_progress')) needsFixing.set(i.clientKey, (needsFixing.get(i.clientKey) ?? 0) + 1)
+  }
+  const names = new Map(run.bundle.clients.map((c) => [c.key, c.name]))
+  const keys = [...new Set([...needsFixing.keys(), ...omit.clientKeys])].sort()
+  return {
+    sheets: [...present, ...omit.sheets.filter((name) => !present.includes(name))],
+    clients: keys.map((key) => ({ key, name: names.get(key) ?? null, needsFixing: needsFixing.get(key) ?? 0 }))
+  }
+}
+
+/** The dry run of the chosen file as it is on disk now, with what may be left out of it. Partners only. */
 export async function preview(db: Db, actor: Actor, req: unknown, now: Date): Promise<ImportPreview> {
   requireRole(actor, 'partner', 'preview an import')
   const s = selectionFor(tokenOf(req), now)
@@ -157,8 +180,9 @@ export async function preview(db: Db, actor: Actor, req: unknown, now: Date): Pr
   if (current.sha256 !== s.file.sha256) forgetWorkbook()
   s.file = current
   const run = await previewImport(db, s.file, { omit }, now)
+  const canLeaveOut = await leaveOutChoices(run, s.file, omit)
   s.preview = { fingerprint: run.report.fingerprint, today: run.report.today, omit, markdown: run.markdown, sha256: s.file.sha256 }
-  return { token: s.token, fingerprint: run.report.fingerprint, report: run.report, markdown: run.markdown }
+  return { token: s.token, fingerprint: run.report.fingerprint, report: run.report, markdown: run.markdown, canLeaveOut }
 }
 
 /** Writes exactly the previewed plan. Partners only. */

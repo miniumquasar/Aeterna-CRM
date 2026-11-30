@@ -170,12 +170,35 @@ export interface ImportReport {
   leftOut: ImportLeftOut
 }
 
+/** A client the preview offers to leave out (07 §5): one with an issue that needs fixing, or one it already leaves out. */
+export interface ImportLeaveOutClient {
+  /** The workbook's CLIENT_ID. */
+  key: string
+  /** As the workbook names the client; null when it has no client by that CLIENT_ID. */
+  name: string | null
+  /** Its open or in-progress issues that need fixing (severity `error`). */
+  needsFixing: number
+}
+
+/**
+ * What a preview offers to leave out (07 §5, OD-22): the optional sheets the
+ * workbook has, in its order, and the clients with an issue that needs
+ * fixing, by CLIENT_ID. What the preview already leaves out stays listed, so
+ * it can be brought back in.
+ */
+export interface ImportLeaveOutChoices {
+  sheets: string[]
+  clients: ImportLeaveOutClient[]
+}
+
 export interface ImportPreview {
   token: string
   fingerprint: string
   report: ImportReport
   /** The report as Markdown, for saving and passing on. */
   markdown: string
+  /** What may be left out of the import, for the Import screen's Leave out… panel; not part of the report. */
+  canLeaveOut: ImportLeaveOutChoices
 }
 
 // ── Imports made ────────────────────────────────────────────────────────────

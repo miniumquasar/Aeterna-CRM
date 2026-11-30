@@ -79,7 +79,7 @@ function status(over: Partial<ImportStatus> = {}): ImportStatus {
   return { imported: false, latest: null, batches: [], clients: { total: 0, imported: 0 }, can: { preview: true, commit: true }, ...over }
 }
 
-const preview = (): ImportPreview => ({ token: 'tok', fingerprint: 'a'.repeat(64), report: report(), markdown: '# Import preview' })
+const preview = (): ImportPreview => ({ token: 'tok', fingerprint: 'a'.repeat(64), report: report(), markdown: '# Import preview', canLeaveOut: { sheets: ['VAT', 'Email_Directory'], clients: [{ key: 'C0005', name: 'Elm Trading Ltd', needsFixing: 2 }] } })
 
 /** A recognised workbook behind the given token. */
 const workbook = (token = 'tok'): ImportFileToken => ({ token, fileName: 'master.xlsx', size: 240_000, adapter: { id: 'master-workbook-v2', label: 'Master client workbook (v2)' }, sheets: [] })

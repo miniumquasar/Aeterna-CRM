@@ -5964,14 +5964,32 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Commit: `feat(import): open Import corrections from the report's held lines`
   - Note: The report's Held for later lines take the host's heldAction under their Loaded later (Left out lines none; kit.tsx moves nowhere itself), and ImportFlowView passes Open Import corrections, named for the line, calling openCorrections (not in the setup wizard); screens.test.tsx covers the held lines' way and the fold's only other button, the done panel's sentence with import.heldSummary's date (the retention period when it can't be read) and its way to importCorrections, the wizard's sentence without a way, and Settings → Import's Import again and Open Import corrections. Targeted checks on ed9b730: typecheck (web) and eslint on the changed files pass; the tests are written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.31 Leave out clients or sheets before importing
-  - Why: §5
-  - Files: `src/renderer/src/screens/import/LeaveOutPanel.tsx` (new), `src/renderer/src/screens/import/useImportFlow.ts` (P3.94's hook; or `ImportFlow.tsx` if not yet split), `tests/renderer/import/screens.test.tsx`
+- [ ] P5.31 Say what a preview may leave out
+  - Why: §5. Split under plan rule 2: the panel lists the optional sheets the workbook has and the clients with a *Needs fixing* issue, which nothing the renderer is given names (the report's issue groups carry three examples each, and `ImportFileToken.sheets` is empty for a recognised workbook), so the preview names them first; and since the screen was split into a hook and a view (P3.94's containers), the panel, `useImportFlow.ts` and `ImportFlowView.tsx` make three more files. What may be left out is this task; the panel, the hook and the view are P5.31a; the report's *Left out on purpose* and the test are P5.31b
+  - Files: `src/shared/contracts/import.ts` (`ImportLeaveOutChoices`, `ImportPreview.canLeaveOut`), `src/main/import/service.ts` (`preview`), `tests/renderer/import/screens.test.tsx` (the typed preview fixture gains `canLeaveOut`)
   - Depends on: P5.9, P5.30
-  - Acceptance: under the report, **Leave out…** opens a panel with the optional sheets (tick boxes) and the clients that have a *Needs fixing* issue (search, tick boxes); **Preview again with these left out** re-runs `import.preview` with `omit`; the report then shows *Left out on purpose* with the cascade; the Import button sends the same omission; the test asserts `import.preview` is called with the chosen keys and `import.commit` after it.
-  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: `import.preview` returns `canLeaveOut`: `sheets`, the optional sheets the workbook has (read by the master workbook's adapter, never one of `REQUIRED_SHEETS`), in the workbook's order, with any the preview leaves out; `clients`, every client with an open or in-progress issue that needs fixing (severity `error`) and every client the preview leaves out, by CLIENT_ID in order, each with its name (null when the workbook has no such client) and how many such issues it has; nothing else in the preview changes.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): say what a preview may leave out`
+
+- [ ] P5.31a Leave out clients or sheets before importing
+  - Why: §5; P5.31 split under plan rule 2
+  - Files: `src/renderer/src/screens/import/LeaveOutPanel.tsx` (new, presenter), `src/renderer/src/screens/import/useImportFlow.ts`, `src/renderer/src/screens/import/ImportFlowView.tsx`
+  - Depends on: P5.31
+  - Acceptance: under the report, **Leave out…** opens a panel with the preview's optional sheets (tick boxes) and the clients that have a *Needs fixing* issue (search, tick boxes), ticked as the report leaves them out; **Preview again with these left out** re-runs `import.preview` with `omit` (none when nothing is ticked), and Try again repeats that request; the Import button sends the omission the report was made with (its `leftOut` clients and sheets), and none when nothing is left out; choosing a file starts with nothing left out.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): leave chosen clients and sheets out of an import`
+
+- [ ] P5.31b Show what the report leaves out on purpose, and the tests
+  - Why: §5 (*Left out on purpose*, as the Markdown has it since P5.8); P5.31 split under plan rule 2
+  - Files: `src/renderer/src/screens/import/kit.tsx` (`ReportView`), `tests/renderer/import/screens.test.tsx`
+  - Depends on: P5.31a
+  - Acceptance: the report shows *Left out on purpose* when it leaves anything out: how many clients and sheets, what leaving the clients out also leaves out per register (the cascade), which they are, and "Run the import again without them to bring them in: only what is missing is added."; the test chooses the workbook, opens **Leave out…**, ticks a sheet and a client found by the search, previews again, sees *Left out on purpose* with the cascade, imports, and asserts `import.preview` is called with the chosen keys and `import.commit` after it with the same omission.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): show what the report leaves out on purpose`
 
 - [ ] P5.32 The left-out and issues tabs, and the screenshots
   - Why: §4.2; `tests/renderer/import/screenshots.mjs` documents the import screens
