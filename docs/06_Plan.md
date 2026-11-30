@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-invoices-tab`, from the integration branch at `1ba415a`; the app's code is as at `d22a4a1` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-invoices-tab`, from the integration branch at `1ba415a`; the app's code is as at `1188f65` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 216 of 292 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 217 of 292 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 37 of 46 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **948 of 1131 done** |
+| **All** | | **949 of 1131 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (194 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 174 (63 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 174 (64 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -5145,7 +5145,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(work): split InvoicesTab into a hook and a presenter`
   - Note: useInvoicesTab.ts holds invoices.list with the chip and the search (trimmed, once typing pauses), keeping the rows last read on screen, with Clear the search, Show all, the capped line, the problem with Try again and no invoice raised; it saves and invalidates nothing (the invoice and receipt dialogs invalidate through WORK_QUERIES). InvoicesTabView.tsx draws the chips with their counts, the search, New invoice, the GlassTable with a draft's Issue… and an open invoice's Receipt, Nothing matches and each chip's empty state, the capped line, LoadProblem and the empty state from it and the container's callbacks, with the same words and test ids, the invoice labels from @shared/domain/work, and no presenter-lint warning. Nothing moves to @shared/domain (no shared rule is re-derived); the Billing tests in tests/renderer/work/screens.test.tsx already exercise the tab, so no characterisation test; the container moves onto them, with the ratchet baseline, in P3.148a (split off under rule 2). Targeted checks on d22a4a1: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; tests not run (finish-fast, 23 Nov 2026: no testing); no screen changed yet, so no smoke; the full test, build and smoke wait for the merge.
 
-- [ ] P3.148a Draw the Invoices tab from its hook and presenter
+- [x] P3.148a Draw the Invoices tab from its hook and presenter — 1188f65
   - Why: R-06; split off P3.148 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files; the container's three imports of logic through `@shared/contracts/work` (`INVOICE_FILTERS`, `INVOICE_FILTER_LABELS`, `INVOICE_KIND_LABELS`) go with it, now taken by the presenter from `@shared/domain/work`.
   - Files: `src/renderer/src/screens/work/InvoicesTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
   - Depends on: P3.148
@@ -5153,6 +5153,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-invoices-tab`
   - Commit: `refactor(work): draw the Invoices tab from its hook and presenter`
+  - Note: InvoicesTab.tsx keeps its name, export and props (onOpen, onNew, onReceipt, initialFilter, Open by default), so BillingScreen.tsx does not change; it calls useInvoicesTab(initialFilter) and draws InvoicesTabView with what it returns and the three callbacks (the columns, empty states and chips are now in the presenter). API_BASELINE falls from 67 to 66 (QUERY_CLIENT_BASELINE unchanged at 10); the container's three imports of logic through @shared/contracts/work go, so the contract re-export count falls from 718 to 715, back to its BASELINE of 715 (earlier splits on this chain had left it three above, so that ratchet's file does not change); all three counts were checked with the ratchets' own patterns, outside the test runner, before and after. Targeted checks on 1188f65: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; tests/renderer/work, both ratchets, the full test, build and smoke not run and wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
 - [ ] P3.149 Split `screens/licence/LicenceScreen.tsx`
   - Why: R-06 (156 lines; 1 q, 0 m, 0 e, 0 c)
