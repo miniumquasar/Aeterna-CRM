@@ -5090,12 +5090,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.144 Split `screens/clients/ClientFileScreen.tsx`
   - Why: R-06 (193 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/clients/ClientFileScreen.tsx`, `src/renderer/src/screens/clients/ClientFileScreenView.tsx` (new), `src/renderer/src/screens/clients/useClientFileScreen.ts` (new)
+  - Files: `src/renderer/src/screens/clients/ClientFileScreenView.tsx` (new), `src/renderer/src/screens/clients/useClientFileScreen.ts` (new); the container `ClientFileScreen.tsx` moves onto them in P3.144a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.135 found); `tests/renderer/clients/screens.test.tsx` already exercises the screen (the header with its references and a sealed value shown only when asked for, the password asked for before the NI number is shown, the edit dialog opened at the group the route asks for and the ask taken out of the route on closing, a client that isn't there with the tabs kept, no client chosen, and Edit held back while read-only), so no characterisation test is added (§3H); the screen re-derives no shared rule (the client's type, its Companies House status and the references' formats already come from `@shared/contracts/clients`, `@shared/domain/client-status` and `@shared/domain/references`, and the tabs a role may open from `roleAtLeast`), so nothing moves under §3G (5)
   - Depends on: P3.3, P3.49, P3.17
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useClientFileScreen(params)` holds the screen's query (`clients.get` for the client in the route, read only when one is chosen; it changes nothing, so nothing is invalidated) and gives the client chosen or none, the tabs the person signed in may open (through `roleAtLeast`) and the one shown (none while the person is still being read), choosing a tab (in the route, replaced), the client's header once read (how many references have a note to look at, whether the client has a company record or is a person, dissolved at Companies House, the Companies House status when it needs a look, and no references held, with Assign and the references opening the edit dialog at Practice and References) or why it couldn't be read (not found, not one of theirs, or another problem), the ways to All clients, Email, Log a call and New task, Edit, and the edit dialog's group (the route's `edit` on arrival unless read-only, as before) with its closing (taking `edit` out of the route, replaced, so Back doesn't reopen it); `ClientFileScreenView.tsx` exports `NoClientChosenView` (the header and the empty state with the way to the client list), `ClientFileWaitingView` (the header and Loading while no tab is open) and `ClientFileScreenView` (the client's header, the problem's or the skeleton, the tabs with the one shown, and the edit dialog), drawn from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; with P3.144a, the split acceptance in §3G.
+  - Verify: `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-client-file-screen`
   - Commit: `refactor(clients): split ClientFileScreen into a hook and a presenter`
+
+- [ ] P3.144a Draw the client file from its hook and presenter
+  - Why: R-06; split off P3.144 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/clients/ClientFileScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.144
+  - Acceptance: `ClientFileScreen.tsx` keeps its file name and its default export with the same props (`params`), so `routes.ts` and the tests do not change; it calls `useClientFileScreen(params)` and draws `NoClientChosenView` when no client is chosen, `ClientFileWaitingView` while no tab is open, or `ClientFileScreenView` with what the hook returns (the inner `ClientHeader`, `EditAt` and `EDIT_AT` go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 68 to 67 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/clients` pass unchanged; the split acceptance in §3G holds for P3.144 and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-file-screen`
+  - Commit: `refactor(clients): draw the client file from its hook and presenter`
 
 - [ ] P3.145 Split `screens/compliance/ClientAmlTab.tsx`
   - Why: R-06 (172 lines; 1 q, 0 m, 0 e, 0 c)
