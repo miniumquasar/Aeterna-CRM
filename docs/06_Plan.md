@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-licence-screen`, from the integration branch at `1ba415a`; the app's code is as at `206eeee` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-billing-screen`, from the integration branch at `1ba415a`; the app's code is as at `dde2892` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 232 of 297 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 233 of 298 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **960 of 1134 done** |
+| **All** | | **961 of 1135 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 179 (79 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 180 (80 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -252,7 +252,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85, P3.87–P3.91a, P3.93, P3.95–P3.108a, P3.110, P3.111, P3.111c, P3.112, P3.114, P3.114a, P3.115, P3.117–P3.122, P3.124, P3.124a, P3.124b, P3.125, P3.127, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85, P3.87–P3.91a, P3.93, P3.95–P3.108a, P3.110, P3.111, P3.111c, P3.112, P3.114, P3.114a, P3.115, P3.117–P3.122, P3.124, P3.124a, P3.124b, P3.125, P3.127, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152, P3.154, P3.154a, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -5271,14 +5271,24 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(aml): draw the data issue dialog from its hook and presenter`
   - Note: IssueDialog.tsx keeps its name, export and props, calls useIssueDialog() and draws IssueDialogView with the WaiveDialog from IssuesTable.tsx as the Waive… dialog; API_BASELINE falls from 98 to 97 (QUERY_CLIENT_BASELINE unchanged). Gates on bbee9b2: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P3.154 Split `screens/work/BillingScreen.tsx`
-  - Why: R-06 (139 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/BillingScreen.tsx`, `src/renderer/src/screens/work/BillingScreenView.tsx` (new), `src/renderer/src/screens/work/useBillingScreen.ts` (new)
+- [x] P3.154 Split `screens/work/BillingScreen.tsx` — dde2892
+  - Why: R-06 (139 lines; 1 q, 0 m, 0 e, 0 c). `tests/renderer/work/screens.test.tsx` draws the screen (the header's line, the invoice chips and table, the bar of what is owed by age, the problem with Try again in place of the totals while the tabs still work, and an invoice opened from a link with a receipt recorded against it), so §3H needs no characterisation row first.
+  - Files: `src/renderer/src/screens/work/BillingScreenView.tsx` (new), `src/renderer/src/screens/work/useBillingScreen.ts` (new); the container `BillingScreen.tsx` moves onto them in P3.154a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.140 found)
   - Depends on: P3.3, P3.49, P3.12, P3.39
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useBillingScreen(params)` holds the screen's query (`billing.summary`: the header's line, the four tiles' figures, tones and lines, or the problem with Try again under the same title in their place while no totals have come, and the bar of what is owed by age while anything is owed), the tab shown from the route and Tabs' changes (replacing the route), a link that asks for a dialog (`{ invoice: id }`, `{ new: 'invoice' | 'receipt', clientId }`, read once and then taken off the route with the tab kept), which dialog is open (still in `billingState.ts`), whether Numbering is offered (managers and partners), the age bands' colours from the theme's sequential chart scale, and where every tile, button and tab goes; the screen saves nothing itself (the dialogs and tabs invalidate through `WORK_QUERIES`); `AGED_BUCKETS` and `AGED_BUCKET_LABELS` come from `@shared/domain/money`, not the contract; `BillingScreenView` draws the header, the tiles or the problem, the card of what is owed by age and the tabs from what it returns, with slots for the tab's content and the dialog that the container fills, the same words and test ids, and raises no presenter-lint warning; with P3.154a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-billing-screen`
   - Commit: `refactor(work): split BillingScreen into a hook and a presenter`
+  - Note: useBillingScreen.ts holds the billing.summary query (the header's line, the four tiles' figures, tones and lines, or the problem with Try again in their place while no totals have come, and the bar of what is owed by age with each band's colour from the theme's sequential chart scale), the tab from the route and Tabs' changes, the link that asks for a dialog (read once, then taken off the route with the tab kept), which dialog is open (still in billingState.ts), whether Numbering is offered (managers and partners) and where every tile, button and tab goes; AGED_BUCKETS and AGED_BUCKET_LABELS come from @shared/domain/money; the screen saves nothing itself. BillingScreenView.tsx draws the screen from it with slots for the tab's content and the dialog, the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.154a (split off under rule 2). Targeted checks on dde2892: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/work, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [ ] P3.154a Draw the Billing screen from its hook and presenter
+  - Why: R-06; split off P3.154 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/work/BillingScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.154
+  - Acceptance: `BillingScreen.tsx` keeps its file name and default export with the same `ScreenProps`, so `navigation/routes.ts` and `tests/renderer/work/screens.test.tsx` import it unchanged; it calls `useBillingScreen(params)` and draws `BillingScreenView` with what it returns, filling the tab slot with `InvoicesTab`, `ReceiptsTab` or `OwedTab` (with the hook's callbacks) and the dialog slot with `InvoiceDialog`, `ReceiptDialog` or `BillingSettingsDialog` for the dialog asked for; the file no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.154 and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-billing-screen`
+  - Commit: `refactor(work): draw the Billing screen from its hook and presenter`
 
 - [x] P3.155 Split the compliance kit — 052dc80
   - Why: R-06 (133 lines; 0 q, 1 m, 0 e, 0 c)
