@@ -4839,13 +4839,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(licence): split LicenceScreen into a hook and a presenter`
 
 - [ ] P3.150 Split `screens/setup/PartnerStep.tsx`
-  - Why: R-06 (155 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/setup/PartnerStep.tsx`, `src/renderer/src/screens/setup/PartnerStepView.tsx` (new), `src/renderer/src/screens/setup/usePartnerStep.ts` (new)
+  - Why: R-06 (155 lines; 0 q, 1 m, 0 e, 0 c). `tests/renderer/auth/first-run.test.tsx` already draws the step (it types the name and the password twice into `setup-partner-name`, `setup-partner-password` and `setup-partner-confirm`, presses Create partner account and finds `setup.createFirstPartner` sent once and the wizard at the next step), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/screens/setup/PartnerStepView.tsx` (new), `src/renderer/src/screens/setup/usePartnerStep.ts` (new); the container `PartnerStep.tsx` moves onto them in P3.150a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `usePartnerStep({ draft, next, back })` holds the step's values (your name, the username suggested from the name by the shared `suggestUsername()` until one is typed, your email if wanted, the password and the password again), the checks found (your name; the shared `usernameProblem()` and `passwordProblem()`; an email, if given, that looks like one, by the shared `looksLikeEmail()`; the two passwords the same), a box's check and the alert line cleared once the box changes, and its mutation (`setup.createFirstPartner`, once the checks find nothing, with the firm's name from the wizard's draft when one was typed, invalidating through the named `SETUP_QUERIES` (`auth.status`, `setup.status`) of `useFirmStep.ts` in place of the hand-written keys; on success the username is remembered for the sign-in page and the wizard goes on; a refusal shows on the box it names, or as the step's alert line when it names none of the step's boxes); the checks already come from `@shared/domain/auth` and the main process checks the same, so nothing moves to `@shared/domain`; `PartnerStepView` draws who will be the first partner, the five boxes, the note about the password, the alert line, Back and Create partner account from what it returns, with the same words, icons, classes and test ids, and raises no presenter-lint warning; with P3.150a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-partner-step`
   - Commit: `refactor(auth): split PartnerStep into a hook and a presenter`
+
+- [ ] P3.150a Draw the wizard's First partner step from its hook and presenter
+  - Why: R-06; split off P3.150 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/setup/PartnerStep.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.150
+  - Acceptance: `PartnerStep.tsx` keeps its file name and default export `PartnerStep(props: SetupStepProps)`, so `screens/setup/steps.ts` (which loads it lazily) and the tests import it unchanged; it calls `usePartnerStep()` and draws `PartnerStepView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the step never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.150 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-partner-step`
+  - Commit: `refactor(auth): draw the wizard's First partner step from its hook and presenter`
 
 - [ ] P3.151 Split `screens/setup/LicenceStep.tsx`
   - Why: R-06 (151 lines; 0 q, 1 m, 0 e, 0 c)
