@@ -5453,13 +5453,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(aml): split ClientIssuesTab into a hook and a presenter`
 
 - [ ] P3.167 Split `screens/security/SignInHistory.tsx`
-  - Why: R-06 (65 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/security/SignInHistory.tsx`, `src/renderer/src/screens/security/SignInHistoryView.tsx` (new), `src/renderer/src/screens/security/useSignInHistory.ts` (new)
+  - Why: R-06 (65 lines; 1 q, 0 m, 0 e, 0 c). `tests/renderer/analytics/reports-security.test.tsx` (Security → sign-in history) and `tests/renderer/auth/sign-in-history.test.tsx` already draw `SignInHistory` and exercise its loading, problem, empty, filters and staff view, so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/screens/security/SignInHistoryView.tsx` (new), `src/renderer/src/screens/security/useSignInHistory.ts` (new); the container `SignInHistory.tsx` moves onto them in P3.167a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.129 found)
   - Depends on: P3.3, P3.49, P3.5
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useSignInHistory({ manager })` holds how far back to look (the last 30 days at first, the four periods of `SIGN_IN_DAY_CHOICES` in words), whose sign-ins (everyone or one person, for partners and managers) and Only failed attempts, and reads `security.signIns` with them (at most 300, the last list kept while another is read), returning the people for the person filter, the problem with Try again while nothing was read yet, whether it is being read for the first time, the events, and whether more were there than were read; it changes nothing, so nothing is invalidated, and nothing it works out is worked out anywhere else, so nothing new moves to `@shared/domain`; `SignInHistoryView` draws the card, the two drop-downs and the checkbox, the problem, the table (still `GlassTable`, with the Who column for partners and managers only), its empty states and the truncation line from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.167a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/analytics tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-sign-in-history`
   - Commit: `refactor(analytics): split SignInHistory into a hook and a presenter`
+
+- [ ] P3.167a Draw the sign-in history from its hook and presenter
+  - Why: R-06; split off P3.167 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/security/SignInHistory.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.167
+  - Acceptance: `SignInHistory.tsx` keeps its file name and its `SignInHistory` export with the same props (`manager`), so `OverviewTab.tsx` and the tests import it unchanged; it calls `useSignInHistory({ manager })` and draws `SignInHistoryView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the file never called `useQueryClient()`); the existing tests in `tests/renderer/analytics` and `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.167 and this task together.
+  - Verify: `npm test -- tests/renderer/analytics tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-sign-in-history`
+  - Commit: `refactor(analytics): draw the sign-in history from its hook and presenter`
 
 - [ ] P3.168 Split `components/layout/TitleBar.tsx`
   - Why: R-06 (59 lines; 1 q, 0 m, 0 e, 0 c); GAP-UI-15 (shell component fetching data)
