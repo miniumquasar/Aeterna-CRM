@@ -5068,12 +5068,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.168 Split `components/layout/TitleBar.tsx`
   - Why: R-06 (59 lines; 1 q, 0 m, 0 e, 0 c); GAP-UI-15 (shell component fetching data)
-  - Files: `src/renderer/src/components/layout/TitleBar.tsx`, `src/renderer/src/components/layout/TitleBarView.tsx` (new), `src/renderer/src/components/layout/useTitleBar.ts` (new)
+  - Files: `src/renderer/src/components/layout/TitleBarView.tsx` (new), `src/renderer/src/components/layout/useTitleBar.ts` (new); the container `TitleBar.tsx` moves onto them in P3.168a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.116, P3.160 and P3.164 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useTitleBar(firmName)` holds the bar's query (`system.info`, kept for five minutes) and returns the firm the bar names (the licence holder's name, or the firm's name from setup until there is one, or null) and `openAssistant()`, which opens the Assistant screen; it has no mutation or event, so it invalidates nothing and needs no `…_QUERIES` constant, and the one choice it makes (`licenceHolder ?? firmName`) is not logic to move to `@shared/domain`; `TitleBarView` draws the mark, the product name, the firm, Go to… (Ctrl+K), the Assistant button and the notification bell (its own container) from what the hook returns and the shell's `onOpenPalette`, with the same words, icons, classes, attributes, labels and test ids, and raises no presenter-lint warning; with P3.168a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-title-bar`
   - Commit: `refactor(design): split TitleBar into a hook and a presenter`
+
+- [ ] P3.168a Draw the title bar from its hook and presenter
+  - Why: R-06; GAP-UI-15; split off P3.168 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/components/layout/TitleBar.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.168
+  - Acceptance: `TitleBar.tsx` keeps its file name and its `TitleBar({ firmName, onOpenPalette })` and `TitleBarProps` exports, so `AppShell.tsx` and `tests/renderer/design/shell.test.tsx` (which mocks the module and draws the real `TitleBar`) import it unchanged; it calls `useTitleBar(firmName)` and draws `TitleBarView` with `onOpenPalette` and what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the bar never called `useQueryClient()`); the existing tests in `tests/renderer/design` pass unchanged; the split acceptance in §3G holds for P3.168 and this task together.
+  - Verify: `npm test -- tests/renderer/design tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-title-bar`
+  - Commit: `refactor(design): draw the title bar from its hook and presenter`
 
 - [ ] P3.169 Split `screens/work/OwedTab.tsx`
   - Why: R-06 (54 lines; 1 q, 0 m, 0 e, 0 c)
