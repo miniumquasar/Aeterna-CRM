@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-consent-dialog`, from the integration branch at `1ba415a`; the app's code is as at `c301332` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-consent-dialog`, from the integration branch at `1ba415a`; the app's code is as at `e7d2aad` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 235 of 300 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 236 of 300 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **963 of 1137 done** |
+| **All** | | **964 of 1137 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 182 (82 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 182 (83 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -5348,7 +5348,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(references): split ConsentDialog into a hook and a presenter`
   - Note: useConsentDialog.ts holds the permission dialog's form (Given on, today to start with and no later than today; How, from the methods and labels in @shared/domain/reference-types; where the signed authority is filed, what it covers and notes, blank ones sent as null), the Enter the date the client gave permission. check, the fields a refusal names and the problem one naming none shows, the dialog waiting to close while the save runs, and Record permission through vault.recordConsent, invalidating through REFERENCE_QUERIES and VAULT_QUERIES with the same toast; nothing new moves to @shared/domain. ConsentDialogView.tsx draws the form (still GlassModal) with the same words, labels and test ids and no presenter-lint warning. No renderer test opened the dialog, so §3H's characterisation test follows in P3.159a and the container moves onto the hook and view, with the ratchet baseline, in P3.159b (split off under rule 2). Targeted checks on c301332: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/references, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.159a Pin what the permission dialog shows, checks and records
+- [x] P3.159a Pin what the permission dialog shows, checks and records — e7d2aad
   - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` opens `ConsentDialog.tsx`, so a characterisation test pins it, as it is, before the container moves onto its hook and presenter in P3.159b; split off P3.159 under rule 2.
   - Files: `tests/renderer/references/consent-dialog.test.tsx` (new)
   - Depends on: none
@@ -5356,6 +5356,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/references/consent-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-consent-dialog`
   - Commit: `test(references): pin what the permission dialog shows, checks and records`
+  - Note: tests/renderer/references/consent-dialog.test.tsx pins the permission dialog as it is, before the container moves onto its hook and presenter (§3H): Record the client’s permission with the client's name in its description and the permission explained; Given on starting at today with today as its latest; How at Signed agreement with every way offered by its label; the filed-at placeholder and the covers hint; Given on emptied stops Record permission with Enter the date the client gave permission. on its box and sends nothing, the message going once a date is entered; Record permission sends vault.recordConsent with the client, the date, the way chosen and the details trimmed (blank ones as null), says Permission recorded with the client's name and closes; it waits to close (Cancel and Record permission held, Close doing nothing) while the save runs; a refusal naming Given on shows on that box and one naming none above the buttons, tied to Record permission, the dialog staying open; Cancel closes and sends nothing; made-up data, no network, ConsentDialog.tsx untouched. Targeted checks on e7d2aad: typecheck (tsconfig.web.json) and eslint on the test file pass; the test is not run (finish-fast, 23 Nov 2026), so it first runs, with tests/renderer/references, the full test, build and smoke, at the merge.
 
 - [ ] P3.159b Draw the permission dialog from its hook and presenter
   - Why: R-06; split off P3.159 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
