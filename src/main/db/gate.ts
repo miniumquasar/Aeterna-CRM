@@ -22,6 +22,17 @@
  *    run, an HMRC look). Closing waits until no hold is in force; the idle
  *    listeners hear when the last one is released. A hold that is never
  *    released keeps the database open, which is today's behaviour.
+ *  - With `onIoError` (P9.54; 07 §55.2, §62 row 8: a network folder whose
+ *    share drops), the first I/O error (`isIoError`) thrown through the
+ *    handle closes the gate for good: the connection is detached and closed
+ *    without a checkpoint, `onIoError` is called once, and the error still
+ *    reaches its caller. Through the handle is a method of the handle, a
+ *    statement it prepared (with that statement's iterators) and a
+ *    transaction function it made, which it hands out watched. From then on
+ *    every touch throws DatabaseClosedError, the opener is never asked and
+ *    nothing can be attached. `backup()`'s promise isn't watched: its errors
+ *    can be the destination's. Without `onIoError` nothing is watched, and
+ *    errors pass as before.
  */
 import Database from 'better-sqlite3-multiple-ciphers'
 import { PRACTICE_DATA_CLOSED } from '@shared/domain/auth'
@@ -55,12 +66,32 @@ const PLAIN: ReadonlySet<string> = new Set(['open', 'inTransaction', 'name', 're
  */
 export type DatabaseOpener = (member: string) => void
 
+/**
+ * SQLite's word that the file can't be reached: SQLITE_CANTOPEN, or
+ * SQLITE_IOERR and its extended codes (SQLITE_IOERR_WRITE, SQLITE_IOERR_FSYNC, …).
+ * A constraint, SQLITE_BUSY or any error without such a code is not one.
+ */
+export function isIoError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code
+  return typeof code === 'string' && (code === 'SQLITE_CANTOPEN' || code === 'SQLITE_IOERR' || code.startsWith('SQLITE_IOERR_'))
+}
+
+export interface DatabaseGateOptions {
+  /**
+   * Called once, with the error, at the first I/O error (isIoError) thrown
+   * through the handle, once the connection has been detached and closed
+   * without a checkpoint. A throw from it is dropped: the I/O error is what
+   * reaches the caller. Without it, nothing is watched.
+   */
+  onIoError?: (err: unknown) => void
+}
+
 export interface DatabaseGate {
   /** The one object the app holds for the database, open or closed. */
   readonly handle: Db
   /** True while a connection is attached and open. */
   readonly isOpen: boolean
-  /** Attaches an open connection: the handle passes everything to it from now on. */
+  /** Attaches an open connection: the handle passes everything to it from now on. Refused once an I/O error has closed the gate (`onIoError`). */
   attach(db: Db): void
   /** Takes the attached connection away, without closing it, and returns it (null when there was none). */
   detach(): Db | null
@@ -70,10 +101,16 @@ export interface DatabaseGate {
 
 type Method = (...args: unknown[]) => unknown
 
-export function createDatabaseGate(): DatabaseGate {
+/** A transaction function's kinds, each a transaction function too (`.immediate()`, …). */
+const TRANSACTION_KINDS: ReadonlySet<PropertyKey> = new Set(['default', 'deferred', 'immediate', 'exclusive'])
+
+export function createDatabaseGate(options: DatabaseGateOptions = {}): DatabaseGate {
+  const onIoError = options.onIoError
   let real: Db | null = null
   let opener: DatabaseOpener | null = null
   let opening = false
+  /** True for good once an I/O error has closed the gate (with `onIoError` only). */
+  let broken = false
   let last = { name: '', readonly: false, memory: false }
   // The forwarding function made for each member of the attached connection, so
   // `handle.prepare === handle.prepare` holds as it does on the connection.
@@ -82,7 +119,7 @@ export function createDatabaseGate(): DatabaseGate {
   /** The attached connection; when there is none, the opener's, or DatabaseClosedError. */
   const live = (member: string): Db => {
     if (real) return real
-    if (opener && !opening) {
+    if (opener && !opening && !broken) {
       opening = true
       try {
         opener(member)
@@ -92,6 +129,81 @@ export function createDatabaseGate(): DatabaseGate {
       if (real) return real
     }
     throw new DatabaseClosedError(member)
+  }
+
+  /** The first I/O error: the connection detached and closed, then `onIoError` told, once. */
+  const breakAt = (err: unknown): void => {
+    broken = true
+    const was = real
+    real = null
+    forwarded = new Map()
+    try {
+      // No checkpoint: the file can't be reached, and a network root keeps no WAL to fold back.
+      was?.close()
+    } catch {
+      // It may be busy with another statement's iterator; detached, nothing reaches it again.
+    }
+    try {
+      onIoError?.(err)
+    } catch {
+      // The I/O error is what reaches the caller; whoever closes the data logs its own failures.
+    }
+  }
+
+  /** Runs `call`; with `onIoError`, an I/O error it throws closes the gate first, and is thrown on. */
+  const watch = <T>(call: () => T): T => {
+    if (!onIoError) return call()
+    try {
+      return call()
+    } catch (err) {
+      if (!broken && isIoError(err)) breakAt(err)
+      throw err
+    }
+  }
+
+  // Each statement, iterator and transaction function handed out, watched once,
+  // so `statement.pluck() === statement` holds as it does on the connection.
+  const watchedOnes = new WeakMap<object, object>()
+
+  /** `target` with each of its calls watched, and refused with DatabaseClosedError once the gate has closed at an I/O error. */
+  const watched = <T extends object>(target: T): T => {
+    const known = watchedOnes.get(target)
+    if (known) return known as T
+    const calls = new Map<PropertyKey, { value: Method; call: Method }>()
+    const proxy: T = new Proxy(target, {
+      // A transaction function, called.
+      apply(fn, thisArg, args: unknown[]) {
+        if (broken) throw new DatabaseClosedError('transaction')
+        return watch(() => Reflect.apply(fn as unknown as Method, thisArg, args))
+      },
+      get(t, prop) {
+        const value: unknown = Reflect.get(t, prop, t)
+        if (typeof value !== 'function') return value
+        if (typeof t === 'function') return TRANSACTION_KINDS.has(prop) ? watched(value) : value
+        const known = calls.get(prop)
+        if (known?.value === value) return known.call
+        const call = function watchedCall(...args: unknown[]): unknown {
+          if (broken) throw new DatabaseClosedError(String(prop))
+          const out = watch(() => (value as Method).apply(t, args))
+          if (out === t) return proxy
+          // A statement's iterator: each of its steps is watched too.
+          return prop === 'iterate' && typeof out === 'object' && out !== null ? watched(out) : out
+        }
+        calls.set(prop, { value: value as Method, call })
+        return call
+      }
+    })
+    watchedOnes.set(target, proxy)
+    return proxy
+  }
+
+  /** What a call through the handle answers: the handle for the connection itself, and with `onIoError` a statement or transaction function watched. */
+  const handOut = (member: PropertyKey, out: unknown, target: Db): unknown => {
+    if (out === target) return handle
+    if (!onIoError) return out
+    if (member === 'prepare' && typeof out === 'object' && out !== null) return watched(out)
+    if (member === 'transaction' && typeof out === 'function') return watched(out)
+    return out
   }
 
   // The method read from `db`, called on `db`. If `db` has been detached by the time
@@ -105,8 +217,7 @@ export function createDatabaseGate(): DatabaseGate {
       }
       const target = db === real ? db : live(String(prop))
       const method = target === db ? value : (Reflect.get(target, prop, target) as Method)
-      const out = method.apply(target, args)
-      return out === target ? handle : out
+      return handOut(prop, watch(() => method.apply(target, args)), target)
     }
   }
 
@@ -118,8 +229,7 @@ export function createDatabaseGate(): DatabaseGate {
       call = function closedCall(...args: unknown[]): unknown {
         if (member === 'close' && !real) return handle
         const target = live(member)
-        const out = (Reflect.get(target, member, target) as Method).apply(target, args)
-        return out === target ? handle : out
+        return handOut(member, watch(() => (Reflect.get(target, member, target) as Method).apply(target, args)), target)
       }
       closedMethods.set(member, call)
     }
@@ -182,6 +292,7 @@ export function createDatabaseGate(): DatabaseGate {
       return real !== null && real.open
     },
     attach(db) {
+      if (broken) throw new Error('The database gate closed at an I/O error, so nothing is attached to it again.')
       if (db === real) return
       if (!db.open) throw new Error('Only an open connection can be attached to the database gate.')
       if (real?.open) throw new Error('Another connection is attached to the database gate; detach it first.')
