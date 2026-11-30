@@ -6,12 +6,14 @@
  *
  * The report draws no way anywhere itself: the host passes `heldAction` to
  * put one under each *Held for later* line (07 §4.3), so nothing here moves
- * to another screen.
+ * to another screen. What a preview leaves out on purpose (07 §5) is drawn
+ * near the top, as the Markdown has it: how many, what leaving the clients
+ * out also leaves out, which they are, and how to bring them in.
  */
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, History, RotateCcw, type LucideIcon } from 'lucide-react'
-import { IMPORT_SEVERITY_LABELS, type ImportBatch, type ImportExclusion, type ImportIssueSeverity, type ImportReport } from '@shared/contracts/import'
+import { IMPORT_SEVERITY_LABELS, type ImportBatch, type ImportExclusion, type ImportIssueSeverity, type ImportLeftOut, type ImportReport } from '@shared/contracts/import'
 import { Banner } from '@renderer/components/system/Banner'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { GlassBadge, GlassTable, StatTile, toast, useConfirm, type Column } from '@renderer/components/ui'
@@ -139,6 +141,8 @@ export function ReportView({ report, compact = false, heldAction }: ReportViewPr
         {t.conflicts > 0 && ' Where a value here differs from the workbook, the value here is kept, and listed below.'}
       </p>
 
+      <LeftOutOnPurpose leftOut={report.leftOut} />
+
       {report.warnings.length > 0 && (
         <Banner tone="warning" icon={History} label="Import warnings" title={plural(report.warnings.length, 'thing', 'things')} body={<ul className="list-disc pl-5">{report.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>} />
       )}
@@ -205,6 +209,53 @@ export function ReportView({ report, compact = false, heldAction }: ReportViewPr
         <ExclusionGroup title="Left out" items={report.excluded.filter((x) => !x.later)} testId="import-report-left-out" />
       </Fold>
     </div>
+  )
+}
+
+/**
+ * *Left out on purpose* (07 §5): how many clients and sheets the preview
+ * leaves out, what leaving the clients out also leaves out per register (the
+ * cascade, without the clients' own rows), which they are, and how to bring
+ * them in. Nothing when nothing is left out. Visual only.
+ */
+function LeftOutOnPurpose({ leftOut }: { leftOut: ImportLeftOut }): JSX.Element | null {
+  const { clientKeys, sheets } = leftOut
+  if (clientKeys.length === 0 && sheets.length === 0) return null
+  const also = leftOut.cascade.filter((c) => c.table !== 'clients' && c.count > 0)
+  const rows = also.reduce((sum, c) => sum + c.count, 0)
+  const counted = [clientKeys.length > 0 && plural(clientKeys.length, 'client'), sheets.length > 0 && plural(sheets.length, 'sheet')].filter(Boolean).join(' and ')
+  return (
+    <section className="hairline rounded-xl border px-4 py-3" aria-label="Left out on purpose" data-testid="import-report-left-out-on-purpose">
+      <h4 className="text-sm font-semibold text-fg">Left out on purpose</h4>
+      <p className="mt-1 text-[13px] leading-5 text-fg-muted">
+        {counted} left out
+        {rows > 0 ? `; this also leaves out ${plural(rows, 'row that belongs', 'rows that belong')} to ${clientKeys.length === 1 ? 'that client' : 'those clients'}:` : '.'}
+      </p>
+      {also.length > 0 && (
+        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg">
+          {also.map((c) => (
+            <li key={c.table}>
+              {c.label} <span className="tabular text-fg-muted">{n(c.count)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl className="mt-2 flex flex-col gap-1 text-[13px] leading-5">
+        {clientKeys.length > 0 && (
+          <div>
+            <dt className="inline font-medium text-fg">Clients: </dt>
+            <dd className="inline text-fg-muted">{clientKeys.join(', ')}</dd>
+          </div>
+        )}
+        {sheets.length > 0 && (
+          <div>
+            <dt className="inline font-medium text-fg">Sheets, which are not read, so nothing on them is imported or checked: </dt>
+            <dd className="inline text-fg-muted">{sheets.join(', ')}</dd>
+          </div>
+        )}
+      </dl>
+      <p className="mt-2 text-[13px] leading-5 text-fg-muted">Run the import again without them to bring them in: only what is missing is added.</p>
+    </section>
   )
 }
 

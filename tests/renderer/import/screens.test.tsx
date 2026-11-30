@@ -3,8 +3,10 @@
  * The import domain's screens with a fake main process: the Import screen
  * (choose, the report, Import, the done notice with the sentence that
  * nothing is lost and the way to Import corrections, the report's held
- * lines with theirs, the workbook's passwords before Import once an import
- * is in place, earlier imports with Undo and its refusal), the setup step
+ * lines with theirs, Leave out… with the preview again, the report's *Left
+ * out on purpose* and the commit with the same omission, the workbook's
+ * passwords before Import once an import is in place, earlier imports with
+ * Undo and its refusal), the setup step
  * (the sentence without the way), Settings → Import (Import again and Open
  * Import corrections) and the Data explorer (registers by domain, a page
  * with sealed values held back, search, sort, opening a client). Made-up
@@ -230,6 +232,72 @@ describe('the Import screen', () => {
       expect(screen.getByTestId('passwords-preview')).toBeTruthy()
       expect(screen.queryByTestId('passwords-unlinked')).toBeNull()
     })
+  })
+
+  it('leaves out the sheet and client ticked under the report, previews again, shows what that leaves out and imports with the same omission', async () => {
+    const omit = { clientKeys: ['C0005'], sheets: ['Email_Directory'] }
+    const cascade = [
+      { table: 'clients', label: 'Clients', count: 1 },
+      { table: 'deadlines', label: 'Deadlines', count: 6 },
+      { table: 'client_contacts', label: 'Contacts', count: 2 }
+    ]
+    // The preview without the two: its own fingerprint, the omission and what it also leaves out in its report.
+    const leaving = (): ImportPreview => ({ ...preview(), fingerprint: 'c'.repeat(64), report: report({ fingerprint: 'c'.repeat(64), leftOut: { ...omit, cascade } }) })
+    const bridge = installBridge({
+      'import.status': () => ok(status()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': (req) => ok((req as { omit?: unknown }).omit ? leaving() : preview()),
+      'import.commit': (req) => ((req as { fingerprint: string }).fingerprint === 'c'.repeat(64) ? ok(committed()) : refuse('conflict', 'Preview again.')),
+      'import.heldSummary': () => ok(heldSummary(null)),
+      'import.previewPasswords': () => refuse('unavailable', 'not in this test')
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    // Nothing is left out until it is chosen.
+    expect(screen.queryByTestId('import-report-left-out-on-purpose')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'What to leave out of the import' })).toBeNull()
+
+    await user.click(screen.getByTestId('import-leave-out-toggle'))
+    const panel = screen.getByRole('region', { name: 'What to leave out of the import' })
+    expect(within(panel).getByLabelText('VAT')).toBeTruthy()
+    expect(within(panel).getByText('C0005 · 2 issues need fixing')).toBeTruthy()
+    // Nothing ticked yet, so nothing would change.
+    expect((screen.getByTestId('import-leave-out-preview') as HTMLButtonElement).disabled).toBe(true)
+    await user.click(within(panel).getByLabelText('Email_Directory'))
+    await user.type(within(panel).getByRole('searchbox', { name: 'Search the clients to leave out' }), 'no such client')
+    expect(within(panel).getByText('No client matches the search')).toBeTruthy()
+    await user.clear(within(panel).getByRole('searchbox', { name: 'Search the clients to leave out' }))
+    await user.type(within(panel).getByRole('searchbox', { name: 'Search the clients to leave out' }), 'elm')
+    await user.click(within(panel).getByLabelText('Elm Trading Ltd'))
+    expect(within(panel).getByText('1 client and 1 sheet ticked.')).toBeTruthy()
+    await user.click(screen.getByTestId('import-leave-out-preview'))
+
+    const leftOut = await screen.findByTestId('import-report-left-out-on-purpose')
+    expect(leftOut.textContent).toContain('1 client and 1 sheet left out; this also leaves out 8 rows that belong to that client:')
+    expect(within(leftOut).getByText('Deadlines')).toBeTruthy()
+    expect(within(leftOut).getByText('Contacts')).toBeTruthy()
+    expect(within(leftOut).queryByText('Clients')).toBeNull()
+    expect(leftOut.textContent).toContain('C0005')
+    expect(leftOut.textContent).toContain('Email_Directory')
+    expect(leftOut.textContent).toContain('Run the import again without them to bring them in: only what is missing is added.')
+    // The panel closes once the report is read again, and says what this report leaves out.
+    expect(screen.queryByRole('region', { name: 'What to leave out of the import' })).toBeNull()
+    expect(screen.getByTestId('import-leave-out').textContent).toContain('This report leaves out 1 client and 1 sheet.')
+    expect(callsTo(bridge, 'import.preview')).toEqual([{ token: 'tok' }, { token: 'tok', omit }])
+
+    // Opened again, the panel is ticked as the report leaves them out.
+    await user.click(screen.getByTestId('import-leave-out-toggle'))
+    const again = screen.getByRole('region', { name: 'What to leave out of the import' })
+    expect((within(again).getByLabelText('Email_Directory') as HTMLInputElement).checked).toBe(true)
+    expect((within(again).getByLabelText('Elm Trading Ltd') as HTMLInputElement).checked).toBe(true)
+    expect((within(again).getByLabelText('VAT') as HTMLInputElement).checked).toBe(false)
+    await user.click(screen.getByTestId('import-leave-out-toggle'))
+
+    await user.click(screen.getByTestId('import-commit'))
+    await screen.findByTestId('import-done')
+    expect(callsTo(bridge, 'import.commit')).toEqual([{ token: 'tok', fingerprint: 'c'.repeat(64), omit }])
   })
 
   it('shows what is held for later apart from what is left out, with where it comes in and the way to Import corrections on the held lines only', async () => {
