@@ -1,8 +1,9 @@
 /**
  * The PC's identity (P9.42; 07 §56.2; OD-107), in scratch PC folders with a
  * made-up key store: what one account seals, only that account unseals, as
- * DPAPI and the Keychain behave. The last block pins that nothing imports
- * the module yet.
+ * DPAPI and the Keychain behave. The last block pins that only start-up's
+ * step 2 imports the module (src/main/startup/data-folder.ts, P9.49, behind
+ * the networkFolders switch).
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -327,7 +328,7 @@ describe('signing', () => {
   })
 })
 
-// ── Nothing imports it yet ───────────────────────────────────────────────────
+// ── Only start-up's step 2 imports it ─────────────────────────────────────────
 
 const PC_IDENTITY_MODULE = 'src/main/app/pc-identity'
 
@@ -356,7 +357,7 @@ function moduleOf(fromFile: string, specifier: string): string | null {
 }
 
 describe('who uses it', () => {
-  it('is imported by nothing in src yet', () => {
+  it('is imported in src only by start-up’s step 2 (src/main/startup/data-folder.ts)', () => {
     const files = sources('src')
     expect(files).toContain('src/main/app/pc-identity.ts')
     expect(moduleOf('src/main/app/lease.ts', './pc-identity.js')).toBe(PC_IDENTITY_MODULE)
@@ -365,6 +366,6 @@ describe('who uses it', () => {
         .preProcessFile(readFileSync(join(ROOT, file), 'utf8'), true, true)
         .importedFiles.some((f) => moduleOf(file, f.fileName) === PC_IDENTITY_MODULE)
     )
-    expect(importers).toEqual([])
+    expect(importers).toEqual(['src/main/startup/data-folder.ts'])
   })
 })

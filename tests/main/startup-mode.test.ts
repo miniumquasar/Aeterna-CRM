@@ -5,7 +5,7 @@
  * are written out as readDataMode gives them (P9.41). The table at the end
  * runs every combination of the switch, the root's kind, the mode reading and
  * `keep-open`. The last block pins that the module reads no file and that
- * nothing imports it yet.
+ * only start-up's step 2 imports it (src/main/startup/data-folder.ts, P9.49).
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -286,7 +286,7 @@ describe('every combination of the switch, the root’s kind, the mode reading a
   })
 })
 
-// ── A pure function, imported by nothing yet ─────────────────────────────────
+// ── A pure function, imported only by start-up's step 2 ──────────────────────
 
 const MODE_MODULE = 'src/main/startup/mode'
 
@@ -324,8 +324,8 @@ describe('the module', () => {
     expect(text).not.toMatch(/\breadDataMode\s*\(|\bdataRootKind\s*\(|\bpcFolderFor\s*\(|\bresolveDataRoot\s*\(|\bprocess\.env\b|\bexistsSync\b|\breadFileSync\b/)
   })
 
-  it('is imported by nothing yet', () => {
+  it('is imported only by start-up’s step 2 (src/main/startup/data-folder.ts)', () => {
     const importers = sources('src').filter((file) => importsOf(file).includes(MODE_MODULE))
-    expect(importers).toEqual([])
+    expect(importers).toEqual(['src/main/startup/data-folder.ts'])
   })
 })
