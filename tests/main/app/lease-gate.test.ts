@@ -6,7 +6,9 @@
  * a test database, reached through a database gate of the gate's own; the
  * lease, the jobs, Part E's controller and the native message are fakes.
  * The share dropping (07 §55.2, §62 row 8; P9.54a) is a SQL function that
- * throws the driver's own I/O error from a handler's statement.
+ * throws the driver's own I/O error from a handler's statement. Part E's gate
+ * making a call wait for an opening (P9.55b) is a stand-in whose `ready` the
+ * test settles.
  */
 import Database from 'better-sqlite3-multiple-ciphers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -352,6 +354,65 @@ describe('start-up’s two steps', () => {
     expect(await dispatch({ ...h.deps, gate }, 7, NO_DATABASE, {})).toMatchObject({ ok: true })
     expect(order).toEqual([`closed enter ${NO_DATABASE}`, `closed leave ${NO_DATABASE} ok`])
     expect(h.ran).toEqual([NO_DATABASE])
+  })
+
+  /** Part E's gate as a network folder's controller is (P9.55): it lets a call in, then makes it wait for an opening the test settles. */
+  function waitingGate(name: string, order: string[]): DispatchGate & { open(answer?: Result<unknown>): void } {
+    let finish: (answer: Result<unknown> | undefined) => void = () => undefined
+    return {
+      enter(channel) {
+        order.push(`${name} enter ${channel}`)
+        return undefined
+      },
+      ready(channel) {
+        order.push(`${name} ready ${channel}`)
+        return new Promise<Result<unknown> | undefined>((resolve) => {
+          finish = (answer) => {
+            order.push(`${name} opened`)
+            resolve(answer)
+          }
+        })
+      },
+      leave(channel, _senderId, result) {
+        order.push(`${name} leave ${channel} ${result.ok ? 'ok' : result.error.code}`)
+      },
+      open(answer) {
+        finish(answer)
+      }
+    }
+  }
+
+  it('asks the lease gate only once Part E’s wait for an opening is over, so its check reads the lease just taken (P9.55b)', async () => {
+    const order: string[] = []
+    // Let go while the data was closed: a check before the opening ends would find no lease of this PC's.
+    let found: StrictLeaseCheck = 'lost'
+    const h = harness(() => found)
+    const closed = waitingGate('closed', order)
+    const call = dispatch({ ...h.deps, gate: composeGates(closed, h.gate) }, 7, WRITE, {})
+    expect(order).toEqual([`closed enter ${WRITE}`, `closed ready ${WRITE}`])
+    expect(h.checks).toBe(0)
+
+    found = 'held'
+    closed.open()
+    expect(await call).toMatchObject({ ok: true })
+    expect(h.checks).toBe(1)
+    expect(h.gate.state).toBe('held')
+    expect(h.ran).toEqual([WRITE])
+    expect(order).toEqual([`closed enter ${WRITE}`, `closed ready ${WRITE}`, 'closed opened', `closed leave ${WRITE} ok`])
+  })
+
+  it('gives Part E’s refusal after the wait as the call’s answer, without asking the lease gate, and leaves Part E once (P9.55b)', async () => {
+    const order: string[] = []
+    const h = harness()
+    const closed = waitingGate('closed', order)
+    const call = dispatch({ ...h.deps, gate: composeGates(closed, h.gate) }, 7, WRITE, {})
+    const words = 'The practice’s data is open on OFFICE-2 (ben) since 10:42. You can sign in here once it has been signed out there.'
+    closed.open(fail('unavailable', words))
+    expect(await call).toEqual(fail('unavailable', words))
+    expect(h.checks).toBe(0)
+    expect(h.ran).toEqual([])
+    expect(h.shown).toEqual([])
+    expect(order).toEqual([`closed enter ${WRITE}`, `closed ready ${WRITE}`, 'closed opened', `closed leave ${WRITE} unavailable`])
   })
 
   it('returns Part E’s own answer without asking the lease gate', async () => {

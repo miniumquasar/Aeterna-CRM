@@ -37,6 +37,9 @@
  * and the lease gate after it (§57.4), or the lease gate alone with
  * `keep-open`. Once the lease is lost the lease gate is asked first, so Part
  * E's gate never opens the file again for a call the lease gate refuses.
+ * When Part E's gate makes a call wait for an opening (its `ready`: the
+ * folder taken again at sign-in, P9.55), the lease gate is asked only once
+ * that opening is over, so its check before a write reads the lease just taken.
  */
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import { fail, type Result } from '@shared/ipc/result'
@@ -232,20 +235,54 @@ export function guardNetworkFolder(held: HeldForLeaseGate | null, o: GuardNetwor
 
 const LEFT_EARLY = 'The call stopped at the gates before it ran.'
 
+type Waiting = Promise<Result<unknown> | undefined>
+
 /**
  * Step 6's gate (§57.4): Part E's (`closed`) first and the lease gate after
  * it; either alone (the lease gate alone with `keep-open`); or none. Once the
  * lease is lost the lease gate is asked first. A gate that answers after the
  * first let the call in leaves the first with that answer.
+ *
+ * `ready` is passed on (P9.55b): when the first gate makes the call wait (an
+ * opening that waits for the folder), the second is asked only once the wait
+ * is over, and a refusal from either is then the call's answer; `dispatch`
+ * leaves both with it, as for any call let in. Only Part E's gate waits, and
+ * the lease gate holds nothing for a call, so leaving it after a refusal
+ * changes nothing. A wait the second gate gives is passed on as it is.
  */
 export function composeGates(closed: DispatchGate | undefined, lease: LeaseGate | undefined): DispatchGate | undefined {
   if (!lease) return closed
   if (!closed) return lease
+  /** What `ready` gives each call let in to wait, by sender and channel, in the order they came. */
+  const waiting = new Map<string, Waiting[]>()
+  const callKey = (channel: Channel, senderId: number): string => `${senderId} ${channel}`
+  const wait = (channel: Channel, senderId: number, answer: Waiting): void => {
+    const key = callKey(channel, senderId)
+    const queue = waiting.get(key) ?? []
+    queue.push(answer)
+    waiting.set(key, queue)
+  }
   return {
     enter(channel: Channel, senderId: number): Result<unknown> | undefined {
       const [first, second] = lease.state === 'lost' ? [lease, closed] : [closed, lease]
       const answer = first.enter(channel, senderId)
       if (answer) return answer
+      let firstWait: Waiting | undefined
+      try {
+        firstWait = first.ready?.(channel, senderId)
+      } catch (err) {
+        first.leave(channel, senderId, fail('internal', LEFT_EARLY))
+        throw err
+      }
+      if (firstWait) {
+        // The second gate is asked once the first's wait is over: an opening that waits for the folder (P9.55).
+        wait(
+          channel,
+          senderId,
+          firstWait.then((early) => early ?? second.enter(channel, senderId) ?? second.ready?.(channel, senderId))
+        )
+        return undefined
+      }
       let after: Result<unknown> | undefined
       try {
         after = second.enter(channel, senderId)
@@ -253,8 +290,27 @@ export function composeGates(closed: DispatchGate | undefined, lease: LeaseGate 
         first.leave(channel, senderId, fail('internal', LEFT_EARLY))
         throw err
       }
-      if (after) first.leave(channel, senderId, after)
-      return after
+      if (after) {
+        first.leave(channel, senderId, after)
+        return after
+      }
+      let secondWait: Waiting | undefined
+      try {
+        secondWait = second.ready?.(channel, senderId)
+      } catch (err) {
+        second.leave(channel, senderId, fail('internal', LEFT_EARLY))
+        first.leave(channel, senderId, fail('internal', LEFT_EARLY))
+        throw err
+      }
+      if (secondWait) wait(channel, senderId, secondWait)
+      return undefined
+    },
+    ready(channel: Channel, senderId: number): Waiting | undefined {
+      const key = callKey(channel, senderId)
+      const queue = waiting.get(key)
+      const answer = queue?.shift()
+      if (queue && queue.length === 0) waiting.delete(key)
+      return answer
     },
     leave(channel: Channel, senderId: number, result: Result<unknown>): void {
       try {

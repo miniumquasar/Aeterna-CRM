@@ -33,6 +33,10 @@
  *      newest audit entry this PC has accepted from the folder stops
  *      start-up, with nothing written; that entry is recorded in the PC
  *      folder once the step has finished (app/accepted-head.ts, 07 §58.3).
+ *      The controller then lets the folder go after the last sign-out and
+ *      takes it again at sign-in (07 §58.2 item 6, P9.55): from here on the
+ *      lease gate, step 9's checks and the release at quit follow the lease
+ *      taken last.
  *   4. One-time conversion of values sealed under an older scheme.
  *   5. Licence.
  *   6. Every handler group; the controller's gate is asked before each call,
@@ -49,7 +53,8 @@
  *
  * At quit the controller is told first (nothing opens again), then the
  * downloads and jobs stop, a network folder's newest accepted audit entry is
- * recorded again, the database closes and the lease is released.
+ * recorded again (while its data is open here), the database closes and the
+ * lease is released (a network folder's only while this PC holds it).
  */
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -57,7 +62,7 @@ import { app, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session } fr
 import { APP_ID, PRODUCT_NAME } from '@shared/product'
 import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createFileLogger, log, setAppLogger } from './app/logger'
-import { holdLease, readLease, thisComputer, type HeldLease, type StrictLeaseCheck } from './app/lease'
+import { holdLease, readLease, thisComputer, type DataLease, type HeldLease, type StrictLeaseCheck } from './app/lease'
 import { composeGates, guardNetworkFolder, type NetworkFolderGuard } from './app/lease-gate'
 import { acceptedHeadFile, checkAcceptedHead, recordAcceptedHead, type AcceptedHeadRecord } from './app/accepted-head'
 import { addStartupNotice } from './app/notices'
@@ -358,10 +363,27 @@ async function start(): Promise<void> {
         const line = names.length ? `jobs started: ${names.join(', ')}` : 'no background jobs started'
         if (startupFinished) log().child('jobs').info(line)
         else runner.line(line)
-      }
+      },
+      // A network folder's strict lease, let go once the data has closed and taken again in the same name at sign-in (07 §58.2 item 6).
+      ...(strict && headFile
+        ? {
+            network: {
+              lease: strict.lease,
+              self: { pcId: strict.identity.id, pc: strict.lease.lock.pc, user: strict.lease.lock.user },
+              headFile,
+              onLost: (holder: DataLease | null) => leaseGuard?.gate.lost(holder)
+            }
+          }
+        : {})
     })
     if (autoClose) setDb(autoClose.handle)
     runner.line(autoClose ? 'the practice’s data closes after the last sign-out' : 'keep-open is in the data folder: the practice’s data stays open after the last sign-out')
+    // From here on the lease gate, step 9's checks and the release at quit hold the lease as it is now, whichever was taken last.
+    if (strict && autoClose?.lease) {
+      startupLease = { ...strict, lease: autoClose.lease }
+      heldLease = autoClose.lease
+      runner.line('the network folder is let go after the last sign-out and taken again at sign-in')
+    }
     // A network folder's strict lease: what the app holds goes behind a database gate of its own, and the lease gate closes
     // the data there when another PC takes the folder, or at the first I/O error on the share, naming the root's server.
     // For today's lease there is none, and the steps below are as above.
