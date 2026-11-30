@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-done-step`, from the integration branch at `1ba415a`; the app's code is as at `a28db24` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-done-step`, from the integration branch at `1ba415a`; the app's code is as at `99119a4` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 222 of 293 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 223 of 293 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **950 of 1130 done** |
+| **All** | | **951 of 1130 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 175 (69 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 175 (70 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4996,7 +4996,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(auth): split DoneStep into a hook and a presenter`
   - Note: useDoneStep.ts holds the wizard's last step: setup.status for the summary of what setup covered (each step that can be done later Done., Left for later. You’ll find it in … or Any time in …, shown once the status has come), setup.finish for Open AETERNA CRM invalidating through a named SETUP_QUERIES (auth.status, setup.status) with its refusal kept as the alert line, the heading with the firm's name, and Back; nothing moves to @shared/domain, as nothing else works the summary out. DoneStepView.tsx draws the step from it with the same words, icons, test ids and label, and raises no presenter-lint warning. No renderer test drew the step, so §3H's characterisation test follows in P3.132a and the container moves onto the hook and view, with the ratchet baseline, in P3.132b (split off under rule 2). Targeted checks on a28db24: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/auth, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.132a Pin what the wizard's last step shows and does
+- [x] P3.132a Pin what the wizard's last step shows and does — 99119a4
   - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` draws `DoneStep.tsx`, so a characterisation test pins it, as it is, before the container moves onto its hook and presenter in P3.132b; split off P3.132 under rule 2.
   - Files: `tests/renderer/auth/done-step.test.tsx` (new)
   - Depends on: none
@@ -5004,6 +5004,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/auth/done-step.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-done-step`
   - Commit: `test(auth): pin what the wizard's last step shows and does`
+  - Note: tests/renderer/auth/done-step.test.tsx pins the wizard's last step as it is, before the container moves onto its hook and presenter (§3H): the heading names the firm (Alder & Birch LLP is ready) or says The practice is ready without a name; the summary, labelled What setup covered, appears only once setup.status has come and lists Recovery sheet, Vault passphrase, Trial or licence and Import in that order and no other step; Done. for a step done, Left for later. You’ll find it in Settings → Vault (or Licence) for one skipped or not reached, Any time in Settings → Import for one passed, and Any time for every step missing from the status; the two notes; Back calls the wizard's back and sends nothing; Open AETERNA CRM sends setup.finish once, and a refusal shows its message as an alert with the step staying; made-up data, no network, DoneStep.tsx untouched. Targeted checks on 99119a4: typecheck (tsconfig.web.json) and eslint on the test file pass; the test is not run (finish-fast, 23 Nov 2026), so it first runs, with tests/renderer/auth, the full test, build and smoke, at the merge.
 
 - [ ] P3.132b Draw the wizard's last step from its hook and presenter
   - Why: R-06; split off P3.132 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
