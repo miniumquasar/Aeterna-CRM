@@ -3,7 +3,8 @@
  * discard. The header, the four tiles (Email addresses held, Historic
  * periods, Logins waiting, Data issues), the assurance sentence that nothing
  * is lost, and the tabs for email addresses, history, logins, data issues
- * and what was left out, on the tab its route names (`params.tab`). No
+ * and what was left out, on the tab its route names (`params.tab`); the
+ * email addresses' tab is HeldEmailsTab.tsx, with its own hook. No
  * sidebar entry: reached from Import, Settings → Import, the import's done
  * panel and Go to…. Partners only (OD-19 (a)). Nothing opens a dialog or
  * asks for a password when it opens. Visual only: every call is in
@@ -14,6 +15,7 @@ import { EmptyState, Loading, LoadProblem, PageHeader, StatTile, Tabs, type TabI
 import type { ScreenProps } from '@renderer/navigation/routes'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { useCorrections, type CorrectionsReady, type CorrectionsTab, type CorrectionsTiles } from './useCorrections'
+import HeldEmailsTab from './HeldEmailsTab'
 
 const TAB_LABELS: readonly { id: CorrectionsTab; label: string; icon: LucideIcon }[] = [
   { id: 'emails', label: 'Email addresses', icon: Mail },
@@ -158,15 +160,7 @@ function TabBody({ c }: { c: CorrectionsReady }): JSX.Element {
     case 'leftOut':
       return <EmptyState size="sm" icon={ListX} title="Left out on purpose" body="Anything you left out of an import comes in when you run the import again without it: only what is missing is added." />
     default:
-      return t.emails.held === 0 ? (
-        <EmptyState size="sm" icon={Mail} tone="success" title="No email addresses are held" />
-      ) : (
-        <EmptyState
-          size="sm"
-          icon={Mail}
-          title={`${plural(t.emails.held, 'email address', 'email addresses')} held`}
-          body={t.emails.nextExpiry ? `To attach to a client or discard; the first are deleted on ${formatDate(t.emails.nextExpiry, 'long')}.` : 'To attach to a client or discard.'}
-        />
-      )
+      // The held email rows, masked, with Show and the discards; its own loading, error and empty states (P5.25).
+      return <HeldEmailsTab />
   }
 }
