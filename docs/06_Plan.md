@@ -4746,12 +4746,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.142 Split the aml kit
   - Why: R-06 (202 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/aml/kit.tsx`, `src/renderer/src/screens/aml/AmlKitView.tsx` (new), `src/renderer/src/screens/aml/useAmlKit.ts` (new)
+  - Files: `src/renderer/src/screens/aml/kit.tsx`, `src/renderer/src/screens/aml/AmlKitView.tsx` (new); the hook `useAmlKit.ts` follows in P3.142a (rule 2: with the presenter-ratchet baseline that falls when `kit.tsx` stops calling the API, the split is four code files, as P3.139 found); the kit re-derives no shared rule (its labels, tones and the review date's words already come from `@shared/domain/aml`, and `screeningWords` only puts the two screening outcomes' words and a tone together for display, with no counterpart in main), so nothing moves under §3G (5)
   - Depends on: P3.3, P3.49, P3.30
-  - Acceptance: the split acceptance in §3G; every component the kit exports keeps its name and props, so importers do not change; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `AmlKitView.tsx` holds the kit's drawn pieces and words (`AmlStateBadge`, `RiskBadge`, `OutcomeBadge`, `ReviewCell`, `screeningWords`, `ScreeningBadge`, `IssueStatusBadge`, `SeverityBadge`, `WhenCell`, `orDash`, and `SealedIdNumberView`, which draws the sealed ID document number from props through the design system's `SealedValue`) with the same words, classes and props, its labels and tones from `@shared/domain/aml`, and raises no presenter-lint warning; `kit.tsx` re-exports them by the same names, and `SealedIdNumber` keeps its name and props (`checkId`, `set`, `label`) and draws `SealedIdNumberView`, so the AML tab, the client file's AML tab, the AML check dialog, the Data issues table and dialog and the import's sweep do not change; `tests/renderer/aml/screens.test.tsx` already exercises the kit (`screeningWords`, and the ID document number asking for the password again and being refused), so no characterisation test is added (§3H); the existing renderer tests pass unchanged; with P3.142a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/compliance`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-aml-kit`
   - Commit: `refactor(aml): split the aml kit into a hook and a presenter`
+
+- [ ] P3.142a Move the aml kit's state and actions into its hook
+  - Why: R-06; split off P3.142 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as `kit.tsx` stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/aml/useAmlKit.ts` (new), `src/renderer/src/screens/aml/kit.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.142
+  - Acceptance: `useAmlKit.ts` holds `AML_QUERIES` and `ISSUE_QUERIES`, unchanged, and `useSealedIdNumber(checkId, label)`: the number once shown, Show through `aml.reveal` (asking for the password again through `withReauth()` with the ID-number reason when it wasn't given lately, OD-7; any refusal but a cancelled password shown as the same toast), Hide, and Copy (which reads the number first while it is hidden, then copies it through `copyText()`); the kit changes no record (the main process records the look in the audit log), so it invalidates nothing, and the screens that change checks and issues invalidate through `AML_QUERIES` and `ISSUE_QUERIES`; `kit.tsx` keeps its file name and re-exports every name it exported before (`Fact` among them), and `SealedIdNumber` keeps its name and props and draws `SealedIdNumberView` with what `useSealedIdNumber()` returns, so importers do not change, and `kit.tsx` no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the kit never called `useQueryClient()`); the existing renderer tests pass unchanged; the split acceptance in §3G holds for P3.142 and this task together.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-aml-kit`
+  - Commit: `refactor(aml): move the aml kit's state and actions into its hook`
 
 - [ ] P3.143 Split `screens/practice/PracticeScreen.tsx`
   - Why: R-06 (196 lines; 1 q, 0 m, 0 e, 0 c)
