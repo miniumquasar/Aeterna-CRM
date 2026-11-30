@@ -466,3 +466,208 @@ describe('startNewKeyedStretch', () => {
     expect(entries(db)).toHaveLength(0)
   })
 })
+
+describe('a log written in stretches by several PCs (07 §58.3, §44.3, OD-108)', () => {
+  afterEach(() => useAuditKey(null))
+
+  type Db = ReturnType<typeof createTestDb>['db']
+  type Pc = 'A' | 'B'
+
+  const PCS: Record<Pc, { pcId: string; pc: string }> = {
+    A: { pcId: 'A'.repeat(26), pc: 'PC-A' },
+    B: { pcId: 'B'.repeat(26), pc: 'PC-B' }
+  }
+
+  function write(db: Db, n: number, from = 0): void {
+    for (let i = 0; i < n; i++) recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task', entityId: from + i })
+  }
+
+  function switchOvers(db: Db): number[] {
+    return entries(db)
+      .filter((e) => e.action === AUDIT_KEYED_ACTION)
+      .map((e) => e.id as number)
+  }
+
+  /**
+   * Entries 1–2 written before any key; then four leases, A, B, A, B, each
+   * starting its PC's stretch and writing two entries: A's at 3–5 and 9–11,
+   * B's at 6–8 and 12–14. Each PC's key is its own, and each keeps the list
+   * of its own stretches, as P9.52a keeps it beside the key.
+   */
+  function alternating(db: Db): { keys: Record<Pc, Buffer>; stretches: Record<Pc, number[]> } {
+    write(db, 2)
+    const keys: Record<Pc, Buffer> = { A: randomBytes(32), B: randomBytes(32) }
+    const stretches: Record<Pc, number[]> = { A: [], B: [] }
+    const leases: Pc[] = ['A', 'B', 'A', 'B']
+    leases.forEach((pc, i) => {
+      useAuditKey(keys[pc], null, false, stretches[pc])
+      stretches[pc].push(startNewKeyedStretch(db, new Date(), PCS[pc]) as number)
+      write(db, 2, 10 * (i + 1))
+    })
+    return { keys, stretches }
+  }
+
+  function checkedAs(pc: Pc, made: ReturnType<typeof alternating>): void {
+    useAuditKey(made.keys[pc], null, false, made.stretches[pc])
+  }
+
+  function edit(db: Db, id: number): void {
+    db.exec('DROP TRIGGER IF EXISTS audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = ?").run(id)
+  }
+
+  it('checks this PC’s stretches by their MAC and reports the other PC’s, with the PC each names', () => {
+    const { db } = createTestDb()
+    const made = alternating(db)
+    expect(made.stretches).toEqual({ A: [3, 9], B: [6, 12] })
+    expect(switchOvers(db)).toEqual([3, 6, 9, 12])
+    expect(JSON.parse(entries(db)[5].after_json as string)).toEqual(PCS.B)
+    checkedAs('A', made)
+    expect(verifyAuditChain(db)).toEqual({
+      ok: true,
+      entries: 14,
+      otherStretches: [
+        { from: 6, to: 8, pc: 'PC-B' },
+        { from: 12, to: 14, pc: 'PC-B' }
+      ]
+    })
+    checkedAs('B', made)
+    expect(verifyAuditChain(db)).toEqual({
+      ok: true,
+      entries: 14,
+      otherStretches: [
+        { from: 3, to: 5, pc: 'PC-A' },
+        { from: 9, to: 11, pc: 'PC-A' }
+      ]
+    })
+  })
+
+  it('names an entry changed in either of this PC’s stretches, its switch-over included', () => {
+    for (const id of [4, 5, 9, 11]) {
+      const { db } = createTestDb()
+      const made = alternating(db)
+      edit(db, id)
+      checkedAs('A', made)
+      expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: id, reason: 'changed' })
+    }
+  })
+
+  it('checks the other PC’s stretches by their links only: a change there is found on that PC', () => {
+    const { db } = createTestDb()
+    const made = alternating(db)
+    edit(db, 13)
+    checkedAs('A', made)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: true, otherStretches: [{ from: 6, to: 8 }, { from: 12, to: 14 }] })
+    checkedAs('B', made)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 13, reason: 'changed' })
+  })
+
+  it('names an entry written before any key changed', () => {
+    const { db } = createTestDb()
+    const made = alternating(db)
+    edit(db, 2)
+    checkedAs('A', made)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 2, reason: 'changed' })
+  })
+
+  it('notices an entry removed, in any stretch', () => {
+    for (const id of [2, 4, 7, 10, 13]) {
+      const { db } = createTestDb()
+      const made = alternating(db)
+      db.exec('DROP TRIGGER audit_log_append_only_delete')
+      db.prepare('DELETE FROM audit_log WHERE id = ?').run(id)
+      checkedAs('A', made)
+      expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: id + 1, reason: 'missing_before' })
+    }
+  })
+
+  it('notices a link broken, in any stretch and between them', () => {
+    for (const id of [2, 4, 6, 9, 13]) {
+      const { db } = createTestDb()
+      const made = alternating(db)
+      db.exec('DROP TRIGGER audit_log_append_only_update')
+      db.prepare('UPDATE audit_log SET prev_hash = ? WHERE id = ?').run('e'.repeat(64), id)
+      checkedAs('A', made)
+      expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: id, reason: 'reordered' })
+    }
+  })
+
+  it('notices the newest entries removed, in the other PC’s stretch', () => {
+    const { db } = createTestDb()
+    const made = alternating(db)
+    db.exec('DROP TRIGGER audit_log_append_only_delete')
+    db.prepare('DELETE FROM audit_log WHERE id >= 13').run()
+    checkedAs('A', made)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 13, reason: 'missing_at_end' })
+  })
+
+  it('refuses the chain when one of this PC’s switch-overs was replaced, or is gone from it', () => {
+    const { db } = createTestDb()
+    const made = alternating(db)
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET action = 'tasks.update', entity = 'task' WHERE id = 9").run()
+    checkedAs('A', made)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 9, reason: 'unkeyed' })
+
+    const other = createTestDb().db
+    const again = alternating(other)
+    useAuditKey(again.keys.A, null, false, [...again.stretches.A, 20])
+    expect(verifyAuditChain(other)).toMatchObject({ ok: false, firstBadId: 20, reason: 'unkeyed' })
+  })
+
+  it('reports a stretch whose switch-over names no PC with pc null', () => {
+    const { db } = createTestDb()
+    write(db, 1)
+    const a = randomBytes(32)
+    useAuditKey(randomBytes(32), null, false, [])
+    expect(startNewKeyedStretch(db)).toBe(2)
+    write(db, 1, 10)
+    useAuditKey(a, null, false, [])
+    expect(startNewKeyedStretch(db, new Date(), PCS.A)).toBe(4)
+    write(db, 1, 20)
+    useAuditKey(a, null, false, [4])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 5, otherStretches: [{ from: 2, to: 3, pc: null }] })
+  })
+
+  it('writes into this PC’s newest stretch, adds a new stretch to the list, and records no switch-over of its own accord', () => {
+    const { db } = createTestDb()
+    const made = alternating(db)
+    checkedAs('A', made)
+    // B's stretch is the newest, so start-up starts A's (P9.52a); writes then go into it.
+    expect(startKeyedChain(db)).toBe(9)
+    expect(startNewKeyedStretch(db, new Date(), PCS.A)).toBe(15)
+    write(db, 2, 90)
+    expect(switchOvers(db)).toEqual([3, 6, 9, 12, 15])
+    expect(verifyAuditChain(db)).toEqual({
+      ok: true,
+      entries: 17,
+      otherStretches: [
+        { from: 6, to: 8, pc: 'PC-B' },
+        { from: 12, to: 14, pc: 'PC-B' }
+      ]
+    })
+    edit(db, 16)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 16, reason: 'changed' })
+
+    // With an empty list, no stretch is started by a write.
+    useAuditKey(null)
+    const other = createTestDb().db
+    write(other, 1)
+    useAuditKey(randomBytes(32), null, false, [])
+    expect(startKeyedChain(other)).toBeNull()
+    write(other, 1, 10)
+    expect(switchOvers(other)).toEqual([])
+  })
+
+  it('leaves P9.8’s flag as it was without the list: the later stretches are checked by this PC’s key', () => {
+    const { db } = createTestDb()
+    const made = alternating(db)
+    useAuditKey(made.keys.A, 9, true)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 12, reason: 'changed' })
+  })
+
+  it('refuses a list that doesn’t name entries', () => {
+    expect(() => useAuditKey(randomBytes(32), null, false, [3, 0])).toThrow()
+    expect(() => useAuditKey(randomBytes(32), null, false, [2.5])).toThrow()
+  })
+})
