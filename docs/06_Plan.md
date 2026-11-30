@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-setup-wizard`, from the integration branch at `1ba415a`; the app's code is as at `c7bc672` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-setup-wizard`, from the integration branch at `1ba415a`; the app's code is as at `d4ddc23` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 214 of 287 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 215 of 287 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **942 of 1124 done** |
+| **All** | | **943 of 1124 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 169 (61 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 169 (62 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4802,7 +4802,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(auth): split SetupWizard into a hook and a presenter`
   - Note: useSetupWizard.ts holds the setup.status query and the setup.progress mutation (its status written into the setup.status query, sent only once a partner can sign in and never for Import brought forward), the step chosen, the first-run question's answer and its restore dialog, the draft, which steps can be reopened and each step's place in the list, and returns loading, a load problem, the question or the steps; SetupWizardView.tsx draws the question or the steps from it with the same words, test ids and serif heading and no presenter-lint warning, and exports SetupFrame for the container's Loading and LoadProblem. The container moves onto them, with the ratchet baselines, in P3.120a (split off under rule 2). Targeted checks on c7bc672: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.120a Draw the setup wizard from its hook and presenter
+- [x] P3.120a Draw the setup wizard from its hook and presenter — d4ddc23
   - Why: R-06; split off P3.120 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
   - Files: `src/renderer/src/screens/setup/SetupWizard.tsx`, `tests/renderer/presenter-ratchet.test.ts`
   - Depends on: P3.120
@@ -4810,6 +4810,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-setup-wizard`
   - Commit: `refactor(auth): draw the setup wizard from its hook and presenter`
+  - Note: SetupWizard.tsx keeps its name, its SetupWizard({ status, firstRunChoice }) export and SetupWizardProps, so App.tsx and tests/renderer/auth/first-run.test.tsx do not change; it calls useSetupWizard(status, firstRunChoice) and chooses Loading or LoadProblem in SetupFrame, or SetupWizardView with what it returns (its own Frame, IMPORT_FIRST and step list gone). The presenter ratchet's API_BASELINE falls from 69 to 68 and QUERY_CLIENT_BASELINE from 5 to 4 in the same commit (counted over the scanned .tsx files with the ratchet's own patterns), so with P3.120 the split acceptance holds. Targeted checks on d4ddc23: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/auth, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.121 Split `screens/comms/Timeline.tsx`
   - Why: R-06 (157 lines; 0 q, 2 m, 0 e, 0 c)
