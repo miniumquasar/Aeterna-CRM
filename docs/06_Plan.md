@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 165 of 264 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 165 of 265 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 86 of 88 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **950 of 1124 done** |
+| **All** | | **950 of 1125 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 278 (248 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 146 (12 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 147 (12 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4973,13 +4973,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(references): split ConsentDialog into a hook and a presenter`
 
 - [ ] P3.160 Split `components/licence/LicenceBanner.tsx`
-  - Why: R-06 (104 lines; 0 q, 0 m, 1 e, 0 c); GAP-UI-15 (shell component fetching data)
-  - Files: `src/renderer/src/components/licence/LicenceBanner.tsx`, `src/renderer/src/components/licence/LicenceBannerView.tsx` (new), `src/renderer/src/components/licence/useLicenceBanner.ts` (new)
+  - Why: R-06 (104 lines; 0 q, 0 m, 1 e, 0 c); GAP-UI-15 (shell component fetching data). `tests/renderer/licence/banner-and-read-only.test.tsx` already draws the banner (the trial's days shown quietly and hidden until next time when asked, with `aeterna.licence.trialBannerHidden` set in `sessionStorage`; the reminder from 30 days leading partners and managers to key entry; a calm read-only, with See the licence for staff and no Hide; nothing while a licence has more than 30 days, or on the Licence screen; and the Licence screen opened when `licence.reminderOpened` fires), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/components/licence/LicenceBannerView.tsx` (new), `src/renderer/src/components/licence/useLicenceBanner.ts` (new); the container `LicenceBanner.tsx` moves onto them in P3.160a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useLicenceBanner()` holds the banner's query through the shared `useLicenceStatus()` (`licence.status`), the route (nothing on the Licence screen itself), whether the person enters licence keys (`useCanEnterKeys()`: partners and managers), whether the trial notice was hidden until AETERNA CRM is next opened (`sessionStorage` `aeterna.licence.trialBannerHidden`, read once and set by the notice's ✕) and its event (`licence.reminderOpened`, which opens the Licence screen), and returns what the banner says (from `bannerFor()` in `words.ts`, or null when it says nothing), whether to offer Enter a licence key or See the licence, `openLicence()` and `hideTrial()`; what the banner says already comes from the pure `bannerFor()` (tested on its own in `tests/renderer/licence/words.test.ts`) and the event invalidates nothing, so nothing moves to `@shared/domain` and no `…_QUERIES` constant is needed; `LicenceBannerView` draws the quiet trial line with its ✕, and the panel for the reminder, the grace and read-only, each with its button, from what it returns, with the same words, icons, classes, attributes and labels, and raises no presenter-lint warning; with P3.160a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/licence`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-licence-banner`
   - Commit: `refactor(licence): split LicenceBanner into a hook and a presenter`
+
+- [ ] P3.160a Draw the licence banner from its hook and presenter
+  - Why: R-06, GAP-UI-15; split off P3.160 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/components/licence/LicenceBanner.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.160
+  - Acceptance: `LicenceBanner.tsx` keeps its file name and its `LicenceBanner` export with no props, so `AppShell.tsx` and the tests (`tests/renderer/licence/banner-and-read-only.test.tsx`, which draws it, and `tests/renderer/design/shell.test.tsx`, which wraps it) import it unchanged; it calls `useLicenceBanner()`, draws nothing when that says nothing and otherwise draws `LicenceBannerView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the banner never called `useQueryClient()`); the existing tests in `tests/renderer/licence` and `tests/renderer/design` pass unchanged; the split acceptance in §3G holds for P3.160 and this task together.
+  - Verify: `npm test -- tests/renderer/licence tests/renderer/design tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-licence-banner`
+  - Commit: `refactor(licence): draw the licence banner from its hook and presenter`
 
 - [ ] P3.161 Split `screens/work/ReceiptsTab.tsx`
   - Why: R-06 (98 lines; 1 q, 0 m, 0 e, 0 c)
