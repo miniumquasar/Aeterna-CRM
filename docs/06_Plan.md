@@ -5375,12 +5375,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.166 Split `screens/data/ClientIssuesTab.tsx`
   - Why: R-06 (76 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/data/ClientIssuesTab.tsx`, `src/renderer/src/screens/data/ClientIssuesTabView.tsx` (new), `src/renderer/src/screens/data/useClientIssuesTab.ts` (new)
+  - Files: `src/renderer/src/screens/data/ClientIssuesTabView.tsx` (new), `src/renderer/src/screens/data/useClientIssuesTab.ts` (new); the container `ClientIssuesTab.tsx` moves onto them in P3.166a (rule 2: with the presenter-ratchet baseline and the contract re-export baseline that fall with the container, the split is five code files, as P3.158 found); `tests/renderer/aml/screens.test.tsx` already exercises the tab (a client's own issues, with the count open and the row), so no characterisation test is added (§3H)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useClientIssuesTab(clientId)` holds the tab's one query, `issues.list` for the client in the chosen view (each view read afresh, so the tab is loading again while the next comes), with the problem and Try again while it can't be read, and gives loading, the problem, or the ready state: the view, its change clearing the tick boxes, the client's issues in the view, the count still open (open and in progress, from the status counts), whether the client has no issue in any state, the tick boxes, the bulk actions from `useIssueActions()` and the issue the dialog is open on; the tab changes nothing itself (the bulk actions and the issue dialog invalidate through `ISSUE_QUERIES`), so nothing invalidates in the hook; `ClientIssuesTabView` draws the quiet empty state for a client with no issue at all (No data issues for this client), or the card with its line (Nothing open, or the count open), the view (Which issues), the bulk bar, the table without the client column with its two empty states (Nothing open for the open view; for the others, Nothing and the view's name) and the open issue dialog, from what the hook returns, with the same words and labels, importing `ISSUE_VIEWS` and `ISSUE_VIEW_LABELS` from `@shared/domain/aml`, and raises no presenter-lint warning; the table is already the shared `IssuesTable` (a `GlassTable`), and the only figure the tab works out, the count open summed from main's status counts, is no rule held in `@shared/domain`; with P3.166a, the split acceptance in §3G.
+  - Verify: `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-client-issues-tab`
   - Commit: `refactor(aml): split ClientIssuesTab into a hook and a presenter`
+
+- [ ] P3.166a Draw the client's Issues tab from its hook and presenter
+  - Why: R-06; split off P3.166 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, and the contract re-export baseline (P3.171) with it, as the container's two imports of logic through `@shared/contracts/aml` (`ISSUE_VIEWS`, `ISSUE_VIEW_LABELS`) go, now taken by the presenter from `@shared/domain/aml`.
+  - Files: `src/renderer/src/screens/data/ClientIssuesTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.166
+  - Acceptance: `ClientIssuesTab.tsx` keeps its file name and default export with the same props (`ClientFileTabProps`: `clientId`), so `clientFileTabs.ts` and the tests do not change; it calls `useClientIssuesTab(clientId)` and draws `ClientProblem` (The issues) or `Loading` (Loading the issues…) as before, or `ClientIssuesTabView` with what the hook returns (the view options, the state, the empty states and the dialog go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 63 to 62 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged at 9: the tab never called `useQueryClient()`); the contract re-export count (P3.171) falls by the container's two imports, from 713 to 711, and its `BASELINE` with it in the same commit; the existing tests in `tests/renderer/aml` pass unchanged; the split acceptance in §3G holds for P3.166 and this task together.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-issues-tab`
+  - Commit: `refactor(aml): draw the client's Issues tab from its hook and presenter`
 
 - [ ] P3.167 Split `screens/security/SignInHistory.tsx`
   - Why: R-06 (65 lines; 1 q, 0 m, 0 e, 0 c)
