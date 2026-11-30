@@ -19,7 +19,10 @@
  *    the sign-in screen still follows the system's theme; a start-up that
  *    closes before anyone signs in starts that job alone (`startKept`), and
  *    the first sign-in the rest. Stopping writes first, as at quit, and
- *    Companies House's stop forgets its key (P9.25);
+ *    Companies House's stop forgets its key (P9.25). `checkJobsWith` gives
+ *    every later start of them step 9's `mayRun` (P9.51a; 07 §58.2 item 5),
+ *    which a network folder's strict lease passes, so each run first checks
+ *    that this PC still may write;
  *  - the forgetting of §53.6 step 6, each step tried by itself: the field
  *    keys, the backup key map, the windows' session bindings, HMRC's access
  *    tokens (their holders are kept), the Microsoft 365 access token and the
@@ -105,6 +108,13 @@ export interface AutoCloseBuild {
   handle: Db
   /** The controller; its `gate` is for `installIpc`, its `start` for step 9 and its `quit` for `will-quit`. */
   controller: AutoCloseController
+  /**
+   * Gives every start of the controller's jobs from now on a context with
+   * `mayRun` (src/main/jobs.ts, P9.51): an interval job asks it before each
+   * run. Step 9 calls it, before `start`, for a network folder's strict lease
+   * alone; without a call the jobs' context has none, as before.
+   */
+  checkJobsWith(mayRun: (name: string) => boolean): void
 }
 
 /** What the copy remembers of the automatic backup, for the sign-in screen's line. */
@@ -215,6 +225,9 @@ export function buildAutoClose(deps: BuildAutoCloseDeps): AutoCloseBuild | null 
       gate,
       start: () => controller.start(),
       quit: () => controller.quit()
+    },
+    checkJobsWith(mayRun) {
+      jobContext.mayRun = mayRun
     }
   }
 }

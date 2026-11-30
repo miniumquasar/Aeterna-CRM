@@ -4,7 +4,8 @@
  * backup domain's kit: the key file, a partner, the firm, two made-up
  * clients), with every handler registered behind the real `dispatch`, the
  * real jobs registry running stand-in jobs, pretend timers and a stand-in
- * desktop. The backup check runs today's daily step for real. The last block
+ * desktop. The backup check runs today's daily step for real. One block
+ * follows step 9's lease check into the controller's jobs (P9.51a); the last
  * pins that nothing imports the module yet.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -20,7 +21,7 @@ import { AUTOMATIC_ACTOR, automaticBackupDue, backUp, backupOverview } from '@ma
 import { setSetting } from '@main/db/settings'
 import { clearSessionBindings } from '@main/ipc/context'
 import { dispatch, type RegistryDeps } from '@main/ipc/registry'
-import { clearJobs, registerJob, startJobs } from '@main/jobs'
+import { clearJobs, registerJob, startJobs, type JobContext } from '@main/jobs'
 import { decryptField, encryptField, fieldCrypto } from '@main/security/field-crypto'
 import { BACKUP_OVERDUE_AFTER_MS, KEEP_OPEN_FILE, buildAutoClose, practiceDataAt, type AutoCloseBuild } from '@main/startup/auto-close'
 import { TEST_PASSWORD, actorFor } from '../helpers/db'
@@ -298,6 +299,45 @@ describe('the jobs at start-up', () => {
     expect(startJobs(ctx)).toEqual(OTHERS)
     expect(startJobs(ctx)).toEqual([])
     expect(running).toEqual(new Set([KEPT, ...OTHERS]))
+  })
+})
+
+describe('step 9’s lease check in the controller’s jobs (P9.51a; 07 §58.2 item 5)', () => {
+  /** A job in the real registry that writes down the `mayRun` of each context it is started with. */
+  function capturing(): Array<JobContext['mayRun']> {
+    const seen: Array<JobContext['mayRun']> = []
+    registerJob({
+      name: 'test.capture',
+      start(ctx) {
+        seen.push(ctx.mayRun)
+      }
+    })
+    return seen
+  }
+
+  it('gives a job the controller starts the mayRun, at its first start and again after a close and a reopening', async () => {
+    const h = harness({ network: true })
+    const seen = capturing()
+    const mayRun = (): boolean => true
+    h.build.checkJobsWith(mayRun)
+    await closedAtStart(h)
+    expect(seen).toEqual([])
+
+    expect(await signIn(h)).toMatchObject({ ok: true, data: { signedIn: true } })
+    expect(seen).toEqual([mayRun])
+    expect(await h.call('auth.signOut')).toMatchObject({ ok: true, data: { signedIn: false } })
+    await advance(CLOSE_AFTER_MS)
+    expect(h.build.controller.state).toBe('closed')
+
+    expect(await signIn(h)).toMatchObject({ ok: true, data: { signedIn: true } })
+    expect(seen).toEqual([mayRun, mayRun])
+  })
+
+  it('without it, the jobs’ context has no mayRun, as before', () => {
+    const h = harness({ nobody: true })
+    const seen = capturing()
+    h.build.controller.start()
+    expect(seen).toEqual([undefined])
   })
 })
 

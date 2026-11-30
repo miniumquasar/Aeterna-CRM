@@ -38,8 +38,8 @@
  *      on record; otherwise the theme job alone, the practice's data closes
  *      three seconds on, and the first sign-in starts the rest. For a network
  *      folder's strict lease, a wake from sleep reads the lease again at once,
- *      and with `keep-open` each job's run reads it first; found lost, the
- *      lease gate closes the data (07 §58.2 item 5).
+ *      and so does each job's run first, with or without `keep-open`; found
+ *      lost, the lease gate closes the data (07 §58.2 item 5).
  *
  * At quit the controller is told first (nothing opens again), then the
  * downloads and jobs stop, the database closes and the lease is released.
@@ -410,16 +410,17 @@ async function start(): Promise<void> {
       powerMonitor.on('resume', () => {
         leaseHeldNow('on waking from sleep')
       })
-      runner.line('the network folder’s lease is checked at once on waking from sleep')
+      runner.line('the network folder’s lease is checked at once on waking from sleep, and by each background job before it runs')
     }
     if (autoClose) {
+      // The controller's jobs ask the lease too, at every start from now on (P9.51a).
+      if (mayRun) autoClose.checkJobsWith(mayRun)
       // As before while nobody is on record; otherwise the theme job, the close three seconds on, the rest at the first sign-in.
       autoClose.controller.start()
       if (autoClose.controller.stoodDown) runner.line('the practice’s data stays open for this run: the app log says why')
       return
     }
     const started = startJobs({ db: getDb(), log: log().child('jobs'), now: () => new Date(), emit, ...(mayRun ? { mayRun } : {}) })
-    if (mayRun) runner.line('each background job checks the network folder’s lease before it runs')
     runner.line(started.length ? `jobs started: ${started.join(', ')}` : 'no background jobs registered')
   })
   startupFinished = true
