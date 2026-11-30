@@ -3481,7 +3481,7 @@ The lease runs at every start, on local roots too (`index.ts:135`). So every cha
 4. **Silence is judged by the counter**, watched for 75 seconds by this PC's own steady clock, never by comparing two PCs' clocks. A PC that finds a lock whose counter doesn't move shows "Checking whether *PC-NAME* is still using the folder…" for up to 75 seconds, then offers **Take over**.
 5. **Checked before every write.** Before a write, the lease gate (P9.50) checks the lock again if its last check is more than 30 seconds old. A job checks before each run, and a wake from sleep checks at once (`powerMonitor`, P9.51). A lost lease refuses the write, closes the data through Part E's handle, and the PC shows the message of §55.2.
 6. **Let go at the last sign-out** and taken again at the next sign-in, once 9B is in (P9.55).
-7. **`locking_mode = EXCLUSIVE`** on a network root, as a second line behind the lease. It is kept only if the backup copy, the restore check and the integrity check all pass under it on a real NAS (P9.56).
+7. **`locking_mode = EXCLUSIVE`** on a network root, as a second line behind the lease. It is kept only if the backup copy, the restore check and the integrity check all pass under it on a real NAS (P9.56). **Not kept** (P9.56, 30 Nov 2026). The backups check the key file's key with a second, read-only connection to the live file, and the lock refuses that connection on any disk, not only a NAS. So the backup copy and the restore check would fail under it. Way 2 runs without it, behind the strict lease alone (`04_TRD.md`, *Connection pragmas*).
 
 ### 58.3 Keys, the audit log and older data
 
