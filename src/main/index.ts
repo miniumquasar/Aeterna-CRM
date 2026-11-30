@@ -36,18 +36,21 @@
  *   8. Main window, its page served from the app scheme (aeterna://app/).
  *   9. Background jobs: started by the controller, as before while nobody is
  *      on record; otherwise the theme job alone, the practice's data closes
- *      three seconds on, and the first sign-in starts the rest.
+ *      three seconds on, and the first sign-in starts the rest. For a network
+ *      folder's strict lease, a wake from sleep reads the lease again at once,
+ *      and with `keep-open` each job's run reads it first; found lost, the
+ *      lease gate closes the data (07 §58.2 item 5).
  *
  * At quit the controller is told first (nothing opens again), then the
  * downloads and jobs stop, the database closes and the lease is released.
  */
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { app, dialog, ipcMain, nativeTheme, protocol, session } from 'electron'
+import { app, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session } from 'electron'
 import { APP_ID, PRODUCT_NAME } from '@shared/product'
 import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createFileLogger, log, setAppLogger } from './app/logger'
-import { holdLease, readLease, thisComputer, type HeldLease } from './app/lease'
+import { holdLease, readLease, thisComputer, type HeldLease, type StrictLeaseCheck } from './app/lease'
 import { composeGates, guardNetworkFolder, type NetworkFolderGuard } from './app/lease-gate'
 import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
@@ -98,6 +101,35 @@ let autoClose: AutoCloseBuild | null = null
 
 /** Set once start-up has finished: jobs started later (the first sign-in after a close) are logged to the app's log. */
 let startupFinished = false
+
+/**
+ * For a network folder's strict lease, step 9's check of it at once: before a
+ * background job's run and on waking from sleep (07 §56.8, §58.2 item 5,
+ * §62 row 7; P9.51). The lock is read again, and `lost` closes the data
+ * through the lease gate, as a write's check does (the lease's own `onLost`
+ * has named the holder by then, P9.50a); true while this PC still holds it.
+ * Null for today's lease: no job asks, and nothing listens for a wake.
+ */
+function strictLeaseCheckNow(): ((when: string) => boolean) | null {
+  const guard = leaseGuard
+  const held = startupLease
+  if (!guard || held?.kind !== 'strict') return null
+  return (when) => {
+    if (guard.gate.state === 'lost') return false
+    let found: StrictLeaseCheck
+    try {
+      found = held.lease.check()
+    } catch (err) {
+      log().child('lease').error(`The network folder’s lease couldn’t be checked ${when}, so it is taken as lost.`, err)
+      found = 'lost'
+    }
+    if (found === 'lost') {
+      log().child('lease').warn(`The network folder’s lease was found lost ${when}.`)
+      guard.gate.lost(null)
+    }
+    return guard.gate.state === 'held'
+  }
+}
 
 // The product is UK-only: dates as dd/mm/yyyy and en-GB number and date
 // defaults on any Windows locale (date boxes otherwise follow the system's).
@@ -371,13 +403,23 @@ async function start(): Promise<void> {
 
   // 9 ─ Background jobs.
   await runner.run(9, 'Background jobs', () => {
+    // A network folder's strict lease is read again on waking from sleep, and before each job's run (07 §58.2 item 5).
+    const leaseHeldNow = strictLeaseCheckNow()
+    const mayRun = leaseHeldNow ? (name: string) => leaseHeldNow(`before ${name} runs`) : null
+    if (leaseHeldNow) {
+      powerMonitor.on('resume', () => {
+        leaseHeldNow('on waking from sleep')
+      })
+      runner.line('the network folder’s lease is checked at once on waking from sleep')
+    }
     if (autoClose) {
       // As before while nobody is on record; otherwise the theme job, the close three seconds on, the rest at the first sign-in.
       autoClose.controller.start()
       if (autoClose.controller.stoodDown) runner.line('the practice’s data stays open for this run: the app log says why')
       return
     }
-    const started = startJobs({ db: getDb(), log: log().child('jobs'), now: () => new Date(), emit })
+    const started = startJobs({ db: getDb(), log: log().child('jobs'), now: () => new Date(), emit, ...(mayRun ? { mayRun } : {}) })
+    if (mayRun) runner.line('each background job checks the network folder’s lease before it runs')
     runner.line(started.length ? `jobs started: ${started.join(', ')}` : 'no background jobs registered')
   })
   startupFinished = true
