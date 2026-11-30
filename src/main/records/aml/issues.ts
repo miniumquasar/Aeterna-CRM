@@ -33,6 +33,7 @@ import {
   type IssueSummary,
   type IssueTarget,
   type IssueValueChoice,
+  type IssueValues,
   type IssueView
 } from '@shared/contracts/aml'
 import type { PersonRef } from '@shared/contracts/clients'
@@ -208,7 +209,8 @@ function toIssue(db: Db, r: IssueDbRow): DataIssue {
     statusAt: r.status_at,
     resolvedAt: r.resolved_at,
     waivedReason: r.waived_reason,
-    target: issueTarget(r.entity, r.entity_id, r.client_id, { db, issueId: r.id, source: r.source })
+    target: issueTarget(r.entity, r.entity_id, r.client_id, { db, issueId: r.id, source: r.source }),
+    values: issueValues(r)
   }
 }
 
@@ -613,6 +615,30 @@ function dueDateParams(row: IssueDbRow): DueDateParams {
   const p = storedParams(row)
   if (!isCivilDate(p.workbook) || !isCivilDate(p.rule)) throw conflict(NO_VALUES)
   return { workbook: p.workbook, rule: p.rule }
+}
+
+/**
+ * A choose-a-value issue's two values, for the dialog to show and offer in
+ * one step (DataIssue.values): read from params_json as applyValue reads
+ * them, so the dialog offers only what applyValue can use. Null for any other
+ * kind, and for one whose values aren't on file (a sealed value) or can't be
+ * read.
+ */
+function issueValues(row: IssueDbRow): IssueValues | null {
+  if (row.params_json === null) return null
+  try {
+    if (row.kind === CHOICE_KINDS.other) {
+      const p = valueParams(row)
+      return { choice: 'other', kept: p.kept, other: p.other }
+    }
+    if (row.kind === CHOICE_KINDS.rule) {
+      const p = dueDateParams(row)
+      return { choice: 'rule', workbook: p.workbook, rule: p.rule }
+    }
+  } catch {
+    // Values that can't be read: nothing to offer, as applyValue refuses them.
+  }
+  return null
 }
 
 /** What a one-step fix wrote: the table, column and row it changed (wrote false: the record already held the value). */

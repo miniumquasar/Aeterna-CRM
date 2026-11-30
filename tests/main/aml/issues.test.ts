@@ -266,6 +266,32 @@ describe('applying the other value of a choose-a-value issue', () => {
     alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id, ctUtr: kept })
   })
 
+  it('hands the dialog the two values a choose-a-value issue offers, and none for a sealed value, unreadable values or another kind', async () => {
+    const ct = ctUtrFinding()
+    const due = finding('due_rule:ACC-0001', 'due_date_differs_from_rule', { workbook: '2026-10-31', rule: '2026-09-30' }, {
+      entity: 'deadline',
+      entityId: 'ACC-0001',
+      field: 'due_date',
+      title: 'Accounts for the period ending 31 Dec 2025: the workbook says due 31 Oct 2026, the statutory rule gives 30 Sep 2026'
+    })
+    // A sealed value's issue (the NI number) holds no values, and values missing the one set aside can't be offered.
+    const sealed = finding('conflicting_value:Clients:C0001:NINO', 'conflicting_value', null, { entity: 'client', entityId: 'C0001', field: 'NINO', title: 'Two different values for NINO on one client; the first was kept' })
+    const partial = finding('conflicting_value:Clients:C0001:UTR', 'conflicting_value', { table: 'clients', column: 'utr', kept }, { entity: 'client', entityId: 'C0001', field: 'UTR', title: 'Two different values for UTR on one client; the first was kept' })
+    const utr = raiseIssue(p.db, { dedupeKey: `reference:client:${alder}:utr`, source: 'reference_check', kind: 'utr_check', title: 'The UTR doesn’t pass its check', clientId: alder, entity: 'client', entityId: alder, field: 'utr' }).id
+
+    expect((await p.ok('staff', 'issues.get', { id: ct })).values).toEqual({ choice: 'other', kept, other })
+    expect((await p.ok('staff', 'issues.get', { id: due })).values).toEqual({ choice: 'rule', workbook: '2026-10-31', rule: '2026-09-30' })
+    const made = [ct, due, sealed, partial, utr]
+    const rows = (await p.ok('staff', 'issues.list', { view: 'all' })).rows.filter((r) => made.includes(r.id))
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.values]))).toEqual({
+      [ct]: { choice: 'other', kept, other },
+      [due]: { choice: 'rule', workbook: '2026-10-31', rule: '2026-09-30' },
+      [sealed]: null,
+      [partial]: null,
+      [utr]: null
+    })
+  })
+
   it('writes the value set aside to the client through the clients domain, resolves the issue and audits both', () => {
     const id = ctUtrFinding()
     const issue = applyValue(p.db, staff, { id, choice: 'other' }, NOW)

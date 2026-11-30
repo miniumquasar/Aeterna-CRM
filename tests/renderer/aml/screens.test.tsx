@@ -5,6 +5,7 @@
  * standing, the retention rule, the check dialog's enhanced due diligence
  * rule), Data issues (bulk resolve, waiving with a reason, the dialog's
  * record link, working down the list in the dialog with Previous and Next,
+ * a choose-a-value issue's two values with its one-click fix, asked first,
  * a problem with Try again in place of the totals, the kind
  * select, column and label, and All N matching… counted first) and the
  * audit log (changed fields in words, the detail, the chain check).
@@ -448,6 +449,76 @@ describe('the Data issues screen', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(callsTo(bridge, 'issues.setStatus')).toHaveLength(3)
     expect((await screen.findAllByText('1 issue marked resolved')).length).toBeGreaterThan(0)
+  })
+
+  it('shows a choose-a-value issue’s two values and uses the workbook’s in one click, asked first, moving on; Cancel on the rule’s date changes nothing', async () => {
+    const ctTitle = 'Two different values for CT_UTR on one client; the first was kept'
+    const dueTitle = 'Accounts for the period ending 31 Dec 2025: the workbook says due 31 Oct 2026, the statutory rule gives 30 Sep 2026'
+    const held = [
+      issue({ id: 31, kind: 'conflicting_value', kindLabel: CONFLICT_KIND, title: ctTitle, source: 'import', sourceLabel: 'Workbook import', field: 'ct_utr', fieldLabel: 'Corporation Tax UTR', values: { choice: 'other', kept: '2345678912', other: '1112223334' } }),
+      issue({
+        id: 32,
+        kind: 'due_date_differs_from_rule',
+        kindLabel: 'Due date differs from the statutory rule',
+        title: dueTitle,
+        source: 'import',
+        sourceLabel: 'Workbook import',
+        entity: 'deadline',
+        entityLabel: 'Deadline',
+        field: 'due_date',
+        fieldLabel: 'Due date',
+        values: { choice: 'rule', workbook: '2026-10-31', rule: '2026-09-30' }
+      })
+    ]
+    const used = new Set<number>()
+    const bridge = installBridge({
+      // The open view: an issue leaves it once its value is used.
+      'issues.list': () => ok(issues(held.filter((i) => !used.has(i.id)))),
+      'issues.summary': () => ok(issueSummary),
+      'issues.applyValue': (req) => {
+        const r = req as { id: number }
+        used.add(r.id)
+        return ok({ ...held.find((i) => i.id === r.id)!, status: 'resolved' as const })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <IssuesScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    await user.click(await screen.findByRole('row', { name: new RegExp(`Open the issue “${ctTitle}”`) }))
+    const dialog = await screen.findByRole('dialog')
+    // Both values, the one on file now and the workbook's other one.
+    const values = within(dialog).getByTestId('issue-values')
+    expect(within(values).getByText('On file now')).toBeTruthy()
+    expect(within(values).getByText('2345678912')).toBeTruthy()
+    expect(within(values).getByText('The workbook’s other value')).toBeTruthy()
+    expect(within(values).getByText('1112223334')).toBeTruthy()
+
+    // Asked first, then used: the toast says so and the dialog moves on to the next issue.
+    await user.click(within(values).getByRole('button', { name: 'Use the workbook’s value' }))
+    const ask = await screen.findByRole('alertdialog', { name: 'Use the workbook’s other value?' })
+    expect(ask.textContent).toContain('Corporation Tax UTR for Alder Bakeries Ltd becomes 1112223334 in place of 2345678912')
+    await user.click(within(ask).getByRole('button', { name: 'Use the workbook’s value' }))
+    await waitFor(() => expect(callsTo(bridge, 'issues.applyValue')).toEqual([{ id: 31, choice: 'other' }]))
+    expect(await screen.findByText('Used the workbook’s value')).toBeTruthy()
+    await waitFor(() => expect(within(dialog).getByText(dueTitle)).toBeTruthy())
+
+    // The due date's issue offers the rule's date; Cancel calls nothing and leaves it open.
+    const dates = within(dialog).getByTestId('issue-values')
+    expect(within(dates).getByText('The workbook’s due date')).toBeTruthy()
+    expect(within(dates).getByText('31 October 2026')).toBeTruthy()
+    expect(within(dates).getByText('The statutory rule’s date')).toBeTruthy()
+    expect(within(dates).getByText('30 September 2026')).toBeTruthy()
+    await user.click(within(dates).getByRole('button', { name: 'Use the rule’s date' }))
+    const rule = await screen.findByRole('alertdialog', { name: 'Use the rule’s date?' })
+    expect(rule.textContent).toContain('becomes due on 30 September 2026, the statutory rule’s date, in place of 31 October 2026')
+    await user.click(within(rule).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(callsTo(bridge, 'issues.applyValue')).toHaveLength(1)
+    expect(within(dialog).getByText(dueTitle)).toBeTruthy()
   })
 
   it('shows a problem with Try again in place of the totals when they can’t be worked out, and the list still works', async () => {
