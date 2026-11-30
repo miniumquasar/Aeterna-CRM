@@ -68,6 +68,8 @@ Everyone sees the licence; a partner or a manager enters the key or chooses the 
   - Settings → HMRC: disconnecting from HMRC, which forgets the practice's HMRC sign-in on this PC (a partner, with the password entered again).
 
   Everything else is refused, the other settings with it: Settings → Email (with the test email and the Microsoft 365 sign-in), Companies House and Assistant; Billing's invoice numbering and defaults; the practice's identifiers on Practice details; and, in Settings → Vault, setting the vault up, the government sign-in switch and the passphrase sheet. Storing a login and recording a client's permission are refused too, as are attaching a held email address or login to a client, treating a deadline as history or as live work and sweeping old open periods, and so is everything else in HMRC: connecting or reconnecting, its settings and environment, and every change sent to HMRC.
+
+  What the import held back is on the **Import corrections** screen (Settings → Import → **Open Import corrections**, the import's done panel, or *Go to…*; partners only). Showing a held value asks for the password again; held email addresses and logins are kept 90 days from the import and then deleted automatically, with one audit entry for the count.
 - A renewal starts when the current licence ends, so renewing early never loses time; a renewal after a lapse still gives a full year.
 - Setting the clock back doesn't help: the latest time the app has seen is remembered. Deleting the app's data doesn't restart the trial.
 

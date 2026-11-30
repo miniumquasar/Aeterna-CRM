@@ -952,6 +952,7 @@ Every interactive component must support the states below. "Current" columns say
 | `session/PasswordField` | Password box with Show/Hide, Caps Lock note, strength guide | `label`, `value`, `onChange`, `autoComplete` (`current-password`, `new-password`), `hint`, `error`, `strength`, `initiallyShown`, `inputRef` | Strength bar uses danger → warning → info → success |
 | `session/IdleWarning` | Idle sign-out countdown; hosts `ReauthHost` | none | `GlassModal` with `ProgressRing`; Escape or "Stay signed in" keeps the session |
 | `session/ReauthDialog` (`ReauthHost`), `session/reauth` | Password re-entry before protected actions | `requestReauth`, `ensureRecentReauth`, `withReauth` (`action`) | |
+| `screens/import/HeldEmailsTab` Address cell (the masked-value cell) | A held value shown masked until **Show** | `row.masked`, the hook's reveal | The masked form in `Reference` (`HeldEmailsTab.tsx:126-151`); **Show** goes through `withReauth`; the value once shown, "Can’t be opened" when gone; never copied to the clipboard by the app |
 | `system/Banner` | The shell's banner style for any domain | `tone` (`accent`, `success`, `warning`, `danger`, `info`), `icon`, `title`, `body`, `actions`, `label` (region name), `onDismiss`, `dismissLabel`, `urgent` (`role="alert"`) | `GlassPanel as="section"` with tone tint |
 | `system/DatabaseStatusBanner` | Database health, start-up notices, backup warnings | none | Urgent for locked or not saving; notices dismissible per start (`sessionStorage`) |
 | `system/format` | `formatBytes()` | — | 1 KB = 1,024 bytes |

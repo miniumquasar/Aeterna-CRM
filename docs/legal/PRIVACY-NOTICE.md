@@ -24,6 +24,8 @@ This notice explains what AETERNA CRM does with information, and what Bitopi (th
 
 Everything the firm enters is stored in `%APPDATA%\AETERNA CRM` on each computer (for each Windows account), in an encrypted SQLite database (SQLCipher, AES-256), with stored documents beside it. Particularly sensitive values — National Insurance numbers, Companies House authentication codes, identity-document numbers from AML checks, and stored government sign-ins in the vault — are encrypted a second time inside the database. The encryption key is kept in a file beside the database and on the printed recovery sheet; the vault's passphrase is never stored.
 
+When the firm imports its master workbook, email addresses the import could not match to a client, and logins with no matching client (never their passwords), are kept encrypted for 90 days from the import so a partner can attach each to a client or discard it, then deleted automatically **[REVIEW: the retention period, for the solicitor]**.
+
 The software also keeps on the computer: a start-up log and crash reports (technical details only: times, steps, error messages, with no client records), an audit log of changes to records (who changed what, and the values before and after — kept so the firm can show what was done), sign-in history, and each person's own preferences (such as the colour theme).
 
 Backups contain the database and the documents, encrypted with the same key. They are written where the firm chooses: the app's own folder, another drive, a NAS, a USB drive, or a folder kept by a cloud storage program such as OneDrive, Dropbox, Google Drive or iCloud Drive. Bitopi never receives a backup.

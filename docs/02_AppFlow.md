@@ -411,7 +411,7 @@ The renderer either asks first (`ensureRecentReauth`, which skips the question w
 | `vault.printSheet`, `vault.saveSheetPdf` | print the passphrase sheet | `src/main/ipc/references.ts` |
 | `vault.changePassphrase` | change the vault passphrase | `src/main/ipc/references.ts` |
 | `people.resetPassword` | set a temporary password | `src/main/ipc/auth.ts` |
-| `import.revealHeld` (**target**, Phase 5 P5.17a) | show a held email address / show a held user ID | `src/main/ipc/import.ts` |
+| `import.revealHeld` (current; `useHeldEmails.ts:129`) | show a held email address / show a held user ID | `src/main/ipc/import.ts` |
 
 `vault.unlock` is not re-auth protected: it requires the vault passphrase itself (§13.4).
 
@@ -642,7 +642,7 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `licence` | Licence | — | staff | — | `screens/licence/LicenceScreen.tsx` |
 | `assistant` | Assistant | — | staff | `conversation` (id), `clientId` | `screens/assistant/AssistantScreen.tsx` |
 | `about` | About and help | — | staff | — | `screens/about/AboutScreen.tsx` |
-| `importCorrections` (**target**, Phase 5 P5.24) | Import corrections | — | partner (OD-19) | `tab` (`emails` \| `history` \| `logins` \| `issues` \| `leftOut`) | `screens/import/CorrectionsScreen.tsx` (proposed) |
+| `importCorrections` (current, `routes.ts:137`) | Import corrections | — | partner (OD-19) | `tab` (`emails` \| `history` \| `logins` \| `issues` \| `leftOut`) | `screens/import/CorrectionsScreen.tsx` |
 | `design` | Design gallery | — | staff, development builds only (`devOnly`) | — | `screens/system/DesignGallery.tsx` |
 
 `hmrc` and `aml` were one screen, `hmrcAml` (*HMRC & AML*), with an HMRC and an AML tab, until the owner split it (OD-63, 2 Nov 2026). An old address or remembered route naming `hmrcAml` is sent where its tab went before the route list is consulted: `?tab=aml` opens `aml`, any other tab or none opens `hmrc`, and the `tab` is dropped (`resolveLocation` in `src/renderer/src/stores/router.ts`; `tests/renderer/router.test.ts`).
@@ -996,9 +996,20 @@ Every component in the current theme (`screens/system/DesignGallery.tsx`). `canO
 
 ---
 
-### 11.26 `importCorrections` — Import corrections (target, Phase 5)
+### 11.26 `importCorrections` — Import corrections (current)
 
-Not in the code. The screen table (Channels, Tiles, Actions, Transitions, Loading, Empty, Error, assurance copy) is `docs/07_Onboarding_Corrections.md` §4.2; the re-authentication states of its **Show** action are §4.4 there. P5.38 moves both tables here when the screen is current.
+Built in Phase 5 (to P5.37da; recorded by P5.38 at `29df3f2`). Screen `src/renderer/src/screens/import/CorrectionsScreen.tsx`, state in `useCorrections.ts`; no sidebar entry, reached from the import's done panel, Settings → Import, the report's *Held for later* and *Go to…*.
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Tabs | **Email addresses** `HeldEmailsTab.tsx` (`useHeldEmails.ts`, `useAttachHeld.ts`, `AttachHeldDialog.tsx`); **History** `HistoryTab.tsx` (`useHistoryTab.ts`, `useSweep.ts`, `SweepDialog.tsx`); **Logins** `LoginsTab.tsx` (`useLoginsTab.ts`); **Data issues** `IssuesTab.tsx`; **Left out** `LeftOutTab.tsx` | current |
+| Channels | `import.heldSummary`, `import.heldList`, `import.revealHeld` (re-auth), `import.attributeHeld`, `import.discardHeld` (`src/shared/contracts/import.ts:509-525`); `deadlines.forClient`, `deadlines.setHistoric`, `deadlines.markFiled`, `deadlines.markNotNeeded`, `deadlines.sweep` (`compliance.ts:857-905`); the logins tab's import and vault channels; `issues.summary` (`aml.ts:521`); `import.status` | current |
+| Loading | "Reading what the import held back…" (`CorrectionsScreen.tsx:42`); each tab its own | current |
+| Empty | "Nothing is waiting" (`CorrectionsScreen.tsx:64`); per tab as 07 §4.2 | current |
+| Error | `LoadProblem` with Try again, the screen's and each tab's own | current |
+| Held values | Each held address is shown masked (`Reference`, `HeldEmailsTab.tsx:137`); **Show** asks for the password again (§13.4a); a held row is deleted 90 days after the import (`HELD_RETENTION_DAYS`, `import.ts:227`; `expireHeld`, `held.ts`) | current |
+
+The full table (Tiles, Actions, Transitions, assurance copy) is `docs/07_Onboarding_Corrections.md` §4.2, now *current*; the re-authentication states are §4.4 there.
 
 ## 12. Settings sections
 
@@ -1173,9 +1184,9 @@ Source: `src/renderer/src/screens/practice/kit.tsx` (`VaultUnlock`, `VaultLine`)
 | Auto-lock | `useVaultChanged(locksAt)` re-reads at the lock time and on `vault.changed` | current |
 | Reveal | `vault.reveal` (allowed read-only); copied values cleared from the clipboard after `CLIPBOARD_CLEAR_SECONDS` | current |
 
-### 13.4a Show a held value (target, Phase 5)
+### 13.4a Show a held value (current)
 
-`import.revealHeld` refuses without a recent password (`forbidden`, field `reauth`); the renderer's `withReauth` opens the §6.4 dialog with the action "show a held email address"; the states are `docs/07_Onboarding_Corrections.md` §4.4.
+`import.revealHeld` refuses without a recent password (`forbidden`, field `reauth`); the renderer's `withReauth` opens the §6.4 dialog with the action "show a held email address"; the states are `docs/07_Onboarding_Corrections.md` §4.4. Current: `useHeldEmails.ts:129`, handler `src/main/ipc/import.ts:88`.
 
 ### 13.5 Other state-changing dialogs (inventory)
 
