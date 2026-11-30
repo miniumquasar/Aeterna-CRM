@@ -5044,13 +5044,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(release): split AboutScreen into a hook and a presenter`
 
 - [ ] P3.136 Split the clients kit’s fields
-  - Why: R-06 (311 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/clients/kit/fields.tsx`, `src/renderer/src/screens/clients/kit/ClientKitFieldsView.tsx` (new), `src/renderer/src/screens/clients/kit/useClientKitFields.ts` (new)
+  - Why: R-06 (311 lines; 1 q, 0 m, 0 e, 0 c). `tests/renderer/clients/screens.test.tsx` draws the edit dialog (whose reference boxes warn about a UTR that fails its check, with Saving keeps it as entered and flags it under Issues.), quick add and the link dialog's client picker, `tests/renderer/work/wip-dialog.test.tsx` draws the client picker both empty and with a client chosen, and `invoice-editor.test.tsx` and `tests/renderer/comms/screens.test.tsx` draw it too, so §3H needs no characterisation row first, as P3.106 found for the work kit's client filter.
+  - Files: `src/renderer/src/screens/clients/kit/fields.tsx`, `src/renderer/src/screens/clients/kit/ClientKitFieldsView.tsx` (new); the hook `useClientKitFields.ts` follows in P3.136a (rule 2: with the presenter-ratchet baseline that falls when `fields.tsx` stops calling the API, the split is four code files, as P3.106 found)
   - Depends on: P3.3, P3.49, P3.31
-  - Acceptance: the split acceptance in §3G; every component the kit exports keeps its name and props, so importers do not change; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `ClientKitFieldsView.tsx` holds the kit's drawn fields (`KEPT_ON_SAVE`, `referenceAdvice`, `ReferenceField` with `ReferenceFieldProps`, `SealedField`, `YearEndField`, `PersonSelect`, and `ClientPickerView`, which draws the client picker's chosen client with Change, or its box and results, from props) with the same words, classes, labels and props, and raises no presenter-lint warning; nothing the fields work out is worked out anywhere else (`referenceAdvice` turns the shared check of `@shared/domain/references` into the box's words, and is used only here), so nothing new moves to `@shared/domain`; `fields.tsx` re-exports them by the same names, and `ClientPicker` keeps its name and props and draws its view, so importers do not change; the existing renderer tests pass unchanged; with P3.136a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/work tests/renderer/comms`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-client-kit-fields`
   - Commit: `refactor(clients): split the clients kit’s fields into a hook and a presenter`
+
+- [ ] P3.136a Move the client picker's search into the clients kit's hook
+  - Why: R-06; split off P3.136 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as `fields.tsx` stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/clients/kit/useClientKitFields.ts` (new), `src/renderer/src/screens/clients/kit/fields.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.136
+  - Acceptance: `useClientKitFields.ts` holds the client picker's state and search (`useClientPicker`: `clients.search` once typing has settled, six at most, leaving out the client the picker is for, only while no client is chosen; the text, the result ↑ ↓ have reached, Enter, Change forgetting the client and what was typed, and choosing a client); `fields.tsx` keeps its file name and re-exports every name it exported before, so importers do not change, its `ClientPicker` keeps its props, calls the hook and draws `ClientPickerView`, and it no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the kit never called `useQueryClient()`); the existing renderer tests pass unchanged; the split acceptance in §3G holds for P3.136 and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/work tests/renderer/comms tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-kit-fields`
+  - Commit: `refactor(clients): move the client picker's search into the clients kit's hook`
 
 - [ ] P3.137 Split `screens/calendar/CalendarScreen.tsx`
   - Why: R-06 (290 lines; 1 q, 0 m, 0 e, 0 c)
