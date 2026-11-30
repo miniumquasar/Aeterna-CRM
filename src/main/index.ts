@@ -28,7 +28,11 @@
  *      a database gate of its own, with the lease gate on it, which closes the
  *      data when another PC takes the folder (app/lease-gate.ts, 07 §58.2),
  *      or at the first I/O error on the share, in words naming its server
- *      (07 §55.2, §62 row 8).
+ *      (07 §55.2, §62 row 8). There too, right after the open and before
+ *      the pre-upgrade copy and the migrations, a database older than the
+ *      newest audit entry this PC has accepted from the folder stops
+ *      start-up, with nothing written; that entry is recorded in the PC
+ *      folder once the step has finished (app/accepted-head.ts, 07 §58.3).
  *   4. One-time conversion of values sealed under an older scheme.
  *   5. Licence.
  *   6. Every handler group; the controller's gate is asked before each call,
@@ -44,7 +48,8 @@
  *      lost, the lease gate closes the data (07 §58.2 item 5).
  *
  * At quit the controller is told first (nothing opens again), then the
- * downloads and jobs stop, the database closes and the lease is released.
+ * downloads and jobs stop, a network folder's newest accepted audit entry is
+ * recorded again, the database closes and the lease is released.
  */
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -54,6 +59,7 @@ import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createFileLogger, log, setAppLogger } from './app/logger'
 import { holdLease, readLease, thisComputer, type HeldLease, type StrictLeaseCheck } from './app/lease'
 import { composeGates, guardNetworkFolder, type NetworkFolderGuard } from './app/lease-gate'
+import { acceptedHeadFile, checkAcceptedHead, recordAcceptedHead, type AcceptedHeadRecord } from './app/accepted-head'
 import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
@@ -100,6 +106,19 @@ let thisPcFolder: string | null = null
 
 /** For a network folder's strict lease, the handle the app holds and the lease gate on it (app/lease-gate.ts); null otherwise. */
 let leaseGuard: NetworkFolderGuard | null = null
+
+/**
+ * For a network folder's strict lease, this PC's record of the newest audit entry it has accepted from the folder
+ * (app/accepted-head.ts, 07 §58.3): set once step 3 has written it, and written again at quit; null otherwise.
+ */
+let acceptedHead: string | null = null
+
+/** What recording the newest accepted audit entry did, for the start-up log or the app's. */
+function acceptedHeadLine(recorded: AcceptedHeadRecord): string {
+  if (recorded.state === 'recorded') return `newest audit entry accepted from the network folder recorded: ${recorded.head.id}`
+  if (recorded.state === 'empty_log') return 'the audit log is empty: no accepted entry is recorded for the network folder'
+  return `the database doesn’t hold audit entry ${recorded.accepted.id}, recorded as accepted from the network folder, so that record is kept`
+}
 
 /** The closing controller and its handle (07 §53), built at the end of step 3; null with `keep-open` in the data folder. */
 let autoClose: AutoCloseBuild | null = null
@@ -289,6 +308,22 @@ async function start(): Promise<void> {
       now: () => new Date(),
       line: (message) => runner.line(message)
     })
+    // A network folder's strict lease (a network root with the switch on): a database whose audit log no longer holds the
+    // newest entry this PC has accepted from the folder is refused before anything writes to it (07 §58.3, §62 row 10).
+    const strict = startupLease?.kind === 'strict' ? startupLease : null
+    const headFile = strict ? acceptedHeadFile(thisPcFolder ?? '', paths.root) : null
+    if (headFile) {
+      try {
+        const found = checkAcceptedHead(opened.db, headFile)
+        if (found.state === 'holds') runner.line(`the database holds audit entry ${found.accepted.id}, the newest this PC has accepted from the network folder`)
+        else if (found.state === 'first_start') runner.line('this PC’s first start on the network folder: no accepted audit entry to check')
+        else runner.line('the record of the newest audit entry accepted from the network folder can’t be read, so it isn’t checked; it is written again below')
+      } catch (err) {
+        runner.line('the database is older than the newest audit entry this PC has accepted from the network folder: start-up stops, and nothing was changed')
+        opened.db.close()
+        throw err
+      }
+    }
     for (const notice of opened.notices) addStartupNotice('warning', notice)
     setDb(opened.db)
     initFieldCrypto(opened.key)
@@ -298,7 +333,6 @@ async function start(): Promise<void> {
     // The audit chain's MAC key, sealed by the OS key store, never in the database file (OD-12). A network folder's
     // strict lease (a network root with the switch on): this PC's own key in its PC folder, the root's audit-key.json
     // never read, and a stretch of this PC's own from the new lease step 2 took (07 §58.3).
-    const strict = startupLease?.kind === 'strict' ? startupLease : null
     startAuditKey({
       db: opened.db,
       file: strict ? networkAuditKeyFile(thisPcFolder ?? '', paths.root) : join(paths.root, AUDIT_KEY_FILE),
@@ -345,6 +379,11 @@ async function start(): Promise<void> {
       line: (message) => runner.line(message)
     })
     if (leaseGuard) setDb(leaseGuard.handle)
+    // The step has finished: the newest audit entry is recorded as accepted from the network folder (07 §58.3).
+    if (headFile) {
+      runner.line(acceptedHeadLine(recordAcceptedHead(opened.db, headFile, new Date())))
+      acceptedHead = headFile
+    }
   })
 
   // 4 ─ Values sealed under an older scheme, once.
@@ -463,6 +502,16 @@ app.on('will-quit', () => {
   autoClose?.controller.quit()
   stopAssistantDownloads()
   stopJobs()
+  // A network folder's newest accepted audit entry, recorded again before the lease is let go, while the data is open here (07 §58.3).
+  if (acceptedHead && leaseGuard?.gate.state !== 'lost') {
+    try {
+      const db = getDb()
+      if (db.open) log().child('audit').info(acceptedHeadLine(recordAcceptedHead(db, acceptedHead, new Date())))
+    } catch (err) {
+      log().child('audit').warn('The newest audit entry accepted from the network folder couldn’t be recorded at quit; the record from start-up is kept.', err)
+    }
+  }
+  acceptedHead = null
   closeDb()
   heldLease?.release()
   heldLease = null
