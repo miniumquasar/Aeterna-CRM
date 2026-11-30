@@ -26,7 +26,9 @@
  *      below is as it was before the data closed after the last sign-out.
  *      For a network folder's strict lease, what the app holds is put behind
  *      a database gate of its own, with the lease gate on it, which closes the
- *      data when another PC takes the folder (app/lease-gate.ts, 07 §58.2).
+ *      data when another PC takes the folder (app/lease-gate.ts, 07 §58.2),
+ *      or at the first I/O error on the share, in words naming its server
+ *      (07 §55.2, §62 row 8).
  *   4. One-time conversion of values sealed under an older scheme.
  *   5. Licence.
  *   6. Every handler group; the controller's gate is asked before each call,
@@ -319,9 +321,11 @@ async function start(): Promise<void> {
     if (autoClose) setDb(autoClose.handle)
     runner.line(autoClose ? 'the practice’s data closes after the last sign-out' : 'keep-open is in the data folder: the practice’s data stays open after the last sign-out')
     // A network folder's strict lease: what the app holds goes behind a database gate of its own, and the lease gate closes
-    // the data there when another PC takes the folder. For today's lease there is none, and the steps below are as above.
+    // the data there when another PC takes the folder, or at the first I/O error on the share, naming the root's server.
+    // For today's lease there is none, and the steps below are as above.
     leaseGuard = guardNetworkFolder(startupLease, {
       db: autoClose?.handle ?? opened.db,
+      root: paths.root,
       stopJobs: () => stopJobs(),
       stopReopening: () => autoClose?.controller.quit(),
       forgetSessions: clearSessionBindings,

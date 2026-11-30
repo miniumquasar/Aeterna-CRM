@@ -20,6 +20,13 @@
  *  - From then every call that needs the database answers `unavailable`
  *    with the same words; the channels that need none (§53.8,
  *    NO_DATABASE_CHANNELS) run as today.
+ *  - The share dropping in the middle of a session (§55.2, §62 row 8;
+ *    P9.54a) closes the data the same way, once, in §55.2's words: the
+ *    database gate's `onIoError` (src/main/db/gate.ts, P9.54) calls
+ *    `connectionLost` at the first I/O error through its handle, which has
+ *    detached and closed the connection by then. Whichever comes first, the
+ *    lease lost or the I/O error, closes the data, and the other then
+ *    changes nothing.
  *
  * Start-up uses two steps of it (src/main/index.ts). At the end of step 3,
  * `guardNetworkFolder` puts what step 3 holds (Part E's handle, or the raw
@@ -33,12 +40,14 @@
  */
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import { fail, type Result } from '@shared/ipc/result'
+import { PRODUCT_NAME } from '@shared/product'
 import type { Db } from '../db/connection'
 import { createDatabaseGate, type DatabaseGate } from '../db/gate'
 import type { DispatchGate } from '../ipc/registry'
 import { NO_DATABASE_CHANNELS } from './auto-close'
 import type { DataLease, StrictLeaseCheck } from './lease'
 import type { Logger } from './logger'
+import { isUncPath } from './paths'
 
 /** How old the last check of the lease may be before a write checks it again, by this PC's monotonic clock (*proposed*, 07 §58.2 item 5). */
 export const LEASE_CHECK_MS = 30_000
@@ -62,15 +71,19 @@ export interface LeaseGateOptions {
   /** Shows the native message (Electron's `dialog`). */
   show(message: string): void
   log: Logger
+  /** The data root: the server of its UNC path names the folder in the words for an I/O error (§55.2, `shareLostMessage`). */
+  root?: string
 }
 
 export type LeaseGateState = 'held' | 'lost'
 
 export interface LeaseGate extends DispatchGate {
-  /** `held` until the lease is found lost, then `lost` for good. */
+  /** `held` until the data is closed (the lease found lost, or an I/O error on the share), then `lost` for good. */
   readonly state: LeaseGateState
   /** The lease's `onLost`: closes the data once, naming whoever has the folder now (null when that can't be said). */
   lost(holder: DataLease | null): void
+  /** The database gate's `onIoError` (P9.54a): closes the data once, in §55.2's words for a share that has dropped. */
+  connectionLost(err: unknown): void
 }
 
 /** "*PC-NAME* has had the practice's data since *10:42*. Nothing more was saved here." (§62 row 7), or the words for a holder that can't be named. */
@@ -82,6 +95,31 @@ export function lostLeaseMessage(holder: DataLease | null): string {
   return `${holder.pc} has had the practice’s data since ${since.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. ${saved}`
 }
 
+/** The server of a UNC path (`\\NAS\share\…`, `//NAS/share/…` or `\\?\UNC\NAS\share\…`); null for any other path. */
+export function shareServer(root: string): string | null {
+  if (!isUncPath(root)) return null
+  const server = root
+    .replace(/^[\\/]{2}\?[\\/]UNC[\\/]/i, '')
+    .replace(/^[\\/]{2}/, '')
+    .split(/[\\/]/)[0]
+  return server || null
+}
+
+/**
+ * "The connection to the practice’s folder on *NAS* was lost. Nothing more was saved. Close AETERNA CRM and start it
+ * again once the folder is back." (§55.2, §62 row 8), *NAS* the server of the root's UNC path; for a root that
+ * isn't one (a mapped drive, or AETERNA_ROOT_KIND), the practice’s shared folder.
+ */
+export function shareLostMessage(root: string | undefined): string {
+  const server = root ? shareServer(root) : null
+  const folder = server ? `the practice’s folder on ${server}` : 'the practice’s shared folder'
+  return `The connection to ${folder} was lost. Nothing more was saved. Close ${PRODUCT_NAME} and start it again once the folder is back.`
+}
+
+/** Why the data closed, for the log: the lease lost, or the share unreachable. */
+const LEASE_LOST = { after: 'after the lease was lost', why: 'this PC no longer holds the network folder’s lease' }
+const SHARE_LOST = { after: 'after the network folder couldn’t be reached', why: 'the network folder couldn’t be reached' }
+
 const NO_DATABASE: ReadonlySet<string> = new Set(NO_DATABASE_CHANNELS)
 
 /** Checks the strict lease before a write, and closes the data once when it is lost. */
@@ -92,25 +130,26 @@ export function leaseGate(lease: CheckedLease, o: LeaseGateOptions): LeaseGate {
   /** When the lease was last checked by this gate, by the monotonic clock; null before the first write. */
   let lastCheck: number | null = null
 
-  /** Each closing step by itself: one that fails is logged, and the rest still run. */
-  const step = (name: string, run: () => void): void => {
-    try {
-      run()
-    } catch (err) {
-      o.log.error(`Closing the practice’s data after the lease was lost: ${name} failed; the rest went ahead.`, err)
-    }
-  }
-
-  const closeOnce = (holder: DataLease | null): void => {
+  /** Closes the data once, in `words`; `cause` says why in the log. */
+  const closeOnce = (words: string, cause: typeof LEASE_LOST): void => {
     if (state === 'lost') return
     state = 'lost'
-    message = lostLeaseMessage(holder)
+    message = words
+    /** Each closing step by itself: one that fails is logged, and the rest still run. */
+    const step = (name: string, run: () => void): void => {
+      try {
+        run()
+      } catch (err) {
+        o.log.error(`Closing the practice’s data ${cause.after}: ${name} failed; the rest went ahead.`, err)
+      }
+    }
     step('telling the closing controller nothing opens again', () => o.stopReopening?.())
     step('stopping the background jobs', () => o.stopJobs())
-    // No checkpoint: another PC has the folder now, and a network root keeps no WAL to fold back.
+    // No checkpoint: another PC has the folder now, or the share can't be reached, and a network root keeps no WAL to
+    // fold back. After an I/O error the database gate has detached and closed the connection already.
     step('closing the connection', () => o.database.detach()?.close())
     step('forgetting the windows’ sessions', () => o.forgetSessions?.())
-    o.log.warn(`The practice’s data is closed: this PC no longer holds the network folder’s lease. ${message}`)
+    o.log.warn(`The practice’s data is closed: ${cause.why}. ${message}`)
     step('showing the message', () => o.show(message))
   }
 
@@ -127,14 +166,21 @@ export function leaseGate(lease: CheckedLease, o: LeaseGateOptions): LeaseGate {
       found = 'lost'
     }
     // A lease wired to `lost` as its onLost has closed the data already, naming the holder.
-    if (found === 'lost') closeOnce(null)
+    if (found === 'lost') closeOnce(lostLeaseMessage(null), LEASE_LOST)
   }
 
   return {
     get state() {
       return state
     },
-    lost: closeOnce,
+    lost(holder) {
+      closeOnce(lostLeaseMessage(holder), LEASE_LOST)
+    },
+    connectionLost(err) {
+      if (state === 'lost') return
+      o.log.error('An I/O error on the network folder: the share can’t be reached, so the practice’s data closes here.', err)
+      closeOnce(shareLostMessage(o.root), SHARE_LOST)
+    },
     enter(channel) {
       if (state === 'held' && CHANNELS[channel].kind === 'write') checkBeforeWrite()
       if (state === 'held' || NO_DATABASE.has(channel)) return undefined
@@ -167,16 +213,21 @@ export interface NetworkFolderGuard {
 
 /**
  * The end of step 3 for a network folder's strict lease: `o.db` behind a
- * database gate of its own and the lease gate on it. Null for today's lease
- * (a local root, or the switch off), and before step 2 took any.
+ * database gate of its own and the lease gate on it. The database gate's
+ * `onIoError` is the lease gate's `connectionLost`, so the first I/O error
+ * through the handle the app holds closes the data in §55.2's words
+ * (P9.54a). Null for today's lease (a local root, or the switch off), and
+ * before step 2 took any.
  */
 export function guardNetworkFolder(held: HeldForLeaseGate | null, o: GuardNetworkFolderOptions): NetworkFolderGuard | null {
   if (held?.kind !== 'strict' || !held.choices.handlers.gates.includes('lease')) return null
   const { db, line, ...rest } = o
-  const database = createDatabaseGate()
+  let gate: LeaseGate | null = null
+  const database = createDatabaseGate({ onIoError: (err) => gate?.connectionLost(err) })
   database.attach(db)
   line?.('the network folder’s lease is checked before each write; the practice’s data closes here if another PC takes it')
-  return { handle: database.handle, gate: leaseGate(held.lease, { ...rest, database }) }
+  gate = leaseGate(held.lease, { ...rest, database })
+  return { handle: database.handle, gate }
 }
 
 const LEFT_EARLY = 'The call stopped at the gates before it ran.'

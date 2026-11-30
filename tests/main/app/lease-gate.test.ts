@@ -5,7 +5,10 @@
  * lease is lost. Calls go through the real `dispatch` to stand-in handlers on
  * a test database, reached through a database gate of the gate's own; the
  * lease, the jobs, Part E's controller and the native message are fakes.
+ * The share dropping (07 §55.2, §62 row 8; P9.54a) is a SQL function that
+ * throws the driver's own I/O error from a handler's statement.
  */
+import Database from 'better-sqlite3-multiple-ciphers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Channel, Res } from '@shared/ipc/contract'
 import { fail, type Result } from '@shared/ipc/result'
@@ -17,9 +20,12 @@ import {
   guardNetworkFolder,
   leaseGate,
   lostLeaseMessage,
+  shareLostMessage,
+  shareServer,
   type HeldForLeaseGate,
   type LeaseGate,
-  type LeaseGateOptions
+  type LeaseGateOptions,
+  type NetworkFolderGuard
 } from '@main/app/lease-gate'
 import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { DatabaseClosedError, createDatabaseGate, type DatabaseGate } from '@main/db/gate'
@@ -359,5 +365,132 @@ describe('start-up’s two steps', () => {
     expect(await dispatch({ ...h.deps, gate }, 7, WRITE, {})).toBe(copy)
     expect(order).toEqual([`closed enter ${WRITE}`])
     expect(h.checks).toBe(0)
+  })
+})
+
+describe('an I/O error on the network folder (07 §55.2, §62 row 8; P9.54a)', () => {
+  const ON_NAS = 'The connection to the practice’s folder on NAS was lost. Nothing more was saved. Close AETERNA CRM and start it again once the folder is back.'
+  const SHARED = 'The connection to the practice’s shared folder was lost. Nothing more was saved. Close AETERNA CRM and start it again once the folder is back.'
+
+  interface Guarded {
+    /** The test database, behind the guard's handle. */
+    inner: Db
+    guard: NetworkFolderGuard
+    call(channel: Channel): Promise<Result<unknown>>
+    /** What `share_write()` throws while it is set: the share dropping. */
+    fault: { error: Error | null }
+    ran: string[]
+    jobsStopped: number
+    reopeningStopped: number
+    sessionsForgotten: number
+    shown: string[]
+    log: ReturnType<typeof createMemoryLogger>
+  }
+
+  /** Step 3's guard on a test database at `root`, with stand-in handlers whose statements call `share_write()`. */
+  function guarded(root: string | undefined): Guarded {
+    const { db: inner } = createTestDb()
+    const fault: { error: Error | null } = { error: null }
+    inner.function('share_write', () => {
+      if (fault.error) throw fault.error
+      return 1
+    })
+    const log = createMemoryLogger()
+    const g = { inner, fault, ran: [] as string[], jobsStopped: 0, reopeningStopped: 0, sessionsForgotten: 0, shown: [] as string[], log } as Guarded
+    const held: HeldForLeaseGate = { kind: 'strict', lease: { check: () => 'held' }, choices: { handlers: { gates: ['closed', 'lease'] } } }
+    const guard = guardNetworkFolder(held, {
+      db: inner,
+      root,
+      stopJobs: () => void g.jobsStopped++,
+      stopReopening: () => void g.reopeningStopped++,
+      forgetSessions: () => {
+        g.sessionsForgotten++
+        clearSessionBindings()
+      },
+      show: (message) => void g.shown.push(message),
+      log
+    })
+    if (!guard) throw new Error('A strict lease with the lease gate chosen gives a guard.')
+    g.guard = guard
+    const deps: RegistryDeps = { getDb: () => guard.handle, log, now: () => new Date(), emit: () => undefined, isReadOnly: () => false, gate: guard.gate }
+    g.call = (channel) => dispatch(deps, 7, channel, {})
+    handle(WRITE, (_req, ctx) => {
+      g.ran.push(WRITE)
+      ctx.db.prepare('SELECT share_write() AS n').get()
+      return {} as Res<typeof WRITE>
+    })
+    handle(READ, (_req, ctx) => {
+      g.ran.push(READ)
+      ctx.db.prepare('SELECT share_write() AS n').get()
+      return {} as Res<typeof READ>
+    })
+    handle(NO_DATABASE, () => {
+      g.ran.push(NO_DATABASE)
+      return { pong: true } as Res<typeof NO_DATABASE>
+    })
+    return g
+  }
+
+  const ioError = (code: string): Error => new Database.SqliteError('disk I/O error', code)
+
+  it('closes the data once at the first I/O error, in §55.2’s words, and answers every later call with them', async () => {
+    const g = guarded('\\\\NAS\\practice\\AETERNA')
+    expect(await g.call(WRITE)).toMatchObject({ ok: true })
+    g.fault.error = ioError('SQLITE_IOERR_WRITE')
+    // The call that met it fails with its own error.
+    expect(await g.call(WRITE)).toMatchObject({ ok: false, error: { code: 'internal' } })
+    expect(g.guard.gate.state).toBe('lost')
+    expect(g.inner.open).toBe(false)
+    expect(g.reopeningStopped).toBe(1)
+    expect(g.jobsStopped).toBe(1)
+    expect(g.sessionsForgotten).toBe(1)
+    expect(g.shown).toEqual([ON_NAS])
+    expect(g.log.lines.filter((l) => l.includes('An I/O error on the network folder'))).toHaveLength(1)
+
+    g.fault.error = null
+    expect(await g.call(READ)).toEqual(fail('unavailable', ON_NAS))
+    expect(await g.call(WRITE)).toEqual(fail('unavailable', ON_NAS))
+    expect(await g.call(NO_DATABASE)).toMatchObject({ ok: true, data: { pong: true } })
+    expect(() => g.guard.handle.prepare('SELECT 1')).toThrow(DatabaseClosedError)
+
+    // The lease the dropped share then loses closes nothing again and shows nothing more.
+    g.guard.gate.lost(OTHER)
+    expect(await g.call(READ)).toEqual(fail('unavailable', ON_NAS))
+    expect(g.shown).toEqual([ON_NAS])
+    expect(g.jobsStopped).toBe(1)
+    expect(g.ran).toEqual([WRITE, WRITE, NO_DATABASE])
+    expect(g.log.lines.filter((l) => l.includes('The practice’s data is closed'))).toHaveLength(1)
+  })
+
+  it('closes nothing at a constraint error', async () => {
+    const g = guarded('\\\\NAS\\practice')
+    g.fault.error = new Database.SqliteError('UNIQUE constraint failed: firm.id', 'SQLITE_CONSTRAINT_UNIQUE')
+    expect(await g.call(WRITE)).toMatchObject({ ok: false, error: { code: 'internal' } })
+    g.fault.error = null
+    expect(await g.call(WRITE)).toMatchObject({ ok: true })
+    expect(g.guard.gate.state).toBe('held')
+    expect(g.inner.open).toBe(true)
+    expect(g.shown).toEqual([])
+    expect(g.jobsStopped).toBe(0)
+  })
+
+  it('shows nothing more for an I/O error once the lease is lost', async () => {
+    const g = guarded('\\\\NAS\\practice')
+    g.guard.gate.lost(OTHER)
+    g.guard.gate.connectionLost(ioError('SQLITE_IOERR'))
+    expect(g.shown).toEqual([ROW_7])
+    expect(await g.call(READ)).toEqual(fail('unavailable', ROW_7))
+    expect(g.jobsStopped).toBe(1)
+  })
+
+  it('names the share’s server from the root’s UNC path, and the shared folder for any other root', () => {
+    expect(shareLostMessage('\\\\NAS\\practice\\AETERNA')).toBe(ON_NAS)
+    expect(shareLostMessage('//NAS/practice/AETERNA')).toBe(ON_NAS)
+    expect(shareLostMessage('\\\\?\\UNC\\NAS\\practice\\AETERNA')).toBe(ON_NAS)
+    expect(shareServer('\\\\192.168.1.20\\practice')).toBe('192.168.1.20')
+    expect(shareServer('\\\\?\\C:\\AETERNA')).toBeNull()
+    expect(shareLostMessage('Z:\\AETERNA')).toBe(SHARED)
+    expect(shareLostMessage('/Volumes/practice/AETERNA')).toBe(SHARED)
+    expect(shareLostMessage(undefined)).toBe(SHARED)
   })
 })
