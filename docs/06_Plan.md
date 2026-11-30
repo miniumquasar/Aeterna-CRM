@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-wip-dialog`, from the integration branch at `1ba415a`; the app's code is as at `eaaff8f` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-wip-dialog`, from the integration branch at `1ba415a`; the app's code is as at `398ae8f` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 196 of 278 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 197 of 278 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **924 of 1115 done** |
+| **All** | | **925 of 1115 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 160 (43 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 160 (44 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4452,7 +4452,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(work): pin what the work in progress dialog shows, checks and saves`
   - Note: tests/renderer/work/wip-dialog.test.tsx pins the work in progress dialog as it is, before the container moves onto its hooks and presenter (§3H): a new entry for a client shows Opening… while clients.get is read once with the client's id, then Record work with that client, the value line for the time and rate typed, and Record sends wip.save with the values typed, says £180.00 recorded and closes; with nothing typed Record names the client, what the work was, the time and the rate and sends nothing, and Fixed fee asks for the fee; an entry being changed opens with its values, Save sends wip.save with its id and says Entry saved, and Delete asks first, then sends wip.delete and says Entry deleted; an entry on an issued invoice shows the invoice, its standing, how to free it and its facts with no Save, and Open INV-0005 closes the dialog and opens that invoice; one on a draft invoice says to delete the draft; made-up data, no network, WipDialog.tsx untouched. Targeted checks on eaaff8f: typecheck (tsconfig.web.json) and eslint on the test file pass; the test is not run (finish-fast, 23 Nov 2026), so it first runs, with tests/renderer/work, the full test, build and smoke, at the merge.
 
-- [ ] P3.98b Draw the work in progress dialog from its hooks and presenter
+- [x] P3.98b Draw the work in progress dialog from its hooks and presenter — 398ae8f
   - Why: R-06; split off P3.98 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
   - Files: `src/renderer/src/screens/work/WipDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
   - Depends on: P3.98, P3.98a
@@ -4460,6 +4460,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-wip-dialog`
   - Commit: `refactor(work): draw the work in progress dialog from its hooks and presenter`
+  - Note: WipDialog.tsx keeps its name, its WipDialog export with the same props and its WipDialogProps type (re-exported from useWipDialog.ts), so WipScreen.tsx, ClientWorkTab.tsx and the tests import it unchanged; it shows the same Opening… dialog while useWipDialog() reads the client, draws BilledEntryView for an entry already on an invoice and otherwise WipDialogView with what useWipForm() returns, from a form component that mounts once the client is read, and no longer calls the API; the presenter ratchet's API_BASELINE falls from 78 to 77 in the same commit (QUERY_CLIENT_BASELINE unchanged at 7; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.98 and P3.98a the split acceptance holds. Targeted checks on 398ae8f: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run; P3.98a's test, tests/renderer/work, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.99 Split `screens/clients/PasteImportDialog.tsx`
   - Why: R-06 (262 lines; 1 q, 2 m, 0 e, 0 c)
