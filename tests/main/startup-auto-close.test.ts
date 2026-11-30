@@ -5,7 +5,8 @@
  * clients), with every handler registered behind the real `dispatch`, the
  * real jobs registry running stand-in jobs, pretend timers and a stand-in
  * desktop. The backup check runs today's daily step for real. One block
- * follows step 9's lease check into the controller's jobs (P9.51a); the last
+ * follows step 9's lease check into the controller's jobs (P9.51a), one a
+ * network folder's strict lease let go and taken again (P9.55a); the last
  * pins that nothing imports the module yet.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -15,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel } from '@shared/ipc/contract'
 import type { Result } from '@shared/ipc/result'
 import { BACKUP_CHECK_FIRST_MS, BACKUP_FAILED_TITLE, BACKUP_OPENING_GAP_MS, CLOSE_AFTER_MS, OPENING_MESSAGES } from '@main/app/auto-close'
+import { LEASE_SETTLE_MS, holdStrictLease, readLeaseLock, type DataLease, type HeldStrictLease, type StrictLeaseHolder } from '@main/app/lease'
 import { createMemoryLogger } from '@main/app/logger'
 import { backupEnvironment } from '@main/backup/environment'
 import { AUTOMATIC_ACTOR, automaticBackupDue, backUp, backupOverview } from '@main/backup/service'
@@ -23,10 +25,10 @@ import { clearSessionBindings } from '@main/ipc/context'
 import { dispatch, type RegistryDeps } from '@main/ipc/registry'
 import { clearJobs, registerJob, startJobs, type JobContext } from '@main/jobs'
 import { decryptField, encryptField, fieldCrypto } from '@main/security/field-crypto'
-import { BACKUP_OVERDUE_AFTER_MS, KEEP_OPEN_FILE, buildAutoClose, practiceDataAt, type AutoCloseBuild } from '@main/startup/auto-close'
+import { BACKUP_OVERDUE_AFTER_MS, KEEP_OPEN_FILE, buildAutoClose, practiceDataAt, type AutoCloseBuild, type NetworkFolderBuild } from '@main/startup/auto-close'
 import { TEST_PASSWORD, actorFor } from '../helpers/db'
 import { registerAllForTest } from '../helpers/ipc'
-import { cleanUp, fakePlatform, practice, type FakePlatform, type Practice } from './backup/helpers'
+import { cleanUp, fakePlatform, practice, scratch, type FakePlatform, type Practice } from './backup/helpers'
 
 const ROOT = resolve(__dirname, '../..')
 const KEPT = 'appearance.osTheme'
@@ -109,9 +111,9 @@ interface Harness {
   call(channel: Channel, req?: unknown): Promise<Result<unknown>>
 }
 
-function harness(options: { network?: boolean; nobody?: boolean } = {}): Harness {
-  const p = practice(undefined, { users: !options.nobody })
-  practices.push(p)
+function harness(options: { network?: boolean; nobody?: boolean; practice?: Practice; strict?: NetworkFolderBuild } = {}): Harness {
+  const p = options.practice ?? practice(undefined, { users: !options.nobody })
+  if (!options.practice) practices.push(p)
   const platform = fakePlatform()
   clearJobs()
   const running = standInJobs()
@@ -123,7 +125,8 @@ function harness(options: { network?: boolean; nobody?: boolean } = {}): Harness
     log,
     emit: () => undefined,
     isReadOnly: () => false,
-    onJobsStarted: (names) => started.push(names)
+    onJobsStarted: (names) => started.push(names),
+    ...(options.strict ? { network: options.strict } : {})
   })
   if (!build) throw new Error('The builder returned nothing without keep-open.')
   builds.push(build)
@@ -338,6 +341,78 @@ describe('step 9’s lease check in the controller’s jobs (P9.51a; 07 §58.2 i
     const seen = capturing()
     h.build.controller.start()
     expect(seen).toEqual([undefined])
+  })
+})
+
+describe('a network folder’s strict lease, let go and taken again (P9.55a; 07 §58.2 item 6, §58.4)', () => {
+  const HERE: StrictLeaseHolder = { pcId: '0A0A0A0A0A0A0A0A0A0A0A0A0A', pc: 'OFFICE-1', user: 'anna' }
+  const THERE: StrictLeaseHolder = { pcId: '0B0B0B0B0B0B0B0B0B0B0B0B0B', pc: 'OFFICE-2', user: 'ben' }
+
+  /** The strict lease as step 2 holds it, without the settle's wait. */
+  const held = (root: string, self: StrictLeaseHolder): Promise<HeldStrictLease> =>
+    holdStrictLease(root, { self, now: () => new Date(), confirmTakeOver: () => false, wait: async () => undefined })
+
+  const lockHolder = (root: string): string | null => {
+    const found = readLeaseLock(root)
+    return found.state === 'lock' ? found.lock.pcId : null
+  }
+
+  it('lets the folder go three seconds after the last sign-out; another PC’s lock refuses a sign-in in §58.4’s words; once it is let go a sign-in takes it again', async () => {
+    const p = practice()
+    practices.push(p)
+    const root = p.paths.root
+    const lost: Array<DataLease | null> = []
+    const strict: NetworkFolderBuild = {
+      lease: await held(root, HERE),
+      self: HERE,
+      headFile: join(scratch('aeterna-pc-'), 'keys', 'accepted.json'),
+      onLost: (holder) => void lost.push(holder)
+    }
+    const h = harness({ network: true, practice: p, strict })
+    expect(h.build.lease?.held).toBe(true)
+    expect(h.build.lease?.lock).toEqual(strict.lease.lock)
+
+    await closedAtStart(h)
+    expect(lockHolder(root)).toBeNull()
+    expect(h.build.lease?.held).toBe(false)
+    expect(h.build.lease?.check()).toBe('held')
+
+    // Another PC takes the folder: a sign-in here is refused, and the data stays closed.
+    const theirs = await held(root, THERE)
+    const since = new Date(theirs.lease.since).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    expect(await signIn(h)).toEqual({
+      ok: false,
+      error: { code: 'unavailable', message: `The practice’s data is open on OFFICE-2 (ben) since ${since}. You can sign in here once it has been signed out there.` }
+    })
+    expect(h.build.controller.state).toBe('closed')
+    expect(lockHolder(root)).toBe(THERE.pcId)
+
+    // Once it is let go, a sign-in takes the folder again, after the read-back, and reads a client made before.
+    theirs.release()
+    const signing = signIn(h)
+    await settle()
+    await advance(LEASE_SETTLE_MS)
+    expect(await signing).toMatchObject({ ok: true, data: { signedIn: true, firmName: FIRM } })
+    expect(h.build.controller.state).toBe('open')
+    expect(lockHolder(root)).toBe(HERE.pcId)
+    expect(h.build.lease?.held).toBe(true)
+    expect(h.build.lease?.lock.pcId).toBe(HERE.pcId)
+    expect(h.build.lease?.lock).not.toEqual(strict.lease.lock)
+    expect(h.build.handle.prepare("SELECT name FROM clients WHERE code = 'CL0001'").get()).toEqual({ name: 'Made Up Trading Ltd' })
+
+    // And let go again three seconds after the next sign-out.
+    await h.call('auth.signOut')
+    await advance(CLOSE_AFTER_MS)
+    expect(h.build.controller.state).toBe('closed')
+    expect(lockHolder(root)).toBeNull()
+    expect(lost).toEqual([])
+  })
+
+  it('without it the build’s lease is null and the folder’s lock isn’t touched', async () => {
+    const h = harness({ network: true })
+    expect(h.build.lease).toBeNull()
+    await closedAtStart(h)
+    expect(readLeaseLock(h.p.paths.root)).toEqual({ state: 'none' })
   })
 })
 

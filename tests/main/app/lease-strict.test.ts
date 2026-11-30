@@ -5,8 +5,10 @@
  * the lock's counter, its check and release, and another PC's watch, which
  * judges silence by the counter and this PC's monotonic clock alone. The
  * last blocks run two simulated PCs on one folder through every interleaving
- * of their steps, and pin who calls them: start-up's step 2 alone
- * (src/main/startup/data-folder.ts, P9.49, behind the networkFolders switch).
+ * of their steps, and pin who calls them: start-up's step 2
+ * (src/main/startup/data-folder.ts, P9.49, behind the networkFolders switch),
+ * and the closing controller's builder, which takes the lease again at
+ * sign-in (src/main/startup/auto-close.ts, P9.55a).
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -912,15 +914,15 @@ describe('a holder and a watcher on one folder', () => {
   })
 })
 
-/** Where each is named: lease.ts, and start-up's step 2 for the two it calls (P9.49). */
+/** Where each is named: lease.ts, start-up's step 2 for the two it calls (P9.49), and the closing controller's builder for the lease taken again (P9.55a). */
 const STRICT_LEASE_NAMED_IN: Readonly<Record<string, readonly string[]>> = {
   acquireStrictLease: [join('src', 'main', 'app', 'lease.ts')],
-  holdStrictLease: [join('src', 'main', 'app', 'lease.ts'), join('src', 'main', 'startup', 'data-folder.ts')],
+  holdStrictLease: [join('src', 'main', 'app', 'lease.ts'), join('src', 'main', 'startup', 'data-folder.ts'), join('src', 'main', 'startup', 'auto-close.ts')],
   watchLease: [join('src', 'main', 'app', 'lease.ts'), join('src', 'main', 'startup', 'data-folder.ts')]
 }
 
-describe('only start-up’s step 2 calls the strict lease', () => {
-  it.each(Object.keys(STRICT_LEASE_NAMED_IN))('%s is named only where it is defined, and by step 2 if it calls it', (name) => {
+describe('only start-up calls the strict lease: step 2, and the builder that takes it again', () => {
+  it.each(Object.keys(STRICT_LEASE_NAMED_IN))('%s is named only where it is defined, and by start-up where it calls it', (name) => {
     const callers: string[] = []
     const walk = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {

@@ -34,7 +34,16 @@
  *    (WAL on a local folder, DELETE on a network root);
  *  - the backup check of §53.9: the due time from `automaticBackupDue`, then
  *    today's daily step (`dailyTick`) on the opened data, and the backup
- *    platform's desktop notice when the data can't be opened for it.
+ *    platform's desktop notice when the data can't be opened for it;
+ *  - with `network`, a network folder's strict lease (P9.55a; 07 §58.2
+ *    item 6, §56.4, §58.4): `networkFolderSteps` (app/auto-close.ts, P9.55)
+ *    for the controller's `afterClose` and `beforeOpen`, so the folder is let
+ *    go once the data has closed and taken again before it opens, with
+ *    `holdStrictLease` on the data root (step 2's holder, no stale lock and no
+ *    take-over, each loss logged as step 2 logs it and handed to `onLost`);
+ *    the build's `lease` follows the lease taken last, and the gate passes the
+ *    controller's `ready` on, so a call waits for an opening that waits for
+ *    the folder.
  *
  * The controller's gate also words the sign-in screen's line (§53.10): while
  * the data is closed, the copied `auth.status` (and `auth.signOut`, which
@@ -48,7 +57,8 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AuthStatus, PracticeDataStatus } from '@shared/contracts/auth'
 import type { Result } from '@shared/ipc/result'
-import { createAutoClose, type AutoCloseController, type ClosingCopy, type CopiedSource } from '../app/auto-close'
+import { createAutoClose, networkFolderSteps, type AutoCloseController, type ClosingCopy, type CopiedSource, type FollowedLease } from '../app/auto-close'
+import { describeLease, holdStrictLease, type DataLease, type HeldStrictLease, type StrictLeaseHolder } from '../app/lease'
 import type { Logger } from '../app/logger'
 import type { DataPaths } from '../app/paths'
 import { forgetBackupKeys } from '../backup/environment'
@@ -101,6 +111,23 @@ export interface BuildAutoCloseDeps {
   isReadOnly?: () => boolean
   /** Hears the names of the jobs each start started (start-up's log line). */
   onJobsStarted?: (names: string[]) => void
+  /**
+   * A network folder's strict lease (P9.55a; 07 §58.2 item 6): with it the folder is let go once the data has closed
+   * and taken again before it opens. Without it (a local root, the switch off) the controller has no steps.
+   */
+  network?: NetworkFolderBuild
+}
+
+/** What the builder needs of a network folder's strict lease (P9.55a). */
+export interface NetworkFolderBuild {
+  /** The strict lease start-up's step 2 took. */
+  lease: HeldStrictLease
+  /** Its holder, `{ pcId, pc, user }`, as step 2 took it: the lease is taken again in the same name. */
+  self: StrictLeaseHolder
+  /** This PC's record of the newest audit entry it has accepted from the folder (acceptedHeadFile, P9.53). */
+  headFile: string
+  /** Hears a lease taken again being lost, once per loss, after it is logged (the lease gate's `lost`, P9.50). */
+  onLost(holder: DataLease | null): void
 }
 
 export interface AutoCloseBuild {
@@ -115,6 +142,18 @@ export interface AutoCloseBuild {
    * alone; without a call the jobs' context has none, as before.
    */
   checkJobsWith(mayRun: (name: string) => boolean): void
+  /**
+   * With `network`, the strict lease as it is now (P9.55a): it follows the lease taken last, for the lease gate, step
+   * 9's checks and the release at quit, and never reads as lost while the folder is let go. Null without `network`.
+   */
+  lease: FollowedLease | null
+}
+
+/** What the log says when a lease taken again is lost: step 2's words (startup/data-folder.ts). */
+function lostLine(holder: DataLease | null): string {
+  return holder
+    ? `This PC no longer holds the network folder’s lease: ${describeLease(holder)} has the folder now.`
+    : 'This PC no longer holds the network folder’s lease: its lock has gone, can’t be read, or the folder is out of reach.'
 }
 
 /** What the copy remembers of the automatic backup, for the sign-in screen's line. */
@@ -166,6 +205,33 @@ export function buildAutoClose(deps: BuildAutoCloseDeps): AutoCloseBuild | null 
 
   const jobContext: JobContext = { db: handle, log: deps.log.child('jobs'), now, emit }
 
+  // A network folder's steps: the strict lease let go once the data has closed, and taken again before it opens (P9.55a).
+  const network = deps.network
+  const leaseLog = deps.log.child('lease')
+  const steps = network
+    ? networkFolderSteps({
+        lease: network.lease,
+        takeAgain: () =>
+          holdStrictLease(paths.root, {
+            self: network.self,
+            now,
+            confirmTakeOver: () => false,
+            onLost: (holder) => {
+              leaseLog.warn(lostLine(holder))
+              try {
+                network.onLost(holder)
+              } catch (err) {
+                leaseLog.error('The network folder’s lease was lost, and closing the practice’s data for it failed.', err)
+              }
+            },
+            onProblem: (message, err) => leaseLog.warn(message, err)
+          }),
+        headFile: network.headFile,
+        now,
+        log: leaseLog
+      })
+    : null
+
   const controller = createAutoClose({
     database,
     file: paths.database,
@@ -199,7 +265,8 @@ export function buildAutoClose(deps: BuildAutoCloseDeps): AutoCloseBuild | null 
       run: (db) => dailyTick({ ...jobContext, db, log: deps.log.child('backup.daily') }),
       notify: (title, body) => backupPlatform().notify(title, body)
     },
-    now
+    now,
+    ...(steps ? { afterClose: steps.afterClose, beforeOpen: steps.beforeOpen } : {})
   })
 
   // The copied sign-in status, judged as it is answered: a day spent closed can turn the line to a warning.
@@ -210,6 +277,8 @@ export function buildAutoClose(deps: BuildAutoCloseDeps): AutoCloseBuild | null 
       if (!answer?.ok || !facts) return answer
       return { ok: true, data: { ...(answer.data as AuthStatus), practiceData: practiceDataAt(facts, now()) } }
     },
+    // An opening that waits for a network folder (P9.55).
+    ready: (channel, senderId) => controller.gate.ready?.(channel, senderId),
     leave: (channel, senderId, result) => controller.gate.leave(channel, senderId, result)
   }
 
@@ -228,6 +297,7 @@ export function buildAutoClose(deps: BuildAutoCloseDeps): AutoCloseBuild | null 
     },
     checkJobsWith(mayRun) {
       jobContext.mayRun = mayRun
-    }
+    },
+    lease: steps?.lease ?? null
   }
 }
