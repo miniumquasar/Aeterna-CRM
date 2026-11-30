@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 202 of 284 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 202 of 286 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 37 of 46 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **934 of 1123 done** |
+| **All** | | **934 of 1125 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (194 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 166 (49 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 168 (49 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -252,7 +252,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.63a, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85a, P3.87–P3.91, P3.93, P3.93a, P3.95–P3.108, P3.110, P3.110a, P3.111, P3.112, P3.112a, P3.114, P3.115, P3.115a, P3.115b, P3.117–P3.122, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.63a, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85a, P3.87–P3.91, P3.93, P3.93a, P3.95–P3.108, P3.110, P3.110a, P3.111, P3.112, P3.112a, P3.114, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -4783,12 +4783,30 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.122 Split `screens/work/BillingSettingsDialog.tsx`
   - Why: R-06 (154 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/BillingSettingsDialog.tsx`, `src/renderer/src/screens/work/BillingSettingsDialogView.tsx` (new), `src/renderer/src/screens/work/useBillingSettingsDialog.ts` (new)
+  - Files: `src/renderer/src/screens/work/BillingSettingsDialogView.tsx` (new), `src/renderer/src/screens/work/useBillingSettingsDialog.ts` (new); no renderer test opens the dialog (`tests/renderer/work/invoice-editor.test.tsx` answers `billing.settings` for the editor but never presses Numbering, and `screenshots.mjs` is a screenshot script), so its characterisation test is P3.122a (§3H), written against the container before it moves; the container `BillingSettingsDialog.tsx` moves onto the hook and presenter in P3.122b (rule 2: with the test and the presenter-ratchet baseline that falls with the container, the split is five code files, as P3.119 found); the dialog re-derives no shared rule (`prefixProblem` and `invoiceNumber` are already in `@shared/domain/work`), so nothing moves under §3G (5)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useBillingSettingsDialog(onClose)` holds the dialog's query (`billing.settings`: opening until it comes, or a problem with Try again, then the settings the form starts from); `useBillingSettingsForm(settings, onClose)` holds its mutation (`billing.saveSettings` for Save, sending the prefixes trimmed, the next numbers, the days to pay and the VAT rate, with its toast naming the next invoice and the dialog closed, invalidating through `WORK_QUERIES`), the form as typed (from the settings read), a change to a box clearing its field's message, what the next invoice and credit note will be called while the prefix and number typed allow it, the highest numbers already used, and the dialog's own checks (each prefix through `prefixProblem`, a whole next number from 1 above the highest already used, the days to pay from 0 to 365) shown before main's refusal by field or under the fields; `BillingSettingsDialogView.tsx` exports `BillingSettingsOpeningView` (the small dialog while the settings are read or couldn't be) and `BillingSettingsDialogView` (the form dialog and its fields), drawn from what the hooks return, with the same words and labels, and raises no presenter-lint warning; with P3.122a and P3.122b, the split acceptance in §3G.
+  - Verify: `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-billing-settings-dialog`
   - Commit: `refactor(work): split BillingSettingsDialog into a hook and a presenter`
+
+- [ ] P3.122a Characterise the billing settings dialog
+  - Why: R-06; §3H: no renderer test exercises `BillingSettingsDialog.tsx`, so a characterisation test pins what it does before P3.122b moves the container onto the hook and presenter.
+  - Files: `tests/renderer/work/billing-settings-dialog.test.tsx` (new)
+  - Depends on: P3.122
+  - Acceptance: with the clients test kit's fake bridge and made-up data only, the test renders `BillingSettingsDialog` as it is and pins: the small dialog while `billing.settings` is read, and its problem with Try again reading it again; the form starting from the settings read, with what the next invoice and credit note will be called and the highest numbers used (or none issued yet); a prefix that `prefixProblem` refuses, a next number that is not a whole number from 1 or not above the highest used, and days to pay above 365 stopped with their sentences before anything is sent, a change clearing its field's sentence; the values typed sent to `billing.saveSettings` with the prefixes trimmed, then the toast naming the next invoice and the dialog closed; and main's refusal of a field put by that field, and of nothing under the fields.
+  - Verify: `npm test -- tests/renderer/work/billing-settings-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-billing-settings-dialog`
+  - Commit: `test(work): characterise the billing settings dialog`
+
+- [ ] P3.122b Draw the billing settings dialog from its hook and presenter
+  - Why: R-06; split off P3.122 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
+  - Files: `src/renderer/src/screens/work/BillingSettingsDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.122, P3.122a
+  - Acceptance: `BillingSettingsDialog.tsx` keeps its file name and its `BillingSettingsDialog` export with the same props (`onClose`), so `BillingScreen.tsx` and the tests do not change; it calls `useBillingSettingsDialog()` and draws `BillingSettingsOpeningView` while the settings are read or couldn't be, or, once they have come, an inner form that calls `useBillingSettingsForm()` and draws `BillingSettingsDialogView` with what it returns, so what was typed starts afresh each time the dialog opens, as before (the fields and the checks go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); `tests/renderer/work/billing-settings-dialog.test.tsx` (P3.122a) and the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.122, P3.122a and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-billing-settings-dialog`
+  - Commit: `refactor(work): draw the billing settings dialog from its hook and presenter`
 
 - [x] P3.123 Split `screens/data/IssuesScreen.tsx` — 4d51883
   - Why: R-06 (153 lines; 2 q, 0 m, 0 e, 0 c)
