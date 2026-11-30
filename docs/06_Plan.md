@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-service-dialog`, from the integration branch at `1ba415a`; the app's code is as at `60628fc` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-service-dialog`, from the integration branch at `1ba415a`; the app's code is as at `9bb5abb` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 219 of 291 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 220 of 291 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **947 of 1128 done** |
+| **All** | | **948 of 1128 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 173 (66 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 173 (67 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4928,7 +4928,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(clients): split ServiceDialog into a hook and a presenter`
   - Note: useServiceDialog.ts holds the service dialog's form (the service chosen, from the catalogue's kinds or the one on file under its own name; the frequency a new service starts with; the fee with the money box's typing problem; the yearly sum when charged more often than yearly; the dates, Running and notes), the Choose the service. check and the fields a refusal names, and Save through clients.saveService and Remove, after the same ask, through clients.removeService, each invalidating through CLIENT_QUERIES with the same toasts; the vocabularies come from @shared/domain/clients; ServiceDialogView.tsx draws the form (still FormDialog) with the same words and no presenter-lint warning. No renderer test opened the dialog, so §3H's characterisation test follows in P3.128a and the container moves onto the hook and view, with the ratchet baseline, in P3.128b (split off under rule 2). Targeted checks on 60628fc: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/clients, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.128a Pin what the service dialog shows, checks, saves and removes
+- [x] P3.128a Pin what the service dialog shows, checks, saves and removes — 9bb5abb
   - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` opens `ServiceDialog.tsx`, so a characterisation test pins it, as it is, before the container moves onto its hook and presenter in P3.128b; split off P3.128 under rule 2.
   - Files: `tests/renderer/clients/service-dialog.test.tsx` (new)
   - Depends on: none
@@ -4936,6 +4936,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/clients/service-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-service-dialog`
   - Commit: `test(clients): pin what the service dialog shows, checks, saves and removes`
+  - Note: tests/renderer/clients/service-dialog.test.tsx pins the service dialog as it is, before the container moves onto its hook and presenter (§3H): Add a service with Add service, no Remove service, nothing chosen and charged Yearly; Add service with no service chosen says Choose the service. and sends nothing, the message going once a kind is chosen; a kind's own frequency (VAT returns Quarterly, Payroll Monthly); £1,440.00 over a year for £120 a month, and no sum for a yearly or one-off fee; a fee that can't be read stops Add service with the money box's problem; Add service sends clients.saveService with the client, service, frequency, fee in pence, dates, Running and notes (blank as null), says Payroll added and closes; a service on file shows Edit with its name and its values, Charged stays as it was when another kind is chosen, and Save service sends its id and says VAT returns saved; a key the catalogue doesn't know is offered under its own name; a refusal naming Ends shows on that box and one naming none above the buttons, the dialog staying open; Remove service asks first, sends nothing when cancelled, and otherwise sends clients.removeService with the id, says Annual accounts removed and closes; made-up data, no network, ServiceDialog.tsx untouched. Targeted checks on 9bb5abb: typecheck (tsconfig.web.json) and eslint on the test file pass; the test is not run (finish-fast, 23 Nov 2026), so it first runs, with tests/renderer/clients, the full test, build and smoke, at the merge.
 
 - [ ] P3.128b Draw the service dialog from its hook and presenter
   - Why: R-06; split off P3.128 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
