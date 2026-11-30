@@ -5327,13 +5327,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(work): split ReceiptsTab into a hook and a presenter`
 
 - [ ] P3.162 Split `components/session/ReauthDialog.tsx`
-  - Why: R-06 (93 lines; 0 q, 0 m, 0 e, 1 c)
-  - Files: `src/renderer/src/components/session/ReauthDialog.tsx`, `src/renderer/src/components/session/ReauthDialogView.tsx` (new), `src/renderer/src/components/session/useReauthDialog.ts` (new)
+  - Why: R-06 (93 lines; 0 q, 0 m, 0 e, 1 c); D-06 (the question calls `useQueryClient()` to invalidate `auth.status` by hand)
+  - Files: `src/renderer/src/components/session/ReauthDialogView.tsx` (new), `src/renderer/src/components/session/useReauthDialog.ts` (new); the container `ReauthDialog.tsx` moves onto them in P3.162a (rule 2: with the presenter-ratchet baselines that fall with it, the split is four code files, as P3.105 found); `tests/renderer/auth/idle-and-reauth.test.tsx` already exercises the dialog (asked when refused, confirmed, cancelled), so no characterisation test is added (§3H)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useReauthDialog.ts` exports `useReauthHost()`, which reads the question waiting in the reauth store (`reauth.ts`) and gives its id, its action and its answer (closing the question, then telling the screen that asked whether the password was confirmed), or null when none is waiting; and `useReauthDialog(action, onAnswer)`, which holds the password as typed (a change clearing the refusal), the dialog's own check (Enter your password.), the direct `auth.reauth` call with the busy state, the box emptied after a refusal, main's refusal under the box, and a session that has ended (locked, with the sign-in screen's notice, or no longer signed in) answered "no" and invalidated through `SESSION_QUERIES` (`auth.status`, defined and exported there; P3.104 defines the same constant in `useIdleWarning.ts` on its own branch); `ReauthDialogView.tsx` exports `ReauthDialogView`, which draws the modal (its title, the description from the action or To carry on, the password box with `reauth-password`, the five-minute line, Cancel and Confirm) from what the hook returns, with the same words, labels and test id, and raises no presenter-lint warning; the dialog has no raw `<table>` and re-derives no rule that belongs in `@shared/domain`; with P3.162a, the split acceptance in §3G.
+  - Verify: `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-reauth-dialog`
   - Commit: `refactor(auth): split ReauthDialog into a hook and a presenter`
+
+- [ ] P3.162a Draw the password question from its hook and presenter
+  - Why: R-06, D-06; split off P3.162 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as the container stops calling the API and `useQueryClient()`.
+  - Files: `src/renderer/src/components/session/ReauthDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.162
+  - Acceptance: `ReauthDialog.tsx` keeps its file name and its `ReauthHost` export with no props, so `IdleWarning.tsx`, `SetupWizard.tsx` and the tests do not change; `ReauthHost` calls `useReauthHost()` and draws nothing while no question waits, or an inner `ReauthQuestion` keyed by the question's id (so what was typed starts afresh for each question, as before) that calls `useReauthDialog(action, answer)` and draws `ReauthDialogView` with what it returns (the password, the check, the call and the invalidation go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 64 to 63 and `QUERY_CLIENT_BASELINE` from 10 to 9 in the same commit (the question called `useQueryClient()`); the existing tests in `tests/renderer` that open the dialog (`auth/idle-and-reauth.test.tsx`, `auth/totp.test.tsx`, `references`, `aml`, `clients`, `backup`) pass unchanged; the split acceptance in §3G holds for P3.162 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-reauth-dialog`
+  - Commit: `refactor(auth): draw the password question from its hook and presenter`
 
 - [ ] P3.163 Split `screens/home/QuickActions.tsx`
   - Why: R-06 (89 lines; 0 q, 1 m, 0 e, 0 c)
