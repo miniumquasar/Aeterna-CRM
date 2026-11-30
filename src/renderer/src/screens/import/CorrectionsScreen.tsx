@@ -68,7 +68,7 @@ export default function CorrectionsScreen({ params }: Partial<ScreenProps>): JSX
 function tabsOf(t: CorrectionsTiles): TabItem[] {
   const badges: Record<CorrectionsTab, number> = {
     emails: t.emails.held,
-    history: t.historic?.periods ?? 0,
+    history: t.historic.periods,
     logins: t.logins.total ?? t.logins.heldNoClient,
     issues: t.issues.open,
     leftOut: 0
@@ -89,10 +89,9 @@ function Tiles({ tiles: t }: { tiles: CorrectionsTiles }): JSX.Element {
       />
       <StatTile
         label="Historic periods"
-        value={t.historic ? formatCount(t.historic.periods, '0') : '—'}
-        countUp={!!t.historic}
+        value={formatCount(t.historic.periods, '0')}
         icon={History}
-        hint={t.historic ? `On ${plural(t.historic.clients, 'client')}` : 'On each client’s file, as history'}
+        hint={t.historic.periods ? `On ${plural(t.historic.clients, 'client')}` : 'None kept as history'}
       />
       <StatTile
         label="Logins waiting"
@@ -124,13 +123,13 @@ function TabBody({ c }: { c: CorrectionsReady }): JSX.Element {
   const t = c.tiles
   switch (c.tab) {
     case 'history':
-      return t.historic && t.historic.periods === 0 ? (
+      return t.historic.periods === 0 ? (
         <EmptyState size="sm" icon={History} tone="success" title="No historic periods" />
       ) : (
         <EmptyState
           size="sm"
           icon={History}
-          title={t.historic ? `${plural(t.historic.periods, 'historic period')} on ${plural(t.historic.clients, 'client')}` : 'Historic periods'}
+          title={`${plural(t.historic.periods, 'historic period')} on ${plural(t.historic.clients, 'client')}`}
           body="These were listed in the workbook with no outcome. They are on each client’s file as history and not on the worklist."
         />
       )

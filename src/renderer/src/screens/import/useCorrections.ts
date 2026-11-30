@@ -6,8 +6,9 @@
  *
  * The channels:
  *  - `import.heldSummary`: the email addresses held, the soonest day a held
- *    value is deleted, and the logins the last passwords preview waits on
- *    (07 §7.3), for the tiles, the assurance sentence and the tab badges;
+ *    value is deleted, the logins the last passwords preview waits on and
+ *    the open periods kept as history, with their clients (07 §7.3), for
+ *    the tiles, the assurance sentence and the tab badges;
  *  - `issues.summary`: the open data issues and those that need fixing, for
  *    the *Data issues* tile.
  *
@@ -20,7 +21,7 @@
  *   if (c.state === 'ready') c.setTab('history')
  */
 import type { CivilDate } from '@shared/domain/dates'
-import { HELD_RETENTION_DAYS, type HeldLoginsWaiting } from '@shared/contracts/import'
+import { HELD_RETENTION_DAYS, type HeldHistoric, type HeldLoginsWaiting } from '@shared/contracts/import'
 import { useApiQuery } from '@renderer/lib/api'
 import { formatDate } from '@renderer/lib/format'
 import type { RouteParams } from '@renderer/navigation/routes'
@@ -58,8 +59,8 @@ export interface CorrectionsTiles {
     /** The soonest day a held value is deleted, or null when nothing is held. */
     nextExpiry: CivilDate | null
   }
-  /** Open periods kept as history, and on how many clients; null while they aren't counted. */
-  historic: { periods: number; clients: number } | null
+  /** Open periods kept as history across the practice, and on how many clients. */
+  historic: HeldHistoric
   logins: {
     /** From the last passwords preview of a chosen workbook; null when none was made. */
     waiting: HeldLoginsWaiting | null
@@ -83,7 +84,7 @@ export interface CorrectionsReady {
   tiles: CorrectionsTiles
   /** The assurance sentence, with its date. */
   assurance: string
-  /** No email address held, no historic period counted and no login waiting. */
+  /** No email address held, no historic period and no login waiting. */
   nothingWaiting: boolean
   refreshing: boolean
 }
@@ -110,7 +111,7 @@ export function useCorrections(params: RouteParams | undefined): CorrectionsStat
   const total = waiting ? waiting.needsPermission + waiting.noClient + waiting.switchOff : null
   const tiles: CorrectionsTiles = {
     emails: { held: h.counts.email.held, nextExpiry: h.nextExpiry },
-    historic: null,
+    historic: h.historic,
     logins: { waiting, total, heldNoClient: h.counts.login.held },
     issues: { open: s.open + s.inProgress, needFixing: s.needFixing }
   }
@@ -120,7 +121,7 @@ export function useCorrections(params: RouteParams | undefined): CorrectionsStat
     setTab: (id) => navigate('importCorrections', { tab: correctionsTab(id) }, { replace: true }),
     tiles,
     assurance: correctionsAssurance(h.nextExpiry),
-    nothingWaiting: tiles.emails.held === 0 && (tiles.historic?.periods ?? 0) === 0 && (total ?? 0) === 0 && tiles.logins.heldNoClient === 0,
+    nothingWaiting: tiles.emails.held === 0 && tiles.historic.periods === 0 && (total ?? 0) === 0 && tiles.logins.heldNoClient === 0,
     refreshing: held.isFetching || issues.isFetching
   }
 }
