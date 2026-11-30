@@ -4,11 +4,12 @@
  * periods, Logins waiting, Data issues), the assurance sentence that nothing
  * is lost, and the tabs for email addresses, history, logins, data issues
  * and what was left out, on the tab its route names (`params.tab`); the
- * email addresses' tab is HeldEmailsTab.tsx, with its own hook. No
- * sidebar entry: reached from Import, Settings → Import, the import's done
- * panel and Go to…. Partners only (OD-19 (a)). Nothing opens a dialog or
- * asks for a password when it opens. Visual only: every call is in
- * useCorrections.ts. Owned by the import domain.
+ * email addresses' tab is HeldEmailsTab.tsx and the history tab
+ * HistoryTab.tsx, each with its own hook. No sidebar entry: reached from
+ * Import, Settings → Import, the import's done panel and Go to….
+ * Partners only (OD-19 (a)). Nothing opens a dialog or asks for a password
+ * when it opens. Visual only: every call is in useCorrections.ts. Owned by
+ * the import domain.
  */
 import { ArchiveRestore, CircleCheck, History, KeyRound, ListX, Mail, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { EmptyState, Loading, LoadProblem, PageHeader, StatTile, Tabs, type TabItem } from '@renderer/components/ui'
@@ -16,6 +17,7 @@ import type { ScreenProps } from '@renderer/navigation/routes'
 import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { useCorrections, type CorrectionsReady, type CorrectionsTab, type CorrectionsTiles } from './useCorrections'
 import HeldEmailsTab from './HeldEmailsTab'
+import HistoryTab from './HistoryTab'
 
 const TAB_LABELS: readonly { id: CorrectionsTab; label: string; icon: LucideIcon }[] = [
   { id: 'emails', label: 'Email addresses', icon: Mail },
@@ -125,16 +127,8 @@ function TabBody({ c }: { c: CorrectionsReady }): JSX.Element {
   const t = c.tiles
   switch (c.tab) {
     case 'history':
-      return t.historic.periods === 0 ? (
-        <EmptyState size="sm" icon={History} tone="success" title="No historic periods" />
-      ) : (
-        <EmptyState
-          size="sm"
-          icon={History}
-          title={`${plural(t.historic.periods, 'historic period')} on ${plural(t.historic.clients, 'client')}`}
-          body="These were listed in the workbook with no outcome. They are on each client’s file as history and not on the worklist."
-        />
-      )
+      // The periods kept as history, found by client, with Sweep…; its own loading, error and empty states (P5.27).
+      return <HistoryTab />
     case 'logins':
       return t.logins.total === 0 && t.logins.heldNoClient === 0 ? (
         <EmptyState size="sm" icon={KeyRound} tone="success" title="No logins waiting" />
