@@ -5,7 +5,10 @@
  *
  *   1. Single-instance lock and the Windows app ID.
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
- *      lease: one PC at a time on a shared folder (app/lease.ts). While another
+ *      lease: one PC at a time on a shared folder (app/lease.ts), today's or,
+ *      for a network folder with the networkFolders switch on, the strict
+ *      one, as start-up's choices make it (startup/data-folder.ts,
+ *      startup/mode.ts). While another
  *      PC holds it, the "In use on another PC" window (#/in-use) asks: Try
  *      again, Take over (only a lease that isn't fresh) or Quit, which ends
  *      start-up without the error window (startup/in-use-window.ts). First, before
@@ -33,6 +36,7 @@
  * At quit the controller is told first (nothing opens again), then the
  * downloads and jobs stop, the database closes and the lease is released.
  */
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, dialog, ipcMain, nativeTheme, protocol, session } from 'electron'
 import { APP_ID } from '@shared/product'
@@ -66,9 +70,9 @@ import { convertStoredDocumentsAtStart, runConversions } from './startup/convers
 import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { osKeyProtector } from './app/key-store'
 import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
-import { buildAutoClose, type AutoCloseBuild } from './startup/auto-close'
+import { buildAutoClose, KEEP_OPEN_FILE, type AutoCloseBuild } from './startup/auto-close'
+import { takeStartupLease } from './startup/data-folder'
 import { showStartupError } from './startup/error-window'
-import { takeDataFolderLease } from './startup/in-use-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 import { hostGuardHost, messageBoxQuestion, runSyncGuard } from './startup/sync-guard'
 
@@ -165,8 +169,9 @@ async function start(): Promise<void> {
     })
     if (guarded !== 'proceed') return null
     const ignored: string[] = []
+    const pcFolder = pcFolderFor(appData, process.env, installed)
     const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: installed, warn: (m) => ignored.push(m) }), undefined, {
-      pcFolder: pcFolderFor(appData, process.env, installed).folder,
+      pcFolder: pcFolder.folder,
       networkFolders: SEVERAL_PCS.networkFolders
     })
     ensureDataFolders(p)
@@ -179,23 +184,34 @@ async function start(): Promise<void> {
       runner.line(message)
       log().warn(message)
     }
-    // Another PC holding the folder opens the in-use window; Quit there ends start-up here.
+    // Start-up's choices give today's lease or a network folder's strict one (startup/data-folder.ts); a stop
+    // there ends start-up through the error window. Another PC holding the folder opens the in-use window; Quit there ends start-up here.
     const self = thisComputer()
     const now = (): Date => new Date()
-    const lease = await takeDataFolderLease({
-      read: () => readLease(p.root, self, now()),
-      hold: (confirmTakeOver) => holdLease(p.root, { self, now, confirmTakeOver, onProblem: (message, err) => log().warn(message, err) }),
+    const taken = await takeStartupLease({
+      paths: p,
+      appData,
+      env: process.env,
+      packaged: installed,
+      pcFolder,
+      switches: SEVERAL_PCS,
+      keepOpen: existsSync(join(p.root, KEEP_OPEN_FILE)),
+      self,
       now,
+      today: {
+        read: () => readLease(p.root, self, now()),
+        hold: (confirmTakeOver) => holdLease(p.root, { self, now, confirmTakeOver, onProblem: (message, err) => log().warn(message, err) })
+      },
       window: windowFiles,
-      log: log().child('lease'),
+      log: log(),
       line: (message) => runner.line(message)
     })
-    if (!lease) {
+    if (!taken) {
       runner.line('Quit was chosen while the data folder is in use on another PC; start-up stops.')
       app.quit()
       return null
     }
-    heldLease = lease
+    heldLease = taken.lease
     runner.line(`data folder lease held by ${heldLease.lease.pc}`)
     startCrashReports({ paths: p, log: log().child('crash') })
     for (const legacy of findLegacyData(appData, p.root)) {
