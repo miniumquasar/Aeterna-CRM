@@ -4987,13 +4987,31 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(insights): split NotificationsSection into a hook and a presenter`
 
 - [ ] P3.132 Split `screens/setup/DoneStep.tsx`
-  - Why: R-06 (85 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/setup/DoneStep.tsx`, `src/renderer/src/screens/setup/DoneStepView.tsx` (new), `src/renderer/src/screens/setup/useDoneStep.ts` (new)
+  - Why: R-06 (85 lines; 1 q, 1 m, 0 e, 0 c). No renderer test other than `tests/renderer/slots.test.tsx` draws the step (`tests/renderer/auth/first-run.test.tsx` stops at the first-run question and Firm details, and the `screenshots.mjs` scripts that press `setup-finish` are screenshot scripts, not tests), so §3H's characterisation test comes in P3.132a, before the container moves onto the hook and presenter in P3.132b.
+  - Files: `src/renderer/src/screens/setup/DoneStepView.tsx` (new), `src/renderer/src/screens/setup/useDoneStep.ts` (new); the characterisation test follows in P3.132a and the container `DoneStep.tsx` moves onto them in P3.132b (rule 2: with that test and the presenter-ratchet baseline that falls with the container, the split is five code files, as P3.128 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useDoneStep({ status, back })` holds the step's query (`setup.status`) and its mutation (`setup.finish`, invalidating through a named `SETUP_QUERIES` (`auth.status`, `setup.status`) in place of the hand-written keys, its refusal kept as the step's alert line), the heading with the firm's name (or The practice is ready), the summary's lines for the steps that can be done later, each Done., Left for later. You’ll find it in … (skipped or not reached) or Any time in … (passed, the app can't tell), shown once `setup.status` has come, and Back; nothing the step works out is worked out anywhere else (the wizard's rail decides left for later its own way), so nothing new moves to `@shared/domain`; `DoneStepView` draws the heading, the summary, the two notes, the alert line, Back and Open AETERNA CRM from what it returns, with the same words, icons, test ids and the summary's label, and raises no presenter-lint warning; with P3.132a and P3.132b, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-done-step`
   - Commit: `refactor(auth): split DoneStep into a hook and a presenter`
+
+- [ ] P3.132a Pin what the wizard's last step shows and does
+  - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` draws `DoneStep.tsx`, so a characterisation test pins it, as it is, before the container moves onto its hook and presenter in P3.132b; split off P3.132 under rule 2.
+  - Files: `tests/renderer/auth/done-step.test.tsx` (new)
+  - Depends on: none
+  - Acceptance: with a fake main process and made-up data, the test draws `DoneStep` (its default export): the heading names the firm (Alder & Birch LLP is ready), or says The practice is ready when the firm has no name; the summary (labelled What setup covered) appears once `setup.status` has come and lists Recovery sheet, Vault passphrase, Trial or licence and Import in that order, and not Firm details, First partner or Ready; a step done says Done., one skipped or not reached says Left for later. You’ll find it in its place in Settings (Settings → Vault), and one passed, or missing from the status, says Any time in its place; the two notes (Invite the rest of the practice, Add the firm’s references) are shown; Back calls the wizard's back; Open AETERNA CRM sends `setup.finish` once, and a refusal shows its message as an alert, the step staying; nothing in the test reaches the network or touches `DoneStep.tsx`.
+  - Verify: `npm test -- tests/renderer/auth/done-step.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-done-step`
+  - Commit: `test(auth): pin what the wizard's last step shows and does`
+
+- [ ] P3.132b Draw the wizard's last step from its hook and presenter
+  - Why: R-06; split off P3.132 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
+  - Files: `src/renderer/src/screens/setup/DoneStep.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.132, P3.132a
+  - Acceptance: `DoneStep.tsx` keeps its file name and default export `DoneStep(props: SetupStepProps)`, so `screens/setup/steps.ts` (which loads it lazily) and the tests import it unchanged; it calls `useDoneStep()` and draws `DoneStepView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the step never called `useQueryClient()`); P3.132a's test and the other tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.132, P3.132a and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-done-step`
+  - Commit: `refactor(auth): draw the wizard's last step from its hook and presenter`
 
 - [ ] P3.133 Split `screens/setup/FirmStep.tsx`
   - Why: R-06 (78 lines; 1 q, 1 m, 0 e, 0 c)
