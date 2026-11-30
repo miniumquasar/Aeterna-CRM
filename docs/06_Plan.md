@@ -4631,13 +4631,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(auth): split DoneStep into a hook and a presenter`
 
 - [ ] P3.133 Split `screens/setup/FirmStep.tsx`
-  - Why: R-06 (78 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/setup/FirmStep.tsx`, `src/renderer/src/screens/setup/FirmStepView.tsx` (new), `src/renderer/src/screens/setup/useFirmStep.ts` (new)
+  - Why: R-06 (78 lines; 1 q, 1 m, 0 e, 0 c). `tests/renderer/auth/first-run.test.tsx` already draws the step (it types the firm's name into `setup-firm-name`, presses Continue and finds `setup.saveFirm` sent once and the wizard at First partner), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/screens/setup/FirmStepView.tsx` (new), `src/renderer/src/screens/setup/useFirmStep.ts` (new); the container `FirmStep.tsx` moves onto them in P3.133a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.129 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useFirmStep({ draft, updateDraft, next })` holds the step's query (`setup.status`, the firm's details saved before, to start the form from, with the draft's name in their absence) and its mutation (`setup.saveFirm`, once `firmProblem()` finds nothing that stops saving, invalidating through a named `SETUP_QUERIES` (`auth.status`, `setup.status`) in place of the hand-written keys; on success the name saved goes into the wizard's draft and the wizard goes on; a refusal shows on the box it names, or as the step's alert line when it names none of the step's fields), the values (the name kept in the draft as it is typed, a refusal and the alert line cleared by a change), which boxes show their checks (once left, or all once Continue is pressed), and the step's two groups of fields (the name; the address line, town, postcode, email and phone); the checks and the request still come from `FirmFields`, and nothing the step works out is worked out anywhere else, so nothing moves to `@shared/domain`; `FirmStepView` draws the two groups (still `FirmFields`), the note about the references, the alert line and Continue from what it returns, with the same words, icons, classes and test ids, and raises no presenter-lint warning; with P3.133a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-firm-step`
   - Commit: `refactor(auth): split FirmStep into a hook and a presenter`
+
+- [ ] P3.133a Draw the wizard's Firm details step from its hook and presenter
+  - Why: R-06; split off P3.133 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/setup/FirmStep.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.133
+  - Acceptance: `FirmStep.tsx` keeps its file name and default export `FirmStep(props: SetupStepProps)`, so `screens/setup/steps.ts` (which loads it lazily) and the tests import it unchanged; it calls `useFirmStep()` and draws `FirmStepView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the step never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.133 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-firm-step`
+  - Commit: `refactor(auth): draw the wizard's Firm details step from its hook and presenter`
 
 - [ ] P3.134 Split the clients kit’s ui
   - Why: R-06 (346 lines; 0 q, 1 m, 0 e, 0 c)
