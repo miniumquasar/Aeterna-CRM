@@ -9,7 +9,9 @@
  *       state, the soonest day a held row's value is deleted, and, when the
  *       caller hands it the outcome counts of the last passwords preview a
  *       chosen file holds, the logins that preview waits on (needs
- *       permission · no client · switch off; 07 §4.2's tiles).
+ *       permission · no client · switch off; 07 §4.2's tiles); and the
+ *       open periods kept as history across the practice, with how many
+ *       clients they belong to (the *Historic periods* tile, P5.24a).
  *
  *   heldList(db, actor, { kind, status?, search? })
  *       Partners only. The rows of one kind, in workbook order: where each
@@ -88,6 +90,7 @@ import {
   type HeldAttribution,
   type HeldDiscardInput,
   type HeldDiscardResult,
+  type HeldHistoric,
   type HeldListQuery,
   type HeldLoginsWaiting,
   type HeldReveal,
@@ -177,7 +180,9 @@ export function heldSummary(db: Db, actor: Actor, lastPasswords: Record<Workbook
   for (const g of grouped) counts[g.kind][g.status] = g.n
   const next = db.prepare("SELECT MIN(expires_on) AS next FROM import_held_rows WHERE status = 'held'").get() as { next: CivilDate | null }
   const loginsWaiting: HeldLoginsWaiting | null = lastPasswords ? { needsPermission: lastPasswords.needs_permission, noClient: lastPasswords.unknown_client, switchOff: lastPasswords.switch_off } : null
-  return { counts, nextExpiry: next.next ?? null, loginsWaiting }
+  // Every client's, whether or not the practice still acts for them, as the client file lists them; a historic row is open by definition (07 §6).
+  const historic = db.prepare("SELECT COUNT(*) AS periods, COUNT(DISTINCT client_id) AS clients FROM deadlines WHERE historic = 1 AND status = 'open'").get() as HeldHistoric
+  return { counts, nextExpiry: next.next ?? null, loginsWaiting, historic: { periods: historic.periods, clients: historic.clients } }
 }
 
 /** A listed row as read, with the name of whoever resolved it; the kind, state and date are the table's own. */

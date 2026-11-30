@@ -164,13 +164,37 @@ describe('heldSummary', () => {
         login: { held: 0, attributed: 1, discarded: 0, expired: 0 }
       },
       nextExpiry: '2027-01-18',
-      loginsWaiting: null
+      loginsWaiting: null,
+      historic: { periods: 0, clients: 0 }
     })
   })
 
   it('has nothing to count on a practice the import held nothing back from', () => {
     const { db } = freshDb()
-    expect(heldSummary(db, partner)).toMatchObject({ counts: { email: { held: 0 }, login: { held: 0 } }, nextExpiry: null, loginsWaiting: null })
+    expect(heldSummary(db, partner)).toMatchObject({ counts: { email: { held: 0 }, login: { held: 0 } }, nextExpiry: null, loginsWaiting: null, historic: { periods: 0, clients: 0 } })
+  })
+
+  it('counts the open periods kept as history across the practice, and the clients they belong to (P5.24a)', () => {
+    const { db } = freshDb()
+    const alder = addClient(db, { name: 'Alder Made-up Ltd' })
+    const birch = addClient(db, { name: 'Birch Made-up Ltd', status: 'former_client' })
+    const cedar = addClient(db, { name: 'Cedar Made-up Ltd' })
+    const at = NOW.toISOString()
+    const insert = db.prepare(
+      `INSERT INTO deadlines (client_id, kind, period_end, due_date, basis, origin, rule, status, historic, done_on, done_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'From the workbook', 'imported', 'workbook', ?, ?, ?, ?, ?, ?)`
+    )
+    // Two kept as history on Alder and one on Birch, a former client, whose file still lists it.
+    insert.run(alder, 'accounts', '2022-03-31', '2022-12-31', 'open', 1, null, null, at, at)
+    insert.run(alder, 'confirmation_statement', '2022-06-30', '2022-07-14', 'open', 1, null, null, at, at)
+    insert.run(birch, 'accounts', '2021-03-31', '2021-12-31', 'open', 1, null, null, at, at)
+    // Not counted: Cedar's live open row, and its filed one even with the flag left set.
+    insert.run(cedar, 'accounts', '2025-03-31', addDays(TODAY, 30), 'open', 0, null, null, at, at)
+    insert.run(cedar, 'confirmation_statement', '2023-06-30', '2023-07-14', 'filed', 1, '2023-07-10', at, at, at)
+    expect(heldSummary(db, partner).historic).toEqual({ periods: 3, clients: 2 })
+    // Treated as live work again, a row is no longer counted.
+    db.prepare("UPDATE deadlines SET historic = 0 WHERE client_id = ? AND kind = 'accounts'").run(birch)
+    expect(heldSummary(db, partner).historic).toEqual({ periods: 2, clients: 1 })
   })
 
   it('gives the logins the last passwords preview waits on', () => {

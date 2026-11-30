@@ -213,6 +213,12 @@ export interface HeldLoginsWaiting {
   switchOff: number
 }
 
+/** The open periods kept as history (07 §4.2's *Historic periods* tile): how many, on how many clients. */
+export interface HeldHistoric {
+  periods: number
+  clients: number
+}
+
 /** What the import holds back, in counts (07 §7.3, `import.heldSummary`). */
 export interface HeldSummary {
   /** How many rows of each kind are in each state. */
@@ -221,6 +227,8 @@ export interface HeldSummary {
   nextExpiry: CivilDate | null
   /** From the last passwords preview, while a chosen file holds one; null otherwise. */
   loginsWaiting: HeldLoginsWaiting | null
+  /** The periods the workbook listed with no outcome, kept as history on each client's file (07 §6), and how many clients they belong to. */
+  historic: HeldHistoric
 }
 
 /** Which held rows to list: one kind, optionally one state, optionally a search. */
