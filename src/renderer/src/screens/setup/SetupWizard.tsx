@@ -15,14 +15,16 @@
  * starts the steps at Firm details, either as they stand or with Import
  * straight after the first partner. Once the firm is saved it doesn't return.
  *
- * With the networkFolders switch on (off until P9.59), a new practice is then
+ * With the networkFolders switch on (off until P9.59), Yes also offers the
+ * practice's network folder (way 2, 07 §56.3), which opens the practice
+ * already there and restarts the app into it, and a new practice is then
  * asked where its data will live (DataPlaceChoice, question 2 of 07 §56.1),
  * before Firm details: on this PC, or in a shared network folder, which
  * restarts the app into the folder (every call in useNetworkFolder.ts). It is
  * not a step either. Once the data folder is a shared network folder
  * (`data.location`), the place is chosen, so neither question is asked. With
- * the switch off, question 2 is skipped (only one place is built) and nothing
- * is read.
+ * the switch off, Yes offers only the backup file, question 2 is skipped
+ * (only one place is built) and nothing is read.
  */
 import { Suspense, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -152,7 +154,12 @@ export function SetupWizard({ status, firstRunChoice = SEVERAL_PCS.firstRunChoic
   if (firstRunChoice && beforeFirm && !newPractice && !place.onNetworkRoot) {
     return (
       <Frame aside={questionAside}>
-        <FirstRunChoice onNew={() => setNewPractice('new')} onNewWithImport={() => setNewPractice('new-import')} onRestore={() => setRestoring(true)} />
+        <FirstRunChoice
+          onNew={() => setNewPractice('new')}
+          onNewWithImport={() => setNewPractice('new-import')}
+          onRestore={() => setRestoring(true)}
+          networkFolder={networkFolders ? place.opening : undefined}
+        />
         <RestoreDialog open={restoring} onClose={() => setRestoring(false)} mode="setup" />
       </Frame>
     )

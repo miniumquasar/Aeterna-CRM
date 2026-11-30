@@ -330,12 +330,21 @@ Heading: **"Does your practice already use AETERNA CRM?"**
 | Choice | What happens |
 |---|---|
 | **Yes: bring it onto this PC** → **From a backup file** | `RestoreDialog mode="setup"` (§13.3): choose the backup, type the recovery key if this PC's key does not open it, restore and restart, sign in |
+| **Yes: bring it onto this PC** → **From the practice's network folder** (`data-testid="first-run-network-folder"`; way 2, 07 §56.3; only with the `networkFolders` switch on, off until P9.59, P9.57) | `data.chooseNetworkFolder` with `purpose: 'open'` (the system's folder chooser, §13.5, with no question first), through `useNetworkFolder.ts`'s `opening`, then the restart into the folder. At the next start the unlock window asks for the recovery sheet if this PC doesn't hold the key (P9.46, the key is kept in the PC folder, never on the share), and then the sign-in screen opens |
 | **No: set up a new practice** → **Start a new practice** | The wizard from Firm details |
 | **No: set up a new practice** → **Start a new practice and bring in our workbook** | The same wizard; the Import step comes as soon as the first partner exists, since an import needs a partner's session |
 
-The line about a second PC, under the *Yes* choice, verbatim: "For replacing a PC, or for a second PC that only needs to look. Work done on this PC afterwards stays on this PC. It does not go back to the other one."
+The line about a second PC, under **From a backup file**, verbatim: "For replacing a PC, or for a second PC that only needs to look. Work done on this PC afterwards stays on this PC. It does not go back to the other one." Under **From the practice's network folder**: "For another of the practice's PCs, when its data is in a shared network folder. One PC at a time can use it, and you type the key from the recovery sheet once on this PC."
 
-*From the practice's shared folder* (stage 3) and *from a network share* (P6.10) are absent until built, never shown switched off. Start-up still makes an empty database and key in the standard folder before the question; a restore keeps them as its safety copy and never merges them.
+| State of **From the practice's network folder** | Shown |
+|---|---|
+| The call runs | Every button of the question off; the button shows its spinner |
+| Chooser cancelled (`null`) | As before the click |
+| `refused` | Its words under the button (`role="alert"`), and the button reads **Choose another folder** (calls again). An error the call throws is shown the same way |
+| `mismatch` (no `aeterna.db` in the folder: empty, or other files) | "There is no practice's data in this folder. Choose the folder that holds it, or start a new practice." with **Choose another folder** |
+| `restarting` | Every button off, and the frame says "AETERNA CRM restarts to open the practice's data." with the folder's path; the main process relaunches soon after (§13.5) |
+
+With the switch off, **From a backup file** is the only *Yes*, as above. *From the practice's OneDrive or iCloud Drive folder* (way 3) and *Connect to the practice's host PC* (way 4) are absent until built, never shown switched off. Start-up still makes an empty database and key in the standard folder before the question; a restore keeps them as its safety copy and never merges them, and opening a network folder leaves them where they are.
 
 ---
 

@@ -1,11 +1,13 @@
 /**
  * Question 2 of the first run, "Where will the practice's data live?"
- * (07 §56.1, §60.3): every call behind it, for DataPlaceChoice.tsx, which
- * draws what this returns, and for the wizard (SetupWizard.tsx), which asks
- * neither first-run question once the data folder is a shared network folder.
- * Owned by the auth domain; the channels are the backup domain's
- * (src/shared/contracts/system.ts). Read only with the networkFolders switch
- * on (`enabled`); with it off nothing is called.
+ * (07 §56.1, §60.3), and the first-run question's *From the practice's
+ * network folder* (way 2, 07 §56.3): every call behind them, for
+ * DataPlaceChoice.tsx and FirstRunChoice.tsx, which draw what this returns,
+ * and for the wizard (SetupWizard.tsx), which asks neither first-run question
+ * once the data folder is a shared network folder. Owned by the auth domain;
+ * the channels are the backup domain's (src/shared/contracts/system.ts). Read
+ * only with the networkFolders switch on (`enabled`); with it off nothing is
+ * called, and the wizard offers neither.
  *
  * The channels:
  *  - `data.location`: where the data folder is, and whether it is already a
@@ -18,8 +20,16 @@
  *    keeps its words for **Choose another folder**. `restarting` keeps the
  *    buttons off until the app restarts, which the main process does soon
  *    after the answer (src/main/ipc/system.ts).
+ *  - `opening.open`, for *Yes* → **From the practice's network folder**: the
+ *    system's folder chooser, with `purpose: 'open'` and no question first
+ *    (the folder chosen is the answer). A folder with no practice's data in
+ *    it says so; that and a refusal keep their words for **Choose another
+ *    folder**. Its state is its own, so question 2 never shows its words.
+ *    At the next start the key is asked for from the recovery sheet if this
+ *    PC doesn't hold it (P9.46), and then the sign-in screen opens.
  *
  *   const place = useNetworkFolder({ enabled: networkFolders && status.setupNeeded })
+ *   <FirstRunChoice … networkFolder={place.opening} />
  *   <DataPlaceChoice {...place} onThisPc={…} />
  */
 import { useState } from 'react'
@@ -52,10 +62,26 @@ export interface NetworkFolder {
   restarting: NetworkFolderRestart | null
   /** **Choose the folder…** (or **Choose another folder**): asks first, then calls. */
   choose: () => void
+  /** The first-run question's **From the practice's network folder** (07 §56.3, way 2). */
+  opening: NetworkFolderOpening
+}
+
+/** *Yes* → **From the practice's network folder**: open the practice whose data is already in the folder. */
+export interface NetworkFolderOpening {
+  /** The call is running: every button of the first-run question is off. */
+  working: boolean
+  /** The folder was refused, holds no practice's data, or the call failed: the sentence to show. */
+  refusal: string | null
+  /** The app is about to restart into the folder: "AETERNA CRM restarts to open the practice's data." */
+  restarting: NetworkFolderRestart | null
+  /** **From the practice's network folder** (or **Choose another folder**): the folder chooser, with `purpose: 'open'`. */
+  open: () => void
 }
 
 const FOR_A_NEW_PRACTICE = 'That folder already holds other files. Choose an empty folder on the practice’s network share for a new practice.'
 const NO_PRACTICE_THERE = 'The practice’s data is no longer in that folder. Check the network is connected, then choose the folder again.'
+const NO_PRACTICE_IN_IT = 'There is no practice’s data in this folder. Choose the folder that holds it, or start a new practice.'
+const RESTARTS_TO_OPEN = `${PRODUCT_NAME} restarts to open the practice’s data.`
 
 const restartMessage = (purpose: NetworkFolderPurpose): string =>
   purpose === 'new' ? `${PRODUCT_NAME} restarts to make the practice’s data in the folder.` : `${PRODUCT_NAME} restarts to open the practice’s data in the folder.`
@@ -67,6 +93,9 @@ export function useNetworkFolder({ enabled }: { enabled: boolean }): NetworkFold
   const [working, setWorking] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [restarting, setRestarting] = useState<NetworkFolderRestart | null>(null)
+  const [opening, setOpening] = useState(false)
+  const [openRefusal, setOpenRefusal] = useState<string | null>(null)
+  const [openRestarting, setOpenRestarting] = useState<NetworkFolderRestart | null>(null)
 
   /** What an answer means for the page; null (the chooser cancelled) leaves it as it was. */
   const settle = (answer: NetworkFolderChoice | null, purpose: NetworkFolderPurpose): void => {
@@ -77,7 +106,7 @@ export function useNetworkFolder({ enabled }: { enabled: boolean }): NetworkFold
   }
 
   const choose = async (): Promise<void> => {
-    if (working || restarting) return
+    if (working || restarting || opening || openRestarting) return
     setWorking(true)
     try {
       const make = await confirm({
@@ -106,6 +135,24 @@ export function useNetworkFolder({ enabled }: { enabled: boolean }): NetworkFold
     }
   }
 
+  /** *Yes* → **From the practice's network folder**: no question first; the folder chosen is the answer. */
+  const open = async (): Promise<void> => {
+    if (opening || openRestarting || working || restarting) return
+    setOpening(true)
+    try {
+      setOpenRefusal(null)
+      const answer = await call.mutateAsync({ purpose: 'open' })
+      if (!answer) return
+      if (answer.outcome === 'restarting') setOpenRestarting({ message: RESTARTS_TO_OPEN, root: answer.root })
+      else if (answer.outcome === 'refused') setOpenRefusal(answer.message)
+      else setOpenRefusal(NO_PRACTICE_IN_IT)
+    } catch (err) {
+      setOpenRefusal(errorMessage(err))
+    } finally {
+      setOpening(false)
+    }
+  }
+
   const located = enabled ? location.data : undefined
   return {
     locating: enabled && location.isPending,
@@ -115,6 +162,7 @@ export function useNetworkFolder({ enabled }: { enabled: boolean }): NetworkFold
     working,
     refusal,
     restarting,
-    choose: () => void choose()
+    choose: () => void choose(),
+    opening: { working: opening, refusal: openRefusal, restarting: openRestarting, open: () => void open() }
   }
 }
