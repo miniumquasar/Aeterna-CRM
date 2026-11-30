@@ -30,6 +30,18 @@ Backups contain the database and the documents, encrypted with the same key. The
 
 **Backups in a cloud folder.** When the firm puts its backup folder in a cloud folder, the cloud provider holds those backups, encrypted: it holds the firm's client data, though it cannot read it without the key. The provider is then the firm's processor, so the firm should use a business account that comes with a data-processing agreement; a personal account, a consumer account or an account belonging to a member of staff should not hold client data until the firm's adviser has confirmed it **[REVIEW]**. Backups are written once and not changed, so a client whose details are erased stays in older backups, and in the provider's version history and recycle bin, until those are removed; the firm should set how long it keeps backups, and the provider's own retention, to match **[REVIEW: the retention period]**. The working database itself is never kept in a cloud folder.
 
+**When the data is kept in a shared network folder (way 2).** A firm may keep its practice's data in a shared folder on its own NAS (network storage box) or file server, so that its PCs can use it one at a time. The data is then on the firm's NAS or file server, in the same encrypted database, with the stored documents and backups beside it; the key is never written to the shared folder. Who holds it:
+
+| | In a shared network folder |
+|---|---|
+| Holds the data and the key | Every PC that has used the folder (each with its own key file), and the NAS (the data, encrypted) |
+| Can read the practice's data with other tools | Whoever can use any of those PCs' Windows accounts |
+| Can put an older or damaged file in place of the data | Those accounts, the NAS's administrator, anyone who can write to the share |
+| Roles hold against | People using the app |
+| What protects a lost or stolen PC | Disk encryption and the Windows password, on each PC |
+
+The NAS or file server is the firm's own equipment; if someone else runs it for the firm, that party is the firm's processor **[REVIEW]**. As in every way, what the software exchanges with HM Revenue & Customs (section 3) goes from the PC in use directly to HMRC, and never through Bitopi. A template for the firm's own data protection impact assessment of this way is in `docs/legal/DPIA-WAY-2.md`. **[REVIEW: a solicitor is to confirm the wording of this paragraph and table (A12)]**
+
 ## 3. HMRC data
 
 When a partner connects the firm's agent services account to HMRC (Settings → HMRC), the software calls HMRC's Making Tax Digital services for the firm's clients. This section says what it keeps, what it sends, and what it never does.
@@ -105,4 +117,4 @@ This notice is included with each release of the software and published at https
 
 ---
 
-*Draft v0.2, for review: adds the HMRC connection.*
+*Draft v0.3, for review: adds the HMRC connection, and the shared network folder (way 2).*

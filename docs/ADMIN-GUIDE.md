@@ -166,6 +166,28 @@ On the first run choose *From the practice's network folder* and pick the folder
 | The unlock window, and a notice about the audit log | A PC is using the folder for the first time. Type the key from the recovery sheet once. |
 | "Your backups are on the same disk as the practice's data." | Move this PC's backup folder to another disk (Settings → Backups). |
 
+**Who is trusted in each way.** Which PCs and people hold the practice's data, and who could read or replace it, differ by the way the practice keeps its data. Ways 3 and 4 are not offered yet; the table shows them so that a practice can compare.
+
+| | Way 1 (this PC only) | Way 2 (a shared network folder) | Way 3 (a cloud folder) | Way 4 (the practice's host) |
+|---|---|---|---|---|
+| Holds the data and the key | This PC's Windows or Mac account | Every PC that has used the folder (each with its own key file), and the NAS (the data, encrypted) | Every approved PC (a full copy each), and the cloud provider (encrypted snapshots) | The host's Windows or Mac account only |
+| Can read the practice's data with other tools | Whoever can use that account | Whoever can use any of those accounts | Whoever can use any of those accounts | Whoever can use the host's account |
+| Can put an older or damaged file in place of the data | That account | Those accounts, the NAS's administrator, anyone who can write to the share | Partly: an approved PC; a folder that goes back is refused | The host's account |
+| Roles hold against | People using the app | People using the app | People using the app | Every other PC |
+| What protects a lost or stolen PC | Disk encryption and the Windows password | The same, on each PC | The same, plus removing the PC and changing the practice's key | A client holds nothing to protect; the host has disk encryption |
+
+**A lost or stolen PC (way 2).** Every PC that has used the folder holds the key in its own PC folder, so a lost PC is a possible breach of the practice's data.
+
+1. Note when and where it was lost, and whether its disk was encrypted (BitLocker or FileVault) and its Windows account had a password.
+2. Change the NAS password of every account that PC used, and remove its access to the share.
+3. Change the AETERNA CRM password of everyone who signed in on it (Settings → People).
+4. Decide, with the firm's adviser, whether the loss is a personal data breach that must be reported to the Information Commissioner's Office. A reportable breach must be reported **within 72 hours** of the firm becoming aware of it. Record the decision either way.
+5. If HMRC data may have been exposed, tell Bitopi at once (privacy notice, section 7).
+
+The practice's own data protection impact assessment for this way can start from `docs/legal/DPIA-WAY-2.md`.
+
+> **[REVIEW]** A solicitor is to confirm the wording of this table and of the steps for a lost PC before release (A12).
+
 **Changing place or way.** Moving the practice's data from a PC's own folder to the NAS, from the NAS back to a PC, or from one share to another always goes through backup and restore, never by copying the database file: make a backup, then restore it into the new place (§10, and *Move the practice…* in Settings → Backups).
 
 ## 11. Getting help
