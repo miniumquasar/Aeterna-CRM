@@ -4679,12 +4679,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.137 Split `screens/calendar/CalendarScreen.tsx`
   - Why: R-06 (290 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/calendar/CalendarScreen.tsx`, `src/renderer/src/screens/calendar/CalendarScreenView.tsx` (new), `src/renderer/src/screens/calendar/useCalendarScreen.ts` (new)
+  - Files: `src/renderer/src/screens/calendar/CalendarScreenView.tsx` (new), `src/renderer/src/screens/calendar/useCalendarScreen.ts` (new); the container `CalendarScreen.tsx` moves onto them in P3.137a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49, P3.19
-  - Acceptance: the split acceptance in §3G; its raw `<table>` becomes `GlassTable` or meets its checklist (GAP-UI-07); presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useCalendarScreen(params)` holds the screen's query (`calendar.range` for the days the view draws, the month's weeks or the week, each read kept fresh for 30 seconds and the last range kept as a placeholder while the next is read, so the days are drawn loading, not empty, until it is read; no mutation, so nothing to invalidate), a link's month or day ({ month, day, view }, read once through `stateFromParams()` and then taken off the route), the view, the day with focus and the day chosen (still kept in `calendarState.ts`), moving between days by the arrows, Home and End, Page Up and Page Down and with Previous, Today and Next (a month on or back keeping the day of the month where it can, now `addMonths()` from `@shared/domain/dates`, and the weekday for Home and End from `dayOfWeek()`, in place of the screen's own arithmetic), the title, the summary line and the grid's caption, what each day cell shows (its name, up to three lines in the month view and eight in the week view, how many more, whether any is overdue), the chosen day's deadlines and tasks, and which record's dialog is open; `CalendarScreenView` draws the header with Month and Week, the grid with Previous, Today and Next and the keys, the chosen day's list (each line opening its record, Mark filed where the deadline may be changed), the problem with Try again, and the deadline and task dialogs from what it returns, with the same words, labels, icons and test ids, and raises no presenter-lint warning; the grid stays a raw `<table>` (a week to a row, each day a button that takes focus, not a sortable list of records) and meets `GlassTable`'s checklist (GAP-UI-07): a caption names it (the words of its former `aria-label`), its headings are `scope="col"`, its figures are `tabular`, and its day cells follow Settings → Appearance → Density (their padding from `--pad-sm`: 8px Comfortable as before, a third less in Compact); `tests/renderer/insights/screens.test.tsx` already draws the screen (the month, moving by keyboard, a day's list, Page Down, the week view, the days loading, the problem and Try again), so no characterisation test is added (§3H); with P3.137a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/insights`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-calendar-screen`
   - Commit: `refactor(insights): split CalendarScreen into a hook and a presenter`
+
+- [ ] P3.137a Draw the Calendar from its hook and presenter
+  - Why: R-06; split off P3.137 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/calendar/CalendarScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.137
+  - Acceptance: `CalendarScreen.tsx` keeps its file name and default export `CalendarScreen({ params }: ScreenProps)`, so `navigation/routes.ts` and `tests/renderer/insights/screens.test.tsx` import it unchanged; it draws `CalendarScreenView` with what `useCalendarScreen(params)` returns and no longer calls the API, so the grid is the presenter's, which meets `GlassTable`'s checklist (GAP-UI-07); `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/insights` pass unchanged; the split acceptance in §3G holds for P3.137 and this task together.
+  - Verify: `npm test -- tests/renderer/insights tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-calendar-screen`
+  - Commit: `refactor(insights): draw the Calendar from its hook and presenter`
 
 - [ ] P3.138 Split `screens/forecast/ForecastScreen.tsx`
   - Why: R-06 (265 lines; 1 q, 0 m, 0 e, 0 c)
