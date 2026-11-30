@@ -1,8 +1,11 @@
 /**
  * The "In use on another PC" page (07 §15.5; 02_AppFlow.md §3.1): the PC, the
  * person and since when, and Try again, Take over (only for a lease that
- * isn't fresh) and Quit. A presenter (03_UI_Spec §7.1, OD-2): props in,
- * callbacks out; useInUse.ts holds the address and the choices.
+ * isn't fresh) and Quit. On a network folder whose lock hasn't been seen to
+ * move (`checking`, P6.3c) it says it is checking whether that PC is still
+ * using the folder, with a busy indicator and no Take over, for up to 75
+ * seconds (07 §58.2 item 4, §62 row 5). A presenter (03_UI_Spec §7.1, OD-2):
+ * props in, callbacks out; useInUse.ts holds the address and the choices.
  */
 import type { ReactNode } from 'react'
 import { LogOut, MonitorSmartphone, RefreshCw, ShieldAlert } from 'lucide-react'
@@ -10,7 +13,7 @@ import type { InUseChoice, InUseView as InUseShown } from '@shared/in-use'
 import { PRODUCT_NAME } from '@shared/product'
 import { formatDateTime } from '../../lib/format'
 import { BrandMark } from '../layout/BrandMark'
-import { Fact, GlassButton, GlassPanel } from '../ui'
+import { Fact, GlassButton, GlassPanel, Loading } from '../ui'
 
 /** The page's frame, as the unlock page draws it. */
 export function InUseFrame({ children }: { children: ReactNode }): JSX.Element {
@@ -54,13 +57,14 @@ export function InUseView({ view, pending, canTakeOver, onTryAgain, onTakeOver, 
     </>
   ) : null
   const since = view.since ? ` since ${formatDateTime(view.since)}` : ''
+  // Today's lease always has a heartbeat; a network folder's lock has none, and is stale after 75 seconds of a still counter.
   const lastHeard = view.heartbeat ? formatDateTime(view.heartbeat) : null
   const busy = pending !== null
   return (
     <InUseFrame>
       <div className="mb-6 flex items-start gap-4">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-warning-soft text-warning" aria-hidden>
-          {view.state === 'fresh' ? <MonitorSmartphone size={22} strokeWidth={1.7} /> : <ShieldAlert size={22} strokeWidth={1.7} />}
+          {view.state === 'fresh' || view.state === 'checking' ? <MonitorSmartphone size={22} strokeWidth={1.7} /> : <ShieldAlert size={22} strokeWidth={1.7} />}
         </span>
         <div className="min-w-0">
           <h1 className="font-serif text-[26px] font-semibold leading-8 tracking-[-0.01em] text-fg">In use on another PC</h1>
@@ -70,10 +74,14 @@ export function InUseView({ view, pending, canTakeOver, onTryAgain, onTakeOver, 
                 The data folder is in use on {who}
                 {since}. Try again when it has closed the app.
               </>
+            ) : view.state === 'checking' ? (
+              <>
+                Checking whether {who ?? 'the other PC'} is still using the folder… It has had the data folder open{since}.
+              </>
             ) : view.state === 'stale' && who ? (
               <>
                 The data folder was last open on {who}
-                {since}, but that PC hasn’t been heard from{lastHeard ? ` since ${lastHeard}` : ' for over 3 minutes'}. It may have closed without letting go of the folder.
+                {since}, but that PC hasn’t been heard from{lastHeard ? ` since ${lastHeard}` : ' for over 75 seconds'}. It may have closed without letting go of the folder.
               </>
             ) : (
               <>The data folder’s lease file can’t be read, so the PC that last had it open isn’t known.</>
@@ -86,6 +94,11 @@ export function InUseView({ view, pending, canTakeOver, onTryAgain, onTakeOver, 
           One PC at a time can use the data folder, never two at once, so {PRODUCT_NAME} doesn’t open it here while another PC has it.
           {canTakeOver ? ` Take it over only if ${PRODUCT_NAME} is closed on that PC.` : ''}
         </p>
+        {view.state === 'checking' && (
+          <div className="mt-3" data-testid="in-use-checking">
+            <Loading inline size="sm" label="Watching for a sign that it’s still in use, for up to 75 seconds…" />
+          </div>
+        )}
         {view.pc && (
           <dl className="mt-4 grid gap-4 sm:grid-cols-3">
             <Fact label="PC">{view.pc}</Fact>
