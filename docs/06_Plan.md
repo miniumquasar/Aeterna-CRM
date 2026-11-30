@@ -4520,12 +4520,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.107 Split `screens/risk/RiskScreen.tsx`
   - Why: R-06 (307 lines since P3.94h; 306 at `8a01ebf`, the count §3H was ordered by; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/risk/RiskScreen.tsx`, `src/renderer/src/screens/risk/RiskScreenView.tsx` (new), `src/renderer/src/screens/risk/useRiskScreen.ts` (new)
+  - Files: `src/renderer/src/screens/risk/RiskScreenView.tsx` (new), `src/renderer/src/screens/risk/useRiskScreen.ts` (new); the container `RiskScreen.tsx` moves onto them in P3.107a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.101, P3.103 and P3.105 found)
   - Depends on: P3.3, P3.49, P3.4
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useRiskScreen()` holds the screen's query (`risk.report`, with a problem and Try again when it can't be worked out and there is nothing to show) and its mutation (`risk.exportCsv` for Save as CSV…, with the toast saying how many clients were saved and where, or why it couldn't be; it changes nothing, so nothing is invalidated and no `…_QUERIES` constant is needed), with the band (a tile shows its band, or every band when it is already shown, and Nothing found also lists those clients), Whose clients and its choices (all my clients for staff; everyone's, mine and nobody's yet otherwise; then each other person), Reason and its choices with how many clients each applies to, the search (debounced), the clients with nothing found, Clear, the rows narrowed through `filterRisks()` in `words.ts`, the first hundred and Show all, the rows opened to every reason, How the score works opened or closed, the parts not checked yet (`unchecked()`), the header's line, and where each reason, practice-wide gap and client is dealt with (through `navigate()`); `RiskScreenView.tsx` exports `RiskScreenView`, which draws the header with Save as CSV…, the four tiles, the practice-wide gaps, the filters, the list with its rows, skeleton and empty states, Show all and How the score works, or the load problem, or the empty state when there are no clients, from what the hook returns, with the same words, labels and test ids, and raises no presenter-lint warning; the screen has no raw `<table>`, and re-derives no rule that belongs in `@shared/domain` (the narrowing stays in `words.ts`, tested on its own); `tests/renderer/analytics/screens.test.tsx` already exercises the screen (P3.4: loading, the empty state, the load problem with Try again, the rows and their reasons, the filters and tiles, the clients with nothing found, and Save as CSV…), so no characterisation test is added (§3H); with P3.107a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/analytics`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-risk-screen`
   - Commit: `refactor(analytics): split RiskScreen into a hook and a presenter`
+
+- [ ] P3.107a Draw the Risk screen from its hook and presenter
+  - Why: R-06; split off P3.107 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/risk/RiskScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.107
+  - Acceptance: `RiskScreen.tsx` keeps its file name and its default export (no props), so `routes.ts` and the tests do not change, and draws `RiskScreenView` with what `useRiskScreen()` returns (`BandBadge`, `RiskRow`, the filters' state, the tiles and the lists go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 78 to 77 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/analytics` pass unchanged; the split acceptance in §3G holds for P3.107 and this task together.
+  - Verify: `npm test -- tests/renderer/analytics tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-risk-screen`
+  - Commit: `refactor(analytics): draw the Risk screen from its hook and presenter`
 
 - [ ] P3.108 Split `screens/reports/ReportsScreen.tsx`
   - Why: R-06 (259 lines; 1 q, 1 m, 0 e, 0 c)
