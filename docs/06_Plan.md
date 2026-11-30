@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/corrections-screen`, from the integration branch at `1ba415a`; the app's code is as at `f73e0e9` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/corrections-screen`, from the integration branch at `1ba415a`; the app's code is as at `5d75852` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -40,12 +40,12 @@
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 153 of 258 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 78 of 84 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 79 of 85 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **930 of 1114 done** |
+| **All** | | **931 of 1115 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,7 +228,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (43 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 274 (240 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 275 (241 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
@@ -5944,14 +5944,24 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Commit: `feat(import): show the logins on Import corrections`
   - Note: The Logins tab now draws LoginsTab in place of P5.24's interim count panel: Choose the workbook… with the passwords panel and the Workbook not recognised banner, and the logins held with no client with their own loading, error and No logins are held states; the tiles, badges, other tabs and Nothing is waiting are unchanged, and nothing opens a dialog or asks for a password at load (the file dialog waits for its button, Show asks only when pressed). Targeted checks on f73e0e9: typecheck (web) and eslint on the changed file pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.30 Entry points: the done panel, Settings → Import, and the report
-  - Why: §4.3
-  - Files: `src/renderer/src/screens/import/ImportFlow.tsx` (or `ImportFlowView.tsx` after P3.94), `src/renderer/src/screens/settings/ImportSection.tsx`, `tests/renderer/import/screens.test.tsx`
+- [x] P5.30 Entry points: the done panel, Settings → Import, and the report — 5d75852
+  - Why: §4.3. Split under plan rule 2: since P3.94 the flow is a hook (`useImportFlow.ts`, the calls and `navigate`) and a view (`ImportFlowView.tsx`, OD-2 strict: no store), the done panel's assurance date comes from `import.heldSummary` (a query in the hook), and the report's *Held for later* lines are drawn in `kit.tsx`'s `ReportView`; with Settings → Import and the test that makes five code files. The done panel and Settings → Import are this task; the report's link and the tests are P5.30a
+  - Files: `src/renderer/src/screens/import/useImportFlow.ts`, `src/renderer/src/screens/import/ImportFlowView.tsx`, `src/renderer/src/screens/settings/ImportSection.tsx`
   - Depends on: P5.24
-  - Acceptance: the done panel gains the assurance sentence and **Open Import corrections** (`navigate('importCorrections')`); Settings → Import shows **Import again** and **Open Import corrections** (test id `import-section-open` stays on the first); the report's *Held for later* lines get a callback-driven **Open Import corrections** link rendered by the host, so `kit.tsx` stays free of `navigate`.
+  - Acceptance: the done panel gains the assurance sentence (`correctionsAssurance()` with `import.heldSummary`'s `nextExpiry`, read once the commit is done; the retention period if it can't be read) and **Open Import corrections** (`navigate('importCorrections')`, from the hook; not in the setup wizard, which draws in place of the app); Settings → Import shows **Import again** and **Open Import corrections** (test id `import-section-open` stays on the first; the second once any import has been made).
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): reach Import corrections from the import, the report and Settings`
+  - Note: The import's done panel shows the sentence that nothing is lost, dated by import.heldSummary's soonest deletion day (read once the commit is done; the retention period if it can't be read), and Open Import corrections (useImportFlow's openCorrections, to importCorrections; not in the setup wizard, which draws in place of the app); Settings → Import's button becomes Import again (import-section-open) and, once an import has been made, Open Import corrections. Split under plan rule 2: the report's Held for later link and the tests are P5.30a. The Passwords and Login IDs lines' Loaded later text (src/main/import/adapters/master-workbook.ts) still names the old Settings button, Import again, or load the passwords: outside this task's files, left for a later task. Targeted checks on 5d75852: typecheck (web) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [ ] P5.30a Open Import corrections from the report's Held for later, and the tests
+  - Why: P5.30, split under plan rule 2; §4.3: the report's *Not imported, and why* fold says where each held line is dealt with, and the host passes the action, so the fold stays visual
+  - Files: `src/renderer/src/screens/import/kit.tsx`, `src/renderer/src/screens/import/ImportFlowView.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P5.30
+  - Acceptance: `ReportView` takes an optional `heldAction` (a render function given each *Held for later* line), drawn under that line's *Loaded later*, and `kit.tsx` stays free of `navigate`; `ImportFlowView` passes one that draws **Open Import corrections** calling the hook's `openCorrections` (not in the setup wizard); *Left out* lines get none. The tests assert: the done panel shows the assurance sentence with `import.heldSummary`'s date and **Open Import corrections** goes to `importCorrections`, and the wizard's done panel has the sentence but no button; Settings → Import shows **Import again** (`import-section-open`, to `import`) and **Open Import corrections** (to `importCorrections`); the report's held line has **Open Import corrections** (to `importCorrections`), the left-out line none, and the fold no other action.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): open Import corrections from the report's held lines`
 
 - [ ] P5.31 Leave out clients or sheets before importing
   - Why: §5
