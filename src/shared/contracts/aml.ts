@@ -507,6 +507,13 @@ export interface AmlContract {
   /** Open, in progress, resolved or waived (with a reason): the ticked issues, or every issue matching the filters, counted first with preview. */
   'issues.setStatus': ChannelSpec<IssueStatusInput, IssueStatusResult>
   'issues.setNote': ChannelSpec<IssueNoteInput, DataIssue>
+  /**
+   * Puts a choose-a-value issue right in one step and resolves it: `other`
+   * writes the value set aside (a conflicting value), `rule` makes the
+   * deadline due on the statutory rule's date (a manager's change). Refused
+   * conflict when the issue doesn't hold its two values.
+   */
+  'issues.applyValue': ChannelSpec<IssueApplyValueInput, DataIssue>
 
   /** A page of the audit log, newest first, with the filters' choices. Managers and partners. */
   'audit.list': ChannelSpec<AuditQuery, AuditPage>
@@ -530,6 +537,7 @@ export const amlChannels = {
   'issues.get': { kind: 'read' },
   'issues.setStatus': { kind: 'write' },
   'issues.setNote': { kind: 'write' },
+  'issues.applyValue': { kind: 'write' },
 
   'audit.list': { kind: 'read' },
   'audit.check': { kind: 'read' },

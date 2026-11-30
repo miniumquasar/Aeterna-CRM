@@ -25,7 +25,7 @@ import { registerClientDeleteCheck } from '../records/clients'
 import { registerOnboardingEvidence } from '../records/compliance'
 import { amlSummary, cddProvided, clientAml, countChecks, countChecksBy, deleteCheck, getCheck, listAml, revealIdNumber, reviewNotices, saveCheck } from '../records/aml/checks'
 import { auditPage, checkAuditChain, exportAuditCsv } from '../records/aml/audit-log'
-import { getIssue, issueSummary, listIssues, setIssueNote, setIssueStatus } from '../records/aml/issues'
+import { applyValue, getIssue, issueSummary, listIssues, setIssueNote, setIssueStatus } from '../records/aml/issues'
 import { record, requiredId } from './input'
 import { handle } from './registry'
 
@@ -76,6 +76,7 @@ export function registerAmlHandlers(): void {
   handle('issues.get', (req, ctx) => getIssue(ctx.db, ctx.requireActor(), idOf(req, 'The issue')))
   handle('issues.setStatus', (req, ctx) => setIssueStatus(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('issues.setNote', (req, ctx) => setIssueNote(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('issues.applyValue', (req, ctx) => applyValue(ctx.db, ctx.requireActor(), req, ctx.now()))
 
   // ── The audit log ─────────────────────────────────────────────────────────
   handle('audit.list', (req, ctx) => auditPage(ctx.db, ctx.requireActor(), req))
