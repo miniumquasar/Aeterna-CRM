@@ -4792,13 +4792,22 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(compliance): split ClientAmlTab into a hook and a presenter`
 
 - [ ] P3.146 Split `screens/auth/people/InviteDialog.tsx`
-  - Why: R-06 (167 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/auth/people/InviteDialog.tsx`, `src/renderer/src/screens/auth/people/InviteDialogView.tsx` (new), `src/renderer/src/screens/auth/people/useInviteDialog.ts` (new)
+  - Why: R-06 (167 lines; 0 q, 1 m, 0 e, 0 c). `tests/renderer/auth/people.test.tsx` already draws the dialog (from Settings → People it fills in `invite-name`, presses Create invitation, finds `people.invite` sent once with the name, no email, staff and 7 days, and the code shown in `invite-code-shown`), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/screens/auth/people/InviteDialogView.tsx` (new), `src/renderer/src/screens/auth/people/useInviteDialog.ts` (new); the container `InviteDialog.tsx` moves onto them in P3.146a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useInviteForm()` holds the form's values (their name, their email if wanted, the role, staff to start with, and how long the invitation lasts, `DEFAULT_INVITE_DAYS` to start with), the checks found (their name; an email, if given, that looks like one, by the shared `looksLikeEmail()`, with the main process's words) and its mutation (`people.invite`, once the checks find nothing, invalidating through a named `INVITE_QUERIES` (`people.list`) in place of the hand-written key; the invitation made, with its code, kept to be shown once; a refusal on the box it names, or as the form's alert line when it names none); `useInviteCode(created, firmName)` holds the date the code works until, the invitation to pass on in words, and Copy code, Copy the invitation and Email it (null when the invitation has no email address), changing no record; the checks already come from `@shared/domain/auth` and the main process checks the same, and nothing else the dialog works out has a counterpart elsewhere, so nothing moves to `@shared/domain`; `InviteDialogView.tsx` draws the dialog's frame (`InviteDialogView`), the form (`InviteFormView`), the code shown once (`InviteCodeView`) and a renewed code's frame (`InviteCodeDialogView`) from what they return, with the same words, icons, classes and test ids, and raises no presenter-lint warning; with P3.146a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-invite-dialog`
   - Commit: `refactor(auth): split InviteDialog into a hook and a presenter`
+
+- [ ] P3.146a Draw the invitation dialog from its hooks and presenter
+  - Why: R-06; split off P3.146 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/auth/people/InviteDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.146
+  - Acceptance: `InviteDialog.tsx` keeps its file name and its exports (`InviteDialog`, `InviteCode` and `InviteCodeDialog`) with the same props, so `screens/settings/PeopleSection.tsx` and the tests import it unchanged; `InviteDialog` draws `InviteDialogView` with the form mounted only while it is open (so it starts afresh each time), the form calls `useInviteForm()` and draws `InviteFormView`, or `InviteCode` once the invitation is made, `InviteCode` calls `useInviteCode()` and draws `InviteCodeView`, and `InviteCodeDialog` draws `InviteCodeDialogView`; the file no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.146 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-invite-dialog`
+  - Commit: `refactor(auth): draw the invitation dialog from its hooks and presenter`
 
 - [ ] P3.147 Split `screens/compliance/HmrcTab.tsx`
   - Why: R-06 (166 lines; 1 q, 0 m, 0 e, 0 c)
