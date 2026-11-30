@@ -5339,13 +5339,31 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(clients): split ContactsTab into a hook and a presenter`
 
 - [ ] P3.159 Split `screens/practice/ConsentDialog.tsx`
-  - Why: R-06 (112 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/practice/ConsentDialog.tsx`, `src/renderer/src/screens/practice/ConsentDialogView.tsx` (new), `src/renderer/src/screens/practice/useConsentDialog.ts` (new)
+  - Why: R-06 (112 lines; 0 q, 1 m, 0 e, 0 c). No renderer test other than `tests/renderer/slots.test.tsx` opens the dialog (`tests/renderer/references/screens.test.tsx` draws the References tab's permission card with Withdraw permission, but never presses Record permission, and `tests/renderer/references/screenshots.mjs` is a screenshot script, not a test), so §3H's characterisation test comes in P3.159a, before the container moves onto the hook and presenter in P3.159b.
+  - Files: `src/renderer/src/screens/practice/ConsentDialogView.tsx` (new), `src/renderer/src/screens/practice/useConsentDialog.ts` (new); the characterisation test follows in P3.159a and the container `ConsentDialog.tsx` moves onto them in P3.159b (rule 2: with that test and the presenter-ratchet baseline that falls with the container, the split is five code files, as P3.128 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useConsentDialog({ client, onClose })` holds the dialog's mutation (`vault.recordConsent`, invalidating through `REFERENCE_QUERIES` and `VAULT_QUERIES`, with the same toast), the date the permission was given (today to start with, and no later than today), how it was given (the methods and their labels from `@shared/domain/reference-types`, not the contract), where the signed authority is filed, what it covers, the notes (each blank one sent as null), the dialog's own check (Enter the date the client gave permission.), the fields a refusal sends the person to and the problem a refusal that names none shows, and that the dialog waits to close while the save runs; nothing the dialog works out is worked out anywhere else, so nothing new moves to `@shared/domain`; `ConsentDialogView` draws the form (still `GlassModal`) from what it returns, with the same words, labels and test ids, and raises no presenter-lint warning; with P3.159a and P3.159b, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/references`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-consent-dialog`
   - Commit: `refactor(references): split ConsentDialog into a hook and a presenter`
+
+- [ ] P3.159a Pin what the permission dialog shows, checks and records
+  - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` opens `ConsentDialog.tsx`, so a characterisation test pins it, as it is, before the container moves onto its hook and presenter in P3.159b; split off P3.159 under rule 2.
+  - Files: `tests/renderer/references/consent-dialog.test.tsx` (new)
+  - Depends on: none
+  - Acceptance: with a fake main process and made-up data, the test draws `ConsentDialog` (its named export) for a client: it says Record the client’s permission with the client's name in its description, the permission explained, Given on starting at today and How at Signed agreement, with the other methods offered by their labels; Given on emptied stops Record permission with Enter the date the client gave permission. and sends nothing, the message going once a date is entered; Record permission sends `vault.recordConsent` with the client, the date, the method chosen and the filed-at, covers and notes trimmed (blank ones as null), says Permission recorded with the client's name and closes; a refusal that names a field shows on that box, and one that names none above the buttons, the dialog staying open; Cancel closes without sending; nothing in the test reaches the network or touches `ConsentDialog.tsx`.
+  - Verify: `npm test -- tests/renderer/references/consent-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-consent-dialog`
+  - Commit: `test(references): pin what the permission dialog shows, checks and records`
+
+- [ ] P3.159b Draw the permission dialog from its hook and presenter
+  - Why: R-06; split off P3.159 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
+  - Files: `src/renderer/src/screens/practice/ConsentDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.159, P3.159a
+  - Acceptance: `ConsentDialog.tsx` keeps its file name and its `ConsentDialog` export with the same props (`ConsentDialogProps`, re-exported from `useConsentDialog.ts`), so `screens/practice/ClientReferencesTabView.tsx` and the tests import it unchanged; it calls `useConsentDialog()` and draws `ConsentDialogView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); P3.159a's test and the other tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.159, P3.159a and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-consent-dialog`
+  - Commit: `refactor(references): draw the permission dialog from its hook and presenter`
 
 - [ ] P3.160 Split `components/licence/LicenceBanner.tsx`
   - Why: R-06 (104 lines; 0 q, 0 m, 1 e, 0 c); GAP-UI-15 (shell component fetching data)
