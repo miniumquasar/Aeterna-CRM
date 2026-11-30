@@ -3,11 +3,15 @@
  * share: the status query, the words for an import's standing, the dry
  * run's report laid out in the order someone checking it needs it, and the
  * list of earlier imports with Undo. Owned by the import domain.
+ *
+ * The report draws no way anywhere itself: the host passes `heldAction` to
+ * put one under each *Held for later* line (07 §4.3), so nothing here moves
+ * to another screen.
  */
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, History, RotateCcw, type LucideIcon } from 'lucide-react'
-import { IMPORT_SEVERITY_LABELS, type ImportBatch, type ImportIssueSeverity, type ImportReport } from '@shared/contracts/import'
+import { IMPORT_SEVERITY_LABELS, type ImportBatch, type ImportExclusion, type ImportIssueSeverity, type ImportReport } from '@shared/contracts/import'
 import { Banner } from '@renderer/components/system/Banner'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { GlassBadge, GlassTable, StatTile, toast, useConfirm, type Column } from '@renderer/components/ui'
@@ -102,8 +106,19 @@ const conflictColumns: Array<Column<ImportReport['conflicts'][number] & { i: num
   { id: 'source', header: 'Workbook', cell: (c) => <span className="text-fg-muted">{c.source ?? '—'}</span> }
 ]
 
+export interface ReportViewProps {
+  report: ImportReport
+  compact?: boolean
+  /**
+   * Drawn under each *Held for later* line's *Loaded later*: the host's way
+   * to where that line is dealt with (07 §4.3). *Left out* lines get none,
+   * and without it the fold has no action.
+   */
+  heldAction?: (item: ImportExclusion) => ReactNode
+}
+
 /** The dry run's report, in the order someone checking it needs it. */
-export function ReportView({ report, compact = false }: { report: ImportReport; compact?: boolean }): JSX.Element {
+export function ReportView({ report, compact = false, heldAction }: ReportViewProps): JSX.Element {
   const t = report.totals
   const m = report.clientMatching
   const matched = m.linked + m.legacyRef + m.companyNumber + m.utr + m.name
@@ -186,15 +201,15 @@ export function ReportView({ report, compact = false }: { report: ImportReport; 
       )}
 
       <Fold title="Not imported, and why" count={report.excluded.length} testId="import-report-excluded">
-        <ExclusionGroup title="Held for later" items={report.excluded.filter((x) => x.later)} testId="import-report-held" />
+        <ExclusionGroup title="Held for later" items={report.excluded.filter((x) => x.later)} action={heldAction} testId="import-report-held" />
         <ExclusionGroup title="Left out" items={report.excluded.filter((x) => !x.later)} testId="import-report-left-out" />
       </Fold>
     </div>
   )
 }
 
-/** One group of the report's exclusions: what comes in later (with where), or what stays out (P3.111b). Visual only. */
-function ExclusionGroup({ title, items, testId }: { title: string; items: ImportReport['excluded']; testId: string }): JSX.Element | null {
+/** One group of the report's exclusions: what comes in later (with where, and the host's action), or what stays out (P3.111b). Visual only. */
+function ExclusionGroup({ title, items, action, testId }: { title: string; items: ImportExclusion[]; action?: (item: ImportExclusion) => ReactNode; testId: string }): JSX.Element | null {
   if (items.length === 0) return null
   return (
     <section className="mt-3 first:mt-0" data-testid={testId}>
@@ -205,6 +220,7 @@ function ExclusionGroup({ title, items, testId }: { title: string; items: Import
             <span className="font-medium text-fg">{x.what}</span> <span className="tabular text-fg-muted">({n(x.count)})</span>
             <span className="block text-[13px] leading-5 text-fg-muted">{x.reason}</span>
             {x.later && <span className="block text-[13px] leading-5 text-fg-muted">Loaded later: {x.later}</span>}
+            {action && <div className="mt-1.5">{action(x)}</div>}
           </li>
         ))}
       </ul>

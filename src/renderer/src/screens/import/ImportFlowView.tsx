@@ -1,7 +1,8 @@
 /**
  * The import itself, drawn: choose the workbook, the report to check, Import
  * (a partner), what it did (with the sentence that nothing is lost and the
- * way to Import corrections), and the workbook's passwords. Visual only
+ * way to Import corrections, also under each line the report holds for
+ * later), and the workbook's passwords. Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
  * does comes from useImportFlow(). Owned by the import domain.
  */
@@ -68,7 +69,20 @@ export function ImportFlowView({ can, compact = false, file, preview, done, assu
               </GlassButton>
             </div>
           )}
-          <ReportView report={preview.report} compact={compact} />
+          {/* The wizard draws in place of the app, so its report has no way to Import corrections either. */}
+          <ReportView
+            report={preview.report}
+            compact={compact}
+            heldAction={
+              compact
+                ? undefined
+                : (x) => (
+                    <GlassButton size="sm" variant="ghost" icon={ArchiveRestore} onClick={openCorrections} aria-label={`Open Import corrections for ${x.what}`} data-testid="import-report-held-corrections">
+                      Open Import corrections
+                    </GlassButton>
+                  )
+            }
+          />
           <div className="hairline mt-5 flex flex-wrap items-center gap-3 border-t pt-5">
             {can.commit ? (
               <>
