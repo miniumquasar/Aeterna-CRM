@@ -8,7 +8,8 @@
  * this PC's monotonic clock and not before, `fresh` once it moves. The wall
  * clock changes no result. Try again takes a lock let go; Take over sets
  * aside only the lock that was shown. A local folder's lease keeps today's
- * window, and nothing calls the network folder's yet.
+ * window, and only start-up's step 2 calls the network folder's
+ * (src/main/startup/data-folder.ts, P9.49, behind the networkFolders switch).
  */
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -434,8 +435,8 @@ describe('a local folder’s lease keeps today’s window', () => {
   })
 })
 
-describe('nothing takes a network folder’s lease yet', () => {
-  it('names takeNetworkFolderLease only in src/main/startup/in-use-window.ts', () => {
+describe('only start-up’s step 2 takes a network folder’s lease', () => {
+  it('names takeNetworkFolderLease only in src/main/startup/in-use-window.ts and src/main/startup/data-folder.ts', () => {
     const callers: string[] = []
     const walk = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -445,6 +446,6 @@ describe('nothing takes a network folder’s lease yet', () => {
       }
     }
     walk(join(ROOT, 'src'))
-    expect(callers).toEqual([join(ROOT, 'src', 'main', 'startup', 'in-use-window.ts')])
+    expect(callers.sort()).toEqual([join(ROOT, 'src', 'main', 'startup', 'data-folder.ts'), join(ROOT, 'src', 'main', 'startup', 'in-use-window.ts')].sort())
   })
 })

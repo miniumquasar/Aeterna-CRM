@@ -5,7 +5,8 @@
  * the lock's counter, its check and release, and another PC's watch, which
  * judges silence by the counter and this PC's monotonic clock alone. The
  * last blocks run two simulated PCs on one folder through every interleaving
- * of their steps, and pin that nothing calls the new functions yet.
+ * of their steps, and pin who calls them: start-up's step 2 alone
+ * (src/main/startup/data-folder.ts, P9.49, behind the networkFolders switch).
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -911,8 +912,15 @@ describe('a holder and a watcher on one folder', () => {
   })
 })
 
-describe('nothing calls the strict lease yet', () => {
-  it.each(['acquireStrictLease', 'holdStrictLease', 'watchLease'])('%s is named only in src/main/app/lease.ts', (name) => {
+/** Where each is named: lease.ts, and start-up's step 2 for the two it calls (P9.49). */
+const STRICT_LEASE_NAMED_IN: Readonly<Record<string, readonly string[]>> = {
+  acquireStrictLease: [join('src', 'main', 'app', 'lease.ts')],
+  holdStrictLease: [join('src', 'main', 'app', 'lease.ts'), join('src', 'main', 'startup', 'data-folder.ts')],
+  watchLease: [join('src', 'main', 'app', 'lease.ts'), join('src', 'main', 'startup', 'data-folder.ts')]
+}
+
+describe('only start-up’s step 2 calls the strict lease', () => {
+  it.each(Object.keys(STRICT_LEASE_NAMED_IN))('%s is named only where it is defined, and by step 2 if it calls it', (name) => {
     const callers: string[] = []
     const walk = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -922,6 +930,6 @@ describe('nothing calls the strict lease yet', () => {
       }
     }
     walk(join(ROOT, 'src'))
-    expect(callers).toEqual([join(ROOT, 'src', 'main', 'app', 'lease.ts')])
+    expect(callers.sort()).toEqual(STRICT_LEASE_NAMED_IN[name].map((file) => join(ROOT, file)).sort())
   })
 })
