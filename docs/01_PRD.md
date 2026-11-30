@@ -593,7 +593,7 @@ Every write channel is refused centrally with `read_only` unless flagged `allowW
 
 | Still allowed while read-only (flag in contracts) | Refused while read-only |
 |---|---|
-| Sign-in, sign-out, invitations, password changes, setup (`auth.*`, `account.*`, `setup.*`) | Every client, deadline, HMRC, AML, task, WIP, invoice, receipt, communication, document and template change |
+| Sign-in, sign-out, invitations, password changes, setup (`auth.*`, `account.*`, `setup.*`), with making or opening a new practice in a shared network folder (`data.chooseNetworkFolder`; P6.4) | Every client, deadline, HMRC, AML, task, WIP, invoice, receipt, communication, document and template change |
 | People management (`people.*`) | Email settings, test email, Microsoft 365 sign-in (`email.*`) |
 | Firm details (`firm.update`) | Companies House settings and checks (`companiesHouse.*`) |
 | Backups and restore (`backup.*`), recovery sheet (`recovery.*`), the start-up unlock window (`unlock.*`) | Assistant chat, settings and model download (`assistant.*`) |

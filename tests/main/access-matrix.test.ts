@@ -77,6 +77,8 @@ const ACCESS = {
   'system.openDataFolder': 'no client data',
   'system.crashReports': 'no client data',
   'system.reportRendererError': 'public',
+  'data.location': 'public', // the data folder's root and kind, no client data
+  'data.chooseNetworkFolder': 'public', // setup only: writes the pointer, returns a folder's path
   // appearance
   'appearance.get': 'public',
   'appearance.set': 'public',
