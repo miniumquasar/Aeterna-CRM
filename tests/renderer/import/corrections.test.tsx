@@ -12,17 +12,30 @@
  * §4.2, §6) finds the periods kept as history by client, one table a
  * client, opens one in the deadline dialog (Mark filed, Not needed, Treat as
  * live work), follows a change in its group and its count, and offers
- * Sweep… even with none. Made-up data only.
+ * Sweep… even with none. The sweep dialog (07 §6.4, OD-52) counts each kind
+ * with something past due live as its days and choice change, offers only
+ * Treat as history and Leave open for VAT returns, asks with the totals,
+ * sweeps each kind chosen with the counts in its toast, and stays open
+ * saying where a refused sweep stopped. Made-up data only.
  */
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { CLIENT_DEADLINE_GROUPS, CLIENT_DEADLINE_GROUP_LABELS, type ClientDeadlines, type DeadlineClient, type DeadlineRow } from '@shared/contracts/compliance'
+import {
+  CLIENT_DEADLINE_GROUPS,
+  CLIENT_DEADLINE_GROUP_LABELS,
+  type ClientDeadlines,
+  type DeadlineClient,
+  type DeadlineRow,
+  type SweepDeadlinesInput,
+  type SweepDeadlinesResult
+} from '@shared/contracts/compliance'
 import type { HeldAttributeInput, HeldAttribution, HeldDiscardInput, HeldReveal, HeldRevealInput, HeldRow, HeldSummary } from '@shared/contracts/import'
 import { AttachHeldDialog } from '@renderer/screens/import/AttachHeldDialog'
 import HeldEmailsTab from '@renderer/screens/import/HeldEmailsTab'
 import HistoryTab from '@renderer/screens/import/HistoryTab'
+import { SweepDialog } from '@renderer/screens/import/SweepDialog'
 import { Toaster } from '@renderer/components/ui'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
@@ -540,5 +553,172 @@ describe('the history tab', () => {
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(callsTo(bridge, 'clients.search')).toEqual([])
+  })
+})
+
+/** A preview's counts, as main would take them: by kind, days and action (made-up piles). */
+function sweepCounts(r: SweepDeadlinesInput): SweepDeadlinesResult {
+  const n = (matched: number, changed = matched): SweepDeadlinesResult => ({ matched, changed })
+  const filing = r.action === 'file_on_due_date'
+  if (r.kind === 'accounts') {
+    if (r.olderThanDays === 0) return filing ? n(120, 118) : n(110)
+    if (r.olderThanDays === 730) return filing ? n(60) : n(55)
+    return filing ? n(100, 97) : n(90)
+  }
+  if (r.kind === 'confirmation_statement') return r.olderThanDays === 0 ? (filing ? n(150) : n(148)) : filing ? n(145) : n(140)
+  // OD-52: a sweep never marks a VAT return filed.
+  if (r.kind === 'vat_return') return filing ? n(30, 0) : r.olderThanDays === 0 ? n(30) : r.olderThanDays === 730 ? n(12) : n(25)
+  return n(0)
+}
+
+function SweepHost(): JSX.Element {
+  const [open, setOpen] = useState(true)
+  return open ? <SweepDialog onClose={() => setOpen(false)} /> : <p>The sweep dialog is closed</p>
+}
+
+function renderSweep(): void {
+  renderWithApp(
+    <>
+      <SweepHost />
+      <Toaster />
+    </>
+  )
+}
+
+const kindGroup = (dialog: HTMLElement, name: string): Promise<HTMLElement> => within(dialog).findByRole('group', { name })
+const choice = (group: HTMLElement, name: RegExp): HTMLElement => within(group).getByRole('radio', { name })
+
+describe('the sweep dialog', () => {
+  it('counts each kind live, offers VAT returns only history, and sweeps each kind chosen after asking with the totals', async () => {
+    const swept: unknown[] = []
+    const bridge = installBridge({
+      'deadlines.sweep': (req) => {
+        const r = req as SweepDeadlinesInput
+        if (r.preview) return ok(sweepCounts(r))
+        swept.push(r)
+        return ok(sweepCounts(r))
+      }
+    })
+    const user = userEvent.setup()
+    renderSweep()
+
+    const dialog = await screen.findByRole('dialog', { name: 'Sweep the old open periods' })
+    const accounts = await kindGroup(dialog, 'Annual accounts')
+    const statements = await kindGroup(dialog, 'Confirmation statement')
+    const vat = await kindGroup(dialog, 'VAT return')
+    // Every kind is counted at any age first, marking filed where the kind offers it; only those with something past due get a row.
+    const previews = callsTo(bridge, 'deadlines.sweep')
+    expect(previews).toEqual(
+      expect.arrayContaining([
+        { kind: 'accounts', olderThanDays: 0, action: 'file_on_due_date', preview: true },
+        { kind: 'ct600', olderThanDays: 0, action: 'file_on_due_date', preview: true },
+        { kind: 'vat_return', olderThanDays: 0, action: 'historic', preview: true },
+        { kind: 'mtd_update', olderThanDays: 0, action: 'historic', preview: true }
+      ])
+    )
+    expect(within(dialog).queryByTestId('sweep-ct600')).toBeNull()
+    expect(within(dialog).getByText('11 other kinds of deadline have nothing past due.')).toBeTruthy()
+    expect(within(accounts).getByText('120 periods past due with no outcome')).toBeTruthy()
+
+    // Older than 365 days and Leave open to start with: nothing changes until it is chosen.
+    expect((within(accounts).getByRole('textbox', { name: 'Older than' }) as HTMLInputElement).value).toBe('365')
+    expect(choice(accounts, /^Leave open/).getAttribute('aria-checked')).toBe('true')
+    expect(await within(accounts).findByText('100 older than 365 days, left open')).toBeTruthy()
+    expect(within(dialog).getByTestId('sweep-total').textContent).toBe('Nothing chosen to change yet')
+
+    // OD-52: VAT returns offer only Treat as history and Leave open.
+    expect(within(vat).getAllByRole('radio')).toHaveLength(2)
+    expect(within(vat).queryByRole('radio', { name: /^Mark filed/ })).toBeNull()
+    expect(within(vat).getByText(/HMRC fills in the real filing dates once it is connected/)).toBeTruthy()
+    expect(within(accounts).getAllByRole('radio')).toHaveLength(3)
+
+    // Each choice and each change of days is counted again.
+    await user.click(choice(accounts, /^Mark filed on the due date/))
+    expect(await within(accounts).findByText('97 older than 365 days to mark filed on the due date; 3 stay open: their due date isn’t after the period’s end')).toBeTruthy()
+    await user.click(choice(statements, /^Treat as history/))
+    expect(await within(statements).findByText('140 older than 365 days to treat as history')).toBeTruthy()
+    const vatDays = within(vat).getByRole('textbox', { name: 'Older than' })
+    await user.clear(vatDays)
+    expect(await within(vat).findByText('Enter a whole number of days, from 0 to 18,262.')).toBeTruthy()
+    await user.type(vatDays, '730')
+    expect(await within(vat).findByText('12 older than 730 days, left open')).toBeTruthy()
+    expect(callsTo(bridge, 'deadlines.sweep')).toEqual(expect.arrayContaining([{ kind: 'vat_return', olderThanDays: 730, action: 'historic', preview: true }]))
+    await waitFor(() => expect(within(dialog).getByTestId('sweep-total').textContent).toBe('237 periods to change'))
+    expect(swept).toEqual([])
+
+    // Apply asks with the totals, then sweeps each kind chosen, one call a kind; the toast carries the counts.
+    await user.click(within(dialog).getByTestId('sweep-apply'))
+    const question = await screen.findByRole('alertdialog', { name: 'Mark 97 accounts periods filed on their due date and treat 140 confirmation statements as history?' })
+    expect(swept).toEqual([])
+    await user.click(within(question).getByRole('button', { name: 'Sweep' }))
+    await waitFor(() =>
+      expect(swept).toEqual([
+        { kind: 'accounts', olderThanDays: 365, action: 'file_on_due_date' },
+        { kind: 'confirmation_statement', olderThanDays: 365, action: 'historic' }
+      ])
+    )
+    expect(await screen.findByText('Swept 237 old open periods')).toBeTruthy()
+    expect(screen.getByText('97 accounts periods marked filed on their due date and 140 confirmation statements treated as history. 3 periods left open.')).toBeTruthy()
+    expect(await screen.findByText('The sweep dialog is closed')).toBeTruthy()
+  })
+
+  it('asks for a choice first, sweeps nothing when the question is cancelled, and stays open saying where a refused sweep stopped', async () => {
+    const swept: unknown[] = []
+    const bridge = installBridge({
+      'deadlines.sweep': (req) => {
+        const r = req as SweepDeadlinesInput
+        if (r.preview) return ok(sweepCounts(r))
+        swept.push(r)
+        return r.kind === 'confirmation_statement' ? refuse('read_only', 'Nothing can be changed while AETERNA CRM is read-only.') : ok(sweepCounts(r))
+      }
+    })
+    const user = userEvent.setup()
+    renderSweep()
+    const dialog = await screen.findByRole('dialog', { name: 'Sweep the old open periods' })
+    const accounts = await kindGroup(dialog, 'Annual accounts')
+    const statements = await kindGroup(dialog, 'Confirmation statement')
+    await within(accounts).findByText('100 older than 365 days, left open')
+
+    await user.click(within(dialog).getByTestId('sweep-apply'))
+    expect(await within(dialog).findByText('Choose Mark filed on the due date or Treat as history for at least one kind.')).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+
+    await user.click(choice(accounts, /^Treat as history/))
+    await user.click(choice(statements, /^Treat as history/))
+    await waitFor(() => expect(within(dialog).getByTestId('sweep-total').textContent).toBe('230 periods to change'))
+
+    // Cancelled: nothing is swept.
+    await user.click(within(dialog).getByTestId('sweep-apply'))
+    const question = await screen.findByRole('alertdialog', { name: 'Treat 90 accounts periods as history and treat 140 confirmation statements as history?' })
+    await user.click(within(question).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(swept).toEqual([])
+
+    // Refused part way: the kinds before it are swept and said so, and the dialog stays open saying where it stopped.
+    await user.click(within(dialog).getByTestId('sweep-apply'))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Sweep' }))
+    expect(await screen.findByText('Swept 90 old open periods')).toBeTruthy()
+    expect(await screen.findByText('The sweep stopped at Confirmation statement')).toBeTruthy()
+    expect(
+      await within(dialog).findByText(
+        'The sweep stopped at Confirmation statement: Nothing can be changed while AETERNA CRM is read-only. The kinds before it were swept; the counts show what is left.'
+      )
+    ).toBeTruthy()
+    expect(swept).toEqual([
+      { kind: 'accounts', olderThanDays: 365, action: 'historic' },
+      { kind: 'confirmation_statement', olderThanDays: 365, action: 'historic' }
+    ])
+    expect(screen.getByRole('dialog', { name: 'Sweep the old open periods' })).toBeTruthy()
+    expect(callsTo(bridge, 'deadlines.sweep').length).toBeGreaterThan(swept.length)
+  })
+
+  it('says there is nothing to sweep when no kind has anything past due', async () => {
+    const bridge = installBridge({ 'deadlines.sweep': () => ok({ matched: 0, changed: 0 }) })
+    renderSweep()
+    const dialog = await screen.findByRole('dialog', { name: 'Sweep the old open periods' })
+    expect(await within(dialog).findByText('Nothing to sweep')).toBeTruthy()
+    expect(within(dialog).queryByRole('group')).toBeNull()
+    expect(within(dialog).getByTestId('sweep-apply').hasAttribute('disabled')).toBe(true)
+    expect(callsTo(bridge, 'deadlines.sweep')).toHaveLength(14)
   })
 })
