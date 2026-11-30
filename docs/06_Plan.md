@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-setup-wizard`, from the integration branch at `1ba415a`; the app's code is as at `d4ddc23` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-firm-section`, from the integration branch at `1ba415a`; the app's code is as at `5cf267a` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 215 of 289 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 216 of 289 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **943 of 1126 done** |
+| **All** | | **944 of 1126 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 171 (62 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 171 (63 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4850,7 +4850,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(aml): draw the Data issues screen from its hook and presenter`
   - Note: IssuesScreen.tsx keeps its name and default export and draws IssuesScreenView from useIssuesScreen(params); API_BASELINE falls from 102 to 101 (QUERY_CLIENT_BASELINE unchanged). Gates on 25b0040: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P3.124 Split `screens/settings/FirmSection.tsx`
+- [x] P3.124 Split `screens/settings/FirmSection.tsx` — 5cf267a
   - Why: R-06 (142 lines; 1 q, 1 m, 0 e, 0 c). No renderer test other than `tests/renderer/slots.test.tsx` draws the section (`tests/renderer/auth/first-run.test.tsx` fills only the wizard's Firm details step, and `tests/renderer/auth/screenshots.mjs` is a screenshot script, not a test), so §3H's characterisation test comes in P3.124a, before the container moves onto the hooks and presenter in P3.124b.
   - Files: `src/renderer/src/screens/settings/FirmSectionView.tsx` (new), `src/renderer/src/screens/settings/useFirmSection.ts` (new); the characterisation test follows in P3.124a and the container `FirmSection.tsx` moves onto them in P3.124b (rule 2: with that test and the presenter-ratchet baseline that falls with the container, the split is five code files, as P3.97 and P3.98 found)
   - Depends on: P3.3, P3.49
@@ -4858,6 +4858,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-firm-section`
   - Commit: `refactor(auth): split FirmSection into a hook and a presenter`
+  - Note: useFirmSection.ts holds Firm details' firm.get query (loading, the problem with Try again, the read-only details with Not given for an empty one or that there are none yet, or the details and key the form is drawn under) and useFirmForm(view) the form: values, which boxes show their checks, a refusal on the box it names, dirty, Undo changes, Save through firm.update invalidating through a new FIRM_QUERIES in place of the hand-written keys with the same toasts, when the details were last changed and Practice details; the fields and labels come from @shared/domain/auth and the checks and request from FirmFields; FirmSectionView.tsx draws the form (FirmSectionView) and the read-only list (FirmReadOnlyView) with the same words, classes and test ids and no presenter-lint warning. No renderer test drew the section, so §3H's characterisation test follows in P3.124a and the container moves onto the hooks and view, with the ratchet baseline, in P3.124b (split off under rule 2). Targeted checks on 5cf267a: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/auth, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.124a Pin what Settings → Firm details shows, checks and saves
   - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` draws `FirmSection.tsx`, so a characterisation test pins it, as it is, before the container moves onto its hooks and presenter in P3.124b; split off P3.124 under rule 2.
