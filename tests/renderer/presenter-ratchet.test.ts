@@ -16,8 +16,8 @@
  */
 import { describe, expect, it } from 'vitest'
 
-/** 112 when P3.3 landed (GAP_ANALYSIS R-06 counted 111 earlier); 111 since P3.65a; 110 since P3.60a; 109 since P3.61a; 108 since P3.72a; 107 since P3.73a; 106 since P3.92a; 105 since P3.94z; 104 since P3.109a; 103 since P3.113a; 102 since P3.116a; 101 since P3.123a; 100 since P3.126a; 99 since P3.129a; 98 since P3.141a; 97 since P3.153a; 96 since P3.155a; 95 since P3.133a; 94 since P3.137a; 93 since P3.142a; 92 since P3.146a; 91 since P3.150a; 90 since P3.156a; 89 since P3.160a; 88 since P3.164a. Lower it, never raise it. */
-const API_BASELINE = 88
+/** 112 when P3.3 landed (GAP_ANALYSIS R-06 counted 111 earlier); 111 since P3.65a; 110 since P3.60a; 109 since P3.61a; 108 since P3.72a; 107 since P3.73a; 106 since P3.92a; 105 since P3.94z; 104 since P3.109a; 103 since P3.113a; 102 since P3.116a; 101 since P3.123a; 100 since P3.126a; 99 since P3.129a; 98 since P3.141a; 97 since P3.153a; 96 since P3.155a; 95 since P3.133a; 94 since P3.137a; 93 since P3.142a; 92 since P3.146a; 91 since P3.150a; 90 since P3.156a; 89 since P3.160a; 88 since P3.164a; 87 since P3.168a. Lower it, never raise it. */
+const API_BASELINE = 87
 /** 14 when P3.3 landed (D-06: 15 files, one of them a `.ts` hook); 13 since P3.60a; 12 since P3.61a. Lower it, never raise it. */
 const QUERY_CLIENT_BASELINE = 12
 
