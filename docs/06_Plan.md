@@ -5396,13 +5396,31 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(auth): split ReauthDialog into a hook and a presenter`
 
 - [ ] P3.163 Split `screens/home/QuickActions.tsx`
-  - Why: R-06 (89 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/home/QuickActions.tsx`, `src/renderer/src/screens/home/QuickActionsView.tsx` (new), `src/renderer/src/screens/home/useQuickActions.ts` (new)
+  - Why: R-06 (89 lines; 0 q, 1 m, 0 e, 0 c; it also calls `useQueryClient()` to read Home again by hand, D-06). No renderer test other than `tests/renderer/slots.test.tsx` exercises the quick actions (`tests/renderer/insights/screens.test.tsx` draws Home and finds an Add a client button on the first day, but never presses one, opens Log a call or sees Back up now, and `tests/renderer/insights/screenshots.mjs` is a screenshot script, not a test), so §3H's characterisation test comes in P3.163a, before the container moves onto the hook and presenter in P3.163b.
+  - Files: `src/renderer/src/screens/home/QuickActionsView.tsx` (new), `src/renderer/src/screens/home/useQuickActions.ts` (new); the characterisation test follows in P3.163a and the container `QuickActions.tsx` moves onto them in P3.163b (rule 2: with that test and the presenter-ratchet baselines that fall with the container, the split is five code files, as P3.159 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useQuickActions({ compact })` holds which dialog is open (Add a client, New task or Log a call), closing it and reading Home again through a new `QUICK_ACTION_QUERIES` (Home's `HOME_SUMMARY_QUERIES`, `CLIENT_QUERIES`, `WORK_QUERIES`, `BACKUP_QUERIES`, `HEALTH_QUERIES` and `activity.day`, which no domain constant names) in place of the hand-written `HOME_QUERIES`, Log a call's chosen client and Log the call (closing, forgetting the client and opening their conversation with `log: 'call'`, nothing until a client is chosen), whether Back up now shows (partners and managers) and Back up now (`backup.create`, invalidating through a new `BACK_UP_QUERIES` of `BACKUP_QUERIES`, `HOME_SUMMARY_QUERIES` and `HEALTH_QUERIES` in place of the hand-written keys, with the same toasts), and the buttons' size (small when compact); nothing the quick actions work out is worked out anywhere else, so nothing new moves to `@shared/domain`; `QuickActionsView` draws the buttons (Add a client, New task and Log a call still `WriteButton`, Back up now a `GlassButton`), a slot for Add a client or New task that the container fills, and Log a call (still `GlassModal` with `ClientPicker`) from what it returns, with the same words and test ids, and raises no presenter-lint warning; with P3.163a and P3.163b, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/insights`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-quick-actions`
   - Commit: `refactor(insights): split QuickActions into a hook and a presenter`
+
+- [ ] P3.163a Pin what Home's quick actions show, open and back up
+  - Why: R-06; §3H: no renderer test other than `tests/renderer/slots.test.tsx` exercises `QuickActions.tsx`, so a characterisation test pins it, as it is, before the container moves onto its hook and presenter in P3.163b; split off P3.163 under rule 2.
+  - Files: `tests/renderer/insights/quick-actions.test.tsx` (new)
+  - Depends on: none
+  - Acceptance: with a fake main process and made-up data, the test draws `QuickActions` (its named export): a group named Quick actions with Add a client, New task and Log a call, and Back up now for a partner or a manager but not for staff; Add a client opens the Add a client dialog and New task the task dialog, and closing either reads `home.summary` again; Log a call opens Log a call with Log the call held until a client is chosen, then Log the call closes it and opens `communications` for that client with `log: 'call'`; Cancel closes it without moving; Back up now sends `backup.create` and says Backup made with the file's name, or The backup couldn’t be made with the reason on a refusal; nothing in the test reaches the network or touches `QuickActions.tsx`.
+  - Verify: `npm test -- tests/renderer/insights/quick-actions.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-quick-actions`
+  - Commit: `test(insights): pin what Home's quick actions show, open and back up`
+
+- [ ] P3.163b Draw Home's quick actions from their hook and presenter
+  - Why: R-06, D-06; split off P3.163 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as the container stops calling the API and `useQueryClient()`.
+  - Files: `src/renderer/src/screens/home/QuickActions.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.163, P3.163a
+  - Acceptance: `QuickActions.tsx` keeps its file name and its `QuickActions` export with the same props (`compact`, through `QuickActionsProps` re-exported from `useQuickActions.ts`), so `screens/home/HomeScreen.tsx` and the tests import it unchanged; it calls `useQuickActions()` and draws `QuickActionsView` with what it returns, filling the dialog slot with `QuickAddDialog` or `TaskDialog` (a new task, its client link shown) while one is open, and no longer calls the API or `useQueryClient()`; `API_BASELINE` and `QUERY_CLIENT_BASELINE` in the presenter ratchet each fall by one in the same commit; P3.163a's test and the other tests in `tests/renderer/insights` pass unchanged; the split acceptance in §3G holds for P3.163, P3.163a and this task together.
+  - Verify: `npm test -- tests/renderer/insights tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-quick-actions`
+  - Commit: `refactor(insights): draw Home's quick actions from their hook and presenter`
 
 - [ ] P3.164 Split `screens/auth/NewPasswordForm.tsx`
   - Why: R-06 (81 lines; 0 q, 1 m, 0 e, 0 c)
