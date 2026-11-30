@@ -41,14 +41,35 @@
  * so in one notice and removes the marker. Later starts pass the flag to
  * useAuditKey(), so the entries keyed on the other PC are checked by their
  * links only. A file without the flag is read and written as before.
+ *
+ * On a shared network folder (07 §58.3, OD-108; with the networkFolders
+ * switch on), several PCs write the log in turn, each under its own key.
+ * Step 3 then passes `network` (this PC's identity id and computer name, and
+ * whether step 2 took a new strict lease), and `file` is this PC's own key
+ * file in its PC folder, beside the folder's database key and named by the
+ * same digest (networkAuditKeyFile(), P9.46); an audit-key.json in the
+ * network root is never read. The file records this PC's stretches
+ * (`"stretches": [id, …]`, the ids of the switch-overs it recorded), which
+ * are passed to useAuditKey() (P9.52). At each new lease this PC starts a
+ * stretch of its own (startNewKeyedStretch(), naming the PC in the
+ * switch-over's `after`, so audit_log gets no new column and its hash rules
+ * don't change) unless the newest entry is already in one of its own
+ * stretches. With no file there, a new key is made and sealed there and a
+ * stretch started, even when the log already holds another PC's switch-over
+ * (expected on a network folder, unlike a missing file in a local root),
+ * with one start-up notice. The restore's marker and the check for a
+ * database older than the switch-over belong to a local root: on a network
+ * folder an older file is refused before this step (P9.53). Without
+ * `network`, everything above is as it was.
  */
 import { randomBytes } from 'node:crypto'
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { dataRootDigest, PC_KEYS_FOLDER, type RootProbe } from '../app/paths'
 import type { Db } from '../db/connection'
 import type { KeyProtector } from '../db/key-file'
 import { removeWithRetry, renameWithRetry, writeFileAtomic } from '../system/atomic-write'
-import { AUDIT_KEYED_ACTION, startKeyedChain, startNewKeyedStretch, useAuditKey } from './audit'
+import { AUDIT_KEYED_ACTION, startKeyedChain, startNewKeyedStretch, useAuditKey, type StretchPc } from './audit'
 
 /** The file's name in the data folder. */
 export const AUDIT_KEY_FILE = 'audit-key.json'
@@ -61,6 +82,16 @@ export function auditKeyAfterRestorePath(file: string): string {
   return join(dirname(file), AUDIT_KEY_AFTER_RESTORE)
 }
 
+/**
+ * A network root's audit key file, with the networkFolders switch on (07
+ * §58.3): in this PC's folder, beside the root's database key and named by
+ * the same digest of the root's real path (dataRootDigest(), P9.46).
+ */
+export function networkAuditKeyFile(pcFolder: string, root: string, probe?: RootProbe): string {
+  if (!pcFolder.trim()) throw new Error('A network folder’s audit key is kept in this PC’s folder, and no PC folder was given.')
+  return join(pcFolder, PC_KEYS_FOLDER, `audit-key-${dataRootDigest(root, probe)}.json`)
+}
+
 interface AuditKeyFileContents {
   version: 1
   /** The 32-byte key, as 64 hex characters, sealed by the key store, in base64. */
@@ -70,6 +101,8 @@ interface AuditKeyFileContents {
   keyedFromId: number | null
   /** Written only when true: the keyed entries before `keyedFromId` were keyed on another PC (07 §44.2). */
   keyedElsewhereBefore?: true
+  /** A network root's file only (07 §58.3): the switch-overs of this PC's own stretches, in order. */
+  stretches?: number[]
 }
 
 export interface AuditKeyStartup {
@@ -81,6 +114,20 @@ export interface AuditKeyStartup {
   now: Date
   notice: (level: 'info' | 'warning', message: string) => void
   line: (message: string) => void
+  /**
+   * For a network root with the networkFolders switch on (07 §58.3): `file`
+   * is then this PC's own (networkAuditKeyFile()), and this PC keys its own
+   * stretches of the log. Absent: today's path, unchanged.
+   */
+  network?: NetworkAuditKey
+}
+
+/** What a network root's start needs to key this PC's own stretches (07 §58.3, OD-108). */
+export interface NetworkAuditKey {
+  /** This PC's identity id and computer name, as the strict lease names them; each of its switch-overs names them in its `after`. */
+  pc: StretchPc
+  /** True when step 2 took a new strict lease: this PC starts a stretch unless the newest entry is already in one of its own. */
+  newLease: boolean
 }
 
 export type AuditKeyOutcome =
@@ -108,7 +155,8 @@ function readContents(file: string): AuditKeyFileContents | null {
     const v = JSON.parse(readFileSync(file, 'utf8')) as Partial<AuditKeyFileContents>
     if (v.version !== 1 || typeof v.wrappedKey !== 'string' || v.wrappedKey === '' || typeof v.createdAt !== 'string') return null
     const keyedFromId = typeof v.keyedFromId === 'number' && Number.isInteger(v.keyedFromId) && v.keyedFromId > 0 ? v.keyedFromId : null
-    return { version: 1, wrappedKey: v.wrappedKey, createdAt: v.createdAt, keyedFromId, ...(v.keyedElsewhereBefore === true ? { keyedElsewhereBefore: true as const } : {}) }
+    const stretches = Array.isArray(v.stretches) && v.stretches.every((id) => Number.isInteger(id) && id > 0) ? { stretches: [...v.stretches] } : {}
+    return { version: 1, wrappedKey: v.wrappedKey, createdAt: v.createdAt, keyedFromId, ...(v.keyedElsewhereBefore === true ? { keyedElsewhereBefore: true as const } : {}), ...stretches }
   } catch {
     return null
   }
@@ -153,6 +201,12 @@ const missingNotice = (keyedFromId: number): string =>
 /** The log's earliest switch-over entry, found by its action and entity (never through the app_meta cache); null: the log isn't keyed. */
 function earliestSwitchOver(db: Db): number | null {
   const row = db.prepare("SELECT id FROM audit_log WHERE action = ? AND entity = 'audit_log' ORDER BY id LIMIT 1").get(AUDIT_KEYED_ACTION) as { id: number } | undefined
+  return row?.id ?? null
+}
+
+/** The log's newest switch-over entry, found as earliestSwitchOver() finds the earliest: the newest entry is in its stretch (null: none). */
+function newestSwitchOver(db: Db): number | null {
+  const row = db.prepare("SELECT id FROM audit_log WHERE action = ? AND entity = 'audit_log' ORDER BY id DESC LIMIT 1").get(AUDIT_KEYED_ACTION) as { id: number } | undefined
   return row?.id ?? null
 }
 
@@ -230,10 +284,59 @@ function keyNewStretch(deps: AuditKeyStartup, store: KeyProtector | null, marker
   return { state: 'keyed', created: true, keyedFromId: switchOver }
 }
 
+const NETWORK_NOTICE = 'This PC keys its own part of the practice’s audit log. Parts written on other PCs are checked there.'
+
+/**
+ * A network root's start (07 §58.3): this PC's own key in its PC folder, its
+ * stretches from the file given to the audit log, and a stretch of its own
+ * started at a new lease unless the newest entry is already in one of them.
+ */
+function startNetworkAuditKey(deps: AuditKeyStartup, store: KeyProtector | null, network: NetworkAuditKey): AuditKeyOutcome {
+  let contents: AuditKeyFileContents | null
+  let key: Buffer | null
+  let created = false
+  if (existsSync(deps.file)) {
+    contents = readContents(deps.file)
+    key = store && contents ? unseal(store, contents) : null
+    if (!contents || !key) {
+      deps.notice('warning', LOCKED_NOTICE)
+      deps.line('audit key: this PC’s key for the network folder is present but can’t be unsealed here; chain left as it is')
+      return { state: 'locked' }
+    }
+  } else {
+    if (!store) {
+      deps.line('audit key: no OS key store on this PC; audit chain stays unkeyed')
+      return { state: 'no_key_store' }
+    }
+    // Another PC's switch-over in the log is expected here: each PC keys its own stretches, so a new key adopts none of them.
+    key = randomBytes(32)
+    contents = { version: 1, wrappedKey: store.protect(key.toString('hex')).toString('base64'), createdAt: deps.now.toISOString(), keyedFromId: null, stretches: [] }
+    mkdirSync(dirname(deps.file), { recursive: true })
+    writeContents(deps.file, contents)
+    created = true
+    deps.notice('info', NETWORK_NOTICE)
+    deps.line('audit key: made and sealed by the OS key store, in this PC’s folder for the network folder')
+  }
+
+  const stretches = [...new Set(contents.stretches ?? [])].sort((a, b) => a - b)
+  useAuditKey(key, null, false, stretches)
+  const newest = newestSwitchOver(deps.db)
+  const inOwn = newest !== null && stretches.includes(newest)
+  if (stretches.length > 0 && (inOwn || !network.newLease)) {
+    if (!inOwn) deps.line('audit key: the newest audit entry isn’t in this PC’s stretches, and no new lease was taken; no stretch started')
+    return { state: 'keyed', created, keyedFromId: stretches[stretches.length - 1] }
+  }
+  const switchOver = startNewKeyedStretch(deps.db, deps.now, network.pc) as number
+  writeContents(deps.file, { ...contents, keyedFromId: switchOver, stretches: [...stretches, switchOver] })
+  deps.line(`audit key: this PC’s stretch of the network folder’s audit log keyed from entry ${switchOver}`)
+  return { state: 'keyed', created, keyedFromId: switchOver }
+}
+
 /** Loads (or, on first run, makes) the audit MAC key, gives it to the audit log, and keys the chain. */
 export function startAuditKey(deps: AuditKeyStartup): AuditKeyOutcome {
   const store = keyStore(deps.protector)
   useAuditKey(null)
+  if (deps.network) return startNetworkAuditKey(deps, store, deps.network)
   const marker = auditKeyAfterRestorePath(deps.file)
   if (existsSync(marker)) {
     const fresh = keyNewStretch(deps, store, marker)

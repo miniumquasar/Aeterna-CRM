@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AUDIT_KEY_AFTER_RESTORE, AUDIT_KEY_FILE, auditKeyAfterRestorePath, startAuditKey, type AuditKeyStartup } from '@main/access/audit-key'
-import { AUDIT_HEAD_KEY, AUDIT_KEYED_ACTION, entryHash, recordChange, useAuditKey, verifyAuditChain } from '@main/access/audit'
+import { AUDIT_KEY_AFTER_RESTORE, AUDIT_KEY_FILE, auditKeyAfterRestorePath, networkAuditKeyFile, startAuditKey, type AuditKeyStartup } from '@main/access/audit-key'
+import { AUDIT_HEAD_KEY, AUDIT_KEYED_ACTION, entryHash, recordChange, useAuditKey, verifyAuditChain, type StretchPc } from '@main/access/audit'
+import { dataPathsFor, dataRootDigest, type RootProbe } from '@main/app/paths'
 import { applyPendingRestore, restoreMarkerPath, type RestorePaths } from '@main/backup/restore'
 import { readDatabaseKey, writeDatabaseKey, type KeyProtector } from '@main/db/key-file'
 import { actorFor, createTestDb } from '../helpers/db'
@@ -431,5 +432,162 @@ describe('a keyed log whose key file is missing (P2.46b)', () => {
       expect(existsSync(file)).toBe(true)
       useAuditKey(null)
     }
+  })
+})
+
+describe('a network folder’s audit key, kept on each PC (07 §58.3, OD-108)', () => {
+  const NOW = new Date('2026-11-15T10:00:00Z')
+  const NOTICE = 'This PC keys its own part of the practice’s audit log. Parts written on other PCs are checked there.'
+  type Pc = 'A' | 'B'
+  const PCS: Record<Pc, StretchPc> = { A: { pcId: 'A'.repeat(26), pc: 'PC-A' }, B: { pcId: 'B'.repeat(26), pc: 'PC-B' } }
+  type OnPcs = Record<Pc, { file: string; store: KeyProtector }>
+
+  /** Two PCs on one network root: each its own PC folder (its keys folder not made yet) and its own key store. */
+  function twoPcs(root: string): OnPcs {
+    return {
+      A: { file: networkAuditKeyFile(tempDir(), root), store: fakeKeyStore('pat-on-a') },
+      B: { file: networkAuditKeyFile(tempDir(), root), store: fakeKeyStore('sam-on-b') }
+    }
+  }
+
+  /** Step 3 on `pc`, after step 2 took a new strict lease (or, with `newLease` false, only loading its key to check the log). */
+  function startOn(db: Db, on: OnPcs, pc: Pc, newLease = true): { outcome: ReturnType<typeof startAuditKey>; notices: Array<[string, string]> } {
+    const notices: Array<[string, string]> = []
+    const deps: AuditKeyStartup = {
+      db,
+      file: on[pc].file,
+      protector: on[pc].store,
+      now: NOW,
+      notice: (level, message) => notices.push([level, message]),
+      line: () => {},
+      network: { pc: PCS[pc], newLease }
+    }
+    return { outcome: startAuditKey(deps), notices }
+  }
+
+  const switchOvers = (db: Db): unknown[] => rows(db).filter((r) => r.action === AUDIT_KEYED_ACTION).map((r) => r.id)
+  const stretchesIn = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8')).stretches
+
+  function edit(db: Db, id: number): void {
+    db.exec('DROP TRIGGER IF EXISTS audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = ?").run(id)
+  }
+
+  it('keeps the key in this PC’s folder, beside the folder’s database key and named by the same digest', () => {
+    const probe: RootProbe = { platform: 'win32', isNetworkDrive: () => false }
+    const root = '\\\\office-nas\\practice\\AETERNA CRM'
+    const pcFolder = join(tempDir(), 'pc')
+    const paths = dataPathsFor(root, probe, { pcFolder, networkFolders: true })
+    expect(paths.kind).toBe('network')
+    expect(basename(paths.keyFile)).toBe(`database-key-${dataRootDigest(root, probe)}.json`)
+    expect(networkAuditKeyFile(pcFolder, root, probe)).toBe(join(dirname(paths.keyFile), `audit-key-${dataRootDigest(root, probe)}.json`))
+    expect(() => networkAuditKeyFile(' ', root, probe)).toThrow(/PC’s folder/)
+  })
+
+  it('makes this PC’s key in its folder and starts its stretch, with one notice, never reading a key file in the root', () => {
+    const root = tempDir()
+    // Read, this would be a damaged file: today's path would say the key can't be opened here.
+    writeFileSync(join(root, AUDIT_KEY_FILE), '{ not json')
+    const { db } = createTestDb()
+    write(db, 2)
+    const on = twoPcs(root)
+    const { outcome, notices } = startOn(db, on, 'A')
+    expect(outcome).toEqual({ state: 'keyed', created: true, keyedFromId: 3 })
+    expect(notices).toEqual([['info', NOTICE]])
+    expect(readdirSync(root)).toEqual([AUDIT_KEY_FILE])
+    expect(readFileSync(join(root, AUDIT_KEY_FILE), 'utf8')).toBe('{ not json')
+    const contents = JSON.parse(readFileSync(on.A.file, 'utf8'))
+    expect(contents).toMatchObject({ version: 1, keyedFromId: 3, stretches: [3], createdAt: NOW.toISOString() })
+    expect(Buffer.from(contents.wrappedKey, 'base64').toString('utf8')).toMatch(/^sealed-for-pat-on-a:[0-9a-f]{64}$/)
+    if (process.platform !== 'win32') expect(statSync(on.A.file).mode & 0o777).toBe(0o600)
+    expect(rows(db)[2]).toMatchObject({ id: 3, action: AUDIT_KEYED_ACTION, entity: 'audit_log' })
+    expect(JSON.parse(rows(db)[2].after_json as string)).toEqual(PCS.A)
+    write(db, 1)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 4 })
+  })
+
+  it('starts no stretch at a new lease while the newest entry is already in one of this PC’s own', () => {
+    const { db } = createTestDb()
+    const on = twoPcs(tempDir())
+    startOn(db, on, 'A')
+    write(db, 2)
+    const before = readFileSync(on.A.file, 'utf8')
+    useAuditKey(null)
+    expect(startOn(db, on, 'A')).toEqual({ outcome: { state: 'keyed', created: false, keyedFromId: 1 }, notices: [] })
+    expect(readFileSync(on.A.file, 'utf8')).toBe(before)
+    expect(switchOvers(db)).toEqual([1])
+    write(db, 1)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 4 })
+  })
+
+  it('makes a second PC its own key and stretch on its first start, though the log already holds the first PC’s switch-over', () => {
+    const { db } = createTestDb()
+    const on = twoPcs(tempDir())
+    write(db, 1)
+    startOn(db, on, 'A')
+    write(db, 1)
+    useAuditKey(null)
+    const { outcome, notices } = startOn(db, on, 'B')
+    expect(outcome).toEqual({ state: 'keyed', created: true, keyedFromId: 4 })
+    expect(notices).toEqual([['info', NOTICE]])
+    expect(stretchesIn(on.B.file)).toEqual([4])
+    expect(stretchesIn(on.A.file)).toEqual([2])
+    write(db, 1)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 5, otherStretches: [{ from: 2, to: 3, pc: 'PC-A' }] })
+  })
+
+  it('alternates two PCs on one database over four leases, each checking its own stretches and reporting the other’s', () => {
+    const { db } = createTestDb()
+    const on = twoPcs(tempDir())
+    write(db, 2)
+    const leases: Array<{ pc: Pc; switchOver: number; others: Array<{ from: number; to: number; pc: string }> }> = [
+      { pc: 'A', switchOver: 3, others: [] },
+      { pc: 'B', switchOver: 6, others: [{ from: 3, to: 5, pc: 'PC-A' }] },
+      { pc: 'A', switchOver: 9, others: [{ from: 6, to: 8, pc: 'PC-B' }] },
+      {
+        pc: 'B',
+        switchOver: 12,
+        others: [
+          { from: 3, to: 5, pc: 'PC-A' },
+          { from: 9, to: 11, pc: 'PC-A' }
+        ]
+      }
+    ]
+    leases.forEach(({ pc, switchOver, others }, i) => {
+      useAuditKey(null)
+      const { outcome, notices } = startOn(db, on, pc)
+      expect(outcome).toEqual({ state: 'keyed', created: i < 2, keyedFromId: switchOver })
+      expect(notices).toEqual(i < 2 ? [['info', NOTICE]] : [])
+      write(db, 2)
+      expect(verifyAuditChain(db)).toEqual(others.length > 0 ? { ok: true, entries: switchOver + 2, otherStretches: others } : { ok: true, entries: switchOver + 2 })
+    })
+    expect(switchOvers(db)).toEqual([3, 6, 9, 12])
+    expect(stretchesIn(on.A.file)).toEqual([3, 9])
+    expect(stretchesIn(on.B.file)).toEqual([6, 12])
+    expect(rows(db).filter((r) => r.action === AUDIT_KEYED_ACTION).map((r) => JSON.parse(r.after_json as string).pc)).toEqual(['PC-A', 'PC-B', 'PC-A', 'PC-B'])
+
+    // Each PC checks the log as it stands, loading its key without a new lease.
+    const checkOn = (pc: Pc): ReturnType<typeof verifyAuditChain> => {
+      useAuditKey(null)
+      startOn(db, on, pc, false)
+      return verifyAuditChain(db)
+    }
+    expect(checkOn('A')).toEqual({
+      ok: true,
+      entries: 14,
+      otherStretches: [
+        { from: 6, to: 8, pc: 'PC-B' },
+        { from: 12, to: 14, pc: 'PC-B' }
+      ]
+    })
+    expect(switchOvers(db)).toEqual([3, 6, 9, 12])
+
+    // An entry changed in A's stretch is found on A, and B, which can't check it, still reports that stretch.
+    edit(db, 10)
+    expect(checkOn('A')).toMatchObject({ ok: false, firstBadId: 10, reason: 'changed' })
+    expect(checkOn('B')).toMatchObject({ ok: true, otherStretches: [{ from: 3, to: 5 }, { from: 9, to: 11 }] })
+    // And one in B's stretch is found on B.
+    edit(db, 13)
+    expect(checkOn('B')).toMatchObject({ ok: false, firstBadId: 13, reason: 'changed' })
   })
 })

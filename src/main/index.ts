@@ -80,7 +80,7 @@ import { recordCrash, startCrashReports, writeCrashReport } from './system/crash
 import { convertStoredDocumentsAtStart, runConversions } from './startup/conversions'
 import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { osKeyProtector } from './app/key-store'
-import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
+import { AUDIT_KEY_FILE, networkAuditKeyFile, startAuditKey } from './access/audit-key'
 import { buildAutoClose, KEEP_OPEN_FILE, type AutoCloseBuild } from './startup/auto-close'
 import { takeStartupLease, type StartupLeaseHeld } from './startup/data-folder'
 import { showStartupError } from './startup/error-window'
@@ -94,6 +94,9 @@ let heldLease: HeldLease | null = null
 
 /** What step 2 took, with the choices it was taken by: the later steps read it. */
 let startupLease: StartupLeaseHeld | null = null
+
+/** This PC's folder (pcFolderFor), as step 2 found it: a network folder's keys are kept there (07 §58.3). */
+let thisPcFolder: string | null = null
 
 /** For a network folder's strict lease, the handle the app holds and the lease gate on it (app/lease-gate.ts); null otherwise. */
 let leaseGuard: NetworkFolderGuard | null = null
@@ -216,6 +219,7 @@ async function start(): Promise<void> {
     if (guarded !== 'proceed') return null
     const ignored: string[] = []
     const pcFolder = pcFolderFor(appData, process.env, installed)
+    thisPcFolder = pcFolder.folder
     const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: installed, warn: (m) => ignored.push(m) }), undefined, {
       pcFolder: pcFolder.folder,
       networkFolders: SEVERAL_PCS.networkFolders
@@ -291,14 +295,18 @@ async function start(): Promise<void> {
     copyBeforeMigrations(opened.db, paths, MIGRATIONS, { now: () => new Date(), line: (message) => runner.line(message) })
     const result = migrate(opened.db, MIGRATIONS, log().child('migrate'))
     runner.line(`migrations: ${result.applied.length} applied, ${result.total} in all`)
-    // The audit chain's MAC key, sealed by the OS key store, never in the database file (OD-12).
+    // The audit chain's MAC key, sealed by the OS key store, never in the database file (OD-12). A network folder's
+    // strict lease (a network root with the switch on): this PC's own key in its PC folder, the root's audit-key.json
+    // never read, and a stretch of this PC's own from the new lease step 2 took (07 §58.3).
+    const strict = startupLease?.kind === 'strict' ? startupLease : null
     startAuditKey({
       db: opened.db,
-      file: join(paths.root, AUDIT_KEY_FILE),
+      file: strict ? networkAuditKeyFile(thisPcFolder ?? '', paths.root) : join(paths.root, AUDIT_KEY_FILE),
       protector: osKeyProtector(),
       now: new Date(),
       notice: addStartupNotice,
-      line: (message) => runner.line(message)
+      line: (message) => runner.line(message),
+      ...(strict ? { network: { pc: { pcId: strict.identity.id, pc: strict.lease.lock.pc }, newLease: true } } : {})
     })
     const closed = closeAbandonedSessions(opened.db)
     if (closed) runner.line(`${closed} session(s) from the last run closed`)
