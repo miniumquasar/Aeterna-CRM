@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-import-kit`, from the integration branch at `1ba415a`; the app's code is as at `e05f5b9` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-import-kit`, from the integration branch at `1ba415a`; the app's code is as at `e7114a3` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 208 of 284 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 209 of 284 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **936 of 1121 done** |
+| **All** | | **937 of 1121 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 166 (55 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 166 (56 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4646,7 +4646,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(import): split the import kit into a hook and a presenter`
   - Note: ImportKitView.tsx now holds the import kit's drawn pieces and words (n, sizeWords, batchWords, totalsWords, SeverityBadge, BatchStatusBadge, and ImportReportView and BatchListView, which draw the report with each fold open or closed as its props say and the earlier imports with Undo from props) with the same words, classes and test ids and no presenter-lint warning; kit.tsx re-exports them by the same names, and ReportView and BatchList keep their names and props and draw their views, so importers do not change; the kit re-derives no rule that @shared/domain holds. The state and actions move into useImportKit.ts, with the ratchet baselines, in P3.111c (split off under rule 2). Targeted checks on e05f5b9: typecheck (tsconfig.web.json) and eslint on the two changed files pass with no warnings; no tests run; tests/renderer/import, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.111c Move the import kit's state and actions into its hook
+- [x] P3.111c Move the import kit's state and actions into its hook — e7114a3
   - Why: R-06; split off P3.111 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as `kit.tsx` stops calling the API and `useQueryClient()`, which makes the split four code files.
   - Files: `src/renderer/src/screens/import/useImportKit.ts` (new), `src/renderer/src/screens/import/kit.tsx`, `tests/renderer/presenter-ratchet.test.ts`
   - Depends on: P3.111
@@ -4654,6 +4654,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/import tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-import-kit`
   - Commit: `refactor(import): move the import kit's state and actions into its hook`
+  - Note: useImportKit.ts now holds useImportStatus (import.status), useRefreshEverything (every query read again after an import or an undo, as every register changed; no hand-written keys), the report's folds (which are open, What would change first unless compact) and Undo (the same ask, then import.undo, everything read again, with the same toasts); kit.tsx keeps its name and re-exports every name it had, so importers (useImportFlow.ts among them) do not change, ReportView and BatchList draw their views from the hook, and it no longer calls the API or useQueryClient(); the presenter ratchet's API_BASELINE falls from 72 to 71 and QUERY_CLIENT_BASELINE from 6 to 5 in the same commit (both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.111 the split acceptance holds. Targeted checks on e7114a3: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the three changed files pass; no tests run; tests/renderer/import, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.111a Say in the report which exclusions are loaded later, and where — 1c83df9
   - Why: `07_Onboarding_Corrections.md` §1, §8 (3); GAP-15. The report says passwords are "Never part of the import" while the panel loads them (`master-workbook.ts:775-776`); `ImportExclusion` carries only what, count and reason (`src/shared/contracts/import.ts:101-105`)
