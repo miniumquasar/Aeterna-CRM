@@ -4491,12 +4491,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.105 Split `components/system/DatabaseStatusBanner.tsx`
   - Why: R-06 (113 lines; 1 q, 0 m, 2 e, 0 c); GAP-UI-15 (shell component fetching data)
-  - Files: `src/renderer/src/components/system/DatabaseStatusBanner.tsx`, `src/renderer/src/components/system/DatabaseStatusBannerView.tsx` (new), `src/renderer/src/components/system/useDatabaseStatusBanner.ts` (new)
+  - Files: `src/renderer/src/components/system/DatabaseStatusBannerView.tsx` (new), `src/renderer/src/components/system/useDatabaseStatusBanner.ts` (new); the container `DatabaseStatusBanner.tsx` moves onto them in P3.105a (rule 2: with the presenter-ratchet baselines that fall with it, the split is four code files, as P3.101 and P3.103 found)
   - Depends on: P3.3, P3.49, P3.20
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useDatabaseStatusBanner()` holds the banner's query (`system.databaseStatus`, stale after 30 s and read every 60 s) and its two events (`system.statusChanged` and `backup.changed`, each invalidating through `DATABASE_STATUS_QUERIES`, defined and exported there as the banner's own read, since `BACKUP_QUERIES` would also refresh the backup overview and list on every status change), with the start-up notices put away (in `sessionStorage` under the same key, so each stays away until AETERNA CRM next starts), the failed checks in a row (worked out while rendering, as P3.20 left it) and the quiet line after three (GAP-AF-13), the backup line left out on Settings → Backups, Check again (reading the status now, with whether a check is under way) and Open Backups (`settings` `{ section: 'backups' }`), and gives null when there is nothing to say under the same rule as before; `DatabaseStatusBannerView.tsx` exports `DatabaseStatusBannerView`, which draws the stack (the unchecked line, the health banner with its title, tone, icon and urgency, the notices with Hide until AETERNA CRM next starts, and the backups line) from what the hook returns, with the same words, labels and `data-database-status`, and raises no presenter-lint warning; the banner has no raw `<table>`, and re-derives no rule that belongs in `@shared/domain`; `tests/renderer/backup/screens.test.tsx` already exercises the banner (the notices put away, the health and the backup line, nothing when all is well, and the line after three failed checks with Check again), so no characterisation test is added (§3H); with P3.105a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/backup`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-database-status-banner`
   - Commit: `refactor(backup): split DatabaseStatusBanner into a hook and a presenter`
+
+- [ ] P3.105a Draw the database status banner from its hook and presenter
+  - Why: R-06; GAP-UI-15; split off P3.105 under rule 2, because the presenter-ratchet baselines (rule 8) fall in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/components/system/DatabaseStatusBanner.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.105
+  - Acceptance: `DatabaseStatusBanner.tsx` keeps its file name and its `DatabaseStatusBanner` export (no props), so `AppShell.tsx` and the tests do not change; it calls `useDatabaseStatusBanner()` and draws `DatabaseStatusBannerView` with what it returns, or nothing when it returns null (`readDismissed`, `saveDismissed`, the tally and the banners go, now in the hook and the presenter); `API_BASELINE` in the presenter ratchet falls from 79 to 78 and `QUERY_CLIENT_BASELINE` from 11 to 10 in the same commit (the banner called `useQueryClient()` to invalidate by hand); the existing tests in `tests/renderer/backup` pass unchanged; the split acceptance in §3G holds for P3.105 and this task together.
+  - Verify: `npm test -- tests/renderer/backup tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-database-status-banner`
+  - Commit: `refactor(backup): draw the database status banner from its hook and presenter`
 
 - [ ] P3.106 Split the work kit
   - Why: R-06 (355 lines; 2 q, 0 m, 0 e, 0 c)
