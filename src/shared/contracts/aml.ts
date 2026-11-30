@@ -283,7 +283,23 @@ export interface DataIssue {
   resolvedAt: string | null
   waivedReason: string | null
   target: IssueTarget | null
+  /**
+   * A choose-a-value issue's two values (07 §9 row 5), for the dialog to show
+   * and to offer the other in one step (`issues.applyValue`); null (or
+   * absent) on every other issue, and on one about a sealed value (the NI
+   * number, the authentication code), which is put right on the client file.
+   */
+  values?: IssueValues | null
 }
+
+/**
+ * The two values of a choose-a-value issue, from `data_issues.params_json`:
+ * for `conflicting_value` (`choice: 'other'`), the value kept and the one
+ * the source gave that was set aside, each as the field holds it; for
+ * `due_date_differs_from_rule` (`choice: 'rule'`), the workbook's due date,
+ * which was kept, and the statutory rule's.
+ */
+export type IssueValues = { choice: 'other'; kept: string; other: string } | { choice: 'rule'; workbook: CivilDate; rule: CivilDate }
 
 export interface IssueListQuery {
   /** 'open' (default: open and in progress), 'all', 'resolved' or 'waived'. */
