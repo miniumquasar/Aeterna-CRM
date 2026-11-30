@@ -5023,12 +5023,21 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.139 Split the comms kit
   - Why: R-06 (232 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/comms/kit.tsx`, `src/renderer/src/screens/comms/CommsKitView.tsx` (new), `src/renderer/src/screens/comms/useCommsKit.ts` (new)
+  - Files: `src/renderer/src/screens/comms/kit.tsx`, `src/renderer/src/screens/comms/CommsKitView.tsx` (new); the hook `useCommsKit.ts` follows in P3.139a (rule 2: with the presenter-ratchet baseline that falls when `kit.tsx` stops calling the API, the split is four code files, as P3.155 found); the kit re-derives no shared rule (main never chooses recipients, and `insertAt` only edits text at the cursor; the labels, status and follow-up words and merge fields already come from `@shared/domain/comms`), so nothing moves under §3G (5)
   - Depends on: P3.3, P3.49, P3.27
-  - Acceptance: the split acceptance in §3G; every component the kit exports keeps its name and props, so importers do not change; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `CommsKitView.tsx` holds the kit's drawn pieces and words (`CHANNEL_ICONS`, `ChannelIcon`, `kindWords`, `itemTitle`, `StatusBadge`, `FollowUpBadge`, `happenedWords`, `MergeFieldPicker`, `CommsFormDialog` with its `CommsFormDialogProps`, and `Sub`) with the same words, classes, test ids and props, its labels and merge fields from `@shared/domain/comms`, and raises no presenter-lint warning; `kit.tsx` re-exports them by the same names, so the Communications screen, the client file's Communications and Documents tabs, the compose, log and template dialogs and the email settings do not change; the existing renderer tests pass unchanged; with P3.139a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/comms`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-comms-kit`
   - Commit: `refactor(comms): split the comms kit into a hook and a presenter`
+
+- [ ] P3.139a Move the comms kit's state and queries into its hook
+  - Why: R-06; split off P3.139 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as `kit.tsx` stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/comms/useCommsKit.ts` (new), `src/renderer/src/screens/comms/kit.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.139
+  - Acceptance: `useCommsKit.ts` holds `COMMS_QUERIES`, `useToday`, `useEmailStatus` (`email.status`, kept for a minute), who a message can go to (`Recipient`, `emailRecipients`, `phoneRecipients`) and `insertAt`, unchanged; the kit changes nothing itself, and the screens that do invalidate through `COMMS_QUERIES`; `kit.tsx` keeps its file name and re-exports every name it exported before (`Problem` and `Pair` among them), so importers do not change, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the kit never called `useQueryClient()`); the existing renderer tests pass unchanged; the split acceptance in §3G holds for P3.139 and this task together.
+  - Verify: `npm test -- tests/renderer/comms tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-comms-kit`
+  - Commit: `refactor(comms): move the comms kit's state and queries into its hook`
 
 - [ ] P3.140 Split `screens/compliance/AmlTab.tsx`
   - Why: R-06 (228 lines; 1 q, 0 m, 0 e, 0 c)
