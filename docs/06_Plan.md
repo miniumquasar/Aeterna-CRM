@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-aml-tab`, from the integration branch at `1ba415a`; the app's code is as at `b377120` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-client-aml-tab`, from the integration branch at `1ba415a`; the app's code is as at `8d03e46` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 228 of 295 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 229 of 296 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 35 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 327 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **956 of 1132 done** |
+| **All** | | **957 of 1133 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 255 (189 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 177 (75 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 178 (76 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -5157,14 +5157,24 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-client-file-screen`
   - Commit: `refactor(clients): split ClientFileScreen into a hook and a presenter`
 
-- [ ] P3.145 Split `screens/compliance/ClientAmlTab.tsx`
-  - Why: R-06 (172 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/ClientAmlTab.tsx`, `src/renderer/src/screens/compliance/ClientAmlTabView.tsx` (new), `src/renderer/src/screens/compliance/useClientAmlTab.ts` (new)
+- [x] P3.145 Split `screens/compliance/ClientAmlTab.tsx` — 8d03e46
+  - Why: R-06 (172 lines; 1 q, 0 m, 0 e, 0 c). `tests/renderer/aml/screens.test.tsx` draws the tab (the standing from the latest check and the checks on file, the ask for customer due diligence, the "kept on file" banner of a former client, recording a check through the dialog, and showing the ID document number), so §3H needs no characterisation row first.
+  - Files: `src/renderer/src/screens/compliance/ClientAmlTabView.tsx` (new), `src/renderer/src/screens/compliance/useClientAmlTab.ts` (new); the container `ClientAmlTab.tsx` moves onto them in P3.145a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.140 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useClientAmlTab(clientId)` holds the tab's query (`aml.forClient`: the problem with Try again under the same title, or the client's file as read), the latest check, the words of the "kept on file" banner for a client the practice no longer acts for (until when, when the relationship ended, and whether a partner may now delete the records), the client a new check is for, what a new check starts as (a review once a check is on file, customer due diligence before), and which check the dialog is open on (a new one, or a row's); the tab saves nothing itself (the check's dialog already invalidates through `AML_QUERIES`); the retention years and the ID evidence and verification labels come from `@shared/domain/aml`, not the contract; `ClientAmlTabView` draws the banner, the AML standing card with Record a check or a review, its two empty states, the checks on file (still `GlassTable`), the line under them, the problem and the loading state from what it returns, with a slot for the check's dialog that the container fills, the same words and test ids, and raises no presenter-lint warning; with P3.145a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-client-aml-tab`
   - Commit: `refactor(compliance): split ClientAmlTab into a hook and a presenter`
+  - Note: useClientAmlTab.ts holds the client file's aml.forClient query (the problem with Try again, or the file as read), the latest check, the words of the kept-on-file banner, the client a new check is for, what a new check starts as (a review once a check is on file, customer due diligence before) and which check the dialog is open on; the retention years and the ID evidence and verification labels come from @shared/domain/aml; ClientAmlTabView.tsx draws the tab from it with a slot for the check's dialog, the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.145a (split off under rule 2). Targeted checks on 8d03e46: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/aml, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [ ] P3.145a Draw the client file's AML tab from its hook and presenter
+  - Why: R-06; split off P3.145 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/ClientAmlTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.145
+  - Acceptance: `ClientAmlTab.tsx` keeps its file name and default export, so `clientFileTabs.ts` (which loads it lazily, and through it `tests/renderer/slots.test.tsx`, which draws every client file tab) and `tests/renderer/aml/screens.test.tsx` import it unchanged; it calls `useClientAmlTab(clientId)` and draws `ClientAmlTabView` with what it returns, filling the dialog slot with `AmlCheckDialog` (the check open, or none for a new one, the client, and what a new check starts as) while the dialog is open; the file no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/aml` pass unchanged; the split acceptance in §3G holds for P3.145 and this task together.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/slots.test.tsx tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-aml-tab`
+  - Commit: `refactor(compliance): draw the client file's AML tab from its hook and presenter`
 
 - [ ] P3.146 Split `screens/auth/people/InviteDialog.tsx`
   - Why: R-06 (167 lines; 0 q, 1 m, 0 e, 0 c)
