@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-aml-kit`, from the integration branch at `1ba415a`; the app's code is as at `cc7b1e2` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-aml-kit`, from the integration branch at `1ba415a`; the app's code is as at `ad3baf3` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 158 of 261 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 159 of 261 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 86 of 88 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **943 of 1121 done** |
+| **All** | | **944 of 1121 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 278 (248 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 143 (5 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 143 (6 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4754,7 +4754,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(aml): split the aml kit into a hook and a presenter`
   - Note: AmlKitView.tsx holds the aml kit's drawn pieces and words (the AML standing, risk, outcome, screening, issue status and severity pills, ReviewCell, screeningWords, WhenCell, orDash, and SealedIdNumberView drawing the sealed ID document number from props through SealedValue), with the same words, classes and props and the labels and tones from @shared/domain/aml; kit.tsx re-exports them by the same names and SealedIdNumber keeps its name and props and draws its view, so importers do not change; tests/renderer/aml/screens.test.tsx already exercises the kit, so no characterisation test; the queries and the number's state and actions move into useAmlKit.ts, with the ratchet baseline, in P3.142a (split off under rule 2). Targeted checks on cc7b1e2: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/aml and tests/renderer/compliance, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.142a Move the aml kit's state and actions into its hook
+- [x] P3.142a Move the aml kit's state and actions into its hook — ad3baf3
   - Why: R-06; split off P3.142 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as `kit.tsx` stops calling the API, which makes the split four code files.
   - Files: `src/renderer/src/screens/aml/useAmlKit.ts` (new), `src/renderer/src/screens/aml/kit.tsx`, `tests/renderer/presenter-ratchet.test.ts`
   - Depends on: P3.142
@@ -4762,6 +4762,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/aml tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-aml-kit`
   - Commit: `refactor(aml): move the aml kit's state and actions into its hook`
+  - Note: useAmlKit.ts holds AML_QUERIES and ISSUE_QUERIES, unchanged, and useSealedIdNumber(checkId, label): the number once shown, Show through aml.reveal (withReauth() with the ID-number reason when the password wasn't given lately, OD-7; any other refusal the same toast), Hide, and Copy, reading the number first while hidden; the kit changes no record, so it invalidates nothing. kit.tsx keeps its name and re-exports every name it exported before (Fact among them), SealedIdNumber keeps its name and props and draws SealedIdNumberView from the hook, so importers do not change, and the kit no longer calls the API; the presenter ratchet's API_BASELINE falls from 94 to 93 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.142 the split acceptance holds. Targeted checks on ad3baf3: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the three changed files pass; no tests run; tests/renderer/aml and tests/renderer/compliance, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.143 Split `screens/practice/PracticeScreen.tsx`
   - Why: R-06 (196 lines; 1 q, 0 m, 0 e, 0 c)
