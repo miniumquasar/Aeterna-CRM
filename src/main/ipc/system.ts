@@ -2,7 +2,10 @@
  * System handlers: the health check, facts about this copy, the database
  * status banner (locked, not saving, start-up notices, backups that need a
  * look), the crash reports kept on this PC (and the page's own errors, saved
- * as crash reports), and opening the data folder.
+ * as crash reports), and opening the data folder; where the data folder is
+ * (`data.location`), and during setup making or opening the practice in a
+ * shared network folder (`data.chooseNetworkFolder`, behind `networkFolders`;
+ * the rules are in ../app/network-folder.ts).
  * Owned by the backup domain. A background job looks at the database's health
  * every minute and tells the banner when it changes.
  */
@@ -10,10 +13,14 @@ import { createHash } from 'node:crypto'
 import { RENDERER_ERRORS_A_MINUTE, RENDERER_ERROR_KINDS, RENDERER_ERROR_MAX_BYTES, type DatabaseHealth, type DatabaseStatus, type RendererErrorReport, type StatusNotice } from '@shared/contracts/system'
 import { roleAtLeast } from '@shared/domain/roles'
 import { PRODUCT_NAME } from '@shared/product'
+import { SEVERAL_PCS } from '@shared/several-pcs'
 import { requireRole } from '../access/policy'
+import { thisComputer } from '../app/lease'
+import { chooseNetworkFolder } from '../app/network-folder'
 import { startupNotices } from '../app/notices'
-import { dataPaths } from '../app/paths'
+import { dataPaths, type DataPaths } from '../app/paths'
 import { runtimeInfo } from '../app/runtime'
+import { firmName, hasUsers } from '../auth/service'
 import { backupEnvironment } from '../backup/environment'
 import { backupPlatform } from '../backup/platform'
 import { backupProblem } from '../backup/service'
@@ -157,6 +164,34 @@ export function registerSystemHandlers(): void {
     if (problem) throw new UserFacingError('unavailable', `The data folder couldn’t be opened: ${problem}`)
     return { opened: true as const }
   })
+
+  handle('data.location', () => {
+    let paths: DataPaths
+    try {
+      paths = dataPaths()
+    } catch {
+      throw new UserFacingError('unavailable', 'The data folder isn’t set up yet.')
+    }
+    return { root: paths.root, kind: paths.kind }
+  })
+
+  handle('data.chooseNetworkFolder', (req, ctx) =>
+    chooseNetworkFolder(req, {
+      networkFolders: SEVERAL_PCS.networkFolders,
+      // Setup is needed while nobody can sign in and no firm has been saved (07 §41).
+      setupNeeded: () => !hasUsers(ctx.db) && !firmName(ctx.db),
+      chooseFolder: (title) => backupPlatform().chooseFolder(title),
+      appData: async () => (await import('electron')).app.getPath('appData'),
+      env: process.env,
+      packaged: runtimeInfo().packaged,
+      self: thisComputer(),
+      now: () => ctx.now(),
+      // As backup.restartToRestore restarts: soon after the answer, so the window gets it first.
+      restart: () => void setTimeout(() => backupPlatform().relaunch(), 1200),
+      log: (message) => ctx.log.info(message),
+      warn: (message) => ctx.log.warn(message)
+    })
+  )
 
   handle('system.crashReports', (_req, ctx) => {
     requireRole(ctx.actor, 'manager', 'see the crash reports')
