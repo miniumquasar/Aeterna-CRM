@@ -12,7 +12,9 @@
  *     can be added, changed or deleted except what this list keeps open
  *     (the channels flagged allowWhenReadOnly; 01_PRD.md §6.3):
  *       signing in and out, invitations, password changes, sign-out time
- *       and setup (auth.*, account.*, setup.*);
+ *       and setup, with making or opening a new practice in a shared
+ *       network folder (auth.*, account.*, setup.*,
+ *       data.chooseNetworkFolder);
  *       people (people.*) and the firm's details (firm.update);
  *       backups, restores and the recovery sheet (backup.*, recovery.*,
  *       unlock.*);
