@@ -5,7 +5,8 @@
  * is lost, and the tabs for email addresses, history, logins, data issues
  * and what was left out, on the tab its route names (`params.tab`); the
  * email addresses' tab is HeldEmailsTab.tsx, the history tab
- * HistoryTab.tsx and the logins tab LoginsTab.tsx, each with its own hook.
+ * HistoryTab.tsx, the logins tab LoginsTab.tsx, the data issues tab
+ * IssuesTab.tsx and the left-out tab LeftOutTab.tsx, each with its own hook.
  * No sidebar entry: reached from Import, Settings → Import, the import's
  * done panel and Go to….
  * Partners only (OD-19 (a)). Nothing opens a dialog or asks for a password
@@ -19,6 +20,8 @@ import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { useCorrections, type CorrectionsReady, type CorrectionsTab, type CorrectionsTiles } from './useCorrections'
 import HeldEmailsTab from './HeldEmailsTab'
 import HistoryTab from './HistoryTab'
+import IssuesTab from './IssuesTab'
+import LeftOutTab from './LeftOutTab'
 import LoginsTab from './LoginsTab'
 
 const TAB_LABELS: readonly { id: CorrectionsTab; label: string; icon: LucideIcon }[] = [
@@ -124,9 +127,8 @@ function Tiles({ tiles: t }: { tiles: CorrectionsTiles }): JSX.Element {
   )
 }
 
-/** The chosen tab: how much waits there, or its empty state (07 §4.2). */
+/** The chosen tab, each drawn by its own component with its own loading, error and empty states (07 §4.2). */
 function TabBody({ c }: { c: CorrectionsReady }): JSX.Element {
-  const t = c.tiles
   switch (c.tab) {
     case 'history':
       // The periods kept as history, found by client, with Sweep…; its own loading, error and empty states (P5.27).
@@ -135,18 +137,11 @@ function TabBody({ c }: { c: CorrectionsReady }): JSX.Element {
       // Choose the workbook… with the passwords panel, and the logins held with no client; its own states (P5.29).
       return <LoginsTab />
     case 'issues':
-      return t.issues.open === 0 ? (
-        <EmptyState size="sm" icon={TriangleAlert} tone="success" title="No data issues are open" />
-      ) : (
-        <EmptyState
-          size="sm"
-          icon={TriangleAlert}
-          title={`${plural(t.issues.open, 'data issue')} open`}
-          body={t.issues.needFixing ? `${formatCount(t.issues.needFixing)} need${t.issues.needFixing === 1 ? 's' : ''} fixing.` : 'None need fixing.'}
-        />
-      )
+      // The import's open data issues by kind, each with Open the register on that kind; its own states (P5.32).
+      return <IssuesTab />
     case 'leftOut':
-      return <EmptyState size="sm" icon={ListX} title="Left out on purpose" body="Anything you left out of an import comes in when you run the import again without it: only what is missing is added." />
+      // What each import left out on purpose, newest first, with Import again; its own states (P5.32).
+      return <LeftOutTab />
     default:
       // The held email rows, masked, with Show and the discards; its own loading, error and empty states (P5.25).
       return <HeldEmailsTab />
