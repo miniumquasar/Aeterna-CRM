@@ -354,6 +354,43 @@ describe('with networkFolders on and a network root', () => {
     expect(logged).toContain('The lock couldn’t be read just now.')
   })
 
+  it('hands the strict lease’s loss on after logging it, once per loss, and logs a throw from it (P9.50a)', async () => {
+    const other: DataLease = { version: 1, pc: 'OFFICE-2', user: 'ben', since: T0.toISOString(), heartbeat: T0.toISOString() }
+    const heard: Array<{ holder: DataLease | null; logged: string | undefined }> = []
+    const h = harness({ kind: 'network', switches: ON, options: { onLost: (holder) => void heard.push({ holder, logged: h.log.lines.at(-1) }) } })
+    await run(h)
+    const { o } = h.strictHolds[0]
+    o.onLost?.(other)
+    o.onLost?.(null)
+    expect(heard.map((x) => x.holder)).toEqual([other, null])
+    expect(heard[0].logged).toMatch(/\[lease\].*This PC no longer holds the network folder’s lease: OFFICE-2 \(ben\) since/)
+    expect(heard[1].logged).toContain('This PC no longer holds the network folder’s lease: its lock has gone')
+
+    const throwing = harness({
+      kind: 'network',
+      switches: ON,
+      options: {
+        onLost: () => {
+          throw new Error('the gate broke')
+        }
+      }
+    })
+    await run(throwing)
+    expect(() => throwing.strictHolds[0].o.onLost?.(other)).not.toThrow()
+    expect(throwing.log.lines.join('\n')).toContain('The network folder’s lease was lost, and closing the practice’s data for it failed.')
+  })
+
+  it('never hands a loss on for today’s lease', async () => {
+    const heard: Array<DataLease | null> = []
+    for (const setup of [{ kind: 'local' as const, switches: ON }, { kind: 'network' as const, switches: OFF }, { kind: 'local' as const, switches: OFF }]) {
+      const h = harness({ ...setup, options: { onLost: (holder) => void heard.push(holder) } })
+      await expect(run(h)).resolves.toMatchObject({ kind: 'today' })
+      expect(h.strictHolds).toEqual([])
+      expect(Object.keys(h.takeToday[0])).not.toContain('onLost')
+    }
+    expect(heard).toEqual([])
+  })
+
   it('gives the strict lease back to be released at quit, as today’s is', async () => {
     const h = harness({ kind: 'network', switches: ON })
     const taken = await run(h)
@@ -536,5 +573,15 @@ describe('start-up step 2 in src/main/index.ts', () => {
     }
     visit(body)
     expect(conditions.filter((c) => /networkFolders|\.kind\b|dataMode|lease|strict/i.test(c))).toEqual([])
+  })
+
+  it('hands the strict lease’s loss to the lease gate (P9.50a)', () => {
+    const lease = dataFolderStep()
+      .statements.flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.declarations] : []))
+      .find((d) => ts.isIdentifier(d.name) && d.name.text === 'taken')
+    const call = lease?.initializer && ts.isAwaitExpression(lease.initializer) ? lease.initializer.expression : undefined
+    if (!call || !ts.isCallExpression(call) || !ts.isObjectLiteralExpression(call.arguments[0])) throw new Error('Step 2’s call to takeStartupLease was not found.')
+    const onLost = call.arguments[0].properties.find((p) => p.name && ts.isIdentifier(p.name) && p.name.text === 'onLost')
+    expect(onLost?.getText()).toBe('onLost: (holder) => leaseGuard?.gate.lost(holder)')
   })
 })

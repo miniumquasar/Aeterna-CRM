@@ -216,7 +216,9 @@ async function start(): Promise<void> {
       },
       window: windowFiles,
       log: log(),
-      line: (message) => runner.line(message)
+      line: (message) => runner.line(message),
+      // A strict lease lost to another PC closes the data through the lease gate, once step 3 has built it (P9.50).
+      onLost: (holder) => leaseGuard?.gate.lost(holder)
     })
     if (!taken) {
       runner.line('Quit was chosen while the data folder is in use on another PC; start-up stops.')

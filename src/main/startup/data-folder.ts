@@ -18,7 +18,9 @@
  * and while another PC holds the folder the in-use window watches its lock
  * by its counter (P6.3c): Checking… while it hasn't moved, Take over only for
  * a silent one, and Quit ending start-up as today. Its `onLost` is logged
- * (P9.50 acts on it), and it is released at quit as today's lease is.
+ * and then handed to the caller's `onLost` (the lease gate's `lost`, which
+ * closes the data: app/lease-gate.ts, P9.50), and it is released at quit as
+ * today's lease is.
  *
  * Start-up stops through the error window, before any lease is taken, when
  * the choices stop (a mode file from a newer version, or one naming way 3 or
@@ -119,6 +121,12 @@ export interface StartupLeaseOptions {
   log: Logger
   /** A line for the start-up log. */
   line: (message: string) => void
+  /**
+   * Hears the strict lease's loss, once per loss, after it is logged, with
+   * whoever has the folder now (null when that can't be said). Today's lease
+   * never calls it; a throw from it is logged and changes nothing about the lease.
+   */
+  onLost?: (holder: DataLease | null) => void
 }
 
 /** The lease step 2 holds, with the choices it was taken by (for the later steps, P9.50 onward). */
@@ -215,7 +223,14 @@ export async function takeStartupLease(o: StartupLeaseOptions, deps: DataFolderD
         now: o.now,
         stale,
         confirmTakeOver,
-        onLost: (holder) => leaseLog.warn(lostMessage(holder)),
+        onLost: (holder) => {
+          leaseLog.warn(lostMessage(holder))
+          try {
+            o.onLost?.(holder)
+          } catch (err) {
+            leaseLog.error('The network folder’s lease was lost, and closing the practice’s data for it failed.', err)
+          }
+        },
         onProblem: (message, err) => leaseLog.warn(message, err)
       }),
     watch: (onChange) => deps.watchLease(root, { self, onChange }),
