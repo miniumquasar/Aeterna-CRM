@@ -22,6 +22,10 @@
  *   <PC folder>/keys/database-key-<16 hex of SHA-256 of the root's real path>.json
  *
  * A key file already in a network root is left where it is and never read.
+ * A network root's logs stay on each PC too, in `<PC folder>/logs/` (and its
+ * crash reports beside them, src/main/system/crash-reports.ts), so each PC's
+ * lines are its own and nothing but the practice's data is written to the
+ * share (07 §15.3 item 5; P6.5a). A local root keeps `<root>/logs/`.
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
@@ -327,17 +331,19 @@ export interface DataPathsOptions extends RootKindOptions {
 /**
  * The data folder's paths. The kind is `dataRootKind`'s, with the same
  * options. With `networkFolders` on, a `network` root's key file is
- * `<pcFolder>/keys/database-key-<dataRootDigest>.json`; otherwise, and for
- * every local root, it is `<root>/database-key.json`, as before.
+ * `<pcFolder>/keys/database-key-<dataRootDigest>.json` and its logs are in
+ * `<pcFolder>/logs`; otherwise, and for every local root, they are
+ * `<root>/database-key.json` and `<root>/logs`, as before.
  */
 export function dataPathsFor(root: string, probe: RootProbe = hostProbe, options: DataPathsOptions = {}): DataPaths {
-  const logs = join(root, 'logs')
   const kind = dataRootKind(root, probe, options)
+  const onThisPc = kind === 'network' && options.networkFolders === true
+  const logs = onThisPc ? join(givenPcFolder(options.pcFolder), 'logs') : join(root, 'logs')
   return {
     root,
     kind,
     database: join(root, DATABASE_FILE),
-    keyFile: kind === 'network' && options.networkFolders ? networkKeyFile(root, probe, options.pcFolder) : join(root, KEY_FILE),
+    keyFile: onThisPc ? networkKeyFile(root, probe, options.pcFolder) : join(root, KEY_FILE),
     documents: join(root, 'documents'),
     backups: join(root, 'backups'),
     logs,
@@ -346,13 +352,18 @@ export function dataPathsFor(root: string, probe: RootProbe = hostProbe, options
   }
 }
 
-/** A network root's key file in the PC folder (07 §58.3). */
-function networkKeyFile(root: string, probe: RootProbe, pcFolder: string | undefined): string {
-  if (!pcFolder?.trim()) throw new Error('A network folder’s database key is kept in this PC’s folder, and no PC folder was given.')
-  return join(pcFolder, PC_KEYS_FOLDER, `database-key-${dataRootDigest(root, probe)}.json`)
+/** The PC folder a network root's key and logs are kept in, with the switch on; it must be given. */
+function givenPcFolder(pcFolder: string | undefined): string {
+  if (!pcFolder?.trim()) throw new Error('A network folder’s database key and logs are kept in this PC’s folder, and no PC folder was given.')
+  return pcFolder
 }
 
-/** Makes the data folders, and the folder the key file is in: the root, or for a network root with the switch on, the PC folder's `keys`. */
+/** A network root's key file in the PC folder (07 §58.3). */
+function networkKeyFile(root: string, probe: RootProbe, pcFolder: string | undefined): string {
+  return join(givenPcFolder(pcFolder), PC_KEYS_FOLDER, `database-key-${dataRootDigest(root, probe)}.json`)
+}
+
+/** Makes the data folders, the logs' folder and the folder the key file is in: in the root, or for a network root with the switch on, the PC folder's `logs` and `keys`. */
 export function ensureDataFolders(paths: DataPaths): void {
   for (const dir of [paths.root, paths.documents, paths.backups, paths.logs, dirname(paths.keyFile)]) mkdirSync(dir, { recursive: true })
 }

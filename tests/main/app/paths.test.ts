@@ -23,6 +23,7 @@ import {
   type RootProbe
 } from '@main/app/paths'
 import { KeyFileError, loadOrCreateDatabaseKey } from '@main/db/key-file'
+import { crashFolderFor } from '@main/system/crash-reports'
 
 const scratches: string[] = []
 function appDataWith(pointer?: string): string {
@@ -384,5 +385,44 @@ describe("a network folder's database key, with the networkFolders switch (P9.46
       })
     const naming = sources('src').filter((file) => /(?<![A-Z_])KEY_FILE\b/.test(readFileSync(join(ROOT, file), 'utf8')))
     expect(naming.sort()).toEqual(['src/main/app/paths.ts', 'src/main/startup/sync-guard.ts'])
+  })
+})
+
+describe("a network folder's logs and crash reports stay on this PC, with the networkFolders switch (P6.5a)", () => {
+  const pcFolder = join('/pc', 'AETERNA CRM')
+  const share = '\\\\office-nas\\practice\\AETERNA CRM'
+
+  it("keeps a network root's logs and crash reports in the PC folder, and the practice's data in the root", () => {
+    const paths = dataPathsFor(share, windows(), { networkFolders: true, pcFolder })
+    expect(paths).toMatchObject({
+      kind: 'network',
+      database: join(share, DATABASE_FILE),
+      documents: join(share, 'documents'),
+      backups: join(share, 'backups'),
+      logs: join(pcFolder, 'logs'),
+      startupLog: join(pcFolder, 'logs', 'startup.log'),
+      appLog: join(pcFolder, 'logs', 'app.log')
+    })
+    expect(crashFolderFor(paths)).toBe(join(pcFolder, 'crash-reports'))
+  })
+
+  it('keeps them in the root for a local root, and for every root with the switch off, as before', () => {
+    const local = dataPathsFor('C:\\Data', windows(), { networkFolders: true, pcFolder })
+    expect(local).toMatchObject({ kind: 'local', logs: join('C:\\Data', 'logs'), startupLog: join('C:\\Data', 'logs', 'startup.log'), appLog: join('C:\\Data', 'logs', 'app.log') })
+    expect(crashFolderFor(local)).toBe(join('C:\\Data', 'crash-reports'))
+    for (const options of [undefined, {}, { pcFolder }, { networkFolders: false, pcFolder }]) {
+      const paths = dataPathsFor(share, windows(), options)
+      expect(paths).toMatchObject({ kind: 'network', logs: join(share, 'logs'), startupLog: join(share, 'logs', 'startup.log'), appLog: join(share, 'logs', 'app.log') })
+      expect(crashFolderFor(paths)).toBe(join(share, 'crash-reports'))
+    }
+  })
+
+  it("makes the PC folder's logs folder, and none in a network root", () => {
+    const scratch = realpathSync.native(appDataWith())
+    const root = join(scratch, 'share', 'AETERNA CRM')
+    const paths = dataPathsFor(root, undefined, { networkFolders: true, env: { AETERNA_ROOT_KIND: 'network' }, packaged: false, pcFolder: join(scratch, 'pc') })
+    ensureDataFolders(paths)
+    expect(readdirSync(root).sort()).toEqual(['backups', 'documents'])
+    expect(readdirSync(join(scratch, 'pc')).sort()).toEqual([PC_KEYS_FOLDER, 'logs'])
   })
 })
