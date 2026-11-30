@@ -10,7 +10,13 @@
  *    again by Try again;
  *  - `import.commit`: the checked report put in (by its fingerprint), then
  *    everything read again, with its own toast;
- *  - `import.saveReport`: the report saved where the person chooses.
+ *  - `import.saveReport`: the report saved where the person chooses;
+ *  - `import.heldSummary`: read once the commit is done, for the soonest
+ *    day a held email address is deleted, named in the done panel's
+ *    sentence that nothing is lost (07 §4.2).
+ *
+ * Open Import corrections, in the done panel, goes to `importCorrections`
+ * (07 §4.3).
  *
  *   const f = useImportFlow({ imported, onImported })
  *   <ImportFlowView {...f} can={can} compact={compact} />
@@ -18,8 +24,10 @@
 import { useState } from 'react'
 import type { ImportCommitResult, ImportFileToken, ImportPreview } from '@shared/contracts/import'
 import { toast } from '@renderer/components/ui'
-import { call, errorMessage } from '@renderer/lib/api'
+import { call, errorMessage, useApiQuery } from '@renderer/lib/api'
+import { navigate } from '@renderer/stores/router'
 import { n, useRefreshEverything } from './kit'
+import { correctionsAssurance } from './useCorrections'
 
 /** What the flow is waiting on, if anything. */
 export type ImportFlowBusy = 'choose' | 'preview' | 'import' | 'save' | null
@@ -38,6 +46,12 @@ export interface ImportFlowState {
   preview: ImportPreview | null
   /** What the commit did, null until then. */
   done: ImportCommitResult | null
+  /**
+   * The sentence that nothing is lost, for the done panel (07 §4.2): null
+   * until the commit is done and the held summary has been read; it names
+   * the retention period when the summary can't be read.
+   */
+  assurance: string | null
   busy: ImportFlowBusy
   error: string | null
   /**
@@ -58,6 +72,8 @@ export interface ImportFlowState {
   commit: () => void
   /** Saves the report. */
   save: () => void
+  /** Opens Import corrections, where what the import held back is dealt with. */
+  openCorrections: () => void
 }
 
 export function useImportFlow({ imported = false, onImported }: ImportFlowOptions = {}): ImportFlowState {
@@ -67,6 +83,8 @@ export function useImportFlow({ imported = false, onImported }: ImportFlowOption
   const [busy, setBusy] = useState<ImportFlowBusy>(null)
   const [error, setError] = useState<string | null>(null)
   const refresh = useRefreshEverything()
+  // Once the commit is done: the soonest day a held email address is deleted, for the done panel's sentence.
+  const held = useApiQuery('import.heldSummary', undefined, { enabled: done !== null })
 
   const check = async (f: ImportFileToken): Promise<void> => {
     setError(null)
@@ -136,6 +154,7 @@ export function useImportFlow({ imported = false, onImported }: ImportFlowOption
     file,
     preview,
     done,
+    assurance: done && !held.isPending ? correctionsAssurance(held.data?.nextExpiry ?? null) : null,
     busy,
     error,
     unlinked,
@@ -146,6 +165,7 @@ export function useImportFlow({ imported = false, onImported }: ImportFlowOption
       if (file?.adapter) void check(file)
     },
     commit: () => void commit(),
-    save: () => void save()
+    save: () => void save(),
+    openCorrections: () => navigate('importCorrections')
   }
 }
