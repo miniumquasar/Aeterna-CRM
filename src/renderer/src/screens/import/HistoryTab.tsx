@@ -4,9 +4,10 @@
  * off the worklist. They are found by client with a search; each client
  * found with any is a group, a DeadlineTable whose row opens DeadlineDialog
  * (Mark filed, Not needed, Treat as live work), with a way to the client's
- * file. **Sweep…** is for the old open periods from the workbook (07 §6.4);
- * it changes deadlines, which is refused while read-only, so it is a
- * WriteButton, as the table's and the dialog's own buttons are. Visual only:
+ * file. **Sweep…** is for the old open periods from the workbook (07 §6.4):
+ * it opens SweepDialog, whose sweep changes deadlines, which is refused
+ * while read-only, so it is a WriteButton, as the table's and the dialogs'
+ * own buttons are. Visual only:
  * every call and all state are in useHistoryTab.ts. Owned by the import
  * domain.
  */
@@ -16,6 +17,7 @@ import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatCount, plural } from '@renderer/lib/format'
 import { DeadlineDialog } from '@renderer/screens/compliance/DeadlineDialog'
 import { DeadlineTable } from '@renderer/screens/compliance/DeadlineTable'
+import { SweepDialog } from './SweepDialog'
 import { HISTORY_SEARCH_LIMIT, useHistoryTab, type HistoryGroup, type HistoryTabReady } from './useHistoryTab'
 
 export default function HistoryTab(): JSX.Element {
@@ -43,6 +45,7 @@ export default function HistoryTab(): JSX.Element {
         </>
       )}
       {h.open && <DeadlineDialog deadline={h.open.deadline} mode={h.open.mode} onClose={h.closeDeadline} showClientLink />}
+      {h.sweeping && <SweepDialog onClose={h.closeSweep} />}
     </div>
   )
 }

@@ -11,8 +11,9 @@
  * the Email addresses tab opens it from a held row. The History tab (07
  * §4.2, §6) finds the periods kept as history by client, one table a
  * client, opens one in the deadline dialog (Mark filed, Not needed, Treat as
- * live work), follows a change in its group and its count, and offers
- * Sweep… even with none. The sweep dialog (07 §6.4, OD-52) counts each kind
+ * live work), follows a change in its group and its count, and opens the
+ * sweep dialog from Sweep…, even with none, following a sweep in its count.
+ * The sweep dialog (07 §6.4, OD-52) counts each kind
  * with something past due live as its days and choice change, offers only
  * Treat as history and Leave open for VAT returns, asks with the totals,
  * sweeps each kind chosen with the counts in its toast, and stays open
@@ -545,7 +546,8 @@ describe('the history tab', () => {
   })
 
   it('says so when there are none, and still offers Sweep…', async () => {
-    const bridge = installBridge({ 'import.heldSummary': () => ok(heldSummary({ periods: 0, clients: 0 })) })
+    const bridge = installBridge({ 'import.heldSummary': () => ok(heldSummary({ periods: 0, clients: 0 })), 'deadlines.sweep': () => ok({ matched: 0, changed: 0 }) })
+    const user = userEvent.setup()
     renderHistory()
     expect(await screen.findByText('No historic periods')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sweep…' })).toBeTruthy()
@@ -553,6 +555,48 @@ describe('the history tab', () => {
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(callsTo(bridge, 'clients.search')).toEqual([])
+    expect(callsTo(bridge, 'deadlines.sweep')).toEqual([])
+
+    // Sweep… opens the sweep dialog even with no historic periods.
+    await user.click(screen.getByRole('button', { name: 'Sweep…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Sweep the old open periods' })
+    expect(await within(dialog).findByText('Nothing to sweep')).toBeTruthy()
+  })
+
+  it('opens the sweep dialog from Sweep…, closes it again, and follows a sweep in its count', async () => {
+    let periods = 3
+    const bridge = installBridge({
+      'import.heldSummary': () => ok(heldSummary({ periods, clients: 2 })),
+      'deadlines.sweep': (req) => {
+        const r = req as SweepDeadlinesInput
+        if (!r.preview && r.action === 'historic') periods += sweepCounts(r).changed
+        return ok(sweepCounts(r))
+      }
+    })
+    const user = userEvent.setup()
+    renderHistory()
+    expect((await screen.findByTestId('history-explained')).textContent).toMatch(/^3 historic periods on 2 clients\. /)
+    // Nothing is counted, and nothing opens, until Sweep… is pressed.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(callsTo(bridge, 'deadlines.sweep')).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Sweep…' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Sweep the old open periods' })
+    expect(await within(dialog).findByRole('group', { name: 'Annual accounts' })).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await user.click(screen.getByRole('button', { name: 'Sweep…' }))
+    dialog = await screen.findByRole('dialog', { name: 'Sweep the old open periods' })
+    const statements = await within(dialog).findByRole('group', { name: 'Confirmation statement' })
+    await user.click(within(statements).getByRole('radio', { name: /^Treat as history/ }))
+    await waitFor(() => expect(within(dialog).getByTestId('sweep-total').textContent).toBe('140 periods to change'))
+    await user.click(within(dialog).getByTestId('sweep-apply'))
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Treat 140 confirmation statements as history?' })).getByRole('button', { name: 'Sweep' }))
+    expect(await screen.findByText('Swept 140 old open periods')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // The sweep reads the summary again, so the tab's count follows.
+    await waitFor(() => expect(screen.getByTestId('history-explained').textContent).toMatch(/^143 historic periods on 2 clients\. /))
   })
 })
 
