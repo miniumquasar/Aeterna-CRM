@@ -845,6 +845,7 @@ Three seconds after the last session ends, with a person on record and nothing h
 - **An unforeseen touch** of the closed handle opens the file for it, logs a warning ("…opened with nobody signed in, for …") naming the caller, and closes again three seconds on. The smoke run fails on such a line.
 - **Standing down.** A closing step that fails before the close leaves the data open, with the jobs running, for the rest of that run, and the log says why.
 - **The way back.** A file named `keep-open` in the data folder, read once at start-up, puts the app on the earlier path exactly: the raw connection, no gate, the jobs at step 9 (`ADMIN-GUIDE.md`).
+- **Closed at an I/O error (P9.54, 07 §55.2, §62 row 8).** `createDatabaseGate({ onIoError })` (`src/main/db/gate.ts`) watches what passes through its handle: its methods, the statements it prepares (with their iterators) and the transaction functions it makes. The first error whose code is `SQLITE_CANTOPEN` or in the `SQLITE_IOERR` family (`isIoError`) detaches the connection and closes it without a checkpoint, then calls `onIoError` once; the error still reaches its caller, and from then on every touch throws `DatabaseClosedError`, the opener is never asked and nothing can be attached. A constraint error, `SQLITE_BUSY` or `SQLITE_FULL` closes nothing, and `backup()`'s promise isn't watched (its errors can be the destination's). Without `onIoError` nothing is watched. Only a network folder's gate is given one (P9.54a).
 
 ---
 
