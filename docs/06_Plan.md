@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 219 of 293 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 219 of 295 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 37 of 46 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **951 of 1132 done** |
+| **All** | | **951 of 1134 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (194 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 175 (66 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 177 (66 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -5271,12 +5271,30 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.158 Split `screens/clients/tabs/ContactsTab.tsx`
   - Why: R-06 (114 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/clients/tabs/ContactsTab.tsx`, `src/renderer/src/screens/clients/tabs/ContactsTabView.tsx` (new), `src/renderer/src/screens/clients/tabs/useContactsTab.ts` (new)
+  - Files: `src/renderer/src/screens/clients/tabs/ContactsTabView.tsx` (new), `src/renderer/src/screens/clients/tabs/useContactsTab.ts` (new); no renderer test exercises the tab (`tests/renderer/clients/screens.test.tsx` answers `clients.contacts` but never opens the Contacts tab, and `screenshots.mjs` is a screenshot script), so its characterisation test is P3.158a (§3H), written against the container before it moves; the container `ContactsTab.tsx` moves onto the hook and presenter in P3.158b (rule 2: with the test, the presenter-ratchet baseline and the contract re-export baseline that fall with the container, the split is six code files, as P3.119 found); the tab re-derives one shared rule, the roles whose Companies House identity it shows (its `NEEDS_IDV`, the roles of `identityVerificationApplies` in `@shared/domain/clients`, which P3.119 moved there), so under §3G (5) the presenter takes that rule instead of a copy
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useContactsTab(clientId)` holds the tab's one query, `clients.contacts` for the client (the people at the client, the primary contact first, as main orders them), with the problem and Try again while it can't be read, and the contact open in `ContactDialog` over the tab (one opened from the table, or a new one from Add a contact) with its closing; the tab saves and invalidates nothing itself (`ContactDialog` adds, saves and removes a contact, invalidating through `CLIENT_QUERIES`); `ContactsTabView` draws the count line with Add a contact, the table with its four columns (the name with Primary and the job title; the role; the email and phone numbers, or None held; and the Companies House identity: its status, with the personal code, its note and its copy button, or Not needed, from `identityVerificationApplies`), the empty state with Add a contact, and the open dialog, from what the hook returns, with the same words and labels, importing `CONTACT_ROLE_LABELS`, `IDV_STATUS_LABELS` and `identityVerificationApplies` from `@shared/domain/clients`, and raises no presenter-lint warning; the table is already a `GlassTable`; with P3.158a and P3.158b, the split acceptance in §3G.
+  - Verify: `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-contacts-tab`
   - Commit: `refactor(clients): split ContactsTab into a hook and a presenter`
+
+- [ ] P3.158a Characterise the Contacts tab
+  - Why: R-06; §3H: no renderer test exercises `ContactsTab.tsx`, so a characterisation test pins what it does before P3.158b moves the container onto the hook and presenter.
+  - Files: `tests/renderer/clients/contacts-tab.test.tsx` (new)
+  - Depends on: P3.158
+  - Acceptance: with the clients test kit's fake bridge and made-up names only, the test renders `ContactsTab` as it is and pins: Loading the contacts… while `clients.contacts` is asked for the client; a refused read drawn as The contacts couldn’t be loaded, with Try again asking again; a client with no contacts drawn as No contacts yet with Add a contact, which opens the dialog to add one; the people at the client drawn with the count line, the primary contact's badge and job title, each role, the email and phone numbers or None held, and the Companies House identity: a director's status, Not needed for a plain contact, and, for a contact with a personal code on record whatever their role, its status, the code, its note and its copy button; and a row opened into that contact's dialog, closed again by Cancel.
+  - Verify: `npm test -- tests/renderer/clients/contacts-tab.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-contacts-tab`
+  - Commit: `test(clients): characterise the Contacts tab`
+
+- [ ] P3.158b Draw the Contacts tab from its hook and presenter
+  - Why: R-06; split off P3.158 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, and the contract re-export baseline (P3.171) with it, as the container's two imports of logic through `@shared/contracts/clients` (`CONTACT_ROLE_LABELS`, `IDV_STATUS_LABELS`) go, now taken by the presenter from `@shared/domain/clients`.
+  - Files: `src/renderer/src/screens/clients/tabs/ContactsTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.158, P3.158a
+  - Acceptance: `ContactsTab.tsx` keeps its file name and default export with the same props (`ClientFileTabProps`: `clientId`), so `clientFileTabs.ts` does not change; it calls `useContactsTab(clientId)` and draws `ClientProblem` (The contacts) or `Loading` (Loading the contacts…) as before, or `ContactsTabView` with what the hook returns (the columns, the tones, the copy of the identity roles, the empty state and the dialog go, now in the presenter and `@shared/domain/clients`); `API_BASELINE` in the presenter ratchet falls from 65 to 64 in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the contract re-export count (P3.171) falls by the container's two imports, from 715 to 713, and its `BASELINE` with it in the same commit; the existing tests in `tests/renderer/clients`, P3.158a's among them, pass unchanged; the split acceptance in §3G holds for P3.158, P3.158a and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-contacts-tab`
+  - Commit: `refactor(clients): draw the Contacts tab from its hook and presenter`
 
 - [ ] P3.159 Split `screens/practice/ConsentDialog.tsx`
   - Why: R-06 (112 lines; 0 q, 1 m, 0 e, 0 c)
