@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-contact-dialog`, from the integration branch at `1ba415a`; the app's code is as at `6654be2` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/split-contact-dialog`, from the integration branch at `1ba415a`; the app's code is as at `94a1fdf` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 200 of 284 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 201 of 284 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 37 of 46 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **932 of 1123 done** |
+| **All** | | **933 of 1123 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 257 (194 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 166 (47 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 166 (48 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -4743,7 +4743,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(clients): split ContactDialog into a hook and a presenter`
   - Note: useContactDialog.ts holds the contact form as typed (from the contact opened, or a new one whose identity verification is not known), the dialog's own checks (a name, emailProblem and phoneProblem) before main's refusal by field or under the fields, a change clearing its field's message, clients.saveContact and clients.removeContact (both through CLIENT_QUERIES) with their toasts, the ask before a removal and the dialog closed, and today in London as the latest date of birth; ContactDialogView.tsx draws the dialog from it with the same words and labels and no presenter-lint warning; the roles asked for a Companies House personal code move to @shared/domain/clients as identityVerificationApplies (ContactsTab.tsx keeps its own copy until its split, P3.158). No renderer test opens the dialog, so its characterisation test is P3.119a, and the container moves onto the hook and presenter, with the ratchet baseline, in P3.119b (split off under rule 2). Targeted checks on 6654be2: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the three changed files pass; tests not run (finish-fast, 23 Nov 2026); no screen changed yet, so no smoke; the full test, build and smoke wait for the merge.
 
-- [ ] P3.119a Characterise the contact dialog
+- [x] P3.119a Characterise the contact dialog — 94a1fdf
   - Why: R-06; §3H: no renderer test exercises `ContactDialog.tsx`, so a characterisation test pins what it does before P3.119b moves the container onto the hook and presenter.
   - Files: `tests/renderer/clients/contact-dialog.test.tsx` (new)
   - Depends on: P3.119
@@ -4751,6 +4751,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/clients/contact-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-contact-dialog`
   - Commit: `test(clients): characterise the contact dialog`
+  - Note: tests/renderer/clients/contact-dialog.test.tsx renders ContactDialog as it is, with the clients test kit's fake bridge and made-up names, and pins a new contact's title, the name asked for and an email or phone number that can't be right stopped with the sentences emailProblem and phoneProblem give before anything is sent, a change clearing its field's sentence, the fields typed sent to clients.saveContact with the client (trimmed, an empty one as null), then the toast and the dialog closed; the personal code and identity verification asked for a director, for a contact with a code on record whatever their role, and not for a plain contact; a contact opened sending its id with its title, Save contact and the toast; main's refusal of a field put by that field and cleared by a change, and of nothing under the fields; and Remove contact asking first, then clients.removeContact with the toast and the dialog closed, or nothing removed when the ask is cancelled. Targeted checks on 94a1fdf: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the test file pass; the test itself not run (finish-fast, 23 Nov 2026: no testing), so it waits for the merge's full test with the build and smoke.
 
 - [ ] P3.119b Draw the contact dialog from its hook and presenter
   - Why: R-06; split off P3.119 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
