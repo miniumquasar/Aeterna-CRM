@@ -19,7 +19,7 @@ import { DEADLINE_KIND_INFO, taxYearEnd, taxYearEndingIn, taxYearOf, vatAnnualRe
 import { parseVatStagger, type VatStaggerReading } from '@shared/domain/vat-stagger'
 import { compactReference } from '@shared/domain/references'
 import { nameKey } from '../../records/clients'
-import type { AdapterContext, CanonicalBundle, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
+import type { AdapterContext, CanonicalBundle, CanonicalChoice, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
 import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yearEnd, yesNo, type CellValue, type Checked } from '../core/normalise'
 import { rulesWontMake } from '../core/project'
 import { readSheet, readWorkbook, WorkbookChangedError, type SheetData, type SheetRecord } from '../core/xlsx'
@@ -334,10 +334,11 @@ export const masterWorkbook: ImportAdapter = {
     /** Reads an agent field: the practice's own name (Settings → Firm details) says "own agent" (C6.10a). */
     const ownAgent = V.filingRouteFor(ctx.firmName)
     const findings = new Map<string, CanonicalIssue>()
-    const finding = (kind: string, severity: CanonicalIssue['severity'], source: SourceRef, clientKey: string | null, title: string, detail: string | null = null, field: string | null = null, entity = SHEET_ENTITY[source.sheet] ?? 'import'): void => {
+    /** `choice`: the two values a choose-a-value finding offers (07 §9 row 5). */
+    const finding = (kind: string, severity: CanonicalIssue['severity'], source: SourceRef, clientKey: string | null, title: string, detail: string | null = null, field: string | null = null, entity = SHEET_ENTITY[source.sheet] ?? 'import', choice?: CanonicalChoice): void => {
       const key = `${kind}:${source.sheet}:${source.id}${field ? `:${field}` : ''}`
       if (findings.has(key)) return
-      findings.set(key, { key, source, clientKey, severity, kind, entity, field, title, detail, status: 'open', resolvedAt: null, waivedReason: null })
+      findings.set(key, { key, source, clientKey, severity, kind, entity, field, title, detail, status: 'open', resolvedAt: null, waivedReason: null, ...(choice ? { choice } : {}) })
     }
     const ref = (s: SheetData, r: SheetRecord, idCol: string): SourceRef => ({ sheet: s.name, row: r.row, id: text(r.values[idCol]) ?? `row-${r.row}` })
     const date = (raw: CellValue, source: SourceRef, clientKey: string | null, field: string): CivilDate | null => {
@@ -458,7 +459,8 @@ export const masterWorkbook: ImportAdapter = {
     }
     const setOnClient = <K extends 'utr' | 'nino' | 'authCode' | 'vatNumber' | 'ctUtr' | 'payeRef' | 'accountsOfficeRef'>(clientKey: string, field: K, value: string, source: SourceRef, column: string): void => {
       const c = clients.get(clientKey)!
-      if (c[field] && c[field] !== value) finding('conflicting_value', 'warning', source, clientKey, `Two different values for ${column} on one client; the first was kept`, 'Confirm which is right.', column)
+      const kept = c[field]
+      if (kept && kept !== value) finding('conflicting_value', 'warning', source, clientKey, `Two different values for ${column} on one client; the first was kept`, 'Confirm which is right.', column, undefined, { of: 'value', record: 'client', field, kept, other: value })
       else c[field] = value
     }
 
@@ -524,7 +526,8 @@ export const masterWorkbook: ImportAdapter = {
         notes: null
       })
       if (!code) return
-      if (contact.personalCode && contact.personalCode !== code) finding('conflicting_value', 'warning', source, clientKey, 'Two different personal codes for the same director', 'Confirm the code with the director.', 'PERSONAL_CODE')
+      if (contact.personalCode && contact.personalCode !== code)
+        finding('conflicting_value', 'warning', source, clientKey, 'Two different personal codes for the same director', 'Confirm the code with the director.', 'PERSONAL_CODE', undefined, { of: 'value', record: 'contact', field: 'personalCode', kept: contact.personalCode, other: code })
       else contact.personalCode = code
       if (!name) finding('code_without_director', 'warning', source, clientKey, 'Personal code recorded with no director name', 'Add the director’s name so the code is held against the right person.', 'DIRECTOR_NAME')
     }
@@ -809,7 +812,7 @@ export const masterWorkbook: ImportAdapter = {
         }
         schemes.set(sk, scheme)
       } else if (aoValue && scheme.accountsOfficeRef && aoValue !== scheme.accountsOfficeRef) {
-        finding('conflicting_value', 'warning', source, clientKey, 'Two Accounts Office references for one PAYE scheme', null, 'ACCOUNTS_OFFICE_REF')
+        finding('conflicting_value', 'warning', source, clientKey, 'Two Accounts Office references for one PAYE scheme', null, 'ACCOUNTS_OFFICE_REF', undefined, { of: 'value', record: 'payroll_scheme', field: 'accountsOfficeRef', kept: scheme.accountsOfficeRef, other: aoValue })
       } else scheme.accountsOfficeRef ??= aoValue
       const ty = taxYear(v.TAX_YEAR)
       const rti = lc(v.RTI_STATUS)

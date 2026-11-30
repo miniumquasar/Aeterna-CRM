@@ -23,7 +23,7 @@ import { addDeadline, editDeadline } from '@main/records/compliance/manual'
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
-import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeUtr, makeVat, staleFixtureSheets, withRows, writeFixtureWorkbook } from '../../fixtures/workbook'
+import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeUtr, makeVat, staleFixtureSheets, withRows, writeFixtureWorkbook, type Sheet } from '../../fixtures/workbook'
 import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
 import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
 import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
@@ -1679,4 +1679,66 @@ describe('a choose-a-value finding carries both values (P5.37a)', () => {
     // Every data issue intent names the column, so the engine's schema-drift guard checks it.
     expect(intents.filter((i) => i.table === 'data_issues').every((i) => 'params_json' in i.values)).toBe(true)
   })
+})
+
+/**
+ * 07 §9 row 5 (P5.37aa): the master workbook's conflicting-value findings
+ * name the value kept and the one set aside, and a commit writes them to the
+ * issue's params_json (none for a sealed value).
+ */
+describe('the workbook’s conflicting-value findings name both values (P5.37aa)', () => {
+  afterEach(() => {
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+  })
+
+  const otherUtr = makeUtr('111222333')
+  /** The fixture with several sheets' rows changed. */
+  const changed = (edits: Record<string, (rows: Sheet['rows']) => Sheet['rows']>): Sheet[] => fixtureSheets().map((s) => (edits[s.name] ? { ...s, rows: edits[s.name](s.rows) } : s))
+  /** Alder Bakery (C0001): CT-0002 gives a second, valid Corporation Tax UTR. */
+  const secondCtUtr = (rows: Sheet['rows']): Sheet['rows'] => rows.map((r) => (r[0] === 'CT-0002' ? [r[0], r[1], otherUtr, ...r.slice(3)] : r))
+
+  it('a client reference read twice, a director’s personal code and a PAYE scheme’s Accounts Office reference carry the value kept and the one set aside', async () => {
+    const sheets = changed({
+      Corporation_Tax: secondCtUtr,
+      // Tom Alder's second personal code, on a row of its own.
+      Confirmation_Statement: (rows) => [...rows, ['CS-0005', 'C0001', null, null, null, 'Not started', 'Q7R-K2LM-0000', 'Tom Alder', 'CH', null]],
+      // The 2026/27 row gives Alder's scheme a second Accounts Office reference.
+      Payroll_PAYE: (rows) => rows.map((r) => (r[0] === 'PAY-0002' ? [...r.slice(0, 4), '123pa 0065 4321', ...r.slice(5)] : r))
+    })
+    const bundle = await masterWorkbook.extract(await fixtureFile('conflicting-values.xlsx', sheets), { today: TODAY })
+    const choice = (key: string): unknown => bundle.findings.find((f) => f.key === key)?.choice
+    expect(choice('conflicting_value:Corporation_Tax:CT-0002:CT_UTR')).toEqual({ of: 'value', record: 'client', field: 'ctUtr', kept: UTR_ALDER, other: otherUtr })
+    expect(choice('conflicting_value:Confirmation_Statement:CS-0005:PERSONAL_CODE')).toEqual({ of: 'value', record: 'contact', field: 'personalCode', kept: 'Q7RK2LM9XZ4', other: 'Q7RK2LM0000' })
+    expect(choice('conflicting_value:Payroll_PAYE:PAY-0002:ACCOUNTS_OFFICE_REF')).toEqual({ of: 'value', record: 'payroll_scheme', field: 'accountsOfficeRef', kept: '123PA00123456', other: '123PA00654321' })
+    // `kept` is the value the bundle carries.
+    expect(bundle.clients.find((c) => c.key === 'C0001')?.ctUtr).toBe(UTR_ALDER)
+    expect(bundle.contacts.find((c) => c.clientKey === 'C0001' && c.name === 'Tom Alder')?.personalCode).toBe('Q7RK2LM9XZ4')
+    expect(bundle.payrollSchemes.find((s) => s.clientKey === 'C0001')?.accountsOfficeRef).toBe('123PA00123456')
+    // No other finding offers a value to choose.
+    expect(bundle.findings.filter((f) => f.choice && f.kind !== 'conflicting_value')).toEqual([])
+  })
+
+  it('after a commit, two Corporation Tax UTRs leave the issue both values, and two NINOs leave none in clear', async () => {
+    const { db } = freshDb()
+    const sheets = changed({
+      Corporation_Tax: secondCtUtr,
+      // A second Self Assessment row for Ann Alder (C0002) with another NINO.
+      Self_Assessment: (rows) => [...rows, ['SA-0003', 'C0002', UTR_ANN, 'AB654321C', null, null, null, null, null, 'Registered', null, null, null, 'HMRC', null]]
+    })
+    const file = await fixtureFile('conflicting-values-commit.xlsx', sheets)
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const issue = (key: string): Record<string, unknown> => db.prepare('SELECT * FROM data_issues WHERE dedupe_key = ?').get(`import:${key}`) as Record<string, unknown>
+    const ct = issue('conflicting_value:Corporation_Tax:CT-0002:CT_UTR')
+    expect(ct).toMatchObject({ kind: 'conflicting_value', client_id: clientByLegacy(db, 'C0001').id, field: 'CT_UTR' })
+    expect(JSON.parse(ct.params_json as string)).toEqual({ table: 'clients', column: 'ct_utr', kept: UTR_ALDER, other: otherUtr })
+    // The value kept is the one on the client.
+    expect(clientByLegacy(db, 'C0001').ct_utr).toBe(UTR_ALDER)
+    // A sealed value is never written in clear: the issue offers no one-click fix.
+    const ni = issue('conflicting_value:Self_Assessment:SA-0003:NINO')
+    expect(ni).toMatchObject({ kind: 'conflicting_value', client_id: clientByLegacy(db, 'C0002').id, field: 'NINO', params_json: null })
+    expect(JSON.stringify(ni)).not.toContain('AB654321C')
+    expect(JSON.stringify(ni)).not.toContain('AB123456C')
+  }, 60_000)
 })
