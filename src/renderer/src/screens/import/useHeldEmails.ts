@@ -18,11 +18,16 @@
  *  - `import.discardHeld`: the ticked rows still held, or every row still
  *    held that wasn't shown here (*Discard all unreviewed*), after asking
  *    (tone danger), at most HELD_DISCARD_MAX ids a call, invalidating the
- *    list and the summary behind the tiles.
+ *    list and the summary behind the tiles;
+ *  - **Attach to a client…** opens AttachHeldDialog (useAttachHeld.ts calls
+ *    `import.attributeHeld`) for one row still held: this hook holds which
+ *    row, as it was when opened, so the dialog stays on it while the list
+ *    refreshes behind it after the attachment.
  *
  * Showing and discarding both stay open while AETERNA CRM is read-only
  * (P5.23; 07 §10: a look, and deleting held personal data), so the tab
  * draws them as plain buttons, not WriteButtons, which would refuse them.
+ * Attaching is refused while read-only, so Attach to a client… is one.
  *
  *   const h = useHeldEmails()
  *   if (h.state === 'ready') h.show(row.id)
@@ -70,6 +75,11 @@ export interface HeldEmailsReady {
   /** Asks, then discards every listed row still held that wasn't shown here. */
   discardUnreviewed: () => void
   discarding: HeldEmailsDiscarding
+  /** The row Attach to a client… was pressed on, as it was then, or null. */
+  attaching: HeldRow | null
+  /** Opens Attach to a client… for one row still held. */
+  attach: (id: number) => void
+  closeAttach: () => void
 }
 
 export type HeldEmailsState = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | HeldEmailsReady
@@ -98,6 +108,7 @@ export function useHeldEmails(): HeldEmailsState {
   const [reviewed, setReviewed] = useState<ReadonlySet<number>>(() => new Set())
   const [showing, setShowing] = useState<number | null>(null)
   const [discarding, setDiscarding] = useState<HeldEmailsDiscarding>(null)
+  const [attaching, setAttaching] = useState<HeldRow | null>(null)
   const confirm = useConfirm()
   const discard = useApiMutation('import.discardHeld', { invalidates: ['import.heldList', 'import.heldSummary'] })
 
@@ -205,6 +216,9 @@ export function useHeldEmails(): HeldEmailsState {
     unreviewed: unreviewedIds.length,
     discardTicked: () => void discardTicked(),
     discardUnreviewed: () => void discardUnreviewed(),
-    discarding
+    discarding,
+    attaching,
+    attach: (id) => setAttaching(stillHeld.find((r) => r.id === id) ?? null),
+    closeAttach: () => setAttaching(null)
   }
 }

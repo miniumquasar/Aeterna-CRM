@@ -7,8 +7,8 @@
  * toast, and discards the ticked rows, or every row not shown here, after
  * asking. **Attach to a client…** (07 §4.2, §7.3) gives a held email address
  * or an orphan login to the client chosen, with the contact's name when the
- * workbook gives none, names the client in a toast and refreshes the list.
- * Made-up data only.
+ * workbook gives none, names the client in a toast and refreshes the list;
+ * the Email addresses tab opens it from a held row. Made-up data only.
  */
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -273,6 +273,48 @@ describe('attaching a held row to a client', () => {
     expect(await screen.findByText('Attached to Birch Accountants LLP')).toBeTruthy()
     expect(screen.getByText('The client already had a contact with this address, so none was added. It is no longer held here.')).toBeTruthy()
     expect(sent).toHaveLength(3)
+  })
+
+  it('opens from a held row of the Email addresses tab, and the row reads attached afterwards', async () => {
+    let rows: HeldRow[] = [
+      heldRow(),
+      heldRow({ id: 2, sourceRef: 'Email_Directory row 213 (EM-0458)', status: 'discarded', masked: null, resolvedAt: '2026-11-20T10:00:00.000Z', resolvedBy: { id: 1, name: 'Pat Partner' } })
+    ]
+    const bridge = installBridge({
+      'import.heldList': () => ok(rows),
+      'clients.search': () => ok([BIRCH]),
+      'import.attributeHeld': (req) => {
+        const r = req as HeldAttributeInput
+        rows = rows.map((row) => (row.id === r.id ? { ...row, status: 'attributed', masked: null, resolvedAt: '2026-11-30T10:00:00.000Z', resolvedBy: { id: 1, name: 'Pat Partner' } } : row))
+        return ok(attributed(r))
+      }
+    })
+    const user = userEvent.setup()
+    await renderTab()
+    await screen.findByTestId('held-email-1')
+    // Nothing opens at load, and a row no longer held offers nothing.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(screen.getByTestId('held-email-2')).queryByRole('button')).toBeNull()
+    const attachButton = (): HTMLElement => screen.getByRole('button', { name: 'Attach to a client: the email address from Email_Directory row 212 (EM-0457)' })
+
+    // Cancel closes it with nothing sent.
+    await user.click(attachButton())
+    let dialog = await screen.findByRole('dialog', { name: 'Attach the email address to a client' })
+    expect(within(dialog).getByText('Email_Directory row 212 (EM-0457)')).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(callsTo(bridge, 'import.attributeHeld')).toEqual([])
+
+    await user.click(attachButton())
+    dialog = await screen.findByRole('dialog', { name: 'Attach the email address to a client' })
+    await chooseBirch(user, dialog)
+    await user.click(within(dialog).getByTestId('attach-held'))
+    await waitFor(() => expect(callsTo(bridge, 'import.attributeHeld')).toEqual([{ id: 1, clientId: 9, name: null }]))
+    expect(await screen.findByText('Attached to Birch Accountants LLP')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(within(screen.getByTestId('held-email-1')).getByText('No longer held')).toBeTruthy())
+    expect(screen.getByText('Attached')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Attach to a client/ })).toBeNull()
   })
 
   it('serves an orphan login the same way, without a contact’s name', async () => {

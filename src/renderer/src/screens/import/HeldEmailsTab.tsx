@@ -3,17 +3,22 @@
  * rows the import held back, one a row with tick boxes (Row, Match words,
  * Client ref, Address masked, Expires, Status); **Show** on a held row
  * expands it to the address, the name on record and the workbook's notes,
- * after the password when main asks for it; **Discard** takes the ticked
+ * after the password when main asks for it; **Attach to a client…** on a
+ * held row opens AttachHeldDialog for it; **Discard** takes the ticked
  * rows and **Discard all unreviewed** every row still held that wasn't
  * shown here, each after asking. The address is never drawn until Show
- * answers, and never copied. Both actions stay open while read-only (P5.23;
- * 07 §10), so they are plain buttons. Visual only: every call and all state
- * are in useHeldEmails.ts. Owned by the import domain.
+ * answers, and never copied. Show and the discards stay open while
+ * read-only (P5.23; 07 §10), so they are plain buttons; attaching is
+ * refused then, so its button is a WriteButton. Visual only: every call and
+ * all state are in useHeldEmails.ts and useAttachHeld.ts. Owned by the
+ * import domain.
  */
-import { CircleCheck, Eye, EyeOff, Mail, SearchX, Trash2 } from 'lucide-react'
+import { CircleCheck, Eye, EyeOff, Link2, Mail, SearchX, Trash2 } from 'lucide-react'
 import type { HeldEmailValue, HeldRow, HeldRowStatus } from '@shared/contracts/import'
 import { EmptyState, Fact, GlassBadge, GlassButton, GlassTable, Loading, LoadProblem, Reference, SearchInput, type BadgeTone, type Column } from '@renderer/components/ui'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatCount, formatDate } from '@renderer/lib/format'
+import { AttachHeldDialog } from './AttachHeldDialog'
 import { useHeldEmails, type HeldEmailsReady } from './useHeldEmails'
 
 /** A held row's state, in words and a tone; the words say what the tone means. */
@@ -48,7 +53,17 @@ export default function HeldEmailsTab(): JSX.Element {
         dense
         empty={<EmptyState size="sm" icon={SearchX} title="No held email address matches the search" body="The search looks at where the row came from, the workbook’s CLIENT_ID and the address’s domain." />}
       />
+      {h.attaching && <AttachHeldDialog row={h.attaching} onClose={h.closeAttach} />}
     </div>
+  )
+}
+
+/** Attach to a client…, for a row still held. */
+function AttachButton({ row, h }: { row: HeldRow; h: HeldEmailsReady }): JSX.Element {
+  return (
+    <WriteButton size="sm" variant="ghost" icon={Link2} onClick={() => h.attach(row.id)} aria-label={`Attach to a client: the email address from ${row.sourceRef}`} data-print="hide">
+      Attach to a client…
+    </WriteButton>
   )
 }
 
@@ -87,8 +102,8 @@ function Toolbar({ h }: { h: HeldEmailsReady }): JSX.Element {
   )
 }
 
-/** A shown row: the address, the name on record and the workbook's notes, and Hide. */
-function ShownValue({ row, value, onHide }: { row: HeldRow; value: HeldEmailValue; onHide: () => void }): JSX.Element {
+/** A shown row: the address, the name on record and the workbook's notes, Hide, and Attach to a client…. */
+function ShownValue({ row, value, onHide, attach }: { row: HeldRow; value: HeldEmailValue; onHide: () => void; attach: JSX.Element }): JSX.Element {
   return (
     <div className="flex min-w-0 max-w-[24rem] flex-col gap-1.5 py-1.5">
       <dl className="grid gap-1.5">
@@ -98,16 +113,17 @@ function ShownValue({ row, value, onHide }: { row: HeldRow; value: HeldEmailValu
         <Fact label="Name on record">{value.nameOnRecord ?? muted('None given')}</Fact>
         <Fact label="Notes">{value.notes ?? muted('None')}</Fact>
       </dl>
-      <span>
+      <span className="flex flex-wrap items-center gap-1.5">
         <GlassButton size="sm" variant="ghost" icon={EyeOff} onClick={onHide} aria-label={`Hide the email address from ${row.sourceRef}`}>
           Hide
         </GlassButton>
+        {attach}
       </span>
     </div>
   )
 }
 
-/** The Address cell: the masked form and Show while held, the value once shown, nothing once gone. */
+/** The Address cell: the masked form, Show and Attach to a client… while held, the value once shown, nothing once gone. */
 function AddressCell({ row, h }: { row: HeldRow; h: HeldEmailsReady }): JSX.Element {
   const value = h.shown.get(row.id)
   return (
@@ -115,9 +131,9 @@ function AddressCell({ row, h }: { row: HeldRow; h: HeldEmailsReady }): JSX.Elem
       {row.status !== 'held' ? (
         muted('No longer held')
       ) : value ? (
-        <ShownValue row={row} value={value} onHide={() => h.hide(row.id)} />
+        <ShownValue row={row} value={value} onHide={() => h.hide(row.id)} attach={<AttachButton row={row} h={h} />} />
       ) : (
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
           {row.masked ? <Reference className="truncate">{row.masked}</Reference> : muted('Can’t be opened')}
           <GlassButton
             size="sm"
@@ -131,6 +147,8 @@ function AddressCell({ row, h }: { row: HeldRow; h: HeldEmailsReady }): JSX.Elem
           >
             Show
           </GlassButton>
+          {/* A value that can't be opened can't be attached (main says why); Discard is the way. */}
+          {row.masked && <AttachButton row={row} h={h} />}
         </span>
       )}
     </div>
