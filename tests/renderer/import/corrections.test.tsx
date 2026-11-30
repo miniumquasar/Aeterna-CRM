@@ -8,15 +8,21 @@
  * asking. **Attach to a client…** (07 §4.2, §7.3) gives a held email address
  * or an orphan login to the client chosen, with the contact's name when the
  * workbook gives none, names the client in a toast and refreshes the list;
- * the Email addresses tab opens it from a held row. Made-up data only.
+ * the Email addresses tab opens it from a held row. The History tab (07
+ * §4.2, §6) finds the periods kept as history by client, one table a
+ * client, opens one in the deadline dialog (Mark filed, Not needed, Treat as
+ * live work), follows a change in its group and its count, and offers
+ * Sweep… even with none. Made-up data only.
  */
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { HeldAttributeInput, HeldAttribution, HeldDiscardInput, HeldReveal, HeldRevealInput, HeldRow } from '@shared/contracts/import'
+import { CLIENT_DEADLINE_GROUPS, CLIENT_DEADLINE_GROUP_LABELS, type ClientDeadlines, type DeadlineClient, type DeadlineRow } from '@shared/contracts/compliance'
+import type { HeldAttributeInput, HeldAttribution, HeldDiscardInput, HeldReveal, HeldRevealInput, HeldRow, HeldSummary } from '@shared/contracts/import'
 import { AttachHeldDialog } from '@renderer/screens/import/AttachHeldDialog'
 import HeldEmailsTab from '@renderer/screens/import/HeldEmailsTab'
+import HistoryTab from '@renderer/screens/import/HistoryTab'
 import { Toaster } from '@renderer/components/ui'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
@@ -342,5 +348,197 @@ describe('attaching a held row to a client', () => {
     expect(await screen.findByText('Attached to Birch Accountants LLP')).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByText('The login is matched to this client the next time the workbook’s passwords are previewed.')).toBeTruthy()
+  })
+})
+
+const TODAY = '2026-11-30'
+const ALDER: DeadlineClient = { id: 1, code: 'CL0001', name: 'Alder Bakeries Ltd', type: 'company', noLonger: null }
+const BIRCH_CLIENT: DeadlineClient = { id: 9, code: 'CL0009', name: 'Birch Accountants LLP', type: 'llp', noLonger: 'Former client' }
+const CEDAR: DeadlineClient = { id: 4, code: 'CL0004', name: 'Cedar Joinery Ltd', type: 'company', noLonger: null }
+
+/** A client as the search finds it. */
+const found = (c: DeadlineClient): unknown => ({ id: c.id, code: c.code, name: c.name, type: c.type, status: c.noLonger ? 'former_client' : 'active', noLonger: c.noLonger, matchedOn: null, sameName: false })
+
+/** An open period the workbook listed with no outcome, kept as history (07 §6). */
+function historicRow(over: Partial<DeadlineRow>): DeadlineRow {
+  return {
+    id: 20,
+    client: ALDER,
+    kind: 'accounts',
+    kindLabel: 'Annual accounts',
+    period: 'Year ending 31 Mar 2019',
+    periodEnd: '2019-03-31',
+    periodStart: null,
+    taxYear: null,
+    dueDate: '2019-12-31',
+    daysLeft: -2526,
+    periodInProgress: false,
+    status: 'open',
+    historic: true,
+    urgency: null,
+    basis: 'As the master workbook gave it',
+    origin: 'imported',
+    assignee: null,
+    doneOn: null,
+    reference: null,
+    notNeededReason: null,
+    doneBy: null,
+    doneAt: null,
+    note: null,
+    submission: null,
+    submissionKind: null,
+    can: { change: true, assign: true },
+    ...over
+  }
+}
+
+const alderAccounts = historicRow({})
+const alderVat = historicRow({ id: 21, kind: 'vat_return', kindLabel: 'VAT return', period: 'Period ending 30 Jun 2019', periodEnd: '2019-06-30', dueDate: '2019-08-07', daysLeft: -2672, submissionKind: 'vat_return' })
+const birchCs = historicRow({ id: 30, client: BIRCH_CLIENT, kind: 'confirmation_statement', kindLabel: 'Confirmation statement', period: 'Review period ending 14 Feb 2020', periodEnd: '2020-02-14', dueDate: '2020-02-28', daysLeft: -2467 })
+
+function heldSummary(historic: HeldSummary['historic']): HeldSummary {
+  const none = { held: 0, attributed: 0, discarded: 0, expired: 0 }
+  return { counts: { email: { ...none }, login: { ...none } }, nextExpiry: null, loginsWaiting: null, historic }
+}
+
+function forClient(client: DeadlineClient, historic: DeadlineRow[]): ClientDeadlines {
+  return {
+    client,
+    open: [],
+    openGroups: CLIENT_DEADLINE_GROUPS.map((key) => ({ key, label: CLIENT_DEADLINE_GROUP_LABELS[key], count: 0, rows: [] })),
+    done: [],
+    historic,
+    cannotWorkOut: [],
+    noLonger: client.noLonger !== null,
+    stoppedOn: null,
+    tradingStoppedOn: null,
+    hiddenOpen: 0,
+    hasDeadlineServices: true,
+    today: TODAY
+  }
+}
+
+function renderHistory(): void {
+  renderWithApp(
+    <>
+      <HistoryTab />
+      <Toaster />
+    </>
+  )
+}
+
+const historySearch = (): HTMLElement => screen.getByRole('searchbox', { name: 'Find a client’s historic periods' })
+
+describe('the history tab', () => {
+  it('finds the historic periods by client, one table a client, and opens one in the deadline dialog', async () => {
+    const rows = [alderAccounts, alderVat, birchCs]
+    const bridge = installBridge({
+      'import.heldSummary': () => ok(heldSummary({ periods: 3, clients: 2 })),
+      'clients.search': () => ok([found(ALDER), found(BIRCH_CLIENT), found(CEDAR)]),
+      'deadlines.forClient': (req) => {
+        const id = (req as { clientId: number }).clientId
+        return ok(id === ALDER.id ? forClient(ALDER, [alderAccounts, alderVat]) : id === BIRCH_CLIENT.id ? forClient(BIRCH_CLIENT, [birchCs]) : forClient(CEDAR, []))
+      },
+      'deadlines.get': (req) => ok(rows.find((r) => r.id === (req as { id: number }).id)),
+      'people.directory': () => ok([])
+    })
+    const user = userEvent.setup()
+    renderHistory()
+
+    expect((await screen.findByTestId('history-explained')).textContent).toBe(
+      '3 historic periods on 2 clients. These were listed in the workbook with no outcome. They are on each client’s file as history and not on the worklist.'
+    )
+    // Nothing is read for the groups, and nothing opens, until a client is searched for.
+    expect(screen.getByText('Find a client')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sweep…' })).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(callsTo(bridge, 'clients.search')).toEqual([])
+    expect(callsTo(bridge, 'deadlines.forClient')).toEqual([])
+
+    await user.type(historySearch(), 'Ltd')
+    const alder = await screen.findByRole('table', { name: 'Historic periods for Alder Bakeries Ltd' })
+    expect(callsTo(bridge, 'clients.search').at(-1)).toEqual({ query: 'Ltd', limit: 12 })
+    expect(callsTo(bridge, 'deadlines.forClient')).toEqual(expect.arrayContaining([{ clientId: 1 }, { clientId: 9 }, { clientId: 4 }]))
+    expect(within(alder).getAllByRole('row')).toHaveLength(3)
+    expect(within(alder).getAllByText('No filing date recorded')).toHaveLength(2)
+    const birch = screen.getByTestId('history-client-9')
+    expect(within(birch).getByText('CL0009 · 1 historic period · Former client')).toBeTruthy()
+    expect(within(within(birch).getByRole('table', { name: 'Historic periods for Birch Accountants LLP' })).getAllByRole('row')).toHaveLength(2)
+    // A client found with none makes no group, only the line under them.
+    expect(screen.queryByTestId('history-client-4')).toBeNull()
+    expect(await screen.findByText('1 other client found has none.')).toBeTruthy()
+
+    // A row opens the deadline dialog with the historic period's three actions and a way to the client's file.
+    await user.click(within(alder).getByRole('row', { name: /Open Annual accounts for Alder Bakeries Ltd/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Annual accounts' })
+    for (const name of ['Treat as live work', 'Not needed…', 'Mark filed…', 'Open the client file']) expect(within(dialog).getByRole('button', { name })).toBeTruthy()
+    const summaries = callsTo(bridge, 'import.heldSummary').length
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Closing reads the summary again, so the count follows whatever the dialog changed.
+    await waitFor(() => expect(callsTo(bridge, 'import.heldSummary').length).toBeGreaterThan(summaries))
+  })
+
+  it('takes a period treated as live work out of its group, and the count follows', async () => {
+    let alderHistoric = [alderAccounts, alderVat]
+    const bridge = installBridge({
+      'import.heldSummary': () => ok(heldSummary({ periods: alderHistoric.length, clients: alderHistoric.length ? 1 : 0 })),
+      'clients.search': () => ok([found(ALDER)]),
+      'deadlines.forClient': () => ok(forClient(ALDER, alderHistoric)),
+      'deadlines.get': (req) => ok(alderHistoric.find((r) => r.id === (req as { id: number }).id) ?? { ...alderAccounts, historic: false, urgency: 'overdue' }),
+      'people.directory': () => ok([]),
+      'deadlines.setHistoric': (req) => {
+        const r = req as { id: number; historic: boolean }
+        alderHistoric = alderHistoric.filter((d) => d.id !== r.id)
+        return ok({ ...alderAccounts, historic: r.historic, urgency: 'overdue' })
+      }
+    })
+    const user = userEvent.setup()
+    renderHistory()
+    await user.type(await screen.findByRole('searchbox', { name: 'Find a client’s historic periods' }), 'Alder')
+    const alder = await screen.findByRole('table', { name: 'Historic periods for Alder Bakeries Ltd' })
+    await user.click(within(alder).getByRole('row', { name: /Open Annual accounts for Alder Bakeries Ltd/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Annual accounts' })
+    await user.click(within(dialog).getByRole('button', { name: 'Treat as live work' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Treat it as live work?' })
+    await user.click(within(question).getByRole('button', { name: 'Treat as live work' }))
+    await waitFor(() => expect(callsTo(bridge, 'deadlines.setHistoric')).toEqual([{ id: 20, historic: false }]))
+    expect(await screen.findByText('Annual accounts back on the worklist')).toBeTruthy()
+
+    // The group is read again behind the dialog: only the VAT return is left.
+    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Historic periods for Alder Bakeries Ltd' })).getAllByRole('row')).toHaveLength(2))
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Annual accounts' })).toBeNull())
+    await waitFor(() => expect(screen.getByTestId('history-explained').textContent).toMatch(/^1 historic period on 1 client\. /))
+  })
+
+  it('says when the search finds no client, or none with a historic period', async () => {
+    let answer: unknown[] = []
+    installBridge({
+      'import.heldSummary': () => ok(heldSummary({ periods: 3, clients: 2 })),
+      'clients.search': () => ok(answer),
+      'deadlines.forClient': () => ok(forClient(CEDAR, []))
+    })
+    const user = userEvent.setup()
+    renderHistory()
+    await user.type(await screen.findByRole('searchbox', { name: 'Find a client’s historic periods' }), 'Nobody')
+    expect(await screen.findByText('No client matches the search')).toBeTruthy()
+
+    answer = [found(CEDAR)]
+    await user.clear(historySearch())
+    await user.type(historySearch(), 'Cedar')
+    expect(await screen.findByText('None of the clients found has a historic period')).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('says so when there are none, and still offers Sweep…', async () => {
+    const bridge = installBridge({ 'import.heldSummary': () => ok(heldSummary({ periods: 0, clients: 0 })) })
+    renderHistory()
+    expect(await screen.findByText('No historic periods')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sweep…' })).toBeTruthy()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(callsTo(bridge, 'clients.search')).toEqual([])
   })
 })
