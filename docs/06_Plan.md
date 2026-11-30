@@ -4735,12 +4735,30 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 - [ ] P3.119 Split `screens/clients/dialogs/ContactDialog.tsx`
   - Why: R-06 (172 lines; 0 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/clients/dialogs/ContactDialog.tsx`, `src/renderer/src/screens/clients/dialogs/ContactDialogView.tsx` (new), `src/renderer/src/screens/clients/dialogs/useContactDialog.ts` (new)
+  - Files: `src/renderer/src/screens/clients/dialogs/ContactDialogView.tsx` (new), `src/renderer/src/screens/clients/dialogs/useContactDialog.ts` (new), `src/shared/domain/clients.ts` (the roles asked for a Companies House personal code, which the dialog re-derives as `ContactsTab.tsx` does, move there under §3G (5)); no renderer test opens the dialog (`tests/renderer/clients/screens.test.tsx` never opens the Contacts tab or Add a contact, and `screenshots.mjs` is a screenshot script), so its characterisation test is P3.119a (§3H), written against the container before it moves; the container `ContactDialog.tsx` moves onto the hook and presenter in P3.119b (rule 2: with the test and the presenter-ratchet baseline that falls with the container, the split is six code files, as P3.115 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useContactDialog(props)` holds the dialog's two mutations (`clients.saveContact` for Add contact or Save contact, sending the fields trimmed with an empty one as null, and the contact's id when one is opened, with its toast and the dialog closed; `clients.removeContact` for Remove contact after asking, with its toast and the dialog closed; both invalidating through `CLIENT_QUERIES`), the form as typed (from the contact opened, or a new contact whose identity verification is not known), the dialog's own checks (a name, and the email and phone numbers from `emailProblem` and `phoneProblem`) shown before main's refusal by field, or under the fields, a change clearing its field's message, whether the personal code and identity verification are asked for (`identityVerificationApplies` in `@shared/domain/clients`: a director, a person with significant control, a company secretary, an LLP member or a partner, or a code on record), and today in London as the latest date of birth; `ContactDialogView.tsx` exports `ContactDialogView`, which draws the form dialog, the fields and the primary contact's tick box from what the hook returns, with the same words and labels, and raises no presenter-lint warning; with P3.119a and P3.119b, the split acceptance in §3G.
+  - Verify: `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-contact-dialog`
   - Commit: `refactor(clients): split ContactDialog into a hook and a presenter`
+
+- [ ] P3.119a Characterise the contact dialog
+  - Why: R-06; §3H: no renderer test exercises `ContactDialog.tsx`, so a characterisation test pins what it does before P3.119b moves the container onto the hook and presenter.
+  - Files: `tests/renderer/clients/contact-dialog.test.tsx` (new)
+  - Depends on: P3.119
+  - Acceptance: with the clients test kit's fake bridge and made-up names only, the test renders `ContactDialog` as it is and pins: a new contact's title, the name asked for and an email or phone number that can't be right stopped with the sentences `emailProblem` and `phoneProblem` give before anything is sent, a change clearing its field's sentence; the fields typed sent to `clients.saveContact` with the client, trimmed and an empty one as null, then the toast that the contact was added and the dialog closed; the personal code and identity verification asked for a director and not for a plain contact, and for a contact with a code on record; a contact opened sending its id, with its title, Save contact and the toast that it was saved; main's refusal of a field put by that field, and of nothing under the fields; and Remove contact asking first, then `clients.removeContact` with the toast and the dialog closed.
+  - Verify: `npm test -- tests/renderer/clients/contact-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-contact-dialog`
+  - Commit: `test(clients): characterise the contact dialog`
+
+- [ ] P3.119b Draw the contact dialog from its hook and presenter
+  - Why: R-06; split off P3.119 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API.
+  - Files: `src/renderer/src/screens/clients/dialogs/ContactDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.119, P3.119a
+  - Acceptance: `ContactDialog.tsx` keeps its file name and its `ContactDialog` export with the same props (`clientId`, `contact`, `onClose`), so `ContactsTab.tsx`, `OverviewTab.tsx` and the tests do not change; it calls `useContactDialog()` and draws `ContactDialogView` with what it returns (the options and the roles asked for a personal code go, now in the presenter and `@shared/domain/clients`); `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); `tests/renderer/clients/contact-dialog.test.tsx` (P3.119a) and the existing tests in `tests/renderer/clients` pass unchanged; the split acceptance in §3G holds for P3.119, P3.119a and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-contact-dialog`
+  - Commit: `refactor(clients): draw the contact dialog from its hook and presenter`
 
 - [ ] P3.120 Split `screens/setup/SetupWizard.tsx`
   - Why: R-06 (159 lines; 1 q, 1 m, 0 e, 0 c)

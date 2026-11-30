@@ -89,6 +89,18 @@ export const IDV_STATUS_LABELS: Record<IdvStatus, string> = {
   not_required: 'Not needed'
 }
 
+/** The roles whose holder verifies their identity at Companies House. */
+const IDV_ROLES: ReadonlySet<ContactRole> = new Set<ContactRole>(['director', 'psc', 'secretary', 'member', 'partner'])
+
+/**
+ * Whether a contact's Companies House personal code and identity
+ * verification apply: their role verifies its identity there, or a code is
+ * already on record.
+ */
+export function identityVerificationApplies(role: ContactRole, personalCode: string | null | undefined): boolean {
+  return IDV_ROLES.has(role) || Boolean(personalCode)
+}
+
 // ── Services and fees ───────────────────────────────────────────────────────
 
 export const SERVICE_FREQUENCIES = ['one_off', 'weekly', 'monthly', 'quarterly', 'annual'] as const
