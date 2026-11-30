@@ -14,6 +14,15 @@
  * §56.1). The question is not a step: Yes opens the restore dialog, and No
  * starts the steps at Firm details, either as they stand or with Import
  * straight after the first partner. Once the firm is saved it doesn't return.
+ *
+ * With the networkFolders switch on (off until P9.59), a new practice is then
+ * asked where its data will live (DataPlaceChoice, question 2 of 07 §56.1),
+ * before Firm details: on this PC, or in a shared network folder, which
+ * restarts the app into the folder (every call in useNetworkFolder.ts). It is
+ * not a step either. Once the data folder is a shared network folder
+ * (`data.location`), the place is chosen, so neither question is asked. With
+ * the switch off, question 2 is skipped (only one place is built) and nothing
+ * is read.
  */
 import { Suspense, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -29,8 +38,10 @@ import { ReauthHost } from '@renderer/components/session/ReauthDialog'
 import { GlassPanel, Loading, LoadProblem } from '@renderer/components/ui'
 import { apiQueryKey, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { cx } from '@renderer/lib/cx'
+import { DataPlaceChoice } from './DataPlaceChoice'
 import { FirstRunChoice } from './FirstRunChoice'
 import { SETUP_STEPS, type SetupDraft, type SetupStep, type SetupStepId } from './steps'
+import { useNetworkFolder } from './useNetworkFolder'
 
 const PARTNER = SETUP_STEPS.findIndex((s) => s.id === 'partner')
 
@@ -67,14 +78,18 @@ export interface SetupWizardProps {
   status: AuthStatus
   /** Ask the first-run question (07 §41); the switch's value unless a test says otherwise. */
   firstRunChoice?: boolean
+  /** Ask where a new practice's data will live (07 §56.1, question 2); the switch's value unless a test says otherwise. */
+  networkFolders?: boolean
 }
 
-export function SetupWizard({ status, firstRunChoice = SEVERAL_PCS.firstRunChoice }: SetupWizardProps): JSX.Element {
+export function SetupWizard({ status, firstRunChoice = SEVERAL_PCS.firstRunChoice, networkFolders = SEVERAL_PCS.networkFolders }: SetupWizardProps): JSX.Element {
   const setup = useApiQuery('setup.status', undefined, { staleTime: 0 })
   const queryClient = useQueryClient()
   const [chosen, setChosen] = useState<SetupStepId | null>(null)
   const [newPractice, setNewPractice] = useState<NewPractice | null>(null)
+  const [thisPc, setThisPc] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  const place = useNetworkFolder({ enabled: networkFolders && status.setupNeeded })
   const [draft, setDraft] = useState<SetupDraft>({ firmName: status.firmName ?? '' })
   const progress = useApiMutation('setup.progress', {
     onSuccess: (data) => queryClient.setQueryData(apiQueryKey('setup.status', undefined), data)
@@ -109,19 +124,53 @@ export function SetupWizard({ status, firstRunChoice = SEVERAL_PCS.firstRunChoic
     </div>
   )
 
-  // The first-run question, before the steps: only while nobody can sign in and no firm is saved.
-  if (firstRunChoice && status.setupNeeded && !newPractice && stateOf('firm') !== 'done') {
+  const questionAside = (
+    <aside>
+      {heading}
+      {modeSwitch}
+    </aside>
+  )
+  // The questions come before the steps, and only while nobody can sign in and no firm is saved.
+  const beforeFirm = status.setupNeeded && stateOf('firm') !== 'done'
+  if (networkFolders && beforeFirm && place.locating) {
     return (
-      <Frame
-        aside={
-          <aside>
-            {heading}
-            {modeSwitch}
-          </aside>
-        }
-      >
+      <Frame>
+        <Loading label="Reading where the data is…" />
+      </Frame>
+    )
+  }
+  if (networkFolders && beforeFirm && place.locationProblem) {
+    const problem = place.locationProblem
+    return (
+      <Frame>
+        <LoadProblem title="The data folder couldn’t be read" error={problem.error} onRetry={problem.retry} retrying={problem.retrying} />
+      </Frame>
+    )
+  }
+
+  // The first-run question. On a network root the place is chosen, so neither question is asked.
+  if (firstRunChoice && beforeFirm && !newPractice && !place.onNetworkRoot) {
+    return (
+      <Frame aside={questionAside}>
         <FirstRunChoice onNew={() => setNewPractice('new')} onNewWithImport={() => setNewPractice('new-import')} onRestore={() => setRestoring(true)} />
         <RestoreDialog open={restoring} onClose={() => setRestoring(false)} mode="setup" />
+      </Frame>
+    )
+  }
+
+  // Question 2, for a new practice: where its data will live. Skipped with the switch off (only one place is built).
+  if (networkFolders && beforeFirm && !thisPc && !place.onNetworkRoot) {
+    return (
+      <Frame aside={questionAside}>
+        <DataPlaceChoice
+          thisPcFolder={place.thisPcFolder}
+          working={place.working}
+          refusal={place.refusal}
+          restarting={place.restarting}
+          choose={place.choose}
+          onThisPc={() => setThisPc(true)}
+          onBack={firstRunChoice ? () => setNewPractice(null) : undefined}
+        />
       </Frame>
     )
   }

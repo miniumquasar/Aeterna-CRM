@@ -291,17 +291,33 @@ stateDiagram-v2
 | 6 | Import (`ImportStep`) | `import.status` and `ImportFlow` (§11, Import) | **Back**, **Continue** / **Skip for now** | `Loading` "Reading the import’s status…"; `LoadProblem` "The import’s status couldn’t be read" | Settings → Import |
 | 7 | Ready (`DoneStep`) | `setup.status`, `setup.finish` (invalidates `auth.status`, `setup.status`) | **Back**, **Open AETERNA CRM** → Gate shows the shell. Lists each step "Done." / "Left for later. You’ll find it in …" | Error as an alert line | — |
 
-### 5.0 Step 0: Where the data lives (target, 07 §15.5)
+### 5.0 Question 2: Where the practice's data will live (07 §56.1)
 
-Shown before Firm details, only while `setupNeeded` and only to the first partner-to-be (like *Restore from a backup*); with the first-run question on (§5.1), it follows the *new practice* choice. It is not counted in "Step n of 7". Channels: `data.location` (read: path, kind local/network, lease), `data.chooseFolder` (partner, `allowWhenReadOnly`), `data.relocate` (partner, re-auth; moves the `aeterna.db` set, `documents\` and `backups\`, writes the pointer, relaunches as a restore does), `backup.chooseFolder`.
+Source: `src/renderer/src/screens/setup/DataPlaceChoice.tsx` (visual only), every call in `useNetworkFolder.ts`, decided in `SetupWizard.tsx` (P6.6). Behind the `networkFolders` switch (`src/shared/several-pcs.ts`), **off until P9.59**, which the wizard takes as a prop as it takes `firstRunChoice`. With it off, question 2 is skipped (only one place is built, 07 §56.1), nothing is read and the wizard renders as in §5.1. This replaces step 0 (07 §60.3): there are no *This PC*, *A folder you choose* and *Both* cards, and no `data.chooseFolder` or `data.relocate`.
+
+For a new practice: after **Start a new practice** or **Start a new practice and bring in our workbook** (§5.1), or straight away with the first-run question off, and before Firm details. Like the first-run question it is not a wizard step: the step list, "Step n of 7" and the resume rule are untouched (07 §41), and once the firm is saved it does not return. On a network root (`data.location` says `kind: 'network'`), the place is already chosen, so the wizard asks **neither** question and opens on Firm details.
+
+Heading: **"Where will the practice's data live?"**
 
 | Card | Copy | Action |
 |---|---|---|
-| This PC (recommended) | "Kept under your Windows profile at `<path>`. Backups can go to another drive." | **Continue** (nothing changes) |
-| A folder you choose | "On another drive or a shared folder. One PC at a time can use it; the key stays on this PC." | **Choose a folder…** → `data.chooseFolder` → the relocate dialog (§13.5) "Move the data folder and restart?" → `data.relocate` → relaunch |
-| Both | "This PC, with automatic backups to a folder you choose." | **Choose the backup folder…** → `backup.chooseFolder`, then **Continue** |
+| **On this PC** (way 1) | "Kept in this PC's own data folder. Backups can go to another drive or a network folder." and the folder's path from `data.location` | **Keep it on this PC** (`data-testid="data-place-this-pc"`) → Firm details; nothing changes |
+| **In a shared network folder** (way 2, `data-testid="data-place-network"`) | "One PC at a time can use it. The key stays on each PC." | **Choose the folder…** (`data-place-choose`) → the confirmation "Make the practice's data in this folder? AETERNA CRM restarts." → `data.chooseNetworkFolder` with `purpose: 'new'` (the system's folder chooser, §13.5) |
 
-States: `Loading` "Reading where the data is…"; `LoadProblem` "The data folder couldn't be read"; the folder already holds a practice: "A practice's data is already here. Open it instead?" → `data.relocate` with `adopt: true`, then the unlock window if the key file is missing; the folder can't be written to; the folder is in use (lease fresh): "In use on *PC-NAME* since 09:12. Try again when it has closed the app."
+The cards for ways 3 and 4 (*On this PC, shared through OneDrive or iCloud Drive*; *On this PC, as the practice's host*) are absent until built, never shown switched off. **Back** returns to the first-run question when it was asked.
+
+| State | Shown |
+|---|---|
+| Reading where the data is | `Loading` "Reading where the data is…" in the frame, before either question |
+| `data.location` refused | `LoadProblem` "The data folder couldn't be read" with Try again |
+| A call runs | Every button off; **Choose the folder…** shows its spinner |
+| Chooser cancelled (`null`) | As before the click |
+| `refused` | Its words under the card (`role="alert"`), and the button reads **Choose another folder** (asks again, then calls again). An error the call throws is shown the same way |
+| `mismatch`, the folder holds a practice | The question "A practice's data is already in this folder. Open it instead?" (the folder's path; AETERNA CRM restarts to open it, and a PC without the key types it from the recovery sheet) → on **Open it**, the same call with the answer's token and `purpose: 'open'`, no chooser |
+| `mismatch`, the folder holds other files | "That folder already holds other files. Choose an empty folder on the practice's network share for a new practice." with **Choose another folder** |
+| `restarting` | Buttons off, and the frame says "AETERNA CRM restarts to make the practice's data in the folder." ("…to open the practice's data…" for the one already there) with the folder's path; the main process relaunches soon after (§13.5) |
+
+After the restart into a network folder the wizard opens on Firm details with the steps in their usual order: a workbook asked for with the second choice is brought in at step 6, Import, since the choice isn't kept across the restart.
 
 ### 5.1 The first-run question (07 §41)
 
@@ -1185,7 +1201,7 @@ Source: `src/renderer/src/screens/practice/kit.tsx` (`VaultUnlock`, `VaultLine`)
 | Identifier, authorisation, consent, login | `practice.*Identifier`, `references.*`, `vault.recordConsent`, `vault.saveLogin` / `removeLogin` | `screens/practice/*Dialog.tsx` |
 | Import commit and undo | `import.commit`, `import.undo` | `screens/import/ImportFlow.tsx`, `kit.tsx` |
 | VAT return, Request authorisation | §13.6, §13.7 | `screens/hmrc/vat/VatReturnDialog.tsx`, `screens/hmrc/client/RequestAuthorisationDialog.tsx` |
-| Make or open the practice in a shared network folder (07 §60.3, OD-105; behind `networkFolders`, off until P9.59) | During setup only (nobody can sign in and no firm saved), the confirmation "Make the practice's data in this folder? AETERNA CRM restarts." → `data.chooseNetworkFolder` (`purpose: 'new'`, or `'open'` for the practice already there): the system's folder chooser, then the folder by its real path (a mapped drive as the share's UNC path, §56.8). A folder that holds a practice when making a new one, or none when opening, answers `mismatch` with a token: "A practice's data is already in this folder. Open it instead?" → the same call with the token and the other purpose, no chooser. Refused, with its words and **Choose another folder**, when a sync program keeps the folder (offered for backups instead), it is on this PC, it can't be written to, or another PC holds it: "In use on *PC-NAME* (*Jane*) since *09:12*. One PC at a time can use the practice's data." `restarting` writes only the pointer (`data-location.json`) and relaunches as a restore does; nothing is moved, no key file goes to the share, and no row is written (not audited). Changing place later is a backup and a restore (OD-105), never a move: no `data.chooseFolder` or `data.relocate` | the channel is current, unused while the switch is off (P6.4, P6.5; `src/main/app/network-folder.ts`); the screen is target: first-run question 2 (P6.6, §5.0) |
+| Make or open the practice in a shared network folder (07 §60.3, OD-105; behind `networkFolders`, off until P9.59) | During setup only (nobody can sign in and no firm saved), the confirmation "Make the practice's data in this folder? AETERNA CRM restarts." → `data.chooseNetworkFolder` (`purpose: 'new'`, or `'open'` for the practice already there): the system's folder chooser, then the folder by its real path (a mapped drive as the share's UNC path, §56.8). A folder that holds a practice when making a new one, or none when opening, answers `mismatch` with a token: "A practice's data is already in this folder. Open it instead?" → the same call with the token and the other purpose, no chooser. Refused, with its words and **Choose another folder**, when a sync program keeps the folder (offered for backups instead), it is on this PC, it can't be written to, or another PC holds it: "In use on *PC-NAME* (*Jane*) since *09:12*. One PC at a time can use the practice's data." `restarting` writes only the pointer (`data-location.json`) and relaunches as a restore does; nothing is moved, no key file goes to the share, and no row is written (not audited). Changing place later is a backup and a restore (OD-105), never a move: no `data.chooseFolder` or `data.relocate` | the channel is current, unused while the switch is off (P6.4, P6.5; `src/main/app/network-folder.ts`); its screen, first-run question 2, is current behind the same switch (P6.6, §5.0) |
 | Take over the data folder (target, 07 §15.3) | In the `#/in-use` window (§3.1), only when the lease is stale (heartbeat 3 minutes or older: the other PC crashed): a confirmation naming the PC, the person and the last heartbeat, then this PC writes its own lease and start-up continues | target: `src/main/startup/` in-use window |
 | Add or edit a deadline, Stop deadlines, Change the accounting period (target) | §13.8 to §13.10 | target: `screens/compliance/manual/`, `stop/`, `periods/` (07 §33 C15.16, C15.24, C15.30) |
 
