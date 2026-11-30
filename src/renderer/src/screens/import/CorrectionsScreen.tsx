@@ -4,9 +4,10 @@
  * periods, Logins waiting, Data issues), the assurance sentence that nothing
  * is lost, and the tabs for email addresses, history, logins, data issues
  * and what was left out, on the tab its route names (`params.tab`); the
- * email addresses' tab is HeldEmailsTab.tsx and the history tab
- * HistoryTab.tsx, each with its own hook. No sidebar entry: reached from
- * Import, Settings → Import, the import's done panel and Go to….
+ * email addresses' tab is HeldEmailsTab.tsx, the history tab
+ * HistoryTab.tsx and the logins tab LoginsTab.tsx, each with its own hook.
+ * No sidebar entry: reached from Import, Settings → Import, the import's
+ * done panel and Go to….
  * Partners only (OD-19 (a)). Nothing opens a dialog or asks for a password
  * when it opens. Visual only: every call is in useCorrections.ts. Owned by
  * the import domain.
@@ -18,6 +19,7 @@ import { formatCount, formatDate, plural } from '@renderer/lib/format'
 import { useCorrections, type CorrectionsReady, type CorrectionsTab, type CorrectionsTiles } from './useCorrections'
 import HeldEmailsTab from './HeldEmailsTab'
 import HistoryTab from './HistoryTab'
+import LoginsTab from './LoginsTab'
 
 const TAB_LABELS: readonly { id: CorrectionsTab; label: string; icon: LucideIcon }[] = [
   { id: 'emails', label: 'Email addresses', icon: Mail },
@@ -130,16 +132,8 @@ function TabBody({ c }: { c: CorrectionsReady }): JSX.Element {
       // The periods kept as history, found by client, with Sweep…; its own loading, error and empty states (P5.27).
       return <HistoryTab />
     case 'logins':
-      return t.logins.total === 0 && t.logins.heldNoClient === 0 ? (
-        <EmptyState size="sm" icon={KeyRound} tone="success" title="No logins waiting" />
-      ) : (
-        <EmptyState
-          size="sm"
-          icon={KeyRound}
-          title={t.logins.total === null ? 'The workbook’s logins' : `${plural(t.logins.total, 'login')} waiting`}
-          body="Passwords and login IDs are loaded into the vault from the workbook, whenever you choose, after each client’s permission is on record."
-        />
-      )
+      // Choose the workbook… with the passwords panel, and the logins held with no client; its own states (P5.29).
+      return <LoginsTab />
     case 'issues':
       return t.issues.open === 0 ? (
         <EmptyState size="sm" icon={TriangleAlert} tone="success" title="No data issues are open" />
