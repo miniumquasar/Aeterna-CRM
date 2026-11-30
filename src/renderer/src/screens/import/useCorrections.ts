@@ -17,11 +17,22 @@
  * `emails`, the default, `history`, `logins`, `issues` or `leftOut`), and
  * choosing another writes it to the address in place.
  *
+ * Two tabs' hooks live here too, each drawn by its own tab:
+ *  - `useIssuesTab` (IssuesTab.tsx, 07 §4.2, §9): the open data issues the
+ *    import raised, by kind, from `issues.summary` (the tile's own read, so
+ *    no second call), each with **Open the register** on
+ *    `issues { source: 'import', kind }`;
+ *  - `useLeftOut` (LeftOutTab.tsx, 07 §4.2, §5): what each import left out
+ *    on purpose, as its batch recorded it (`import.status`: the clients,
+ *    the sheets and what leaving the clients out also left out), newest
+ *    first, with **Import again**, which opens Import.
+ *
  *   const c = useCorrections(params)
  *   if (c.state === 'ready') c.setTab('history')
  */
 import type { CivilDate } from '@shared/domain/dates'
-import { HELD_RETENTION_DAYS, type HeldHistoric, type HeldLoginsWaiting } from '@shared/contracts/import'
+import type { IssueKindCount } from '@shared/contracts/aml'
+import { HELD_RETENTION_DAYS, type HeldHistoric, type HeldLoginsWaiting, type ImportLeftOut } from '@shared/contracts/import'
 import { useApiQuery } from '@renderer/lib/api'
 import { formatDate } from '@renderer/lib/format'
 import type { RouteParams } from '@renderer/navigation/routes'
@@ -124,4 +135,103 @@ export function useCorrections(params: RouteParams | undefined): CorrectionsStat
     nothingWaiting: tiles.emails.held === 0 && tiles.historic.periods === 0 && (total ?? 0) === 0 && tiles.logins.heldNoClient === 0,
     refreshing: held.isFetching || issues.isFetching
   }
+}
+
+/** A read of a tab's own: still coming, or couldn't be read, with Try again. */
+type TabRead<T> = { state: 'loading' } | { state: 'error'; error: unknown; retry: () => void; retrying: boolean } | T
+
+// ── The Data issues tab (07 §4.2, §9) ───────────────────────────────────────
+
+/** Where a data issue the import raised comes from, as the register filters it. */
+export const IMPORT_ISSUE_SOURCE = 'import'
+
+export interface IssuesTabReady {
+  state: 'ready'
+  /** The open and in-progress issues the import raised, by kind in words, most first. */
+  kinds: readonly IssueKindCount[]
+  /** How many those are, all kinds together. */
+  fromImport: number
+  /** Open and in-progress issues that came from anything else (reference checks, Companies House, …). */
+  elsewhere: number
+  /** Opens the register on the import's issues: of one kind, or of every kind with none given. */
+  openRegister: (kind?: string) => void
+  /** Opens the register on every open issue, wherever it came from. */
+  openAll: () => void
+}
+
+export type IssuesTabState = TabRead<IssuesTabReady>
+
+export function useIssuesTab(): IssuesTabState {
+  const summary = useApiQuery('issues.summary', undefined)
+  if (summary.isPending) return { state: 'loading' }
+  if (summary.isError) return { state: 'error', error: summary.error, retry: () => void summary.refetch(), retrying: summary.isFetching }
+  const byKind = summary.data.byKind.filter((k) => k.count > 0)
+  const kinds = byKind.filter((k) => k.source === IMPORT_ISSUE_SOURCE).map(({ kind, label, count }) => ({ kind, label, count }))
+  const fromImport = kinds.reduce((sum, k) => sum + k.count, 0)
+  return {
+    state: 'ready',
+    kinds,
+    fromImport,
+    elsewhere: byKind.reduce((sum, k) => sum + k.count, 0) - fromImport,
+    openRegister: (kind) => navigate('issues', kind ? { source: IMPORT_ISSUE_SOURCE, kind } : { source: IMPORT_ISSUE_SOURCE }),
+    openAll: () => navigate('issues')
+  }
+}
+
+// ── The Left out tab (07 §4.2, §5) ──────────────────────────────────────────
+
+/** One import that left clients or sheets out on purpose, as its batch recorded it. */
+export interface LeftOutBatch {
+  id: number
+  fileName: string
+  /** When it was imported, an instant. */
+  committedAt: string
+  /** Who imported it, when the person is still known. */
+  committedBy: string | null
+  /** Undone since: nothing that import brought in is in place. */
+  undone: boolean
+  /** The workbook's CLIENT_IDs left out, sorted. */
+  clientKeys: readonly string[]
+  /** The optional sheets left out, which were not read. */
+  sheets: readonly string[]
+  /** What leaving the clients out also left out, per register: none of the clients' own rows, and none at 0. */
+  also: ImportLeftOut['cascade']
+  /** How many rows those are, all registers together. */
+  alsoRows: number
+}
+
+export interface LeftOutReady {
+  state: 'ready'
+  /** Imports made, in place or undone: with none, nothing can have been left out yet. */
+  imports: number
+  /** The imports that left anything out, newest first. */
+  batches: readonly LeftOutBatch[]
+  /** Import again: opens Import, where the workbook is chosen, previewed and imported without what was left out. */
+  importAgain: () => void
+}
+
+export type LeftOutState = TabRead<LeftOutReady>
+
+export function useLeftOut(): LeftOutState {
+  const status = useApiQuery('import.status', undefined)
+  if (status.isPending) return { state: 'loading' }
+  if (status.isError) return { state: 'error', error: status.error, retry: () => void status.refetch(), retrying: status.isFetching }
+  const batches: LeftOutBatch[] = []
+  for (const b of status.data.batches) {
+    const { clientKeys, sheets, cascade } = b.omitted
+    if (clientKeys.length === 0 && sheets.length === 0) continue
+    const also = cascade.filter((c) => c.table !== 'clients' && c.count > 0)
+    batches.push({
+      id: b.id,
+      fileName: b.fileName,
+      committedAt: b.committedAt,
+      committedBy: b.committedBy?.name ?? null,
+      undone: b.status === 'undone',
+      clientKeys,
+      sheets,
+      also,
+      alsoRows: also.reduce((sum, c) => sum + c.count, 0)
+    })
+  }
+  return { state: 'ready', imports: status.data.batches.length, batches, importAgain: () => navigate('import') }
 }
