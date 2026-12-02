@@ -4,14 +4,35 @@
  * Configuration is read as text, as electron-builder reads it; the pictures
  * are checked by their headers; the scripts by their exported helpers.
  */
+import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { EventEmitter } from 'node:events'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { APP_ID, PRODUCT_NAME } from '@shared/product'
-// @ts-expect-error — plain .mjs scripts, used here for their helpers
-import { asarEntry, codeRan, locateInAsar, tamper } from '../../../scripts/release/asar-tamper-check.mjs'
+import { dirname, join, resolve } from 'node:path'
+import { PassThrough } from 'node:stream'
+import { describe, expect, it, vi } from 'vitest'
+import { resolveDataRoot } from '@main/app/paths'
+import { answerStartupProbe, STARTUP_PROBE_ANSWERED, STARTUP_PROBE_REFUSED, STARTUP_PROBE_SWITCH, startupProbeLine, startupProbeToken } from '@main/app/startup-probe'
+import { StartupRunner } from '@main/startup/steps'
+import { APP_ID, DATA_FOLDER_NAME, PRODUCT_NAME } from '@shared/product'
+import {
+  asarEntry,
+  check,
+  codeRan,
+  controlProblem,
+  editedVerdict,
+  holdsProbe,
+  INTEGRITY_MESSAGE,
+  launch,
+  locateInAsar,
+  PROBE_EXIT_CODES,
+  PROBE_SWITCH,
+  probeLine,
+  STARTED_UP,
+  tamper
+  // @ts-expect-error — plain .mjs scripts, used here for their helpers
+} from '../../../scripts/release/asar-tamper-check.mjs'
 // @ts-expect-error — a plain .mjs script
 import { writeChecksums } from '../../../scripts/release/checksums.mjs'
 // @ts-expect-error — a plain .mjs script
@@ -352,35 +373,35 @@ describe('reading the fuses from a binary', () => {
   })
 })
 
-describe('the tamper check', () => {
-  /** An archive in asar's layout: a size pickle, a header pickle holding the JSON index, then the files. */
-  function asar(files: Record<string, string | { unpacked: true; size: number }>): Buffer {
-    let offset = 0
-    const tree: { files: Record<string, unknown> } = { files: {} }
-    const data: Buffer[] = []
-    for (const [path, content] of Object.entries(files)) {
-      let node = tree
-      const parts = path.split('/')
-      for (const part of parts.slice(0, -1)) node = ((node.files[part] ??= { files: {} }) as typeof tree)
-      if (typeof content === 'string') {
-        const bytes = Buffer.from(content)
-        node.files[parts.at(-1) as string] = { size: bytes.length, offset: String(offset) }
-        offset += bytes.length
-        data.push(bytes)
-      } else node.files[parts.at(-1) as string] = content
-    }
-    const json = Buffer.from(JSON.stringify(tree))
-    const padded = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4)])
-    const headerPickle = Buffer.alloc(8 + padded.length)
-    headerPickle.writeUInt32LE(4 + padded.length, 0)
-    headerPickle.writeUInt32LE(json.length, 4)
-    padded.copy(headerPickle, 8)
-    const sizePickle = Buffer.alloc(8)
-    sizePickle.writeUInt32LE(4, 0)
-    sizePickle.writeUInt32LE(headerPickle.length, 4)
-    return Buffer.concat([sizePickle, headerPickle, ...data])
+/** An archive in asar's layout: a size pickle, a header pickle holding the JSON index, then the files. */
+function asar(files: Record<string, string | { unpacked: true; size: number }>): Buffer {
+  let offset = 0
+  const tree: { files: Record<string, unknown> } = { files: {} }
+  const data: Buffer[] = []
+  for (const [path, content] of Object.entries(files)) {
+    let node = tree
+    const parts = path.split('/')
+    for (const part of parts.slice(0, -1)) node = ((node.files[part] ??= { files: {} }) as typeof tree)
+    if (typeof content === 'string') {
+      const bytes = Buffer.from(content)
+      node.files[parts.at(-1) as string] = { size: bytes.length, offset: String(offset) }
+      offset += bytes.length
+      data.push(bytes)
+    } else node.files[parts.at(-1) as string] = content
   }
+  const json = Buffer.from(JSON.stringify(tree))
+  const padded = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4)])
+  const headerPickle = Buffer.alloc(8 + padded.length)
+  headerPickle.writeUInt32LE(4 + padded.length, 0)
+  headerPickle.writeUInt32LE(json.length, 4)
+  padded.copy(headerPickle, 8)
+  const sizePickle = Buffer.alloc(8)
+  sizePickle.writeUInt32LE(4, 0)
+  sizePickle.writeUInt32LE(headerPickle.length, 4)
+  return Buffer.concat([sizePickle, headerPickle, ...data])
+}
 
+describe('the tamper check', () => {
   it('changes one letter inside out/main/index.js, and nothing else', () => {
     const p = join(mkdtempSync(join(tmpdir(), 'asar-')), 'app.asar')
     const original = asar({ 'package.json': '{"main":"out/main/index.js"}', 'out/main/index.js': 'log(`AETERNA CRM ${v} starting`)' })
@@ -407,6 +428,392 @@ describe('the tamper check', () => {
     expect(codeRan('[1234:ERROR:asar_util.cc] Integrity check failed for asar archive (abc vs def)\n')).toBe(false)
     expect(codeRan('step 3/9 Database: done in 208 ms')).toBe(false)
     expect(codeRan('')).toBe(false)
+  })
+
+  it('knows a build that holds the start-up probe from one that would start up in the PC’s own data folder', () => {
+    const withProbe = asar({ 'package.json': '{}', 'out/main/index.js': `const STARTUP_PROBE_SWITCH = "${STARTUP_PROBE_SWITCH}";\nlog("AETERNA CRM")` })
+    expect(holdsProbe(withProbe)).toBe(true)
+    // The name anywhere else in the archive doesn't count: the main bundle is what answers.
+    expect(holdsProbe(asar({ 'package.json': `{"probe":"${STARTUP_PROBE_SWITCH}"}`, 'out/main/index.js': 'log("AETERNA CRM")' }))).toBe(false)
+  })
+
+  it('still finds the probe in a copy it has edited, so an edited copy that runs can answer', () => {
+    const p = join(mkdtempSync(join(tmpdir(), 'asar-')), 'app.asar')
+    const bundle = `const name = "AETERNA CRM"; const probe = "${STARTUP_PROBE_SWITCH}"; const answer = "${startupProbeLine('')}" + token`
+    writeFileSync(p, asar({ 'out/main/index.js': bundle }))
+    tamper(p)
+    const edited = readFileSync(p)
+    expect(edited.includes('const name = "AETERNB CRM"')).toBe(true)
+    expect(holdsProbe(edited)).toBe(true)
+    expect(edited.includes(startupProbeLine(''))).toBe(true)
+  })
+})
+
+describe('the tamper check’s launches', () => {
+  type Env = Record<string, string | undefined>
+  type Start = (exe: string, args: string[], options: { env: Env }) => unknown
+  interface Launched {
+    answered: boolean
+    startedUp: boolean
+    ran: boolean
+    timedOut: boolean
+    code: number | null
+    signal: string | null
+    error: Error | null
+    integrityMessage: string | null
+    log: string
+  }
+  /** A stand-in answers at once, so two seconds is long: a launch that goes wrong ends soon and the test says how. */
+  const run = (program: string, options: { seconds?: number; start: Start }): Promise<Launched> => (launch as (exe: string, options: { seconds: number; start: Start }) => Promise<Launched>)(program, { seconds: 2, ...options })
+  const verdict = editedVerdict as (platform: string, edited: Partial<Launched>) => { result: string; message: string; showLog?: boolean }
+  const problem = controlProblem as (control: Partial<Launched>) => string | null
+  const exe = '/opt/AETERNA CRM/aeterna-crm'
+  const folder = (): string => mkdtempSync(join(tmpdir(), 'tamper-test-'))
+
+  /** A started program as the script sees one: two output pipes, an exit, and a way to stop it. */
+  class StandIn extends EventEmitter {
+    readonly stdout = new PassThrough()
+    readonly stderr = new PassThrough()
+    readonly signals: string[] = []
+    stopped = false
+
+    kill(signal = 'SIGTERM'): boolean {
+      this.signals.push(signal)
+      this.end(null, signal)
+      return true
+    }
+
+    /** The program ends: 'exit' at once, 'close' when both pipes have been read to their end. */
+    end(code: number | null, signal: string | null = null): void {
+      if (this.stopped) return
+      this.stopped = true
+      let open = 2
+      const closed = (): void => {
+        open -= 1
+        if (open === 0) this.emit('close', code, signal)
+      }
+      this.stdout.once('end', closed)
+      this.stderr.once('end', closed)
+      this.stdout.end()
+      this.stderr.end()
+      setImmediate(() => this.emit('exit', code, signal))
+    }
+  }
+
+  interface Copy {
+    start: Start
+    /** Every data folder a copy opened. */
+    opened: string[]
+    started: Array<{ child: StandIn; args: string[]; env: Env }>
+  }
+
+  /**
+   * A packaged copy, as the app's own rules make it behave. Its code answers a start-up probe and
+   * stops (answerStartupProbe). Otherwise it starts up: step 1, logged as the app logs it, then,
+   * once Electron is ready, step 2 opens the data folder resolveDataRoot gives a packaged copy for
+   * the environment it was started with. `answersProbe: false` is a build from before the probe.
+   */
+  function packagedCopy(appData: string, { answersProbe = true } = {}): Copy {
+    const copy: Copy = {
+      opened: [],
+      started: [],
+      start: (program, args, options) => {
+        const child = new StandIn()
+        copy.started.push({ child, args, env: options.env })
+        setImmediate(() => {
+          if (answersProbe && answerStartupProbe({ argv: [program, ...args], write: (text) => child.stdout.write(text), exit: (code) => child.end(code) })) return
+          const runner = new StartupRunner(9, (line) => child.stdout.write(`${line}\n`))
+          void runner.run(1, 'Single-instance lock and app ID', () => true).then(() => {
+            // app.whenReady(), then step 2.
+            setTimeout(() => {
+              if (child.stopped) return
+              const root = resolveDataRoot(appData, options.env, () => null, { packaged: true })
+              mkdirSync(join(root, 'logs'), { recursive: true })
+              writeFileSync(join(root, 'logs', 'startup.log'), 'step 2/9 Data folder: started\n')
+              copy.opened.push(root)
+            }, 40)
+          })
+        })
+        return child
+      }
+    }
+    return copy
+  }
+
+  it('uses the app’s own switch, answer and start-up line', async () => {
+    expect(PROBE_SWITCH).toBe(STARTUP_PROBE_SWITCH)
+    expect(probeLine('0123456789abcdef')).toBe(startupProbeLine('0123456789abcdef'))
+    const lines: string[] = []
+    await new StartupRunner(9, (line) => lines.push(line)).run(1, 'Single-instance lock and app ID', () => true)
+    expect((STARTED_UP as RegExp).test(lines[0])).toBe(true)
+    expect((STARTED_UP as RegExp).test(startupProbeLine('0123456789abcdef'))).toBe(false)
+    expect(PROBE_EXIT_CODES).toEqual([STARTUP_PROBE_ANSWERED, STARTUP_PROBE_REFUSED])
+  })
+
+  it('knows both of Electron’s refusals: a file that doesn’t match the index, and an index that doesn’t match the app', () => {
+    const message = INTEGRITY_MESSAGE as RegExp
+    // lib/node/asar-fs-wrapper.ts and shell/common/asar/archive.cc in Electron 42.
+    expect(message.exec('ASAR Integrity Violation: got a hash mismatch (0a1b vs 2c3d)')?.[0]).toBe('ASAR Integrity Violation')
+    expect(message.exec('[4242:FATAL:archive.cc(164)] Integrity check failed for asar archive (0a1b vs 2c3d)')?.[0]).toBe('Integrity check failed for asar archive')
+    expect(message.test(startupProbeLine('0123456789abcdef'))).toBe(false)
+  })
+
+  it('a packaged copy started the way the check used to start it opens its own data folder, whatever AETERNA_DATA_DIR says', async () => {
+    // What went wrong after P1.19: the check set AETERNA_DATA_DIR and waited for logs/startup.log there.
+    const appData = folder()
+    const elsewhere = folder()
+    const copy = packagedCopy(appData)
+    const child = copy.start(exe, ['--enable-logging=stderr'], { env: { AETERNA_DATA_DIR: elsewhere } }) as StandIn
+    await vi.waitFor(() => expect(copy.opened).toEqual([join(appData, DATA_FOLDER_NAME)]))
+    expect(existsSync(join(appData, DATA_FOLDER_NAME, 'logs', 'startup.log'))).toBe(true)
+    expect(readdirSync(elsewhere)).toEqual([])
+    child.kill()
+  })
+
+  it('the control: tells that a packaged copy’s code ran from its answer, and no data folder is opened or made', async () => {
+    const appData = folder()
+    const copy = packagedCopy(appData)
+    const control = await run(exe, { start: copy.start })
+    expect(control).toMatchObject({ answered: true, startedUp: false, ran: true, timedOut: false, code: 0, signal: null, error: null })
+    expect(problem(control)).toBeNull()
+    expect(copy.opened).toEqual([])
+    expect(readdirSync(appData)).toEqual([])
+    expect(copy.started[0].child.signals).toEqual([])
+  })
+
+  it('is no control unless the app answered and did nothing else', () => {
+    expect(problem({ answered: true, startedUp: false, error: null })).toBeNull()
+    expect(problem({ answered: false, startedUp: false, error: null })).toMatch(/did not answer the start-up probe/)
+    // An answer is not enough: an app that also begins start-up is on its way to a data folder.
+    expect(problem({ answered: true, startedUp: true, error: null })).toMatch(/began start-up when it was probed/)
+    expect(problem({ answered: false, startedUp: true, error: null })).toMatch(/began start-up when it was probed/)
+    expect(problem({ answered: false, startedUp: false, error: new Error('spawn ENOENT') })).toMatch(/could not be started \(spawn ENOENT\)/)
+  })
+
+  it('starts the app with a token of its own and a temporary profile it removes, and sets no data folder', async () => {
+    const copy = packagedCopy(folder())
+    await run(exe, { start: copy.start })
+    await run(exe, { start: copy.start })
+    const [first, second] = copy.started
+    const token = startupProbeToken([exe, ...first.args])
+    expect(token).toMatch(/^[0-9a-f]{32}$/)
+    expect(startupProbeToken([exe, ...second.args])).not.toBe(token)
+    const profile = first.args.find((arg) => arg.startsWith('--user-data-dir='))?.slice('--user-data-dir='.length) ?? ''
+    expect(profile.startsWith(join(tmpdir(), 'aeterna-tamper-profile-'))).toBe(true)
+    expect(existsSync(profile)).toBe(false)
+    expect(first.args).toContain('--enable-logging=stderr')
+    // The script adds no AETERNA_DATA_DIR of its own (a packaged copy ignores one), and the app is never run as plain Node.
+    expect(first.env.AETERNA_DATA_DIR).toBe(process.env.AETERNA_DATA_DIR)
+    expect(first.env.ELECTRON_RUN_AS_NODE).toBeUndefined()
+  })
+
+  it('stops a copy that begins start-up instead of answering, before it reaches a data folder', async () => {
+    const appData = folder()
+    const copy = packagedCopy(appData, { answersProbe: false })
+    const control = await run(exe, { start: copy.start })
+    expect(control).toMatchObject({ answered: false, startedUp: true, ran: true, timedOut: false })
+    expect(problem(control)).toMatch(/began start-up when it was probed/)
+    expect(copy.started[0].child.signals).toEqual(['SIGKILL'])
+    await new Promise((done) => setTimeout(done, 80))
+    expect(copy.opened).toEqual([])
+    expect(readdirSync(appData)).toEqual([])
+  })
+
+  it('takes only its own token’s line, on a line of its own, as the answer', async () => {
+    const say = (line: (token: string) => string): Start => (program, args) => {
+      const child = new StandIn()
+      setImmediate(() => {
+        child.stdout.write(`${line(startupProbeToken([program, ...args]) ?? '')}\n`)
+        child.end(0)
+      })
+      return child
+    }
+    expect((await run(exe, { start: say(() => startupProbeLine('0'.repeat(32))) })).answered).toBe(false)
+    expect((await run(exe, { start: say((token) => `[1:ERROR] ${startupProbeLine(token)} was asked`) })).answered).toBe(false)
+    expect((await run(exe, { start: say((token) => `${startupProbeLine(token)}\r`) })).answered).toBe(true)
+  })
+
+  it('an edited copy that Electron refuses gives no answer, and passes on Windows and macOS', async () => {
+    const refused = (text: string, code: number | null, signal: string | null): Start => () => {
+      const child = new StandIn()
+      setImmediate(() => {
+        child.stderr.write(text)
+        child.end(code, signal)
+      })
+      return child
+    }
+    // A file that doesn't match the index: Electron's own script says so and exits with code 1.
+    const file = await run(exe, { start: refused('ASAR Integrity Violation: got a hash mismatch (0a1b vs 2c3d)\n', 1, null) })
+    expect(file).toMatchObject({ answered: false, startedUp: false, ran: false, timedOut: false, integrityMessage: 'ASAR Integrity Violation', code: 1 })
+    expect(verdict('win32', file)).toEqual({ result: 'pass', message: 'PASS: the edited app refused to start ("ASAR Integrity Violation").' })
+    expect(verdict('darwin', file).result).toBe('pass')
+    // An index that doesn't match the app: Electron stops with a fatal error.
+    const index = await run(exe, { start: refused('[4242:FATAL:archive.cc(164)] Integrity check failed for asar archive (0a1b vs 2c3d)\n', null, 'SIGTRAP') })
+    expect(verdict('darwin', index)).toEqual({ result: 'pass', message: 'PASS: the edited app refused to start ("Integrity check failed for asar archive").' })
+    // Ended by itself without running its code, but without Electron's message: still a pass, and it says what was missing.
+    const wordless = await run(exe, { start: refused('', 1, null) })
+    expect(verdict('win32', wordless)).toMatchObject({ result: 'pass', showLog: true, message: expect.stringMatching(/^PASS: the edited app did not run its code \(exit 1\).*integrity message was not in its output/) })
+  })
+
+  it('an edited copy that answers fails on Windows and macOS, and is not applicable on Linux', async () => {
+    const edited = await run(exe, { start: packagedCopy(folder()).start })
+    expect(edited).toMatchObject({ answered: true, ran: true })
+    expect(verdict('win32', edited)).toMatchObject({ result: 'fail', message: expect.stringContaining('FAIL: the edited app ran its code') })
+    expect(verdict('darwin', edited).result).toBe('fail')
+    expect(verdict('linux', edited)).toMatchObject({ result: 'not applicable', message: expect.stringContaining('NOT APPLICABLE') })
+    expect(verdict('linux', { answered: false, startedUp: false, ran: false }).result).toBe('unexpected')
+  })
+
+  it('an edited copy that begins start-up fails on every platform', () => {
+    for (const platform of ['win32', 'darwin', 'linux']) {
+      expect([platform, verdict(platform, { answered: false, startedUp: true, ran: true })]).toEqual([platform, expect.objectContaining({ result: 'fail', message: expect.stringContaining('began start-up when it was probed') })])
+      expect([platform, verdict(platform, { answered: true, startedUp: true, ran: true }).result]).toEqual([platform, 'fail'])
+    }
+  })
+
+  it('a launch that proves nothing is not a pass: stopped for saying nothing, ended as a probed app does, or never started', async () => {
+    const silent = new StandIn()
+    const quiet = await run(exe, { seconds: 0.05, start: () => silent })
+    expect(quiet).toMatchObject({ answered: false, ran: false, timedOut: true })
+    expect(silent.signals).toEqual(['SIGKILL'])
+    expect(verdict('win32', quiet)).toMatchObject({ result: 'fail', message: expect.stringContaining('neither answered nor ended by itself') })
+    expect(verdict('darwin', { ...quiet, integrityMessage: 'ASAR Integrity Violation' }).result).toBe('fail')
+
+    // The probe's own exit codes with no answer read: its code may have run.
+    for (const code of [STARTUP_PROBE_ANSWERED, STARTUP_PROBE_REFUSED]) {
+      expect([code, verdict('win32', { answered: false, startedUp: false, ran: false, timedOut: false, code, signal: null, error: null, integrityMessage: null })]).toEqual([code, expect.objectContaining({ result: 'fail', message: expect.stringContaining(`(exit ${code})`) })])
+    }
+
+    const missing = await run(exe, {
+      start: () => {
+        throw new Error('spawn EACCES')
+      }
+    })
+    expect(missing).toMatchObject({ answered: false, ran: false, error: expect.objectContaining({ message: 'spawn EACCES' }) })
+    for (const platform of ['win32', 'darwin', 'linux']) expect([platform, verdict(platform, missing).result]).toEqual([platform, 'fail'])
+  })
+
+  it('reads a real program’s answer through its output pipe', async () => {
+    const prefix = `${STARTUP_PROBE_SWITCH}=`
+    const program = join(folder(), 'answer.cjs')
+    writeFileSync(
+      program,
+      [
+        `const arg = process.argv.find((a) => a.startsWith(${JSON.stringify(prefix)}))`,
+        `require('node:fs').writeSync(1, ${JSON.stringify(startupProbeLine(''))} + arg.slice(${prefix.length}) + '\\n')`,
+        'process.exit(0)'
+      ].join('\n')
+    )
+    // The tests run under Electron's own Node, so the stand-in program does too.
+    const start: Start = (_exe, args, options) => spawn(process.execPath, [program, ...args], { ...options, env: { ...options.env, ELECTRON_RUN_AS_NODE: '1' } })
+    expect(await run(exe, { seconds: 15, start })).toMatchObject({ answered: true, startedUp: false, code: 0, signal: null, error: null })
+  })
+
+  describe('the whole check on a build folder', () => {
+    const MAIN = `const PRODUCT = { name: "AETERNA CRM" }; const STARTUP_PROBE_SWITCH = "${STARTUP_PROBE_SWITCH}";`
+    const run = check as (dir: string, options: { start: Start; platform: string; seconds: number; say: (line: string) => void }) => Promise<number>
+
+    /** Where an unpacked build keeps its program and its archive on the system the tests run on (findApp in the script). */
+    const layout =
+      process.platform === 'darwin'
+        ? { name: 'mac', program: join('AETERNA CRM.app', 'Contents', 'MacOS', 'AETERNA CRM'), archive: join('AETERNA CRM.app', 'Contents', 'Resources', 'app.asar'), fromProgram: join('..', 'Resources', 'app.asar') }
+        : { name: process.platform === 'win32' ? 'win-unpacked' : 'linux-unpacked', program: process.platform === 'win32' ? 'AETERNA CRM.exe' : 'aeterna-crm', archive: join('resources', 'app.asar'), fromProgram: join('resources', 'app.asar') }
+
+    function buildFolder(main = MAIN): string {
+      const dir = join(folder(), layout.name)
+      mkdirSync(dirname(join(dir, layout.program)), { recursive: true })
+      mkdirSync(dirname(join(dir, layout.archive)), { recursive: true })
+      writeFileSync(join(dir, layout.program), '', { mode: 0o755 })
+      writeFileSync(join(dir, layout.archive), asar({ 'package.json': '{"main":"out/main/index.js"}', 'out/main/index.js': main }))
+      return dir
+    }
+
+    interface Machine extends Copy {
+      /** For each launch: the program started, and whether its archive had been edited by then. */
+      launches: Array<{ program: string; edited: boolean }>
+    }
+
+    /**
+     * A PC running the copy. Where Electron checks the archive (Windows and macOS), a copy whose
+     * main bundle has been edited is refused before any of the app's code runs, as Electron 42
+     * refuses it; otherwise the copy behaves as a packaged copy does.
+     */
+    function machine(appData: string, { integrity, answersProbe = true }: { integrity: boolean; answersProbe?: boolean }): Machine {
+      const copy = packagedCopy(appData, { answersProbe })
+      const pc: Machine = {
+        ...copy,
+        launches: [],
+        start: (program, args, options) => {
+          const edited = !readFileSync(join(dirname(program), layout.fromProgram)).includes(MAIN)
+          pc.launches.push({ program, edited })
+          if (!(integrity && edited)) return copy.start(program, args, options)
+          const child = new StandIn()
+          setImmediate(() => {
+            child.stderr.write('ASAR Integrity Violation: got a hash mismatch (0a1b vs 2c3d)\n')
+            child.end(1)
+          })
+          return child
+        }
+      }
+      return pc
+    }
+
+    it('controls and edits one temporary copy, passes when Electron refuses the edit, and opens no data folder', async () => {
+      const appData = folder()
+      const dir = buildFolder()
+      const before = readFileSync(join(dir, layout.archive))
+      const pc = machine(appData, { integrity: true })
+      const said: string[] = []
+      expect(await run(dir, { start: pc.start, platform: 'win32', seconds: 2, say: (line) => said.push(line) })).toBe(0)
+      expect(said).toEqual([
+        `App: ${join(dir, layout.program)}`,
+        'Control: a copy of the untouched app runs its code. It answered the start-up probe and stopped before start-up began.',
+        expect.stringMatching(/^Edited one byte of .*app\.asar at offset \d+\.$/),
+        'PASS: the edited app refused to start ("ASAR Integrity Violation").'
+      ])
+      // Both launches are of the same copy in the temporary folder: untouched first, then edited.
+      expect(pc.launches.map((l) => l.edited)).toEqual([false, true])
+      expect(pc.launches[0].program).toBe(pc.launches[1].program)
+      expect(pc.launches[0].program.startsWith(join(tmpdir(), 'aeterna-tamper-'))).toBe(true)
+      expect(pc.launches[0].program.startsWith(dir)).toBe(false)
+      // The build itself is untouched, the copy is gone, and nothing was opened or made where the app keeps its data.
+      expect(readFileSync(join(dir, layout.archive)).equals(before)).toBe(true)
+      expect(existsSync(pc.launches[0].program)).toBe(false)
+      expect(pc.opened).toEqual([])
+      expect(readdirSync(appData)).toEqual([])
+    })
+
+    it('fails when the edited copy runs where Electron should have refused it, and is not applicable on Linux', async () => {
+      const said: string[] = []
+      const say = (line: string): void => void said.push(line)
+      const unprotected = machine(folder(), { integrity: false })
+      expect(await run(buildFolder(), { start: unprotected.start, platform: 'win32', seconds: 2, say })).toBe(1)
+      expect(said.at(-1)).toContain('FAIL: the edited app ran its code')
+      expect(await run(buildFolder(), { start: machine(folder(), { integrity: false }).start, platform: 'darwin', seconds: 2, say })).toBe(1)
+      const linux = machine(folder(), { integrity: false })
+      expect(await run(buildFolder(), { start: linux.start, platform: 'linux', seconds: 2, say })).toBe(0)
+      expect(said.at(-1)).toContain('NOT APPLICABLE')
+      expect([...unprotected.opened, ...linux.opened]).toEqual([])
+    })
+
+    it('refuses a build with no probe before starting it', async () => {
+      const pc = machine(folder(), { integrity: true })
+      const dir = buildFolder('const PRODUCT = { name: "AETERNA CRM" };')
+      await expect(run(dir, { start: pc.start, platform: 'win32', seconds: 2, say: () => undefined })).rejects.toThrow(/has no start-up probe.*It was not started/)
+      expect(pc.launches).toEqual([])
+    })
+
+    it('has no control when the copy begins start-up, stops it, and never edits or launches again', async () => {
+      const appData = folder()
+      const pc = machine(appData, { integrity: true, answersProbe: false })
+      await expect(run(buildFolder(), { start: pc.start, platform: 'win32', seconds: 2, say: () => undefined })).rejects.toThrow(/Control failed: the untouched app began start-up when it was probed/)
+      expect(pc.launches.map((l) => l.edited)).toEqual([false])
+      expect(pc.started[0].child.signals).toEqual(['SIGKILL'])
+      await new Promise((done) => setTimeout(done, 80))
+      expect(pc.opened).toEqual([])
+      expect(readdirSync(appData)).toEqual([])
+      expect(existsSync(pc.launches[0].program)).toBe(false)
+    })
   })
 })
 

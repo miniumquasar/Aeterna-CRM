@@ -485,8 +485,9 @@ There are 20 main → renderer events, declared in `ApiEvents` and `EVENT_NAMES`
 
 ### 6.1 Before step 1 (module load, `src/main/index.ts`)
 
-- `app.commandLine.appendSwitch('lang', 'en-GB')` (`:52`).
-- With `AETERNA_DATA_DIR` set, Chromium's `userData` moves to `<data dir>/chromium-profile` (`:57`).
+- **The start-up probe** (`answerStartupProbe()`, `src/main/app/startup-probe.ts`; P1.19a), the first statement of `index.ts` after its imports; the imported modules' own top-level code runs before it, and none of it writes a file. Started with `--aeterna-startup-probe=<token>` (16 to 64 letters and digits), the app writes the one line `aeterna-startup-probe: <token>` to its standard output and exits with code 0 (`app.exit`); `start()` is never called, so nothing below happens: no single-instance lock, no data folder, no database, no licence state, no window. The switch with any other value is given no answer and the app exits with code 2. The release tamper check asks this of a packaged copy (§9.9), so an installed copy answers it too. It opens no data folder and writes nothing: on Linux, a trace of the packaged build's file calls during a probe showed every file opened read-only and none created (16 Nov 2026). It has not been run on Windows or macOS. The line doesn't hold the product's name, because the tamper check edits the first copy of the name in the main bundle.
+- `app.commandLine.appendSwitch('lang', 'en-GB')`.
+- With `AETERNA_DATA_DIR` set, in a copy run from source only, Chromium's `userData` moves to `<data dir>/chromium-profile`; an installed copy ignores the variable (P1.19, §11).
 - `app.on('web-contents-created')`: every `webContents` refuses webviews, denies every `window.open`, and refuses navigation unless it is the main window, which applies its own rules (`:192-198`).
 
 ### 6.2 The nine steps (`StartupRunner(9)`, `src/main/startup/steps.ts`)
@@ -758,7 +759,14 @@ Set in `electron-builder.yml` (`electronFuses`) and read back from the pass 19 p
 | A ninth fuse byte, unnamed in `scripts/release/fuses.mjs` (printed as `fuse8`) | not set | true | **unverified**: the script's `FUSE_NAMES` lists eight names, so what this fuse controls is not established here |
 
 - `asar: true`. `asarUnpack` covers `**/*.{node,dll,dylib,so}` and the whole `better-sqlite3-multiple-ciphers` package.
-- `scripts/release/asar-tamper-check.mjs` proves an edited `app.asar` refuses to start (run by the Windows CI job and by hand, `docs/RELEASING.md` §3).
+- `scripts/release/asar-tamper-check.mjs` proves an edited `app.asar` refuses to start (run by the Windows CI job and by hand, `docs/RELEASING.md` §3). It tells whether a copy's own code ran by the start-up probe (§6.1), never by a data folder (P1.19b):
+  - a build whose main bundle doesn't hold the probe is refused before it is started (`holdsProbe()`), since it would start up in the PC's own data folder;
+  - the build is copied to a temporary folder, and both launches are of that copy, so the edited byte is the only difference between them;
+  - the copy, untouched, is started with `--aeterna-startup-probe=<token>` and Chromium's profile in a temporary folder (`--user-data-dir`), and must answer with its token's line and do nothing else (the control);
+  - one byte of `out/main/index.js` in the copy's `app.asar` is changed and the copy is started the same way. On Windows and macOS it passes only if it gave no answer and ended by itself, as a refused app does; Electron's own message (`ASAR Integrity Violation`, or `Integrity check failed for asar archive` when the archive's index is what changed) is quoted when it is there, and its absence is said. A copy that answers fails. So does a launch that proves nothing: one that had to be stopped for saying nothing, one that ended with the probe's own exit code (0 or 2) though no answer was read, and one that could not be started. On Linux, which has no integrity check, the edited copy answers and the result is reported as not applicable;
+  - a copy that begins start-up instead of answering (a `step n/9 …: started` line) is stopped as soon as that line is read, and fails the check on every platform. This is a last resort, not a guarantee: it races the app's own progress to step 2. The probe, and the refusal of a build without one, are what keep the check away from a data folder.
+
+  `tests/main/release/packaging.test.ts` runs the control, and the whole check, against a stand-in that follows the app's own rules for a packaged copy (`answerStartupProbe()`, and `resolveDataRoot()` with `packaged: true`) and fails if a data folder is opened. On a packaged Linux folder (`npx electron-builder --linux --dir`, 16 Nov 2026) the control passed in about a second with no display, with the home and configuration folders pointed at an empty folder that was still empty afterwards. The refusal itself has not been run on Windows or macOS: the Windows job has never run (GAP-TRD-22) and the macOS job is off.
 - **`onlyLoadAppFromAsar` also marks an installed copy (P2.50b).** Because the fuse makes the app load `resources/app.asar`, an app path ending in `app.asar` is how `installedCopy(app)` tells an installed copy whose program file was renamed `electron.exe` (which turns `app.isPackaged` false) from a run from source (§9.13). **Left open, accepted:** a copy unpacked from `app.asar` into a folder and run with a stock Electron has a folder as its app path, so it counts as run from source and trusts the development key, as any edited copy run that way would. That takes no less than writing the fuses back on the installed binary (one `@electron/fuses` command, §9.17 F3), so the rule adds no easier way in; it closes the rename, which needed no tool at all.
 
 **GAP-TRD-12.** The app is served from `file://` (`win.loadFile`, `window.ts:188`), and the `grantFileProtocolExtraPrivileges` fuse is left on (turned off by P2.44). **Target:** serve the renderer from a privileged custom scheme (`protocol.handle`), turn that fuse off, and send the CSP as a response header (which also serves GAP-TRD-11).
@@ -1023,13 +1031,13 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 
 | Variable | Read in | Purpose | Honoured by an installed app? |
 |---|---|---|---|
-| `AETERNA_DATA_DIR` | `src/main/app/paths.ts:33-37`; `src/main/index.ts:57`; `src/main/licence/startup.ts:35` | Data folder override for tests and smoke runs; also moves Chromium's `userData` into it. When unpackaged, it also keeps the licence markers inside it (`boot.ts:54-56`). | **Yes**: the data-folder and profile override apply when packaged; only licence isolation is limited to unpackaged runs. **GAP-TRD-17.** |
-| `ELECTRON_RENDERER_URL` | `src/main/index.ts:187`; deleted from the child environment by `e2e/smoke.mjs:42` | electron-vite dev server URL | No (not in an installed copy: `installedCopy(app)`, §9.13) |
+| `AETERNA_DATA_DIR` | `src/main/app/paths.ts` (`dataDirOverride()`, `resolveDataRoot()`); `src/main/index.ts` (the `userData` line before step 1, and step 2); `src/main/licence/startup.ts` (`dataDirOverridden`) | Data folder override for tests and smoke runs; also moves Chromium's `userData` into it, and keeps the licence markers inside it (`isolatedRun()`, `licence/boot.ts`). | **No** since P1.19 (`1e3fcac`): in an installed copy (`installedCopy(app)`, §9.13; `app.isPackaged` before P2.50b), `resolveDataRoot()` and `dataDirOverride()` ignore it, step 2 logs `AETERNA_DATA_DIR is set but ignored: an installed copy always uses its own data folder.`, and the profile and the licence markers stay in their real places. **GAP-TRD-17**, closed. |
+| `ELECTRON_RENDERER_URL` | `src/main/index.ts:227`; deleted from the child environment by `e2e/smoke.mjs:42` | electron-vite dev server URL | No (not in an installed copy: `installedCopy(app)`, §9.13) |
 | `AETERNA_IMPORT_WORKBOOK` | `src/main/import/platform.ts:20` | Screenshot script: skip the file dialog | No (not in an installed copy: `installedCopy(app)`, §9.13) |
 | `AETERNA_COMPANIES_HOUSE_BASE` | `src/main/ipc/integrations.ts:137` | Local stand-in Companies House (loopback only) | No (`runtimeInfo().packaged` guard) |
 | `AETERNA_OLLAMA_PORT` | `src/main/ipc/integrations.ts:139` | Local stand-in Ollama port | No |
 | `LOCALAPPDATA`, `ProgramFiles`, `PATH` / `Path` | `src/main/integrations/assistant/ollama.ts:76-80` | Finding an installed Ollama to give next steps | Yes (read-only lookup) |
-| `ELECTRON_RUN_AS_NODE` | set by `scripts/electron-node.mjs:26`; deleted from child environments by `e2e/smoke.mjs:43`, `scripts/release/asar-tamper-check.mjs:92` and `scripts/release/make-icons.mjs:238`, so the app they launch runs as Electron | Run Electron as Node for tests and scripts | No: the `runAsNode` fuse is off in packaged builds |
+| `ELECTRON_RUN_AS_NODE` | set by `scripts/electron-node.mjs:26`; deleted from child environments by `e2e/smoke.mjs:43`, `scripts/release/asar-tamper-check.mjs:140` and `scripts/release/make-icons.mjs:238`, so the app they launch runs as Electron | Run Electron as Node for tests and scripts | No: the `runAsNode` fuse is off in packaged builds |
 | `SMOKE_VERBOSE` | `e2e/smoke.mjs:53-54` | Echo main-process output during smoke | n/a (dev) |
 | `DISPLAY`, `WAYLAND_DISPLAY` | `scripts/smoke.mjs:21`, `make-icons.mjs:240` | Decide whether to run under `xvfb-run` | n/a (dev) |
 | `AETERNA_ICON_PREVIEW` | `scripts/release/make-icons.mjs:218-224` | Icon preview output | n/a (dev) |
@@ -1038,7 +1046,9 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`, `CSC_*`, `APPLE_*` | `.github/workflows/build.yml` → electron-builder | Code signing and notarisation when the secrets exist | n/a (build) |
 | `import.meta.env.DEV` | `AppShell.tsx:74`, `CommandPalette.tsx:39`, `Sidebar.tsx:47`, `SignInScreen.tsx:72` | Vite build-time flag: development-only UI (design gallery, first-user fill-in) | Compiled out (`false`) in production builds |
 
-**GAP-TRD-17.** `AETERNA_DATA_DIR` is a test hook that an installed copy still obeys: a user-level environment variable silently points the app at another data folder. **Required:** either ignore it when `app.isPackaged`, or document it as a supported administrator setting, with the start-up log line it already writes (`data folder: …`) shown on the System screen.
+**GAP-TRD-17 (closed by P1.19, `1e3fcac`).** `AETERNA_DATA_DIR` was a test hook that an installed copy still obeyed: a user-level environment variable silently pointed the app at another data folder. An installed copy now ignores it and logs a warning; `tests/main/app.test.ts` holds the rule. Nothing that checks a packaged copy may rely on the variable: the release tamper check did, so after P1.19 its control run opened the default data folder and failed (found on 15 Nov 2026); it asks the start-up probe instead (P1.19a, P1.19b; §6.1, §9.9).
+
+**One command-line switch** is read by the app's own code: `--aeterna-startup-probe=<token>` (§6.1). An installed copy honours it, by design: it makes the app answer one line and exit before step 1, and it opens no data folder and writes nothing, so it can't point the app at other data or change what the app does with its own.
 
 ---
 
@@ -1115,7 +1125,7 @@ Last installer: pass 19 (`17f12eb`), `release/AETERNA CRM Setup 1.0.0.exe`, 93,7
 |---|---|
 | `binary-arch.mjs` | Checks an exe or `.node` is the expected architecture (PE or Mach-O) |
 | `fuses.mjs` | Reads the fuse wire bytes after the sentinel and compares them with `EXPECTED` |
-| `asar-tamper-check.mjs` | Edits a copy of `app.asar` and proves the packaged app refuses to start |
+| `asar-tamper-check.mjs` | Edits a copy of `app.asar` and proves the packaged app refuses to start, telling whether a copy's code ran by the start-up probe (§6.1, §9.9) |
 | `checksums.mjs` | Writes `SHA256SUMS.txt` |
 | `build-win-on-linux.mjs`, `wine-standin.mjs` | Cross-build an unsigned Windows installer on Linux |
 | `make-icons.mjs` | Renders `build/icon.svg` to every icon format |
@@ -1193,7 +1203,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | Second factor for privileged roles | **partly current**: optional TOTP for anyone (§8.2); not required for any role; SSO and passkeys absent | `src/main/auth/totp.ts` | PRD GAP-06 |
 | Request timeouts on every outbound call | current | §10.1 (30 s for Microsoft 365 and Resend, P2.6) | GAP-TRD-14 (closed) |
 | Single egress register; consistent proxy support | current: the register (P2.7) and one proxy rule (OD-16; P2.8 to P2.8b) | §10.1, §10.6 | GAP-TRD-13 (closed) |
-| Test hooks inert in production | gap | §11 | GAP-TRD-17 |
+| Test hooks inert in production | current: an installed copy ignores `AETERNA_DATA_DIR` (P1.19); the start-up probe it answers opens nothing (P1.19a) | §6.1, §11 | GAP-TRD-17 (closed) |
 
 ---
 
@@ -1217,7 +1227,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-14 | Network | **Closed** by P2.6 (§10.5): every Microsoft token, Graph and Resend call carries a 30 s `AbortSignal` | — | Low |
 | GAP-TRD-15 | Audit | Hash chain unkeyed; recomputable by anyone holding the key file | HMAC with a key not beside the database, or an external anchor of the head | Medium |
 | GAP-TRD-16 | Encryption | Database key in plain JSON beside the database | See PRD GAP-14 (DPAPI or OS keychain). **Closed by P1.20 and P1.20a (OD-11):** the key file is wrapped with `safeStorage` (§9.3) | Medium |
-| GAP-TRD-17 | Configuration | `AETERNA_DATA_DIR` honoured by installed copies | Ignore when packaged, or support and surface it | Low |
+| GAP-TRD-17 | Configuration | **Closed** by P1.19 (`1e3fcac`): an installed copy ignores `AETERNA_DATA_DIR` and logs a warning (§11). The tamper check, which had relied on the variable, asks the start-up probe instead (P1.19a, P1.19b) | — | Low |
 | GAP-TRD-18 | Logging | Logs and crash reports unencrypted; secret-free logging untested | Leak test over logs; documented retention | Low |
 | GAP-TRD-19 | Assistant | **Closed** by P3.21a and P3.21b (OD-17 (b), §10.4): the program on the Ollama loopback endpoint, which has no authentication, is verified as Ollama before anything is sent | — | Low |
 | GAP-TRD-20 | Process | **Closed** for the hook and the local scan by P1.3 (`037f1ed`; §9.15). Still open: the scan misses a sheet saved as a PDF, has no test and doesn't run in CI | Refuse PDFs (P1.3a); test the scan (P4.1); run it in `checks` (P1.4) | Low |

@@ -3,6 +3,15 @@ import { isAllowedExternalUrl } from '@main/app/external-links'
 import { DATA_DIR_IGNORED_WARNING, dataDirOverride, dataPathsFor, resolveDataRoot } from '@main/app/paths'
 import { createMemoryLogger } from '@main/app/logger'
 import {
+  answerStartupProbe,
+  STARTUP_PROBE_ANSWERED,
+  STARTUP_PROBE_REFUSED,
+  STARTUP_PROBE_SWITCH,
+  startupProbeAsked,
+  startupProbeLine,
+  startupProbeToken
+} from '@main/app/startup-probe'
+import {
   answerAppScheme,
   APP_CONTENT_SECURITY_POLICY,
   APP_PAGE_URL,
@@ -23,6 +32,7 @@ import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, intervalJob, registerJob, registeredJobs, startJobs } from '@main/jobs'
 import { encryptField } from '@main/security/field-crypto'
 import { createTestDb } from '../helpers/db'
+import { PRODUCT_NAME } from '@shared/product'
 import { readFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -433,6 +443,107 @@ describe('AETERNA_DATA_DIR in an installed copy', () => {
     const warnings: string[] = []
     resolveDataRoot('/x', {}, none, { packaged: true, warn: (m) => warnings.push(m) })
     expect(warnings).toEqual([])
+  })
+})
+
+describe('the start-up probe', () => {
+  const token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+  const exe = '/opt/AETERNA CRM/aeterna-crm'
+
+  /** Runs the probe with these arguments and records what it wrote and how it stopped the app. */
+  function probe(argv: string[], write?: (text: string) => void): { probed: boolean; written: string[]; exits: number[] } {
+    const written: string[] = []
+    const exits: number[] = []
+    const probed = answerStartupProbe({ argv, write: write ?? ((text) => written.push(text)), exit: (code) => exits.push(code) })
+    return { probed, written, exits }
+  }
+
+  it('finds its token among the arguments, wherever the switch sits', () => {
+    expect(STARTUP_PROBE_SWITCH).toBe('--aeterna-startup-probe')
+    expect(startupProbeToken([exe, `${STARTUP_PROBE_SWITCH}=${token}`])).toBe(token)
+    expect(startupProbeToken([exe, '--no-sandbox', `${STARTUP_PROBE_SWITCH}=${token}`, '--disable-gpu'])).toBe(token)
+    expect(startupProbeToken([exe])).toBeNull()
+    expect(startupProbeAsked([exe, '--no-sandbox'])).toBe(false)
+    expect(startupProbeAsked([exe, `${STARTUP_PROBE_SWITCH}-other=${token}`])).toBe(false)
+  })
+
+  it.each([
+    ['no value', STARTUP_PROBE_SWITCH],
+    ['an empty value', `${STARTUP_PROBE_SWITCH}=`],
+    ['a short value', `${STARTUP_PROBE_SWITCH}=abc123`],
+    ['a value over 64 characters', `${STARTUP_PROBE_SWITCH}=${'a'.repeat(65)}`],
+    ['a path', `${STARTUP_PROBE_SWITCH}=C:\\Users\\a\\AppData\\Roaming`],
+    ['more than one line', `${STARTUP_PROBE_SWITCH}=${token}\nstep 1/9`]
+  ])('takes only letters and digits as a token: %s is asked but has none', (_what, arg) => {
+    expect(startupProbeAsked([exe, arg])).toBe(true)
+    expect(startupProbeToken([exe, arg])).toBeNull()
+  })
+
+  it('answers in one line that holds the token and never the product’s name, which the tamper check edits', () => {
+    expect(startupProbeLine(token)).toBe(`aeterna-startup-probe: ${token}`)
+    expect(startupProbeLine(token)).not.toContain(PRODUCT_NAME)
+    expect(STARTUP_PROBE_SWITCH).not.toContain(PRODUCT_NAME)
+  })
+
+  it('writes its line once and stops the app with code 0', () => {
+    expect(probe([exe, `${STARTUP_PROBE_SWITCH}=${token}`])).toEqual({ probed: true, written: [`aeterna-startup-probe: ${token}\n`], exits: [STARTUP_PROBE_ANSWERED] })
+    expect(STARTUP_PROBE_ANSWERED).toBe(0)
+  })
+
+  it('stops the app without an answer when the switch’s value is not a token, rather than start up', () => {
+    expect(probe([exe, STARTUP_PROBE_SWITCH])).toEqual({ probed: true, written: [], exits: [STARTUP_PROBE_REFUSED] })
+    expect(probe([exe, `${STARTUP_PROBE_SWITCH}=../../x`])).toEqual({ probed: true, written: [], exits: [STARTUP_PROBE_REFUSED] })
+    expect(STARTUP_PROBE_REFUSED).toBe(2)
+  })
+
+  it('still stops the app when the answer can’t be written', () => {
+    const failing = (): void => {
+      throw new Error('EBADF')
+    }
+    expect(probe([exe, `${STARTUP_PROBE_SWITCH}=${token}`], failing)).toEqual({ probed: true, written: [], exits: [STARTUP_PROBE_ANSWERED] })
+  })
+
+  it('does nothing when the app is started without the switch', () => {
+    expect(probe([exe])).toEqual({ probed: false, written: [], exits: [] })
+    expect(probe([exe, '--no-sandbox', 'C:\\Users\\a\\file.txt'])).toEqual({ probed: false, written: [], exits: [] })
+  })
+
+  /** What is wrong with the probe's place in index.ts, as text: nothing when it is answered first and start-up waits on it. */
+  function wiringProblems(source: string): string[] {
+    const body = source.slice(source.lastIndexOf('\nimport '))
+    const probed = body.indexOf('const probed = answerStartupProbe({ exit: (code) => app.exit(code) })')
+    if (probed < 0) return ['the probe is not answered']
+    const problems: string[] = []
+    for (const later of ['new StartupRunner(', 'app.commandLine.appendSwitch(', 'protocol.registerSchemesAsPrivileged(', "app.setPath('userData'", 'async function start()']) {
+      const at = body.indexOf(later)
+      if (at < 0) problems.push(`${later} is missing`)
+      else if (at < probed) problems.push(`${later} comes before the probe`)
+    }
+    // start() is called once, and only when the app was not probed. A method of the same name
+    // (the closing controller's autoClose.controller.start()) is not the module's own start().
+    if (body.match(/(?<!function |\.)\bstart\(\)/g)?.length !== 1) problems.push('start() is not called exactly once')
+    if (!/\nif \(!probed\) \{\r?\n {2}start\(\)\.catch\(/.test(body)) problems.push('start() is not behind the probe')
+    return problems
+  }
+
+  it('is answered in index.ts before anything is set up, and start-up runs only when there was no probe', () => {
+    const source = readFileSync(resolve('src/main/index.ts'), 'utf8')
+    expect(wiringProblems(source)).toEqual([])
+    // The same on a checkout with Windows line endings, and with line feeds, whichever this one has.
+    const lf = source.replace(/\r\n/g, '\n')
+    expect(wiringProblems(lf)).toEqual([])
+    expect(wiringProblems(lf.replace(/\n/g, '\r\n'))).toEqual([])
+  })
+
+  it('notices index.ts starting up when probed, or answering the probe late', () => {
+    const source = readFileSync(resolve('src/main/index.ts'), 'utf8').replace(/\r\n/g, '\n')
+    const unguarded = source.replace('\nif (!probed) {\n  start().catch(', '\n{\n  start().catch(')
+    expect(unguarded).not.toBe(source)
+    expect(wiringProblems(unguarded)).toEqual(['start() is not behind the probe'])
+    const line = 'const probed = answerStartupProbe({ exit: (code) => app.exit(code) })\n'
+    const late = source.replace(line, '').replace('const runner = new StartupRunner(9)\n', `const runner = new StartupRunner(9)\n${line}`)
+    expect(wiringProblems(late)).toEqual(['new StartupRunner( comes before the probe'])
+    expect(wiringProblems(source.replace(line, ''))).toEqual(['the probe is not answered'])
   })
 })
 
