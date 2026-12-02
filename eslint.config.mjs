@@ -85,16 +85,17 @@ export default tseslint.config(
   // no state or effects (OD-2 strict). A components/ui primitive reaches for
   // none of those either; its own ephemeral state and effects (a dialog's
   // focus and keys, a tooltip's open state, a toast's timer) live in its hook
-  // under lib/design/, which it calls as its own container, a reading that
-  // awaits the owner (OD-120). The rules flag only what these files call or
-  // import themselves. A warning for now (R-06); the rules run under their own
-  // names so the renderer's errors above keep their severity in these files.
+  // under lib/design/, which it calls as its own container, as the owner
+  // decided (OD-120 (a)). The rules flag only what these files call or import
+  // themselves. Errors since P3.170 (R-06); the rules run under their own
+  // names so the renderer's rules above keep their own paths, patterns and
+  // selector in these files.
   {
     files: ['src/renderer/src/**/*View.tsx', 'src/renderer/src/components/ui/**/*.{ts,tsx}'],
     plugins: { presenter: { rules: { 'no-restricted-imports': builtinRules.get('no-restricted-imports'), 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') } } },
     rules: {
       'presenter/no-restricted-imports': [
-        'warn',
+        'error',
         {
           paths: [
             { name: '@renderer/lib/api', message: 'A presenter takes data as props; the screen hook calls lib/api.ts.' },
@@ -108,7 +109,7 @@ export default tseslint.config(
         }
       ],
       'presenter/no-restricted-syntax': [
-        'warn',
+        'error',
         {
           selector: "CallExpression:matches([callee.name=/^use(State|Effect)$/], [callee.property.name=/^use(State|Effect)$/])",
           message: 'A presenter holds no state or effects (OD-2 strict); move it into the screen hook and pass it in as props.'
