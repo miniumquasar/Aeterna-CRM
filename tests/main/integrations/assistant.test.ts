@@ -6,13 +6,25 @@
  * rules (refused while read-only), the conversation loop with at most three
  * look-ups, and conversations kept for their owner. The model is played by a
  * function here; Ollama's own behaviour is tested in ollama.test.ts.
+ *
+ * The three channels the screen's list and its download card use (R-13):
+ * `assistant.conversation` and `assistant.deleteConversation` for the owner,
+ * for a manager or partner and for anyone else, and `assistant.cancelPull`
+ * against a stand-in Ollama whose download never finishes by itself.
  */
-import { describe, expect, it } from 'vitest'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AiPullProgress } from '@shared/contracts/integrations'
 import { chat, listConversations, readConversation, deleteConversation } from '@main/integrations/assistant/chat'
 import { clientContext, forecastContext } from '@main/integrations/assistant/context'
+import { ollamaAddress, setOllamaAddress } from '@main/integrations/assistant/ollama'
 import { withholdIdentifiers, WITHHELD } from '@main/integrations/assistant/redact'
 import { executeTool, resolveClient, toolSummary } from '@main/integrations/assistant/tools'
 import { createMemoryLogger } from '@main/app/logger'
+import { holdCount, holdNames } from '@main/db/gate'
+import { tapEvents } from '@main/events'
+import { DOWNLOAD_HOLD, stopAssistantDownloads } from '@main/ipc/integrations'
 import { addDays } from '@shared/domain/dates'
 import { manager, NOW, partner, practice, staff, TODAY, type Practice } from './helpers'
 
@@ -261,5 +273,144 @@ describe('a conversation', () => {
     expect(settings.model).toBe('phi3')
     expect(await p.refused('staff', 'assistant.saveSettings', { model: 'phi3' })).toMatchObject({ code: 'forbidden' })
     expect(await p.refused('staff', 'assistant.chat', { message: '' })).toMatchObject({ code: 'invalid', field: 'message' })
+  })
+})
+
+describe('past conversations, through their channels', () => {
+  const deps = { generate: async (): Promise<string> => 'Nothing is overdue.', writeRefusal: noRefusal, now: () => NOW, log }
+  const stored = (p: Practice, id: number): { conversations: number; messages: number } => ({
+    conversations: (p.db.prepare('SELECT count(*) AS n FROM assistant_conversations WHERE id = ?').get(id) as { n: number }).n,
+    messages: (p.db.prepare('SELECT count(*) AS n FROM assistant_messages WHERE conversation_id = ?').get(id) as { n: number }).n
+  })
+
+  it('reads one for its owner and for a manager or partner, and refuses anyone else', async () => {
+    const p = await setUp()
+    const sams = (await chat(p.db, staff, { message: 'Who is overdue?', clientId: p.alpha }, 'llama3.1:8b', deps)).conversationId
+    const morgans = (await chat(p.db, manager, { message: 'What is owed?' }, 'llama3.1:8b', deps)).conversationId
+
+    const own = await p.ok('staff', 'assistant.conversation', { id: sams })
+    expect(own).toMatchObject({ id: sams, title: 'Who is overdue?', owner: { id: staff.id, name: 'Sam Staff' }, mine: true, messages: 2, client: { id: p.alpha, name: 'Alpha Trading Ltd' } })
+    expect(own.startedAt).toBe(NOW.toISOString())
+    expect(own.items.map((m) => [m.role, m.content, m.model, m.toolCalls])).toEqual([
+      ['user', 'Who is overdue?', null, null],
+      ['assistant', 'Nothing is overdue.', 'llama3.1:8b', null]
+    ])
+    // A manager or a partner reads anyone's, and is told it isn't their own.
+    for (const role of ['manager', 'partner'] as const) {
+      const read = await p.ok(role, 'assistant.conversation', { id: sams })
+      expect([role, read.mine, read.owner.name, read.items.map((m) => m.content)]).toEqual([role, false, 'Sam Staff', ['Who is overdue?', 'Nothing is overdue.']])
+    }
+
+    // A member of staff is refused another person's, one that is gone, and a call that names none; signed out, everything.
+    expect(await p.refused('staff', 'assistant.conversation', { id: morgans })).toEqual({ code: 'forbidden', message: 'That conversation isn’t yours.' })
+    expect(await p.refused('staff', 'assistant.conversation', { id: 999 })).toEqual({ code: 'not_found', message: 'That conversation no longer exists.' })
+    expect(await p.refused('staff', 'assistant.conversation', {} as never)).toMatchObject({ code: 'invalid', field: 'id' })
+    p.ipc.signOut()
+    expect(await p.ipc.call('assistant.conversation', { id: sams })).toMatchObject({ ok: false, error: { code: 'unauthenticated' } })
+  })
+
+  it('deletes one with its messages and no audit entry, and refuses a member of staff another person’s', async () => {
+    const p = await setUp()
+    const sams = (await chat(p.db, staff, { message: 'Who is overdue?' }, 'm', deps)).conversationId
+    const second = (await chat(p.db, staff, { message: 'And next month?' }, 'm', deps)).conversationId
+    const morgans = (await chat(p.db, manager, { message: 'What is owed?' }, 'm', deps)).conversationId
+    const audited = p.ipc.auditCount()
+
+    // Another person's: refused, and it stays as it was.
+    expect(await p.refused('staff', 'assistant.deleteConversation', { id: morgans })).toEqual({ code: 'forbidden', message: 'That conversation isn’t yours.' })
+    expect(stored(p, morgans)).toEqual({ conversations: 1, messages: 2 })
+
+    // Their own: gone with its messages, and only it.
+    expect(await p.ok('staff', 'assistant.deleteConversation', { id: sams })).toEqual({ deleted: true })
+    expect(stored(p, sams)).toEqual({ conversations: 0, messages: 0 })
+    expect(stored(p, second)).toEqual({ conversations: 1, messages: 2 })
+    expect((await p.ok('staff', 'assistant.conversations', undefined)).map((c) => c.id)).toEqual([second])
+    expect(await p.refused('staff', 'assistant.conversation', { id: sams })).toMatchObject({ code: 'not_found' })
+    expect(await p.refused('staff', 'assistant.deleteConversation', { id: sams })).toEqual({ code: 'not_found', message: 'That conversation no longer exists.' })
+    expect(await p.refused('staff', 'assistant.deleteConversation', { id: 0 })).toMatchObject({ code: 'invalid', field: 'id' })
+
+    // A manager or a partner may delete anyone's, as they may read it.
+    expect(await p.ok('manager', 'assistant.deleteConversation', { id: second })).toEqual({ deleted: true })
+    expect(await p.ok('partner', 'assistant.deleteConversation', { id: morgans })).toEqual({ deleted: true })
+    expect(await p.ok('partner', 'assistant.conversations', undefined)).toEqual([])
+    // They are the person's own notes, so deleting one is kept out of the audit log (`audited: false`).
+    expect(p.ipc.auditCount()).toBe(audited)
+  })
+
+  it('deletes nothing while the app is read-only', async () => {
+    const p = practice({ readOnly: true })
+    const sams = (await chat(p.db, staff, { message: 'Who is overdue?' }, 'm', deps)).conversationId
+    expect(await p.refused('staff', 'assistant.deleteConversation', { id: sams })).toMatchObject({ code: 'read_only' })
+    expect(stored(p, sams)).toEqual({ conversations: 1, messages: 2 })
+    // Reading is still allowed.
+    expect((await p.ok('staff', 'assistant.conversation', { id: sams })).items).toHaveLength(2)
+  })
+})
+
+describe('cancelling a model download', () => {
+  const original = ollamaAddress()
+  let server: Server | null = null
+  let stopTap: (() => void) | null = null
+
+  /** A stand-in Ollama whose download sends one line of progress and then waits: only a cancel ends it. */
+  async function standInOllama(): Promise<{ cutOff: () => number }> {
+    let cutOff = 0
+    server = createServer((req, res) => {
+      req.resume()
+      if (req.url === '/api/version') return void res.end(JSON.stringify({ version: '0.5.7' }))
+      if (req.url === '/api/tags') return void res.end(JSON.stringify({ models: [] }))
+      if (req.url !== '/api/pull') return void res.writeHead(404).end('{}')
+      res.on('close', () => void (cutOff += 1))
+      res.write(`${JSON.stringify({ status: 'pulling abc', total: 1000, completed: 10 })}\n`)
+    })
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()))
+    setOllamaAddress('127.0.0.1', (server.address() as AddressInfo).port)
+    return { cutOff: () => cutOff }
+  }
+
+  afterEach(async () => {
+    stopTap?.()
+    stopTap = null
+    // A download a failed test left running is stopped, as it is when the app quits.
+    stopAssistantDownloads()
+    setOllamaAddress(original.host, original.port)
+    if (server) {
+      server.closeAllConnections()
+      await new Promise<void>((r) => server!.close(() => r()))
+    }
+    server = null
+  })
+
+  it('stops it for a manager or a partner and says which model it was; staff are refused and it carries on', async () => {
+    const p = await setUp()
+    const model = 'llama3.1:8b'
+    // Nothing is downloading: there is nothing to cancel, and the answer says so.
+    expect(await p.ok('manager', 'assistant.cancelPull', undefined)).toEqual({ cancelled: null })
+
+    const ollama = await standInOllama()
+    const progress: AiPullProgress[] = []
+    stopTap = tapEvents((event, payload) => {
+      if (event === 'assistant.pullProgressed') progress.push(payload as AiPullProgress)
+    })
+    expect(await p.ok('manager', 'assistant.pullModel', { model })).toEqual({ started: true, model })
+    await vi.waitFor(() => expect(progress.map((x) => x.status)).toContain('pulling abc'))
+    expect((await p.ok('staff', 'assistant.status', undefined)).pulling).toEqual({ model, status: 'pulling abc', completed: 10, total: 1000, done: false, error: null })
+
+    // A member of staff can't cancel it, and it is still downloading afterwards.
+    expect(await p.refused('staff', 'assistant.cancelPull', undefined)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can cancel a download.' })
+    expect(holdNames()).toEqual([DOWNLOAD_HOLD])
+    expect(ollama.cutOff()).toBe(0)
+    expect(progress.some((x) => x.done)).toBe(false)
+
+    // A partner cancels the download a manager started.
+    expect(await p.ok('partner', 'assistant.cancelPull', undefined)).toEqual({ cancelled: model })
+    await vi.waitFor(() => expect(holdCount()).toBe(0))
+    expect(progress.at(-1)).toEqual({ model, status: 'Cancelled', completed: 10, total: 1000, done: true, error: null })
+    expect(progress.filter((x) => x.done)).toHaveLength(1)
+    await vi.waitFor(() => expect(ollama.cutOff()).toBe(1))
+    expect((await p.ok('manager', 'assistant.status', undefined)).pulling).toBeNull()
+    // Only a finished download is recorded.
+    expect(p.audit('assistant.download')).toEqual([])
+    expect(await p.ok('manager', 'assistant.cancelPull', undefined)).toEqual({ cancelled: null })
   })
 })
