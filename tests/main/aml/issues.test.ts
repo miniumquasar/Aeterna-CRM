@@ -137,6 +137,12 @@ describe('the data issue register', () => {
     expect(await p.ok('staff', 'issues.setStatus', { query: { view: 'all' }, status: 'in_progress' })).toEqual({ matched: 1, changed: 1, issues: [] })
     expect((await p.ok('manager', 'issues.get', { id: utrIssue })).status).toBe('in_progress')
     expect((await p.ok('manager', 'issues.get', { id: firmIssue })).status).toBe('open')
+    // The change by query records its one summary, in the name of the person who made it; the preview before it recorded none.
+    const summaries = p.audit('issues.setStatusBulk')
+    expect(summaries).toEqual([
+      { actor_name: staff.name, summary: 'Marked in progress 1 issue matching the filters', client_id: null, before: null, after: { query: { view: 'all' }, status: 'in_progress', waived_reason: null, matched: 1, changed: 1 } }
+    ])
+    const recorded = p.ipc.auditCount()
     expect((await p.refused('staff', 'issues.setStatus', { query: { clientId: cedar }, status: 'resolved' })).code).toBe('forbidden')
     // A preview by id counts and changes nothing.
     expect(await p.ok('manager', 'issues.setStatus', { ids: [firmIssue], status: 'resolved', preview: true })).toEqual({ matched: 1, changed: 1, issues: [] })
@@ -153,7 +159,9 @@ describe('the data issue register', () => {
     expect(tooMany.message).toContain('5,001 issues match the filters')
     expect((await p.refused('manager', 'issues.setStatus', { query: { source: 'bulk' }, status: 'resolved' })).field).toBe('query')
     expect((await p.ok('manager', 'issues.list', { source: 'bulk', limit: 1 })).total).toBe(5001)
-    expect(p.audit('issues.setStatusBulk')).toHaveLength(0)
+    // The refusals and the preview by id record nothing: no change, and no summary beside the one above.
+    expect(p.ipc.auditCount()).toBe(recorded)
+    expect(p.audit('issues.setStatusBulk')).toEqual(summaries)
   })
 
   it('keeps a note on an issue', async () => {
