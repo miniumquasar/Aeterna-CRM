@@ -30,7 +30,7 @@ import type { Channel } from '@shared/ipc/contract'
 import type { LicenceActivation, LicenceKeyPreview } from '@shared/contracts/licence'
 import { formatCivilDate } from '@shared/domain/dates'
 import { keyShape, keyShapeProblem } from '@shared/domain/licence-keys'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, type ApiCallError } from '@renderer/lib/api'
 import { useReducedMotion } from '@renderer/theme'
 
