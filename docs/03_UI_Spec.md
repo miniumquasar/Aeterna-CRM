@@ -620,7 +620,7 @@ Sources: `styles/index.css` (effects blocks), `styles/glass.css` (`.app-grain` h
 | On when the app setting is on **or** `prefers-reduced-motion: reduce` | Current | `ThemeProvider.tsx` |
 | `html[data-motion='reduce']` and the media query both force every animation and transition to 0.01ms, one iteration, and `scroll-behavior: auto` | Current | `styles/index.css` (end) |
 | framer-motion follows it: `<MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'}>` | Current | `ThemeProvider.tsx` |
-| No theme cross-fade; no splash; no stat count-up; no chart animation; no pointer specular; Tabs scroll without smoothing | Current | `theme/apply.ts` `morph()`; `layout/Splash.tsx`; `ui/StatTile.tsx`; chart files; `lib/design/specular.ts` via `useFullEffects()`; `ui/Tabs.tsx` |
+| No theme cross-fade; no splash; no stat count-up; no chart animation; no pointer specular; Tabs scroll without smoothing | Current | `theme/apply.ts` `morph()`; `layout/Splash.tsx`; `lib/design/countUp.ts` (`useCountUp`, through `useReducedMotion()`); chart files; `lib/design/specular.ts` via `useFullEffects()`; `lib/design/tabs.ts` (`useTabs`' `scrollStrip`) |
 | `useReducedMotion()` works outside a provider by reading `<html data-motion>` | Current | `theme/motion.ts` |
 
 `ui/Skeleton.tsx` says it shimmers "still under reduced motion"; in practice the global rule above stops the shimmer. Minor wording inconsistency, listed in §10.
@@ -840,7 +840,7 @@ From `styles/glass.css` (recipe in `PALETTES.md` §7):
 | 10 | Shell row, sidebar | `AppShell.tsx`, `Sidebar.tsx` |
 | 20 | Title bar | `TitleBar.tsx` |
 | 40 | `.app-grain` | `glass.css` |
-| 50 | Dialog layers (each its own element at the end of `<body>`); skip link when focused | `ui/Dialog.tsx`, `AppShell.tsx` |
+| 50 | Dialog layers (each its own element at the end of `<body>`); skip link when focused | `ui/Dialog.tsx` (the scrim's `z-50`), `lib/design/dialog.ts` (`useDialog` makes and appends each layer), `AppShell.tsx` |
 | 70 | Toaster (`data-inert-exempt`, outside the app root) | `ui/Toast.tsx` |
 | 80 | Tooltip | `ui/Tooltip.tsx` |
 
@@ -981,7 +981,7 @@ Seven files render their own `<table>`: the chart kit's `FiguresTable` and `Heat
 | Skip link | "Skip to the screen", visible on focus, moves focus to `<main id="main">` | `layout/AppShell.tsx` |
 | Focus ring | 2px `--focus` outline, 2px offset, draws in over 120ms; focus colour ≥ 4.5:1 on every layer | `styles/index.css`; `validate.py` |
 | Keyboard | Ctrl+K opens Go to…; Alt+← / Alt+→ and mouse side buttons go back and forward (not while a dialog is open); roving focus with arrows, Home, End in `Segmented`, `RadioCards`, `Tabs`, `GlassTable`; Enter opens a row, Space ticks it; Escape closes dialogs, hides tooltips, clears search | `AppShell.tsx`, component files; `tests/renderer/design/components.test.tsx` |
-| Dialogs | Modal, `aria-modal`, labelled and described, inert background, focus trap with wrap, focus return, stack-safe Escape; confirm is an `alertdialog` with safe default focus for danger | `ui/Dialog.tsx`, `ui/Confirm.tsx` |
+| Dialogs | Modal, `aria-modal`, labelled and described, inert background, focus trap with wrap, focus return, stack-safe Escape; confirm is an `alertdialog` with safe default focus for danger | `ui/Dialog.tsx` (the portal: `aria-modal`, the label and description); `lib/design/dialog.ts` (`syncInert`, the dialog stack and `useDialog`: the inert background, first focus and its return, Tab wrapping, Escape for the top dialog only); `ui/Confirm.tsx` |
 | Live regions | Toasts: errors assertive, others polite, exempt from dialog inertness; `Loading` polite; `LoadProblem` and urgent banners `role="alert"`; field messages polite | `ui/Toast.tsx`, `ui/Loading.tsx`, `ui/LoadProblem.tsx`, `system/Banner.tsx`, `ui/Field.tsx` |
 | Names and roles | Labelled fields via `Field`; `role="switch"`, `radiogroup`, `tablist`, `searchbox`, `progressbar`, `img`, `tooltip`; table `caption` required; `aria-sort`; `aria-current="page"` in the sidebar; `aria-keyshortcuts` on Go to… | component files |
 | Screen-reader text | Money spoken in words ("minus £12.50"); count-up hidden, final figure read; reference label prefix | `ui/Amount.tsx`, `ui/StatTile.tsx`, `ui/Reference.tsx` |
@@ -1009,7 +1009,7 @@ Seven files render their own `<table>`: the chart kit's `FiguresTable` and `Heat
 |---|---|---|
 | **Money** in the UI is `<Amount pence={n} />`: tabular, £ at 0.85em, pence muted, negatives in brackets `(£12.50)`, `—` for none; `whole` for pounds only, `symbol={false}` under a "£" heading | Current component; **partly applied**, see GAP-UI-06 | `ui/Amount.tsx`; `docs/BUILDING.md` |
 | Money in text strings uses `formatMoney` / `formatPence` (`£1,234.56`, negatives `-£12.50`); `formatMoney` is `formatPence` re-exported under another name | Current | `src/shared/domain/money.ts:113` (`formatPence`), `src/renderer/src/lib/format.ts:8` (`export { formatPence as formatMoney }`) |
-| Money is held as whole pence; typed amounts go through `MoneyInput` and `parsePounds` | Current | `ui/MoneyInput.tsx`, `src/shared/domain/money.ts` |
+| Money is held as whole pence; typed amounts go through `MoneyInput` and `parsePounds` | Current | `ui/MoneyInput.tsx`, `lib/design/moneyInput.ts` (`useMoneyInput` calls `parsePounds`), `src/shared/domain/money.ts` |
 | **References** (UTR, VAT, company, NI, PAYE, Accounts Office, charity, licence numbers) use `<Reference>` or the `ref-figures` class; never translated; one line | Current (38 files use `<Reference>`, including the design gallery; 32 places outside `ui/Reference.tsx` and the stylesheet use `ref-figures` directly) | `ui/Reference.tsx`, `styles/index.css` |
 | References that fail a check are saved as typed and shown with a warning, never refused | Current | `ui/Field.tsx` `warning`; `docs/ARCHITECTURE.md` copy rules |
 | **Statuses** are `<GlassBadge tone dot>Word</GlassBadge>`; **never colour a whole row**; danger is for overdue, lapsed and at-risk items | Current; no row tone exists in `GlassTable` | `ui/GlassBadge.tsx`; `docs/BUILDING.md`; `PALETTES.md` §2.4 |
