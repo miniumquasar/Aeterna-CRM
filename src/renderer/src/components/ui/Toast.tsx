@@ -7,14 +7,15 @@
  * Errors stay until dismissed or for longer; others go after 5 seconds
  * (paused while hovered or focused). <Toaster /> is mounted once, in App,
  * as a live region, so screen readers hear each message. The toasts come
- * from stores/toast.ts; ToastStack draws them from props. A card's pause and
- * timer live in useToastCard (lib/design/toastCard.ts).
+ * from stores/toast.ts; Toaster (components/layout/Toaster.tsx) reads them
+ * and ToastStack draws them from props. A card's pause and timer live in
+ * useToastCard (lib/design/toastCard.ts).
  */
 import { createPortal } from 'react-dom'
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { cx } from '../../lib/cx'
 import { useToastCard } from '../../lib/design/toastCard'
-import { toast, useToasts, type ToastItem, type ToastTone } from '../../stores/toast'
+import type { ToastItem, ToastTone } from '../../stores/toast'
 
 // The store and the `toast` API live in stores/toast.ts (P3.50); re-exported
 // so existing `import { toast } from '…/ui'` calls keep working.
@@ -88,9 +89,4 @@ export function ToastStack({ items, onDismiss }: { items: ToastItem[]; onDismiss
     </div>,
     document.body
   )
-}
-
-/** Mounted once, in App: the toasts in stores/toast.ts, drawn by ToastStack. */
-export function Toaster(): JSX.Element {
-  return <ToastStack items={useToasts()} onDismiss={toast.dismiss} />
 }
