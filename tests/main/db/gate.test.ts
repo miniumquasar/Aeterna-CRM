@@ -459,6 +459,54 @@ describe('closing at an I/O error (onIoError, P9.54)', () => {
     expect(reopen(w.file).prepare('SELECT count(*) AS n FROM t').get()).toEqual({ n: 3 })
   })
 
+  const KINDS = ['default', 'deferred', 'immediate', 'exclusive'] as const
+
+  it('hands out a transaction function shaped as the driver’s: its own default kind, every kind carrying the four', () => {
+    const { db, h } = watchedFile(vi.fn())
+    const add = h.prepare('INSERT INTO t (label) VALUES (labelled(?))')
+    const save = h.transaction((label: string) => add.run(label).changes)
+    const drivers = db.transaction(() => undefined)
+    expect(save.default).toBe(save)
+    for (const kind of KINDS) {
+      expect(save[kind], kind).toBeTypeOf('function')
+      for (const other of KINDS) expect(Reflect.get(save[kind], other), `${kind}.${other}`).toBe(save[other])
+      // Fixed as the driver fixes its own: read-only, and not to be redefined.
+      expect(Object.getOwnPropertyDescriptor(save, kind), kind).toEqual({ ...Object.getOwnPropertyDescriptor(drivers, kind), value: save[kind] })
+      expect(Reflect.get(save[kind], 'database'), kind).toBe(Reflect.get(drivers, 'database'))
+    }
+    expect(Object.getOwnPropertyDescriptor(save, 'database')).toEqual(Object.getOwnPropertyDescriptor(drivers, 'database'))
+    // Each kind saves, and passes its arguments and its answer on.
+    expect([save('Maple Yard'), save.deferred('Nettle Bank'), save.immediate('Oak Mews'), save.exclusive('Pine Row')]).toEqual([1, 1, 1, 1])
+    expect(h.prepare('SELECT label FROM t WHERE id > 3 ORDER BY id').pluck().all()).toEqual(['Maple Yard', 'Nettle Bank', 'Oak Mews', 'Pine Row'])
+    expect(db.inTransaction).toBe(false)
+  })
+
+  it.each(KINDS)('closes once at an I/O error that only the %s kind of a transaction function sees, and refuses every kind from then on', (kind) => {
+    const onIoError = vi.fn()
+    const { file, db, gate, h, opener, state } = watchedFile(onIoError)
+    // A statement of the connection's own, so nothing but the transaction function is watching.
+    const add = db.prepare('INSERT INTO t (label) VALUES (labelled(?))')
+    const save = h.transaction((label: string) => add.run(label).changes)
+    expect(save[kind]('Quince Wharf')).toBe(1)
+
+    const fault = sqliteError('SQLITE_IOERR_WRITE')
+    state.fault = fault
+    expect(thrownBy(() => save[kind]('Rowan Works'))).toBe(fault)
+    expect(onIoError).toHaveBeenCalledTimes(1)
+    expect(onIoError).toHaveBeenCalledWith(fault)
+    expect(db.open).toBe(false)
+    expect(gate.isOpen).toBe(false)
+
+    state.fault = null
+    for (const later of KINDS) {
+      expect(() => save[later]('Sorrel Green'), later).toThrow(expect.objectContaining({ name: 'DatabaseClosedError', member: 'transaction' }))
+    }
+    expect(opener).not.toHaveBeenCalled()
+    expect(onIoError).toHaveBeenCalledTimes(1)
+    // Nothing more was saved: the row before the error is in the file, and the one it stopped isn't.
+    expect(reopen(file).prepare('SELECT label FROM t WHERE id > 3 ORDER BY id').pluck().all()).toEqual(['Quince Wharf'])
+  })
+
   it('hands the I/O error to its caller even when onIoError throws', () => {
     const onIoError = vi.fn(() => {
       throw new Error('the message couldn’t be shown')

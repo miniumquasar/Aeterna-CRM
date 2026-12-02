@@ -28,7 +28,8 @@
  *    without a checkpoint, `onIoError` is called once, and the error still
  *    reaches its caller. Through the handle is a method of the handle, a
  *    statement it prepared (with that statement's iterators) and a
- *    transaction function it made, which it hands out watched. From then on
+ *    transaction function it made, in any of its kinds (`.immediate()`, …),
+ *    which it hands out watched. From then on
  *    every touch throws DatabaseClosedError, the opener is never asked and
  *    nothing can be attached. `backup()`'s promise isn't watched: its errors
  *    can be the destination's. Without `onIoError` nothing is watched, and
@@ -102,7 +103,7 @@ export interface DatabaseGate {
 type Method = (...args: unknown[]) => unknown
 
 /** A transaction function's kinds, each a transaction function too (`.immediate()`, …). */
-const TRANSACTION_KINDS: ReadonlySet<PropertyKey> = new Set(['default', 'deferred', 'immediate', 'exclusive'])
+const TRANSACTION_KINDS = ['default', 'deferred', 'immediate', 'exclusive'] as const
 
 export function createDatabaseGate(options: DatabaseGateOptions = {}): DatabaseGate {
   const onIoError = options.onIoError
@@ -165,21 +166,15 @@ export function createDatabaseGate(options: DatabaseGateOptions = {}): DatabaseG
   // so `statement.pluck() === statement` holds as it does on the connection.
   const watchedOnes = new WeakMap<object, object>()
 
-  /** `target` with each of its calls watched, and refused with DatabaseClosedError once the gate has closed at an I/O error. */
+  /** A statement or an iterator with each of its calls watched, and refused with DatabaseClosedError once the gate has closed at an I/O error. */
   const watched = <T extends object>(target: T): T => {
     const known = watchedOnes.get(target)
     if (known) return known as T
     const calls = new Map<PropertyKey, { value: Method; call: Method }>()
     const proxy: T = new Proxy(target, {
-      // A transaction function, called.
-      apply(fn, thisArg, args: unknown[]) {
-        if (broken) throw new DatabaseClosedError('transaction')
-        return watch(() => Reflect.apply(fn as unknown as Method, thisArg, args))
-      },
       get(t, prop) {
         const value: unknown = Reflect.get(t, prop, t)
         if (typeof value !== 'function') return value
-        if (typeof t === 'function') return TRANSACTION_KINDS.has(prop) ? watched(value) : value
         const known = calls.get(prop)
         if (known?.value === value) return known.call
         const call = function watchedCall(...args: unknown[]): unknown {
@@ -197,12 +192,50 @@ export function createDatabaseGate(options: DatabaseGateOptions = {}): DatabaseG
     return proxy
   }
 
+  /** One kind of a transaction function the driver made, as a function of the gate's own: its call watched, and refused with DatabaseClosedError once the gate has closed at an I/O error. */
+  const watchedKind = (driverCall: Method): Method => {
+    const known = watchedOnes.get(driverCall)
+    if (known) return known as Method
+    const call = function watchedTransactionCall(this: unknown, ...args: unknown[]): unknown {
+      if (broken) throw new DatabaseClosedError('transaction')
+      return watch(() => driverCall.apply(this, args))
+    }
+    watchedOnes.set(driverCall, call)
+    return call
+  }
+
+  /**
+   * A transaction function the handle made, watched in each of its kinds.
+   * It is not a Proxy around the driver's function, as a watched statement is
+   * around the driver's statement: the driver fixes the four kinds on each of
+   * its transaction functions as read-only properties that can't be redefined,
+   * and a Proxy must answer such a property with its target's own value, so
+   * reading a watched `.immediate` off one throws a TypeError before anything
+   * runs. Each kind gets a function of the gate's own instead, which carries
+   * the four watched kinds and the driver's `database`, fixed as the driver
+   * fixes them, so `made.default === made` holds here as it does there.
+   */
+  const watchedTransaction = (made: Method): Method => {
+    const known = watchedOnes.get(made)
+    if (known) return known as Method
+    const out = watchedKind(made)
+    const calls = new Set([out])
+    const properties: PropertyDescriptorMap = { database: { value: Reflect.get(made, 'database'), enumerable: true } }
+    for (const kind of TRANSACTION_KINDS) {
+      const call = watchedKind(Reflect.get(made, kind) as Method)
+      properties[kind] = { value: call }
+      calls.add(call)
+    }
+    for (const call of calls) Object.defineProperties(call, properties)
+    return out
+  }
+
   /** What a call through the handle answers: the handle for the connection itself, and with `onIoError` a statement or transaction function watched. */
   const handOut = (member: PropertyKey, out: unknown, target: Db): unknown => {
     if (out === target) return handle
     if (!onIoError) return out
     if (member === 'prepare' && typeof out === 'object' && out !== null) return watched(out)
-    if (member === 'transaction' && typeof out === 'function') return watched(out)
+    if (member === 'transaction' && typeof out === 'function') return watchedTransaction(out as Method)
     return out
   }
 
