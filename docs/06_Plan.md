@@ -744,6 +744,21 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/tools/audit-gate.test.ts`, `node scripts/audit-gate.mjs`, `node scripts/audit-gate.mjs --omit=dev`, `npm run typecheck`, `npm run lint`
   - Branch: `ci/tar-advisories`
   - Commit: `ci(audit): fail only on a high or critical advisory not yet assessed`
+  - Note (2 December 2026): built on `ci/tar-advisories` (02934f2) and repaired (47e7ec9); not ticked, since one *Verify* command fails on the real tree.
+    `node scripts/audit-gate.mjs` exits 1: npm 10.9.9 reports nineteen advisories on `tar` 7.5.24 (eighteen high, one moderate), and the list holds the seventeen
+    P1.10a counted, as the owner excepted, so GHSA-xm6h-2993-3ch9 and GHSA-9hmx-4f52-v64x (both high, fixed only in `tar` 8) stop it (`04_TRD.md` §2.7).
+    It can be ticked once the owner says whether the two join the list. `node scripts/audit-gate.mjs --omit=dev` exits 0.
+    The repair, after two reviews ran the gate: through a symlinked folder or file it exited 0 without a word and never called npm (the guard compared
+    the path as typed with `import.meta.url`, a real path; it now compares real paths); under `NODE_ENV=production` or `npm_config_omit=dev` the whole-tree run
+    audited the shipped dependencies alone and passed (each run now passes `--include=dev`, or `--omit=dev`, with `--include=optional --include=peer`);
+    and the `--omit=dev` run excepted the listed `tar` advisories when npm reported them among the shipped dependencies, though each was assessed as not shipped
+    (it now excepts none there, and says so). With real npm on 47e7ec9: an empty list exits 1 with eighteen high on the whole tree plain, under
+    `NODE_ENV=production` and under `npm_config_omit=dev` (02934f2: 0 under both); through a symlinked folder and a symlinked file, an unlisted critical
+    from a stand-in npm exits 1 and a bad argument 2 (02934f2: 0 and 0). `npm test -- tests/tools/audit-gate.test.ts` 23 of 23 pass; the four new cases
+    (shipped run excepts nothing, in the decision and the command; each run's scope named to npm; a run through a symlinked folder) fail on 02934f2's script.
+    `npm run typecheck`, `npm run lint` and `npm run gate` pass (typecheck 7.1s, lint 1.2s, related tests 3.5s). Left as minor: a listed advisory npm
+    re-rates is excepted at its new severity; two advisories with one package and id collapse to the last; npm's exit status and a signal are not read;
+    four mutations of the decision survive the tests.
 
 - [ ] P1.10c Run the audit gate in the Build workflow
   - Why: OD-122 (b); P1.10b's script, which `build.yml`'s two audit steps run in place of `npm audit --audit-level=high`, so GitHub's `Build` run passes them with the seventeen assessed `tar` advisories and still fails on any other high or critical one
