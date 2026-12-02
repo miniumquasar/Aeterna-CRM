@@ -198,7 +198,8 @@ const OPEN_WHEN_READ_ONLY: ReadonlyArray<{ row: string; channels: readonly Chann
       'setup.saveFirm',
       'setup.createFirstPartner',
       'setup.progress',
-      'setup.finish'
+      'setup.finish',
+      'data.chooseNetworkFolder'
     ]
   },
   {

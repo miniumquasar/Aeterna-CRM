@@ -141,6 +141,13 @@ export class LicenceKeyError extends UserFacingError {
 export interface LicenceServiceOptions {
   /** The practice database: it holds one copy of the state and the key history. */
   db: Db
+  /**
+   * The database is in a folder several PCs share (a network root with the
+   * `networkFolders` switch on, 07 §56.6): its copy is marked shared, so it
+   * carries licence keys only and is never checked against this PC's seal.
+   * Off by default.
+   */
+  sharedDatabase?: boolean
   /** The other copies: the data folder's file, the file beside it, and the marker outside every app folder. */
   sinks: MarkerSink[]
   machine: MachineIdentity
@@ -233,7 +240,7 @@ export class LicenceService {
     this.reminderDays = opts.reminderDays ?? REMINDER_DAYS
     this.graceDays = opts.graceDays ?? GRACE_DAYS
     this.development = opts.development ?? false
-    this.sinks = [dbSink(opts.db), ...opts.sinks]
+    this.sinks = [dbSink(opts.db, { shared: opts.sharedDatabase === true }), ...opts.sinks]
     for (const [id, key] of Object.entries(opts.trustedKeys)) {
       try {
         this.signers.set(Number(id), publicKeyFromRaw(fromBase64Url(key)))
@@ -262,7 +269,7 @@ export class LicenceService {
       try {
         const text = s.read()
         this.lastSeen.set(s.name, text)
-        return open(text, this.sealKey, s.name)
+        return open(text, this.sealKey, s)
       } catch (err) {
         this.log.warn(`The licence state in the ${s.name} couldn’t be read.`, err)
         this.lastSeen.delete(s.name)

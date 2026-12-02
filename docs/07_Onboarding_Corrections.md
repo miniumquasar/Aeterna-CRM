@@ -3485,7 +3485,7 @@ The lease runs at every start, on local roots too (`index.ts:135`). So every cha
 4. **Silence is judged by the counter**, watched for 75 seconds by this PC's own steady clock, never by comparing two PCs' clocks. A PC that finds a lock whose counter doesn't move shows "Checking whether *PC-NAME* is still using the folder…" for up to 75 seconds, then offers **Take over**.
 5. **Checked before every write.** Before a write, the lease gate (P9.50) checks the lock again if its last check is more than 30 seconds old. A job checks before each run, and a wake from sleep checks at once (`powerMonitor`, P9.51). A lost lease refuses the write, closes the data through Part E's handle, and the PC shows the message of §55.2.
 6. **Let go at the last sign-out** and taken again at the next sign-in, once 9B is in (P9.55).
-7. **`locking_mode = EXCLUSIVE`** on a network root, as a second line behind the lease. It is kept only if the backup copy, the restore check and the integrity check all pass under it on a real NAS (P9.56).
+7. **`locking_mode = EXCLUSIVE`** on a network root, as a second line behind the lease. It is kept only if the backup copy, the restore check and the integrity check all pass under it on a real NAS (P9.56). **Not kept** (P9.56, 30 Nov 2026). The backups check the key file's key with a second, read-only connection to the live file, and the lock refuses that connection on any disk, not only a NAS. So the backup copy and the restore check would fail under it. Way 2 runs without it, behind the strict lease alone (`04_TRD.md`, *Connection pragmas*).
 
 ### 58.3 Keys, the audit log and older data
 
@@ -3675,6 +3675,8 @@ Each stage merges on its own branch or branches with its behaviour off, until it
 | 12 | **H6 NAS host** | 14 | Way 4 on the NAS | `practiceHost` | Gated (§59.1) |
 
 The owner's "the cloud folder now, the host later" is kept: 9A to 9C, then the gate. 9D and H0 fill the gate's fortnight because neither depends on its outcome, and H0 is wanted by both 9E and Phase 10, so a change of course after the gate loses nothing.
+
+**24 Nov 2026:** the owner said yes to 9D now ("Yes, build 9D now.", OD-113), ahead of 9C and the gate, which it doesn't depend on; its tasks are filed in `06_Plan.md` Phase 9, block 9D (with P6.3 to P6.8 and P6.33 in 6A), and it stays behind `networkFolders` until P9.59's Installer pass with two PCs on A14's NAS. 9C, the gate and 9E onward still wait for his yes.
 
 ### 61.2 The gates between stages
 
@@ -3906,6 +3908,8 @@ P9.40 to P9.42 belong to 9A. P9.40 follows P9.1 and P9.20 on their documents bra
   - Commit: `feat(licence): treat a network folder's licence copies as shared`
 
 **9D's other tasks, in outline** (filed by P9.40; each at most three code files): P9.48 start-up's choices from one pure function, unused (`src/main/startup/mode.ts`); P9.49 step 2 asks it, and a network root takes the strict lease, behind the switch; P9.50 the lease gate in `dispatch`, so that a lost lease closes the data (after P9.28); P9.51 the lease checked at wake from sleep and before each job run; P9.52 and P9.52a the audit key per PC for a network root, a stretch at each new lease, and a check over many stretches (after P9.8); P9.53 the newest accepted audit entry, and older data refused; P9.54 an I/O error on a network root closes the data; P9.55 the lease let go at the last sign-out (after P9.32); P9.56 `locking_mode = EXCLUSIVE`, kept only if backup, restore and the integrity check pass under it; P6.3 and P6.3a the in-use window; P6.4 and P6.5 the network-folder channels, re-cut; P6.6 and P6.6a question 2; P9.57 *From the practice's network folder* on the first run; P6.7 the Settings block; P9.58 the guide and the way-2 privacy notice; P9.59 the switch on, with the Installer pass on A14's NAS.
+
+**24 Nov 2026:** the owner said yes to 9D now (OD-113). Its tasks are filed in `06_Plan.md` Phase 9, block 9D: P9.43 to P9.47a as above, the outline's P9.48 to P9.59 with P9.52a (P9.52 is the check over many stretches, P9.52a the key per PC and a stretch at each new lease), and in 6A P6.3c and P6.3d (the *Checking…* state), P6.4 to P6.7a re-cut as §60.3 says, P6.8 (the guide of §58.5, keeping its id, while P9.58 carries the way-2 privacy notice and its DPIA template) and P6.33; P9.40d widens `CLAUDE.md`'s exception to them.
 
 ---
 

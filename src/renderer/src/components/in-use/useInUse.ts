@@ -8,6 +8,12 @@
  * address again (the lease as now read) or by closing the window. While a
  * choice is being answered the address is its route, so the page keeps
  * showing the lease the person chose from, with the buttons off.
+ *
+ * On a network folder (P6.3c) the main process also changes the address in
+ * place while it watches the holder's lock: `checking`, which offers no Take
+ * over, then `stale` or `fresh`. The page follows each change; a Take over
+ * agreed to goes ahead only while the address still shows that same holder's
+ * lock as one that may be taken over.
  */
 import { useState, useSyncExternalStore } from 'react'
 import { inUseChoiceHash, mayTakeOver, readInUseChoice, readInUseHash, type InUseChoice, type InUseView } from '@shared/in-use'
@@ -27,7 +33,7 @@ export interface InUsePage {
   view: InUseView | null
   /** The choice the main process is answering, if any. */
   pending: InUseChoice | null
-  /** Take over is offered: the lease isn't fresh. */
+  /** Take over is offered: the lease is stale or can't be read (never fresh, nor still being checked). */
   canTakeOver: boolean
   tryAgain: () => void
   /** Asks first, naming the PC, the person and the last heartbeat. */
@@ -53,9 +59,9 @@ export function useInUse(): InUsePage {
   const pending = readInUseChoice(hash)
   const view = readInUseHash(hash) ?? (pending ? chosenFrom : null)
 
-  const choose = (choice: InUseChoice): void => {
-    if (!view || pending) return
-    setChosenFrom(view)
+  const choose = (choice: InUseChoice, from: InUseView | null = view): void => {
+    if (!from || pending) return
+    setChosenFrom(from)
     window.location.hash = inUseChoiceHash(choice)
   }
 
@@ -66,8 +72,11 @@ export function useInUse(): InUsePage {
     tryAgain: () => choose('try-again'),
     takeOver: () => {
       if (!view || pending || !mayTakeOver(view)) return
-      void confirm(takeOverQuestion(view)).then((yes) => {
-        if (yes) choose('take-over')
+      const asked = view
+      void confirm(takeOverQuestion(asked)).then((yes) => {
+        // The address may have changed in place while the question was open (back to fresh, say): read it again.
+        const now = readInUseHash(window.location.hash)
+        if (yes && now && mayTakeOver(now) && now.pc === asked.pc && now.since === asked.since) choose('take-over', now)
       })
     },
     quit: () => choose('quit')

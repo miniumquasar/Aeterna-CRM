@@ -5,7 +5,10 @@
  *
  *   1. Single-instance lock and the Windows app ID.
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
- *      lease: one PC at a time on a shared folder (app/lease.ts). While another
+ *      lease: one PC at a time on a shared folder (app/lease.ts), today's or,
+ *      for a network folder with the networkFolders switch on, the strict
+ *      one, as start-up's choices make it (startup/data-folder.ts,
+ *      startup/mode.ts). While another
  *      PC holds it, the "In use on another PC" window (#/in-use) asks: Try
  *      again, Take over (only a lease that isn't fresh) or Quit, which ends
  *      start-up without the error window (startup/in-use-window.ts). First, before
@@ -21,27 +24,51 @@
  *      holds the gate's handle as its database from here on. With a
  *      `keep-open` file in the data folder there is none, and every step
  *      below is as it was before the data closed after the last sign-out.
+ *      For a network folder's strict lease, what the app holds is put behind
+ *      a database gate of its own, with the lease gate on it, which closes the
+ *      data when another PC takes the folder (app/lease-gate.ts, 07 §58.2),
+ *      or at the first I/O error on the share, in words naming its server
+ *      (07 §55.2, §62 row 8). There too, right after the open and before
+ *      the pre-upgrade copy and the migrations, a database older than the
+ *      newest audit entry this PC has accepted from the folder stops
+ *      start-up, with nothing written; that entry is recorded in the PC
+ *      folder once the step has finished (app/accepted-head.ts, 07 §58.3).
+ *      The controller then lets the folder go after the last sign-out and
+ *      takes it again at sign-in (07 §58.2 item 6, P9.55): from here on the
+ *      lease gate, step 9's checks and the release at quit follow the lease
+ *      taken last.
  *   4. One-time conversion of values sealed under an older scheme.
  *   5. Licence.
- *   6. Every handler group; the controller's gate is asked before each call.
+ *   6. Every handler group; the controller's gate is asked before each call,
+ *      and for a network folder's strict lease the lease gate after it
+ *      (alone with `keep-open`), which checks the lease before a write.
  *   7. Wiring report: any contract channel without a handler.
  *   8. Main window, its page served from the app scheme (aeterna://app/).
  *   9. Background jobs: started by the controller, as before while nobody is
  *      on record; otherwise the theme job alone, the practice's data closes
- *      three seconds on, and the first sign-in starts the rest.
+ *      three seconds on, and the first sign-in starts the rest. For a network
+ *      folder's strict lease, a wake from sleep reads the lease again at once,
+ *      and so does each job's run first, with or without `keep-open`; found
+ *      lost, the lease gate closes the data (07 §58.2 item 5).
  *
  * At quit the controller is told first (nothing opens again), then the
- * downloads and jobs stop, the database closes and the lease is released.
+ * downloads and jobs stop, a network folder's newest accepted audit entry is
+ * recorded again (while its data is open here), the database closes and the
+ * lease is released (a network folder's only while this PC holds it).
  */
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { app, dialog, ipcMain, nativeTheme, protocol, session } from 'electron'
-import { APP_ID } from '@shared/product'
+import { app, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session } from 'electron'
+import { APP_ID, PRODUCT_NAME } from '@shared/product'
 import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createFileLogger, log, setAppLogger } from './app/logger'
-import { holdLease, readLease, thisComputer, type HeldLease } from './app/lease'
+import { holdLease, readLease, thisComputer, type DataLease, type HeldLease, type StrictLeaseCheck } from './app/lease'
+import { composeGates, guardNetworkFolder, type NetworkFolderGuard } from './app/lease-gate'
+import { acceptedHeadFile, checkAcceptedHead, recordAcceptedHead, type AcceptedHeadRecord } from './app/accepted-head'
 import { addStartupNotice } from './app/notices'
 import { isPlainError } from './app/plain-error'
 import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDataPaths, type DataPaths } from './app/paths'
+import { pcFolderFor } from './app/pc-folder'
 import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { installAppMenu } from './app/menu'
 import { installOfflineSpellCheck } from './release/spellcheck'
@@ -52,7 +79,7 @@ import { migrate } from './db/migrate'
 import { markSendingReturnsUnknown } from './integrations/hmrc/vat-return'
 import { MIGRATIONS } from './db/migrations'
 import { emit, setEventTarget } from './events'
-import { closeAbandonedSessions, endSessionForSender } from './ipc/context'
+import { clearSessionBindings, closeAbandonedSessions, endSessionForSender } from './ipc/context'
 import { registerAllHandlers } from './ipc/register-all'
 import { defaultRegistryDeps, installIpc, wiringReport } from './ipc/registry'
 import { startJobs, stopJobs } from './jobs'
@@ -64,10 +91,10 @@ import { recordCrash, startCrashReports, writeCrashReport } from './system/crash
 import { convertStoredDocumentsAtStart, runConversions } from './startup/conversions'
 import { copyBeforeMigrations, openPracticeDatabase } from './startup/database'
 import { osKeyProtector } from './app/key-store'
-import { AUDIT_KEY_FILE, startAuditKey } from './access/audit-key'
-import { buildAutoClose, type AutoCloseBuild } from './startup/auto-close'
+import { AUDIT_KEY_FILE, networkAuditKeyFile, startAuditKey } from './access/audit-key'
+import { buildAutoClose, KEEP_OPEN_FILE, type AutoCloseBuild } from './startup/auto-close'
+import { takeStartupLease, type StartupLeaseHeld } from './startup/data-folder'
 import { showStartupError } from './startup/error-window'
-import { takeDataFolderLease } from './startup/in-use-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 import { hostGuardHost, messageBoxQuestion, runSyncGuard } from './startup/sync-guard'
 
@@ -76,11 +103,62 @@ const runner = new StartupRunner(9)
 /** The data folder's lease while this app holds it; released at quit. */
 let heldLease: HeldLease | null = null
 
+/** What step 2 took, with the choices it was taken by: the later steps read it. */
+let startupLease: StartupLeaseHeld | null = null
+
+/** This PC's folder (pcFolderFor), as step 2 found it: a network folder's keys are kept there (07 §58.3). */
+let thisPcFolder: string | null = null
+
+/** For a network folder's strict lease, the handle the app holds and the lease gate on it (app/lease-gate.ts); null otherwise. */
+let leaseGuard: NetworkFolderGuard | null = null
+
+/**
+ * For a network folder's strict lease, this PC's record of the newest audit entry it has accepted from the folder
+ * (app/accepted-head.ts, 07 §58.3): set once step 3 has written it, and written again at quit; null otherwise.
+ */
+let acceptedHead: string | null = null
+
+/** What recording the newest accepted audit entry did, for the start-up log or the app's. */
+function acceptedHeadLine(recorded: AcceptedHeadRecord): string {
+  if (recorded.state === 'recorded') return `newest audit entry accepted from the network folder recorded: ${recorded.head.id}`
+  if (recorded.state === 'empty_log') return 'the audit log is empty: no accepted entry is recorded for the network folder'
+  return `the database doesn’t hold audit entry ${recorded.accepted.id}, recorded as accepted from the network folder, so that record is kept`
+}
+
 /** The closing controller and its handle (07 §53), built at the end of step 3; null with `keep-open` in the data folder. */
 let autoClose: AutoCloseBuild | null = null
 
 /** Set once start-up has finished: jobs started later (the first sign-in after a close) are logged to the app's log. */
 let startupFinished = false
+
+/**
+ * For a network folder's strict lease, step 9's check of it at once: before a
+ * background job's run and on waking from sleep (07 §56.8, §58.2 item 5,
+ * §62 row 7; P9.51). The lock is read again, and `lost` closes the data
+ * through the lease gate, as a write's check does (the lease's own `onLost`
+ * has named the holder by then, P9.50a); true while this PC still holds it.
+ * Null for today's lease: no job asks, and nothing listens for a wake.
+ */
+function strictLeaseCheckNow(): ((when: string) => boolean) | null {
+  const guard = leaseGuard
+  const held = startupLease
+  if (!guard || held?.kind !== 'strict') return null
+  return (when) => {
+    if (guard.gate.state === 'lost') return false
+    let found: StrictLeaseCheck
+    try {
+      found = held.lease.check()
+    } catch (err) {
+      log().child('lease').error(`The network folder’s lease couldn’t be checked ${when}, so it is taken as lost.`, err)
+      found = 'lost'
+    }
+    if (found === 'lost') {
+      log().child('lease').warn(`The network folder’s lease was found lost ${when}.`)
+      guard.gate.lost(null)
+    }
+    return guard.gate.state === 'held'
+  }
+}
 
 // The product is UK-only: dates as dd/mm/yyyy and en-GB number and date
 // defaults on any Windows locale (date boxes otherwise follow the system's).
@@ -164,7 +242,12 @@ async function start(): Promise<void> {
     })
     if (guarded !== 'proceed') return null
     const ignored: string[] = []
-    const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: installed, warn: (m) => ignored.push(m) }))
+    const pcFolder = pcFolderFor(appData, process.env, installed)
+    thisPcFolder = pcFolder.folder
+    const p = dataPathsFor(resolveDataRoot(appData, process.env, undefined, { packaged: installed, warn: (m) => ignored.push(m) }), undefined, {
+      pcFolder: pcFolder.folder,
+      networkFolders: SEVERAL_PCS.networkFolders
+    })
     ensureDataFolders(p)
     setDataPaths(p)
     runner.attachLog(p.startupLog)
@@ -175,23 +258,37 @@ async function start(): Promise<void> {
       runner.line(message)
       log().warn(message)
     }
-    // Another PC holding the folder opens the in-use window; Quit there ends start-up here.
+    // Start-up's choices give today's lease or a network folder's strict one (startup/data-folder.ts); a stop
+    // there ends start-up through the error window. Another PC holding the folder opens the in-use window; Quit there ends start-up here.
     const self = thisComputer()
     const now = (): Date => new Date()
-    const lease = await takeDataFolderLease({
-      read: () => readLease(p.root, self, now()),
-      hold: (confirmTakeOver) => holdLease(p.root, { self, now, confirmTakeOver, onProblem: (message, err) => log().warn(message, err) }),
+    const taken = await takeStartupLease({
+      paths: p,
+      appData,
+      env: process.env,
+      packaged: installed,
+      pcFolder,
+      switches: SEVERAL_PCS,
+      keepOpen: existsSync(join(p.root, KEEP_OPEN_FILE)),
+      self,
       now,
+      today: {
+        read: () => readLease(p.root, self, now()),
+        hold: (confirmTakeOver) => holdLease(p.root, { self, now, confirmTakeOver, onProblem: (message, err) => log().warn(message, err) })
+      },
       window: windowFiles,
-      log: log().child('lease'),
-      line: (message) => runner.line(message)
+      log: log(),
+      line: (message) => runner.line(message),
+      // A strict lease lost to another PC closes the data through the lease gate, once step 3 has built it (P9.50).
+      onLost: (holder) => leaseGuard?.gate.lost(holder)
     })
-    if (!lease) {
+    if (!taken) {
       runner.line('Quit was chosen while the data folder is in use on another PC; start-up stops.')
       app.quit()
       return null
     }
-    heldLease = lease
+    heldLease = taken.lease
+    startupLease = taken
     runner.line(`data folder lease held by ${heldLease.lease.pc}`)
     startCrashReports({ paths: p, log: log().child('crash') })
     for (const legacy of findLegacyData(appData, p.root)) {
@@ -216,20 +313,39 @@ async function start(): Promise<void> {
       now: () => new Date(),
       line: (message) => runner.line(message)
     })
+    // A network folder's strict lease (a network root with the switch on): a database whose audit log no longer holds the
+    // newest entry this PC has accepted from the folder is refused before anything writes to it (07 §58.3, §62 row 10).
+    const strict = startupLease?.kind === 'strict' ? startupLease : null
+    const headFile = strict ? acceptedHeadFile(thisPcFolder ?? '', paths.root) : null
+    if (headFile) {
+      try {
+        const found = checkAcceptedHead(opened.db, headFile)
+        if (found.state === 'holds') runner.line(`the database holds audit entry ${found.accepted.id}, the newest this PC has accepted from the network folder`)
+        else if (found.state === 'first_start') runner.line('this PC’s first start on the network folder: no accepted audit entry to check')
+        else runner.line('the record of the newest audit entry accepted from the network folder can’t be read, so it isn’t checked; it is written again below')
+      } catch (err) {
+        runner.line('the database is older than the newest audit entry this PC has accepted from the network folder: start-up stops, and nothing was changed')
+        opened.db.close()
+        throw err
+      }
+    }
     for (const notice of opened.notices) addStartupNotice('warning', notice)
     setDb(opened.db)
     initFieldCrypto(opened.key)
     copyBeforeMigrations(opened.db, paths, MIGRATIONS, { now: () => new Date(), line: (message) => runner.line(message) })
     const result = migrate(opened.db, MIGRATIONS, log().child('migrate'))
     runner.line(`migrations: ${result.applied.length} applied, ${result.total} in all`)
-    // The audit chain's MAC key, sealed by the OS key store, never in the database file (OD-12).
+    // The audit chain's MAC key, sealed by the OS key store, never in the database file (OD-12). A network folder's
+    // strict lease (a network root with the switch on): this PC's own key in its PC folder, the root's audit-key.json
+    // never read, and a stretch of this PC's own from the new lease step 2 took (07 §58.3).
     startAuditKey({
       db: opened.db,
-      file: join(paths.root, AUDIT_KEY_FILE),
+      file: strict ? networkAuditKeyFile(thisPcFolder ?? '', paths.root) : join(paths.root, AUDIT_KEY_FILE),
       protector: osKeyProtector(),
       now: new Date(),
       notice: addStartupNotice,
-      line: (message) => runner.line(message)
+      line: (message) => runner.line(message),
+      ...(strict ? { network: { pc: { pcId: strict.identity.id, pc: strict.lease.lock.pc }, newLease: true } } : {})
     })
     const closed = closeAbandonedSessions(opened.db)
     if (closed) runner.line(`${closed} session(s) from the last run closed`)
@@ -247,10 +363,49 @@ async function start(): Promise<void> {
         const line = names.length ? `jobs started: ${names.join(', ')}` : 'no background jobs started'
         if (startupFinished) log().child('jobs').info(line)
         else runner.line(line)
-      }
+      },
+      // A network folder's strict lease, let go once the data has closed and taken again in the same name at sign-in (07 §58.2 item 6).
+      ...(strict && headFile
+        ? {
+            network: {
+              lease: strict.lease,
+              self: { pcId: strict.identity.id, pc: strict.lease.lock.pc, user: strict.lease.lock.user },
+              headFile,
+              onLost: (holder: DataLease | null) => leaseGuard?.gate.lost(holder)
+            }
+          }
+        : {})
     })
     if (autoClose) setDb(autoClose.handle)
     runner.line(autoClose ? 'the practice’s data closes after the last sign-out' : 'keep-open is in the data folder: the practice’s data stays open after the last sign-out')
+    // From here on the lease gate, step 9's checks and the release at quit hold the lease as it is now, whichever was taken last.
+    if (strict && autoClose?.lease) {
+      startupLease = { ...strict, lease: autoClose.lease }
+      heldLease = autoClose.lease
+      runner.line('the network folder is let go after the last sign-out and taken again at sign-in')
+    }
+    // A network folder's strict lease: what the app holds goes behind a database gate of its own, and the lease gate closes
+    // the data there when another PC takes the folder, or at the first I/O error on the share, naming the root's server.
+    // For today's lease there is none, and the steps below are as above.
+    leaseGuard = guardNetworkFolder(startupLease, {
+      db: autoClose?.handle ?? opened.db,
+      root: paths.root,
+      stopJobs: () => stopJobs(),
+      stopReopening: () => autoClose?.controller.quit(),
+      forgetSessions: clearSessionBindings,
+      show: (message) =>
+        void dialog.showMessageBox({ type: 'warning', title: PRODUCT_NAME, message, buttons: ['OK'], noLink: true }).catch((err: unknown) => {
+          log().warn('The message that the practice’s data closed couldn’t be shown.', err)
+        }),
+      log: log().child('lease'),
+      line: (message) => runner.line(message)
+    })
+    if (leaseGuard) setDb(leaseGuard.handle)
+    // The step has finished: the newest audit entry is recorded as accepted from the network folder (07 §58.3).
+    if (headFile) {
+      runner.line(acceptedHeadLine(recordAcceptedHead(opened.db, headFile, new Date())))
+      acceptedHead = headFile
+    }
   })
 
   // 4 ─ Values sealed under an older scheme, once.
@@ -268,7 +423,9 @@ async function start(): Promise<void> {
   await runner.run(6, 'Handlers', () => {
     registerAllHandlers()
     const deps = defaultRegistryDeps()
-    installIpc(ipcMain, autoClose ? { ...deps, gate: autoClose.controller.gate } : deps, {
+    // Part E's gate, then the lease gate (07 §57.4); either alone, or none.
+    const gate = composeGates(autoClose?.controller.gate, leaseGuard?.gate)
+    installIpc(ipcMain, gate ? { ...deps, gate } : deps, {
       isTrustedSender: (event) => !!event.senderFrame && !event.senderFrame.parent && isAppUrl(event.senderFrame.url)
     })
   })
@@ -319,13 +476,24 @@ async function start(): Promise<void> {
 
   // 9 ─ Background jobs.
   await runner.run(9, 'Background jobs', () => {
+    // A network folder's strict lease is read again on waking from sleep, and before each job's run (07 §58.2 item 5).
+    const leaseHeldNow = strictLeaseCheckNow()
+    const mayRun = leaseHeldNow ? (name: string) => leaseHeldNow(`before ${name} runs`) : null
+    if (leaseHeldNow) {
+      powerMonitor.on('resume', () => {
+        leaseHeldNow('on waking from sleep')
+      })
+      runner.line('the network folder’s lease is checked at once on waking from sleep, and by each background job before it runs')
+    }
     if (autoClose) {
+      // The controller's jobs ask the lease too, at every start from now on (P9.51a).
+      if (mayRun) autoClose.checkJobsWith(mayRun)
       // As before while nobody is on record; otherwise the theme job, the close three seconds on, the rest at the first sign-in.
       autoClose.controller.start()
       if (autoClose.controller.stoodDown) runner.line('the practice’s data stays open for this run: the app log says why')
       return
     }
-    const started = startJobs({ db: getDb(), log: log().child('jobs'), now: () => new Date(), emit })
+    const started = startJobs({ db: getDb(), log: log().child('jobs'), now: () => new Date(), emit, ...(mayRun ? { mayRun } : {}) })
     runner.line(started.length ? `jobs started: ${started.join(', ')}` : 'no background jobs registered')
   })
   startupFinished = true
@@ -356,6 +524,16 @@ app.on('will-quit', () => {
   autoClose?.controller.quit()
   stopAssistantDownloads()
   stopJobs()
+  // A network folder's newest accepted audit entry, recorded again before the lease is let go, while the data is open here (07 §58.3).
+  if (acceptedHead && leaseGuard?.gate.state !== 'lost') {
+    try {
+      const db = getDb()
+      if (db.open) log().child('audit').info(acceptedHeadLine(recordAcceptedHead(db, acceptedHead, new Date())))
+    } catch (err) {
+      log().child('audit').warn('The newest audit entry accepted from the network folder couldn’t be recorded at quit; the record from start-up is kept.', err)
+    }
+  }
+  acceptedHead = null
   closeDb()
   heldLease?.release()
   heldLease = null

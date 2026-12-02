@@ -10,7 +10,8 @@
  * (src/main/backup/service.ts, 07 §40.6) and the setup wizard's
  * (src/renderer/src/screens/setup/SetupWizard.tsx, P6.9a, 07 §41).
  *
- * Stage 1 (block 9A) is on from P9.10: both switches below are true.
+ * Stage 1 (block 9A) is on from P9.10: its two switches are true. Block 9D's
+ * switch, `networkFolders`, stays off until P9.59; nothing passes it yet.
  */
 export interface SeveralPcsSwitches {
   /**
@@ -22,9 +23,17 @@ export interface SeveralPcsSwitches {
   readonly syncFolderGuard: boolean
   /** Ask first whether the practice already uses the app (07 §41). On from P9.10. */
   readonly firstRunChoice: boolean
+  /**
+   * The network folder, way 2 (block 9D, 07 Part F): a share mounted on a Mac
+   * counts as a network folder (07 §56.5, src/main/app/paths.ts), and the
+   * rest of 9D's rules apply to a network root. Off until P9.59 turns it on,
+   * after the Installer pass with two PCs on one NAS.
+   */
+  readonly networkFolders: boolean
 }
 
 export const SEVERAL_PCS: SeveralPcsSwitches = Object.freeze({
   syncFolderGuard: true,
-  firstRunChoice: true
+  firstRunChoice: true,
+  networkFolders: false
 })

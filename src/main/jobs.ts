@@ -15,6 +15,12 @@
  * them alone and starts the rest. A start can name the only jobs it starts
  * (§53.9: a start-up that closes the data before anyone signs in starts the
  * theme listener alone); the next start without names starts the rest.
+ *
+ * A context can carry `mayRun` (07 §56.8, §58.2 item 5; P9.51): an interval
+ * job asks it, with its name, before each run, and a run it refuses is
+ * skipped and logged without holding the database. Start-up passes one for a
+ * network folder's strict lease, which reads the lease again first; without
+ * it every run goes ahead, as before.
  */
 import type { Db } from './db/connection'
 import { heldWhile } from './db/gate'
@@ -26,6 +32,12 @@ export interface JobContext {
   log: Logger
   now(): Date
   emit: Emit
+  /**
+   * Asked before each run of an interval job, with the job's name: whether
+   * this PC still may write to the practice's data. False, or a throw, skips
+   * that run, logged, and nothing is held. Without it every run goes ahead.
+   */
+  mayRun?(name: string): boolean
 }
 
 export interface Job {
@@ -47,9 +59,24 @@ export function registeredJobs(): string[] {
   return [...jobs.keys()]
 }
 
+/** Whether a run may go ahead: always without `mayRun`; a refusal, or a throw from it, is logged and skips the run. */
+function mayRunNow(ctx: JobContext, name: string): boolean {
+  if (!ctx.mayRun) return true
+  let allowed: boolean
+  try {
+    allowed = ctx.mayRun(name)
+  } catch (err) {
+    ctx.log.error(`Background job ${name} didn’t run: whether this PC may still write to the practice’s data couldn’t be checked.`, err)
+    return false
+  }
+  if (!allowed) ctx.log.warn(`Background job ${name} didn’t run: this PC may no longer write to the practice’s data.`)
+  return allowed
+}
+
 /**
  * A job that runs `run` after `firstRunAfterMs`, then every `everyMs`. Runs never
  * overlap, and each one holds the database, under the job's name, until it ends.
+ * With `mayRun` in the context, each run asks it first, before holding anything.
  */
 export function intervalJob(
   name: string,
@@ -65,6 +92,7 @@ export function intervalJob(
         if (busy) return
         busy = true
         try {
+          if (!mayRunNow(ctx, name)) return
           await heldWhile(name, () => run(ctx))
         } catch (err) {
           ctx.log.error(`Background job ${name} failed; it will run again at its next time.`, err)

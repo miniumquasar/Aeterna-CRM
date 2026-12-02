@@ -18,6 +18,11 @@
  *                   tampered with, the trial counts as used up
  *   - latest time seen: the latest valid copy's, so winding the clock back
  *                   adds nothing
+ *
+ * A copy in a folder several PCs share (a network root, §56.6) is marked
+ * shared: it is sealed by whichever PC wrote it last, so it can't be checked
+ * against this PC's seal. It gives its licence keys only, and is never
+ * counted as present, valid or tampered.
  */
 import { execFileSync } from 'node:child_process'
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
@@ -40,6 +45,8 @@ export const EMPTY_MARKERS: Readonly<Markers> = Object.freeze({ trialStartedOn: 
 
 export interface MarkerSink {
   readonly name: string
+  /** A copy in a folder several PCs share: it carries licence keys only (see merge()). */
+  readonly shared?: boolean
   /** The stored text, or null when there is none. May throw when the copy can't be read. */
   read(): string | null
   write(text: string): void
@@ -66,11 +73,18 @@ export interface OpenedCopy {
   sink: string
   markers: Markers
   valid: boolean
+  /** Opened from a shared sink: only its keys are taken. */
+  shared?: true
 }
 
-/** null = absent; valid=false = present but failed its seal (or unreadable as a copy). */
-export function open(text: string | null, key: Buffer, sink: string): OpenedCopy | null {
+/**
+ * null = absent; valid=false = present but failed its seal (or unreadable as a copy).
+ * Opened from a sink marked shared, the copy carries the mark.
+ */
+export function open(text: string | null, key: Buffer, from: string | Pick<MarkerSink, 'name' | 'shared'>): OpenedCopy | null {
   if (text === null || text.trim() === '') return null
+  const sink = typeof from === 'string' ? from : from.name
+  const mark = typeof from !== 'string' && from.shared === true ? { shared: true as const } : {}
   try {
     const parsed = JSON.parse(text) as { v?: number; data?: Partial<Markers>; mac?: string }
     const d = parsed.data ?? {}
@@ -83,9 +97,9 @@ export function open(text: string | null, key: Buffer, sink: string): OpenedCopy
     const expected = Buffer.from(mac(key, markers))
     const given = Buffer.from(typeof parsed.mac === 'string' ? parsed.mac : '')
     const valid = parsed.v === 1 && given.length === expected.length && timingSafeEqual(given, expected)
-    return { sink, markers, valid }
+    return { sink, markers, valid, ...mark }
   } catch {
-    return { sink, markers: { ...EMPTY_MARKERS, keys: [] }, valid: false }
+    return { sink, markers: { ...EMPTY_MARKERS, keys: [] }, valid: false, ...mark }
   }
 }
 
@@ -106,9 +120,12 @@ const pick = (values: Array<string | null>, latest: boolean): string | null => {
  * One state from every copy. With `trustUnsealed` (this PC's identity
  * couldn't be read this time, so no seal can be checked) copies that fail
  * their seal still give their dates, rather than counting as tampered.
+ * A shared copy gives its keys only: it is never counted in `present`,
+ * `valid` or `tampered`, and gives no trial start, time seen or reminder.
  */
 export function merge(copies: Array<OpenedCopy | null>, options: { trustUnsealed?: boolean } = {}): Merged {
-  const present = copies.filter((c): c is OpenedCopy => c !== null)
+  const opened = copies.filter((c): c is OpenedCopy => c !== null)
+  const present = opened.filter((c) => !c.shared)
   const valid = present.filter((c) => c.valid)
   const counted = options.trustUnsealed && valid.length === 0 ? present : valid
   const tampered = present.length > valid.length && !(options.trustUnsealed && valid.length === 0)
@@ -124,7 +141,7 @@ export function merge(copies: Array<OpenedCopy | null>, options: { trustUnsealed
         counted.map((c) => c.markers.highWater),
         true
       ),
-      keys: [...new Set(present.flatMap((c) => c.markers.keys))].sort(),
+      keys: [...new Set(opened.flatMap((c) => c.markers.keys))].sort(),
       lastReminderOn: pick(
         counted.map((c) => c.markers.lastReminderOn),
         true
@@ -144,9 +161,10 @@ function pause(ms: number): void {
 }
 
 /** A file written atomically (temp file, then rename), so a crash never leaves half a copy. */
-export function fileSink(path: string, name = path): MarkerSink {
+export function fileSink(path: string, name = path, options: { shared?: boolean } = {}): MarkerSink {
   return {
     name,
+    ...(options.shared ? { shared: true } : {}),
     read() {
       try {
         return readFileSync(path, 'utf8')
@@ -177,9 +195,10 @@ export function fileSink(path: string, name = path): MarkerSink {
 }
 
 /** One sealed row in the practice database (migration 0201). */
-export function dbSink(db: Db): MarkerSink {
+export function dbSink(db: Db, options: { shared?: boolean } = {}): MarkerSink {
   return {
     name: 'database',
+    ...(options.shared ? { shared: true } : {}),
     read() {
       const row = db.prepare('SELECT sealed FROM licence_state WHERE id = 1').get() as { sealed: string } | undefined
       return row?.sealed ?? null

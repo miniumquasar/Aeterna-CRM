@@ -146,6 +146,68 @@ Data issues (a reference that fails its check, an import finding, an AML check o
 3. Enter the licence key (and paste its HMRC block in Settings → HMRC), the Companies House key (if the backup is older than the key) and the email provider's details if any. HMRC's sign-in is kept on each PC, so a partner connects to HMRC again on the new one ([HMRC.md](HMRC.md) §2).
 4. Once the new computer is working, uninstall from the old one and tick *Also remove my data*.
 
+## 10a. The practice's data in a shared network folder, one PC at a time
+
+The practice's data can live in a shared folder on a NAS (a network storage box) so that any of the practice's PCs can work on it, **one PC at a time**. Two people on two PCs at the same time is not possible this way: the database can only be used safely by one PC at once, and the app enforces that. This way is being finished behind a switch and is not yet offered in the released app; this section describes it as it will work.
+
+**Setting up the NAS**
+
+- **A share only the practice's people can reach.** Give the share its own NAS accounts for the practice's people and no guest or "everyone" access.
+- **Two-factor sign-in for the NAS's administrator.** Whoever can administer the NAS can replace the file.
+- **QuickConnect and other remote access off**, unless the firm's IT has secured them.
+- **No NAS sync or cloud backup app watching the live folder** (Synology Drive, Cloud Sync, Hyper Backup pointed at the live folder, and the like). A sync program can copy the database half-written, and the app can't see one running on the NAS. Back up the NAS's **backup folder** instead.
+- **The NAS's own snapshots on**, against ransomware.
+- **A UPS** for the NAS. A power cut in the middle of a save can damage the file.
+- **Wired PCs.** A Wi-Fi drop in the middle of a save can damage the file too.
+- **The same path on every PC.** The backup list stores whole paths, so every PC must reach the folder the same way. When you choose a mapped drive (for example `Z:`), the app stores its network path (`\\NAS\Practice`), so map it the same way everywhere or use the network path itself.
+- **Backups to another disk.** Set each PC's backup folder (§3) on a disk other than the NAS volume that holds the data, and keep a nightly copy away from the NAS. If the backups are on the same NAS volume as the data, the app warns.
+
+**Bringing a PC onto the folder**
+
+On the first run choose *From the practice's network folder* and pick the folder. The first time each PC opens it, a partner types the key from the recovery sheet into the unlock window, as after a restore. The PC keeps the key in its own PC folder; the key is **never** written to the share, which holds only encrypted data, documents and backups. Each PC starts its own stretch of the audit log, and shows one notice saying so.
+
+**Where things run.** Background jobs (the daily Companies House check, the HMRC check, the stream, the idle lock) and automatic backups run on the PC that has the folder at the time. Each run first checks that this PC still has it.
+
+**Licences and trials.** A licence key bound to one machine code binds one PC. A practice on a shared folder needs an unbound key, or one key per PC. Each PC keeps its own trial.
+
+**What the messages mean**
+
+| The app says | What it means, and what to do |
+|---|---|
+| "The practice's data is closed on this PC." | The last person signed out here, so this PC has let the folder go. Another PC can now use it; sign in to take it again. |
+| "In use on *PC-NAME* (Jane) since 09:12. One PC at a time can use the practice's data." | Another PC has the folder. Try again when Jane has signed out there. Two PCs that try to take over at once get this on one of them. |
+| "Checking whether *PC-NAME* is still using the folder…", then **Take over** | The PC that had the folder has gone silent (a crash, a pulled cable). The app watches for up to 75 seconds, then offers to take over, with a confirmation. Take over only if you know nobody is working on that PC. |
+| "*PC-NAME* has had the practice's data since 10:42. Nothing more was saved here." | This laptop was asleep and another PC took the folder meanwhile. Anything not saved before it slept is lost here; nothing was written over the other PC's work. |
+| "The connection to the practice's folder on *NAS* was lost. Nothing more was saved…" | The share dropped. The app closed the data at once. Close AETERNA CRM and start it again once the folder is back. |
+| An older version's own "In use" message | A PC still on an older version found the folder in use. Update AETERNA CRM on every PC to the same version. |
+| "This PC has seen newer data than the folder now holds…" | Someone put an older copy of the data in the folder. The app refuses it. Find out who replaced the file; restore the newest backup if you need to. |
+| The unlock window, and a notice about the audit log | A PC is using the folder for the first time. Type the key from the recovery sheet once. |
+| "Your backups are on the same disk as the practice's data." | Move this PC's backup folder to another disk (Settings → Backups). |
+
+**Who is trusted in each way.** Which PCs and people hold the practice's data, and who could read or replace it, differ by the way the practice keeps its data. Ways 3 and 4 are not offered yet; the table shows them so that a practice can compare.
+
+| | Way 1 (this PC only) | Way 2 (a shared network folder) | Way 3 (a cloud folder) | Way 4 (the practice's host) |
+|---|---|---|---|---|
+| Holds the data and the key | This PC's Windows or Mac account | Every PC that has used the folder (each with its own key file), and the NAS (the data, encrypted) | Every approved PC (a full copy each), and the cloud provider (encrypted snapshots) | The host's Windows or Mac account only |
+| Can read the practice's data with other tools | Whoever can use that account | Whoever can use any of those accounts | Whoever can use any of those accounts | Whoever can use the host's account |
+| Can put an older or damaged file in place of the data | That account | Those accounts, the NAS's administrator, anyone who can write to the share | Partly: an approved PC; a folder that goes back is refused | The host's account |
+| Roles hold against | People using the app | People using the app | People using the app | Every other PC |
+| What protects a lost or stolen PC | Disk encryption and the Windows password | The same, on each PC | The same, plus removing the PC and changing the practice's key | A client holds nothing to protect; the host has disk encryption |
+
+**A lost or stolen PC (way 2).** Every PC that has used the folder holds the key in its own PC folder, so a lost PC is a possible breach of the practice's data.
+
+1. Note when and where it was lost, and whether its disk was encrypted (BitLocker or FileVault) and its Windows account had a password.
+2. Change the NAS password of every account that PC used, and remove its access to the share.
+3. Change the AETERNA CRM password of everyone who signed in on it (Settings → People).
+4. Decide, with the firm's adviser, whether the loss is a personal data breach that must be reported to the Information Commissioner's Office. A reportable breach must be reported **within 72 hours** of the firm becoming aware of it. Record the decision either way.
+5. If HMRC data may have been exposed, tell Bitopi at once (privacy notice, section 7).
+
+The practice's own data protection impact assessment for this way can start from `docs/legal/DPIA-WAY-2.md`.
+
+> **[REVIEW]** A solicitor is to confirm the wording of this table and of the steps for a lost PC before release (A12).
+
+**Changing place or way.** Moving the practice's data from a PC's own folder to the NAS, from the NAS back to a PC, or from one share to another always goes through backup and restore, never by copying the database file: make a backup, then restore it into the new place (§10, and *Move the practice…* in Settings → Backups).
+
 ## 11. Getting help
 
 About and help (the foot of the sidebar) writes a support email with this copy's version and system for your mail app; or info@bitopi.co.uk and 07555 221010. Leave clients' details out — support doesn't need them. If the app can't start, the message says which step failed; the start-up log is `%APPDATA%\AETERNA CRM\logs\startup.log`. When the app stopped because the data folder is a link into a sync folder, or is inside one, that stop's log is `%LOCALAPPDATA%\AETERNA CRM\logs\startup.log` instead (§3a).

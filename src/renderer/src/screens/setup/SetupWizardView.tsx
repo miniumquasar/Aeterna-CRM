@@ -2,8 +2,10 @@
  * The first-run wizard, drawn: the frame (the product's name in the title
  * bar, and beside the wizard the firm's name, the list of steps and the
  * Day/Night switch), then either the first-run question (07 §41) with its
- * restore dialog, or the step shown, its place (Step 2 of 7, and a bar) and
- * its title. While nobody can sign in, the backup domain's RestoreOffer sits
+ * restore dialog (and, with the networkFolders switch on, the practice's
+ * network folder, 07 §56.3), question 2 of 07 §56.1 (DataPlaceChoice: where
+ * a new practice's data will live), or the step shown, its place (Step 2 of
+ * 7, and a bar) and its title. While nobody can sign in, the backup domain's RestoreOffer sits
  * under the steps. Visual only (CLAUDE.md, State Separation; 03_UI_Spec
  * §7.1): everything it shows and does comes from useSetupWizard(); each step
  * is a slot its domain fills (steps.ts). Owned by the auth domain.
@@ -21,8 +23,9 @@ import { RestoreOffer } from '@renderer/components/recovery/RestoreOffer'
 import { ReauthHost } from '@renderer/components/session/ReauthDialog'
 import { GlassPanel, Loading } from '@renderer/components/ui'
 import { cx } from '@renderer/lib/cx'
+import { DataPlaceChoice } from './DataPlaceChoice'
 import { FirstRunChoice } from './FirstRunChoice'
-import type { SetupChoiceState, SetupStepRow, SetupStepsState, SetupWizardReady } from './useSetupWizard'
+import type { SetupChoiceState, SetupPlaceState, SetupStepRow, SetupStepsState, SetupWizardReady } from './useSetupWizard'
 
 /** The wizard's frame: the title bar, then the aside beside what it holds. */
 export function SetupFrame({ children, aside }: { children: ReactNode; aside?: ReactNode }): JSX.Element {
@@ -45,7 +48,9 @@ export function SetupFrame({ children, aside }: { children: ReactNode; aside?: R
 }
 
 export function SetupWizardView(props: SetupWizardReady): JSX.Element {
-  return props.state === 'choice' ? <SetupChoiceView {...props} /> : <SetupStepsView {...props} />
+  if (props.state === 'choice') return <SetupChoiceView {...props} />
+  if (props.state === 'place') return <SetupPlaceView {...props} />
+  return <SetupStepsView {...props} />
 }
 
 function Heading({ firmName }: { firmName: string | null }): JSX.Element {
@@ -65,18 +70,29 @@ function ModeSwitchRow(): JSX.Element {
   )
 }
 
-function SetupChoiceView({ firmName, startNew, startNewWithImport, openRestore, restoring, closeRestore }: SetupChoiceState): JSX.Element {
+/** Beside the questions before the steps: the heading and the Day/Night switch, no step list. */
+function QuestionAside({ firmName }: { firmName: string | null }): JSX.Element {
   return (
-    <SetupFrame
-      aside={
-        <aside>
-          <Heading firmName={firmName} />
-          <ModeSwitchRow />
-        </aside>
-      }
-    >
-      <FirstRunChoice onNew={startNew} onNewWithImport={startNewWithImport} onRestore={openRestore} />
+    <aside>
+      <Heading firmName={firmName} />
+      <ModeSwitchRow />
+    </aside>
+  )
+}
+
+function SetupChoiceView({ firmName, startNew, startNewWithImport, openRestore, restoring, closeRestore, networkFolder }: SetupChoiceState): JSX.Element {
+  return (
+    <SetupFrame aside={<QuestionAside firmName={firmName} />}>
+      <FirstRunChoice onNew={startNew} onNewWithImport={startNewWithImport} onRestore={openRestore} networkFolder={networkFolder} />
       <RestoreDialog open={restoring} onClose={closeRestore} mode="setup" />
+    </SetupFrame>
+  )
+}
+
+function SetupPlaceView({ firmName, thisPcFolder, working, refusal, restarting, choose, onThisPc, onBack }: SetupPlaceState): JSX.Element {
+  return (
+    <SetupFrame aside={<QuestionAside firmName={firmName} />}>
+      <DataPlaceChoice thisPcFolder={thisPcFolder} working={working} refusal={refusal} restarting={restarting} choose={choose} onThisPc={onThisPc} onBack={onBack} />
     </SetupFrame>
   )
 }

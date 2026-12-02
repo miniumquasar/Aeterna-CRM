@@ -14,19 +14,30 @@
  *   #/in-use/take-over    take over a lease that isn't fresh (the page has asked first)
  *   #/in-use/quit         close the app
  *
+ * On a network folder (P6.3c) the window shows the strict lease's lock
+ * (`data-lease.lock`): the PC, the person and since when, and no heartbeat,
+ * since that lock's silence is judged by its counter, never by its clock.
+ * While its counter hasn't been seen to move the page is `checking`, for up
+ * to 75 seconds, and the main process changes the address in place, to
+ * `stale` or `fresh`, as the lock is watched.
+ *
  * Both sides read and write the address only through this file.
  */
 
 export const IN_USE_ROUTE = '#/in-use'
 
 /**
- *   fresh       another PC has the folder open just now (a heartbeat under 3 minutes old): never taken over
- *   stale       another PC's lease, not heard from for 3 minutes or more (that PC crashed or lost the share)
+ *   fresh       another PC has the folder open just now (a heartbeat under 3 minutes old, or a network
+ *               folder's lock whose counter was seen to move): never taken over
+ *   checking    a network folder's lock whose counter hasn't been seen to move yet, watched for up to
+ *               75 seconds of this PC's monotonic clock (07 §58.2 item 4): never taken over
+ *   stale       another PC's lease, not heard from for 3 minutes or more, or a network folder's lock
+ *               whose counter hasn't moved for 75 seconds (that PC crashed or lost the share)
  *   unreadable  a lease file that can't be read as one (taken over as a stale one is)
  */
-export type InUseState = 'fresh' | 'stale' | 'unreadable'
+export type InUseState = 'fresh' | 'checking' | 'stale' | 'unreadable'
 
-export const IN_USE_STATES: readonly InUseState[] = ['fresh', 'stale', 'unreadable']
+export const IN_USE_STATES: readonly InUseState[] = ['fresh', 'checking', 'stale', 'unreadable']
 
 /** What the page shows. Times are ISO 8601; the holder's details are null for an unreadable lease. */
 export interface InUseView {
@@ -37,7 +48,7 @@ export interface InUseView {
   user: string | null
   /** When it opened the folder. */
   since: string | null
-  /** Its last sign of life. */
+  /** Its last sign of life; null for a network folder's lock, whose sign of life is its counter. */
   heartbeat: string | null
   /** When this PC read the lease. */
   checked: string
@@ -52,9 +63,9 @@ export function isInUsePage(hash: string): boolean {
   return hash === IN_USE_ROUTE || hash.startsWith(`${IN_USE_ROUTE}?`) || hash.startsWith(`${IN_USE_ROUTE}/`)
 }
 
-/** Only a lease that isn't fresh may be taken over, and only after a confirmation. */
+/** Only a lease that is stale or can't be read may be taken over, and only after a confirmation: never a fresh one, nor one still being checked. */
 export function mayTakeOver(view: InUseView): boolean {
-  return view.state !== 'fresh'
+  return view.state === 'stale' || view.state === 'unreadable'
 }
 
 /** The #hash that shows `view`. */

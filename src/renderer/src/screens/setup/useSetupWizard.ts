@@ -20,7 +20,16 @@
  * details, either as they stand or with Import straight after the first
  * partner (IMPORT_FIRST). Once the firm is saved it doesn't return.
  *
- *   const w = useSetupWizard(status, firstRunChoice)
+ * With the networkFolders switch on (off until P9.59), where the data lives
+ * is read first (`data.location`, through useNetworkFolder.ts, which holds
+ * every call behind the network folder): the first-run question's Yes also
+ * offers the practice's network folder (07 §56.3), and a new practice is
+ * asked where its data will live (question 2 of 07 §56.1, the `place`
+ * state) before Firm details. Once the data folder is a shared network
+ * folder, the place is chosen, so neither question is asked. With the
+ * switch off nothing is read and question 2 is skipped.
+ *
+ *   const w = useSetupWizard(status, firstRunChoice, networkFolders)
  *   // the container picks Loading, LoadProblem or SetupWizardView from w.state
  */
 import { useState } from 'react'
@@ -28,6 +37,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { AuthStatus, SetupStepState } from '@shared/contracts/auth'
 import { apiQueryKey, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { SETUP_STEPS, type SetupDraft, type SetupStep, type SetupStepId, type SetupStepProps } from './steps'
+import { useNetworkFolder, type NetworkFolder, type NetworkFolderOpening } from './useNetworkFolder'
 
 const PARTNER = SETUP_STEPS.findIndex((s) => s.id === 'partner')
 
@@ -70,6 +80,19 @@ export interface SetupChoiceState {
   /** The restore dialog is open. */
   restoring: boolean
   closeRestore: () => void
+  /** *Yes* → **From the practice's network folder** (07 §56.3, way 2); absent with the networkFolders switch off, and the choice with it. */
+  networkFolder?: NetworkFolderOpening
+}
+
+/** Question 2 of the first run (07 §56.1): where a new practice's data will live, asked before Firm details with the networkFolders switch on. */
+export interface SetupPlaceState extends Pick<NetworkFolder, 'thisPcFolder' | 'working' | 'refusal' | 'restarting' | 'choose'> {
+  state: 'place'
+  /** The firm's name for the heading, or null before it is saved. */
+  firmName: string | null
+  /** **Keep it on this PC**: go on to Firm details. */
+  onThisPc: () => void
+  /** Back to the first-run question; absent when it wasn't asked. */
+  onBack?: () => void
 }
 
 /** The steps, one shown at a time. */
@@ -89,19 +112,25 @@ export interface SetupStepsState {
   restoreOffer: boolean
 }
 
-export type SetupWizardReady = SetupChoiceState | SetupStepsState
+export type SetupWizardReady = SetupChoiceState | SetupPlaceState | SetupStepsState
 
 export type SetupWizardState =
   | { state: 'loading' }
   | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean }
+  /** Where the data lives is being read (the networkFolders switch on, before the firm is saved). */
+  | { state: 'locating' }
+  /** Where the data lives couldn't be read. */
+  | { state: 'locationError'; error: ApiCallError; retry: () => void; retrying: boolean }
   | SetupWizardReady
 
-export function useSetupWizard(status: AuthStatus, firstRunChoice: boolean): SetupWizardState {
+export function useSetupWizard(status: AuthStatus, firstRunChoice: boolean, networkFolders: boolean): SetupWizardState {
   const setup = useApiQuery('setup.status', undefined, { staleTime: 0 })
   const queryClient = useQueryClient()
   const [chosen, setChosen] = useState<SetupStepId | null>(null)
   const [newPractice, setNewPractice] = useState<NewPractice | null>(null)
+  const [thisPc, setThisPc] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  const place = useNetworkFolder({ enabled: networkFolders && status.setupNeeded })
   const [draft, setDraft] = useState<SetupDraft>({ firmName: status.firmName ?? '' })
   const progress = useApiMutation('setup.progress', {
     onSuccess: (data) => queryClient.setQueryData(apiQueryKey('setup.status', undefined), data)
@@ -114,8 +143,13 @@ export function useSetupWizard(status: AuthStatus, firstRunChoice: boolean): Set
   const stateOf = (id: SetupStepId): SetupStepState => data.steps.find((s) => s.id === id)?.state ?? 'todo'
   const firmName = status.firmName
 
-  // The first-run question, before the steps: only while nobody can sign in and no firm is saved.
-  if (firstRunChoice && status.setupNeeded && !newPractice && stateOf('firm') !== 'done') {
+  // The questions come before the steps, and only while nobody can sign in and no firm is saved.
+  const beforeFirm = status.setupNeeded && stateOf('firm') !== 'done'
+  if (networkFolders && beforeFirm && place.locating) return { state: 'locating' }
+  if (networkFolders && beforeFirm && place.locationProblem) return { state: 'locationError', ...place.locationProblem }
+
+  // The first-run question. On a network root the place is chosen, so neither question is asked.
+  if (firstRunChoice && beforeFirm && !newPractice && !place.onNetworkRoot) {
     return {
       state: 'choice',
       firmName,
@@ -123,7 +157,23 @@ export function useSetupWizard(status: AuthStatus, firstRunChoice: boolean): Set
       startNewWithImport: () => setNewPractice('new-import'),
       openRestore: () => setRestoring(true),
       restoring,
-      closeRestore: () => setRestoring(false)
+      closeRestore: () => setRestoring(false),
+      networkFolder: networkFolders ? place.opening : undefined
+    }
+  }
+
+  // Question 2, for a new practice: where its data will live. Skipped with the switch off (only one place is built).
+  if (networkFolders && beforeFirm && !thisPc && !place.onNetworkRoot) {
+    return {
+      state: 'place',
+      firmName,
+      thisPcFolder: place.thisPcFolder,
+      working: place.working,
+      refusal: place.refusal,
+      restarting: place.restarting,
+      choose: place.choose,
+      onThisPc: () => setThisPc(true),
+      onBack: firstRunChoice ? () => setNewPractice(null) : undefined
     }
   }
 

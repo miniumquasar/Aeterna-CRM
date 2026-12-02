@@ -1,6 +1,9 @@
 /**
- * Crash reports, saved on this PC only (never uploaded), in the data folder's
- * crash-reports/ folder, for support to read when someone sends them:
+ * Crash reports, saved on this PC only (never uploaded), in a crash-reports/
+ * folder beside the logs' folder, for support to read when someone sends them:
+ * in the data folder for a local root, and in this PC's folder for a network
+ * one with the `networkFolders` switch on, as its logs are (07 §15.3 item 5;
+ * P6.5a, src/main/app/paths.ts):
  *
  *  startCrashReports   start-up step 2: Electron's own crash dumps go to
  *                      crash-reports/dumps with uploading off, and the main
@@ -15,7 +18,7 @@
  * signatures: src/main/index.ts calls them.
  */
 import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { CrashReportSummary, CrashReports } from '@shared/contracts/system'
 import type { Logger } from '../app/logger'
 import type { DataPaths } from '../app/paths'
@@ -26,6 +29,9 @@ const KEEP = 50
 let folder: string | null = null
 
 export const crashFolderIn = (root: string): string => join(root, 'crash-reports')
+
+/** The crash reports' folder for a data folder: beside its logs' folder, so on this PC for a network root. */
+export const crashFolderFor = (paths: Pick<DataPaths, 'logs'>): string => crashFolderIn(dirname(paths.logs))
 
 function asText(detail: unknown): string {
   if (typeof detail === 'string') return detail
@@ -74,7 +80,7 @@ export function watchMainProcess(proc: Pick<NodeJS.Process, 'on'>, log: Logger, 
 }
 
 export function startCrashReports(ctx: { paths: DataPaths; log: Logger }): void {
-  const reports = crashFolderIn(ctx.paths.root)
+  const reports = crashFolderFor(ctx.paths)
   folder = reports
   const dumps = join(reports, 'dumps')
   try {
