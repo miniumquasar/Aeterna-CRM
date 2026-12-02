@@ -7,12 +7,13 @@
  * Resolves true for the button that goes ahead; false for Cancel, Escape or
  * a click outside. A danger question puts focus on the safe choice.
  * <ConfirmHost /> is mounted once, in App. The questions come from
- * stores/confirm.ts; ConfirmDialog draws one from props.
+ * stores/confirm.ts; ConfirmHost (components/layout/ConfirmHost.tsx) reads
+ * them and ConfirmDialog draws one from props.
  */
 import { useId } from 'react'
 import { CircleHelp, TriangleAlert } from 'lucide-react'
 import { cx } from '../../lib/cx'
-import { answerConfirm, usePendingConfirm, type ConfirmOptions } from '../../stores/confirm'
+import type { ConfirmOptions } from '../../stores/confirm'
 import { Dialog } from './Dialog'
 import { GlassButton } from './GlassButton'
 
@@ -65,11 +66,4 @@ export function ConfirmDialog({ options, onAnswer: answer }: { options: ConfirmO
       </div>
     </Dialog>
   )
-}
-
-/** Mounted once, in App: the oldest question in stores/confirm.ts, drawn by ConfirmDialog. */
-export function ConfirmHost(): JSX.Element | null {
-  const pending = usePendingConfirm()
-  if (!pending) return null
-  return <ConfirmDialog key={pending.id} options={pending.options} onAnswer={(value) => answerConfirm(pending, value)} />
 }

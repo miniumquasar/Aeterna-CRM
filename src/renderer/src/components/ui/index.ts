@@ -9,7 +9,9 @@ export { GlassButton, type GlassButtonProps, type ButtonVariant, type ButtonSize
 export { GlassBadge, type GlassBadgeProps, type BadgeTone } from './GlassBadge'
 export { Dialog, dialogOpen, type DialogProps } from './Dialog'
 export { GlassModal, type GlassModalProps, type ModalSize } from './GlassModal'
-export { useConfirm, confirmAction, ConfirmHost, type ConfirmOptions } from './Confirm'
+export { useConfirm, confirmAction, type ConfirmOptions } from './Confirm'
+// The pending question's host is a container (P3.170p); handed on here until its callers take it from components/layout.
+export { ConfirmHost } from '../layout/ConfirmHost'
 export { toast, type ToastOptions, type ToastTone } from './Toast'
 // The toasts' host is a container (P3.170o); handed on here until its callers take it from components/layout.
 export { Toaster } from '../layout/Toaster'
