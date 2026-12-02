@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 126 of 126 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 480 of 532 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 33 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 129 of 129 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 67 done |
-| **All** | | **1350 of 1445 done** |
+| **All** | | **1350 of 1446 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -232,7 +232,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 139 (139 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 281 (279 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 413 (327 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 414 (327 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -7995,10 +7995,19 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: GAP-TRD-08 (bare built-ins in renderer and shared, preload → main, main-internal layering and cycles unchecked)
   - Files: `package.json`, `package-lock.json` (`eslint-plugin-import-x`, or record a plugin-free alternative), `eslint.config.mjs`
   - Depends on: P3.174
-  - Acceptance: lint refuses `fs`/`path`-style bare built-ins in `src/renderer` and `src/shared`, any `@main/*` import from `src/preload`, and import cycles in `src/main`; any cycle found today is listed and fixed in P4.14a… rows.
+  - Acceptance: lint refuses `fs`/`path`-style bare built-ins in `src/renderer` and `src/shared`, any `@main/*` import from `src/preload`, and import cycles in `src/main`; any cycle found today is listed and fixed in P4.14b… rows (P4.14a is the test of the process boundary for relative imports).
   - Verify: `npm run lint`, `npm run typecheck`
   - Branch: `test/boundary-lint`
   - Commit: `test(repo): check built-ins, preload imports and cycles in lint`
+
+- [ ] P4.14a Hold the process boundary for relative imports in a test
+  - Why: the review of the repair commits on `refactor/presenter-lint` (2 Dec 2026), on `715c592`. 04_TRD §4.6's three boundary rows say what was found on 2 Dec 2026: a relative path that climbs out of a process's folder (`../../../../main/db/migrate` from the renderer, `../renderer/src/lib/cx` from main or the preload, either from `src/shared`) passes the lint, because the patterns name `src/main` and `src/renderer` as written, and the typecheck refuses it (TS6307). That error exists only because `tsconfig.base.json` sets `composite: true`: with it off, a renderer file that imports a main module by a relative path passes both the typecheck and the lint (tried on a scratch copy: `import { PlainError } from '../../../../main/app/plain-error'` in a View gives TS6307 as configured, and `tsc -p tsconfig.web.json --composite false` and `eslint` both exit 0). No test names the option, and P4.15 edits that file. No import crosses a process boundary today (0 in each direction). A lint pattern can't close this without a resolver: one on `main/` as written would also match a renderer folder of that name. GAP-TRD-08
+  - Files: `tests/tools/process-boundary.test.ts` (new); `docs/04_TRD.md` §4.6 (the three rows name the test)
+  - Depends on: none
+  - Acceptance: the test reads every `.ts` and `.tsx` file under `src/renderer`, `src/main`, `src/preload` and `src/shared`, resolves each `import`, `export … from`, `import type`, dynamic `import()` and `import('…')` type by the file's folder and the three aliases (`@main`, `@renderer`, `@shared`), and fails, naming the file and line, when a renderer file lands in `src/main` or `src/preload`, a main or preload file in `src/renderer`, or a shared file in any of the three (today 0 in each direction). One case proves the resolver on text: `../../../../main/db/migrate` from `src/renderer/src/screens/x/` lands in `src/main`, and `../ui/Toast` from `src/renderer/src/components/layout/` does not. One case asserts that `tsconfig.base.json` keeps `composite: true`, with a comment saying TS6307 rests on it. No file under `src/` changes, and no lint rule changes (P4.14's rules are its own).
+  - Verify: `node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run tests/tools/process-boundary.test.ts`, `npm run gate`
+  - Branch: `test/boundary-lint`
+  - Commit: `test(repo): hold the process boundary for relative imports`
 
 - [ ] P4.15 Turn on the stricter TypeScript flags that already pass
   - Why: GAP-TRD-07 (no `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`)
