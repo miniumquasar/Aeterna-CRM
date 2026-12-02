@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Check, Minus } from 'lucide-react'
 import { cx } from '../../lib/cx'
+import { useIndeterminate } from '../../lib/design/checkbox'
 
 /**
  * A tick box (the system's own input underneath, so Space and screen readers work).
@@ -27,10 +28,7 @@ export interface CheckboxProps {
 export function Checkbox({ checked, onChange, label, description, indeterminate = false, disabled, id, name, 'aria-label': ariaLabel, className }: CheckboxProps): JSX.Element {
   const auto = useId()
   const inputId = id ?? `cb-${auto}`
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = indeterminate
-  }, [indeterminate])
+  const ref = useIndeterminate(indeterminate)
   const on = checked || indeterminate
   const box = (
     <span className="relative inline-flex h-[18px] w-[18px] shrink-0">
