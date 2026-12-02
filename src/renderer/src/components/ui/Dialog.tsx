@@ -10,36 +10,16 @@
  *    else the panel,
  *    and returns where it was when the dialog closes.
  * Dialogs stack safely: only the top one responds to Escape and holds focus.
+ * The layer, stack, focus and keys live in useDialog (lib/design/dialog.ts);
+ * this file draws the portal from what it returns.
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { cx } from '../../lib/cx'
-import { focusElement, focusableWithin } from '../../lib/focus'
-
-const stack: string[] = []
-const layers = new Map<string, HTMLElement>()
-
-/** Marks everything but the top dialog's layer inert. Elements with data-inert-exempt (the toasts) are left alone. */
-function syncInert(): void {
-  const top = stack[stack.length - 1]
-  const topLayer = top ? layers.get(top) : undefined
-  for (const el of Array.from(document.body.children)) {
-    if (!(el instanceof HTMLElement) || el.hasAttribute('data-inert-exempt')) continue
-    const shouldBeInert = topLayer !== undefined && el !== topLayer
-    if (shouldBeInert && !el.hasAttribute('inert')) {
-      el.setAttribute('inert', '')
-      el.dataset.dialogInert = 'true'
-    } else if (!shouldBeInert && el.dataset.dialogInert) {
-      el.removeAttribute('inert')
-      delete el.dataset.dialogInert
-    }
-  }
-}
+import { useDialog } from '../../lib/design/dialog'
 
 /** True while any dialog is open (the shell's own shortcuts stand aside). */
-export function dialogOpen(): boolean {
-  return stack.length > 0
-}
+export { dialogOpen } from '../../lib/design/dialog'
 
 /**
  * @prop open             Whether it shows.
@@ -86,85 +66,7 @@ function OpenDialog({
   className,
   children
 }: DialogProps): JSX.Element | null {
-  const id = useId()
-  const panel = useRef<HTMLDivElement>(null)
-  const [layer] = useState(() => {
-    const el = document.createElement('div')
-    el.dataset.dialogLayer = id
-    return el
-  })
-  const latestClose = useRef(onClose)
-  useEffect(() => {
-    latestClose.current = onClose
-  })
-
-  // Join the stack, make the rest inert, and give focus back afterwards.
-  useLayoutEffect(() => {
-    const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    document.body.appendChild(layer)
-    stack.push(id)
-    layers.set(id, layer)
-    syncInert()
-    return () => {
-      const at = stack.indexOf(id)
-      if (at >= 0) stack.splice(at, 1)
-      layers.delete(id)
-      layer.remove()
-      syncInert()
-      if (returnTo && returnTo.isConnected) focusElement(returnTo)
-    }
-  }, [id, layer])
-
-  // First focus.
-  useEffect(() => {
-    const root = panel.current
-    if (!root) return
-    let target: HTMLElement | null = null
-    if (typeof initialFocus === 'string') target = root.querySelector<HTMLElement>(initialFocus)
-    else if (initialFocus?.current) target = initialFocus.current
-    const focusable = focusableWithin(root)
-    // The dialog's own close button is a last resort: the first field or action is more useful.
-    target ??= root.querySelector<HTMLElement>('[data-autofocus]') ?? focusable.find((el) => !el.hasAttribute('data-dialog-close')) ?? focusable[0] ?? root
-    focusElement(target)
-    // Only on opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Escape (top dialog only) and Tab wrapping.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (stack[stack.length - 1] !== id) return
-      if (event.key === 'Escape' && closeOnEscape) {
-        event.preventDefault()
-        event.stopPropagation()
-        latestClose.current()
-        return
-      }
-      if (event.key !== 'Tab' || !panel.current) return
-      const items = focusableWithin(panel.current)
-      if (items.length === 0) {
-        event.preventDefault()
-        focusElement(panel.current)
-        return
-      }
-      const first = items[0]
-      const last = items[items.length - 1]
-      const active = document.activeElement
-      if (event.shiftKey && (active === first || !panel.current.contains(active))) {
-        event.preventDefault()
-        focusElement(last)
-      } else if (!event.shiftKey && (active === last || !panel.current.contains(active))) {
-        event.preventDefault()
-        focusElement(first)
-      }
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
-  }, [id, closeOnEscape])
-
-  const onBackdrop = (event: MouseEvent<HTMLDivElement>): void => {
-    if (closeOnBackdrop && event.target === event.currentTarget) latestClose.current()
-  }
+  const { layer, panel, onBackdrop } = useDialog({ onClose, initialFocus, closeOnBackdrop, closeOnEscape })
 
   return createPortal(
     <div
