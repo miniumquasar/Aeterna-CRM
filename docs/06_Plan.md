@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 126 of 126 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 478 of 479 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 478 of 530 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 86 of 88 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 128 of 128 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 328 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 62 of 63 done |
-| **All** | | **1341 of 1385 done** |
+| **All** | | **1341 of 1436 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -75,7 +75,7 @@ None open.
 
 ## Owner decisions needed
 
-A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-100 to OD-114 were taken the same way on 16 Nov 2026 (07 §63), when the owner said no practice uses the app yet and buyers will want four ways to keep the data; the owner gave his own yes to OD-113 for blocks 9A and 9B on 16 Nov 2026 (A10); each later block waits for his yes. OD-115, raised by the audit re-check (pass 207), and OD-116 to OD-119, raised by P9.40a's review of the premise that the practice already uses the app (*The premise under review*, after *Why this order*), await the owner. OD-120, raised by the review of `refactor/presenter-lint` (2 Dec 2026), was decided by the owner the same day, as recommended ("Yes, as built (Recommended)"). OD-81 to OD-99 were taken on the owner's instruction of 15 Nov 2026 ("use your best judgement and take necessary actions without breaking the app"), each as recommended; his yes of 16 Nov 2026 confirmed OD-90 and OD-98 for 9A and 9B, his words that day answered OD-84 (OD-103), and he may overturn the others their rows mark. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-58 and OD-61 to OD-66 on 2 Nov 2026 (OD-18 deferred), and OD-59, OD-60 and OD-67 on 3 Nov 2026; OD-68 to OD-80 were raised by pass 142 (10 Nov 2026) and decided by the owner the same day, each as recommended ("I accept all recommendation"), with an addition to OD-78 that its row gives in the owner's words; where a decision needed only a document corrected, the document was amended with the ruling, and the others have their tasks filed; a row's *Blocks* lists the tasks whose *Depends on* names it outside brackets (a decision named only in brackets there, as "(OD-64 lifts the Phase 2 gate)", is cited, not waited on), and "cited in" every other task whose entry names it; a task that waits on a decision only through another task is not listed. A range `Pa–Pb` takes in every task from `Pa` to `Pb` in this plan's order, lettered tasks included, and is written only where every one of them belongs; OD-2's old "P3.1 onward" meant every presenter task from P3.1, and its row now lists the tasks themselves. After "governs" a row may name what a decision shapes without any task naming it (a stage, a block, a phase, and the Phase 9 tasks that OD-81 to OD-119 were taken for as whole blocks); a closing bracket is a note. P8.106b's note records the check that compares each row with the entries. Each row cites the gap that asks for the decision.
+A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-100 to OD-114 were taken the same way on 16 Nov 2026 (07 §63), when the owner said no practice uses the app yet and buyers will want four ways to keep the data; the owner gave his own yes to OD-113 for blocks 9A and 9B on 16 Nov 2026 (A10); each later block waits for his yes. OD-115, raised by the audit re-check (pass 207), and OD-116 to OD-119, raised by P9.40a's review of the premise that the practice already uses the app (*The premise under review*, after *Why this order*), await the owner. OD-120, raised by the review of `refactor/presenter-lint` (2 Dec 2026), was decided by the owner the same day, as recommended ("Yes, as built (Recommended)"). OD-121, raised by P3.170's follow-up scan (2 Dec 2026), awaits the owner. OD-81 to OD-99 were taken on the owner's instruction of 15 Nov 2026 ("use your best judgement and take necessary actions without breaking the app"), each as recommended; his yes of 16 Nov 2026 confirmed OD-90 and OD-98 for 9A and 9B, his words that day answered OD-84 (OD-103), and he may overturn the others their rows mark. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-58 and OD-61 to OD-66 on 2 Nov 2026 (OD-18 deferred), and OD-59, OD-60 and OD-67 on 3 Nov 2026; OD-68 to OD-80 were raised by pass 142 (10 Nov 2026) and decided by the owner the same day, each as recommended ("I accept all recommendation"), with an addition to OD-78 that its row gives in the owner's words; where a decision needed only a document corrected, the document was amended with the ruling, and the others have their tasks filed; a row's *Blocks* lists the tasks whose *Depends on* names it outside brackets (a decision named only in brackets there, as "(OD-64 lifts the Phase 2 gate)", is cited, not waited on), and "cited in" every other task whose entry names it; a task that waits on a decision only through another task is not listed. A range `Pa–Pb` takes in every task from `Pa` to `Pb` in this plan's order, lettered tasks included, and is written only where every one of them belongs; OD-2's old "P3.1 onward" meant every presenter task from P3.1, and its row now lists the tasks themselves. After "governs" a row may name what a decision shapes without any task naming it (a stage, a block, a phase, and the Phase 9 tasks that OD-81 to OD-119 were taken for as whole blocks); a closing bracket is a note. P8.106b's note records the check that compares each row with the entries. Each row cites the gap that asks for the decision.
 
 | Id | Decision | Options | Record in | Gap | Blocks |
 |---|---|---|---|---|---|
@@ -199,6 +199,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-118 | What becomes of the steps that check the practice's data before it has any: A9, S2.2 to S2.4, S4.2, S4.3, S4.6 and S4.7. S4.3 can't be taken as written whatever the answer: P7.28 and P7.28a, whose rollout it compares, are merged (`cadc01c`, `5717c02`), so the practice never runs a build from before them | **Decided (owner, 22 Nov 2026): (a)**: A9, S2.2 to S2.4, S4.2, S4.3 and S4.6 are closed; the first import's Data check is S4.7. Was: Options: (a) the steps before the first import (OD-117) are ticked closed by this decision, and the first import's Data check (S4.7 under OD-117 (a); at S6.1, before S6.3, under OD-117 (c)) is the in-app health check after the import and *Recheck all clients*, passing when S2.4's and S4.7's conditions hold. Recommended: the corrections bring their own tests and fixtures (P7.19's stale workbook, P7.28a's year in progress), and while nobody relies on the data a failed check is met by a fix and a fresh import; (b) as (a), with A9 kept as a rehearsal now: on a spare PC kept offline, the owner imports a copy of the master workbook into an empty data folder (as S5.3 makes one), takes 07 §23.4's counts as A9 says, sends them and H1's stagger spellings without names, and deletes the folder, so that P7.1's parser is checked against the workbook's real spellings before it is built; about an hour of his time, on a PC he may not have today; (c) every step kept, each taken on such a test practice at its place in the order; (d) every step kept as written, waiting for the practice | this file (*Owner actions and stage steps*) | GAP-19 | —; cited in P9.40a; governs A9, S2.2, S2.3, S2.4, S4.2, S4.3, S4.6, S4.7 |
 | OD-119 | The releases before the first practice (S2.1, S3.1, S4.1, S4.4, S4.5), and build order rules 2 and 5. Rule 5 checks a release installed over the release the practice runs, then has the owner install it on every PC; S3.1 releases the foundation on its own so that its one-way changes reach the practice before 4B changes its data; rule 2 holds every later task on its branch until the release before it is cut. With no practice, a release is installed only on the owner's test PCs; its hand check on Windows (rule 5) waits for a Windows PC, which he hasn't got today (17 Nov 2026); and S3.1's one-way changes are merged already, on the HMRC path (P1.20, P1.22, P2.48, P2.49) | **Decided (owner, 22 Nov 2026): (a)**: S2.1, S3.1, S4.1 and S4.4 are closed with no release; rule 2's hold is lifted until S4.5, the first release, which keeps rule 5 in full; test installers are *Installer* passes. Was: Options: (a) no release before the one that comes before the first import (S4.5 under OD-117 (a)); until then the stages merge in their order as their tasks finish, rule 2's hold is lifted, the owner's test installers are *Installer* passes as pass 222's was, and each one handed to him adds the migrations it carries for the first time to `tests/fixtures/released-migrations.json` (today 1.0.0's 15 only), so that none on his PCs is edited; the first release keeps rule 5 in full, its hand check on Windows included. Recommended: nobody would install the earlier releases, each would wait on a check he can't make now, and a practice that starts on the finished foundation never has its key or its documents converted; (b) cut each release as rule 5 says, installed only on the owner's test PCs, each waiting for its hand check on Windows; (c) cut each with the full check and the Linux-built installer only, and keep the hand check on Windows for the release before the first import | this file (*Build order* rules 2 and 5, the stage table, *Why this order*); `RELEASING.md` | 07 §54.2 | —; cited in P9.40a; governs S2.1, S3.1, S4.1, S4.4, S4.5 |
 | OD-120 | Whether a `components/ui` primitive may keep its own ephemeral state and effects (a dialog's layer, focus and keys, a tab strip's scrolling, a tooltip's open state, a toast's timer, a money box's typed text, a table's sort and row focus, the stat count-up, the tick box's dash, the pointer highlight) in a hook under `lib/design/` that the primitive calls as its own container. P3.170c to P3.170k built it so, with no change in behaviour (03_UI_Spec §7.1, 04_TRD §4.4). The presenter rule's warnings fell to 0 because its selector flags only `useState` and `useEffect` called in the rule's own files (`eslint.config.mjs`), not because the state left: each primitive still runs it, through its hook. OD-2 (a) strict is worded for a presenter (`*View.tsx`), and no decision covered the design system; the rule's comment said it "holds no state or effects" | **Decided (owner, 2 Dec 2026): (a)**, in his words: "Yes, as built (Recommended)": a `components/ui` primitive keeps its own ephemeral state and effects in its hook under `lib/design/`, which it calls as its own container, as a screen's container calls `use<Screen>`, and P3.170 makes the rule an error as filed. Raised by the review of `refactor/presenter-lint` the same day. Was: Options: (a) yes, as built: a primitive is its own container, as a screen's container calls `use<Screen>`; P3.170 makes the rule an error as filed. Recommended: nothing changes for a user, and a dialog, tab strip or tooltip can't work without its focus, keys and timers; (b) no: a primitive holds no state, and its state moves out to its callers or to wrapper components outside `components/ui` (many tasks: every caller of `Dialog`, `Tabs`, `Tooltip`, `GlassTable`, `MoneyInput`, `StatTile` and `Checkbox` changes); (c) the design system is exempt from the rule's state-and-effects check, its import checks staying, and the `lib/design` hooks stay or move back | `03_UI_Spec.md` §7.1 | GAP-UI-15 | P3.170; also cited in P3.170m |
+| OD-121 | Whether the design system's index (`components/ui/index.ts`) may go on handing out the app-wide toast queue and pending question. P3.170 made the presenter rule an error, and OD-120 (a) says a `components/ui` primitive reaches for no API, store or query library, but the rule names `lib/api` and the stores only by their alias paths (`@renderer/lib/api`, `@renderer/stores/*`; `eslint.config.mjs:101`, `:106`), so five relative imports in `components/ui` pass it: `LoadProblem.tsx:2` takes `errorMessage` from `../../lib/api`; `Toast.tsx:17` and `Confirm.tsx:15` read the toast and confirm stores for `Toaster` (`useToasts`, `toast.dismiss`) and `ConfirmHost` (`usePendingConfirm`, `answerConfirm`); and `Toast.tsx:21` and `Confirm.tsx:21` re-export `toast`, `confirmAction` and `useConfirm` from `stores/toast.ts` and `stores/confirm.ts`, which `ui/index.ts:12-13` exports again with `Toaster` and `ConfirmHost`. No `*View.tsx` takes any of those five names (0 of 134); 55 Views render `LoadProblem`, and none needs a change once `errorMessage` leaves `lib/api`. 134 files take the five names through the index or `ui/Toast`: 95 source files (90 hooks, `App.tsx`, `ThemeProvider.tsx`, `DesignGallery.tsx`, `WriteButton.tsx`, `people-ui.tsx`) and 39 tests. The index can't stop exporting them without changing those 134 import lines, and can't keep exporting them without an exception to the rule | **Open: awaits the owner** (raised by P3.170's follow-up scan, 2 Dec 2026). Options: (a) the index stops exporting the five names: `ApiCallError` and `errorMessage` move to `lib/errors.ts` (`lib/api.ts` re-exports both, so their importers don't change); `Toaster` and `ConfirmHost` become containers in `components/layout/`, leaving `ToastStack` and `ConfirmDialog` in `components/ui` as presenters; each of the 134 files changes one import line (hooks take `toast` from `@renderer/stores/toast` and `useConfirm` and `confirmAction` from `@renderer/stores/confirm`, as `useInUse.ts` already does; `App.tsx` and the tests take the hosts from `components/layout/`); the toast and confirm types move into the primitives; then the rule refuses `lib/api`, the stores, `zustand/*` and `@tanstack/react-query/*` by any path. 51 tasks of at most three code files, P3.170n to P3.170v, filed for this option; the sweep's rows take two letters (P3.170qa to P3.170qz, P3.170ra to P3.170rd, P3.170sa to P3.170sl), as P3.172aa to P3.172dp did, because one letter after P3.170 leaves P3.170n to P3.170z, 39 code files, and the change needs about 146. Recommended: the rule then holds for every file and every path with no exception, and nothing changes for a user; the cost is the number of tasks; (b) as (a), but the 134 one-line import edits are made in about five area-sized tasks over plan rule 2's three-file limit, a one-off exception for edits that change only import paths, which the typecheck proves; about a dozen tasks (P3.170n to P3.170y) with (a)'s end state; (c) the index keeps exporting the five names, so no caller changes, and only `components/ui/index.ts` is let off the store patterns; a new `importNames` pattern refuses those five names to every `*View.tsx` and `components/ui` file (tried on a scratch copy of the config: it refuses `toast` from `@renderer/components/ui` and `useConfirm` from `../ui` in a View, and allows `GlassButton`, `LoadProblem` and `EmptyState`); `Toaster` and `ConfirmHost` still move to `components/layout/`, and `errorMessage` still leaves `lib/api`; seven tasks (P3.170n to P3.170t); the cheapest, but the design system's index keeps re-exporting two app-wide stores, an exception OD-120 (a) does not make. Under (b) the sweep (P3.170q to P3.170sl) is re-cut into the area-sized tasks; under (c) it is closed by OD-121 (rule 6) and P3.170t to P3.170v are re-cut | `03_UI_Spec.md` §7.1 | R-06, GAP-UI-15 | P3.170n–P3.170v |
 
 ## Build order
 
@@ -231,7 +232,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 139 (139 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 279 (277 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 360 (325 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 411 (325 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -253,7 +254,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B's vault at first run (Part B's data folder, P6.3 to P6.8 with P6.33, is block 9D, in Stage 9, from 24 Nov 2026): `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23a, P5.33–P5.37da, P5.24–P5.32a, P5.38–P5.40, P6.21–P6.23`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170v, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -328,7 +329,7 @@ Only the code spans are the order; the words around them say what each group is.
 | Stage 2 | OD-57 and OD-58, decided (P3.94a, P3.94b, P3.94e to P3.94q); OD-62 and OD-63, decided (P3.94t to P3.94x; P3.175 to P3.180a) |
 | Stage 4 | OD-21 and OD-41 (4B); OD-52, decided, for the sweep (4B, 4E); OD-2, which opens Phase 3, and OD-14 (4C); OD-61, decided, for P3.37a to P3.37h (4C); OD-46, decided, and OD-56 (4D); OD-19, OD-20, OD-22, OD-23, OD-24, OD-34 and OD-43 (4E) |
 | Stage 5 | OD-45, and any of OD-30 to OD-44 not yet recorded for the documents; OD-33 also settles whether P8.95–P8.95e run; OD-47 to OD-51 are decided |
-| Stage 6A | OD-120, decided (P3.170, which makes the presenter rule an error) |
+| Stage 6A | OD-120, decided (P3.170, which makes the presenter rule an error); OD-121 (P3.170n to P3.170v, which close the rule's relative-path gap) |
 
 ### Why this order
 
@@ -6370,6 +6371,465 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(design): make the presenter rule an error`
   - Note: eslint.config.mjs turns presenter/no-restricted-imports and presenter/no-restricted-syntax from warn to error, with their files, paths, patterns, selector and messages unchanged; the comment above them drops "A warning for now (R-06)" and "a reading that awaits the owner (OD-120)" and says the rules are errors since P3.170 and that a components/ui primitive keeps its own ephemeral state and effects in its hook under lib/design/, as the owner decided (OD-120 (a)). 03_UI_Spec §7.1 says the rule is an error since P3.170 (its design-system bullet and the bullet that said P3.2's rule warns). tests/renderer/presenter-ratchet.test.ts is unchanged: API_BASELINE and QUERY_CLIENT_BASELINE were already 0 and its comments say nothing now false; a scratch script that repeats its counting over screens/**/*.tsx and components/**/*.tsx (351 files, the two containers left out) counts 0 and 0. Probe: a throwaway screens/ProbeView.tsx importing @renderer/lib/api and @renderer/stores/router and calling useState, and a throwaway components/ui/ProbeChip.tsx calling useEffect, made npx eslint --no-cache exit 1 with 4 errors, 0 warnings (ProbeChip 4:3 presenter/no-restricted-syntax; ProbeView 2:1 and 3:1 presenter/no-restricted-imports, 6:27 presenter/no-restricted-syntax); both were deleted and git status showed no trace. Gates on c4959ba: npm run typecheck passes; npm run lint and npx eslint --no-cache src/renderer report no problem (0 errors, 0 presenter-rule warnings); npx eslint eslint.config.mjs passes; the pre-commit hook's npm run lint passes. Under the owner's no-test instruction for this run (2 Dec 2026) the related test (npm test -- tests/renderer/presenter-ratchet.test.ts) and smoke were not run; the full npm test runs in the branch's Full check.
+
+- [ ] P3.170n Take `LoadProblem`'s sentence from `lib/errors`, not `lib/api`
+  - Why: R-06; GAP-UI-15; OD-121 (a). P3.170's follow-up scan (2 Dec 2026): the presenter rule names `lib/api` and the stores only by their alias paths (`@renderer/lib/api` and `@renderer/stores/*`, `eslint.config.mjs:101` and `:106`), so five relative imports in `components/ui` pass it, although P3.170 made it an error and OD-120 (a) says a primitive reaches for no API, store or query library: `LoadProblem.tsx:2` takes `errorMessage` from `../../lib/api`; `Toast.tsx:17` and `Confirm.tsx:15` read the toast and confirm stores for `Toaster` and `ConfirmHost`; `Toast.tsx:21` and `Confirm.tsx:21` re-export `toast`, `confirmAction` and `useConfirm`, which `ui/index.ts:12-13` exports again. `errorMessage` is pure, but `lib/api` pulls in `@tanstack/react-query` and the demo backend at run time. Moving `errorMessage` alone would leave `LoadProblem` tied to `lib/api` through `ApiCallError`, so the class moves with it; making the sentence a prop would touch most of `LoadProblem`'s 90 callers (55 Views, 35 containers). The first of the tasks OD-121 (a) needs; P3.170v widens the rule once all five imports are gone
+  - Files: `src/renderer/src/lib/errors.ts` (new), `src/renderer/src/lib/api.ts`, `src/renderer/src/components/ui/LoadProblem.tsx`; `docs/04_TRD.md` §4.4 (the `lib/` row names `errors.ts`)
+  - Depends on: P3.170, OD-121
+  - Acceptance: `lib/errors.ts` holds `ApiCallError` and `errorMessage`, moved unchanged, and imports only types (`ApiError` and `ErrorCode` from `@shared/ipc/result`, `Channel` from `@shared/ipc/contract`); `lib/api.ts` imports `ApiCallError` from `./errors` for `call()` and re-exports `ApiCallError` and `errorMessage`, so their 72 and 36 importers don't change and `instanceof` sees one class; `LoadProblem.tsx` imports `errorMessage` from `../../lib/errors` and nothing from `lib/api`, and its props, words and `role="alert"` are unchanged; 04_TRD §4.4's `lib/` row names `errors.ts`; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/design tests/renderer/ui.test.tsx tests/renderer/api.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): take LoadProblem's sentence from lib/errors, not lib/api`
+
+- [ ] P3.170o Mount the toasts from a layout container
+  - Why: R-06; GAP-UI-15; OD-121 (a); P3.170n's scan: `Toast.tsx:17` takes `toast` and `useToasts` from `../../stores/toast` so that `Toaster` can read the queue and dismiss a card. A host that reads an app-wide store is a container, as `ReauthHost` (`components/session/ReauthDialog.tsx`) is beside its store, and 03_UI_Spec §6 and 04_TRD §4.4 already list `components/layout/` for the shell
+  - Files: `src/renderer/src/components/layout/Toaster.tsx` (new), `src/renderer/src/components/ui/Toast.tsx`, `src/renderer/src/components/ui/index.ts`
+  - Depends on: P3.170n, OD-121
+  - Acceptance: `components/layout/Toaster.tsx` renders `<ToastStack items={useToasts()} onDismiss={toast.dismiss} />`, importing `ToastStack` from `../ui/Toast` (not the index, so there is no import cycle while the index re-exports the host) and `toast` and `useToasts` from `../../stores/toast`; `ui/Toast.tsx` loses `Toaster` and its `useToasts` import, its store import becomes `import type { ToastItem, ToastTone }`, and `ToastStack`, `ToastCard` and the `toast` re-export are unchanged; `ui/index.ts` exports `Toaster` from `../layout/Toaster` until its callers move, so `App.tsx` and the 27 tests that mount it don't change; the live regions, the z-70 portal and `data-inert-exempt` (all in `ToastStack`) are unchanged; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/design/components.test.tsx tests/renderer/ui.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): mount the toasts from a layout container`
+
+- [ ] P3.170p Ask the pending question from a layout container
+  - Why: R-06; GAP-UI-15; OD-121 (a); P3.170n's scan: `Confirm.tsx:15` takes `usePendingConfirm` and `answerConfirm` from `../../stores/confirm` so that `ConfirmHost` can read the oldest question and answer it; it becomes a container in `components/layout/`, as P3.170o does for `Toaster`
+  - Files: `src/renderer/src/components/layout/ConfirmHost.tsx` (new), `src/renderer/src/components/ui/Confirm.tsx`, `src/renderer/src/components/ui/index.ts`
+  - Depends on: P3.170o, OD-121
+  - Acceptance: `components/layout/ConfirmHost.tsx` calls `usePendingConfirm()` and, while a question waits, renders `<ConfirmDialog key={pending.id} options={pending.options} onAnswer={(value) => answerConfirm(pending, value)} />`, importing `ConfirmDialog` from `../ui/Confirm` and the store from `../../stores/confirm`; `ui/Confirm.tsx` loses `ConfirmHost` and its `answerConfirm` and `usePendingConfirm` import, its store import becomes `import type { ConfirmOptions }`, and `ConfirmDialog` and the `confirmAction` and `useConfirm` re-export are unchanged; `ui/index.ts` exports `ConfirmHost` from `../layout/ConfirmHost` until its callers move; the queue (one question at a time), first focus and the answers are unchanged; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/ui.test.tsx tests/renderer/in-use`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): ask the pending question from a layout container`
+
+- [ ] P3.170q Take toast, confirm and their hosts from their own modules in `App.tsx`, `WriteButton.tsx` and `useKeyEntry.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a). The first row of the sweep P3.170q to P3.170sl: the design system's index stops handing out `toast`, `confirmAction`, `useConfirm`, `Toaster` and `ConfirmHost` (P3.170t, P3.170u), so the 134 files that take them through `ui/index.ts` or `ui/Toast` (95 source files: 90 hooks, `App.tsx`, `ThemeProvider.tsx`, `DesignGallery.tsx`, `WriteButton.tsx` and `people-ui.tsx`; and 39 tests) each change one import line first, three files a row (rule 2), the source files in path order and then the tests. Hooks take `toast` from `stores/toast.ts` and `useConfirm` and `confirmAction` from `stores/confirm.ts`, which 03_UI_Spec §7.1's layering lets a hook import (`components/in-use/useInUse.ts` already takes `useConfirm` from `../../stores/confirm`); `App.tsx` and the tests take the hosts from `components/layout/` (P3.170o, P3.170p). While the sweep runs, the index still exports all five (the hosts from `components/layout/`), so every commit compiles, and no test mocks the index or the stores. The rows take two letters (P3.170qa to P3.170qz, P3.170ra to P3.170rd, P3.170sa to P3.170sl), as P3.172aa to P3.172dp did, because one letter after P3.170 leaves P3.170n to P3.170z, 39 code files, and the change needs about 146
+  - Files: `src/renderer/src/App.tsx`, `src/renderer/src/components/licence/WriteButton.tsx`, `src/renderer/src/components/licence/useKeyEntry.ts`
+  - Depends on: P3.170p, OD-121
+  - Acceptance: `App.tsx` takes `ConfirmHost` from `./components/layout/ConfirmHost` and `Toaster` from `./components/layout/Toaster`, and `Loading` and `LoadProblem` stay on `./components/ui`; `WriteButton.tsx` takes `toast` from `@renderer/stores/toast`, and `GlassButton`, `Tooltip` and `type GlassButtonProps` stay on `../ui`; `useKeyEntry.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/licence tests/renderer/design/shell.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(app): take toast and confirm from their stores`
+
+- [ ] P3.170qa Take toast and confirm from their stores in `useNotificationBell.ts`, `useRecoverySheet.ts` and `useAboutScreen.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/components/notifications/useNotificationBell.ts`, `src/renderer/src/components/recovery/useRecoverySheet.ts`, `src/renderer/src/screens/about/useAboutScreen.ts`
+  - Depends on: P3.170q, OD-121
+  - Acceptance: `useNotificationBell.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useRecoverySheet.ts` takes `toast` from `@renderer/stores/toast`, and its import from `../ui` goes; `useAboutScreen.ts` takes `toast` from `@renderer/stores/toast`, and `type SelectOption` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/backup/screens.test.tsx tests/renderer/insights/screens.test.tsx tests/renderer/release/about.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(notifications): take toast and confirm from their stores`
+
+- [ ] P3.170qb Take toast and confirm from their stores in `useNotificationsTab.ts`, `useTodayTab.ts` and `useAmlCheckDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/activity/useNotificationsTab.ts`, `src/renderer/src/screens/activity/useTodayTab.ts`, `src/renderer/src/screens/aml/useAmlCheckDialog.ts`
+  - Depends on: P3.170qa, OD-121
+  - Acceptance: `useNotificationsTab.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useTodayTab.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useAmlCheckDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/aml/screens.test.tsx tests/renderer/insights/screens.test.tsx tests/renderer/integrations/ch-finish-toast.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(activity): take toast and confirm from their stores`
+
+- [ ] P3.170qc Take toast and confirm from their stores in `useAmlKit.ts`, `useIssueDialog.ts` and `useIssuesTable.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/aml/useAmlKit.ts`, `src/renderer/src/screens/aml/useIssueDialog.ts`, `src/renderer/src/screens/aml/useIssuesTable.ts`
+  - Depends on: P3.170qb, OD-121
+  - Acceptance: `useAmlKit.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useIssueDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useIssuesTable.ts` takes `toast` from `@renderer/stores/toast`, and `type RowKey` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/aml/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(aml): take toast and confirm from their stores`
+
+- [ ] P3.170qd Take toast and confirm from their stores in `useAssistantKit.ts`, `useAssistantScreen.ts` and `people-ui.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/assistant/useAssistantKit.ts`, `src/renderer/src/screens/assistant/useAssistantScreen.ts`, `src/renderer/src/screens/auth/people/people-ui.tsx`
+  - Depends on: P3.170qc, OD-121
+  - Acceptance: `useAssistantKit.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useAssistantScreen.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `people-ui.tsx` takes `toast` from `@renderer/stores/toast`, and `GlassBadge` and `type BadgeTone` stay on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/integrations/assistant.test.tsx tests/renderer/integrations/kit.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(assistant): take toast and confirm from their stores`
+
+- [ ] P3.170qe Take toast and confirm from their stores in `usePersonDialog.ts`, `useResetPasswordDialog.ts` and `useContactDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/auth/people/usePersonDialog.ts`, `src/renderer/src/screens/auth/people/useResetPasswordDialog.ts`, `src/renderer/src/screens/clients/dialogs/useContactDialog.ts`
+  - Depends on: P3.170qd, OD-121
+  - Acceptance: `usePersonDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useResetPasswordDialog.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useContactDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/clients/contact-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(auth): take toast and confirm from their stores`
+
+- [ ] P3.170qf Take toast and confirm from their stores in `useRegisterDialog.ts`, `useServiceDialog.ts` and `useClientKitUi.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/clients/dialogs/useRegisterDialog.ts`, `src/renderer/src/screens/clients/dialogs/useServiceDialog.ts`, `src/renderer/src/screens/clients/kit/useClientKitUi.ts`
+  - Depends on: P3.170qe, OD-121
+  - Acceptance: `useRegisterDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useServiceDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SelectOption` stays on `@renderer/components/ui`; `useClientKitUi.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/aml/screens.test.tsx tests/renderer/clients tests/renderer/comms/screens.test.tsx tests/renderer/compliance tests/renderer/integrations/companies-house.test.tsx tests/renderer/integrations/hmrc/suggestions.test.tsx tests/renderer/references/screens.test.tsx tests/renderer/work/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(clients): take toast and confirm from their stores`
+
+- [ ] P3.170qg Take toast and confirm from their stores in `useClientEditDialog.ts`, `useClientsScreen.ts` and `usePasteImportDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/clients/useClientEditDialog.ts`, `src/renderer/src/screens/clients/useClientsScreen.ts`, `src/renderer/src/screens/clients/usePasteImportDialog.ts`
+  - Depends on: P3.170qf, OD-121
+  - Acceptance: `useClientEditDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useClientsScreen.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `dialogOpen`, `type RowKey` and `type SortState` stay on `@renderer/components/ui`; `usePasteImportDialog.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/clients/paste-import.test.tsx tests/renderer/clients/screens.test.tsx tests/renderer/compliance/periods.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(clients): take toast and confirm from their stores`
+
+- [ ] P3.170qh Take toast and confirm from their stores in `useQuickAddDialog.ts`, `useClientDocumentsTab.ts` and `useComposeDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/clients/useQuickAddDialog.ts`, `src/renderer/src/screens/comms/useClientDocumentsTab.ts`, `src/renderer/src/screens/comms/useComposeDialog.ts`
+  - Depends on: P3.170qg, OD-121
+  - Acceptance: `useQuickAddDialog.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useClientDocumentsTab.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useComposeDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SelectOption` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/clients/screens.test.tsx tests/renderer/comms/screens.test.tsx tests/renderer/integrations/hmrc/client.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(clients): take toast and confirm from their stores`
+
+- [ ] P3.170qi Take toast and confirm from their stores in `useLogDialog.ts`, `useTemplatesTab.ts` and `useTimeline.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/comms/useLogDialog.ts`, `src/renderer/src/screens/comms/useTemplatesTab.ts`, `src/renderer/src/screens/comms/useTimeline.ts`
+  - Depends on: P3.170qh, OD-121
+  - Acceptance: `useLogDialog.ts` takes `toast` from `@renderer/stores/toast`, and `type SegmentedOption` and `type SelectOption` stay on `@renderer/components/ui`; `useTemplatesTab.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useTimeline.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/comms/screens.test.tsx tests/renderer/integrations/hmrc/client.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(comms): take toast and confirm from their stores`
+
+- [ ] P3.170qj Take toast and confirm from their stores in `useUpdateFromCompaniesHouseDialog.ts`, `useWatch.ts` and `useDeadlineEditor.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/companies-house/useUpdateFromCompaniesHouseDialog.ts`, `src/renderer/src/screens/companies-house/useWatch.ts`, `src/renderer/src/screens/compliance/manual/useDeadlineEditor.ts`
+  - Depends on: P3.170qi, OD-121
+  - Acceptance: `useUpdateFromCompaniesHouseDialog.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useWatch.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useDeadlineEditor.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/compliance/deadline-editor.test.tsx tests/renderer/integrations/companies-house.test.tsx tests/renderer/integrations/watch.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(integrations): take toast and confirm from their stores`
+
+- [ ] P3.170qk Take toast and confirm from their stores in `useAccountingPeriods.ts`, `useStopDeadlines.ts` and `useClientDeadlinesTab.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/compliance/periods/useAccountingPeriods.ts`, `src/renderer/src/screens/compliance/stop/useStopDeadlines.ts`, `src/renderer/src/screens/compliance/useClientDeadlinesTab.ts`
+  - Depends on: P3.170qj, OD-121
+  - Acceptance: `useAccountingPeriods.ts` takes `confirmAction` from `@renderer/stores/confirm` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useStopDeadlines.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useClientDeadlinesTab.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(compliance): take toast and confirm from their stores`
+
+- [ ] P3.170ql Take toast and confirm from their stores in `useComplianceKit.ts`, `useDeadlineDialog.ts` and `useOnboardingGapsScreen.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/compliance/useComplianceKit.ts`, `src/renderer/src/screens/compliance/useDeadlineDialog.ts`, `src/renderer/src/screens/compliance/useOnboardingGapsScreen.ts`
+  - Depends on: P3.170qk, OD-121
+  - Acceptance: `useComplianceKit.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useDeadlineDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useOnboardingGapsScreen.ts` takes `toast` from `@renderer/stores/toast`, and `type SelectOption` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/compliance`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(compliance): take toast and confirm from their stores`
+
+- [ ] P3.170qm Take toast and confirm from their stores in `useSubmissionDialog.ts`, `useClientHmrc.ts` and `useHmrcIdentity.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/compliance/useSubmissionDialog.ts`, `src/renderer/src/screens/hmrc/client/useClientHmrc.ts`, `src/renderer/src/screens/hmrc/client/useHmrcIdentity.ts`
+  - Depends on: P3.170ql, OD-121
+  - Acceptance: `useSubmissionDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SelectOption` stays on `@renderer/components/ui`; `useClientHmrc.ts` takes `confirmAction` from `@renderer/stores/confirm` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useHmrcIdentity.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/compliance/submission-dialog.test.tsx tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(compliance): take toast and confirm from their stores`
+
+- [ ] P3.170qn Take toast and confirm from their stores in `useRequestAuthorisation.ts`, `useIncomeTax.ts` and `useHmrcDiagnostics.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts`, `src/renderer/src/screens/hmrc/itsa/useIncomeTax.ts`, `src/renderer/src/screens/hmrc/settings/useHmrcDiagnostics.ts`
+  - Depends on: P3.170qm, OD-121
+  - Acceptance: `useRequestAuthorisation.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useIncomeTax.ts` takes `toast` from `@renderer/stores/toast`, and `type Tone` stays on `@renderer/components/ui`; `useHmrcDiagnostics.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(integrations): take toast and confirm from their stores`
+
+- [ ] P3.170qo Take toast and confirm from their stores in `useHmrcReport.ts`, `useHmrcSettings.ts` and `useHmrcShadow.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/hmrc/settings/useHmrcReport.ts`, `src/renderer/src/screens/hmrc/settings/useHmrcSettings.ts`, `src/renderer/src/screens/hmrc/settings/useHmrcShadow.ts`
+  - Depends on: P3.170qn, OD-121
+  - Acceptance: `useHmrcReport.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useHmrcSettings.ts` takes `confirmAction` from `@renderer/stores/confirm` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useHmrcShadow.ts` takes `confirmAction` from `@renderer/stores/confirm` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(integrations): take toast and confirm from their stores`
+
+- [ ] P3.170qp Take toast and confirm from their stores in `useClientVat.ts`, `useVatReturn.ts` and `useQuickActions.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/hmrc/vat/useClientVat.ts`, `src/renderer/src/screens/hmrc/vat/useVatReturn.ts`, `src/renderer/src/screens/home/useQuickActions.ts`
+  - Depends on: P3.170qo, OD-121
+  - Acceptance: `useClientVat.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useVatReturn.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useQuickActions.ts` takes `toast` from `@renderer/stores/toast`, and `type ButtonSize` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/insights/quick-actions.test.tsx tests/renderer/integrations/hmrc/vat.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(integrations): take toast and confirm from their stores`
+
+- [ ] P3.170qq Take toast and confirm from their stores in `useAttachHeld.ts`, `useHeldEmails.ts` and `useImportFlow.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/import/useAttachHeld.ts`, `src/renderer/src/screens/import/useHeldEmails.ts`, `src/renderer/src/screens/import/useImportFlow.ts`
+  - Depends on: P3.170qp, OD-121
+  - Acceptance: `useAttachHeld.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useHeldEmails.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type RowKey` stays on `@renderer/components/ui`; `useImportFlow.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/import/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(import): take toast and confirm from their stores`
+
+- [ ] P3.170qr Take toast and confirm from their stores in `useImportKit.ts`, `useLoginsTab.ts` and `usePasswordsPanel.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/import/useImportKit.ts`, `src/renderer/src/screens/import/useLoginsTab.ts`, `src/renderer/src/screens/import/usePasswordsPanel.ts`
+  - Depends on: P3.170qq, OD-121
+  - Acceptance: `useImportKit.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useLoginsTab.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `usePasswordsPanel.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/import/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(import): take toast and confirm from their stores`
+
+- [ ] P3.170qs Take toast and confirm from their stores in `useSweep.ts`, `useLicenceScreen.ts` and `useAuthorisationDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/import/useSweep.ts`, `src/renderer/src/screens/licence/useLicenceScreen.ts`, `src/renderer/src/screens/practice/useAuthorisationDialog.ts`
+  - Depends on: P3.170qr, OD-121
+  - Acceptance: `useSweep.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useLicenceScreen.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useAuthorisationDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SelectOption` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/licence/screens.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(import): take toast and confirm from their stores`
+
+- [ ] P3.170qt Take toast and confirm from their stores in `useClientReferencesTab.ts`, `useConsentDialog.ts` and `useIdentifierDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/practice/useClientReferencesTab.ts`, `src/renderer/src/screens/practice/useConsentDialog.ts`, `src/renderer/src/screens/practice/useIdentifierDialog.ts`
+  - Depends on: P3.170qs, OD-121
+  - Acceptance: `useClientReferencesTab.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useConsentDialog.ts` takes `toast` from `@renderer/stores/toast`, and `type SelectOption` stays on `@renderer/components/ui`; `useIdentifierDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SegmentedOption` and `type SelectOption` stay on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/references/consent-dialog.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(references): take toast and confirm from their stores`
+
+- [ ] P3.170qu Take toast and confirm from their stores in `useLoginDialog.ts`, `usePracticeKit.ts` and `useVaultPanel.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/practice/useLoginDialog.ts`, `src/renderer/src/screens/practice/usePracticeKit.ts`, `src/renderer/src/screens/practice/useVaultPanel.ts`
+  - Depends on: P3.170qt, OD-121
+  - Acceptance: `useLoginDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `usePracticeKit.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useVaultPanel.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/auth/vault-step.test.tsx tests/renderer/references`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(references): take toast and confirm from their stores`
+
+- [ ] P3.170qv Take toast and confirm from their stores in `useReportsScreen.ts`, `useRiskScreen.ts` and `useAuditLogTab.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/reports/useReportsScreen.ts`, `src/renderer/src/screens/risk/useRiskScreen.ts`, `src/renderer/src/screens/security/useAuditLogTab.ts`
+  - Depends on: P3.170qu, OD-121
+  - Acceptance: `useReportsScreen.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useRiskScreen.ts` takes `toast` from `@renderer/stores/toast`, and `type SelectOption` stays on `@renderer/components/ui`; `useAuditLogTab.ts` takes `toast` from `@renderer/stores/toast`, and `type SelectOption` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/aml/screens.test.tsx tests/renderer/analytics/reports-security.test.tsx tests/renderer/analytics/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(insights): take toast and confirm from their stores`
+
+- [ ] P3.170qw Take toast and confirm from their stores in `useTotpSetup.ts`, `useAccountSection.ts` and `useAssistantSection.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/security/useTotpSetup.ts`, `src/renderer/src/screens/settings/useAccountSection.ts`, `src/renderer/src/screens/settings/useAssistantSection.ts`
+  - Depends on: P3.170qv, OD-121
+  - Acceptance: `useTotpSetup.ts` takes `confirmAction` from `@renderer/stores/confirm` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useAccountSection.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useAssistantSection.ts` takes `toast` from `@renderer/stores/toast`, and `type SelectOption` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/auth/sign-in-history.test.tsx tests/renderer/auth/totp.test.tsx tests/renderer/integrations/assistant.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(auth): take toast and confirm from their stores`
+
+- [ ] P3.170qx Take toast and confirm from their stores in `useBackupsSection.ts`, `useCompaniesHouseSection.ts` and `useDataFolderBlock.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/screens/settings/useCompaniesHouseSection.ts`, `src/renderer/src/screens/settings/useDataFolderBlock.ts`
+  - Depends on: P3.170qw, OD-121
+  - Acceptance: `useBackupsSection.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useCompaniesHouseSection.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useDataFolderBlock.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/backup/screens.test.tsx tests/renderer/integrations/ch-finish-toast.test.tsx tests/renderer/integrations/ch-watch-links.test.tsx tests/renderer/integrations/companies-house.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(settings): take toast and confirm from their stores`
+
+- [ ] P3.170qy Take toast and confirm from their stores in `useEmailSection.ts`, `useFirmSection.ts` and `useNotificationsSection.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/settings/useEmailSection.ts`, `src/renderer/src/screens/settings/useFirmSection.ts`, `src/renderer/src/screens/settings/useNotificationsSection.ts`
+  - Depends on: P3.170qx, OD-121
+  - Acceptance: `useEmailSection.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useFirmSection.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useNotificationsSection.ts` takes `toast` from `@renderer/stores/toast`, and `type SelectOption` stays on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/auth/firm-section.test.tsx tests/renderer/comms/screens.test.tsx tests/renderer/insights/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(settings): take toast and confirm from their stores`
+
+- [ ] P3.170qz Take toast and confirm from their stores in `usePeopleSection.ts`, `useVaultSection.ts` and `useLicenceStep.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/settings/usePeopleSection.ts`, `src/renderer/src/screens/settings/useVaultSection.ts`, `src/renderer/src/screens/setup/useLicenceStep.ts`
+  - Depends on: P3.170qy, OD-121
+  - Acceptance: `usePeopleSection.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useVaultSection.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useLicenceStep.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/auth/people.test.tsx tests/renderer/auth/totp.test.tsx tests/renderer/licence/screens.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(settings): take toast and confirm from their stores`
+
+- [ ] P3.170r Take toast and confirm from their stores in `useNetworkFolder.ts`, `useVaultStep.ts` and `DesignGallery.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/setup/useNetworkFolder.ts`, `src/renderer/src/screens/setup/useVaultStep.ts`, `src/renderer/src/screens/system/DesignGallery.tsx`
+  - Depends on: P3.170qz, OD-121
+  - Acceptance: `useNetworkFolder.ts` takes `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useVaultStep.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type ConfirmOptions` stays on `@renderer/components/ui`; `DesignGallery.tsx` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its primitives and types stay on `@renderer/components/ui`. `DesignGallery.tsx` is a screen, so the row runs `npm run smoke`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/auth/data-place.test.tsx tests/renderer/auth/first-run.test.tsx tests/renderer/auth/vault-step.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(auth): take toast and confirm from their stores`
+
+- [ ] P3.170ra Take toast and confirm from their stores in `useBillingSettingsDialog.ts`, `useClientWorkTab.ts` and `useInvoiceDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/work/useBillingSettingsDialog.ts`, `src/renderer/src/screens/work/useClientWorkTab.ts`, `src/renderer/src/screens/work/useInvoiceDialog.ts`
+  - Depends on: P3.170r, OD-121
+  - Acceptance: `useBillingSettingsDialog.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useClientWorkTab.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes; `useInvoiceDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and its import from `@renderer/components/ui` goes. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/work`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(work): take toast and confirm from their stores`
+
+- [ ] P3.170rb Take toast and confirm from their stores in `useInvoiceEditor.ts`, `useReceiptDialog.ts` and `useTaskDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/work/useInvoiceEditor.ts`, `src/renderer/src/screens/work/useReceiptDialog.ts`, `src/renderer/src/screens/work/useTaskDialog.ts`
+  - Depends on: P3.170ra, OD-121
+  - Acceptance: `useInvoiceEditor.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SelectOption` stays on `@renderer/components/ui`; `useReceiptDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SelectOption` stays on `@renderer/components/ui`; `useTaskDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SegmentedOption` and `type SelectOption` stay on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/insights tests/renderer/work/invoice-editor.test.tsx tests/renderer/work/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(work): take toast and confirm from their stores`
+
+- [ ] P3.170rc Take toast and confirm from their stores in `useTaskTable.ts`, `useTasksScreen.ts` and `useWipDialog.ts`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/work/useTaskTable.ts`, `src/renderer/src/screens/work/useTasksScreen.ts`, `src/renderer/src/screens/work/useWipDialog.ts`
+  - Depends on: P3.170rb, OD-121
+  - Acceptance: `useTaskTable.ts` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `useTasksScreen.ts` takes `toast` from `@renderer/stores/toast`, and `dialogOpen`, `type RowKey` and `type SelectOption` stay on `@renderer/components/ui`; `useWipDialog.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type SegmentedOption` and `type SelectOption` stay on `@renderer/components/ui`. None of the three takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/insights/kit.test.ts tests/renderer/insights/screens.test.tsx tests/renderer/work/screens.test.tsx tests/renderer/work/wip-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(work): take toast and confirm from their stores`
+
+- [ ] P3.170rd Take toast and confirm from their stores in `useWipScreen.ts` and `ThemeProvider.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `src/renderer/src/screens/work/useWipScreen.ts`, `src/renderer/src/theme/ThemeProvider.tsx`
+  - Depends on: P3.170rc, OD-121
+  - Acceptance: `useWipScreen.ts` takes `toast` from `@renderer/stores/toast` and `useConfirm` from `@renderer/stores/confirm`, and `type RowKey` stays on `@renderer/components/ui`; `ThemeProvider.tsx` takes `toast` from `../stores/toast`, and its import from `../components/ui/Toast` goes. Neither takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from the index or `ui/Toast`; only import lines change; behaviour unchanged. After this row no source file outside `components/ui` takes the five from the index or `ui/Toast`.
+  - Verify: `npm test -- tests/renderer/work/screens.test.tsx tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(work): take toast and confirm from their stores`
+
+- [ ] P3.170s Take toast, confirm and their hosts from their own modules in `aml/screens.test.tsx`, `auth/data-place.test.tsx` and `auth/firm-section.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); the first of the sweep's test rows (P3.170q says why): a test or kit takes `Toaster` and `ConfirmHost` from `components/layout/` and `toast` and `confirmAction` from their stores, as `App.tsx` and the hooks do by now; `vi.spyOn(toast, …)` keeps working because the index re-exports the store's own `toast` object
+  - Files: `tests/renderer/aml/screens.test.tsx`, `tests/renderer/auth/data-place.test.tsx`, `tests/renderer/auth/firm-section.test.tsx`
+  - Depends on: P3.170rd, OD-121
+  - Acceptance: `aml/screens.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `auth/data-place.test.tsx` takes `ConfirmHost` from `@renderer/components/layout/ConfirmHost`, and its import from `@renderer/components/ui` goes; `auth/firm-section.test.tsx` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes (its `vi.spyOn(toast, …)` spies the same object). Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/aml/screens.test.tsx tests/renderer/auth/data-place.test.tsx tests/renderer/auth/firm-section.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(aml): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sa Take toast, confirm and their hosts from their own modules in `auth/first-run.test.tsx`, `auth/totp.test.tsx` and `auth/vault-step.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/auth/first-run.test.tsx`, `tests/renderer/auth/totp.test.tsx`, `tests/renderer/auth/vault-step.test.tsx`
+  - Depends on: P3.170s, OD-121
+  - Acceptance: `auth/first-run.test.tsx` takes `ConfirmHost` from `@renderer/components/layout/ConfirmHost`, and its import from `@renderer/components/ui` goes; `auth/totp.test.tsx` takes `ConfirmHost` from `@renderer/components/layout/ConfirmHost` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes (its `vi.spyOn(toast, …)` spies the same object); `auth/vault-step.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/auth/first-run.test.tsx tests/renderer/auth/totp.test.tsx tests/renderer/auth/vault-step.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(auth): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sb Take toast, confirm and their hosts from their own modules in `backup/kit.tsx`, `clients/contact-dialog.test.tsx` and `clients/kit.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/backup/kit.tsx`, `tests/renderer/clients/contact-dialog.test.tsx`, `tests/renderer/clients/kit.tsx`
+  - Depends on: P3.170sa, OD-121
+  - Acceptance: `backup/kit.tsx` takes `ConfirmHost` from `@renderer/components/layout/ConfirmHost`, and its import from `@renderer/components/ui` goes; `clients/contact-dialog.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `clients/kit.tsx` takes `ConfirmHost` from `@renderer/components/layout/ConfirmHost`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/backup tests/renderer/clients`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(backup): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sc Take toast, confirm and their hosts from their own modules in `clients/service-dialog.test.tsx`, `comms/screens.test.tsx` and `compliance/deadline-editor.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/clients/service-dialog.test.tsx`, `tests/renderer/comms/screens.test.tsx`, `tests/renderer/compliance/deadline-editor.test.tsx`
+  - Depends on: P3.170sb, OD-121
+  - Acceptance: `clients/service-dialog.test.tsx` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes (its `vi.spyOn(toast, …)` spies the same object); `comms/screens.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `compliance/deadline-editor.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/clients/service-dialog.test.tsx tests/renderer/comms/screens.test.tsx tests/renderer/compliance/deadline-editor.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(clients): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sd Take toast, confirm and their hosts from their own modules in `compliance/periods.test.tsx`, `compliance/screens.test.tsx` and `compliance/stop.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/compliance/periods.test.tsx`, `tests/renderer/compliance/screens.test.tsx`, `tests/renderer/compliance/stop.test.tsx`
+  - Depends on: P3.170sc, OD-121
+  - Acceptance: `compliance/periods.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `compliance/screens.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `compliance/stop.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/compliance/periods.test.tsx tests/renderer/compliance/screens.test.tsx tests/renderer/compliance/stop.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(compliance): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170se Take toast, confirm and their hosts from their own modules in `compliance/submission-dialog.test.tsx`, `import/corrections.test.tsx` and `import/screens.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/compliance/submission-dialog.test.tsx`, `tests/renderer/import/corrections.test.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P3.170sd, OD-121
+  - Acceptance: `compliance/submission-dialog.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `import/corrections.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `import/screens.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/compliance/submission-dialog.test.tsx tests/renderer/import/corrections.test.tsx tests/renderer/import/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(compliance): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sf Take toast, confirm and their hosts from their own modules in `in-use/in-use.test.tsx`, `insights/quick-actions.test.tsx` and `integrations/ch-finish-toast.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/in-use/in-use.test.tsx`, `tests/renderer/insights/quick-actions.test.tsx`, `tests/renderer/integrations/ch-finish-toast.test.tsx`
+  - Depends on: P3.170se, OD-121
+  - Acceptance: `in-use/in-use.test.tsx` takes `ConfirmHost` from `@renderer/components/layout/ConfirmHost`, and its import from `@renderer/components/ui` goes; `insights/quick-actions.test.tsx` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes (its `vi.spyOn(toast, …)` spies the same object); `integrations/ch-finish-toast.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/in-use/in-use.test.tsx tests/renderer/insights/quick-actions.test.tsx tests/renderer/integrations/ch-finish-toast.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(in-use): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sg Take toast, confirm and their hosts from their own modules in `integrations/companies-house.test.tsx`, `integrations/hmrc/client.test.tsx` and `integrations/hmrc/diagnostics.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/integrations/companies-house.test.tsx`, `tests/renderer/integrations/hmrc/client.test.tsx`, `tests/renderer/integrations/hmrc/diagnostics.test.tsx`
+  - Depends on: P3.170sf, OD-121
+  - Acceptance: `integrations/companies-house.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `integrations/hmrc/client.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `integrations/hmrc/diagnostics.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/integrations/companies-house.test.tsx tests/renderer/integrations/hmrc/client.test.tsx tests/renderer/integrations/hmrc/diagnostics.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(integrations): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sh Take toast, confirm and their hosts from their own modules in `integrations/hmrc/itsa.test.tsx`, `integrations/hmrc/report.test.tsx` and `integrations/hmrc/settings.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/integrations/hmrc/itsa.test.tsx`, `tests/renderer/integrations/hmrc/report.test.tsx`, `tests/renderer/integrations/hmrc/settings.test.tsx`
+  - Depends on: P3.170sg, OD-121
+  - Acceptance: `integrations/hmrc/itsa.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `integrations/hmrc/report.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `integrations/hmrc/settings.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/itsa.test.tsx tests/renderer/integrations/hmrc/report.test.tsx tests/renderer/integrations/hmrc/settings.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(integrations): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170si Take toast, confirm and their hosts from their own modules in `integrations/hmrc/shadow.test.tsx`, `integrations/hmrc/suggestions.test.tsx` and `integrations/hmrc/vat.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/integrations/hmrc/shadow.test.tsx`, `tests/renderer/integrations/hmrc/suggestions.test.tsx`, `tests/renderer/integrations/hmrc/vat.test.tsx`
+  - Depends on: P3.170sh, OD-121
+  - Acceptance: `integrations/hmrc/shadow.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster` and `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes; `integrations/hmrc/suggestions.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `integrations/hmrc/vat.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc/shadow.test.tsx tests/renderer/integrations/hmrc/suggestions.test.tsx tests/renderer/integrations/hmrc/vat.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(integrations): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sj Take toast, confirm and their hosts from their own modules in `references/consent-dialog.test.tsx`, `references/login-dialog.test.tsx` and `references/screens.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/references/consent-dialog.test.tsx`, `tests/renderer/references/login-dialog.test.tsx`, `tests/renderer/references/screens.test.tsx`
+  - Depends on: P3.170si, OD-121
+  - Acceptance: `references/consent-dialog.test.tsx` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes (its `vi.spyOn(toast, …)` spies the same object); `references/login-dialog.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `references/screens.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/references/consent-dialog.test.tsx tests/renderer/references/login-dialog.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(references): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sk Take toast, confirm and their hosts from their own modules in `release/about.test.tsx`, `ui.test.tsx` and `work/billing-settings-dialog.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/release/about.test.tsx`, `tests/renderer/ui.test.tsx`, `tests/renderer/work/billing-settings-dialog.test.tsx`
+  - Depends on: P3.170sj, OD-121
+  - Acceptance: `release/about.test.tsx` takes `toast` from `@renderer/stores/toast`, and its import from `@renderer/components/ui` goes (its `vi.spyOn(toast, …)` spies the same object); `ui.test.tsx` takes `ConfirmHost` from `@renderer/components/layout/ConfirmHost` and `confirmAction` from `@renderer/stores/confirm`, and its primitives and types stay on `@renderer/components/ui`; `work/billing-settings-dialog.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. `ui.test.tsx` keeps `ConfirmDialog` from `@renderer/components/ui/Confirm`. Only import lines change, and the changed tests pass with the same count and outcome.
+  - Verify: `npm test -- tests/renderer/release/about.test.tsx tests/renderer/ui.test.tsx tests/renderer/work/billing-settings-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(release): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170sl Take toast, confirm and their hosts from their own modules in `work/invoice-editor.test.tsx`, `work/screens.test.tsx` and `work/wip-dialog.test.tsx`
+  - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
+  - Files: `tests/renderer/work/invoice-editor.test.tsx`, `tests/renderer/work/screens.test.tsx`, `tests/renderer/work/wip-dialog.test.tsx`
+  - Depends on: P3.170sk, OD-121
+  - Acceptance: `work/invoice-editor.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `work/screens.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes; `work/wip-dialog.test.tsx` takes `Toaster` from `@renderer/components/layout/Toaster`, and its import from `@renderer/components/ui` goes. Only import lines change, and the changed tests pass with the same count and outcome. After this row no file outside `components/ui` in `src/`, `tests/` or `e2e/` takes `toast`, `confirmAction`, `useConfirm`, `Toaster` or `ConfirmHost` from `@renderer/components/ui`, `../ui`, `ui/Toast` or `ui/Confirm`.
+  - Verify: `npm test -- tests/renderer/work/invoice-editor.test.tsx tests/renderer/work/screens.test.tsx tests/renderer/work/wip-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `test(work): take toast, confirm and their hosts from their own modules`
+
+- [ ] P3.170t Give the toast's types to `ToastStack` and drop `toast` and `Toaster` from the ui index
+  - Why: R-06; GAP-UI-15; OD-121 (a): after the sweep (P3.170q to P3.170sl) nothing outside `components/ui` takes `toast` or `Toaster` from the index or `ui/Toast`, so `ui/Toast.tsx` can let go of its store. P3.170n's scan found that the widened rule (P3.170v) refuses even `import type` and `export type` from a store, so the toast's types move into the primitive, and the store takes them from it with `import type`, the direction 04_TRD §4.4 gives a `lib/design` hook that takes a primitive's types
+  - Files: `src/renderer/src/components/ui/Toast.tsx`, `src/renderer/src/stores/toast.ts`, `src/renderer/src/components/ui/index.ts`
+  - Depends on: P3.170sl, OD-121
+  - Acceptance: `ToastTone`, `ToastOptions` and `ToastItem` are defined in `ui/Toast.tsx` as `ToastStack`'s prop types; `ui/Toast.tsx` imports nothing from `stores/` and no longer re-exports `toast`; `stores/toast.ts` takes the three types with `import type` from `../components/ui/Toast` and re-exports them, so `lib/design/toastCard.ts` and the other type importers don't change; `ui/index.ts` no longer exports `toast` or `Toaster`, and exports `type ToastOptions` and `type ToastTone` from `./Toast`; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): drop toast and Toaster from the design system's index`
+
+- [ ] P3.170u Give the question's type to `ConfirmDialog` and drop `useConfirm`, `confirmAction` and `ConfirmHost` from the ui index
+  - Why: R-06; GAP-UI-15; OD-121 (a); as P3.170t, for the confirm store: after the sweep nothing outside `components/ui` takes `useConfirm`, `confirmAction` or `ConfirmHost` from the index or `ui/Confirm`
+  - Files: `src/renderer/src/components/ui/Confirm.tsx`, `src/renderer/src/stores/confirm.ts`, `src/renderer/src/components/ui/index.ts`
+  - Depends on: P3.170t, OD-121
+  - Acceptance: `ConfirmOptions` is defined in `ui/Confirm.tsx` as `ConfirmDialog`'s prop type; `ui/Confirm.tsx` imports nothing from `stores/` and no longer re-exports `confirmAction` or `useConfirm`; `stores/confirm.ts` takes `ConfirmOptions` with `import type` from `../components/ui/Confirm` and re-exports it, so `useVaultStep.ts` and the other type importers don't change; `ui/index.ts` no longer exports `useConfirm`, `confirmAction` or `ConfirmHost`, and exports `type ConfirmOptions` from `./Confirm`; no `components/ui` file now imports `lib/api`, `stores/`, `zustand`, `@tanstack/react-query` or a `*State` module by any path; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/ui.test.tsx tests/renderer/in-use`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): drop the confirm store from the design system's index`
+
+- [ ] P3.170v Refuse the API, the stores and the query libraries to presenters by any path
+  - Why: R-06; GAP-UI-15; OD-121 (a): with P3.170n to P3.170u done, no `*View.tsx` or `components/ui` file reaches `lib/api` or a store by any path, so the rule's patterns can name any path. P3.170n's scan tried the widened patterns on a scratch copy of the config: over `src/renderer` at `c4959ba`'s code they flagged exactly the five relative imports P3.170n names and nothing else. `no-restricted-imports` does not check a dynamic `import()`; no rule file uses one on these modules
+  - Files: `eslint.config.mjs`; `docs/03_UI_Spec.md` §6.2 and §6.3 (the Toaster's layer and the confirm dialog's width name `components/layout/`), §7.1 (the rule covers relative paths; `toast` and the confirm questions are app-wide stores that hooks import), §7.3 (`ToastStack` and `ConfirmDialog` replace the `toast`, `Toaster` and `useConfirm`, `confirmAction`, `ConfirmHost` rows), §7.4 (`layout/Toaster`, `layout/ConfirmHost`, `stores/toast`, `stores/confirm`); `docs/04_TRD.md` §4.4 (the `stores/` row names `toast.ts` and `confirm.ts`)
+  - Depends on: P3.170u, OD-121
+  - Acceptance: `presenter/no-restricted-imports` stays `error` and keeps its messages, with these changes: the `@renderer/lib/api` path entry becomes the pattern `{ group: ['**/lib/api'] }` (kept as a path too, it would report an alias import twice); `{ group: ['@renderer/stores/*'] }` becomes `{ group: ['**/stores', '**/stores/**'] }`; `zustand` and `@tanstack/react-query` keep their path entries and gain `{ group: ['zustand/*'] }` and `{ group: ['@tanstack/react-query/*'] }`; `{ group: ['**/*State', '!**/EmptyState'] }` is unchanged. `npx eslint --no-cache src/renderer` reports no problem. A scratch stdin probe, linted as a `components/ui` file and as a `*View.tsx`, is refused once each for `../../lib/api`, `@renderer/lib/api`, `../../lib/api/index`, `../../stores/toast`, `@renderer/stores/router`, an `import type`, an `export type` and an `export *` from a store, `zustand`, `zustand/vanilla`, `@tanstack/react-query` and `./fooState`, and allowed `../../lib/errors`, `@renderer/components/ui`, `./EmptyState` and `../ui/Toast`; the probe lives outside the repository or is deleted before the commit. `tests/renderer/presenter-ratchet.test.ts` is unchanged and passes. The documents say what the Files line lists.
+  - Verify: `npx eslint --no-cache src/renderer`, `npm test -- tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(lint): refuse lib/api and stores to presenters by any path`
 
 - [x] P3.171 Hold renderer imports of logic from contracts at today's count — a926f0f
   - Why: D-02 (the renderer imports `invoiceTotals` and other logic through contracts, e.g. `contracts/work.ts:27`)
