@@ -14,13 +14,18 @@
  * not run, printed no JSON, reported an error (no network, no lockfile) or a report of a shape this
  * script doesn't know, or the list could not be read or holds an entry without an id and a package.
  * Moderate and low advisories never fail it. npm audit's own exit status says only that it found
- * something, so the report is read instead. No dependencies; the decision is exported for
- * tests/tools/audit-gate.test.ts.
+ * something, so the report is read instead. The list holds advisories assessed as outside the
+ * shipped dependencies, so the --omit=dev run excepts none: a listed advisory npm reports there fails
+ * as any other would, as the shipped-dependency step never had an exception. Each run names its own
+ * scope to npm (--include for the dev, optional and peer dependencies it audits), so NODE_ENV=production
+ * or an omit setting in npm's config can't shrink the whole-tree run to the shipped dependencies.
+ * It runs by any path to it, a symlinked folder or file included. No dependencies; the decision is
+ * exported for tests/tools/audit-gate.test.ts.
  */
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const DEFAULT_EXCEPTIONS = 'docs/audit-exceptions.json'
@@ -103,9 +108,12 @@ export function readAdvisories(report) {
 /**
  * The gate's decision on a parsed report and list. `failing`: high or critical advisories not listed
  * for their package. `excepted`: reported advisories that are listed. `unreported`: list entries npm
- * did not report. `ignored`: moderate, low and info advisories not listed. Throws a Fault.
+ * did not report. `ignored`: moderate, low and info advisories not listed. With `omitDev` (a report of
+ * the shipped dependencies alone) nothing is excepted, since the list holds advisories assessed as not
+ * shipped: a listed one npm reports there is failing, marked `listed: true`, if high or critical, and
+ * ignored if not. Throws a Fault.
  */
-export function decide(report, exceptions) {
+export function decide(report, exceptions, { omitDev = false } = {}) {
   const listed = new Set(exceptions.map((e) => `${e.package}\0${e.id}`))
   const failing = []
   const excepted = []
@@ -114,8 +122,8 @@ export function decide(report, exceptions) {
   for (const advisory of readAdvisories(report)) {
     const key = `${advisory.package}\0${advisory.id}`
     seen.add(key)
-    if (listed.has(key)) excepted.push(advisory)
-    else if (FAILING.has(advisory.severity)) failing.push(advisory)
+    if (listed.has(key) && !omitDev) excepted.push(advisory)
+    else if (FAILING.has(advisory.severity)) failing.push(listed.has(key) ? { ...advisory, listed: true } : advisory)
     else ignored.push(advisory)
   }
   const unreported = exceptions.filter((e) => !seen.has(`${e.package}\0${e.id}`))
@@ -137,8 +145,16 @@ export function parseArgs(argv) {
 
 const line = (a) => `  ${a.package}  ${a.severity}  ${a.id}  ${a.title}`
 
+/**
+ * npm's arguments for each run. Each names its scope, since npm leaves out the dev dependencies by
+ * itself under NODE_ENV=production or an omit setting in its config (an --include beats an --omit).
+ */
+export function auditArgs(omitDev) {
+  return ['audit', '--json', ...(omitDev ? ['--omit=dev'] : ['--include=dev']), '--include=optional', '--include=peer']
+}
+
 function runAudit(omitDev) {
-  const args = ['audit', '--json', ...(omitDev ? ['--omit=dev'] : [])]
+  const args = auditArgs(omitDev)
   // npm is npm.cmd on Windows, which only a shell can start; the arguments are fixed.
   const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
     cwd: ROOT,
@@ -167,7 +183,7 @@ function main() {
       throw new Fault(`the list ${options.exceptions} could not be read (${e.message})`)
     }
     const exceptions = parseExceptions(text)
-    const { failing, excepted, unreported, ignored } = decide(runAudit(options.omitDev), exceptions)
+    const { failing, excepted, unreported, ignored } = decide(runAudit(options.omitDev), exceptions, { omitDev: options.omitDev })
     console.log(`Audit gate, ${scope}; list ${options.exceptions} (${exceptions.length} assessed).`)
     if (excepted.length) console.log(`Excepted, assessed in docs/04_TRD.md §2.7 (${excepted.length}):\n${excepted.map(line).join('\n')}`)
     if (unreported.length && options.omitDev) {
@@ -175,12 +191,19 @@ function main() {
     } else if (unreported.length) {
       console.log(`Listed, and npm no longer reports them; the list can lose them (${unreported.length}):\n${unreported.map(line).join('\n')}`)
     }
-    if (ignored.length) console.log(`Not listed, moderate or low, so never failing the gate: ${ignored.length}.`)
-    if (failing.length) {
-      console.error(`Audit gate: ${failing.length} high or critical advisor${failing.length === 1 ? 'y is' : 'ies are'} not on the list:\n${failing.map(line).join('\n')}`)
+    if (ignored.length) console.log(`Moderate or low and not excepted, so never failing the gate: ${ignored.length}.`)
+    const unlisted = failing.filter((a) => !a.listed)
+    const shipped = failing.filter((a) => a.listed)
+    if (unlisted.length) {
+      console.error(`Audit gate: ${unlisted.length} high or critical advisor${unlisted.length === 1 ? 'y is' : 'ies are'} not on the list:\n${unlisted.map(line).join('\n')}`)
       console.error('Upgrade past each one, or assess it in docs/04_TRD.md §2.7 and add it to the list; never lower the audit level.')
-      process.exit(1)
     }
+    if (shipped.length) {
+      const n = shipped.length === 1 ? 'y is' : 'ies are'
+      console.error(`Audit gate: ${shipped.length} listed advisor${n} in the shipped dependencies, where the list excepts none:\n${shipped.map(line).join('\n')}`)
+      console.error('Each was assessed as not shipped (docs/04_TRD.md §2.7); upgrade past it, or assess it again for the shipped app.')
+    }
+    if (failing.length) process.exit(1)
     console.log('Audit gate: no high or critical advisory outside the list.')
   } catch (e) {
     if (!(e instanceof Fault)) throw e
@@ -189,4 +212,18 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main()
+/**
+ * Whether Node runs this file itself, by any path to it. Node gives import.meta.url as the file's real
+ * path, so a run through a symlinked folder or file (macOS's /tmp, a linked workspace, a Windows
+ * junction) is told apart from an import by both real paths, never by the path as typed.
+ */
+function isMain() {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isMain()) main()

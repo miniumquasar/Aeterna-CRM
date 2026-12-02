@@ -220,6 +220,10 @@ Moderate and low advisories never fail it. It prints the listed advisories npm r
 It never passes on a fault: when `npm audit` can't run, prints no JSON, reports an error (no network, no lockfile) or a report of a shape it doesn't know,
 or the list can't be read or holds an entry without a GHSA id and a package, it exits 2 and says why. The level is fixed at `high`; npm's own exit status is not read, since it is 1 whenever npm finds anything.
 `--exceptions <file>` tries another list.
+The list holds advisories assessed as outside the shipped dependencies, so the `--omit=dev` run excepts none of them: a listed high or critical advisory npm reports among the shipped dependencies fails there,
+named as assessed as not shipped, as the shipped-dependency step never had an exception. Each run names its scope to npm (`--include=dev`, `--include=optional` and `--include=peer` on the whole tree;
+`--omit=dev` with the last two on the shipped dependencies), so `NODE_ENV=production` or an `omit` setting in npm's config can't shrink the whole-tree run to the shipped dependencies.
+The script runs by any path to it, a symlinked folder or file included: it compares real paths to tell a run from an import (repaired on 2 Dec 2026, after two reviews ran it through a symlink and saw it exit 0 without a word).
 
 What is excepted: the seventeen `tar` advisories P1.10a measured (sixteen high and one moderate, GHSA-p96f-8xj2-g85p), each by its GHSA id with the package `tar`,
 its severity and title, the date it was assessed, why and what clears it. Why: `tar` 7.5.24 is reached only by `app-builder-lib` and `node-gyp`,

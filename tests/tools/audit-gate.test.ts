@@ -9,7 +9,7 @@
  * 2 is a fault, and a fault never passes.
  */
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -150,6 +150,24 @@ describe('the decision', () => {
   })
 })
 
+describe('the shipped dependencies (--omit=dev)', () => {
+  it('excepts nothing there: a listed high advisory fails, marked as listed, and a listed moderate one is ignored', () => {
+    const r = report(
+      vulnerability('runtime-unzipper', 'high', ['unpacker']),
+      vulnerability('unpacker', 'high', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high'), advisory('unpacker', 'GHSA-gg77-hh88-jj99', 'moderate')])
+    )
+    const list = [listed('unpacker', 'GHSA-aa11-bb22-cc33'), listed('unpacker', 'GHSA-gg77-hh88-jj99', 'moderate')]
+    const shipped = decide(r, list, { omitDev: true })
+    expect(shipped.failing).toEqual([expect.objectContaining({ package: 'unpacker', id: 'GHSA-aa11-bb22-cc33', listed: true })])
+    expect(shipped.excepted).toEqual([])
+    expect(ids(shipped.ignored)).toEqual(['GHSA-gg77-hh88-jj99'])
+    expect(shipped.unreported).toEqual([])
+    const whole = decide(r, list)
+    expect(whole.failing).toEqual([])
+    expect(ids(whole.excepted)).toEqual(['GHSA-aa11-bb22-cc33', 'GHSA-gg77-hh88-jj99'])
+  })
+})
+
 describe('a fault never passes', () => {
   it("is npm's error report with no network", () => {
     const offline = {
@@ -227,18 +245,26 @@ describe('the command', () => {
 
   /**
    * A folder holding a stand-in npm that prints `whole` for `npm audit --json`, `omit` for
-   * `npm audit --json --omit=dev`, and exits 1 as npm audit does when it finds anything.
+   * `npm audit --json --omit=dev`, and exits 1 as npm audit does when it finds anything. It writes
+   * the arguments of each call it gets, one line each, to args.log beside it.
    */
   function standIn(whole: unknown, omit: unknown = whole): string {
     const dir = mkdtempSync(join(tmpdir(), 'audit-gate-'))
     made.push(dir)
     writeFileSync(join(dir, 'whole.json'), JSON.stringify(whole, null, 2))
     writeFileSync(join(dir, 'omit.json'), JSON.stringify(omit, null, 2))
-    const sh = '#!/bin/sh\ncase " $* " in *" --omit=dev "*) cat "$(dirname "$0")/omit.json" ;; *) cat "$(dirname "$0")/whole.json" ;; esac\nexit 1\n'
+    const sh = [
+      '#!/bin/sh',
+      'printf \'%s\\n\' "$*" >> "$(dirname "$0")/args.log"',
+      'case " $* " in *" --omit=dev "*) cat "$(dirname "$0")/omit.json" ;; *) cat "$(dirname "$0")/whole.json" ;; esac',
+      'exit 1',
+      ''
+    ].join('\n')
     writeFileSync(join(dir, 'npm'), sh)
     chmodSync(join(dir, 'npm'), 0o755)
     const cmd = [
       '@echo off',
+      'echo %*>>"%~dp0args.log"',
       'echo %*| findstr /c:"--omit=dev" >nul',
       'if errorlevel 1 (type "%~dp0whole.json") else (type "%~dp0omit.json")',
       'exit /b 1',
@@ -256,11 +282,11 @@ describe('the command', () => {
     return file
   }
 
-  /** Runs the gate with `bin` first on the PATH (or alone on it, with `only`). */
-  function gate(bin: string, args: string[], only = false): { status: number | null; out: string } {
+  /** Runs the gate with `bin` first on the PATH (or alone on it, with `only`); `script` is the path it is run by, `extra` more environment. */
+  function gate(bin: string, args: string[], only = false, script = SCRIPT, extra: Record<string, string> = {}): { status: number | null; out: string } {
     const key = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH'
-    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', [key]: only ? bin : `${bin}${delimiter}${process.env[key] ?? ''}` }
-    const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: ROOT, encoding: 'utf8', env })
+    const env = { ...process.env, ...extra, ELECTRON_RUN_AS_NODE: '1', [key]: only ? bin : `${bin}${delimiter}${process.env[key] ?? ''}` }
+    const r = spawnSync(process.execPath, [script, ...args], { cwd: ROOT, encoding: 'utf8', env })
     return { status: r.status, out: `${r.stdout}${r.stderr}` }
   }
 
@@ -321,5 +347,47 @@ describe('the command', () => {
     const nowhere = gate(noNpm, ['--exceptions', list], true)
     expect(nowhere.out).toMatch(/can't decide, so it fails: npm audit (could not run|printed no report)/)
     expect(nowhere.status).toBe(2)
+  }, 30_000)
+
+  it('exits 1 with --omit=dev on a listed advisory npm reports in the shipped dependencies, saying it was assessed as not shipped', () => {
+    const list = listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'), listed('unpacker', 'GHSA-gg77-hh88-jj99', 'moderate'))
+    const shippedTar = report(
+      vulnerability('runtime-unzipper', 'high', ['unpacker']),
+      vulnerability('unpacker', 'high', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high'), advisory('unpacker', 'GHSA-gg77-hh88-jj99', 'moderate')])
+    )
+    const { status, out } = gate(standIn(report(), shippedTar), ['--omit=dev', '--exceptions', list])
+    expect(out).toMatch(/1 listed advisory is in the shipped dependencies, where the list excepts none:\n {2}unpacker {2}high {2}GHSA-aa11-bb22-cc33/)
+    expect(out).not.toMatch(/Excepted/)
+    expect(status).toBe(1)
+  }, 30_000)
+
+  it("names each run's scope to npm, so NODE_ENV=production or an omit setting can't shrink the whole-tree run", () => {
+    const bin = standIn(report())
+    const list = listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'))
+    const production = { NODE_ENV: 'production', npm_config_omit: 'dev' }
+    expect(gate(bin, ['--exceptions', list], false, SCRIPT, production).status).toBe(0)
+    expect(gate(bin, ['--omit=dev', '--exceptions', list], false, SCRIPT, production).status).toBe(0)
+    const calls = readFileSync(join(bin, 'args.log'), 'utf8').trim().split(/\r?\n/).map((l) => l.trim().split(/\s+/))
+    expect(calls).toHaveLength(2)
+    const [whole, shipped] = calls
+    expect(whole).toEqual(expect.arrayContaining(['audit', '--json', '--include=dev', '--include=optional', '--include=peer']))
+    expect(whole.filter((a) => a.startsWith('--omit'))).toEqual([])
+    expect(shipped).toEqual(expect.arrayContaining(['audit', '--json', '--omit=dev', '--include=optional', '--include=peer']))
+    expect(shipped).not.toContain('--include=dev')
+  }, 30_000)
+
+  it('decides when run through a symlinked folder (a junction on Windows), never exiting 0 without a word', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'audit-gate-link-'))
+    made.push(dir)
+    const link = join(dir, 'scripts')
+    symlinkSync(join(ROOT, 'scripts'), link, 'junction')
+    const linked = join(link, 'audit-gate.mjs')
+    const unlisted = report(vulnerability('spawner', 'critical', [advisory('spawner', 'GHSA-dd44-ee55-ff66', 'critical')]))
+    const failing = gate(standIn(unlisted), ['--exceptions', listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'))], false, linked)
+    expect(failing.out).toMatch(/1 high or critical advisory is not on the list:\n {2}spawner {2}critical {2}GHSA-dd44-ee55-ff66/)
+    expect(failing.status).toBe(1)
+    const fault = gate(standIn(report()), ['--audit-level=low'], false, linked)
+    expect(fault.out).toMatch(/can't decide, so it fails: unknown argument --audit-level=low/)
+    expect(fault.status).toBe(2)
   }, 30_000)
 })
