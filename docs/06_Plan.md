@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/presenter-lint`, from the integration branch at `1ba415a`; the app's code is as at `13edddd` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/presenter-lint`, from the integration branch at `1ba415a`; the app's code is as at `8d6a44f` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 126 of 126 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 468 of 477 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 469 of 477 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 86 of 88 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 128 of 128 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 328 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 62 of 63 done |
-| **All** | | **1331 of 1383 done** |
+| **All** | | **1332 of 1383 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 139 (139 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 279 (277 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 358 (315 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 358 (316 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -6269,7 +6269,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(design): move the tab strip's scrolling and keys into useTabs`
   - Note: lib/design/tabs.ts (new) holds useTabs({ tabs, value, onChange }) with Tabs' state and effects moved unchanged and in the same order: the tab buttons' and the strip's refs, the chosen tab's index, the cut-off ends (useState, measured on the strip's resize and scroll), the chosen-tab ref and its effect, keepChosenInView (STRIP_FADE_PX, 72px, moved with it) on a resize and when a tab is chosen but not on a scroll, the chevrons' scrollStrip (smooth unless Reduce motion) and onKey (arrow keys, Home, End over the enabled tabs, choosing and focusing); it takes TabItem with import type. Tabs.tsx keeps Tabs, TabsProps, TabItem, stripMask (the components test's import), useId (called before the hook, so the hook order is unchanged) and the same markup, and calls no useState or useEffect. 03_UI_Spec §7.1's lib/design bullet now names every module and its task, so it stays true while P3.170e to P3.170k land. The presenter-rule warnings in npx eslint src/renderer fall from 18 to 14, no errors. Gates on 13edddd: npm run typecheck and npx eslint on the two changed code files pass. The related tests (tests/renderer/design/components.test.tsx, Tabs) and smoke were not run under the owner's no-test rule for this run (2 Dec 2026); they run in the branch's Full check.
 
-- [ ] P3.170e Move the tooltip's open state into a design-system hook
+- [x] P3.170e Move the tooltip's open state into a design-system hook — 8d6a44f
   - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c: `Tooltip.tsx` holds 3 of the warnings (`useState` for whether it is open, line 46; `useEffect` clearing its timer and listening for Escape, lines 52 and 53)
   - Files: `src/renderer/src/lib/design/tooltip.ts` (new), `src/renderer/src/components/ui/Tooltip.tsx`
   - Depends on: P3.170d
@@ -6277,6 +6277,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/design/components.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(design): move the tooltip's open state into useTooltip`
+  - Note: lib/design/tooltip.ts (new) holds useTooltip(delayMs) with Tooltip's state and effects moved unchanged and in the same order: whether the hint is open (useState), its timer (a ref, cleared on unmount), Escape closing it while open (window keydown), show(now) (focus at once, hover after delayMs), hide (blur), leave (closes after LEAVE_MS, 120 ms, moved with it, so a pointer that comes back keeps it open) and clear (re-entering while open); it returns them. Tooltip.tsx keeps Tooltip, TooltipProps, useId (called before the hook, so the hook order is unchanged), the aria-describedby it adds while open when describe, disabled returning the child alone, the sides, the same handlers and markup, and calls no useState or useEffect; 03_UI_Spec §7.1's module list names useTooltip. The presenter-rule warnings in npx eslint src/renderer fall from 14 to 11, no errors. Gates on 8d6a44f: npm run typecheck and npx eslint on the two changed code files pass. The related tests (tests/renderer/design/components.test.tsx, Tooltip) and smoke were not run under the owner's no-test rule for this run (2 Dec 2026); they run in the branch's Full check.
 
 - [ ] P3.170f Move the toast's pause and timer into a design-system hook
   - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c (P3.50 moved the toast store out of `components/ui`, not the card's timer): `Toast.tsx` holds 2 of the warnings (`ToastCard`'s `useState` for whether it is paused, line 26, and `useEffect` for the timer that dismisses it, line 28)
