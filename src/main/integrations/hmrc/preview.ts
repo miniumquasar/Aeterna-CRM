@@ -118,7 +118,8 @@
  * suggests nothing.
  */
 import { createHash } from 'node:crypto'
-import { INCOME_SOURCE_LABELS, VAT_SCHEME_LABELS, VAT_STAGGER_LABELS, serviceLabel, type ServiceFrequency, type VatScheme, type VatStagger } from '@shared/contracts/clients'
+import type { ServiceFrequency, VatScheme, VatStagger } from '@shared/contracts/clients'
+import { INCOME_SOURCE_LABELS, VAT_SCHEME_LABELS, VAT_STAGGER_LABELS, serviceLabel } from '@shared/domain/clients'
 import { clientDisplayName, liveClientsSql } from '@shared/domain/client-status'
 import { addDays, addYears, compareDates, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { inferVatCadence, taxYearOf, taxYearStart, type HmrcObligation } from '@shared/domain/deadlines'

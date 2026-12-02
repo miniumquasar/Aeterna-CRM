@@ -13,17 +13,15 @@
  *  - Every attempt goes into sign_in_events, for Security → Sign-in history.
  */
 import { randomBytes } from 'node:crypto'
-import {
-  WARN_FROM_FAILURE,
-  looksLikeEmail,
-  usernameProblem,
-  type AuthStatus,
-  type CompletePasswordChangeInput,
-  type FirstPartnerInput,
-  type PasswordChangeNeeded,
-  type SignInInput,
-  type SignInOutcome
+import type {
+  AuthStatus,
+  CompletePasswordChangeInput,
+  FirstPartnerInput,
+  PasswordChangeNeeded,
+  SignInInput,
+  SignInOutcome
 } from '@shared/contracts/auth'
+import { WARN_FROM_FAILURE, looksLikeEmail, usernameProblem } from '@shared/domain/auth'
 import type { Actor, Role } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'

@@ -17,6 +17,9 @@
  * is asked after step 1, before the database is fetched. Its answer is the
  * call's, with no handler run and the database untouched; otherwise steps 2
  * to 5 run as above and the gate's `leave` is called once, whatever they gave.
+ * A gate with `ready` is asked it at once after letting a call in, and an
+ * answer it is still waiting for (an opening that waits for a network
+ * folder's lease, 07 §58.2 item 6, P9.55) is waited for before step 2.
  *
  * After a write (unless its flags say `audited: false`), the registry checks
  * that if rows changed, an audit entry was added too; one that wasn't goes
@@ -82,6 +85,15 @@ export interface DispatchGate {
    * Undefined lets the call run. A throw answers 'internal', logged.
    */
   enter(channel: Channel, senderId: number): Result<unknown> | undefined
+  /**
+   * Optional (P9.55). Asked at once after `enter` let a call run, before the
+   * database is fetched: a promise is waited for (an opening of the
+   * practice's data that waits for a network folder's lease, 07 §58.2 item 6).
+   * A Result it gives is the call's answer and no handler runs; undefined, or
+   * nothing to wait for, lets the call run. A throw or a rejection answers
+   * 'internal', logged. Either way `leave` is still called once, with the answer.
+   */
+  ready?(channel: Channel, senderId: number): Promise<Result<unknown> | undefined> | undefined
   /**
    * Called exactly once after a call `enter` let run, with what the call gave
    * (a result, a refusal, a person-facing error or 'internal'). A throw is
@@ -157,6 +169,19 @@ export async function dispatch(deps: RegistryDeps, senderId: number, channel: un
   if (answer) return answer
   let result: Result<unknown> = fail('internal', MESSAGES.internal)
   try {
+    // An answer the gate is still waiting for (P9.55), before the database is fetched.
+    let early: Result<unknown> | undefined
+    try {
+      const waiting = gate.ready?.(channel, senderId)
+      early = waiting ? await waiting : undefined
+    } catch (err) {
+      deps.log.error(`${channel} failed while it waited at the database gate`, err)
+      return result
+    }
+    if (early) {
+      result = early
+      return result
+    }
     result = await runCall(deps, senderId, channel, req)
     return result
   } finally {

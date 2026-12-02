@@ -11,7 +11,7 @@ import {
   reviewDateFor,
   reviewDueWords,
   wordsFromKey
-} from '@shared/contracts/aml'
+} from '@shared/domain/aml'
 
 describe('AML rules', () => {
   it('give the review date by risk level', () => {

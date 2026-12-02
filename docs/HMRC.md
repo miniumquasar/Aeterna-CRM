@@ -163,7 +163,7 @@ These are done by the owner outside the app, on the owner's own PC. No client ID
 | A4 | Write to HMRC's Software Developer Support Team with questions (a) to (j) of 07 §32: production access for the read-only Income Tax view; the rate limit for a desktop product sold to many firms; `Gov-Client-User-IDs` for background calls; the Multi-Factor header; agent use of Initiate payment; `Gov-Vendor-License-IDs` during a trial; uses of Check a UK VAT number; how the VAT obligations dates filter; a per-Windows-user device id; annual-accounting VAT obligations for agents. The answer to (a) decides when Income Tax goes live | |
 | A5 | Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC" | 23 Nov 2026: **Bitopi** (the vendor's name, chosen by the developer at the owner's request) |
 | A6 | Publish a product-specific privacy policy and terms on bitopi.co.uk, and publish them again once the HMRC data is added to the drafts in `docs/legal/` | |
-| A7 | Name the responsible individual and have the registration evidence ready | |
+| A7 | Name the responsible individual and have the registration evidence ready | 23 Nov 2026: the owner (not named here); the registration evidence is ready when P8.91's form is filled in |
 | A8 | Keep the research bundle outside the repository. When development starts against the sandbox, generate a fresh sandbox secret, switch to it and delete the old one | |
 | A9 | Count the deadline problems on a copy of the database, as 07 §23.4 sets out, delete the copy, and send the counts without names | |
 
@@ -171,16 +171,44 @@ The last sandbox call (A1): *not yet recorded here*.
 
 ## 9. The terms-of-use evidence pack
 
-HMRC's terms of use ask the software to show, before production, how it meets them. The pack is written here when the work it describes is in place (`06_Plan.md` P8.93). It will cover:
+HMRC's terms of use ask the software to show, before production, how it meets them (07 §25.3, §26.6, §31). This is the evidence, point by point, with where each one lives in the code so that it can be checked (`06_Plan.md` P8.93, OD-34).
 
-- error handling to the specification: one mapper from every documented code to a plain sentence and an action;
-- encryption: tokens and the client secret sealed inside the encrypted database;
-- roles: the table in section 4, enforced in the main process;
-- export and delete of HMRC data;
-- the accessibility statement;
-- the honest answer about clients' HMRC sign-ins: where they are held at all, it is only with the client's written permission, kept apart in the vault, and never used by the software; the HMRC connection never reads the vault.
+### 9.1 Error handling to the specification
 
-*Not written yet.*
+- One mapper turns every documented HMRC error code into a plain sentence and a next step: `src/shared/domain/hmrc/errors.ts` (`explainHmrcError`, `primaryHmrcErrorCode`). Every HMRC failure becomes one `HmrcError` (`src/main/integrations/hmrc/http/errors.ts`), whose `message` is that plain sentence, never HMRC's developer text.
+- HMRC's own code, message, field paths, HTTP status and `X-CorrelationId` are kept on the error for the retry policy and the API log; HMRC's developer message is shown in Diagnostics only.
+- Only the code, message and paths are read from an error body, so a VRN or NINO echoed back by HMRC never travels with the error.
+- An unknown code still gets a plain sentence and an action (try again, or contact support with the correlation id), so no person ever sees a raw HMRC body (section *When something goes wrong*).
+
+### 9.2 Encryption at rest
+
+- The whole database is SQLCipher, keyed per practice.
+- Inside it, tokens and the client secret are sealed again with `field-crypto`: the refresh token in `hmrc_connections.refresh_token_enc` (migration 1210, with a check that a connected row has one), and the sandbox and production client secrets under the settings keys of `src/main/integrations/hmrc/settings.ts` (`*_client_secret`, `*_client_secret_enc`).
+- The renderer never receives a token, the secret (only its last four characters, in development builds), a period key or a raw HMRC body (07 §26.6).
+
+### 9.3 Roles, enforced in the main process
+
+- Who may do what is the table in section 4 (07 §30.7, OD-36): a partner connects and disconnects, a manager or partner files, staff prepare.
+- Every HMRC channel checks the role and the client in the main process (`src/main/ipc/hmrc.ts`, through `requireRole` and `assertClientAccess` in `src/main/access/policy.ts`); the renderer's buttons only follow what main says (`canConnect` and the like). `tests/main/access-matrix.test.ts` covers each channel.
+- Practices are kept apart by installation: one database per practice.
+
+### 9.4 Export and delete
+
+- HMRC data is part of the client's record: it goes out with the client's export, and is deleted with the client (`ON DELETE CASCADE`).
+- The exception is the record of what was sent to HMRC: any VAT return attempt (`vat_returns`, whatever its state) and `hmrc_submission_log` stop a client being deleted, because an attempt left `sending` or `unknown` may still be at HMRC and a refused one's payload hash is the evidence of what was sent (OD-69, migration 1219).
+- Disconnect and the API log export stay open while the app is read-only (`01_PRD.md` §6.3).
+
+### 9.5 The accessibility statement
+
+The app's screens are built from one set of design-system components with these properties (`03_UI_Spec.md` §8.1): British English page language; a skip link; a visible focus ring with at least 4.5:1 contrast; full keyboard use (Go to…, roving focus in tabs, tables and choices, Escape closes); modal dialogs with focus trap and return; live regions for toasts, loading and alerts; labelled fields and named roles; money read in words; status never shown by colour alone; reduced motion, reduced transparency and high contrast honoured. The HMRC screens use those same components. What is not yet met is listed openly in `03_UI_Spec.md` §8.2 (GAP-UI-08 to GAP-UI-11) and is to be closed before production.
+
+### 9.6 Clients' HMRC sign-ins: the honest answer
+
+HMRC's terms say software "should not store customers' HMRC sign-in details". The answer given to the production questionnaire is (07 §31 item 4, OD-34):
+
+- The connection to HMRC uses OAuth only: the practice signs in at HMRC, and the app keeps a sealed refresh token, never a password.
+- Sign-ins are held only where a client has given written permission, kept separately in the vault, and never used by the software. Whether the vault holds government sign-ins at all is asked at first run, and the answer defaults to off (OD-28 (b′)).
+- The HMRC module never reads the vault. `tests/main/integrations/hmrc/boundary.test.ts` (P8.19) fails if any file under `src/main/integrations/hmrc/` imports the vault.
 
 ## 10. The weekly sandbox regression (P8.96) and its GitHub secrets
 
@@ -211,3 +239,18 @@ npx tsx tools/hmrc-sandbox/regression.ts connect
 It prints HMRC's sandbox sign-in address. Open it, sign in as the test **agent** (its user ID and password from *Create Test User*), and grant access. The script stores the refresh token as `HMRC_SANDBOX_AGENT_REFRESH_TOKEN` through `gh secret set`, without printing it. The first weekly run then asks for the agent's authorisation for the organisation, and accepts it in the sandbox if it is missing. The grant lasts 18 months.
 
 If HMRC faults `Gov-Client-Multi-Factor`, the run warns about it. That would answer the 10 November 2026 question about its millisecond timestamp, and the fault is filed as a lettered task against `src/main/integrations/hmrc/fph/collect.ts`.
+
+## 11. The monthly fraud-prevention status check (C13.8)
+
+HMRC's Test Fraud Prevention Headers API works only in the sandbox. In production, the only view of how HMRC rates the headers the app sends is the production application's *Fraud prevention* page on the Developer Hub, which Settings → HMRC → *Diagnostics* links to. HMRC lists each header there as valid, *Missing* or *Invalid*, from the calls of the last weeks.
+
+**Who watches it.** The owner, as the holder of the production application on the Developer Hub, opens that page once a month, in the first week of the month, from the owner's own PC; the responsible individual named under A7 does it when the owner cannot. The practices using the app do not have access to the page and are not asked to check it. Each check is noted in the owner-actions record with its date and the result (all valid, or which headers were flagged), never with a client ID, secret or other credential.
+
+**When a header shows *Missing* or *Invalid*:**
+
+1. Note the header, the API it was seen on (VAT or Income Tax) and the date range HMRC gives.
+2. Check whether it is an omission HMRC has agreed in writing (§26.4 of `07_Onboarding_Corrections.md`: Multi-Factor, and License-IDs on the trial, if agreed). If it is, nothing more is done; the note says so.
+3. Otherwise compare it with *Check the fraud-prevention headers* in Diagnostics on a PC that makes production calls, and with the omissions in the API log, to see which collector failed or what value was sent.
+4. File the fault as a lettered task in `06_Plan.md` against `src/main/integrations/hmrc/fph/` (the collector or `headers.ts`), reproduced in the sandbox with the weekly regression (section 10) or the sandbox Diagnostics, and fix it in the next release. A header that is *Missing* because a collector cannot read it is never filled with a placeholder value.
+5. If HMRC has written about the header, or the fault cannot be fixed within a month, write to HMRC's Software Developer Support Team with what was found and when the fix will ship, and note the reply.
+6. At the next monthly check, confirm the header shows valid again on calls made after the fix.

@@ -3,6 +3,9 @@
  * temporary folder: the handle passes everything to the attached connection,
  * opens nothing by itself while closed, and reopenDatabase opens the file
  * again without ever creating one. Nothing in the app uses the gate yet.
+ * With `onIoError` (P9.54), the first I/O error thrown through the handle
+ * closes it for good; the I/O errors are made by a SQL function that throws
+ * SQLite's own error class, so they come out of the driver's statements.
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,7 +14,7 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DatabaseOpenError, getDb, openDatabase, reopenDatabase, setDb, type Db } from '@main/db/connection'
-import { createDatabaseGate, DatabaseClosedError, heldWhile, hold, holdCount, holdNames, onIdle, type DatabaseGate } from '@main/db/gate'
+import { createDatabaseGate, DatabaseClosedError, heldWhile, hold, holdCount, holdNames, isIoError, onIdle, type DatabaseGate } from '@main/db/gate'
 import { searchWords, WORDS_FUNCTION } from '@main/db/sql'
 
 const KEY = '1f'.repeat(32)
@@ -304,6 +307,232 @@ describe('closing through the gate', () => {
     expect(() => gate.attach(other)).toThrow(/open connection/)
     gate.attach(db)
     expect(gate.handle.prepare('SELECT count(*) AS n FROM t').get()).toEqual({ n: 3 })
+  })
+})
+
+describe('closing at an I/O error (onIoError, P9.54)', () => {
+  /** A gate with `onIoError` on a practice file, an opener that must never be asked, and `labelled(x)`, which throws `state.fault` while one is set. */
+  function watchedFile(onIoError: (err: unknown) => void) {
+    const { file, db } = practiceFile()
+    const gate = createDatabaseGate({ onIoError })
+    gate.attach(db)
+    const opener = vi.fn()
+    gate.setOpener(opener)
+    const state: { fault: Error | null } = { fault: null }
+    gate.handle.function('labelled', (label: unknown) => {
+      if (state.fault) throw state.fault
+      return label
+    })
+    return { file, db, gate, h: gate.handle, opener, state }
+  }
+
+  /** SQLite's own error, with the code the driver gives it. */
+  const sqliteError = (code: string, message = 'disk I/O error'): Error => new Database.SqliteError(message, code)
+
+  /** What `run` throws; undefined when it throws nothing. */
+  const thrownBy = (run: () => unknown): unknown => {
+    try {
+      run()
+    } catch (err) {
+      return err
+    }
+    return undefined
+  }
+
+  it('closes once at an SQLITE_IOERR_WRITE from a prepared statement, and no later touch opens anything', () => {
+    const onIoError = vi.fn()
+    const { file, db, gate, h, opener, state } = watchedFile(onIoError)
+    const insert = h.prepare('INSERT INTO t (label) VALUES (labelled(?))')
+    const kept = h.prepare
+    expect(insert.run('Damson Farm').changes).toBe(1)
+    const pragma = vi.spyOn(db, 'pragma')
+    let openWhenTold: boolean | null = null
+    onIoError.mockImplementation(() => {
+      openWhenTold = db.open
+    })
+
+    const fault = sqliteError('SQLITE_IOERR_WRITE')
+    state.fault = fault
+    // The error reaches its caller; onIoError hears it once, with the connection detached and closed by then, and no checkpoint.
+    expect(thrownBy(() => insert.run('Elm Street Dental'))).toBe(fault)
+    expect(onIoError).toHaveBeenCalledTimes(1)
+    expect(onIoError).toHaveBeenCalledWith(fault)
+    expect(openWhenTold).toBe(false)
+    expect(db.open).toBe(false)
+    expect(pragma).not.toHaveBeenCalled()
+    expect(gate.isOpen).toBe(false)
+    expect(gate.detach()).toBeNull()
+    expect(h.open).toBe(false)
+
+    // Every later touch throws the typed error: the statement, the handle, a method read before, a new transaction.
+    state.fault = null
+    expect(() => insert.run('Fir Tree Nursery')).toThrow(DatabaseClosedError)
+    expect(() => h.prepare('SELECT 1')).toThrow(DatabaseClosedError)
+    expect(() => h.exec('SELECT 1')).toThrow(expect.objectContaining({ name: 'DatabaseClosedError', member: 'exec' }))
+    expect(() => kept.call(h, 'SELECT 1')).toThrow(DatabaseClosedError)
+    expect(() => h.transaction(() => undefined)).toThrow(DatabaseClosedError)
+    expect(h.close()).toBe(h)
+    // …and nothing is opened: the opener is never asked, and nothing can be attached again.
+    expect(opener).not.toHaveBeenCalled()
+    const again = reopen(file)
+    expect(() => gate.attach(again)).toThrow(/closed at an I\/O error/)
+    expect(h.open).toBe(false)
+    expect(onIoError).toHaveBeenCalledTimes(1)
+    // Nothing more was saved: the row before the error is in the file, and the one it stopped isn't.
+    expect(again.prepare('SELECT label FROM t ORDER BY id').pluck().all()).toEqual(['Alder & Sons', 'Birch Ltd', 'Cedar LLP', 'Damson Farm'])
+  })
+
+  it('closes nothing at a constraint error, SQLITE_BUSY, SQLITE_FULL or an error without SQLite’s I/O code', () => {
+    const onIoError = vi.fn()
+    const { gate, h, opener, state } = watchedFile(onIoError)
+    expect(() => h.prepare('INSERT INTO t (label) VALUES (NULL)').run()).toThrow(expect.objectContaining({ code: expect.stringMatching(/^SQLITE_CONSTRAINT/) }))
+
+    const select = h.prepare("SELECT labelled('Gorse Holdings') AS label")
+    const busy = sqliteError('SQLITE_BUSY', 'database is locked')
+    state.fault = busy
+    expect(thrownBy(() => select.get())).toBe(busy)
+    state.fault = Object.assign(new Error('the share answered slowly'), { code: 'EIO' })
+    expect(() => h.exec("SELECT labelled('Hazel Partners')")).toThrow('the share answered slowly')
+    state.fault = sqliteError('SQLITE_FULL', 'database or disk is full')
+    expect(() => h.transaction(() => select.get())()).toThrow('database or disk is full')
+
+    expect(onIoError).not.toHaveBeenCalled()
+    expect(gate.isOpen).toBe(true)
+    state.fault = null
+    expect(select.get()).toEqual({ label: 'Gorse Holdings' })
+    expect(h.prepare('SELECT count(*) AS n FROM t').get()).toEqual({ n: 3 })
+    expect(opener).not.toHaveBeenCalled()
+  })
+
+  it('counts SQLITE_CANTOPEN and the SQLITE_IOERR family as I/O errors, and nothing else', () => {
+    for (const code of ['SQLITE_IOERR', 'SQLITE_IOERR_WRITE', 'SQLITE_IOERR_READ', 'SQLITE_IOERR_FSYNC', 'SQLITE_IOERR_SHORT_READ', 'SQLITE_CANTOPEN']) {
+      expect(isIoError(sqliteError(code)), code).toBe(true)
+    }
+    const others: unknown[] = [
+      sqliteError('SQLITE_BUSY'),
+      sqliteError('SQLITE_CONSTRAINT_UNIQUE'),
+      sqliteError('SQLITE_FULL'),
+      sqliteError('SQLITE_CORRUPT'),
+      sqliteError('SQLITE_IOERRX'),
+      { code: 'EIO' },
+      { code: 10 },
+      new Error('plain'),
+      'SQLITE_IOERR',
+      null,
+      undefined
+    ]
+    for (const [i, err] of others.entries()) expect(isIoError(err), `case ${i}`).toBe(false)
+  })
+
+  const otherWays: Array<[string, string, (w: ReturnType<typeof watchedFile>) => unknown]> = [
+    ['exec on the handle', 'SQLITE_IOERR', ({ h }) => h.exec("INSERT INTO t (label) VALUES (labelled('Ivy Lodge'))")],
+    ['a plucked statement', 'SQLITE_CANTOPEN', ({ h }) => h.prepare('SELECT labelled(label) FROM t').pluck().get()],
+    ['a step of a statement’s iterator', 'SQLITE_IOERR_READ', ({ h }) => [...h.prepare('SELECT labelled(label) AS label FROM t').iterate()]],
+    [
+      'a transaction function, around a statement of the connection’s own',
+      'SQLITE_IOERR_FSYNC',
+      ({ h, db }) => h.transaction(() => db.prepare("INSERT INTO t (label) VALUES (labelled('Juniper Court'))").run())()
+    ],
+    [
+      'an immediate transaction, around a statement the handle prepared',
+      'SQLITE_IOERR_WRITE',
+      ({ h }) => {
+        const add = h.prepare('INSERT INTO t (label) VALUES (labelled(?))')
+        return h.transaction((label: string) => add.run(label)).immediate('Kestrel Barns')
+      }
+    ]
+  ]
+
+  it.each(otherWays)('closes once at an I/O error thrown through %s', (_way, code, run) => {
+    const onIoError = vi.fn()
+    const w = watchedFile(onIoError)
+    const fault = sqliteError(code)
+    w.state.fault = fault
+    expect(thrownBy(() => run(w))).toBe(fault)
+    expect(onIoError).toHaveBeenCalledTimes(1)
+    expect(onIoError).toHaveBeenCalledWith(fault)
+    expect(w.db.open).toBe(false)
+    expect(w.gate.isOpen).toBe(false)
+    expect(() => w.h.prepare('SELECT 1')).toThrow(DatabaseClosedError)
+    expect(w.opener).not.toHaveBeenCalled()
+    // Nothing more was saved.
+    expect(reopen(w.file).prepare('SELECT count(*) AS n FROM t').get()).toEqual({ n: 3 })
+  })
+
+  const KINDS = ['default', 'deferred', 'immediate', 'exclusive'] as const
+
+  it('hands out a transaction function shaped as the driver’s: its own default kind, every kind carrying the four', () => {
+    const { db, h } = watchedFile(vi.fn())
+    const add = h.prepare('INSERT INTO t (label) VALUES (labelled(?))')
+    const save = h.transaction((label: string) => add.run(label).changes)
+    const drivers = db.transaction(() => undefined)
+    expect(save.default).toBe(save)
+    for (const kind of KINDS) {
+      expect(save[kind], kind).toBeTypeOf('function')
+      for (const other of KINDS) expect(Reflect.get(save[kind], other), `${kind}.${other}`).toBe(save[other])
+      // Fixed as the driver fixes its own: read-only, and not to be redefined.
+      expect(Object.getOwnPropertyDescriptor(save, kind), kind).toEqual({ ...Object.getOwnPropertyDescriptor(drivers, kind), value: save[kind] })
+      expect(Reflect.get(save[kind], 'database'), kind).toBe(Reflect.get(drivers, 'database'))
+    }
+    expect(Object.getOwnPropertyDescriptor(save, 'database')).toEqual(Object.getOwnPropertyDescriptor(drivers, 'database'))
+    // Each kind saves, and passes its arguments and its answer on.
+    expect([save('Maple Yard'), save.deferred('Nettle Bank'), save.immediate('Oak Mews'), save.exclusive('Pine Row')]).toEqual([1, 1, 1, 1])
+    expect(h.prepare('SELECT label FROM t WHERE id > 3 ORDER BY id').pluck().all()).toEqual(['Maple Yard', 'Nettle Bank', 'Oak Mews', 'Pine Row'])
+    expect(db.inTransaction).toBe(false)
+  })
+
+  it.each(KINDS)('closes once at an I/O error that only the %s kind of a transaction function sees, and refuses every kind from then on', (kind) => {
+    const onIoError = vi.fn()
+    const { file, db, gate, h, opener, state } = watchedFile(onIoError)
+    // A statement of the connection's own, so nothing but the transaction function is watching.
+    const add = db.prepare('INSERT INTO t (label) VALUES (labelled(?))')
+    const save = h.transaction((label: string) => add.run(label).changes)
+    expect(save[kind]('Quince Wharf')).toBe(1)
+
+    const fault = sqliteError('SQLITE_IOERR_WRITE')
+    state.fault = fault
+    expect(thrownBy(() => save[kind]('Rowan Works'))).toBe(fault)
+    expect(onIoError).toHaveBeenCalledTimes(1)
+    expect(onIoError).toHaveBeenCalledWith(fault)
+    expect(db.open).toBe(false)
+    expect(gate.isOpen).toBe(false)
+
+    state.fault = null
+    for (const later of KINDS) {
+      expect(() => save[later]('Sorrel Green'), later).toThrow(expect.objectContaining({ name: 'DatabaseClosedError', member: 'transaction' }))
+    }
+    expect(opener).not.toHaveBeenCalled()
+    expect(onIoError).toHaveBeenCalledTimes(1)
+    // Nothing more was saved: the row before the error is in the file, and the one it stopped isn't.
+    expect(reopen(file).prepare('SELECT label FROM t WHERE id > 3 ORDER BY id').pluck().all()).toEqual(['Quince Wharf'])
+  })
+
+  it('hands the I/O error to its caller even when onIoError throws', () => {
+    const onIoError = vi.fn(() => {
+      throw new Error('the message couldn’t be shown')
+    })
+    const { gate, h, state } = watchedFile(onIoError)
+    const fault = sqliteError('SQLITE_CANTOPEN')
+    state.fault = fault
+    expect(thrownBy(() => h.prepare("SELECT labelled('Larch House')").get())).toBe(fault)
+    expect(onIoError).toHaveBeenCalledTimes(1)
+    expect(gate.isOpen).toBe(false)
+    expect(() => h.exec('SELECT 1')).toThrow(DatabaseClosedError)
+  })
+
+  it('without onIoError, passes an I/O error on as before and closes nothing', () => {
+    const { db } = practiceFile()
+    const gate = createDatabaseGate()
+    gate.attach(db)
+    const h = gate.handle
+    const fault = sqliteError('SQLITE_IOERR_WRITE')
+    h.function('faulty', () => {
+      throw fault
+    })
+    expect(thrownBy(() => h.prepare('SELECT faulty() AS x').get())).toBe(fault)
+    expect(thrownBy(() => h.exec('SELECT faulty()'))).toBe(fault)
+    expect(gate.isOpen).toBe(true)
+    expect(h.prepare('SELECT count(*) AS n FROM t').get()).toEqual({ n: 3 })
   })
 })
 

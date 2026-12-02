@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3-multiple-ciphers'
-import { recoveryGroups } from '@shared/contracts/backup'
+import { recoveryGroups } from '@shared/domain/recovery'
 import { RENDERER_ERRORS_A_MINUTE, RENDERER_ERROR_MAX_BYTES } from '@shared/contracts/system'
 import { recordChange, useAuditKey, verifyAuditChain } from '@main/access/audit'
 import { AUDIT_KEY_FILE, startAuditKey, type AuditKeyOutcome } from '@main/access/audit-key'

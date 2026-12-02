@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { authorisationNotices, authorisationsProvided } from '@main/references/authorisations'
 import { applyHmrcRelationship, hmrcAuthorisationServiceKey, hmrcAuthorisationStatus, type HmrcRelationshipState, type HmrcRequestStatus } from '@main/references'
-import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { actorFor } from '../../helpers/db'
 import { manager, partner, practice, staff, type Practice } from './helpers'
 

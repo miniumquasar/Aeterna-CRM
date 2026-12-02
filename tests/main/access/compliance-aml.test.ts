@@ -6,7 +6,9 @@
  * (proveClientScoping(), tests/helpers/access.ts). What a call needs is
  * arranged on the client through the channels, signed in as a partner; a
  * data issue is raised the way the other domains raise one, and the audit
- * log's CSV is saved through a stand-in for the save dialog.
+ * log's CSV is saved through a stand-in for the save dialog. A
+ * choose-a-value issue's other value is used only by those who may work on
+ * the client: the outsider's call writes nothing to the client or the issue.
  * A member of staff's onboarding recheck tidies the marks of only the
  * clients assigned to them, so nothing about anyone else's is recorded in
  * their name, where their Activity would show it (P1.44a).
@@ -25,6 +27,7 @@ import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { OUTSIDER, SCOPE_AT, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
+import { makeUtr } from '../../fixtures/workbook'
 import { actorFor } from '../../helpers/db'
 import { registerAllForTest } from '../../helpers/ipc'
 
@@ -120,6 +123,34 @@ const issue = (k: ScopeKit): number =>
     { dedupeKey: `reference:client:${k.clientId}:utr`, source: 'reference_check', kind: 'utr_check', title: 'The UTR doesn’t pass its check', clientId: k.clientId, entity: 'client', entityId: k.clientId, field: 'utr' },
     k.now()
   ).id
+
+/** The client's CT UTR, given twice in the workbook: the first was kept, the other set aside. */
+const CT_UTR = { kept: makeUtr('234567891'), other: makeUtr('111222333') }
+
+/**
+ * A choose-a-value issue on the client, as the import writes one: its CT
+ * UTR read twice from the workbook, the value kept on the client and both
+ * values in the issue's params_json.
+ */
+async function choice(k: ScopeKit): Promise<number> {
+  await seed(k, 'clients.update', { id: k.clientId, values: { ctUtr: CT_UTR.kept } })
+  const { id } = raiseIssue(
+    k.db,
+    {
+      dedupeKey: 'import:conflicting_value:Corporation_Tax:CT-0001:CT_UTR',
+      source: 'import',
+      kind: 'conflicting_value',
+      title: 'Two different values for CT_UTR on one client; the first was kept',
+      clientId: k.clientId,
+      entity: 'deadline',
+      entityId: 'CT-0001',
+      field: 'CT_UTR'
+    },
+    k.now()
+  )
+  k.db.prepare('UPDATE data_issues SET params_json = ? WHERE id = ?').run(JSON.stringify({ table: 'clients', column: 'ct_utr', kept: CT_UTR.kept, other: CT_UTR.other }), id)
+  return id
+}
 
 proveClientScoping({
   // ── Deadlines ──
@@ -306,6 +337,8 @@ proveClientScoping({
   'issues.get': { arrange: (k) => ({ id: issue(k) }), shows: 'refused' },
   'issues.setStatus': { arrange: (k) => ({ ids: [issue(k)], status: 'in_progress' }), shows: 'refused' },
   'issues.setNote': { arrange: (k) => ({ id: issue(k), note: 'Made-up note: asked the client for the letter' }), shows: 'refused' },
+  // A choose-a-value issue on the client: anyone who may work on it uses the value set aside (07 §9 row 5).
+  'issues.applyValue': { arrange: async (k) => ({ id: await choice(k), choice: 'other' }), shows: 'refused' },
 
   // ── The audit log: managers and partners ──
   'audit.list': {
@@ -409,6 +442,30 @@ describe('treating a deadline as history', () => {
       } else {
         expect(r.ok ? 'ok' : r.error.code, who).toBe('forbidden')
         expect(row.historic, who).toBe(0)
+      }
+      clearHandlers()
+      clearJobs()
+      clearSessionBindings()
+    }
+  })
+})
+
+describe('using the other value of a data issue', () => {
+  it('leaves the client and the issue as they were when the outsider is refused, and a member of staff’s call writes the value', async () => {
+    for (const who of ['outsider', 'staff'] as const) {
+      registerAllForTest()
+      const k = scopeKit()
+      const id = await choice(k)
+      k.signInAs(who)
+      const r = await k.ipc.call('issues.applyValue', { id, choice: 'other' })
+      const client = k.db.prepare('SELECT ct_utr FROM clients WHERE id = ?').get(k.clientId) as { ct_utr: string }
+      const row = k.db.prepare('SELECT status FROM data_issues WHERE id = ?').get(id) as { status: string }
+      if (who === 'staff') {
+        expect(r.ok && r.data.status, who).toBe('resolved')
+        expect({ ctUtr: client.ct_utr, status: row.status }, who).toEqual({ ctUtr: CT_UTR.other, status: 'resolved' })
+      } else {
+        expect(r.ok ? 'ok' : r.error.code, who).toBe('forbidden')
+        expect({ ctUtr: client.ct_utr, status: row.status }, who).toEqual({ ctUtr: CT_UTR.kept, status: 'open' })
       }
       clearHandlers()
       clearJobs()

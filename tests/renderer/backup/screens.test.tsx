@@ -3,19 +3,24 @@
  * The backup domain's screens: typing the key from the recovery sheet (a box
  * per group, slips named, pasting the whole key), Settings → Backups (what it
  * shows, Back up now, restore and delete asking first, partners only), the
- * recovery sheet prompt, the database status banner and the unlock page.
+ * recovery sheet prompt, the database status banner and the unlock page;
+ * and *The data folder* in Settings → Backups (P6.7, behind the
+ * networkFolders switch): both badges, **Move the practice…** explaining
+ * backup and restore and calling nothing, **Open the folder**, the read-only
+ * state, and the block's absence with the switch off.
  */
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { recoveryGroups } from '@shared/contracts/backup'
+import { recoveryGroups } from '@shared/domain/recovery'
 import { RecoveryKeyInput, emptyRecoveryGroups } from '@renderer/components/recovery/RecoveryKeyInput'
 import { RecoveryPrompt } from '@renderer/components/recovery/RecoveryPrompt'
 import { UnlockApp } from '@renderer/components/recovery/UnlockApp'
 import { DatabaseStatusBanner } from '@renderer/components/system/DatabaseStatusBanner'
 import BackupsSection from '@renderer/screens/settings/BackupsSection'
 import { backup, callsTo, installBridge, ok, overview, refuse, renderWithApp, sheet } from './kit'
+import { licenceStatus } from '../licence/fixtures'
 
 afterEach(() => {
   cleanup()
@@ -153,6 +158,115 @@ describe('Settings → Backups', () => {
     installBridge({ 'backup.status': () => ok(overview({ available: false, unavailableReason: 'The database key file can’t be read just now.' })), 'backup.list': () => ok([]) })
     renderWithApp(<BackupsSection />)
     expect(await screen.findByText('Backups can’t be made here')).toBeTruthy()
+  })
+})
+
+describe('Settings → Backups → The data folder', () => {
+  const LOCAL = 'C:\\Users\\Pat\\AppData\\Roaming\\AETERNA CRM'
+  const SHARE = '\\\\NAS01\\practice\\AETERNA CRM'
+  const backups = { 'backup.status': () => ok(overview()), 'backup.list': () => ok([]), 'recovery.status': () => ok(sheet()) }
+
+  /** Waits until the section and the block have read what they read on opening. */
+  async function settled(bridge: ReturnType<typeof installBridge>): Promise<void> {
+    expect(await screen.findByTestId('data-folder-path')).toBeTruthy()
+    await waitFor(() => {
+      for (const channel of ['backup.status', 'backup.list', 'recovery.status', 'licence.status', 'data.location']) expect(callsTo(bridge, channel).length).toBeGreaterThan(0)
+    })
+    await new Promise((r) => setTimeout(r, 20))
+  }
+
+  it('shows the path with the This PC badge, and opens the folder', async () => {
+    const bridge = installBridge({ ...backups, 'data.location': () => ok({ root: LOCAL, kind: 'local' }), 'system.openDataFolder': () => ok({ opened: true }) })
+    renderWithApp(<BackupsSection networkFolders />)
+    await settled(bridge)
+    const block = screen.getByTestId('data-folder-block')
+    expect(within(block).getByText('The data folder')).toBeTruthy()
+    expect(within(block).getByText('This PC')).toBeTruthy()
+    expect(within(block).queryByText('Shared network folder, one PC at a time')).toBeNull()
+    expect(screen.getByTestId('data-folder-path').textContent).toBe(LOCAL)
+    expect(within(block).getByText(/Kept in this PC’s own data folder/)).toBeTruthy()
+    expect(screen.getByText('Last backup')).toBeTruthy()
+    expect(callsTo(bridge, 'system.openDataFolder')).toHaveLength(0)
+    await userEvent.setup().click(screen.getByTestId('data-folder-open'))
+    await waitFor(() => expect(callsTo(bridge, 'system.openDataFolder')).toHaveLength(1))
+  })
+
+  it('shows a shared network folder with its badge', async () => {
+    const bridge = installBridge({ ...backups, 'data.location': () => ok({ root: SHARE, kind: 'network' }) })
+    renderWithApp(<BackupsSection networkFolders />)
+    await settled(bridge)
+    const block = screen.getByTestId('data-folder-block')
+    expect(within(block).getByText('Shared network folder, one PC at a time')).toBeTruthy()
+    expect(within(block).queryByText('This PC')).toBeNull()
+    expect(screen.getByTestId('data-folder-path').textContent).toBe(SHARE)
+    expect(within(block).getByText(/The key stays on each PC, never on the share/)).toBeTruthy()
+  })
+
+  it('explains moving the practice through a backup and a restore, and calls nothing', async () => {
+    const bridge = installBridge({ ...backups, 'data.location': () => ok({ root: SHARE, kind: 'network' }) })
+    renderWithApp(<BackupsSection networkFolders />)
+    await settled(bridge)
+    const before = bridge.calls.length
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('data-folder-move'))
+    const dialog = await screen.findByRole('dialog', { name: 'Move the practice' })
+    expect(within(dialog).getByText(/Nothing is moved from here/)).toBeTruthy()
+    const steps = within(dialog).getByTestId('data-folder-move-steps')
+    expect(within(steps).getByText('1. Make a backup here')).toBeTruthy()
+    expect(within(steps).getByText('2. Start AETERNA CRM in the new place')).toBeTruthy()
+    expect(within(steps).getByText('3. Restore the backup there')).toBeTruthy()
+    expect(within(steps).getByText(/make a new practice there through the first run/)).toBeTruthy()
+    expect(within(steps).getByText(/Type the key from the recovery sheet when asked/)).toBeTruthy()
+    expect(within(dialog).getByText(/nothing is deleted or changed/)).toBeTruthy()
+    const close = within(dialog)
+      .getAllByRole('button', { name: 'Close' })
+      .find((b) => !b.hasAttribute('data-dialog-close'))
+    expect(close).toBeTruthy()
+    await user.click(close as HTMLElement)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move the practice' })).toBeNull())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(bridge.calls.slice(before)).toEqual([])
+  })
+
+  it('is shown with its buttons off while AETERNA CRM is read-only', async () => {
+    const bridge = installBridge({
+      ...backups,
+      'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2026-10-01', graceEndsOn: '2026-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })),
+      'data.location': () => ok({ root: LOCAL, kind: 'local' }),
+      'system.openDataFolder': () => ok({ opened: true })
+    })
+    renderWithApp(<BackupsSection networkFolders />)
+    await settled(bridge)
+    const block = screen.getByTestId('data-folder-block')
+    await waitFor(() => expect(within(block).getByText(/AETERNA CRM is read-only because the licence ended/)).toBeTruthy())
+    expect(within(block).getByText('This PC')).toBeTruthy()
+    expect(screen.getByTestId('data-folder-path').textContent).toBe(LOCAL)
+    const move = screen.getByTestId('data-folder-move')
+    const open = screen.getByTestId('data-folder-open')
+    expect(move).toHaveProperty('disabled', true)
+    expect(open).toHaveProperty('disabled', true)
+    fireEvent.click(move)
+    fireEvent.click(open)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole('dialog', { name: 'Move the practice' })).toBeNull()
+    expect(callsTo(bridge, 'system.openDataFolder')).toHaveLength(0)
+  })
+
+  it('isn’t there with the switch off, and reads nothing; nor for managers', async () => {
+    const bridge = installBridge({ ...backups, 'data.location': () => ok({ root: LOCAL, kind: 'local' }) })
+    renderWithApp(<BackupsSection networkFolders={false} />)
+    expect(await screen.findByText('Last backup')).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('data-folder-block')).toBeNull()
+    expect(screen.queryByText('The data folder')).toBeNull()
+    expect(callsTo(bridge, 'data.location')).toHaveLength(0)
+    cleanup()
+    const managers = installBridge({ ...backups, 'backup.status': () => ok(overview({ canRestore: false })), 'recovery.status': () => ok(sheet({ canPrint: false })), 'data.location': () => ok({ root: LOCAL, kind: 'local' }) }, 'manager')
+    renderWithApp(<BackupsSection networkFolders />)
+    expect(await screen.findByText('Last backup')).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('data-folder-block')).toBeNull()
+    expect(callsTo(managers, 'data.location')).toHaveLength(0)
   })
 })
 

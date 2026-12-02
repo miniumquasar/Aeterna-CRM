@@ -4,7 +4,8 @@
  * file finds it as it was. Owned by the compliance domain.
  */
 import { create } from 'zustand'
-import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, isDeadlineKind, type DeadlineAssigneeFilter, type DeadlineKind, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
+import { DEFAULT_DUE_WINDOW, DUE_WINDOWS, type DeadlineAssigneeFilter, type DeadlineKind, type DeadlineRow, type DueWindow } from '@shared/contracts/compliance'
+import { isDeadlineKind } from '@shared/domain/deadlines'
 import type { RouteParams } from '@renderer/navigation/routes'
 
 export interface DeadlinesState {

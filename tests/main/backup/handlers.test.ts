@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { recoveryGroups } from '@shared/contracts/backup'
+import { recoveryGroups } from '@shared/domain/recovery'
 import { addStartupNotice, clearStartupNotices } from '@main/app/notices'
 import { personLinks, resetPersonLinkChecks } from '@main/auth/person-links'
 import { clearAllReauth } from '@main/auth/reauth'

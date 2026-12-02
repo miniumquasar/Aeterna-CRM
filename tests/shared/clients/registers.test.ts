@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normaliseTaxYear } from '@shared/contracts/clients'
+import { normaliseTaxYear } from '@shared/domain/clients'
 import { linkKindProblem, otherClientProblem, payeReferenceProblem, taxYearProblem, validateLinkInput } from '@shared/domain/registers'
 
 describe('the shared register rules', () => {

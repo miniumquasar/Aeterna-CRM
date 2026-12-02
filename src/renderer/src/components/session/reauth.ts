@@ -16,7 +16,7 @@
  * (through IdleWarning) and by the setup wizard.
  */
 import { create } from 'zustand'
-import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { ApiCallError, invoke } from '../../lib/api'
 
 export interface ReauthOptions {

@@ -12,7 +12,7 @@
  */
 import { civilDate, daysInMonth, isCivilDate, type CivilDate } from '@shared/domain/dates'
 import { checkAccountsOfficeReference, checkCompanyNumber, checkLetterCode, checkNino, checkPayeReference, checkPersonalCode, checkUtr, checkVatNumber, keptAsEntered, type ReferenceResult } from '@shared/domain/references'
-import { emailProblem, normaliseTaxYear } from '@shared/contracts/clients'
+import { emailProblem, normaliseTaxYear } from '@shared/domain/clients'
 
 export type CellValue = string | number | boolean | Date | null
 

@@ -36,8 +36,8 @@ import type { DeadlineDialogMode } from './useDeadlineDialog'
 import { stateFromParams, useDeadlinesState } from './deadlinesState'
 import { useDeadlineHealth, type DeadlineHealthState } from './health/useDeadlineHealth'
 
-/** Where an empty window's button goes: a wider window, and from Overdue the default one, the next 90 days. */
-export const NEXT_WINDOW: Record<DueWindow, DueWindow> = { overdue: DEFAULT_DUE_WINDOW, week: 'month', month: 'quarter', quarter: 'all', all: 'all' }
+/** Where an empty window's button goes: a wider window (from Later, every open one), and from Overdue the default one, the next 90 days. */
+export const NEXT_WINDOW: Record<DueWindow, DueWindow> = { overdue: DEFAULT_DUE_WINDOW, week: 'month', month: 'quarter', quarter: 'all', later: 'all', all: 'all' }
 
 /** The windows that leave the overdue rows out, so the screen shows them in their own section above the list (C6.14). */
 const OVERDUE_ABOVE: ReadonlySet<DueWindow> = new Set(['week', 'month', 'quarter'])

@@ -9,6 +9,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import {
   Activity,
+  ArchiveRestore,
   CalendarClock,
   CalendarDays,
   ChartColumn,
@@ -61,6 +62,7 @@ export const ROUTE_IDS = [
   'practice',
   'clientFile',
   'import',
+  'importCorrections',
   'data',
   'issues',
   'licence',
@@ -125,12 +127,14 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'settings', title: 'Settings', description: 'Appearance, firm, people, backups and more', group: 'system', icon: Settings, minRole: 'staff', screen: screen(() => import('../screens/settings/SettingsScreen')), keywords: ['preferences', 'appearance', 'theme'] },
   // ── No sidebar entry ──
   // Activity from the bell and Home, Onboarding gaps from Clients and Home,
-  // Practice details from Settings → Firm details; all from Go to….
+  // Practice details from Settings → Firm details, Import corrections from
+  // Import, Settings → Import and the import's done panel; all from Go to….
   { id: 'activity', title: 'Activity', description: 'Today’s changes, Companies House news and notifications', group: null, icon: Activity, minRole: 'staff', screen: screen(() => import('../screens/activity/ActivityScreen')), keywords: ['notifications', 'today'] },
   { id: 'onboardingGaps', title: 'Onboarding gaps', description: 'What each client still needs to provide', group: null, icon: ClipboardList, minRole: 'staff', screen: screen(() => import('../screens/compliance/OnboardingGapsScreen')), keywords: ['missing', 'requirements'] },
   { id: 'practice', title: 'Practice details', description: 'The firm’s own references and renewals', group: null, icon: Building, minRole: 'staff', screen: screen(() => import('../screens/practice/PracticeScreen')), keywords: ['firm', 'references', 'aml supervisor', 'insurance'] },
   { id: 'clientFile', title: 'Client file', description: 'One client’s record', group: null, icon: FolderOpen, minRole: 'staff', screen: screen(() => import('../screens/clients/ClientFileScreen')), requiredParams: ['clientId'] },
   { id: 'import', title: 'Import', description: 'Bring in the master workbook', group: null, icon: FileSpreadsheet, minRole: 'partner', screen: screen(() => import('../screens/import/ImportScreen')), keywords: ['workbook', 'excel', 'spreadsheet'] },
+  { id: 'importCorrections', title: 'Import corrections', description: 'What the import held back, to attach, file or discard', group: null, icon: ArchiveRestore, minRole: 'partner', screen: screen(() => import('../screens/import/CorrectionsScreen')), keywords: ['held', 'workbook', 'corrections'] },
   { id: 'data', title: 'Data explorer', description: 'Every register, searchable and sortable', group: null, icon: Database, minRole: 'manager', screen: screen(() => import('../screens/data/DataExplorer')), keywords: ['registers', 'tables'] },
   { id: 'issues', title: 'Data issues', description: 'Things in the data that need a look', group: null, icon: TriangleAlert, minRole: 'staff', screen: screen(() => import('../screens/data/IssuesScreen')), keywords: ['problems', 'checks'] },
   { id: 'licence', title: 'Licence', description: 'The licence, its validity and key entry', group: null, icon: KeyRound, minRole: 'staff', screen: screen(() => import('../screens/licence/LicenceScreen')), keywords: ['key', 'trial', 'renew'] },

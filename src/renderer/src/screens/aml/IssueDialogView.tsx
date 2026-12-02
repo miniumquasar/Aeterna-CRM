@@ -1,20 +1,24 @@
 /**
- * One data issue, drawn: what it is, the record it concerns with the way to
- * put it right, its history, a note, and its status (open, in progress,
- * resolved, waived with a reason). Visual only (CLAUDE.md, State Separation;
- * 03_UI_Spec §7.1): what it shows and does comes from useIssueDialog.ts
- * through IssueDialog.tsx. Owned by the aml domain.
+ * One data issue, drawn: what it is and its kind, the record it concerns
+ * with the way to put it right, its history, a note, and its status (open, in progress,
+ * resolved, waived with a reason); above them, when it was opened from a
+ * list of more than one, its place in the list with **Previous** and
+ * **Next**; for an open choose-a-value issue, its two values with **Use the
+ * workbook’s value** or **Use the rule’s date** (07_Onboarding_Corrections
+ * §9 row 5). Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): what
+ * it shows and does comes from useIssueDialog.ts through IssueDialog.tsx.
+ * Owned by the aml domain.
  */
 import type { ReactNode } from 'react'
-import { CircleCheck, ExternalLink, RotateCcw, Timer } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleCheck, ExternalLink, Replace, RotateCcw, Timer } from 'lucide-react'
 import type { DataIssue } from '@shared/contracts/aml'
 import { issueStatusChangeLabel } from '@shared/domain/aml'
-import { Field, GlassButton, GlassModal, Reference, TextArea } from '@renderer/components/ui'
+import { Field, GlassButton, GlassModal, GlassPanel, Reference, TextArea } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatDateTime } from '@renderer/lib/format'
 import { Fact, IssueStatusBadge, SeverityBadge } from './kit'
-import type { IssueDialogState } from './useIssueDialog'
+import type { IssueDialogState, IssueValueFix } from './useIssueDialog'
 
 export interface IssueDialogViewProps {
   issue: DataIssue
@@ -26,6 +30,7 @@ export interface IssueDialogViewProps {
 
 export function IssueDialogView({ issue: i, onClose, dialog: d, waiveDialog }: IssueDialogViewProps): JSX.Element {
   const pending = d.actions.pending
+  const busy = d.busy
   return (
     <GlassModal
       open
@@ -47,21 +52,21 @@ export function IssueDialogView({ issue: i, onClose, dialog: d, waiveDialog }: I
             </GlassButton>
           )}
           {d.isOpen && i.status !== 'in_progress' && (
-            <WriteButton variant="ghost" icon={Timer} loading={pending} onClick={d.markInProgress}>
+            <WriteButton variant="ghost" icon={Timer} loading={pending} disabled={busy} onClick={d.markInProgress}>
               Mark in progress
             </WriteButton>
           )}
           {d.isOpen && (
-            <WriteButton variant="ghost" onClick={d.openWaive} disabled={pending}>
+            <WriteButton variant="ghost" onClick={d.openWaive} disabled={busy}>
               Waive…
             </WriteButton>
           )}
           {d.isOpen ? (
-            <WriteButton variant="primary" icon={CircleCheck} loading={pending} onClick={d.markResolved} data-testid="issue-resolve">
+            <WriteButton variant="primary" icon={CircleCheck} loading={pending} disabled={busy} onClick={d.markResolved} data-testid="issue-resolve">
               Mark resolved
             </WriteButton>
           ) : (
-            <WriteButton variant="primary" icon={RotateCcw} loading={pending} onClick={d.reopen} data-testid="issue-reopen">
+            <WriteButton variant="primary" icon={RotateCcw} loading={pending} disabled={busy} onClick={d.reopen} data-testid="issue-reopen">
               Reopen
             </WriteButton>
           )}
@@ -69,9 +74,28 @@ export function IssueDialogView({ issue: i, onClose, dialog: d, waiveDialog }: I
       }
     >
       <div className="flex flex-col gap-5 pt-1">
+        {d.positionLabel && (
+          <nav aria-label="The issues in the list" className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-fg-muted" data-print="hide">
+            <span className="tabular" aria-live="polite" data-testid="issue-position">
+              {d.positionLabel}
+            </span>
+            <span className="flex items-center gap-2">
+              <GlassButton size="sm" variant="ghost" icon={ChevronLeft} disabled={!d.hasPrevious || busy} onClick={d.goPrevious} data-testid="issue-previous">
+                Previous
+              </GlassButton>
+              <GlassButton size="sm" variant="ghost" icon={ChevronRight} iconPosition="end" disabled={!d.hasNext || busy} onClick={d.goNext} data-testid="issue-next">
+                Next
+              </GlassButton>
+            </span>
+          </nav>
+        )}
         <ReadOnlyNote what="change issues" />
         {i.detail && <p className="text-sm leading-6 text-fg">{i.detail}</p>}
+        {d.fix && <ValueFix fix={d.fix} disabled={busy} />}
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
+          <Fact label="Kind" className="sm:col-span-2">
+            {i.kindLabel}
+          </Fact>
           <Fact label="Client">
             {i.client ? (
               <span className="flex items-center gap-2">
@@ -120,5 +144,23 @@ export function IssueDialogView({ issue: i, onClose, dialog: d, waiveDialog }: I
       </div>
       {d.waiving && waiveDialog}
     </GlassModal>
+  )
+}
+
+/** A choose-a-value issue's two values side by side, and the button that uses the other one. */
+function ValueFix({ fix, disabled }: { fix: IssueValueFix; disabled: boolean }): JSX.Element {
+  const shown = (value: string): ReactNode => (fix.references ? <Reference>{value}</Reference> : value)
+  return (
+    <GlassPanel as="section" tone="sunken" padding="sm" aria-label="The two values" data-testid="issue-values">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
+        <Fact label={fix.kept.label}>{shown(fix.kept.value)}</Fact>
+        <Fact label={fix.other.label}>{shown(fix.other.value)}</Fact>
+      </dl>
+      <div className="mt-3 flex justify-end">
+        <WriteButton size="sm" variant="secondary" icon={Replace} loading={fix.applying} disabled={disabled} onClick={fix.apply} data-testid="issue-use-value">
+          {fix.label}
+        </WriteButton>
+      </div>
+    </GlassPanel>
   )
 }

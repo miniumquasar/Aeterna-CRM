@@ -1,20 +1,23 @@
 /**
  * Deadlines as a calm, scannable table: due date (with how far off), what
- * it is, the client, who has it and its status; a row opens the deadline,
- * and its button marks it filed (or reopens a closed one). Used by the
- * Deadlines screen and the client file's Deadlines tab. Owned by the
- * compliance domain.
+ * it is, the client, who has it and its status, with the badge *Period in
+ * progress* under the status of an open row whose period has not ended (07
+ * §36.3; not a warning); a row opens the deadline, and its button marks it
+ * filed (or reopens a closed one). Used by the Deadlines screen and the
+ * client file's Deadlines tab. Owned by the compliance domain.
  */
 import type { ReactNode } from 'react'
 import { Check, RotateCcw } from 'lucide-react'
-import { doneWord, type DeadlineRow } from '@shared/contracts/compliance'
+import type { DeadlineRow } from '@shared/contracts/compliance'
+import { doneWord } from '@shared/domain/deadlines'
 import type { CivilDate } from '@shared/domain/dates'
-import { GlassTable, Reference, VisuallyHidden, type Column } from '@renderer/components/ui'
+import { GlassBadge, GlassTable, Reference, VisuallyHidden, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatDate } from '@renderer/lib/format'
 import { PersonChip } from '@renderer/screens/clients/kit/ui'
 import type { DeadlineDialogMode } from './DeadlineDialog'
 import { DeadlineName, DeadlineStatusBadge, DueCell, statusWords, useDeadlineActions } from './kit'
+import { periodBadge } from './deadlinesState'
 
 export interface DeadlineTableProps {
   caption: string
@@ -37,6 +40,9 @@ const URGENCY_ORDER = { overdue: 0, today: 1, soon: 2, upcoming: 3 } as const
  * row never sorts above live work.
  */
 const dueSortKey = (r: DeadlineRow): string => `${r.status === 'open' && r.historic ? '1' : '0'}${r.dueDate}`
+
+/** The *Period in progress* badge's words for an open row whose period has not ended (07 §36.3), or null: a closed row never carries it. */
+const openPeriodBadge = (r: DeadlineRow): string | null => (r.status === 'open' ? periodBadge(r) : null)
 
 export function DeadlineTable({ caption, rows, today, showClient = true, onOpen, loading, empty, keepOrder = false }: DeadlineTableProps): JSX.Element {
   const actions = useDeadlineActions()
@@ -64,7 +70,18 @@ export function DeadlineTable({ caption, rows, today, showClient = true, onOpen,
       header: 'Status',
       width: '8.5rem',
       sortValue: (r) => (r.status === 'open' ? (r.historic ? 5 : URGENCY_ORDER[r.urgency ?? 'upcoming']) : r.status === 'filed' ? 10 : 11),
-      cell: (r) => <DeadlineStatusBadge deadline={r} />
+      cell: (r) => {
+        const period = openPeriodBadge(r)
+        if (!period) return <DeadlineStatusBadge deadline={r} />
+        return (
+          <span className="flex flex-col items-start gap-1">
+            <DeadlineStatusBadge deadline={r} />
+            <GlassBadge size="sm" tone="neutral" dot>
+              {period}
+            </GlassBadge>
+          </span>
+        )
+      }
     },
     {
       id: 'action',
@@ -109,7 +126,10 @@ export function DeadlineTable({ caption, rows, today, showClient = true, onOpen,
       rows={rows}
       rowKey={(r) => r.id}
       onRowClick={(r) => onOpen(r, 'details')}
-      rowLabel={(r) => `Open ${r.kindLabel} for ${r.client.name}, due ${formatDate(r.dueDate)}, ${statusWords(r).label.toLowerCase()}`}
+      rowLabel={(r) => {
+        const period = openPeriodBadge(r)
+        return `Open ${r.kindLabel} for ${r.client.name}, due ${formatDate(r.dueDate)}, ${statusWords(r).label.toLowerCase()}${period ? `, ${period.toLowerCase()}` : ''}`
+      }}
       initialSort={keepOrder ? null : { columnId: 'due', direction: 'asc' }}
       loading={loading}
       empty={empty}

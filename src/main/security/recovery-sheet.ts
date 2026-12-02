@@ -10,7 +10,7 @@
  * except as the PDF the partner chose to save.
  */
 import { createHash } from 'node:crypto'
-import { parseRecoveryKey, recoveryGroups } from '@shared/contracts/backup'
+import { parseRecoveryKey, recoveryGroups } from '@shared/domain/recovery'
 import { formatInstant } from '@shared/domain/dates'
 import { PRODUCT_NAME, SUPPORT_EMAIL, SUPPORT_PHONE } from '@shared/product'
 

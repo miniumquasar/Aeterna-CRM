@@ -8,16 +8,12 @@
  * an ended one stays on file. Staff work on their own clients' services;
  * every change is in the audit log.
  */
-import {
-  CLIENT_LIMITS,
-  SERVICE_FREQUENCIES,
-  annualPence,
-  isServiceKey,
-  serviceLabel,
-  type ClientService,
-  type SaveServiceInput,
-  type ServiceFrequency
+import type {
+  ClientService,
+  SaveServiceInput,
+  ServiceFrequency
 } from '@shared/contracts/clients'
+import { CLIENT_LIMITS, SERVICE_FREQUENCIES, annualPence, isServiceKey, serviceLabel } from '@shared/domain/clients'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import { assertClientAccess } from '../../access/policy'

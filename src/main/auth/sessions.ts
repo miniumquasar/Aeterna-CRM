@@ -17,13 +17,10 @@
  *    screen goes back to sign-in even if nothing on it asks the main process
  *    anything.
  */
-import {
-  DEFAULT_IDLE_MINUTES,
-  IDLE_GRACE_SECONDS,
-  effectiveIdleMinutes,
-  isIdleChoice,
-  type SessionInfo
+import type {
+  SessionInfo
 } from '@shared/contracts/auth'
+import { DEFAULT_IDLE_MINUTES, IDLE_GRACE_SECONDS, effectiveIdleMinutes, isIdleChoice } from '@shared/domain/auth'
 import type { Actor, Role } from '@shared/domain/roles'
 import type { Db } from '../db/connection'
 import { getSetting } from '../db/settings'

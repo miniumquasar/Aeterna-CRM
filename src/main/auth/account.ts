@@ -5,7 +5,8 @@
  * same lock as signing in: someone at a PC left signed in can't keep
  * guessing.
  */
-import { effectiveIdleMinutes, idleLabel, isIdleChoice, type Account, type SignInEvent } from '@shared/contracts/auth'
+import type { Account, SignInEvent } from '@shared/contracts/auth'
+import { effectiveIdleMinutes, idleLabel, isIdleChoice } from '@shared/domain/auth'
 import type { Actor, Role } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import type { Db } from '../db/connection'

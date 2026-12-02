@@ -17,11 +17,21 @@
  * that: its copies outside the data folder are always in the real places,
  * so pointing AETERNA_DATA_DIR at a new folder can't restart the trial.
  *
+ * A network folder several PCs share (way 2, 07 §56.6), with the
+ * `networkFolders` switch on: the two copies in it, the data folder's file
+ * and the database's row, are marked shared, so they carry licence keys
+ * from PC to PC and are never checked against this PC's seal. Each PC's
+ * trial and seal live in its own two copies, beside the data folder and
+ * outside it. With the switch off, on a local root, and in an isolated run
+ * (whose copies are all inside its own data folder), nothing is marked.
+ *
  * Trust: an installed copy trusts only public-keys.ts (written by the vendor
  * tool's trust-file); a copy run from source also trusts the development key.
  */
 import { join } from 'node:path'
+import { SEVERAL_PCS } from '@shared/several-pcs'
 import type { Logger } from '../app/logger'
+import { dataRootKind, type DataRootKind } from '../app/paths'
 import type { Db } from '../db/connection'
 import { DEVELOPMENT_KEY_ID, DEVELOPMENT_PUBLIC_KEY } from './dev-key'
 import { readMachineIdentity, type MachineIdentity } from './machine'
@@ -43,6 +53,13 @@ export interface LicenceEnvironment {
   /** AETERNA_DATA_DIR is set: a test or smoke run. */
   dataDirOverridden: boolean
   reg?: RegRunner
+  /**
+   * The data folder's kind, as start-up worked it out (DataPaths.kind).
+   * When not given, `dataRootKind(dataRoot)`'s; asked only with the switch on.
+   */
+  rootKind?: DataRootKind
+  /** The `networkFolders` switch; `SEVERAL_PCS.networkFolders` (off until P9.59) when not given. */
+  networkFolders?: boolean
 }
 
 export const DATA_FOLDER_COPY = 'licence-state.json'
@@ -55,10 +72,20 @@ export function isolatedRun(env: Pick<LicenceEnvironment, 'packaged' | 'dataDirO
   return !env.packaged && env.dataDirOverridden
 }
 
-/** The copies other than the database's, in the order they are read. */
-export function licenceCopies(env: LicenceEnvironment): MarkerSink[] {
+/**
+ * True when the data folder's copy and the database's are shared (07 §56.6):
+ * the switch is on, the root is a network folder, and this isn't an isolated
+ * run. With the switch off the root's kind isn't worked out.
+ */
+export function sharesDataFolder(env: LicenceEnvironment): boolean {
+  if (!(env.networkFolders ?? SEVERAL_PCS.networkFolders) || isolatedRun(env)) return false
+  return (env.rootKind ?? dataRootKind(env.dataRoot, undefined, { networkFolders: true })) === 'network'
+}
+
+/** The copies other than the database's, in the order they are read; the data folder's is marked shared when `shared`. */
+export function licenceCopies(env: LicenceEnvironment, shared: boolean = sharesDataFolder(env)): MarkerSink[] {
   const reg = env.reg ?? runRegExe
-  const dataCopy = fileSink(join(env.dataRoot, DATA_FOLDER_COPY), 'data folder')
+  const dataCopy = fileSink(join(env.dataRoot, DATA_FOLDER_COPY), 'data folder', { shared })
   if (isolatedRun(env)) {
     return [
       dataCopy,
@@ -90,9 +117,11 @@ export interface BootOptions {
 /** Opens the licence service for this PC and makes it the one the gate asks. */
 export function bootLicence(o: BootOptions): LicenceService {
   const machine = o.machine ?? readMachineIdentity(o.env.platform, { reg: o.env.reg })
+  const shared = sharesDataFolder(o.env)
   const service = new LicenceService({
     db: o.db,
-    sinks: licenceCopies(o.env),
+    sharedDatabase: shared,
+    sinks: licenceCopies(o.env, shared),
     machine,
     trustedKeys: trustedKeysFor(o.env.packaged, o.trustedKeys),
     revoked: o.revoked ?? REVOKED,

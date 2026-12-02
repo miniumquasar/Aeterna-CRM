@@ -5,15 +5,16 @@
  * The session lives in the main process, bound to the window that signed in;
  * the renderer never holds a token. The rules both processes share (password
  * and username rules, idle choices, invitation codes, the firm's reference
- * checks) live in src/shared/domain/auth.ts and are re-exported here, so the
+ * checks) live in src/shared/domain/auth.ts, imported from there, so the
  * screens check as you type and the main process checks again before saving;
- * this file holds the request and response shapes and the channels.
+ * this file passes on their types and holds the request and response shapes
+ * and the channels.
  */
 import type { FirmDetails, FirmField, SetupStepId, SignInOutcome } from '../domain/auth'
 import type { Actor, Role } from '../domain/roles'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-export * from '../domain/auth'
+export type * from '../domain/auth'
 
 // ── Status and sign-in ──────────────────────────────────────────────────────
 

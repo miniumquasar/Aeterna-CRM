@@ -6,8 +6,11 @@
  * templates, the WhatsApp number rule, the ways email can be sent, the
  * conversation filters and the document categories. Pure, with no channels:
  * the request and response shapes and the channels stay in the contract
- * (src/shared/contracts/comms.ts), which re-exports everything here.
+ * (src/shared/contracts/comms.ts), which passes on this module's types. The
+ * contract also holds DEFAULT_TEMPLATES, the list the released migration 0801
+ * seeds from by that path; this module takes it from there and hands it on.
  */
+import { DEFAULT_TEMPLATES } from '../contracts/comms'
 import type { CivilDate } from './dates'
 
 // ── Channels of communication ───────────────────────────────────────────────
@@ -28,6 +31,15 @@ export const COMM_DIRECTIONS = ['outgoing', 'incoming'] as const
 export type CommDirection = (typeof COMM_DIRECTIONS)[number]
 
 export const COMM_DIRECTION_LABELS: Record<CommDirection, string> = { outgoing: 'To the client', incoming: 'From the client' }
+
+/** Whether an item on this channel went one way or the other: calls and messages do, notes and meetings don't. */
+export const channelHasDirection = (channel: CommChannel): boolean => channel !== 'note' && channel !== 'meeting'
+
+/** Which way an item logged by hand usually went: a call is usually one made, a message one received. */
+export const usualDirection = (channel: CommChannel): CommDirection => (channel === 'call' ? 'outgoing' : 'incoming')
+
+/** Whether an item on this channel takes how long it lasted: calls and meetings. */
+export const channelHasDuration = (channel: CommChannel): boolean => channel === 'call' || channel === 'meeting'
 
 /**
  * What happened to a message sent from the app:
@@ -229,176 +241,17 @@ export interface TemplateSeed {
   body: string
 }
 
+/** How a built-in template written here ends. 0801's seed has its own copy, with the list in the contract. */
 const SIGN_OFF = 'Kind regards\n\n{your_name}\n{firm_name}\n{firm_phone}'
 
-/** The templates every practice starts with. Built-in ones can be reset to this wording, not deleted. */
-export const DEFAULT_TEMPLATES: readonly TemplateSeed[] = [
-  {
-    key: 'fee_payment_reminder',
-    name: 'Fee Payment Reminder',
-    channel: 'both',
-    subject: 'Our invoice {invoice_number}: payment reminder',
-    body: `{greeting}
-
-A gentle reminder that our invoice {invoice_number}, dated {invoice_date}, fell due on {invoice_due}. {invoice_owed} is still outstanding.
-
-If you have already sent payment, thank you, and please ignore this note. Otherwise we would be grateful for payment within the next seven days. If anything about the invoice needs a word, do call us on {firm_phone}.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'records_request',
-    name: 'Records request for the year end',
-    channel: 'both',
-    subject: '{client_name}: records for the year ending {next_year_end}',
-    body: `{greeting}
-
-To prepare the accounts for {client_name} for the year ending {next_year_end}, we need:
-
-- bank statements for the whole year, for every business account;
-- sales and purchase invoices (or your bookkeeping software login);
-- details of any new loans, hire purchase or large purchases;
-- anything else you think we should know about.
-
-Please send what you have when convenient; we can work with partial records and chase the rest.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'accounts_approval',
-    name: 'Accounts ready for approval',
-    channel: 'email',
-    subject: '{client_name}: accounts ready for your approval',
-    body: `{greeting}
-
-The accounts for {client_name} for the year ending [year end] are ready for your approval. Please read through them and let us know of anything that looks wrong or that you would like explained.
-
-Once you are happy, sign and return the approval page and we will file them. The filing deadline is {deadline_date}, so a reply by [date] would give us comfortable time.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'vat_return_reminder',
-    name: 'VAT return reminder',
-    channel: 'both',
-    subject: 'VAT return: {deadline_period}',
-    body: `{greeting}
-
-Your VAT return for the {deadline_period} is due on {deadline_date}. To file it on time we need your sales and purchase records for the quarter by [date].
-
-If the bookkeeping is already up to date, just let us know and we will take it from there.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'self_assessment_reminder',
-    name: 'Self Assessment reminder',
-    channel: 'both',
-    subject: 'Your {tax_year} tax return',
-    body: `{greeting}
-
-Your Self Assessment tax return for the tax year {deadline_period} must reach HMRC by {deadline_date}. Filing early means knowing what tax is due well before the payment date.
-
-Please send us your income details for the year: employment (P60 and P11D), self-employment or property income and expenses, dividends, interest, pension contributions and anything else that came in.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'confirmation_statement_reminder',
-    name: 'Confirmation statement due',
-    channel: 'email',
-    subject: '{client_name}: confirmation statement due {deadline_date}',
-    body: `{greeting}
-
-The confirmation statement for {client_name} (company number {company_number}) is due at Companies House by {deadline_date}.
-
-Please confirm whether the registered office, the officers, the people with significant control and the shareholdings are all unchanged since last year, or tell us what has changed, and we will file it.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'corporation_tax_reminder',
-    name: 'Corporation Tax reminder',
-    channel: 'email',
-    subject: '{client_name}: Corporation Tax for the {deadline_period}',
-    body: `{greeting}
-
-A reminder that the Corporation Tax for {client_name} for the {deadline_period} is due on {deadline_date}. We will send the figures and HMRC's payment details as soon as the computation is final.
-
-If cash flow makes paying on time difficult, tell us early: HMRC will sometimes agree a payment plan if asked before the due date.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'deadline_reminder',
-    name: 'Deadline reminder',
-    channel: 'both',
-    subject: '{client_name}: {deadline_kind} due {deadline_date}',
-    body: `{greeting}
-
-A reminder that the {deadline} is due on {deadline_date}. Please let us know if there is anything you still need to send us for it.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'aml_documents_request',
-    name: 'Identity documents request (AML)',
-    channel: 'email',
-    subject: '{client_name}: identity documents we must hold',
-    body: `{greeting}
-
-As an accountancy practice we are required by the Money Laundering Regulations to verify the identity of every client and keep the evidence on file.
-
-For {client_name}, please let us have:
-
-- a copy of a current passport or photocard driving licence for each director, partner or owner;
-- a recent (under three months old) utility bill or bank statement showing their home address.
-
-We can take copies in the office, or you can send clear photographs or scans. The documents are kept securely and used for nothing else.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'engagement_letter',
-    name: 'Engagement letter to sign',
-    channel: 'email',
-    subject: '{client_name}: our letter of engagement',
-    body: `{greeting}
-
-Attached is our letter of engagement for {client_name}, setting out the work we will do, what we need from you and our fees. Please read it, sign where marked and return a copy to us so we can get started.
-
-Do ask if anything in it is unclear.
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'meeting_follow_up',
-    name: 'Follow-up after a meeting',
-    channel: 'email',
-    subject: 'Following our meeting on [date]',
-    body: `{greeting}
-
-Thank you for your time on [date]. To confirm what we agreed:
-
-- [what we will do]
-- [what you will send us]
-
-Our next step is [next step]. I will be in touch again by [date].
-
-${SIGN_OFF}`
-  },
-  {
-    key: 'general_update',
-    name: 'General check-in',
-    channel: 'both',
-    subject: 'Checking in from {firm_name}',
-    body: `{greeting}
-
-I hope all is well with {client_name}. Nothing is outstanding on our side at the moment; I just wanted to check whether there is anything coming up that we should know about, or anything we can help with.
-
-${SIGN_OFF}`
-  }
-]
+/**
+ * The templates every practice starts with; built-in ones can be reset to
+ * this wording, not deleted. The list itself is in the contract
+ * (src/shared/contracts/comms.ts): the released migration 0801 seeds from
+ * it by that path and is never edited, so it is taken from there and
+ * handed on, and every other importer takes it from this module.
+ */
+export { DEFAULT_TEMPLATES }
 
 export const DEFAULT_TEMPLATE_KEYS: ReadonlySet<string> = new Set(DEFAULT_TEMPLATES.map((t) => t.key))
 

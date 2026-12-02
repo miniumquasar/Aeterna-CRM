@@ -44,6 +44,22 @@
  *    no check.
  *  - With nobody on record the data never closes, and the jobs start at
  *    start-up as today.
+ *  - A network folder's steps (P9.55; 07 §58.2 item 6, §56.4, §58.4), given
+ *    as `afterClose` and `beforeOpen` (`networkFolderSteps` makes them from
+ *    the strict lease): last in the closing turn, on the open connection,
+ *    the newest audit entry is recorded as accepted (P9.53), and once the
+ *    connection has closed the folder's lock and today's lease file are let
+ *    go. Before each opening the strict lease is taken again, which can take
+ *    a while, so the call that opens waits for it through the gate's `ready`
+ *    (any other call that needs the data waits for the same opening); a lock
+ *    another PC holds refuses the opening with `unavailable` and §58.4's
+ *    words, and the data stays closed. The reopened file is then checked
+ *    against the newest entry this PC has accepted (P9.53) rather than against
+ *    the file closed, which another PC may have written to since; only its
+ *    newest migration must still match. The backup check opens the same way
+ *    and, while another PC has the folder, skips with a line in the log. A
+ *    touch nobody foresaw is refused, not opened: it can't wait for the folder.
+ *    Without the steps the controller is as above.
  */
 import { existsSync, statSync } from 'node:fs'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
@@ -54,6 +70,8 @@ import { DatabaseClosedError, holdCount, holdNames, hold, onIdle, type DatabaseG
 import type { DispatchGate } from '../ipc/registry'
 import { onSessionEnd as listenForSessionEnds } from '../ipc/context'
 import { initFieldCrypto } from '../security/field-crypto'
+import { checkAcceptedHead, OLDER_DATA_REFUSED, OlderDataError, recordAcceptedHead } from './accepted-head'
+import { LeaseInUseError, type DataLease, type HeldStrictLease } from './lease'
 import type { Logger } from './logger'
 import { PlainError } from './plain-error'
 
@@ -92,8 +110,12 @@ const NO_DATABASE: ReadonlySet<string> = new Set(NO_DATABASE_CHANNELS)
 /** The id the controller listens for session ends under (context's onSessionEnd). */
 export const SESSION_END_LISTENER = 'app.autoClose'
 
-/** Why the data couldn't be opened again (§53.7), and the sentence the person sees for each. */
-export type OpeningProblem = 'key' | 'busy' | 'changed' | 'other' | 'quitting'
+/**
+ * Why the data couldn't be opened again (§53.7), and the sentence the person sees for each. A network folder's steps
+ * (P9.55) add three: another PC has the folder (`elsewhere`, which names it when it can, §58.4), the folder holds older
+ * data than this PC has accepted (`older`, 07 §58.3), and the folder can't be reached (`folder`).
+ */
+export type OpeningProblem = 'key' | 'busy' | 'changed' | 'other' | 'quitting' | 'elsewhere' | 'older' | 'folder'
 
 export const OPENING_MESSAGES: Readonly<Record<OpeningProblem, string>> = {
   key:
@@ -106,15 +128,33 @@ export const OPENING_MESSAGES: Readonly<Record<OpeningProblem, string>> = {
     'The practice’s data file was changed or moved while it was closed, so it hasn’t been opened. ' +
     'Close AETERNA CRM and start it again: start-up checks the file and says what it finds.',
   other: 'The practice’s data couldn’t be opened just now. Close AETERNA CRM and start it again: start-up checks the file and says what it finds.',
-  quitting: 'AETERNA CRM is closing, so the practice’s data isn’t opened again.'
+  quitting: 'AETERNA CRM is closing, so the practice’s data isn’t opened again.',
+  elsewhere: 'The practice’s data is open on another PC. You can sign in here once it has been signed out there.',
+  older: OLDER_DATA_REFUSED,
+  folder:
+    'The practice’s shared folder couldn’t be reached just now, so its data hasn’t been opened. Try again in a moment; ' +
+    'if it keeps happening, check this PC’s connection to the folder.'
 }
 
-/** The data couldn't be opened again; the message is the person's (OPENING_MESSAGES). */
+/**
+ * §58.4's words while another PC holds the folder: "The practice's data is open on *PC-NAME* (*Jane*) since *09:12*.
+ * You can sign in here once it has been signed out there." Without a holder, OPENING_MESSAGES.elsewhere.
+ */
+export function inUseElsewhereMessage(holder: DataLease | null): string {
+  if (!holder) return OPENING_MESSAGES.elsewhere
+  const then = 'You can sign in here once it has been signed out there.'
+  const who = holder.user ? `${holder.pc} (${holder.user})` : holder.pc
+  const since = new Date(holder.since)
+  if (Number.isNaN(since.getTime())) return `The practice’s data is open on ${who}. ${then}`
+  return `The practice’s data is open on ${who} since ${since.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. ${then}`
+}
+
+/** The data couldn't be opened again; the message is the person's (OPENING_MESSAGES, or the words a step gives). */
 export class OpeningError extends PlainError {
   readonly problem: OpeningProblem
 
-  constructor(problem: OpeningProblem, options?: { cause?: unknown }) {
-    super(OPENING_MESSAGES[problem], options)
+  constructor(problem: OpeningProblem, options?: { cause?: unknown; message?: string }) {
+    super(options?.message ?? OPENING_MESSAGES[problem], options?.cause === undefined ? undefined : { cause: options.cause })
     this.name = 'OpeningError'
     this.problem = problem
   }
@@ -153,6 +193,31 @@ export interface ControllerJobs {
   startKept?(): void
 }
 
+/** A network folder's step once the data has closed (P9.55; 07 §58.2 item 6). */
+export interface AfterCloseStep {
+  /**
+   * Last in the closing turn, on the open connection: the jobs have stopped and the checkpoint has run, so nothing
+   * more is written to it. A throw stands closing down, as any step before the close does.
+   */
+  atClosing?(db: Db): void
+  /** Once the connection has closed (the point of no return), before the forgetting. A throw is logged; the data is closed all the same. */
+  run(): void
+}
+
+/** A network folder's step before each opening (P9.55; 07 §58.2 item 6, §58.4). */
+export interface BeforeOpenStep {
+  /**
+   * Before the key is read, `why` saying what the opening is for. It may take a while: the call that opens waits for
+   * it through the gate's `ready`, and any other call that needs the data waits for the same opening. An OpeningError
+   * refuses the opening in its words; anything else with OPENING_MESSAGES.other. The data then stays closed.
+   */
+  run(why: string): void | Promise<void>
+  /** On the reopened connection, before it is attached: a throw refuses the opening as `run`'s do, and the connection is closed. */
+  check?(db: Db): void
+  /** The opening didn't happen after `run` went through (a later step refused it, or the app is quitting): undo what `run` did. */
+  undo?(): void
+}
+
 export interface AutoCloseDeps {
   /** The gate whose handle the app holds as its database: the controller attaches, detaches and opens through it. */
   database: DatabaseGate
@@ -178,6 +243,15 @@ export interface AutoCloseDeps {
   loadFieldKeys?: (key: string) => void
   /** Replaces context's onSessionEnd (tests). */
   onSessionEnd?: (id: string, listener: () => void) => void
+  /** A network folder's step once the data has closed (P9.55, `networkFolderSteps`). Without it nothing runs after the close but the forgetting. */
+  afterClose?: AfterCloseStep
+  /**
+   * A network folder's step before each opening (P9.55, `networkFolderSteps`). With it every opening waits for the
+   * step: a call through the gate's `ready`, the backup check after it; a touch nobody foresaw is refused rather than
+   * opened; and the reopened file isn't compared with the one closed (another PC may have written to it since), only
+   * its newest migration, the step's own check standing in. Without it every opening is as §53.7 says.
+   */
+  beforeOpen?: BeforeOpenStep
 }
 
 export type AutoCloseState = 'open' | 'closed'
@@ -267,6 +341,10 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
   let checkTimer: ReturnType<typeof setTimeout> | null = null
   /** When the file was last opened, or tried, for the automatic backup (ms). */
   let lastBackupOpening = Number.NEGATIVE_INFINITY
+  /** The opening under way after the step before it (P9.55): every call that needs the data, and the backup check, waits for this one. */
+  let opening: Promise<void> | null = null
+  /** What `ready` gives each call `enter` let in to wait for that opening, by sender and channel, in the order they came. */
+  const waitingCalls = new Map<string, Array<Promise<Result<unknown> | undefined>>>()
 
   const considering = (): boolean => timer !== null || stopWaiting !== null || takingCopy
 
@@ -382,6 +460,11 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
       } catch (err) {
         return standDown('the checkpoint', err)
       }
+      try {
+        deps.afterClose?.atClosing?.(database.handle)
+      } catch (err) {
+        return standDown('the last step before the close', err)
+      }
       const connection = database.detach()
       try {
         connection?.close()
@@ -398,6 +481,13 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
       copy = taken
       closed = { file: stampOf(file), migration }
       backupDue = due
+      if (deps.afterClose) {
+        try {
+          deps.afterClose.run()
+        } catch (err) {
+          log.error('The step after closing the practice’s data failed; it is closed all the same.', err)
+        }
+      }
       for (const step of deps.forget) {
         try {
           step.run()
@@ -410,6 +500,19 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
     } finally {
       closingTurn = false
     }
+  }
+
+  /** A step's refusal as the opening's (P9.55), logged: its own words for an OpeningError, OPENING_MESSAGES.other for anything else. */
+  const stepRefusal = (why: string, cause: unknown, detail: string): OpeningError => {
+    if (cause instanceof OpeningError) {
+      const line = `The practice’s data isn’t opened for ${why}: ${cause.message}`
+      // Another PC having the folder is expected on a shared folder; anything else is worth a warning.
+      if (cause.problem === 'elsewhere') log.info(line)
+      else log.warn(line, cause.cause)
+      return cause
+    }
+    log.warn(`The practice’s data couldn’t be opened for ${why}: ${detail}`, cause)
+    return new OpeningError('other', { cause })
   }
 
   /** The opening steps of §53.7. Throws an OpeningError; the state is then still closed. */
@@ -425,12 +528,16 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
     } catch (cause) {
       throw refuse('key', 'the database key couldn’t be read.', cause)
     }
-    const now = stampOf(file)
-    const journal = [`${file}-wal`, `${file}-journal`].find((f) => existsSync(f))
-    if (!now || !closed.file || now.size !== closed.file.size || now.modified !== closed.file.modified || journal) {
-      const seen = now ? `${now.size} bytes, modified ${new Date(now.modified).toISOString()}` : 'no file'
-      const was = closed.file ? `${closed.file.size} bytes, modified ${new Date(closed.file.modified).toISOString()}` : 'not known'
-      throw refuse('changed', `the file isn’t the one that was closed (now ${seen}${journal ? `, with ${journal} beside it` : ''}; at closing ${was}).`)
+    // With the step before an opening (a network folder), another PC may have written to the file since it was let go:
+    // the step's own check stands in for this one (P9.55).
+    if (!deps.beforeOpen) {
+      const now = stampOf(file)
+      const journal = [`${file}-wal`, `${file}-journal`].find((f) => existsSync(f))
+      if (!now || !closed.file || now.size !== closed.file.size || now.modified !== closed.file.modified || journal) {
+        const seen = now ? `${now.size} bytes, modified ${new Date(now.modified).toISOString()}` : 'no file'
+        const was = closed.file ? `${closed.file.size} bytes, modified ${new Date(closed.file.modified).toISOString()}` : 'not known'
+        throw refuse('changed', `the file isn’t the one that was closed (now ${seen}${journal ? `, with ${journal} beside it` : ''}; at closing ${was}).`)
+      }
     }
     let db: Db
     try {
@@ -441,6 +548,14 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
     try {
       const newest = newestMigration(db)
       if (newest !== closed.migration) throw refuse('changed', `its newest migration is ${newest ?? 'none'}, not ${closed.migration ?? 'none'} as at closing.`)
+      const step = deps.beforeOpen
+      if (step?.check) {
+        try {
+          step.check(db)
+        } catch (cause) {
+          throw stepRefusal(why, cause, 'the check of the opened file refused it.')
+        }
+      }
       loadFieldKeys(key)
     } catch (cause) {
       try {
@@ -457,10 +572,51 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
     log.info(`The practice’s data is open again, for ${why}.`)
   }
 
+  /**
+   * The opening after the step before it (P9.55): the step, then §53.7's steps. One at a time: a call that needs the
+   * data while one is under way waits for it. Rejects with an OpeningError, the state still closed and the step undone.
+   */
+  const openAfterStep = (why: string): Promise<void> => {
+    if (opening) return opening
+    const step = deps.beforeOpen
+    const run = async (): Promise<void> => {
+      if (quitting) throw new OpeningError('quitting')
+      if (!step) throw new OpeningError('other')
+      try {
+        await step.run(why)
+      } catch (cause) {
+        throw stepRefusal(why, cause, 'the step before opening it didn’t go through.')
+      }
+      try {
+        openNow(why)
+      } catch (err) {
+        try {
+          step.undo?.()
+        } catch (undoErr) {
+          log.error('Undoing the step before an opening that didn’t happen failed.', undoErr)
+        }
+        throw err
+      }
+    }
+    const under = run().finally(() => {
+      opening = null
+    })
+    opening = under
+    return under
+  }
+
   /** Something this design didn't foresee touched the closed handle: open for it, say who, and close again. */
   database.setOpener(function openOnTouch(member: string): void {
     if (closingTurn || quitting || state !== 'closed') throw new DatabaseClosedError(member)
     const caller = callerOf(new Error().stack)
+    if (deps.beforeOpen) {
+      // A network folder is taken again only for what can wait for it: a call, or the backup check (P9.55).
+      log.warn(
+        `The practice’s data was touched with nobody signed in, for ${member} from ${caller}; it isn’t opened for that, ` +
+          'as the shared folder is taken again only for a call that can wait for it.'
+      )
+      throw new DatabaseClosedError(member)
+    }
     openNow(`${member}, from ${caller}`)
     log.warn(`The practice’s data was opened with nobody signed in, for ${member} from ${caller}; it closes again in ${CLOSE_AFTER_MS / 1000} seconds.`)
     schedule(CLOSE_AFTER_MS)
@@ -520,22 +676,45 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
 
   /** One look while closed: nothing until a backup is due; then, at most once an hour, the opening and today's daily step under a hold. */
   function backupCheck(): void {
-    if (!backups || state !== 'closed' || quitting || backupDue === null) return
+    if (!backups || state !== 'closed' || quitting || backupDue === null || opening) return
     const at = now().getTime()
     if (backupDue > at || at - lastBackupOpening < BACKUP_OPENING_GAP_MS) return
     lastBackupOpening = at
+    if (deps.beforeOpen) {
+      // A network folder: the opening waits for the folder (P9.55). A failure is logged by the opening, with its cause.
+      openAfterStep('the automatic backup')
+        .then(runDailyStep, backupNotOpened)
+        .catch((err: unknown) => log.error('The backup check met a failure nobody foresaw; it looks again in 5 minutes.', err))
+      return
+    }
     try {
       // A failure is logged by openNow, with its cause.
       openNow('the automatic backup')
     } catch (err) {
-      const reason = err instanceof OpeningError ? err.message : OPENING_MESSAGES.other
-      try {
-        backups.notify(BACKUP_FAILED_TITLE, `${reason} It is tried again in an hour.`)
-      } catch (notifyErr) {
-        log.warn('The desktop notice that the automatic backup didn’t work couldn’t be shown.', notifyErr)
-      }
+      backupNotOpened(err)
       return
     }
+    runDailyStep()
+  }
+
+  /** The data couldn't be opened for the automatic backup: the desktop notice, or, while another PC has the folder, a line in the log alone (§56.4). */
+  function backupNotOpened(err: unknown): void {
+    if (!backups) return
+    if (err instanceof OpeningError && err.problem === 'elsewhere') {
+      log.info('The automatic backup is skipped while another PC has the practice’s data; the check looks again in an hour.')
+      return
+    }
+    const reason = err instanceof OpeningError ? err.message : OPENING_MESSAGES.other
+    try {
+      backups.notify(BACKUP_FAILED_TITLE, `${reason} It is tried again in an hour.`)
+    } catch (notifyErr) {
+      log.warn('The desktop notice that the automatic backup didn’t work couldn’t be shown.', notifyErr)
+    }
+  }
+
+  /** Today's daily step on the data opened for it, under a hold. */
+  function runDailyStep(): void {
+    if (!backups) return
     const release = hold(BACKUP_CHECK_HOLD)
     void (async () => {
       try {
@@ -559,6 +738,7 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
 
   const gate: DispatchGate = {
     enter(channel, senderId) {
+      let waiting: Promise<Result<unknown> | undefined> | null = null
       if (state === 'closed') {
         if ((COPIED_CHANNELS as readonly string[]).includes(channel)) {
           const answer = copy[ANSWERED_FROM[channel as (typeof COPIED_CHANNELS)[number]]]
@@ -566,11 +746,22 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
         }
         if (!NO_DATABASE.has(channel)) {
           if (CHANNELS[channel].auth !== 'public') return fail('unauthenticated', 'Sign in to carry on.')
-          try {
-            openNow(channel)
-          } catch (err) {
-            if (err instanceof OpeningError) return fail('unavailable', err.message)
-            throw err
+          if (deps.beforeOpen) {
+            // The call is let in, holding the data, and waits for the opening through `ready` (P9.55).
+            waiting = openAfterStep(channel).then(
+              (): Result<unknown> | undefined => undefined,
+              (err: unknown): Result<unknown> => {
+                if (err instanceof OpeningError) return fail('unavailable', err.message)
+                throw err
+              }
+            )
+          } else {
+            try {
+              openNow(channel)
+            } catch (err) {
+              if (err instanceof OpeningError) return fail('unavailable', err.message)
+              throw err
+            }
           }
         }
       }
@@ -578,7 +769,19 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
       const releases = callHolds.get(key) ?? []
       releases.push(hold(channel))
       callHolds.set(key, releases)
+      if (waiting) {
+        const queue = waitingCalls.get(key) ?? []
+        queue.push(waiting)
+        waitingCalls.set(key, queue)
+      }
       return undefined
+    },
+    ready(channel, senderId) {
+      const key = callKey(channel, senderId)
+      const queue = waitingCalls.get(key)
+      const waiting = queue?.shift()
+      if (queue && queue.length === 0) waitingCalls.delete(key)
+      return waiting
     },
     leave(channel, senderId) {
       const key = callKey(channel, senderId)
@@ -621,6 +824,126 @@ export function createAutoClose(deps: AutoCloseDeps): AutoCloseController {
       quitting = true
       dropClosing()
       stopBackupCheck()
+    }
+  }
+}
+
+/** What a network folder's steps are made from (P9.55): the strict lease step 2 took, and how to take it again. */
+export interface NetworkFolderStepsOptions {
+  /** The strict lease start-up's step 2 took (P9.44): let go each time the data has closed. */
+  lease: HeldStrictLease
+  /**
+   * Takes the strict lease again without the in-use window: step 2's holder and its `onLost`, and no stale lock, so a
+   * lock another PC holds refuses at once (LeaseInUseError) and only a lock this PC left behind is taken back.
+   */
+  takeAgain(): Promise<HeldStrictLease>
+  /** This PC's record of the newest audit entry it has accepted from the folder (acceptedHeadFile, P9.53). */
+  headFile: string
+  now?: () => Date
+  log: Logger
+}
+
+/**
+ * The strict lease as it is now, whichever was taken last, for what holds on to one for the whole run: the lease
+ * gate's check before a write, the jobs' and the wake's checks, and the release at quit. While the folder is let go,
+ * `held` is false and `check()` answers `held`: the data is closed, so nothing can be lost until it is taken again.
+ */
+export interface FollowedLease extends HeldStrictLease {
+  readonly held: boolean
+}
+
+export interface NetworkFolderSteps {
+  /** For the controller's `afterClose`: the newest audit entry recorded as accepted, then the folder let go. */
+  afterClose: AfterCloseStep
+  /** For the controller's `beforeOpen`: the folder taken again, and the opened file checked against what this PC has accepted. */
+  beforeOpen: BeforeOpenStep
+  lease: FollowedLease
+}
+
+/**
+ * A network folder's steps for the controller (P9.55; 07 §58.2 item 6, §56.4, §58.3, §58.4). Last in the closing turn
+ * the newest audit entry is recorded as the newest this PC has accepted (recordAcceptedHead, P9.53; a failure is
+ * logged and the record before it kept); once the connection has closed the lock and today's lease file are let go,
+ * each only while it is still this PC's. Before an opening the strict lease is taken again: another PC's lock refuses
+ * it in §58.4's words (`elsewhere`), a folder that can't be reached as `folder`. The opened file is then checked
+ * (checkAcceptedHead, P9.53): older data than this PC has accepted is refused in §58.3's words (`older`). An opening
+ * that doesn't happen lets the folder go again.
+ */
+export function networkFolderSteps(o: NetworkFolderStepsOptions): NetworkFolderSteps {
+  const now = o.now ?? (() => new Date())
+  /** The lease while this PC holds the folder; null while it is let go. */
+  let current: HeldStrictLease | null = o.lease
+  /** The last lease held: its lock and lease still name this PC's last hold once it is let go. */
+  let last: HeldStrictLease = o.lease
+  /** True once `run` has taken the folder for the opening under way: `undo` lets it go again. */
+  let takenForOpening = false
+
+  const letGo = (): void => {
+    const held = current
+    current = null
+    held?.release()
+  }
+
+  return {
+    afterClose: {
+      atClosing(db) {
+        try {
+          const recorded = recordAcceptedHead(db, o.headFile, now())
+          if (recorded.state === 'recorded') o.log.info(`The newest audit entry accepted from the network folder is recorded at closing: ${recorded.head.id}.`)
+        } catch (err) {
+          o.log.warn('The newest audit entry accepted from the network folder couldn’t be recorded at closing; the record before it is kept.', err)
+        }
+      },
+      run() {
+        takenForOpening = false
+        if (!current) return
+        letGo()
+        o.log.info('The network folder is let go: another PC can open the practice’s data now.')
+      }
+    },
+    beforeOpen: {
+      async run(why) {
+        takenForOpening = false
+        if (current) return
+        let taken: HeldStrictLease
+        try {
+          taken = await o.takeAgain()
+        } catch (err) {
+          if (err instanceof LeaseInUseError) throw new OpeningError('elsewhere', { message: inUseElsewhereMessage(err.lease), cause: err })
+          throw new OpeningError('folder', { cause: err })
+        }
+        current = taken
+        last = taken
+        takenForOpening = true
+        o.log.info(`The network folder is taken again, for ${why}.`)
+      },
+      check(db) {
+        try {
+          checkAcceptedHead(db, o.headFile)
+        } catch (err) {
+          if (err instanceof OlderDataError) throw new OpeningError('older', { cause: err })
+          throw err
+        }
+      },
+      undo() {
+        if (!takenForOpening) return
+        takenForOpening = false
+        letGo()
+        o.log.info('The network folder is let go again: the practice’s data wasn’t opened.')
+      }
+    },
+    lease: {
+      get lock() {
+        return (current ?? last).lock
+      },
+      get lease() {
+        return (current ?? last).lease
+      },
+      get held() {
+        return current !== null
+      },
+      check: () => (current ? current.check() : 'held'),
+      release: letGo
     }
   }
 }

@@ -29,7 +29,7 @@ import {
   type LicencePayload
 } from '@main/licence/format'
 import * as ed25519 from '@main/licence/ed25519'
-import { KEY_MAX_CHARS, KEY_MIN_CHARS } from '@shared/contracts/licence'
+import { KEY_MAX_CHARS, KEY_MIN_CHARS } from '@shared/domain/licence-keys'
 import { issueHmrcSecret } from '../../../tools/licence-generator/issue'
 import { vendor, type Vendor } from './helpers'
 

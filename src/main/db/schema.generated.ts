@@ -30,7 +30,8 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'created_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'created_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
-      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 }
+      { name: 'updated_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
+      { name: 'ct_notice_served_on', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
@@ -753,7 +754,8 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'note', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
       { name: 'status_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
-      { name: 'status_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
+      { name: 'status_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'params_json', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
@@ -2390,6 +2392,7 @@ export interface AccountingPeriodsRow {
   updated_at: string
   created_by: number | null
   updated_by: number | null
+  ct_notice_served_on: string | null
 }
 
 /** A row of `agent_authorisations`. */
@@ -2839,6 +2842,7 @@ export interface DataIssuesRow {
   note: string | null
   status_by: number | null
   status_at: string | null
+  params_json: string | null
 }
 
 /** A row of `deadlines`. */

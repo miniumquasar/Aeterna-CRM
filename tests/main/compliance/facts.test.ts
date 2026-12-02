@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSession } from '@main/auth/service'
 import { bindSession } from '@main/ipc/context'
 import { clearDeadlineFactSources, regenerateAllDeadlines, regenerateDeadlines, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
@@ -391,5 +391,179 @@ describe('the accounts on file: the anchors periods of account end on (P7.26, 07
     const elm = await p.client('Elm Florists Ltd', ALDER, ['confirmation_statement'])
     source('integrations.test', { [elm]: { accountsOnFile: ['2026-03-31'] } as SuppliedDeadlineFacts })
     expect(factsOf(elm).accountsOnFile).toBeUndefined()
+  })
+})
+
+describe('the recorded accounting periods: every client’s in one query, on to the rules (P7.47, 07 §36.7)', () => {
+  let p: Practice
+  beforeEach(() => {
+    p = practice()
+  })
+  afterEach(() => clearDeadlineFactSources())
+
+  const rowsOf = (...ids: number[]): ClientFactsRow[] => ids.map((id) => clientFactsRow(p.db, id)!)
+  /** An accounting_periods row stored for the client: a person's year to 31 Mar 2027, with the values given over it. */
+  const period = (clientId: number, values: Record<string, unknown> = {}): number => {
+    const row: Record<string, unknown> = { client_id: clientId, scope: 'accounts', starts_on: '2026-04-01', ends_on: '2027-03-31', change: 'one_off', reason: 'Recorded for the test', ...values }
+    const cols = Object.keys(row)
+    return Number(
+      p.db
+        .prepare(`INSERT INTO accounting_periods (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
+        .run(...cols.map((c) => row[c])).lastInsertRowid
+    )
+  }
+  /** What `run` gives, and the statements that read accounting_periods while it ran. */
+  const reading = <T>(run: () => T): { result: T; reads: string[] } => {
+    const prepare = vi.spyOn(p.db, 'prepare')
+    try {
+      const result = run()
+      return { result, reads: prepare.mock.calls.map(([sql]) => String(sql)).filter((sql) => sql.includes('FROM accounting_periods')) }
+    } finally {
+      prepare.mockRestore()
+    }
+  }
+
+  it('gives each client its own periods, read in one query for them all, with every value the rules use', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', ALDER, ['accounts', 'ct600'])
+    const birch = await p.client('Birch Joinery Ltd', { ...ALDER, companyNumber: '07654321' }, ['accounts', 'ct600'])
+    const cedar = await p.client('Cedar Joinery Ltd', { ...ALDER, companyNumber: '07111111' }, ['accounts', 'ct600'])
+    const elm = await p.client('Elm Florists Ltd', { ...ALDER, companyNumber: '07222222' }, ['accounts', 'ct600'])
+    // Alder: a Corporation Tax period of its own, and the period of account it is part of, extended by an AA01, with HMRC's notice to file.
+    const ctOnly = period(alder, { scope: 'ct', ct_notice_served_on: '2028-02-15', reason: 'HMRC’s first Corporation Tax period' })
+    const extended = period(alder, {
+      ends_on: '2027-06-30',
+      change: 'extended',
+      notice_on: '2026-12-01',
+      ct_notice_served_on: '2028-08-15',
+      evidence: 'AA01 filed on 1 Dec 2026',
+      reason: 'Extended to line up with the parent'
+    })
+    // Birch: Companies House's period, shortened, recorded as Companies House holds it.
+    const shortened = period(birch, { ends_on: '2026-12-31', change: 'shortened', notice_on: '2026-10-15', origin: 'companies_house', reason: 'Companies House shows the period shortened' })
+    // Elm: in administration, extended to 30 months with a partner's exception; and the year before, made up to Saturday 28 Mar 2026, within 7 days of its reference date (CA 2006 s390(3)).
+    const administration = period(elm, {
+      ends_on: '2028-09-30',
+      change: 'extended',
+      notice_on: '2026-09-01',
+      limit_exception: 'administration',
+      limit_exception_reason: 'The company is in administration',
+      evidence: 'The administrator’s statement of proposals'
+    })
+    const madeUpEarly = period(elm, { starts_on: '2025-04-01', ends_on: '2026-03-28', reference_date: '2026-03-31', reason: 'Made up to the last Saturday of March' })
+
+    const rows = rowsOf(alder, birch, cedar, elm)
+    const { result: facts, reads } = reading(() => loadFacts(p.db, rows, NOW))
+    expect(reads).toHaveLength(1)
+    // Periods of account first, then Corporation Tax periods, each by its end.
+    expect(facts.get(alder)!.accountingPeriods).toEqual([
+      {
+        id: extended,
+        scope: 'accounts',
+        startsOn: '2026-04-01',
+        endsOn: '2027-06-30',
+        change: 'extended',
+        origin: 'person',
+        referenceDate: null,
+        noticeOn: '2026-12-01',
+        ctNoticeServedOn: '2028-08-15',
+        limitException: null,
+        evidence: 'AA01 filed on 1 Dec 2026'
+      },
+      {
+        id: ctOnly,
+        scope: 'ct',
+        startsOn: '2026-04-01',
+        endsOn: '2027-03-31',
+        change: 'one_off',
+        origin: 'person',
+        referenceDate: null,
+        noticeOn: null,
+        ctNoticeServedOn: '2028-02-15',
+        limitException: null,
+        evidence: null
+      }
+    ])
+    expect(facts.get(birch)!.accountingPeriods).toEqual([
+      {
+        id: shortened,
+        scope: 'accounts',
+        startsOn: '2026-04-01',
+        endsOn: '2026-12-31',
+        change: 'shortened',
+        origin: 'companies_house',
+        referenceDate: null,
+        noticeOn: '2026-10-15',
+        ctNoticeServedOn: null,
+        limitException: null,
+        evidence: null
+      }
+    ])
+    expect(facts.get(cedar)!.accountingPeriods).toEqual([])
+    expect(facts.get(elm)!.accountingPeriods).toEqual([
+      {
+        id: madeUpEarly,
+        scope: 'accounts',
+        startsOn: '2025-04-01',
+        endsOn: '2026-03-28',
+        change: 'one_off',
+        origin: 'person',
+        referenceDate: '2026-03-31',
+        noticeOn: null,
+        ctNoticeServedOn: null,
+        limitException: null,
+        evidence: null
+      },
+      {
+        id: administration,
+        scope: 'accounts',
+        startsOn: '2026-04-01',
+        endsOn: '2028-09-30',
+        change: 'extended',
+        origin: 'person',
+        referenceDate: null,
+        noticeOn: '2026-09-01',
+        ctNoticeServedOn: null,
+        limitException: 'administration',
+        evidence: 'The administrator’s statement of proposals'
+      }
+    ])
+
+    // On to the rules as they are; a client with none has no such fact, so its periods follow the anchors and the year end, as before.
+    expect(deadlineFacts(facts.get(alder)!).accountingPeriods).toEqual(facts.get(alder)!.accountingPeriods)
+    expect(deadlineFacts(facts.get(elm)!).accountingPeriods).toEqual(facts.get(elm)!.accountingPeriods)
+    expect(Object.keys(deadlineFacts(facts.get(cedar)!)).sort()).toEqual(WITH_ACCOUNTS_ON_FILE)
+    // One client loaded alone reads the same, in one query too.
+    const alone = reading(() => loadFacts(p.db, rowsOf(birch), NOW))
+    expect(alone.reads).toHaveLength(1)
+    expect(alone.result.get(birch)!.accountingPeriods).toEqual(facts.get(birch)!.accountingPeriods)
+  })
+
+  it('is never taken from a source', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', ALDER, ['accounts', 'ct600'])
+    source('integrations.test', {
+      [alder]: { accountingPeriods: [{ startsOn: '2026-04-01', endsOn: '2027-06-30', change: 'extended' }], csMadeUpTo: '2026-08-01' } as SuppliedDeadlineFacts
+    })
+    const facts = deadlineFacts(loadFacts(p.db, rowsOf(alder), NOW).get(alder)!)
+    expect(facts).toMatchObject({ csMadeUpTo: '2026-08-01' })
+    expect(facts.accountingPeriods).toBeUndefined()
+  })
+
+  it('reaches the rules with each period’s notice to file: a CT600 is never due before 3 months after its own (FA 1998 Sch 18 para 14(1)(d))', async () => {
+    const alder = await p.client('Alder Bakeries Ltd', ALDER, ['accounts', 'ct600'])
+    const birch = await p.client('Birch Joinery Ltd', { ...ALDER, companyNumber: '07654321' }, ['accounts', 'ct600'])
+    const cedar = await p.client('Cedar Joinery Ltd', { ...ALDER, companyNumber: '07111111' }, ['accounts', 'ct600'])
+    const ct600 = (clientId: number): string | undefined => p.deadlines(clientId).find((r) => r.kind === 'ct600' && r.period_end === '2027-03-31')?.due_date
+    // The year to 31 Mar 2027: each CT600 is due 12 months after it ends.
+    expect([ct600(alder), ct600(birch), ct600(cedar)]).toEqual(['2028-03-31', '2028-03-31', '2028-03-31'])
+    // HMRC's notices to file come late, served on 15 Feb 2028 for Alder's year and 20 Jan 2028 for Birch's, each recorded on its period; Cedar has none.
+    period(alder, { ct_notice_served_on: '2028-02-15', reason: 'HMRC’s notice to file came late' })
+    period(birch, { ct_notice_served_on: '2028-01-20', reason: 'HMRC’s notice to file came late' })
+    // The practice's check on 1 Mar 2028 reads every client's periods in one query, and each CT600 moves to 3 months after its own notice.
+    const { reads } = reading(() => regenerateAllDeadlines(p.db, { actor: partner, now: new Date('2028-03-01T12:00:00Z') }))
+    expect(reads).toHaveLength(1)
+    expect([ct600(alder), ct600(birch), ct600(cedar)]).toEqual(['2028-05-15', '2028-04-20', '2028-03-31'])
+    expect(p.deadlines(alder).find((r) => r.kind === 'ct600' && r.period_end === '2027-03-31')!.basis).toContain(
+      '3 months after HMRC’s notice to file was served on 15 Feb 2028 (FA 1998 Sch 18 para 14(1)(d))'
+    )
   })
 })

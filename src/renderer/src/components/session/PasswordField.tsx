@@ -6,7 +6,8 @@
  */
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { ArrowBigUpDash, Eye, EyeOff } from 'lucide-react'
-import { passwordStrength, type PasswordContext } from '@shared/contracts/auth'
+import type { PasswordContext } from '@shared/contracts/auth'
+import { passwordStrength } from '@shared/domain/auth'
 import { Field, GlassButton, TextInput } from '../ui'
 import { cx } from '../../lib/cx'
 

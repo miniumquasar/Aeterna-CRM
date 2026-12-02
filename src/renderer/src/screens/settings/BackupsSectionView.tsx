@@ -19,7 +19,7 @@ import {
   RotateCw,
   Undo2,
 } from "lucide-react";
-import { BACKUP_TIME_CHOICES } from "@shared/contracts/backup";
+import { BACKUP_TIME_CHOICES } from "@shared/domain/recovery";
 import { RecoverySheetActions } from "@renderer/components/recovery/RecoverySheetActions";
 import { RestoreDialog } from "@renderer/components/recovery/RestoreDialog";
 import { Banner } from "@renderer/components/system/Banner";

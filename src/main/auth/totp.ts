@@ -32,6 +32,13 @@
  * is audited; the code accepted at sign-in is not, like the session itself.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import type {
+  CompletePasswordChangeInput,
+  SecondFactorNeeded,
+  SecondFactorSetup,
+  SecondFactorStatus,
+  SignInInput
+} from '@shared/contracts/auth'
 import {
   LOCK_AFTER_FAILURES,
   TOTP_DIGITS,
@@ -39,13 +46,8 @@ import {
   TOTP_PERIOD_SECONDS,
   WARN_FROM_FAILURE,
   formatTotpSecret,
-  normaliseTotpCode,
-  type CompletePasswordChangeInput,
-  type SecondFactorNeeded,
-  type SecondFactorSetup,
-  type SecondFactorStatus,
-  type SignInInput
-} from '@shared/contracts/auth'
+  normaliseTotpCode
+} from '@shared/domain/auth'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'

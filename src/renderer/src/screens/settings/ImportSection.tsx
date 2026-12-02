@@ -1,10 +1,12 @@
 /**
  * Settings → Import (partners): where the master workbook import stands,
- * the imports made with Undo on the most recent, and the way to the Import
- * screen to bring the workbook in or load its passwords. Owned by the
- * import domain.
+ * the imports made with Undo on the most recent, the way to the Import
+ * screen to bring the workbook in, and, once an import has been made, the
+ * way to Import corrections, where what it held back (email addresses,
+ * historic periods, the workbook's logins) is dealt with (07 §4.3). Owned
+ * by the import domain.
  */
-import { ArrowRight, Database, FileSpreadsheet, History } from 'lucide-react'
+import { ArchiveRestore, ArrowRight, Database, FileSpreadsheet, History } from 'lucide-react'
 import { GlassButton, Loading, LoadProblem } from '@renderer/components/ui'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
@@ -30,8 +32,13 @@ export default function ImportSection(): JSX.Element {
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <GlassButton variant="primary" icon={FileSpreadsheet} iconPosition="start" onClick={() => navigate('import')} data-testid="import-section-open">
-            {s.latest ? 'Import again, or load the passwords' : 'Open Import'}
+            {s.latest ? 'Import again' : 'Open Import'}
           </GlassButton>
+          {s.batches.length > 0 && (
+            <GlassButton icon={ArchiveRestore} onClick={() => navigate('importCorrections')} data-testid="import-section-corrections">
+              Open Import corrections
+            </GlassButton>
+          )}
           <GlassButton icon={Database} onClick={() => navigate('data')}>
             Data explorer
           </GlassButton>

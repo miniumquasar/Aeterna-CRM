@@ -10,7 +10,8 @@
  * the wizard to the Import step, writes the fabricated master workbook
  * (tests/fixtures/workbook.ts) to the temporary folder and points the app's
  * file dialog at it, then captures the setup step, the Import screen
- * (report, done, passwords), Settings → Import and the Data explorer.
+ * (report, done, passwords), Settings → Import, every tab of Import
+ * corrections (#/importCorrections?tab=…) and the Data explorer.
  * Screenshots go to test-results/import/. No real client data is used, and
  * the data folder is deleted afterwards.
  */
@@ -192,6 +193,18 @@ try {
   await page.waitForTimeout(300)
   await shot('night-settings-import-undo')
   await page.keyboard.press('Escape')
+
+  // ── Import corrections: every tab, after the import ──────────────────────
+  for (const m of ['day', 'night']) {
+    await mode(m)
+    for (const tab of ['emails', 'history', 'logins', 'issues', 'leftOut']) {
+      await go(`#/importCorrections?tab=${tab}`)
+      await page.getByRole('tabpanel').first().waitFor()
+      await settled()
+      await page.waitForTimeout(300)
+      await shot(`${m}-corrections-${tab}`)
+    }
+  }
 
   // ── The Data explorer ────────────────────────────────────────────────────
   for (const m of ['day', 'night']) {

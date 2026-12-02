@@ -6,12 +6,15 @@
  * stopped, or both, with the two dates side by side); its second shows the
  * preview, lets a person keep or mark not needed each imported and manual
  * row it lists, and offers the status change only when the date is today
- * or earlier. After an undo, the rows the stop marked not needed are
- * offered for reopening. Visual only (CLAUDE.md, State Separation;
- * 03_UI_Spec §7.1): everything it shows and does comes from
- * useStopDeadlines(). Owned by the compliance domain.
+ * or earlier. Companies House's cessation date, once a preview gives it,
+ * is offered on both steps with *Use Companies House's date*, which fills
+ * in the date the business ceased for a person to check and preview again;
+ * it is never applied by itself (C15.32d). After an undo, the rows the
+ * stop marked not needed are offered for reopening. Visual only
+ * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
+ * does comes from useStopDeadlines(). Owned by the compliance domain.
  */
-import { ArrowLeft, ArrowRight, Ban, OctagonX, RotateCcw, Undo2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Ban, CalendarCheck, Landmark, OctagonX, RotateCcw, Undo2 } from 'lucide-react'
 import type { StopFact, StopRow } from '@shared/contracts/compliance'
 import { DateInput, Field, FieldPair, FormProblem, GlassBadge, GlassButton, GlassCard, GlassModal, RadioCards, Segmented, Select } from '@renderer/components/ui'
 import { Banner } from '@renderer/components/system/Banner'
@@ -146,7 +149,12 @@ function StopModal(s: StopDeadlinesState): JSX.Element {
 
 function FactsStep(s: StopDeadlinesState): JSX.Element {
   const ceased = (
-    <Field label="The business ceased on" required error={s.errors.ceasedOn ?? null} hint="No further returns are expected after it.">
+    <Field
+      label="The business ceased on"
+      required
+      error={s.errors.ceasedOn ?? null}
+      hint={s.suggestion?.filledIn ? 'Companies House’s date: check it before you preview.' : 'No further returns are expected after it.'}
+    >
       <DateInput value={s.ceasedOn} onChange={s.setCeasedOn} />
     </Field>
   )
@@ -174,7 +182,24 @@ function FactsStep(s: StopDeadlinesState): JSX.Element {
       ) : (
         trading
       )}
+      <Suggestion {...s} />
     </>
+  )
+}
+
+/** Companies House's cessation date, offered while it isn't the date the business ceased in the form. */
+function Suggestion(s: StopDeadlinesState): JSX.Element | null {
+  if (!s.suggestion || s.suggestion.filledIn) return null
+  return (
+    <div role="note" data-testid="stop-ch-suggestion" className="flex flex-wrap items-center gap-3 rounded-xl border border-info/25 bg-info-soft px-3 py-2">
+      <Landmark size={15} className="shrink-0 text-info" aria-hidden />
+      <p className="min-w-0 flex-1 text-[13px] leading-5 text-fg">
+        Companies House has {formatDate(s.suggestion.ceasedOn, 'long')} as the date this business ceased. Use it to fill in the date, check it, then preview again.
+      </p>
+      <GlassButton size="sm" variant="secondary" icon={CalendarCheck} onClick={s.takeSuggestion} disabled={s.previewing || s.stopping} data-testid="stop-use-ch-date">
+        Use Companies House’s date
+      </GlassButton>
+    </div>
   )
 }
 
@@ -184,6 +209,7 @@ function PreviewStep(s: StopDeadlinesState): JSX.Element | null {
   const nothing = p.removed.length + p.retired.length + p.finalCycle.length + p.choose.length + p.offered.length === 0
   return (
     <div className="flex flex-col gap-4" data-testid="stop-preview-rows">
+      <Suggestion {...s} />
       {nothing && <p className="text-[13px] text-fg-muted">No open deadline changes: the dates are recorded, and nothing opening after them is worked out.</p>}
       <RowGroup title="Removed" note="Not started, and opening after the date: taken off the list." rows={p.removed} />
       <RowGroup title="No longer apply" note="Worked on or overdue, so kept as not needed; Undo brings them back." rows={p.retired} />

@@ -5,7 +5,7 @@
  * and temporary passwords. Made-up people only.
  */
 import { describe, expect, it } from 'vitest'
-import { LOCK_AFTER_FAILURES, SELF_UNLOCK_MINUTES } from '@shared/contracts/auth'
+import { LOCK_AFTER_FAILURES, SELF_UNLOCK_MINUTES } from '@shared/domain/auth'
 import { DEFAULT_COST, hashPasswordAsync, verifyPasswordAsync } from '@main/auth/passwords'
 import { authenticateAsync, completePasswordChangeAsync, signIn } from '@main/auth/service'
 import { START, TEST_PASSWORD, minutes, practice, useCheapHashes } from './helpers'

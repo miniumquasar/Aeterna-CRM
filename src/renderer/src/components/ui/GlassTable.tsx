@@ -1,13 +1,16 @@
 /**
  * A table on glass: sortable columns, row click, sticky frosted header,
  * keyboard row navigation (↑ ↓ Home End, Enter opens), optional tick-box
- * selection, and an empty state when there are no rows. Figures are
+ * selection, an optional highlighted row (the one a link points at, brought
+ * into view), and an empty state when there are no rows. Figures are
  * tabular, so columns of money and dates line up; rows follow Settings →
- * Appearance → Density (44px Comfortable, 32px Compact).
+ * Appearance → Density (44px Comfortable, 32px Compact). The sort and the
+ * focused row live in useGlassTable (lib/design/glassTable.ts).
  */
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { cx } from '../../lib/cx'
+import { useGlassTable } from '../../lib/design/glassTable'
 import { Checkbox } from './Checkbox'
 import { Loading } from './Loading'
 
@@ -46,6 +49,8 @@ export type RowKey = string | number
  * @prop rowLabel          The accessible name of a row's action: (row) => `Open ${row.name}`.
  * @prop sort / onSortChange   Controlled sorting; or `initialSort` for the table to keep its own.
  * @prop selectedKeys / onSelectionChange   Turns on tick boxes for bulk actions.
+ * @prop highlightKey      The row a link points at (the record a data issue concerns): drawn with the focus tint
+ *                         and bar, marked `aria-current`, and brought into view as it is first drawn.
  * @prop empty             Shown instead of the body when there are no rows (an EmptyState).
  * @prop loading           Shows Loading in the body.
  * @prop stickyHeader      Default true. The header sticks while the table scrolls in its own box, so give the
@@ -65,6 +70,7 @@ export interface GlassTableProps<T> {
   initialSort?: SortState | null
   selectedKeys?: ReadonlySet<RowKey>
   onSelectionChange?: (keys: Set<RowKey>) => void
+  highlightKey?: RowKey
   empty?: ReactNode
   loading?: boolean
   stickyHeader?: boolean
@@ -73,18 +79,17 @@ export interface GlassTableProps<T> {
   className?: string
 }
 
-const collator = new Intl.Collator('en-GB', { numeric: true, sensitivity: 'base' })
-
-function compare(a: string | number | null | undefined, b: string | number | null | undefined): number {
-  const aEmpty = a === null || a === undefined || a === ''
-  const bEmpty = b === null || b === undefined || b === ''
-  if (aEmpty || bEmpty) return aEmpty === bEmpty ? 0 : aEmpty ? 1 : -1
-  if (typeof a === 'number' && typeof b === 'number') return a - b
-  return collator.compare(String(a), String(b))
-}
-
 const HIDE: Record<NonNullable<Column<unknown>['hideBelow']>, string> = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' }
 const ALIGN = { start: 'text-left', end: 'text-right', center: 'text-center' } as const
+
+/**
+ * Brings the highlighted row into view. The callback is the same function on
+ * every render, so React calls it only as the row is drawn (or becomes the
+ * highlighted one), not again on each re-render or re-sort.
+ */
+function bringIntoView(row: HTMLTableRowElement | null): void {
+  row?.scrollIntoView?.({ block: 'center' })
+}
 
 export function GlassTable<T>({
   caption,
@@ -99,6 +104,7 @@ export function GlassTable<T>({
   initialSort = null,
   selectedKeys,
   onSelectionChange,
+  highlightKey,
   empty,
   loading = false,
   stickyHeader = true,
@@ -106,82 +112,24 @@ export function GlassTable<T>({
   dense = false,
   className
 }: GlassTableProps<T>): JSX.Element {
-  const [ownSort, setOwnSort] = useState<SortState | null>(initialSort)
-  const sort = controlledSort !== undefined ? controlledSort : ownSort
-  const [focusIndex, setFocusIndex] = useState(0)
-  const body = useRef<HTMLTableSectionElement>(null)
+  const { sort, sorted, setSort, body, activeIndex, onRowFocus, onRowKey, toggle } = useGlassTable({
+    rows,
+    columns,
+    rowKey,
+    sort: controlledSort,
+    onSortChange,
+    initialSort,
+    selectedKeys,
+    onSelectionChange,
+    onRowClick
+  })
   const selectable = selectedKeys !== undefined && onSelectionChange !== undefined
-
-  const sorted = useMemo(() => {
-    if (!sort) return rows
-    const column = columns.find((c) => c.id === sort.columnId)
-    if (!column?.sortValue) return rows
-    const value = column.sortValue
-    const out = [...rows].sort((a, b) => compare(value(a), value(b)))
-    return sort.direction === 'desc' ? out.reverse() : out
-  }, [rows, columns, sort])
-
-  const setSort = (columnId: string): void => {
-    const next: SortState | null =
-      sort?.columnId !== columnId ? { columnId, direction: 'asc' } : sort.direction === 'asc' ? { columnId, direction: 'desc' } : null
-    if (onSortChange) onSortChange(next)
-    if (controlledSort === undefined) setOwnSort(next)
-  }
-
-  const focusRow = (index: number): void => {
-    const clamped = Math.max(0, Math.min(sorted.length - 1, index))
-    setFocusIndex(clamped)
-    body.current?.querySelectorAll<HTMLTableRowElement>('tr[data-row]')[clamped]?.focus()
-  }
-
-  const onRowKey = (event: KeyboardEvent<HTMLTableRowElement>, row: T, index: number): void => {
-    if (event.target !== event.currentTarget) return
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault()
-        focusRow(index + 1)
-        break
-      case 'ArrowUp':
-        event.preventDefault()
-        focusRow(index - 1)
-        break
-      case 'Home':
-        event.preventDefault()
-        focusRow(0)
-        break
-      case 'End':
-        event.preventDefault()
-        focusRow(sorted.length - 1)
-        break
-      case 'Enter':
-        if (onRowClick) {
-          event.preventDefault()
-          onRowClick(row)
-        }
-        break
-      case ' ':
-        if (selectable) {
-          event.preventDefault()
-          toggle(rowKey(row))
-        }
-        break
-    }
-  }
-
-  const toggle = (key: RowKey): void => {
-    if (!selectable) return
-    const next = new Set(selectedKeys)
-    if (next.has(key)) next.delete(key)
-    else next.add(key)
-    onSelectionChange(next)
-  }
 
   const allKeys = sorted.map(rowKey)
   const selectedCount = selectable ? allKeys.filter((k) => selectedKeys.has(k)).length : 0
   const cellPad = dense ? 'px-3 py-1' : 'px-4 py-1.5'
   const rowHeight = dense ? 'h-8' : 'h-row'
   const headerCell = cx('border-b hairline', stickyHeader && 'glass-header sticky top-0 z-10')
-  const activeIndex = Math.min(focusIndex, Math.max(0, sorted.length - 1))
 
   return (
     // The frame draws the glass and its shadow; the box inside it scrolls. A sticky header's frosted
@@ -260,24 +208,28 @@ export function GlassTable<T>({
               sorted.map((row, index) => {
                 const key = rowKey(row)
                 const selected = selectable && selectedKeys.has(key)
+                const highlighted = highlightKey !== undefined && key === highlightKey
                 return (
                   <tr
                     key={key}
+                    ref={highlighted ? bringIntoView : undefined}
                     data-row
                     tabIndex={index === activeIndex ? 0 : -1}
                     aria-selected={selectable ? selected : undefined}
+                    aria-current={highlighted ? 'true' : undefined}
                     aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={(e) => onRowKey(e, row, index)}
-                    onFocus={() => setFocusIndex(index)}
+                    onFocus={() => onRowFocus(index)}
                     data-selected={selected || undefined}
+                    data-highlighted={highlighted || undefined}
                     className={cx(
                       'group outline-none transition-colors duration-150',
                       onRowClick && 'cursor-pointer',
                       'hover:bg-fg/[0.035]',
-                      // Focus and selection: the accent tint and a 3px bar on the first cell (rows can't draw shadows).
+                      // Focus, selection and the highlighted row: the accent tint and a 3px bar on the first cell (rows can't draw shadows).
                       'focus-visible:bg-accent-soft [&:focus-visible>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]',
-                      selected && 'bg-accent-soft [&>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]'
+                      (selected || highlighted) && 'bg-accent-soft [&>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]'
                     )}
                   >
                     {selectable && (

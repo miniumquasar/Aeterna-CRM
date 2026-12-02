@@ -10,9 +10,15 @@
  * are refused them. What a call
  * needs is arranged on the client through the channels, signed in as a
  * partner, except a deadline whose dates a test chooses, a change
- * Companies House noticed and a done notice an earlier version of the app
- * could leave on the outsider's bell, written to their tables as the rules,
- * the watch and the checks write them.
+ * Companies House noticed, a done notice an earlier version of the app
+ * could leave on the outsider's bell and an email address the import held
+ * back, written to their tables as the rules, the watch, the checks and the
+ * import write them (the held address sealed as the import seals it).
+ *
+ * Attaching a held row to a client (import.attributeHeld, 07 §7.3) is for
+ * partners only, on a client they may work on, so both members of staff and
+ * the manager are refused it, and whoever is refused leaves the row held,
+ * with its value, and the client without a new contact (pinned below).
  *
  * The workbook import is the made-up master workbook (tests/fixtures), on
  * its own day, for partners only (OD-4 (b)), so both members of staff and
@@ -39,6 +45,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
 import { setBackupPlatform } from '@main/backup/platform'
+import { HELD_PAYLOAD_CONTEXT } from '@main/import/core/project'
 import { setImportPlatform } from '@main/import/platform'
 import { clearSelections } from '@main/import/selections'
 import { ollamaAddress, setOllamaAddress } from '@main/integrations/assistant/ollama'
@@ -49,8 +56,9 @@ import { clearJobs } from '@main/jobs'
 import { reviewNotices } from '@main/records/aml/checks'
 import { authorisationNotices } from '@main/references/authorisations'
 import { resetVault, setVaultKdf } from '@main/references/vault'
+import { encryptField } from '@main/security/field-crypto'
 import { refreshNotifications } from '@main/services/scheduler'
-import { OUTSIDER, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
+import { CALLERS, OUTSIDER, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
 import { registerAllForTest } from '../../helpers/ipc'
 import { NOW as WORKBOOK_DAY, fixtureFile } from '../import/helpers'
@@ -175,6 +183,22 @@ async function imported(k: ScopeKit): Promise<{ token: string; batchId: number }
 }
 
 const AT_THE_WORKBOOK = WORKBOOK_DAY.toISOString()
+
+// ── The rows the import held back (07 §7) ──
+
+/** A made-up address no client holds. */
+const HELD_ADDRESS = 'jane.made-up@example.org'
+
+/** An email address the import held back from Email_Directory row 212 (EM-0457), sealed as the import seals it, with a name on record. */
+const heldEmail = (k: ScopeKit): number =>
+  Number(
+    k.db
+      .prepare(
+        `INSERT INTO import_held_rows (source_system, external_key, kind, source_sheet, source_row, source_id, payload_enc, status, expires_on)
+         VALUES ('test-source', 'email:EM-0457', 'email', 'Email_Directory', 212, 'EM-0457', ?, 'held', '2027-01-18')`
+      )
+      .run(encryptField(JSON.stringify({ address: HELD_ADDRESS, nameOnRecord: 'Jane Madeup', matchedTo: null, action: null, source: 'Inbox', notes: null }), HELD_PAYLOAD_CONTEXT)).lastInsertRowid
+  )
 
 // ── Deadlines, money and Companies House on the client ──
 
@@ -301,6 +325,8 @@ proveClientScoping({
     minRole: 'partner',
     at: AT_THE_WORKBOOK
   },
+  // A held email address attached to the client: partners only (07 §7.3).
+  'import.attributeHeld': { arrange: (k) => ({ id: heldEmail(k), clientId: k.clientId }), shows: 'refused', minRole: 'partner' },
 
   // ── The data explorer: staff count and read their own clients' rows ──
   // The outsider's own client has no contacts.
@@ -516,6 +542,35 @@ describe('client scoping, by a second route', () => {
     await checkClientScoping('notifications.reopen', { arrange: async (k, who) => ({ id: await doneNotice(k, who, true) }), shows: 'refused' })
     await checkClientScoping('home.summary', { arrange: (k) => onTheBell(k, moved), shows: (summary) => summary.notifications.open > 0 })
     await checkClientScoping('activity.health', { arrange: (k) => onTheBell(k, moved), shows: (health) => health.notifications.open > 0 })
+  })
+})
+
+// Partners only (07 §7.3): whoever is refused leaves the row held, with its value, and the client without a new contact.
+describe('import.attributeHeld', () => {
+  it('leaves the row held for the outsider, the member of staff and the manager, and attaches it to the client for a partner', async () => {
+    const outcomes: Record<string, unknown> = {}
+    for (const who of CALLERS) {
+      registerAllForTest()
+      const k = scopeKit()
+      const id = heldEmail(k)
+      k.signInAs(who)
+      const r = await k.ipc.call('import.attributeHeld', { id, clientId: k.clientId })
+      outcomes[who] = {
+        result: r.ok ? 'served' : r.error.code,
+        row: k.db.prepare('SELECT status, client_id = ? AS onTheClient, payload_enc IS NOT NULL AS sealed FROM import_held_rows WHERE id = ?').get(k.clientId, id),
+        contacts: (k.db.prepare('SELECT COUNT(*) AS n FROM client_contacts WHERE client_id = ? AND email = ?').get(k.clientId, HELD_ADDRESS) as { n: number }).n,
+        recorded: (k.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'import.attributeHeld'").get() as { n: number }).n
+      }
+      clearHandlers()
+      clearSessionBindings()
+    }
+    const refused = { result: 'forbidden', row: { status: 'held', onTheClient: null, sealed: 1 }, contacts: 0, recorded: 0 }
+    expect(outcomes).toEqual({
+      outsider: refused,
+      staff: refused,
+      manager: refused,
+      partner: { result: 'served', row: { status: 'attributed', onTheClient: 1, sealed: 0 }, contacts: 1, recorded: 1 }
+    })
   })
 })
 

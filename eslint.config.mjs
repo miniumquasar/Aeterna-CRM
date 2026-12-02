@@ -12,6 +12,10 @@ const noRecovered = {
   message: 'Port from recovered-from-claude-chat/; never import from it.'
 }
 
+// React's hooks that hold state or run effects, as an esquery regex: the
+// presenter rule below refuses a call under one of these names.
+const stateOrEffectHook = '/^use(State|Reducer|SyncExternalStore|Effect|LayoutEffect|InsertionEffect)$/'
+
 export default tseslint.config(
   {
     ignores: ['node_modules/**', 'out/**', 'release/**', 'dist/**', 'coverage/**', 'test-results/**', 'recovered-from-claude-chat/**', 'docs/**']
@@ -80,17 +84,28 @@ export default tseslint.config(
       ]
     }
   },
-  // Presenters (docs/03_UI_Spec.md §7.1, OD-2 strict): a *View.tsx and the
-  // design system take props in and give callbacks out, so they reach for no
-  // API, store or query library, and hold no state or effects. A warning for
-  // now (R-06); the rules run under their own names so the renderer's errors
-  // above keep their severity in these files.
+  // Presenters (docs/03_UI_Spec.md §7.1): a *View.tsx takes props in and gives
+  // callbacks out, so it reaches for no API, store or query library and holds
+  // no state or effects (OD-2 strict). A components/ui primitive is held to
+  // the same rules; its own ephemeral state and effects (a dialog's focus and
+  // keys, a tooltip's open state, a toast's timer) live in its hook under
+  // lib/design/, which it calls as its own container, as the owner decided
+  // (OD-120 (a)). The rules flag only what these files call or import
+  // themselves, and they read names as written. The import rule names lib/api
+  // and the stores by their alias paths, so a relative path to either passes;
+  // five such imports stand in components/ui until OD-121 is decided and
+  // P3.170v widens the patterns (docs/06_Plan.md). The syntax rule names
+  // React's state and effect hooks (P3.170w) where they are called under
+  // their own names. tests/tools/presenter-rule.test.ts tries both on text.
+  // Errors since P3.170 (R-06); the rules run under their own names so the
+  // renderer's rules above keep their own paths, patterns and selector in
+  // these files.
   {
     files: ['src/renderer/src/**/*View.tsx', 'src/renderer/src/components/ui/**/*.{ts,tsx}'],
     plugins: { presenter: { rules: { 'no-restricted-imports': builtinRules.get('no-restricted-imports'), 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') } } },
     rules: {
       'presenter/no-restricted-imports': [
-        'warn',
+        'error',
         {
           paths: [
             { name: '@renderer/lib/api', message: 'A presenter takes data as props; the screen hook calls lib/api.ts.' },
@@ -104,9 +119,9 @@ export default tseslint.config(
         }
       ],
       'presenter/no-restricted-syntax': [
-        'warn',
+        'error',
         {
-          selector: "CallExpression:matches([callee.name=/^use(State|Effect)$/], [callee.property.name=/^use(State|Effect)$/])",
+          selector: `CallExpression:matches([callee.name=${stateOrEffectHook}], [callee.property.name=${stateOrEffectHook}])`,
           message: 'A presenter holds no state or effects (OD-2 strict); move it into the screen hook and pass it in as props.'
         }
       ]
@@ -139,8 +154,10 @@ export default tseslint.config(
   },
   // Contract files hold channel types, flags, constants, label maps and is… type
   // guards; anything that computes a business value lives in src/shared/domain
-  // (docs/04_TRD.md §4.5). Re-exports (export * from, export { … } from) stay
-  // allowed until P3.173 removes them.
+  // (docs/04_TRD.md §4.5). A contract passes on only a domain module's types
+  // (export type * from, export type { … } from, import type); since P3.173 a
+  // value re-export of one, or a value import from one that it could pass on,
+  // is refused, so importers take the rules from @shared/domain.
   {
     files: ['src/shared/contracts/**/*.ts'],
     // import-dictionary.ts is the data dictionary the schema tests check against
@@ -161,7 +178,20 @@ export default tseslint.config(
         {
           selector:
             'ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name!=/^is[A-Z]/][init.type=/^(ArrowFunctionExpression|FunctionExpression)$/]',
-          message: 'Contracts hold types, flags, constants, labels and is… guards; put this function in src/shared/domain and re-export it (docs/04_TRD.md §4.5).'
+          message: 'Contracts hold types, flags, constants, labels and is… guards; put this function in src/shared/domain and import it from there (docs/04_TRD.md §4.5).'
+        },
+        {
+          selector: 'ExportAllDeclaration[exportKind="value"][source.value=/(^|\\W)domain\\W/]',
+          message: 'Contracts pass on only the types of src/shared/domain: write export type * from it, and import its rules from @shared/domain (docs/04_TRD.md §4.5).'
+        },
+        {
+          selector: 'ExportNamedDeclaration[exportKind="value"][source.value=/(^|\\W)domain\\W/] > ExportSpecifier[exportKind="value"]',
+          message: 'Contracts pass on only the types of src/shared/domain: re-export this with export type, or import it from @shared/domain where it is used (docs/04_TRD.md §4.5).'
+        },
+        {
+          selector:
+            'ImportDeclaration[importKind="value"][source.value=/(^|\\W)domain\\W/] > :matches(ImportSpecifier[importKind="value"], ImportDefaultSpecifier, ImportNamespaceSpecifier)',
+          message: 'Contracts take only types from src/shared/domain (import type), so they cannot pass its rules on (docs/04_TRD.md §4.5).'
         }
       ]
     }

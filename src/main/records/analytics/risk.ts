@@ -30,7 +30,8 @@
  * (openDeadlines, allClientReceivables, the AML standing, the onboarding
  * gaps), so each reason matches the screen it opens.
  */
-import { RISK_POINTS, riskBandFor, type ClientRisk, type RiskBand, type RiskClient, type RiskPracticeGap, type RiskReason, type RiskReasonCount, type RiskReport, type RiskTarget } from '@shared/contracts/analytics'
+import { RISK_POINTS, type ClientRisk, type RiskBand, type RiskClient, type RiskPracticeGap, type RiskReason, type RiskReasonCount, type RiskReport, type RiskTarget } from '@shared/contracts/analytics'
+import { riskBandFor } from '@shared/domain/risk'
 import type { ClientType, PersonRef } from '@shared/contracts/clients'
 import { companyStatusLabel, companyStatusNeedsLook, isNoLongerClient } from '@shared/domain/client-status'
 import { formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'

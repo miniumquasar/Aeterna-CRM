@@ -7,12 +7,13 @@
  * Errors stay until dismissed or for longer; others go after 5 seconds
  * (paused while hovered or focused). <Toaster /> is mounted once, in App,
  * as a live region, so screen readers hear each message. The toasts come
- * from stores/toast.ts; ToastStack draws them from props.
+ * from stores/toast.ts; ToastStack draws them from props. A card's pause and
+ * timer live in useToastCard (lib/design/toastCard.ts).
  */
-import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { cx } from '../../lib/cx'
+import { useToastCard } from '../../lib/design/toastCard'
 import { toast, useToasts, type ToastItem, type ToastTone } from '../../stores/toast'
 
 // The store and the `toast` API live in stores/toast.ts (P3.50); re-exported
@@ -23,21 +24,15 @@ const ICON: Record<ToastTone, LucideIcon> = { success: CircleCheck, info: Info, 
 const ICON_TONE: Record<ToastTone, string> = { success: 'bg-success-soft text-success', info: 'bg-info-soft text-info', warning: 'bg-warning-soft text-warning', error: 'bg-danger-soft text-danger' }
 
 function ToastCard({ item, onDismiss: remove }: { item: ToastItem; onDismiss: (id: number) => void }): JSX.Element {
-  const [paused, setPaused] = useState(false)
-  const duration = item.durationMs ?? (item.tone === 'error' ? 9000 : 5000)
-  useEffect(() => {
-    if (paused || duration === 0) return
-    const t = setTimeout(() => remove(item.id), duration)
-    return () => clearTimeout(t)
-  }, [paused, duration, item.id, remove])
+  const { pause, resume } = useToastCard(item, remove)
   const Icon = ICON[item.tone]
   return (
     <li
       className="glass-raised pointer-events-auto flex w-[23rem] max-w-[calc(100vw-2rem)] animate-toast-in items-start gap-3 rounded-2xl p-3"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onMouseEnter={pause}
+      onMouseLeave={resume}
+      onFocus={pause}
+      onBlur={resume}
     >
       <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]', ICON_TONE[item.tone])} aria-hidden>
         <Icon size={17} strokeWidth={1.9} />

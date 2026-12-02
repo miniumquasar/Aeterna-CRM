@@ -2,20 +2,23 @@
  * Start-up's choices for this PC: where the copies live (a test or smoke
  * run keeps every one inside its own data folder; an installed copy always
  * uses the real places), which signing keys are trusted (an installed copy
- * never trusts the development key), and the gate the registry asks.
+ * never trusts the development key), the gate the registry asks, and a
+ * network folder two PCs share (07 §56.6).
  */
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryLogger } from '@main/app/logger'
-import { BESIDE_COPY, DATA_FOLDER_COPY, ISOLATED_FOLDER, bootLicence, isolatedRun, licenceCopies, trustedKeysFor } from '@main/licence/boot'
+import { BESIDE_COPY, DATA_FOLDER_COPY, ISOLATED_FOLDER, bootLicence, isolatedRun, licenceCopies, sharesDataFolder, trustedKeysFor, type LicenceEnvironment } from '@main/licence/boot'
 import { DEVELOPMENT_KEY_ID, DEVELOPMENT_PUBLIC_KEY } from '@main/licence/dev-key'
 import { isReadOnly, licenceHolder, licensedFileName } from '@main/licence/gate'
 import { readMachineIdentity } from '@main/licence/machine'
 import { setLicenceService } from '@main/licence/runtime'
+import type { MachineIdentity } from '@main/licence/machine'
+import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createTestDb, actorFor } from '../../helpers/db'
-import { PC_1, clock, fakeRegistry, vendor } from './helpers'
+import { PC_1, PC_2, clock, fakeRegistry, vendor } from './helpers'
 
 afterEach(() => setLicenceService(null))
 
@@ -102,5 +105,103 @@ describe('the gate', () => {
 
   it('names the firm’s own record on export files during the trial', () => {
     expect(licensedFileName('Clients', 'xlsx', 'Our Firm', new Date('2026-10-02T12:00:00Z'))).toBe('Clients - Our Firm - 2026-10-02.xlsx')
+  })
+})
+
+describe('a network folder several PCs share (07 §56.6)', () => {
+  const TAMPER_WARNING = 'failed its seal check'
+  const marks = (env: LicenceEnvironment): boolean[] => licenceCopies(env).map((s) => s.shared === true)
+
+  it('marks only the data folder’s copy shared, for a network root with the switch on', () => {
+    const f = folders()
+    const installed = { platform: 'linux' as const, ...f, packaged: true, dataDirOverridden: false }
+    expect(sharesDataFolder({ ...installed, rootKind: 'network', networkFolders: true })).toBe(true)
+    expect(marks({ ...installed, rootKind: 'network', networkFolders: true })).toEqual([true, false, false])
+    expect(marks({ ...installed, rootKind: 'network', networkFolders: false })).toEqual([false, false, false])
+    expect(marks({ ...installed, rootKind: 'local', networkFolders: true })).toEqual([false, false, false])
+    // The switch comes from SEVERAL_PCS when not given (off until P9.59).
+    expect(marks({ ...installed, rootKind: 'network' })[0]).toBe(SEVERAL_PCS.networkFolders)
+    // Without a kind passed, dataRootKind's: a share's UNC path is a network root, a temporary folder isn't.
+    expect(marks({ ...installed, dataRoot: '//nas/practice/AETERNA CRM', networkFolders: true })).toEqual([true, false, false])
+    expect(marks({ ...installed, networkFolders: true })).toEqual([false, false, false])
+  })
+
+  it('keeps an isolated run’s copies as today, inside its own data folder and unmarked, whatever the root', () => {
+    const f = folders()
+    const env = { platform: 'linux' as const, ...f, packaged: false, dataDirOverridden: true, rootKind: 'network' as const, networkFolders: true }
+    expect(sharesDataFolder(env)).toBe(false)
+    const sinks = licenceCopies(env)
+    expect(sinks.map((s) => [s.name, s.shared === true])).toEqual([
+      ['data folder', false],
+      ['file beside the data folder', false],
+      ['outside', false]
+    ])
+    for (const s of sinks) s.write(s.name)
+    expect(readFileSync(join(f.dataRoot, ISOLATED_FOLDER, 'beside'), 'utf8')).toBe('file beside the data folder')
+    expect(readFileSync(join(f.dataRoot, ISOLATED_FOLDER, 'outside'), 'utf8')).toBe('outside')
+  })
+
+  /** One data folder and one database on a share, and two PCs, each with its own home and application-data folders. */
+  const network = (networkFolders: boolean) => {
+    const base = mkdtempSync(join(tmpdir(), 'licence-network-'))
+    const dataRoot = join(base, 'nas', 'AETERNA CRM')
+    const { db } = createTestDb()
+    const v = vendor()
+    const c = clock('2026-10-02')
+    const log = createMemoryLogger()
+    const start = (machine: MachineIdentity, name: string) =>
+      bootLicence({
+        db,
+        env: {
+          platform: 'linux',
+          home: join(base, name, 'home'),
+          appData: join(base, name, 'appData'),
+          dataRoot,
+          packaged: true,
+          dataDirOverridden: false,
+          rootKind: 'network',
+          networkFolders
+        },
+        log,
+        now: c,
+        machine,
+        trustedKeys: { 0: v.publicKey }
+      })
+    return { v, c, log, dataRoot, start }
+  }
+
+  it('lets two PCs take turns on one folder and one database: no tamper warning, a trial each, and a key entered on one seen on the other', () => {
+    const n = network(true)
+    const pcs = [
+      { machine: PC_1, name: 'pc-1', trialStartedOn: '2026-10-02' },
+      { machine: PC_2, name: 'pc-2', trialStartedOn: '2026-10-03' }
+    ]
+    const key = n.v.key({ serial: 47, firm: 'Alder & Birch LLP', issuedOn: '2026-10-06' })
+    for (let turn = 0; turn < 10; turn += 1) {
+      const pc = pcs[turn % 2]
+      const service = n.start(pc.machine, pc.name)
+      const s = service.status(n.c.now)
+      expect(n.log.lines.filter((l) => l.includes(TAMPER_WARNING))).toEqual([])
+      expect(s).toMatchObject({ trialStartedOn: pc.trialStartedOn, trialForfeited: false })
+      // PC 1 enters the key on its third start (turn 4); PC 2 sees it from its next start on.
+      if (turn < 4) expect(s.state).toBe('trial')
+      if (turn === 4) service.activate(key, actorFor('partner'))
+      if (turn >= 4) {
+        expect(service.status(n.c.now)).toMatchObject({ state: 'licensed', licensedTo: 'Alder & Birch LLP', trialStartedOn: pc.trialStartedOn })
+        expect(service.keys().map((k) => k.standing)).toEqual(['current'])
+      }
+      n.c.days(1)
+    }
+    expect(JSON.parse(readFileSync(join(n.dataRoot, DATA_FOLDER_COPY), 'utf8')).data.keys).toHaveLength(1)
+    expect(n.log.lines.filter((l) => l.includes('First run on this PC'))).toHaveLength(2)
+  })
+
+  it('with the switch off, as today, the second PC finds the first PC’s copies tampered and its trial used up', () => {
+    const n = network(false)
+    n.start(PC_1, 'pc-1')
+    n.c.days(1)
+    const second = n.start(PC_2, 'pc-2').status(n.c.now)
+    expect(n.log.lines.filter((l) => l.includes(TAMPER_WARNING))).toHaveLength(1)
+    expect(second).toMatchObject({ state: 'trial_expired', trialForfeited: true, trialStartedOn: null })
   })
 })

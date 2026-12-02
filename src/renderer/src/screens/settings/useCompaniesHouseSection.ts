@@ -21,7 +21,8 @@
  *   if (ch.state === 'ready') <CompaniesHouseSectionView {...ch} />
  */
 import { useRef, useState } from 'react'
-import { CH_STREAM_ENDPOINTS, CH_STREAM_LABELS, type ChSettings, type ChStreamEndpoint, type ChWatchStatus } from '@shared/contracts/integrations'
+import type { ChSettings, ChStreamEndpoint, ChWatchStatus } from '@shared/contracts/integrations'
+import { CH_STREAM_ENDPOINTS, CH_STREAM_LABELS } from '@shared/domain/companies-house'
 import { roleAtLeast } from '@shared/domain/roles'
 import { toast } from '@renderer/components/ui'
 import { COMPANIES_HOUSE_QUERIES } from '@renderer/screens/companies-house/kit'

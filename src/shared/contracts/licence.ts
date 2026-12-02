@@ -12,7 +12,9 @@
  *     can be added, changed or deleted except what this list keeps open
  *     (the channels flagged allowWhenReadOnly; 01_PRD.md §6.3):
  *       signing in and out, invitations, password changes, sign-out time
- *       and setup (auth.*, account.*, setup.*);
+ *       and setup, with making or opening a new practice in a shared
+ *       network folder (auth.*, account.*, setup.*,
+ *       data.chooseNetworkFolder);
  *       people (people.*) and the firm's details (firm.update);
  *       backups, restores and the recovery sheet (backup.*, recovery.*,
  *       unlock.*);
@@ -28,6 +30,9 @@
  *       references.revealAuthorisationCode), opening the vault, changing
  *       its passphrase and withdrawing a client's permission
  *       (vault.unlock, .changePassphrase, .withdrawConsent);
+ *       what the import held back: showing one held value, still behind
+ *       a recent password, and discarding held rows, which deletes the
+ *       held personal data (import.revealHeld, .discardHeld; 07 §10);
  *       disconnecting from HMRC, which forgets the practice's HMRC tokens
  *       on this PC (hmrcConnection.disconnect; OD-37);
  *       the window's page reporting an error of its own, saved as a crash
@@ -38,18 +43,21 @@
  *     setting up the vault, its government sign-in switch, storing logins
  *     and printing its passphrase sheet, and HMRC's connect and reconnect,
  *     its settings and environment (hmrcConnection.connect,
- *     .saveSettings) with every other HMRC write.
+ *     .saveSettings) with every other HMRC write. So are attaching a held
+ *     row to a client (import.attributeHeld), treating a deadline as
+ *     history or as live work and sweeping old open periods
+ *     (deadlines.setHistoric, deadlines.sweep).
  *
  * The main process decides (src/main/licence/); the screens show what it
  * says. The pure helpers (the shape of a key as it is typed, a key found in
  * a pasted email, file names that carry the licence holder's name) are in
- * src/shared/domain/licence-keys.ts, re-exported here, shared so both sides
- * agree.
+ * src/shared/domain/licence-keys.ts, imported from there by both sides, so
+ * they agree.
  */
 import type { CivilDate } from '../domain/dates'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-export * from '../domain/licence-keys'
+export type * from '../domain/licence-keys'
 
 // ── The policy's numbers ────────────────────────────────────────────────────
 

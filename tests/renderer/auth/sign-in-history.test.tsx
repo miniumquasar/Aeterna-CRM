@@ -10,7 +10,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, within } from '@testing-library/react'
-import { signInFailureLabel, signInFailureNote, type Account, type SecondFactorStatus, type SignInEvent } from '@shared/contracts/auth'
+import type { Account, SecondFactorStatus, SignInEvent } from '@shared/contracts/auth'
+import { signInFailureLabel, signInFailureNote } from '@shared/domain/auth'
 import type { SignInHistory as SignInHistoryData, SignInHistoryEvent } from '@shared/contracts/analytics'
 import { SignInHistory } from '@renderer/screens/security/SignInHistory'
 import AccountSection from '@renderer/screens/settings/AccountSection'

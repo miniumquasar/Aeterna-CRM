@@ -7,7 +7,7 @@ import { compareMigrationIds, migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
 import { RANGE_0001_0399_INSTANTS } from '@main/db/migrations/0300_backup/0302_instant_shape'
 import { dateCheck, instantTriggers } from '@main/db/sql'
-import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/contracts/comms'
+import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/domain/comms'
 import { addClient, createTestDb } from '../helpers/db'
 
 /** The root page of a table or index, which EXPLAIN's Open opcodes name. */

@@ -11,7 +11,7 @@
 import { FileSignature, IdCard, Plus, ShieldCheck } from 'lucide-react'
 import type { AgentAuthorisation, ClientIdentifier } from '@shared/contracts/references'
 import { NOT_STORED } from '@shared/domain/reference-types'
-import { GlassBadge, GlassCard, GlassTable, Reference, type Column } from '@renderer/components/ui'
+import { GlassBadge, GlassButton, GlassCard, GlassTable, Reference, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatDate } from '@renderer/lib/format'
 import { CopyButton, KeyReference, NoteMark, PersonChip, QuietEmpty, SealedReference } from '@renderer/screens/clients/kit/ui'
@@ -92,6 +92,7 @@ export function ClientReferencesTabView({
   client,
   held,
   missing,
+  highlight,
   identifier,
   openIdentifier,
   closeIdentifier,
@@ -145,7 +146,17 @@ export function ClientReferencesTabView({
         }
       >
         {d.identifiers.length ? (
-          <GlassTable caption="Further references" columns={IDENTIFIER_COLUMNS} rows={d.identifiers} rowKey={(r) => r.id} onRowClick={openIdentifier} rowLabel={(r) => `Open the ${r.kindLabel}`} initialSort={null} stickyHeader={false} />
+          <GlassTable
+            caption="Further references"
+            columns={IDENTIFIER_COLUMNS}
+            rows={d.identifiers}
+            rowKey={(r) => r.id}
+            onRowClick={openIdentifier}
+            rowLabel={(r) => `Open the ${r.kindLabel}`}
+            highlightKey={highlight ?? undefined}
+            initialSort={null}
+            stickyHeader={false}
+          />
         ) : (
           <QuietEmpty icon={IdCard} title="No further references yet" body="EORI numbers, CIS references, the Trust Registration Service, CGT on UK property, SDLT, ATED, charity and pension references all go here." />
         )}
@@ -174,9 +185,10 @@ export function ClientReferencesTabView({
           subtitle="Needed before this client’s HMRC or GOV.UK sign-in details can be stored."
           actions={
             active ? (
-              <WriteButton size="sm" variant="secondary" onClick={() => void withdraw()} loading={withdrawing} data-testid="consent-withdraw" data-print="hide">
+              // Not a WriteButton: withdrawing deletes the client's stored government sign-ins, so it stays open while read-only (vault.withdrawConsent is allowWhenReadOnly).
+              <GlassButton size="sm" variant="secondary" onClick={() => void withdraw()} loading={withdrawing} data-testid="consent-withdraw" data-print="hide">
                 Withdraw permission
-              </WriteButton>
+              </GlassButton>
             ) : (
               <WriteButton size="sm" icon={ShieldCheck} onClick={openConsent} data-testid="consent-record" data-print="hide">
                 Record permission

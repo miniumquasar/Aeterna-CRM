@@ -9,8 +9,10 @@
  * who sign in, vocabularies are mapped to this schema's, and sealed values
  * are marked for sealing.
  */
-import { SERVICE_KINDS, VAT_SCHEMES, type VatScheme, type VatStagger } from '@shared/contracts/clients'
-import type { ImportDueDateStat } from '@shared/contracts/import'
+import type { VatScheme, VatStagger } from '@shared/contracts/clients'
+import { SERVICE_KINDS, VAT_SCHEMES } from '@shared/domain/clients'
+import { HELD_RETENTION_DAYS, type ImportDueDateStat, type ImportLeftOut } from '@shared/contracts/import'
+import { tableSpec } from '@shared/contracts/import-dictionary'
 import { addDays, addMonths, compareDates, daysBetween, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'
 import { DEADLINE_KIND_INFO, accountsDue, cisReturnDue, confirmationStatementDue, ct600Due, ctPaymentDue, deadlineOccurrences, p11dDue, payrollYearEndDue, selfAssessmentDue, vatReturnDue, type DeadlineFacts, type DeadlineKind } from '@shared/domain/deadlines'
@@ -19,7 +21,7 @@ import { checkAccountsOfficeReference, checkAuthenticationCode, checkCompanyNumb
 import { parseVatStagger } from '@shared/domain/vat-stagger'
 import { SEALED, nameKey } from '../../records/clients'
 import type { ReferenceEntity } from '../../records/clients/reference-issues'
-import type { CanonicalBundle, CanonicalClient, CanonicalIssue, CanonicalPensionScheme, CanonicalPeriod, SourceRef } from './canonical'
+import type { CanonicalBundle, CanonicalChoice, CanonicalClient, CanonicalIssue, CanonicalPensionScheme, CanonicalPeriod, SourceRef } from './canonical'
 
 export type Scalar = string | number | null
 export interface ClientToken {
@@ -83,6 +85,8 @@ export interface ProjectOptions {
   today: CivilDate
   /** Everyone who can sign in, so the workbook's ASSIGNED_TO names become people. */
   people: readonly ProjectPerson[]
+  /** The clients left out on purpose, by the source's own key (07 §5, OD-22): none of their rows is in the projection. */
+  omitClientKeys?: readonly string[]
 }
 
 export interface Projection {
@@ -93,11 +97,19 @@ export interface Projection {
   periods: Array<CanonicalPeriod & { dueDate: CivilDate; basis: string }>
   excluded: Array<{ what: string; count: number; reason: string; later?: string }>
   people: { matched: string[]; unknown: string[] }
+  /**
+   * What leaving the chosen clients out leaves out: the rows dropped, counted
+   * per table in dependency order (the clients themselves first). Empty when
+   * no client is left out.
+   */
+  leftOut: { cascade: ImportLeftOut['cascade'] }
 }
 
 const client = (key: string): ClientToken => ({ $client: key })
 const parent = (table: EntityTable, key: string): ParentToken => ({ $parent: { table, key } })
 const sealed = (context: string, value: string): SealedToken => ({ $sealed: { context, value } })
+const isClientToken = (v: CellIn): v is ClientToken => typeof v === 'object' && v !== null && '$client' in v
+const isParentToken = (v: CellIn): v is ParentToken => typeof v === 'object' && v !== null && '$parent' in v
 
 /** The statutory due date for a period, or null when no rule applies. */
 export function ruleDueDate(p: Pick<CanonicalPeriod, 'kind' | 'periodEnd' | 'taxYear' | 'ruleInputs'>): CivilDate | null {
@@ -217,12 +229,66 @@ export const HISTORY_AFTER_DAYS = 90
 
 /**
  * How many days after the import a held email address or login is kept for
- * attribution before it is deleted (OD-20: 90, no per-row extension; 07 §7.4).
+ * attribution before it is deleted: the import contract's one number (OD-20;
+ * 07 §7.4), which the screen and the import.heldExpiry job read too.
  */
-export const HELD_RETENTION_DAYS = 90
+export { HELD_RETENTION_DAYS }
 
 /** The field-crypto context of a held row's sealed value (07 §7.1). */
 export const HELD_PAYLOAD_CONTEXT = 'import_held_rows.payload'
+
+type ValueChoice = Extract<CanonicalChoice, { of: 'value' }>
+interface ChoiceColumn {
+  table: EntityTable
+  column: string
+  /** The check that writes a value as the column holds it, or null when it is kept as read. */
+  check: ((raw: string) => ReferenceResult) | null
+}
+
+/**
+ * Where each client field the source may give two values for is kept, as the
+ * clients projection above writes it. Null for a sealed field (the NINO and
+ * the authentication code): its values are never written in clear, so the
+ * issue offers no one-click fix and the person corrects it on the client file.
+ */
+const CLIENT_CHOICE_COLUMNS: Record<Extract<ValueChoice, { record: 'client' }>['field'], ChoiceColumn | null> = {
+  utr: { table: 'clients', column: 'utr', check: checkUtr },
+  ctUtr: { table: 'clients', column: 'ct_utr', check: checkUtr },
+  vatNumber: { table: 'clients', column: 'vat_number', check: checkVatNumber },
+  payeRef: { table: 'clients', column: 'paye_ref', check: checkPayeReference },
+  accountsOfficeRef: { table: 'clients', column: 'accounts_office_ref', check: checkAccountsOfficeReference },
+  nino: null,
+  authCode: null
+}
+
+function choiceColumn(c: ValueChoice): ChoiceColumn | null {
+  switch (c.record) {
+    case 'client':
+      return CLIENT_CHOICE_COLUMNS[c.field]
+    case 'contact':
+      return { table: 'client_contacts', column: 'ch_personal_code', check: null }
+    case 'payroll_scheme':
+      return { table: 'payroll_schemes', column: 'accounts_office_ref', check: checkAccountsOfficeReference }
+  }
+}
+
+/**
+ * A choose-a-value issue's two values as `data_issues.params_json` (07 §9
+ * row 5; 05 §6.5.2), so the register can apply the other in one step. For
+ * `conflicting_value`: the table and column, and the value kept and the
+ * other, each as the column holds it; the row is the issue's client's own,
+ * or the client's contact or PAYE scheme holding `kept`. For
+ * `due_date_differs_from_rule`: the workbook's date, which was kept, and the
+ * rule's. Null for every other issue and for a sealed value.
+ */
+function issueParams(choice: CanonicalChoice | undefined): string | null {
+  if (!choice) return null
+  if (choice.of === 'due_date') return JSON.stringify({ workbook: choice.workbook, rule: choice.rule })
+  const at = choiceColumn(choice)
+  if (!at) return null
+  const held = (raw: string): string => (at.check ? at.check(raw).value : raw)
+  return JSON.stringify({ table: at.table, column: at.column, kept: held(choice.kept), other: held(choice.other) })
+}
 
 export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projection {
   const intents: RowIntent[] = []
@@ -242,6 +308,13 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
     else peopleMatched.add(name)
     return id
   }
+  const omitted = new Set(opts.omitClientKeys ?? [])
+  /**
+   * Whether a row belongs to a client left out on purpose (07 §5). Its intent
+   * is still made, so that what leaving the client out also leaves out can be
+   * counted before it is dropped, but it is in none of the report's figures.
+   */
+  const isLeftOut = (clientKey: string | null): boolean => clientKey !== null && omitted.has(clientKey)
 
   const live = new Map(bundle.clients.map((c) => [c.key, !['former_client', 'ceased', 'dissolved'].includes(c.status) && c.companyStatus !== 'dissolved']))
 
@@ -252,18 +325,21 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
     const rule = ruleDueDate(p)
     const src = p.sourceDueDate
     const basisKind = src && rule ? (src === rule ? 'source_matches_rule' : 'source_differs_from_rule') : src ? 'source' : rule ? 'rule' : null
-    const s = stats.get(p.kind) ?? { kind: p.kind, label: DEADLINE_KIND_INFO[p.kind].label, rule: 0, sourceMatchesRule: 0, sourceDiffersFromRule: 0, sourceOnly: 0, none: 0 }
-    if (basisKind === 'rule') s.rule += 1
-    else if (basisKind === 'source_matches_rule') s.sourceMatchesRule += 1
-    else if (basisKind === 'source_differs_from_rule') s.sourceDiffersFromRule += 1
-    else if (basisKind === 'source') s.sourceOnly += 1
-    else s.none += 1
-    stats.set(p.kind, s)
+    const out = isLeftOut(p.clientKey)
+    if (!out) {
+      const s = stats.get(p.kind) ?? { kind: p.kind, label: DEADLINE_KIND_INFO[p.kind].label, rule: 0, sourceMatchesRule: 0, sourceDiffersFromRule: 0, sourceOnly: 0, none: 0 }
+      if (basisKind === 'rule') s.rule += 1
+      else if (basisKind === 'source_matches_rule') s.sourceMatchesRule += 1
+      else if (basisKind === 'source_differs_from_rule') s.sourceDiffersFromRule += 1
+      else if (basisKind === 'source') s.sourceOnly += 1
+      else s.none += 1
+      stats.set(p.kind, s)
+    }
     const dueDate = src ?? rule
     // An open period due more than HISTORY_AFTER_DAYS before the import day comes in as
     // history too (OD-41, C6.13; DC-6): old open rows are not overdue work.
     const archived = p.archived || (p.status === 'open' && dueDate !== null && daysBetween(dueDate, opts.today) > HISTORY_AFTER_DAYS)
-    if (basisKind === 'source_differs_from_rule' && RULE_AUTHORITATIVE.has(p.kind) && !archived && live.get(p.clientKey)) {
+    if (src && rule && basisKind === 'source_differs_from_rule' && RULE_AUTHORITATIVE.has(p.kind) && !archived && live.get(p.clientKey)) {
       findings.push({
         key: `due_rule:${p.key}`,
         source: p.source,
@@ -276,11 +352,12 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
         detail: 'The workbook’s date was kept. Confirm the period end and the due date.',
         status: 'open',
         resolvedAt: null,
-        waivedReason: null
+        waivedReason: null,
+        choice: { of: 'due_date', workbook: src, rule }
       })
     }
     // An archived, open period comes in as history (OD-21 (b)): open, outcome unknown, hidden from the worklist.
-    if (archived && p.status === 'open') historic += 1
+    if (archived && p.status === 'open' && !out) historic += 1
     if (!dueDate) {
       findings.push({ key: `no_due:${p.key}`, source: p.source, clientKey: p.clientKey, severity: 'warning', kind: 'missing_input', entity: 'deadline', field: 'DUE_DATE', title: `${DEADLINE_KIND_INFO[p.kind].label} for the period ending ${formatCivilDate(p.periodEnd)} has no due date and no rule to work one out, so it was not imported`, detail: 'Add the due date in the workbook.', status: 'open', resolvedAt: null, waivedReason: null })
       continue
@@ -399,7 +476,8 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
       rule: 'workbook',
       origin: 'imported',
       status: p.status,
-      assignee_id: assignee(p.assignedTo),
+      // A left-out client's row is matched to its person, but its name is not listed in the report.
+      assignee_id: isLeftOut(p.clientKey) ? personFor(p.assignedTo) : assignee(p.assignedTo),
       done_on: doneOn,
       reference: p.reference,
       not_needed_reason: p.status === 'not_needed' ? 'Not applicable in the master workbook' : null,
@@ -508,7 +586,8 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
         entity_id: i.source.id,
         field: i.field,
         resolved_at: i.resolvedAt ? `${i.resolvedAt}T00:00:00.000Z` : null,
-        waived_reason: i.waivedReason
+        waived_reason: i.waivedReason,
+        params_json: issueParams(i.choice)
       }
     })
   }
@@ -541,12 +620,36 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
     })
   }
 
+  // ── Left out on purpose (07 §5, OD-22) ──────────────────────────────────
+  // A left-out client's own row goes, with every row that names the client
+  // and every row whose parent went (a PAYE scheme's years, which name only
+  // the scheme). The rows kept are the very ones the whole workbook gives, so
+  // importing again without the omission adds what was left out and changes
+  // nothing else.
+  const dropped = new Set<RowIntent>()
+  const droppedKeys = new Set<string>()
+  const droppedPerTable = new Map<EntityTable, number>()
+  if (omitted.size) {
+    for (const table of TABLE_ORDER) {
+      for (const i of intents) {
+        if (i.table !== table) continue
+        const own = table === 'clients' && omitted.has(i.key)
+        if (!own && !Object.values(i.values).some((v) => (isClientToken(v) ? omitted.has(v.$client) : isParentToken(v) && droppedKeys.has(`${v.$parent.table}:${v.$parent.key}`)))) continue
+        dropped.add(i)
+        droppedKeys.add(`${table}:${i.key}`)
+        droppedPerTable.set(table, (droppedPerTable.get(table) ?? 0) + 1)
+      }
+    }
+  }
+
   return {
-    intents,
-    findings,
+    intents: dropped.size ? intents.filter((i) => !dropped.has(i)) : intents,
+    findings: findings.filter((f) => !isLeftOut(f.clientKey)),
     dueDates: [...stats.values()].sort((a, b) => a.kind.localeCompare(b.kind)),
-    periods: resolved,
+    periods: resolved.filter((p) => !isLeftOut(p.clientKey)),
     excluded,
-    people: { matched: [...peopleMatched].sort(), unknown: [...peopleUnknown].sort() }
+    people: { matched: [...peopleMatched].sort(), unknown: [...peopleUnknown].sort() },
+    // Counted table by table in TABLE_ORDER, so the map is already in dependency order.
+    leftOut: { cascade: [...droppedPerTable].map(([table, count]) => ({ table, label: tableSpec(table)?.label ?? table, count })) }
   }
 }

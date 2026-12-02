@@ -89,6 +89,23 @@ export const IDV_STATUS_LABELS: Record<IdvStatus, string> = {
   not_required: 'Not needed'
 }
 
+/** The person to speak to first: the contact marked primary, or else the first listed; null when there are none. */
+export function primaryContact<C extends { isPrimary: boolean }>(contacts: readonly C[]): C | null {
+  return contacts.find((c) => c.isPrimary) ?? contacts[0] ?? null
+}
+
+/** The roles whose holder verifies their identity at Companies House. */
+const IDV_ROLES: ReadonlySet<ContactRole> = new Set<ContactRole>(['director', 'psc', 'secretary', 'member', 'partner'])
+
+/**
+ * Whether a contact's Companies House personal code and identity
+ * verification apply: their role verifies its identity there, or a code is
+ * already on record.
+ */
+export function identityVerificationApplies(role: ContactRole, personalCode: string | null | undefined): boolean {
+  return IDV_ROLES.has(role) || Boolean(personalCode)
+}
+
 // ── Services and fees ───────────────────────────────────────────────────────
 
 export const SERVICE_FREQUENCIES = ['one_off', 'weekly', 'monthly', 'quarterly', 'annual'] as const
@@ -157,6 +174,27 @@ export function annualPence(feePence: number | null | undefined, frequency: Serv
   if (feePence === null || feePence === undefined) return null
   const times: Record<ServiceFrequency, number> = { one_off: 1, weekly: 52, monthly: 12, quarterly: 4, annual: 1 }
   return feePence * times[frequency]
+}
+
+/** A client's services as its file lists them, running first and then ended, with what the running ones come to. */
+export interface ServiceFees<S> {
+  running: S[]
+  ended: S[]
+  /** The running services' fees over a year, in pence; a service without a fee adds nothing. */
+  yearlyPence: number
+  /** How many running services have no fee yet. */
+  unpriced: number
+}
+
+/** Sorts a client's services into running and ended, and adds up the running ones' fees over a year. */
+export function serviceFees<S extends { active: boolean; feePence: number | null; annualPence: number | null }>(services: readonly S[]): ServiceFees<S> {
+  const running = services.filter((s) => s.active)
+  return {
+    running,
+    ended: services.filter((s) => !s.active),
+    yearlyPence: running.reduce((sum, s) => sum + (s.annualPence ?? 0), 0),
+    unpriced: running.filter((s) => s.feePence === null).length
+  }
 }
 
 // ── VAT ─────────────────────────────────────────────────────────────────────

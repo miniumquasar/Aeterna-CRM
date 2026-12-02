@@ -10,7 +10,8 @@
  * Owned by the auth domain.
  */
 import { CircleAlert, Clock3, Info, KeyRound, LockKeyhole, LogIn, MailOpen, ShieldOff, TriangleAlert, UserX } from 'lucide-react'
-import { idleLabel, PRACTICE_DATA_CLOSED, type PracticeDataStatus } from '@shared/contracts/auth'
+import type { PracticeDataStatus } from '@shared/contracts/auth'
+import { idleLabel, PRACTICE_DATA_CLOSED } from '@shared/domain/auth'
 import { formatInstant } from '@shared/domain/dates'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassButton, TextInput } from '@renderer/components/ui'

@@ -3,9 +3,10 @@
  * fresh, empty data folder, the way a new practice meets it —
  *
  *   1. the first-run wizard: "Start a new practice" when it asks whether the
- *      practice already uses the app (the firstRunChoice switch), the firm's
- *      name and the first partner, then the remaining steps skipped and setup
- *      finished;
+ *      practice already uses the app (the firstRunChoice switch), "On this PC"
+ *      when it asks where the practice's data will live (the networkFolders
+ *      switch), the firm's name and the first partner, then the remaining
+ *      steps skipped and setup finished;
  *   2. sign out, and within 15 seconds the practice's data is closed (07 §53:
  *      aeterna.db-wal gone from the data folder) while the sign-in page still
  *      shows the firm's name; open the invitation-code page and come back, and
@@ -110,13 +111,23 @@ try {
   // With the firstRunChoice switch on (src/shared/several-pcs.ts) the wizard first asks whether the
   // practice already uses the app (07 §41): answer "Start a new practice". With it off, Firm details comes first.
   const newPractice = page.getByTestId('first-run-new')
-  await newPractice.or(page.getByTestId('setup-firm-name')).first().waitFor()
+  const thisPc = page.getByTestId('data-place-this-pc')
+  const firmName = page.getByTestId('setup-firm-name')
+  await newPractice.or(thisPc).or(firmName).first().waitFor()
   if (await newPractice.isVisible()) {
     await page.mouse.move(1, 1)
     await page.screenshot({ path: join(shots, 'setup-first-run.png') })
     await newPractice.click()
   }
-  await page.getByTestId('setup-firm-name').fill('Smoke Test Practice LLP')
+  // With the networkFolders switch on (off until P9.59) a new practice is then asked where its data will
+  // live (07 §56.1, question 2): answer "On this PC". With it off, Firm details comes next.
+  await thisPc.or(firmName).first().waitFor()
+  if (await thisPc.isVisible()) {
+    await page.mouse.move(1, 1)
+    await page.screenshot({ path: join(shots, 'setup-data-place.png') })
+    await thisPc.click()
+  }
+  await firmName.fill('Smoke Test Practice LLP')
   // The pointer off the form, so no field shows its hover border.
   await page.mouse.move(1, 1)
   await page.screenshot({ path: join(shots, 'setup-firm.png') })

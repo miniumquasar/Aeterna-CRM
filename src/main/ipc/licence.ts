@@ -12,7 +12,7 @@
  * service is running (start-up step 5 comes before the handlers) — tells
  * the setup wizard whether its licence step is done.
  */
-import { findKeyInText } from '@shared/contracts/licence'
+import { findKeyInText } from '@shared/domain/licence-keys'
 import { roleAtLeast } from '@shared/domain/roles'
 import { requireRole } from '../access/policy'
 import { firmName, registerPersonLinkCheck, registerSetupProbe } from '../auth'

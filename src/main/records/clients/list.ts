@@ -12,12 +12,9 @@
  */
 import {
   CLIENT_SORT_KEYS,
-  CLIENT_TYPE_LABELS,
   DEFAULT_PAGE_SIZE,
   MAX_BULK,
   MAX_PAGE_SIZE,
-  isClientType,
-  serviceLabel,
   type AssigneeFilter,
   type ClientFilterOptions,
   type ClientIds,
@@ -30,13 +27,18 @@ import {
   type ClientSort,
   type ClientSortKey,
   type ClientType,
-  CONTACT_ROLE_LABELS,
-  MEMBER_KIND_LABELS,
-  OTHER_NAME_KIND_LABELS,
   type ContactRole,
   type MemberKind,
   type OtherNameKind
 } from '@shared/contracts/clients'
+import {
+  CLIENT_TYPE_LABELS,
+  isClientType,
+  serviceLabel,
+  CONTACT_ROLE_LABELS,
+  MEMBER_KIND_LABELS,
+  OTHER_NAME_KIND_LABELS
+} from '@shared/domain/clients'
 import { CLIENT_STATUSES, CLIENT_VIEWS, isClientStatus, isNoLongerClient, noLongerLabel, type ClientStatus, type ClientView } from '@shared/domain/client-status'
 import { formatUtr, formatVatNumber } from '@shared/domain/references'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'

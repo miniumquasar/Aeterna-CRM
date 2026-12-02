@@ -6,9 +6,11 @@ import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
 import { hostSyncProbe } from '@main/app/sync-folders'
 import type { KeyProtector } from '@main/db/key-file'
+import { StartupRunner } from '@main/startup/steps'
 import {
   guardDataRoot,
   hostGuardFiles,
+  hostGuardHost,
   hostSyncGuardDeps,
   isConflictCopy,
   messageBoxQuestion,
@@ -52,6 +54,8 @@ interface Fake {
   /** Every call to a dependency, in order. */
   calls: { fn: Dependency; path?: string }[]
   count: (fn: Dependency) => number
+  /** Where a path really is, its links followed; no dependency is called. */
+  whereIs: (path: string) => string
 }
 
 const KEY = 'ab'.repeat(32)
@@ -152,7 +156,7 @@ function fakePc(pc: FakePc = {}): Fake {
     },
     keyStore
   }
-  return { deps, calls, count: (fn) => calls.filter((c) => c.fn === fn).length }
+  return { deps, calls, count: (fn) => calls.filter((c) => c.fn === fn).length, whereIs: follow }
 }
 
 const SELF = { pc: 'PC-A', user: 'jane' }
@@ -523,6 +527,9 @@ const POINTER = `${WIN_STANDARD}\\data-location.json`
 const NOW = new Date('2026-11-16T19:16:28.000Z')
 const ASIDE = `${POINTER}.set-aside-20261116-191628`
 const STANDARD_LOG = `${WIN_STANDARD}\\logs\\startup.log`
+/** This PC's local folder (WIN_ENV's LOCALAPPDATA), where a stop is logged when the standard folder can't hold its log (P9.10b). */
+const LOCAL = 'C:\\Users\\a\\AppData\\Local\\AETERNA CRM'
+const LOCAL_LOG = `${LOCAL}\\logs\\startup.log`
 const QUIT_SAYS = 'Quit closes AETERNA CRM and changes nothing.'
 
 type Step = 'host' | 'readPointer' | 'exists' | 'rename' | 'removeLink' | 'attachLog' | 'ask' | 'notice' | 'restart' | 'quit' | 'line'
@@ -614,11 +621,11 @@ async function runGuard(o: RunOptions = {}): Promise<Ran> {
 
 const stepNames = (ran: Ran): Step[] => ran.steps.map((s) => s.step)
 
-/** What the guard made inside `folder`: always nothing at a stop. */
+/** What the guard made inside `folder`, each thing taken where its links lead: always nothing at a stop. */
 function createdIn(ran: Ran, folder: string): string[] {
   const base = win32.normalize(folder).toLowerCase()
   return ran.created.filter((c) => {
-    const q = win32.normalize(c).toLowerCase()
+    const q = win32.normalize(ran.pc.whereIs(c)).toLowerCase()
     return q === base || q.startsWith(`${base}\\`)
   })
 }
@@ -709,13 +716,22 @@ describe('runSyncGuard: what start-up does with the answer (07 §40.3)', () => {
       detail: `Use this PC’s own folder removes the link at ${WIN_STANDARD}, never what it points at, and restarts AETERNA CRM with an ordinary folder there. Nothing in ${target} is changed. ${QUIT_SAYS}`,
       choices: ['own-folder', 'quit']
     })
-    // The stopped folder is this PC's own, so the log is not attached anywhere.
-    expect(ran.steps).toEqual([{ step: 'host' }, { step: 'readPointer', path: APPDATA }, { step: 'ask' }, { step: 'removeLink', path: WIN_STANDARD }, { step: 'restart' }])
-    expect(ran.created).toEqual([])
+    // The stopped folder is this PC's own and leads into OneDrive, so the log goes to this PC's local folder (P9.10b).
+    expect(ran.steps).toEqual([
+      { step: 'host' },
+      { step: 'readPointer', path: APPDATA },
+      { step: 'attachLog', path: LOCAL_LOG },
+      { step: 'ask' },
+      { step: 'removeLink', path: WIN_STANDARD },
+      { step: 'restart' }
+    ])
+    expect(ran.created).toEqual([win32.dirname(LOCAL_LOG), LOCAL_LOG])
+    expect(createdIn(ran, target)).toEqual([])
     expectOnlyReads(ran.pc)
 
     const quit = await runGuard({ pc: pc(), answer: 'quit' })
-    expect(stepNames(quit)).toEqual(['host', 'readPointer', 'ask', 'quit'])
+    expect(stepNames(quit)).toEqual(['host', 'readPointer', 'attachLog', 'ask', 'quit'])
+    expect(createdIn(quit, target)).toEqual([])
   })
 
   it('a pointer to a folder that is a link: Use this PC’s own folder sets the pointer aside and leaves the link', async () => {
@@ -739,13 +755,18 @@ describe('runSyncGuard: what start-up does with the answer (07 §40.3)', () => {
         `put ${APPDATA} back as an ordinary folder on this PC (the administrator’s guide says how), then start it again. ${QUIT_SAYS}`,
       choices: ['quit']
     })
-    expect(stepNames(ran)).toEqual(['host', 'readPointer', 'ask', 'quit'])
-    expect(ran.created).toEqual([])
+    // Roaming alone is the link: the log goes to this PC's local folder, which the link doesn't reach (P9.10b).
+    expect(ran.steps).toEqual([{ step: 'host' }, { step: 'readPointer', path: APPDATA }, { step: 'attachLog', path: LOCAL_LOG }, { step: 'ask' }, { step: 'quit' }])
+    expect(ran.created).toEqual([win32.dirname(LOCAL_LOG), LOCAL_LOG])
+    expect(createdIn(ran, ONEDRIVE)).toEqual([])
     expectOnlyReads(pc)
 
-    // The whole AppData folder: the highest link is the one named.
+    // The whole AppData folder: the highest link is the one named. The local folder is behind it too, so no log is kept anywhere.
     const appData = windowsPc({ links: { 'C:\\Users\\a\\AppData': `${ONEDRIVE}\\AppData` }, folders: [`${ONEDRIVE}\\AppData\\Roaming\\AETERNA CRM`] })
-    expect((await runGuard({ pc: appData })).questions[0].detail).toMatch(/^C:\\Users\\a\\AppData is a link into OneDrive/)
+    const whole = await runGuard({ pc: appData })
+    expect(whole.questions[0].detail).toMatch(/^C:\\Users\\a\\AppData is a link into OneDrive/)
+    expect(stepNames(whole)).toEqual(['host', 'readPointer', 'ask', 'quit'])
+    expect(whole.created).toEqual([])
 
     // A folder the pointer names, below a link: still only Quit, with the log in this PC's own folder.
     const pointed = windowsPc({ links: { 'D:\\Data': `${ONEDRIVE}\\Data` }, folders: [`${ONEDRIVE}\\Data\\AETERNA CRM`] })
@@ -764,8 +785,10 @@ describe('runSyncGuard: what start-up does with the answer (07 §40.3)', () => {
       'That folder is this PC’s own data folder, so AETERNA CRM can’t start here until it is moved out of OneDrive. ' +
         `Close AETERNA CRM on the other PC, move the folder out of OneDrive (the administrator’s guide says how), then start it again. ${QUIT_SAYS}`
     )
-    expect(stepNames(ran)).toEqual(['host', 'readPointer', 'ask', 'quit'])
-    expect(ran.created).toEqual([])
+    // This PC's own folder is in OneDrive, so the log goes to its local folder (P9.10b).
+    expect(ran.steps).toEqual([{ step: 'host' }, { step: 'readPointer', path: `${ONEDRIVE}\\AppData\\Roaming` }, { step: 'attachLog', path: LOCAL_LOG }, { step: 'ask' }, { step: 'quit' }])
+    expect(ran.created).toEqual([win32.dirname(LOCAL_LOG), LOCAL_LOG])
+    expect(createdIn(ran, ONEDRIVE)).toEqual([])
     expectOnlyReads(pc)
   })
 
@@ -773,8 +796,10 @@ describe('runSyncGuard: what start-up does with the answer (07 §40.3)', () => {
     const ran = await runGuard({ appData: `${ONEDRIVE}\\AppData\\Roaming`, pointer: ONEDRIVE, answer: 'own-folder' })
     expect(ran.outcome).toBe('quit')
     expect(ran.questions[0]).toMatchObject({ choices: ['quit'], detail: expect.stringContaining(`This PC’s own data folder, ${STANDARD_IN_ONEDRIVE}, is inside that folder too`) })
-    expect(stepNames(ran)).toEqual(['host', 'readPointer', 'ask', 'quit'])
-    expect(ran.created).toEqual([])
+    // The log goes to this PC's local folder, outside the stopped folder (P9.10b).
+    expect(stepNames(ran)).toEqual(['host', 'readPointer', 'attachLog', 'ask', 'quit'])
+    expect(ran.created).toEqual([win32.dirname(LOCAL_LOG), LOCAL_LOG])
+    expect(createdIn(ran, ONEDRIVE)).toEqual([])
   })
 
   it('AETERNA_DATA_DIR naming a sync folder offers only Quit and reads no pointer; an installed copy ignores it', async () => {
@@ -856,6 +881,135 @@ describe('runSyncGuard: a throw anywhere inside gives proceed and a line in the 
   })
 })
 
+describe('runSyncGuard: where a stop is logged (P9.10b)', () => {
+  const target = `${ONEDRIVE}\\AETERNA Linked`
+  const linkedPc = (): Fake => windowsPc({ links: { [WIN_STANDARD]: target }, files: practice(target) })
+  const stopLine = `sync-folder guard stopped start-up (link, the folder is a link): ${WIN_STANDARD} is kept by OneDrive (${ONEDRIVE})`
+
+  it('the data folder is a link: the stop, the choice and what came of it go to this PC’s local folder, and nothing is made where the link leads', async () => {
+    // The standard folder's own logs folder is behind the link, in OneDrive: a log attached there would be made in the cloud folder.
+    expect(linkedPc().whereIs(STANDARD_LOG)).toBe(`${target}\\logs\\startup.log`)
+
+    const quit = await runGuard({ pc: linkedPc(), answer: 'quit' })
+    expect(quit.outcome).toBe('quit')
+    expect(quit.steps.filter((s) => s.step === 'attachLog')).toEqual([{ step: 'attachLog', path: LOCAL_LOG }])
+    // The log is attached before the stop is written, so every line reaches it.
+    expect(stepNames(quit).indexOf('attachLog')).toBeLessThan(stepNames(quit).indexOf('ask'))
+    expect(quit.lines).toEqual([stopLine, 'sync-folder guard: Quit chosen; nothing was changed'])
+    expect(quit.created).toEqual([win32.dirname(LOCAL_LOG), LOCAL_LOG])
+    expect(createdIn(quit, target)).toEqual([])
+    expect(createdIn(quit, ONEDRIVE)).toEqual([])
+    expectOnlyReads(quit.pc)
+
+    const own = await runGuard({ pc: linkedPc(), answer: 'own-folder' })
+    expect(own.outcome).toBe('restart')
+    expect(own.lines).toEqual([
+      stopLine,
+      'sync-folder guard: Use this PC’s own folder chosen',
+      `sync-folder guard: the link at ${WIN_STANDARD} was removed; restarting with this PC’s own folder`
+    ])
+    expect(createdIn(own, target)).toEqual([])
+  })
+
+  it('a link higher up: the log goes to the local folder when the link doesn’t reach it, and nowhere when it does', async () => {
+    const roaming = windowsPc({ links: { [APPDATA]: `${ONEDRIVE}\\Roaming` }, folders: ['C:\\Users\\a\\AppData\\Local', `${ONEDRIVE}\\Roaming\\AETERNA CRM`] })
+    const ran = await runGuard({ pc: roaming })
+    expect(ran.outcome).toBe('quit')
+    expect(ran.steps).toContainEqual({ step: 'attachLog', path: LOCAL_LOG })
+    expect(ran.lines).toEqual([
+      `sync-folder guard stopped start-up (link, a folder above it is a link): ${WIN_STANDARD} is kept by OneDrive (${ONEDRIVE})`,
+      'sync-folder guard: Quit chosen; nothing was changed'
+    ])
+    expect(createdIn(ran, `${ONEDRIVE}\\Roaming`)).toEqual([])
+    expect(createdIn(ran, ONEDRIVE)).toEqual([])
+
+    // The whole profile is a link into a OneDrive on another drive: AppData\Local is behind it as well, so nothing is written at all.
+    const profile = fakePc({
+      env: { OneDrive: 'D:\\OneDrive', LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' },
+      links: { 'C:\\Users\\a': 'D:\\OneDrive\\Profile' },
+      folders: ['D:\\OneDrive\\Profile\\AppData\\Roaming\\AETERNA CRM', 'D:\\OneDrive\\Profile\\AppData\\Local']
+    })
+    const behind = await runGuard({ pc: profile })
+    expect(behind.outcome).toBe('quit')
+    expect(behind.questions).toHaveLength(1)
+    expect(stepNames(behind)).not.toContain('attachLog')
+    expect(behind.created).toEqual([])
+  })
+
+  it('a pointer: the standard folder keeps the log as before, unless it is a link, is in the sync folder or is inside the stopped folder', async () => {
+    const root = `${ONEDRIVE}\\Practice`
+    // The standard folder is an ordinary one outside the stop: today's log.
+    const plain = await runGuard({ pointer: root })
+    expect(plain.steps).toContainEqual({ step: 'attachLog', path: STANDARD_LOG })
+    expect(plain.created).toEqual([win32.dirname(STANDARD_LOG), STANDARD_LOG])
+    expect(createdIn(plain, ONEDRIVE)).toEqual([])
+
+    // The standard folder, where the pointer was read, is itself a link into OneDrive.
+    const linked = await runGuard({ pc: linkedPc(), pointer: root })
+    expect(linked.questions[0].message).toBe(`The data folder is set to ${root}, which OneDrive keeps. AETERNA CRM does not keep its working data in a synced folder.`)
+    expect(linked.steps.filter((s) => s.step === 'attachLog')).toEqual([{ step: 'attachLog', path: LOCAL_LOG }])
+    expect(createdIn(linked, target)).toEqual([])
+    expect(createdIn(linked, ONEDRIVE)).toEqual([])
+
+    // The standard folder is in the same OneDrive, beside the stopped folder.
+    const beside = await runGuard({ appData: `${ONEDRIVE}\\AppData\\Roaming`, pointer: root })
+    expect(beside.questions[0].choices).toEqual(['own-folder', 'quit'])
+    expect(beside.steps.filter((s) => s.step === 'attachLog')).toEqual([{ step: 'attachLog', path: LOCAL_LOG }])
+    expect(createdIn(beside, ONEDRIVE)).toEqual([])
+
+    // The pointer names a folder that holds the standard folder.
+    const holds = await runGuard({ appData: `${ONEDRIVE}\\AppData\\Roaming`, pointer: ONEDRIVE })
+    expect(holds.steps.filter((s) => s.step === 'attachLog')).toEqual([{ step: 'attachLog', path: LOCAL_LOG }])
+    expect(createdIn(holds, ONEDRIVE)).toEqual([])
+
+    // AETERNA_SYNC_ROOTS names the local folder too (a copy run from source): no folder will do, so nothing is written.
+    const none = await runGuard({ pc: linkedPc(), env: { AETERNA_SYNC_ROOTS: 'C:\\Users\\a\\AppData\\Local' } })
+    expect(none.outcome).toBe('quit')
+    expect(none.created).toEqual([])
+  })
+
+  it('names this PC’s local folder on each system', async () => {
+    // Windows without LOCALAPPDATA: AppData\Local under the home folder.
+    const bare = fakePc({ env: { OneDrive: ONEDRIVE }, links: { [WIN_STANDARD]: target }, folders: [target] })
+    expect((await runGuard({ pc: bare })).steps).toContainEqual({ step: 'attachLog', path: LOCAL_LOG })
+
+    const icloud = '/Users/a/Library/Mobile Documents/com~apple~CloudDocs/AETERNA CRM'
+    const mac = fakePc({ platform: 'darwin', links: { [MAC_STANDARD]: icloud }, folders: [icloud] })
+    const onMac = await runGuard({ pc: mac, appData: '/Users/a/Library/Application Support' })
+    expect(onMac.outcome).toBe('quit')
+    expect(onMac.steps).toContainEqual({ step: 'attachLog', path: '/Users/a/Library/Logs/AETERNA CRM/logs/startup.log' })
+
+    const linux = (env: Record<string, string>): Fake =>
+      fakePc({ platform: 'linux', env, links: { '/home/a/.config/AETERNA CRM': '/home/a/Dropbox/AETERNA CRM' }, folders: ['/home/a/Dropbox/AETERNA CRM'] })
+    expect((await runGuard({ pc: linux({}), appData: '/home/a/.config' })).steps).toContainEqual({ step: 'attachLog', path: '/home/a/.local/state/AETERNA CRM/logs/startup.log' })
+    expect((await runGuard({ pc: linux({ XDG_STATE_HOME: '/var/state/a' }), appData: '/home/a/.config' })).steps).toContainEqual({
+      step: 'attachLog',
+      path: '/var/state/a/AETERNA CRM/logs/startup.log'
+    })
+  })
+
+  it('a log that can’t be kept there never turns the stop into a start', async () => {
+    // The local folder can't be written to.
+    const unwritable = await runGuard({ pc: linkedPc(), broken: 'attachLog', answer: 'own-folder' })
+    expect(unwritable.outcome).toBe('restart')
+    expect(unwritable.lines).toContain(`sync-folder guard: no log could be kept at ${LOCAL_LOG}: attachLog broke`)
+    expect(unwritable.lines).toContain(stopLine)
+    expect(unwritable.created).toEqual([])
+
+    // The local folder can't be looked at: it is passed over, and the stop stands.
+    const pc = linkedPc()
+    const realPath = pc.deps.probe.realPath
+    pc.deps.probe.realPath = (q) => {
+      if (q.toLowerCase().startsWith(LOCAL.toLowerCase())) throw new Error('the disk broke')
+      return realPath(q)
+    }
+    const unseen = await runGuard({ pc, answer: 'quit' })
+    expect(unseen.outcome).toBe('quit')
+    expect(stepNames(unseen)).toEqual(['host', 'readPointer', 'ask', 'quit'])
+    expect(unseen.created).toEqual([])
+  })
+})
+
 describe('messageBoxQuestion', () => {
   it('asks in a plain message box, Quit last and the default, and takes any other answer as Quit', async () => {
     const boxes: GuardMessageBox[] = []
@@ -913,6 +1067,63 @@ describe('the guard’s changes on a real disk', () => {
     mkdirSync(empty)
     expect(() => hostGuardFiles.removeLink(empty)).toThrow()
     expect(existsSync(empty)).toBe(true)
+  })
+
+  it('logs a stop at a data folder that is a link in this PC’s local folder, and makes nothing where the link leads (P9.10b)', async () => {
+    const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'aeterna-stop-log-')))
+    dirs.push(home)
+    const appData = join(home, 'Roaming')
+    const target = join(home, 'Dropbox', 'AETERNA Linked')
+    mkdirSync(appData)
+    mkdirSync(join(target, 'documents'), { recursive: true })
+    writeFileSync(join(target, 'aeterna.db'), 'SQLite format 3')
+    const link = join(appData, 'AETERNA CRM')
+    symlinkSync(target, link, 'junction')
+    const under = (dir: string): string[] => (readdirSync(dir, { recursive: true }) as string[]).sort()
+    const before = under(target)
+
+    // This PC's local folder, as each system names it, inside the temporary home: nothing is written outside it.
+    const local = process.platform === 'darwin' ? join(home, 'Library', 'Logs') : join(home, 'Local')
+    const probe = { ...hostSyncProbe(), home, env: { LOCALAPPDATA: local, XDG_STATE_HOME: local }, registryRoots: () => [] }
+    const log = join(local, 'AETERNA CRM', 'logs', 'startup.log')
+    /** Start-up's own runner writes the log, as in the app. */
+    const run = async (answer: GuardChoice): Promise<{ outcome: SyncGuardOutcome; runner: StartupRunner }> => {
+      const runner = new StartupRunner(9, () => {})
+      const outcome = await runSyncGuard({
+        enabled: true,
+        appData,
+        env: {},
+        packaged: true,
+        host: () => ({ ...hostGuardHost(null), checks: { ...hostSyncGuardDeps(null), probe } }),
+        ask: async () => answer,
+        restart: () => {},
+        quit: () => {},
+        notice: () => {},
+        attachLog: (file) => runner.attachLog(file),
+        line: (message) => runner.line(message)
+      })
+      return { outcome, runner }
+    }
+
+    const quit = await run('quit')
+    expect(quit.outcome).toBe('quit')
+    expect(quit.runner.logFile).toBe(log)
+    const afterQuit = readFileSync(log, 'utf8')
+    expect(afterQuit).toContain(`sync-folder guard stopped start-up (link, the folder is a link): ${link} is kept by Dropbox (${join(home, 'Dropbox')})`)
+    expect(afterQuit).toContain('sync-folder guard: Quit chosen; nothing was changed')
+    // Nothing was made where the link leads, and the link is as it was.
+    expect(under(target)).toEqual(before)
+    expect(existsSync(join(link, 'logs'))).toBe(false)
+    expect(existsSync(join(link, 'aeterna.db'))).toBe(true)
+
+    const own = await run('own-folder')
+    expect(own.outcome).toBe('restart')
+    const afterOwn = readFileSync(log, 'utf8')
+    expect(afterOwn).toContain('sync-folder guard: Use this PC’s own folder chosen')
+    expect(afterOwn).toContain(`sync-folder guard: the link at ${link} was removed; restarting with this PC’s own folder`)
+    expect(existsSync(link)).toBe(false)
+    expect(under(target)).toEqual(before)
+    expect(readFileSync(join(target, 'aeterna.db'), 'utf8')).toBe('SQLite format 3')
   })
 })
 

@@ -22,7 +22,8 @@
  */
 import type { Actor } from '@shared/domain/roles'
 import { ROLE_LABELS, roleAtLeast } from '@shared/domain/roles'
-import { EMAIL_METHODS, EMAIL_METHOD_LABELS, type EmailMethod, type EmailSendResult, type EmailSettings, type EmailStatus, type EmailTestResult, type SendEmailInput, type SentVia } from '@shared/contracts/comms'
+import type { EmailMethod, EmailSendResult, EmailSettings, EmailStatus, EmailTestResult, SendEmailInput, SentVia } from '@shared/contracts/comms'
+import { EMAIL_METHODS, EMAIL_METHOD_LABELS } from '@shared/domain/comms'
 import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
 import { firmName } from '../auth/firm'

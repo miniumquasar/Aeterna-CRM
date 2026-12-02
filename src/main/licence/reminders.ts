@@ -11,7 +11,7 @@
  *                     notification for partners and managers in the app.
  */
 import type { LicenceStatus } from '@shared/contracts/licence'
-import { dayCount } from '@shared/contracts/licence'
+import { dayCount } from '@shared/domain/licence-keys'
 import { formatCivilDate } from '@shared/domain/dates'
 import { notify, type NotificationSeverity } from '../access/notify'
 import type { JobContext } from '../jobs'

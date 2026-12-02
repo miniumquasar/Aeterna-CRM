@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { RecordedPeriod } from '@shared/domain/accounting-periods'
 import { filingGraceEnds, planDeadlineChanges, type StoredDeadline } from '@shared/domain/deadline-plan'
 import {
   COMPANIES_HOUSE_FRESH_DAYS,
@@ -62,16 +63,37 @@ describe('statutory rules', () => {
     expect(accountsDue(end)).toBe(due)
   })
 
-  it('gives a long first period the later of 21 months from incorporation and 3 months from the period end', () => {
-    // Incorporated 2 Jun 2025, first year end 30 Jun 2026 (13 months).
+  it('gives a long first period the later of 9 months from the first anniversary of incorporation and 3 months after the period end (CA 2006 s442(3))', () => {
+    // Incorporated 2 Jun 2025, first year end 30 Jun 2026 (13 months): 9 months from 2 Jun 2026.
     expect(isFirstPeriod('2026-06-30', '2025-06-02')).toBe(true)
     expect(accountsDue('2026-06-30', { incorporated: '2025-06-02' })).toBe('2027-03-02')
     // A short first period (2 Jun 2025 to 31 Mar 2026) is 9 months after its end.
     expect(accountsDue('2026-03-31', { incorporated: '2025-06-02' })).toBe('2026-12-31')
-    // An 18-month first period: 3 months after the end is later.
+    // An 18-month first period (1 Jul 2025 to 31 Dec 2026): 9 months from the first anniversary, 1 Apr 2027, is a day later
+    // than 3 months after the end, 31 Mar 2027.
     expect(accountsDue('2026-12-31', { incorporated: '2025-07-01' })).toBe('2027-04-01')
+    // Extended to 18 months from a month-end incorporation (31 Jan 2025 to 31 Jul 2026): 3 months after the end, 31 Oct 2026,
+    // is the same day as 9 months from the first anniversary, 31 Jan 2026.
+    expect(accountsDue('2026-07-31', { incorporated: '2025-01-31' })).toBe('2026-10-31')
     // Not the first period: plain 9 months.
     expect(accountsDue('2027-06-30', { incorporated: '2025-06-02' })).toBe('2028-03-31')
+  })
+
+  it('runs the 9 months from the first anniversary itself, so only an incorporation on 28 February differs from 21 months after incorporation (s442(3), s443)', () => {
+    // Incorporated 28 Feb 2024 (not a month end, 2024 being a leap year), first period to 28 Feb 2025 (s391(4)): the
+    // anniversary, 28 Feb 2025, is a month end, so 9 months from it end on 30 Nov 2025. 21 months from incorporation gave 28 Nov.
+    expect(accountsDue('2025-02-28', { incorporated: '2024-02-28' })).toBe('2025-11-30')
+    // Incorporated 28 Feb 2023 (a month end), first period to 29 Feb 2024: the anniversary, 28 Feb 2024, is not a month end,
+    // so 28 Nov 2024. 21 months from incorporation gave 30 Nov.
+    expect(accountsDue('2024-02-29', { incorporated: '2023-02-28' })).toBe('2024-11-28')
+    // Incorporated 29 Feb 2024, first period to 31 Mar 2025: the anniversary is 28 Feb 2025, a month end as 29 Feb is, so
+    // 30 Nov 2025, the same as before.
+    expect(accountsDue('2025-03-31', { incorporated: '2024-02-29' })).toBe('2025-11-30')
+    // Any other day gives what 21 months after incorporation gave: a month end (30 Apr), the 30th of a month whose
+    // ninth month on is February (30 May, s443(4)), and the 1st.
+    expect(accountsDue('2026-04-30', { incorporated: '2025-04-30' })).toBe('2027-01-31')
+    expect(accountsDue('2026-05-31', { incorporated: '2025-05-30' })).toBe('2027-02-28')
+    expect(accountsDue('2026-03-31', { incorporated: '2025-03-01' })).toBe('2026-12-01')
   })
 
   it('gives a charity’s annual return 10 months', () => {
@@ -184,12 +206,15 @@ describe('deadlines from a client’s facts', () => {
       ['2026-06-30', '2027-03-02'],
       ['2027-06-30', '2028-03-31']
     ])
-    expect(pick(list, 'accounts')[0].basis).toContain('First accounts, for 2 Jun 2025 to 30 Jun 2026: the later of 21 months after incorporation')
+    expect(pick(list, 'accounts')[0].basis).toContain('First accounts, for 2 Jun 2025 to 30 Jun 2026: the later of 9 months from the first anniversary of incorporation and 3 months after the period end')
+    // Both CT600s of the 13-month first period are due 12 months after it ends: the latest limb of FA 1998 Sch 18
+    // para 14(1) is (b) for its first twelve months (07 §36.1: 1 Jun 2027 became 30 Jun 2027 in 2026.15, P7.46).
     expect(pick(list, 'ct600').map((o) => [o.periodStart, o.periodEnd, o.dueDate])).toEqual([
-      ['2025-06-02', '2026-06-01', '2027-06-01'],
+      ['2025-06-02', '2026-06-01', '2027-06-30'],
       ['2026-06-02', '2026-06-30', '2027-06-30'],
       [null, '2027-06-30', '2028-06-30']
     ])
+    expect(pick(list, 'ct600')[0].basis).toContain('12 months after the period of accounts ends on 30 Jun 2026 (FA 1998 Sch 18 para 14(1)(b))')
   })
 
   it('gives a confirmation statement on each anniversary of incorporation', () => {
@@ -606,9 +631,12 @@ describe('deadlines from a client’s facts', () => {
       expect(o.opensOn <= o.periodEnd).toBe(true)
     }
     // Written out, so a bump is a change this file sees: 2026.11 for the made-up-to cycle and the accounts' cross-check (P7.7, P7.7c);
-    // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54); 2026.13 for periods of account from anchors (P7.26).
-    expect(DEADLINE_RULES_VERSION).toBe('2026.13')
-    expect(everything.every((o) => o.rule.endsWith('@2026.13'))).toBe(true)
+    // 2026.12 for HMRC's VAT periods and the projection beyond them (P8.54); 2026.13 for periods of account from anchors (P7.26);
+    // 2026.14 for first accounts over 12 months from the first anniversary of incorporation (s442(3), P7.27);
+    // 2026.15 for deadlines from the recorded accounting periods and every CT600 on the latest limb of FA 1998 Sch 18 para 14(1) (P7.46);
+    // 2026.16 for a CT600 never before 3 months after HMRC's notice to file, when its served day is recorded (para 14(1)(d), P7.46c).
+    expect(DEADLINE_RULES_VERSION).toBe('2026.16')
+    expect(everything.every((o) => o.rule.endsWith('@2026.16'))).toBe(true)
   })
 
   it('gives the same deadlines, field by field, when the accounts on file follow the year end (P7.26, the metamorphic check)', () => {
@@ -703,6 +731,85 @@ describe('deadlines from a client’s facts', () => {
     expect(deadlinePeriod({ kind: 'vat_return', periodEnd: '2026-09-30' })).toBe('Period ending 30 Sep 2026')
     expect(deadlinePeriod({ kind: 'confirmation_statement', periodEnd: '2026-06-02' })).toBe('Made up to 2 Jun 2026')
     expect(deadlinePeriod({ kind: 'other', periodEnd: '2026-06-02', title: 'CGT on 4 Mill Lane' })).toBe('CGT on 4 Mill Lane')
+  })
+})
+
+// The examples of 07 §36.7 (*Due dates*), as the owner signed them off (OD-54, docs/OD-54_SIGN-OFF.md, with row 12's
+// correction), worked through deadlineOccurrences() from a period recorded on the client's file (C15.26a, P7.46a).
+describe('due dates of recorded accounting periods (07 §36.7; OD-54)', () => {
+  const WIDE = { from: '2025-01-01', to: '2030-12-31' }
+  type Row = [string | null, string, string, string]
+
+  /** A company's accounts, CT600 and CT payment rows whose period ends inside the one recorded period of account, in period order. */
+  const recordedDue = (period: RecordedPeriod, over: Partial<DeadlineFacts>): Record<'accounts' | 'ct600' | 'ct_payment', DeadlineOccurrence[]> => {
+    const list = deadlineOccurrences(facts({ incorporationDate: '2014-06-02', services: [service('accounts'), service('ct600')], accountingPeriods: [period], ...over }), WIDE)
+    const of = (kind: DeadlineKind): DeadlineOccurrence[] =>
+      pick(list, kind)
+        .filter((o) => o.periodEnd >= period.startsOn && o.periodEnd <= period.endsOn)
+        .sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
+    return { accounts: of('accounts'), ct600: of('ct600'), ct_payment: of('ct_payment') }
+  }
+  /** [period start, period end, due date, rule without its version]. */
+  const brief = (list: DeadlineOccurrence[]): Row[] => list.map((o) => [o.periodStart, o.periodEnd, o.dueDate, o.rule.split('@')[0]!])
+
+  it('gives an extended period that is not the first its accounts 9 months after its end, both CT600s 30 Jun 2028 and a payment for each CT period', () => {
+    const due = recordedDue({ startsOn: '2026-04-01', endsOn: '2027-06-30', change: 'extended', noticeOn: '2026-12-01' }, { yearEnd: { month: 6, day: 30 } })
+    expect(brief(due.accounts)).toEqual([['2026-04-01', '2027-06-30', '2028-03-31', 'accounts.private.9m']])
+    // 15 months, so not over 18: the first CT period's return is due 12 months after the period of account ends (para 14(1)(b)).
+    expect(brief(due.ct600)).toEqual([
+      ['2026-04-01', '2027-03-31', '2028-06-30', 'ct600.account.12m'],
+      ['2027-04-01', '2027-06-30', '2028-06-30', 'ct600.12m']
+    ])
+    expect(brief(due.ct_payment)).toEqual([
+      ['2026-04-01', '2027-03-31', '2028-01-01', 'ct_payment.9m1d'],
+      ['2027-04-01', '2027-06-30', '2028-04-01', 'ct_payment.9m1d']
+    ])
+  })
+
+  it('gives an extended first period the later of 9 months from the first anniversary of incorporation and 3 months after its end (CA 2006 s442(3))', () => {
+    const due = recordedDue({ startsOn: '2026-01-01', endsOn: '2027-06-30', change: 'extended', noticeOn: '2026-09-01' }, { yearEnd: { month: 6, day: 30 }, incorporationDate: '2026-01-01' })
+    expect(brief(due.accounts)).toEqual([['2026-01-01', '2027-06-30', '2027-10-01', 'accounts.first.21m3m']])
+  })
+
+  it('gives a shortened first period the later of 9 months after its end and 3 months from the notice (CA 2006 s442(4))', () => {
+    // Incorporated 15 Apr 2026 (reference date 30 Apr 2027, s391(4)) and shortened to 31 Mar 2027: not over 12 months, so
+    // its base date is 9 months after its end. Both notices come before the unshortened period's deadline, 15 Jan 2028 (s392(4)).
+    const shortened = (noticeOn: string): Record<'accounts' | 'ct600' | 'ct_payment', DeadlineOccurrence[]> =>
+      recordedDue({ startsOn: '2026-04-15', endsOn: '2027-03-31', change: 'shortened', noticeOn }, { yearEnd: { month: 3, day: 31 }, incorporationDate: '2026-04-15' })
+    expect(brief(shortened('2027-09-01').accounts)).toEqual([['2026-04-15', '2027-03-31', '2027-12-31', 'accounts.private.9m']])
+    const late = shortened('2027-12-01').accounts
+    expect(brief(late)).toEqual([['2026-04-15', '2027-03-31', '2028-03-01', 'accounts.notice.3m']])
+    expect(late[0]!.basis).toBe(
+      'First accounts, for 15 Apr 2026 to 31 Mar 2027 (shortened): 3 months from the notice of 1 Dec 2027, as that is later than 9 months after the period end (CA 2006 s442(2), s442(4); private company, Companies House)'
+    )
+  })
+
+  it('gives a shortened period that is not the first 9 months after its end when that is later than 3 months from the notice', () => {
+    const due = recordedDue({ startsOn: '2026-04-01', endsOn: '2026-12-31', change: 'shortened', noticeOn: '2026-10-15' }, { yearEnd: { month: 12, day: 31 } })
+    expect(brief(due.accounts)).toEqual([['2026-04-01', '2026-12-31', '2027-09-30', 'accounts.private.9m']])
+  })
+
+  it('splits the 30-month administration-extended period into three CT periods, each CT600 on the latest limb of para 14(1) (OD-54, row 12 as corrected)', () => {
+    const due = recordedDue(
+      { startsOn: '2026-04-01', endsOn: '2028-09-30', change: 'extended', noticeOn: '2026-12-01', limitException: 'administration' },
+      { yearEnd: { month: 9, day: 30 } }
+    )
+    expect(brief(due.accounts)).toEqual([['2026-04-01', '2028-09-30', '2029-06-30', 'accounts.private.9m']])
+    // Over 18 months: the first return is due 30 months from the start (para 14(1)(c)); the second and third 12 months after
+    // their own ends (para 14(1)(a)). The second is 31 Mar 2029, not 30 Sep 2028 (the owner's correction to row 12).
+    expect(brief(due.ct600)).toEqual([
+      ['2026-04-01', '2027-03-31', '2028-09-30', 'ct600.account.30m'],
+      ['2027-04-01', '2028-03-31', '2029-03-31', 'ct600.12m'],
+      ['2028-04-01', '2028-09-30', '2029-09-30', 'ct600.12m']
+    ])
+    expect(due.ct600[0]!.basis).toBe(
+      'Corporation Tax return for 1 Apr 2026 to 31 Mar 2027 (the first twelve months of a longer period of accounts: CTA 2009 s10(1)(a)): 30 months from the start of the period of accounts on 1 Apr 2026, as it is longer than 18 months (FA 1998 Sch 18 para 14(1)(c))'
+    )
+    expect(brief(due.ct_payment)).toEqual([
+      ['2026-04-01', '2027-03-31', '2028-01-01', 'ct_payment.9m1d'],
+      ['2027-04-01', '2028-03-31', '2029-01-01', 'ct_payment.9m1d'],
+      ['2028-04-01', '2028-09-30', '2029-07-01', 'ct_payment.9m1d']
+    ])
   })
 })
 

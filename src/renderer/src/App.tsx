@@ -10,7 +10,9 @@
  * toast hosts quietly) instead of leaving an empty window (GAP-AF-01).
  *
  * Opened at #/unlock (by a start-up hook, before the database is open) it is
- * the backup domain's unlock page instead (components/recovery/UnlockApp.tsx).
+ * the backup domain's unlock page instead (components/recovery/UnlockApp.tsx);
+ * opened at #/in-use (start-up step 2, while another PC holds the data
+ * folder's lease) it is the in-use page (components/in-use/InUse.tsx).
  *
  * Every screen re-reads its data when the licence changes (read-only begins
  * or ends), and a refusal saying the session has ended sends the person
@@ -18,7 +20,9 @@
  */
 import { useEffect, useRef } from 'react'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { isInUsePage } from '@shared/in-use'
 import { PRODUCT_NAME } from '@shared/product'
+import { InUse } from './components/in-use/InUse'
 import { AppShell } from './components/layout/AppShell'
 import { FullScreen } from './components/layout/FullScreen'
 import { RootBoundary } from './components/layout/RootBoundary'
@@ -111,18 +115,21 @@ export function isUnlockPage(hash: string = typeof window === 'undefined' ? '' :
 
 export function App(): JSX.Element {
   const unlock = isUnlockPage()
+  // Read once, as the unlock page is: the in-use page follows its own address from here (useInUse.ts).
+  const inUse = !unlock && typeof window !== 'undefined' && isInUsePage(window.location.hash)
+  const startupPage = unlock || inUse
   return (
     <QueryClientProvider client={queryClient}>
       <RootBoundary part={PRODUCT_NAME}>
         <ThemeProvider>
-          <RootBoundary part={PRODUCT_NAME}>{unlock ? <UnlockApp /> : <Gate />}</RootBoundary>
+          <RootBoundary part={PRODUCT_NAME}>{unlock ? <UnlockApp /> : inUse ? <InUse /> : <Gate />}</RootBoundary>
           <RootBoundary part="Dialogs" fallback="none">
             <ConfirmHost />
           </RootBoundary>
           <RootBoundary part="Notifications" fallback="none">
             <Toaster />
           </RootBoundary>
-          {!unlock && <Splash />}
+          {!startupPage && <Splash />}
         </ThemeProvider>
       </RootBoundary>
     </QueryClientProvider>

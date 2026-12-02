@@ -14,12 +14,12 @@
  * The recovery sheet carries the database key in 13 groups of 5 characters.
  * The last character of each group is a check character, so a typing slip is
  * caught as it is typed and its group named. The codec is in
- * src/shared/domain/recovery.ts, re-exported here, shared so the screens
- * check as you type and the main process checks again.
+ * src/shared/domain/recovery.ts, imported from there by both sides, so the
+ * screens check as you type and the main process checks again.
  */
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-export * from '../domain/recovery'
+export type * from '../domain/recovery'
 
 // ── Backups ─────────────────────────────────────────────────────────────────
 

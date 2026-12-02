@@ -5,7 +5,7 @@
  * lost one; codes that don't match are limited per window.
  */
 import { describe, expect, it } from 'vitest'
-import { INVITE_ALPHABET, normaliseInviteCode } from '@shared/contracts/auth'
+import { INVITE_ALPHABET, normaliseInviteCode } from '@shared/domain/auth'
 import { INVITE_ATTEMPT_LIMIT, hashInviteCode } from '@main/auth/invites'
 import { minutes, practice, useCheapHashes } from './helpers'
 

@@ -20,7 +20,8 @@
  * sends the password again with the code.
  */
 import { useState } from 'react'
-import { formatTotpSecret, normaliseTotpCode, TOTP_DIGITS, type SecondFactorNeeded, type SecondFactorStatus } from '@shared/contracts/auth'
+import type { SecondFactorNeeded, SecondFactorStatus } from '@shared/contracts/auth'
+import { formatTotpSecret, normaliseTotpCode, TOTP_DIGITS } from '@shared/domain/auth'
 import { confirmAction, toast } from '@renderer/components/ui'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { errorMessage, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'

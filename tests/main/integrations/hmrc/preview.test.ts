@@ -763,7 +763,7 @@ describe('The Income Tax identity confirmation before the feed starts (P8.83b, O
 
   it('lets only a manager or partner confirm, audited, for the list shown', () => {
     expect(() => confirm(staff)).toThrow(/manager or partner/)
-    expect(() => confirm(manager, undefined as never)).not.toThrow()
+    expect(() => confirm(manager)).not.toThrow()
     expect(p.audit('hmrc.confirmIdentity')).toHaveLength(1)
     expect(p.audit('hmrc.confirmIdentity')[0]).toMatchObject({
       client_id: rowan,

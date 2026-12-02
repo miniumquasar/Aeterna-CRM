@@ -3,7 +3,8 @@
  * main process sends: pure functions, so they are tested on their own
  * (tests/renderer/licence/words.test.ts) and every screen says the same.
  */
-import { GRACE_DAYS, LICENCE_PRICE_PENCE, TRIAL_DAYS, dayCount, type LicenceKeyStanding, type LicenceStatus } from '@shared/contracts/licence'
+import { GRACE_DAYS, LICENCE_PRICE_PENCE, TRIAL_DAYS, type LicenceKeyStanding, type LicenceStatus } from '@shared/contracts/licence'
+import { dayCount } from '@shared/domain/licence-keys'
 import { addDays, formatCivilDate } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
 import { SUPPORT_EMAIL, SUPPORT_PHONE, VENDOR } from '@shared/product'

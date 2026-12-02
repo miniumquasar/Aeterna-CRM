@@ -1,0 +1,149 @@
+/**
+ * Import corrections (07 §4): what the import held back, to attach, file or
+ * discard. The header, the four tiles (Email addresses held, Historic
+ * periods, Logins waiting, Data issues), the assurance sentence that nothing
+ * is lost, and the tabs for email addresses, history, logins, data issues
+ * and what was left out, on the tab its route names (`params.tab`); the
+ * email addresses' tab is HeldEmailsTab.tsx, the history tab
+ * HistoryTab.tsx, the logins tab LoginsTab.tsx, the data issues tab
+ * IssuesTab.tsx and the left-out tab LeftOutTab.tsx, each with its own hook.
+ * No sidebar entry: reached from Import, Settings → Import, the import's
+ * done panel and Go to….
+ * Partners only (OD-19 (a)). Nothing opens a dialog or asks for a password
+ * when it opens. Visual only: every call is in useCorrections.ts. Owned by
+ * the import domain.
+ */
+import { ArchiveRestore, CircleCheck, History, KeyRound, ListX, Mail, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { EmptyState, Loading, LoadProblem, PageHeader, StatTile, Tabs, type TabItem } from '@renderer/components/ui'
+import type { ScreenProps } from '@renderer/navigation/routes'
+import { formatCount, formatDate, plural } from '@renderer/lib/format'
+import { useCorrections, type CorrectionsReady, type CorrectionsTab, type CorrectionsTiles } from './useCorrections'
+import HeldEmailsTab from './HeldEmailsTab'
+import HistoryTab from './HistoryTab'
+import IssuesTab from './IssuesTab'
+import LeftOutTab from './LeftOutTab'
+import LoginsTab from './LoginsTab'
+
+const TAB_LABELS: readonly { id: CorrectionsTab; label: string; icon: LucideIcon }[] = [
+  { id: 'emails', label: 'Email addresses', icon: Mail },
+  { id: 'history', label: 'History', icon: History },
+  { id: 'logins', label: 'Logins', icon: KeyRound },
+  { id: 'issues', label: 'Data issues', icon: TriangleAlert },
+  { id: 'leftOut', label: 'Left out', icon: ListX }
+]
+
+export default function CorrectionsScreen({ params }: Partial<ScreenProps>): JSX.Element {
+  const c = useCorrections(params)
+  const header = <PageHeader title="Import corrections" icon={ArchiveRestore} subtitle="What the import held back, to attach, file or discard" />
+  if (c.state === 'loading')
+    return (
+      <>
+        {header}
+        <Loading label="Reading what the import held back…" />
+      </>
+    )
+  if (c.state === 'error')
+    return (
+      <>
+        {header}
+        <LoadProblem title="What the import held back couldn’t be read" error={c.error} onRetry={c.retry} retrying={c.retrying} />
+      </>
+    )
+  return (
+    <>
+      {header}
+      <div className="flex flex-col gap-[var(--gap-section)]">
+        <Tiles tiles={c.tiles} />
+        <p className="max-w-3xl text-[13px] leading-5 text-fg-muted" data-testid="corrections-assurance">
+          {c.assurance}
+        </p>
+        {c.nothingWaiting && (
+          <EmptyState
+            icon={CircleCheck}
+            tone="success"
+            title="Nothing is waiting"
+            body="Every email address has been attached or discarded, every historic period dealt with, and the workbook’s logins are in the vault."
+          />
+        )}
+        <Tabs tabs={tabsOf(c.tiles)} value={c.tab} onChange={c.setTab} label="Import corrections" idBase="corrections">
+          <TabBody c={c} />
+        </Tabs>
+      </div>
+    </>
+  )
+}
+
+/** The tabs, each with how many wait there. */
+function tabsOf(t: CorrectionsTiles): TabItem[] {
+  const badges: Record<CorrectionsTab, number> = {
+    emails: t.emails.held,
+    history: t.historic.periods,
+    logins: t.logins.total ?? t.logins.heldNoClient,
+    issues: t.issues.open,
+    leftOut: 0
+  }
+  return TAB_LABELS.map((tab) => ({ ...tab, badge: badges[tab.id] > 0 ? formatCount(badges[tab.id]) : undefined }))
+}
+
+function Tiles({ tiles: t }: { tiles: CorrectionsTiles }): JSX.Element {
+  const w = t.logins.waiting
+  return (
+    <section aria-label="What the import held back" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <StatTile
+        label="Email addresses held"
+        value={formatCount(t.emails.held, '0')}
+        icon={Mail}
+        tone={t.emails.held ? 'warning' : 'neutral'}
+        hint={t.emails.nextExpiry ? `Deleted on ${formatDate(t.emails.nextExpiry)}` : 'None held'}
+      />
+      <StatTile
+        label="Historic periods"
+        value={formatCount(t.historic.periods, '0')}
+        icon={History}
+        hint={t.historic.periods ? `On ${plural(t.historic.clients, 'client')}` : 'None kept as history'}
+      />
+      <StatTile
+        label="Logins waiting"
+        value={t.logins.total === null ? 'Not checked' : formatCount(t.logins.total, '0')}
+        countUp={t.logins.total !== null}
+        icon={KeyRound}
+        tone={t.logins.total ? 'warning' : 'neutral'}
+        hint={
+          w
+            ? `${formatCount(w.needsPermission, '0')} need permission · ${formatCount(w.noClient, '0')} no client · ${formatCount(w.switchOff, '0')} switch off`
+            : t.logins.heldNoClient
+              ? `${plural(t.logins.heldNoClient, 'login')} with no client held; choose the workbook on the Logins tab for the rest`
+              : 'Choose the workbook on the Logins tab to check'
+        }
+      />
+      <StatTile
+        label="Data issues"
+        value={formatCount(t.issues.open, '0')}
+        icon={TriangleAlert}
+        tone={t.issues.needFixing ? 'danger' : 'neutral'}
+        hint={t.issues.needFixing ? `${formatCount(t.issues.needFixing)} need${t.issues.needFixing === 1 ? 's' : ''} fixing` : 'None need fixing'}
+      />
+    </section>
+  )
+}
+
+/** The chosen tab, each drawn by its own component with its own loading, error and empty states (07 §4.2). */
+function TabBody({ c }: { c: CorrectionsReady }): JSX.Element {
+  switch (c.tab) {
+    case 'history':
+      // The periods kept as history, found by client, with Sweep…; its own loading, error and empty states (P5.27).
+      return <HistoryTab />
+    case 'logins':
+      // Choose the workbook… with the passwords panel, and the logins held with no client; its own states (P5.29).
+      return <LoginsTab />
+    case 'issues':
+      // The import's open data issues by kind, each with Open the register on that kind; its own states (P5.32).
+      return <IssuesTab />
+    case 'leftOut':
+      // What each import left out on purpose, newest first, with Import again; its own states (P5.32).
+      return <LeftOutTab />
+    default:
+      // The held email rows, masked, with Show and the discards; its own loading, error and empty states (P5.25).
+      return <HeldEmailsTab />
+  }
+}

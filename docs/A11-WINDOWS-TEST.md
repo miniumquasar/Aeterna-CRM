@@ -52,7 +52,7 @@ Use **made-up data only**: a test firm and a made-up client. Never use the pract
    mklink /J "%APPDATA%\AETERNA CRM" "%OneDrive%\AETERNA Linked"
    ```
    Start AETERNA CRM.
-   *Pass if:* a message box says the data folder on this PC is a link into OneDrive, with **Use this PC's own folder** and **Quit**. Press **Quit**. `Get-ChildItem "$env:OneDrive\AETERNA Linked" -Recurse` still shows the practice's files.
+   *Pass if:* a message box says the data folder on this PC is a link into OneDrive, with **Use this PC's own folder** and **Quit**. Press **Quit**. `Get-ChildItem "$env:OneDrive\AETERNA Linked" -Recurse` still shows the practice's files. From the build that holds P9.10b, also: `Get-Content "$env:LOCALAPPDATA\AETERNA CRM\logs\startup.log" -Tail 5` shows the stop (`sync-folder guard stopped start-up (link, the folder is a link)`) and `Quit chosen; nothing was changed`, and `"$env:OneDrive\AETERNA Linked\logs"` holds no `startup.log` newer than the copy made above.
    Put things back, in Command Prompt (`rmdir` without `/S` removes the link only, never the OneDrive folder):
    ```bat
    rmdir "%APPDATA%\AETERNA CRM"
@@ -82,7 +82,7 @@ Remove the test folders from OneDrive (`AETERNA Empty`, `AETERNA Practice`, `AET
 - The screenshots of every message box.
 - `a11-before.csv` and `a11-after.csv` from your Desktop, and what `Compare-Object` printed (nothing, or its lines).
 - The output of the `Get-ItemProperty … SyncEngines …` command in step 5.
-- The two logs in `%APPDATA%\AETERNA CRM\logs\`: `startup.log` and `app.log` (they hold no client data).
+- The two logs in `%APPDATA%\AETERNA CRM\logs\`: `startup.log` and `app.log` (they hold no client data), and, from the build that holds P9.10b, step 4's `%LOCALAPPDATA%\AETERNA CRM\logs\startup.log`.
 - Your Windows version (`winver`) and OneDrive's version (OneDrive → Settings → About).
 
 The results are recorded as an *Installer* pass in `docs/PASSES.md`, and P9.10 is ticked then. A wrong match or a missed folder (most likely in step 5, whose registry read was written from Windows knowledge, 07 §40.1) is filed as a lettered task under P9.10.

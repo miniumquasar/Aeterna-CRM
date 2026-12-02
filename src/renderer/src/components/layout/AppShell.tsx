@@ -7,7 +7,9 @@
  * events (menu.goTo, menu.openGoTo) open a screen or Go to…. The main
  * panel is one scrolling box around every screen, so opening another route
  * puts it back at the top; a change of the same route's params (a tab, a
- * section, a filter) keeps the scroll.
+ * section, a filter) keeps the scroll. The route memory, Go to…'s open
+ * state, the keys, the menu's events and the window title are
+ * useAppShell()'s (03_UI_Spec §7.1); this file draws from what it returns.
  *
  * Each part of the chrome (the title bar, the sidebar, each banner, Go to…,
  * the idle warning with its sign-in-again host) sits in its own
@@ -16,24 +18,21 @@
  * parts keep working. The error is saved as a crash report on this PC with
  * the route id only (reportError, P3.10).
  */
-import { Component, Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
+import { Component, Fragment, Suspense, useLayoutEffect, useRef, type ErrorInfo, type ReactNode } from 'react'
 import { CircleAlert, RefreshCw } from 'lucide-react'
 import type { Actor } from '@shared/domain/roles'
-import { useApiEvent } from '../../lib/api'
-import { useHotkey } from '../../lib/hooks'
 import { reportError } from '../../lib/reportError'
-import { canOpen } from '../../navigation/nav'
-import { ROUTE_BY_ID } from '../../navigation/routes'
-import { installHashSync, recallRoute, rememberRoute, useRoute, useRouter } from '../../stores/router'
+import { useRouter } from '../../stores/router'
 import { LicenceBanner } from '../licence/LicenceBanner'
 import { RecoveryPrompt } from '../recovery/RecoveryPrompt'
 import { IdleWarning } from '../session/IdleWarning'
 import { DatabaseStatusBanner } from '../system/DatabaseStatusBanner'
-import { EmptyState, GlassButton, LoadProblem, Loading, dialogOpen, useSpecular } from '../ui'
+import { EmptyState, GlassButton, LoadProblem, Loading, useSpecular } from '../ui'
 import { CommandPalette } from './CommandPalette'
 import { ScreenBoundary } from './ScreenBoundary'
 import { Sidebar } from './Sidebar'
 import { TitleBar } from './TitleBar'
+import { useAppShell } from './useAppShell'
 
 interface PartBoundaryProps {
   /** The part, as the message names it: "The title bar", "Go to…". */
@@ -108,61 +107,11 @@ export interface AppShellProps {
 }
 
 export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
-  const location = useRoute()
-  const [paletteOpen, setPaletteOpen] = useState(false)
   const panel = useRef<HTMLElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const lit = useSpecular(panel)
-
-  // Where this person was last time, unless the address already names a route.
-  useEffect(() => {
-    if (!window.location.hash) {
-      const last = recallRoute(actor.id)
-      if (last) useRouter.getState().navigate(last.id, last.params, { replace: true })
-    }
-    const stopSync = installHashSync()
-    const stopRemember = useRouter.subscribe((s) => rememberRoute(actor.id, s.location))
-    return () => {
-      stopSync()
-      stopRemember()
-    }
-  }, [actor.id])
-
-  useHotkey('k', (e) => {
-    e.preventDefault()
-    setPaletteOpen((open) => !open)
-  }, { mod: true })
-  // The application menu's items (src/main/app/menu.ts): open a screen, or Go to….
-  useApiEvent('menu.goTo', ({ route }) => useRouter.getState().navigate(route))
-  useApiEvent('menu.openGoTo', () => setPaletteOpen(true))
-  useHotkey('ArrowLeft', (e) => {
-    if (dialogOpen()) return
-    e.preventDefault()
-    useRouter.getState().goBack()
-  }, { alt: true })
-  useHotkey('ArrowRight', (e) => {
-    if (dialogOpen()) return
-    e.preventDefault()
-    useRouter.getState().goForward()
-  }, { alt: true })
-  useEffect(() => {
-    const onMouse = (e: MouseEvent): void => {
-      if (dialogOpen()) return
-      if (e.button === 3) useRouter.getState().goBack()
-      if (e.button === 4) useRouter.getState().goForward()
-    }
-    window.addEventListener('mouseup', onMouse)
-    return () => window.removeEventListener('mouseup', onMouse)
-  }, [])
-
-  const route = ROUTE_BY_ID[location.id]
-  const allowed = canOpen(route, actor.role, import.meta.env.DEV)
+  const { location, route, allowed, routeKey, paletteOpen, openPalette, closePalette } = useAppShell(actor)
   const Screen = route.screen
-  const routeKey = `${location.id}:${JSON.stringify(location.params)}`
-
-  useEffect(() => {
-    document.title = `${route.title} · AETERNA CRM`
-  }, [route.title])
 
   // Another screen opens at the top, before it paints; the last one's offset would otherwise carry over.
   useLayoutEffect(() => {
@@ -184,7 +133,7 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
         Skip to the screen
       </a>
       <PartBoundary part="The title bar" place="titlebar">
-        <TitleBar firmName={firmName} onOpenPalette={() => setPaletteOpen(true)} />
+        <TitleBar firmName={firmName} onOpenPalette={openPalette} />
       </PartBoundary>
       <div className="relative z-10 flex min-h-0 flex-1 gap-3 px-3 pb-3">
         <PartBoundary part="The sidebar" place="panel">
@@ -221,7 +170,7 @@ export function AppShell({ actor, firmName }: AppShellProps): JSX.Element {
         </main>
       </div>
       <PartBoundary part="Go to…" place="floating">
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} role={actor.role} />
+        <CommandPalette open={paletteOpen} onClose={closePalette} role={actor.role} />
       </PartBoundary>
       <PartBoundary part="The idle warning" place="floating-above">
         <IdleWarning />

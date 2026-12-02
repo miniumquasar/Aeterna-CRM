@@ -157,8 +157,10 @@ schema and these contracts.
   a safety copy; restore on a new PC from a backup and the key typed from the sheet; a lost key
   file unlocked with the sheet; the database status banner (locked, not saving, notices from
   start-up); crash reports saved on the PC only; `system.ping`, `system.info` (version, data
-  folder, licence holder, platform); open the data folder; Windows file-lock retries for
-  atomic writes.
+  folder, licence holder, platform); open the data folder; `data.location` (the data folder's
+  root and kind, local or network) and, during setup, `data.chooseNetworkFolder` (make or open
+  the practice in a shared network folder, behind `networkFolders`; P6.4, P6.5; the `data.*`
+  register channels stay the import domain's); Windows file-lock retries for atomic writes.
 - **Port:** `project/src/main/backup/*`, `project/src/main/ipc/backup.ts`, `project/tests/backup/*`.
 
 ### clients — clients, client file, registers

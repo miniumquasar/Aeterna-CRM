@@ -38,8 +38,9 @@
  *
  * Only start-up may read the way: `src/main/index.ts` and
  * `src/main/startup/**` are the only importers allowed, which
- * tests/main/app/data-mode.test.ts pins. Nothing imports it yet; start-up's
- * one reading of the facts will (P9.48, `src/main/startup/mode.ts`).
+ * tests/main/app/data-mode.test.ts pins. Start-up's one reading of the
+ * facts (`src/main/startup/mode.ts`, P9.48) takes its types and the words of
+ * the newer-version stop from here; nothing calls `readDataMode` yet.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -107,7 +108,12 @@ function isFileMode(value: unknown): value is FileMode {
   return typeof value === 'string' && (FILE_MODES as readonly string[]).includes(value)
 }
 
-function newerVersionMessage(appVersion: unknown): string {
+/**
+ * The stop for a file from a newer version (07 §57.2): the first sentence,
+ * then the version to install when `appVersion` is a version, or "Install
+ * the newest version." when it isn't or there is none.
+ */
+export function newerVersionMessage(appVersion: unknown): string {
   const version = typeof appVersion === 'string' ? appVersion.trim() : ''
   return `${NEWER_VERSION_STOP} ${APP_VERSION.test(version) ? `Install version ${version} or later.` : 'Install the newest version.'}`
 }

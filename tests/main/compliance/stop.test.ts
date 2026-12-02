@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearDeadlineFactSources, deadlineSummary, openDeadlines, regenerateDeadlines, registerDeadlineFactSource, type SuppliedDeadlineFacts } from '@main/records/compliance'
-import { keptNote, previewStop, stop, stoppedReason, undoStop } from '@main/records/compliance/stop'
+import { removePeriod } from '@main/records/compliance/periods'
+import {
+  CT_PERIOD_ENDS_ON_STOP,
+  ctPeriodEndsOnStop,
+  finalCtReason,
+  keptNote,
+  previewStop,
+  stop,
+  stoppedReason,
+  undoStop,
+  type MovedStopRow
+} from '@main/records/compliance/stop'
 import { NOW, TODAY, manager, partner, practice, staff, type Practice } from './helpers'
 
 /** A made-up company: year end 31 March, VAT quarters to March, June, September and December. */
@@ -175,6 +186,186 @@ describe('a back-dated stop then undo, with an untouched VAT row more than 31 da
     undoStop(p.db, manager, { clientId: alder }, NOW)
     expect(vat().find((r) => r.id === june.id)).toEqual({ id: june.id, period_end: '2026-06-30', status: 'open' })
     expect(vat().map((r) => `${r.period_end}|${r.status}`)).toEqual(before.map((r) => `${r.period_end}|${r.status}`))
+  })
+})
+
+describe('the final Corporation Tax period a trading stop proposes (07 §36.5, C15.31; OD-54 row 14)', () => {
+  let p: Practice
+  let alder: number
+  type CtRow = { id: number; kind: string; period_end: string; due_date: string; status: string; basis: string }
+  const rowsOf = (clientId: number): CtRow[] =>
+    p.db.prepare('SELECT id, kind, period_end, due_date, status, basis FROM deadlines WHERE client_id = ? ORDER BY kind, period_end, id').all(clientId) as CtRow[]
+  const row = (clientId: number, kind: string, periodEnd: string): CtRow => rowsOf(clientId).find((r) => r.kind === kind && r.period_end === periodEnd)!
+  const set = (clientId: number): string[] => rowsOf(clientId).map((r) => `${r.kind}|${r.period_end}|${r.status}|${r.due_date}`)
+  const periods = (clientId: number): unknown[] =>
+    p.db.prepare('SELECT id, scope, starts_on, ends_on, change, origin, reason FROM accounting_periods WHERE client_id = ? ORDER BY id').all(clientId)
+  /** Each moved row as kind|from|to|due, in kind order. */
+  const moves = (list: readonly MovedStopRow[]): string[] => list.map((r) => `${r.kind}|${r.fromPeriodEnd}|${r.periodEnd}|${r.dueDate}`).sort()
+  const filed = (id: number): void => {
+    p.db.prepare("UPDATE deadlines SET status = 'filed', done_on = '2026-10-20', done_at = ? WHERE id = ?").run(NOW.toISOString(), id)
+  }
+  const tradingCeasedOn = (clientId: number): unknown => (p.db.prepare('SELECT trading_ceased_on FROM clients WHERE id = ?').get(clientId) as { trading_ceased_on: unknown }).trading_ceased_on
+  const TRADING = { fact: 'trading', tradingCeasedOn: '2026-12-31' } as const
+
+  beforeEach(async () => {
+    p = practice()
+    alder = await p.client('Alder Bakeries Ltd', { ...ALDER, assignedToId: staff.id }, SERVICES)
+  })
+
+  it('proposes it by default and moves the open CT rows onto it in place: year end 31 Mar, trading stopped 31 Dec 2026, payment 1 Oct 2027, CT600 31 Mar 2028', () => {
+    const ct600 = row(alder, 'ct600', '2027-03-31')
+    const payment = row(alder, 'ct_payment', '2027-03-31')
+    const before = set(alder)
+
+    const preview = previewStop(p.db, manager, { clientId: alder, ...TRADING }, NOW)
+    // From the start of the running Corporation Tax period to the trading stop.
+    expect(preview.finalCtPeriod).toMatchObject({ startsOn: '2026-04-01', endsOn: '2026-12-31', paymentDue: '2027-10-01', ct600Due: '2028-03-31', recorded: true, declined: false, errors: [], id: null })
+    expect(moves(preview.finalCtPeriod!.moved)).toEqual(['ct600|2027-03-31|2026-12-31|2028-03-31', 'ct_payment|2027-03-31|2026-12-31|2027-10-01'])
+    expect(preview.ctPeriodEndsOnStop).toBeNull()
+    // The preview writes nothing.
+    expect(set(alder)).toEqual(before)
+    expect(periods(alder)).toEqual([])
+
+    const done = stop(p.db, manager, { clientId: alder, ...TRADING }, NOW)
+    const id = done.finalCtPeriod!.id
+    expect(done.finalCtPeriod).toMatchObject({ recorded: true, id: expect.any(Number) })
+    expect(periods(alder)).toEqual([{ id, scope: 'ct', starts_on: '2026-04-01', ends_on: '2026-12-31', change: 'final', origin: 'stop', reason: finalCtReason('2026-12-31') }])
+    // The same rows, now on the final period: the payment 9 months and 1 day after it (TMA 1970 s59D), the CT600 12 months after the accounts to 31 Mar 2027 (FA 1998 Sch 18 para 14(1)(b)).
+    expect(row(alder, 'ct600', '2026-12-31')).toMatchObject({ id: ct600.id, status: 'open', due_date: '2028-03-31' })
+    expect(row(alder, 'ct_payment', '2026-12-31')).toMatchObject({ id: payment.id, status: 'open', due_date: '2027-10-01' })
+    expect(row(alder, 'ct600', '2026-12-31').basis).toContain('the final Corporation Tax period, recorded when trading stopped: CTA 2009 s10(1)(c) and s12')
+    expect(row(alder, 'ct600', '2027-03-31')).toBeUndefined()
+    expect(row(alder, 'ct_payment', '2027-03-31')).toBeUndefined()
+    // The accounts to 31 Mar 2027 are still required.
+    expect(row(alder, 'accounts', '2027-03-31')).toMatchObject({ status: 'open' })
+    expect(done.ctPeriodEndsOnStop).toBeNull()
+    expect(ctPeriodEndsOnStop(p.db, staff, { clientId: alder }, NOW)).toBeNull()
+    expect(p.audit('deadlines.stop').at(-1)!.summary).toContain('recorded the final Corporation Tax period 1 Apr 2026 to 31 Dec 2026')
+    expect(p.audit('deadlines.stop').at(-1)!.after).toMatchObject({ finalCtProposed: true, finalCtPeriodId: id, finalCtDeclined: null })
+
+    // Undo removes it, and the rows go back onto the year to 31 Mar 2027 on the same ids.
+    const undone = undoStop(p.db, manager, { clientId: alder }, NOW)
+    expect(undone.finalCtPeriod).toEqual({ id, startsOn: '2026-04-01', endsOn: '2026-12-31', removed: true, keptBecause: null })
+    expect(periods(alder)).toEqual([])
+    expect(set(alder)).toEqual(before)
+    expect(row(alder, 'ct600', '2027-03-31')).toMatchObject({ id: ct600.id, due_date: ct600.due_date })
+    expect(row(alder, 'ct_payment', '2027-03-31')).toMatchObject({ id: payment.id, due_date: payment.due_date })
+  })
+
+  it('ends it on the trading stop, never on the dissolution date: trading stopped 30 Jun 2026, dissolved 31 Dec 2026, year end 31 Dec', async () => {
+    const elm = await p.client('Elm Studio Ltd', { yearEnd: { month: 12, day: 31 }, incorporationDate: '2015-02-10', companyNumber: '07654321' }, ['accounts', 'ct600', 'confirmation_statement'])
+    const ct600 = row(elm, 'ct600', '2026-12-31')
+    const payment = row(elm, 'ct_payment', '2026-12-31')
+
+    const done = stop(p.db, manager, { clientId: elm, fact: 'both', ceasedOn: '2026-12-31', tradingCeasedOn: '2026-06-30' }, NOW)
+    expect(done.finalCtPeriod).toMatchObject({ startsOn: '2026-01-01', endsOn: '2026-06-30', paymentDue: '2027-04-01', ct600Due: '2027-12-31', recorded: true })
+    expect(periods(elm)).toMatchObject([{ scope: 'ct', starts_on: '2026-01-01', ends_on: '2026-06-30', change: 'final', origin: 'stop' }])
+    expect(row(elm, 'ct600', '2026-06-30')).toMatchObject({ id: ct600.id, status: 'open', due_date: '2027-12-31' })
+    expect(row(elm, 'ct_payment', '2026-06-30')).toMatchObject({ id: payment.id, status: 'open', due_date: '2027-04-01' })
+    // No Corporation Tax period ends on the day the company was dissolved.
+    expect(rowsOf(elm).filter((r) => (r.kind === 'ct600' || r.kind === 'ct_payment') && r.period_end === '2026-12-31')).toEqual([])
+    expect(done.ctPeriodEndsOnStop).toBeNull()
+  })
+
+  it('may be declined with a reason; then the plan problem ct_period_ends_on_stop shows the earlier payment date', () => {
+    const payment = row(alder, 'ct_payment', '2027-03-31')
+    expect(() => stop(p.db, manager, { clientId: alder, ...TRADING, finalCtPeriod: 'decline' }, NOW)).toThrow('Enter why the final Corporation Tax period is declined.')
+    expect(tradingCeasedOn(alder)).toBeNull()
+
+    const preview = previewStop(p.db, manager, { clientId: alder, ...TRADING, finalCtPeriod: 'decline' }, NOW)
+    expect(preview.finalCtPeriod).toMatchObject({ recorded: false, declined: true, declinedReason: null, moved: [] })
+    expect(preview.ctPeriodEndsOnStop).toMatchObject({ code: CT_PERIOD_ENDS_ON_STOP, paymentDue: '2027-10-01', paymentDueNow: '2028-01-01' })
+
+    const reason = 'Checking the date trading stopped with the directors'
+    const done = stop(p.db, manager, { clientId: alder, ...TRADING, finalCtPeriod: 'decline', finalCtDeclinedReason: reason }, NOW)
+    expect(done.finalCtPeriod).toMatchObject({ recorded: false, declined: true, declinedReason: reason, id: null })
+    expect(periods(alder)).toEqual([])
+    // The CT rows stay on the period worked out from the year end.
+    expect(row(alder, 'ct_payment', '2027-03-31')).toMatchObject({ id: payment.id, status: 'open', due_date: '2028-01-01' })
+    expect(done.ctPeriodEndsOnStop).toEqual({
+      code: CT_PERIOD_ENDS_ON_STOP,
+      tradingStoppedOn: '2026-12-31',
+      startsOn: '2026-04-01',
+      endsOn: '2026-12-31',
+      paymentDue: '2027-10-01',
+      ct600Due: '2028-03-31',
+      runningEndsOn: '2027-03-31',
+      paymentDueNow: '2028-01-01',
+      declinedReason: reason,
+      message:
+        'Trading stopped on 31 December 2026, so the Corporation Tax period ends then (CTA 2009 s10(1)(c)) and its payment is due 1 October 2027, not 1 January 2028 as the deadlines have it now. Record the final Corporation Tax period, 1 April 2026 to 31 December 2026.'
+    })
+    // It shows for everyone who can see the client, until a final period is recorded.
+    expect(ctPeriodEndsOnStop(p.db, staff, { clientId: alder }, NOW)).toEqual(done.ctPeriodEndsOnStop)
+    expect(p.audit('deadlines.stop').at(-1)!.summary).toContain(`declined the final Corporation Tax period (${reason})`)
+    expect(p.audit('deadlines.stop').at(-1)!.after).toMatchObject({ finalCtProposed: true, finalCtPeriodId: null, finalCtDeclined: reason })
+
+    // The undo has no period to remove; with the trading stop gone, so is the problem.
+    expect(undoStop(p.db, manager, { clientId: alder }, NOW).finalCtPeriod).toBeNull()
+    expect(ctPeriodEndsOnStop(p.db, staff, { clientId: alder }, NOW)).toBeNull()
+  })
+
+  it('shows the plan problem when a trading stop exists without one', () => {
+    const payment = row(alder, 'ct_payment', '2027-03-31')
+    const done = stop(p.db, manager, { clientId: alder, ...TRADING }, NOW)
+    // A person removes the stop's period on the Accounting periods card: the rows go back, and the problem shows.
+    removePeriod(p.db, manager, { id: done.finalCtPeriod!.id! }, NOW)
+    expect(row(alder, 'ct_payment', '2027-03-31')).toMatchObject({ id: payment.id, due_date: '2028-01-01' })
+    expect(ctPeriodEndsOnStop(p.db, manager, { clientId: alder }, NOW)).toMatchObject({
+      code: CT_PERIOD_ENDS_ON_STOP,
+      tradingStoppedOn: '2026-12-31',
+      startsOn: '2026-04-01',
+      endsOn: '2026-12-31',
+      paymentDue: '2027-10-01',
+      declinedReason: null
+    })
+    // The undo then finds no period of the stop's to remove.
+    expect(undoStop(p.db, manager, { clientId: alder }, NOW).finalCtPeriod).toBeNull()
+  })
+
+  it('is left out when its check finds something wrong, and refused when asked for so', () => {
+    // The CT payment for the year to 31 Mar 2027 is marked paid already.
+    filed(row(alder, 'ct_payment', '2027-03-31').id)
+    const error = 'Reopen it first: the Corporation Tax payment for the period ending 31 Mar 2027 is marked paid, and this change touches that period.'
+    const preview = previewStop(p.db, manager, { clientId: alder, ...TRADING }, NOW)
+    expect(preview.finalCtPeriod).toMatchObject({ recorded: false, declined: false, errors: [error], moved: [] })
+    expect(preview.ctPeriodEndsOnStop).toMatchObject({ code: CT_PERIOD_ENDS_ON_STOP, declinedReason: null })
+    expect(() => stop(p.db, manager, { clientId: alder, ...TRADING, finalCtPeriod: 'record' }, NOW)).toThrow(`${error} Or decline the final Corporation Tax period, with a reason.`)
+    expect(tradingCeasedOn(alder)).toBeNull()
+    const done = stop(p.db, manager, { clientId: alder, ...TRADING }, NOW)
+    expect(done.finalCtPeriod).toMatchObject({ recorded: false, id: null })
+    expect(periods(alder)).toEqual([])
+    expect(tradingCeasedOn(alder)).toBe('2026-12-31')
+  })
+
+  it('stays on undo when a filed row depends on it', () => {
+    const done = stop(p.db, manager, { clientId: alder, ...TRADING }, NOW)
+    const paid = row(alder, 'ct_payment', '2026-12-31')
+    filed(paid.id)
+    const undone = undoStop(p.db, manager, { clientId: alder }, NOW)
+    expect(undone.finalCtPeriod).toEqual({
+      id: done.finalCtPeriod!.id,
+      startsOn: '2026-04-01',
+      endsOn: '2026-12-31',
+      removed: false,
+      keptBecause: 'The Corporation Tax payment for the period ending 31 December 2026 is marked paid, so the final Corporation Tax period stays: reopen it first to remove the period.'
+    })
+    expect(periods(alder)).toHaveLength(1)
+    expect(row(alder, 'ct_payment', '2026-12-31')).toMatchObject({ id: paid.id, status: 'filed' })
+    expect(tradingCeasedOn(alder)).toBeNull()
+    expect(p.audit('deadlines.undoStop').at(-1)!.summary).toContain('kept the final Corporation Tax period, as a filed row depends on it')
+  })
+
+  it('proposes none for a stop of the business alone, a client paying no Corporation Tax, or once one is recorded', async () => {
+    expect(previewStop(p.db, manager, { clientId: alder, fact: 'ceased', ceasedOn: '2026-12-31' }, NOW)).toMatchObject({ finalCtPeriod: null, ctPeriodEndsOnStop: null })
+    const llp = await p.client('Birch Partners LLP', { incorporationDate: '2015-01-05', companyNumber: 'OC123456', yearEnd: { month: 3, day: 31 } }, ['accounts', 'confirmation_statement'], 'llp')
+    expect(previewStop(p.db, manager, { clientId: llp, fact: 'trading', tradingCeasedOn: '2026-06-30' }, NOW)).toMatchObject({ finalCtPeriod: null, ctPeriodEndsOnStop: null })
+    stop(p.db, manager, { clientId: alder, ...TRADING }, NOW)
+    // A later stop recording the day the business ceased finds the final period on file.
+    expect(previewStop(p.db, manager, { clientId: alder, fact: 'both', ceasedOn: '2027-03-31', tradingCeasedOn: '2026-12-31' }, NOW)).toMatchObject({
+      finalCtPeriod: null,
+      ctPeriodEndsOnStop: null
+    })
   })
 })
 

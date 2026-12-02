@@ -13,7 +13,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { HMRC_AUTHORISATION_TEMPLATE, fillMergeFields, type MergeInput, type MergeResult } from '@shared/contracts/comms'
+import type { MergeInput, MergeResult } from '@shared/contracts/comms'
+import { HMRC_AUTHORISATION_TEMPLATE, fillMergeFields } from '@shared/domain/comms'
 import type { CivilDate } from '@shared/domain/dates'
 import type {
   HmrcAuthorisationRequestInfo,

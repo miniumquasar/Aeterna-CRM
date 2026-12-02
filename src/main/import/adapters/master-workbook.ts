@@ -19,7 +19,7 @@ import { DEADLINE_KIND_INFO, taxYearEnd, taxYearEndingIn, taxYearOf, vatAnnualRe
 import { parseVatStagger, type VatStaggerReading } from '@shared/domain/vat-stagger'
 import { compactReference } from '@shared/domain/references'
 import { nameKey } from '../../records/clients'
-import type { AdapterContext, CanonicalBundle, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
+import type { AdapterContext, CanonicalBundle, CanonicalChoice, CanonicalClient, CanonicalContact, CanonicalIssue, CanonicalPayrollScheme, CanonicalPeriod, ImportAdapter, SourceFile, SourceRef } from '../core/canonical'
 import { accountsOfficeRef, authCode, companyNumber, email, int, isoDate, letterCode, nino, payeRef, personalCode, phoneUk, taxYear, text, utr, vatNumber, yearEnd, yesNo, type CellValue, type Checked } from '../core/normalise'
 import { rulesWontMake } from '../core/project'
 import { readSheet, readWorkbook, WorkbookChangedError, type SheetData, type SheetRecord } from '../core/xlsx'
@@ -45,6 +45,25 @@ export const HANDLED: Record<string, string[]> = {
 
 /** The sheets a master workbook must have to be recognised. */
 export const REQUIRED_SHEETS = ['Clients', 'Contacts', 'Deadline_Calendar', 'Self_Assessment']
+
+/** What an extraction of the master workbook is asked for: the adapter's context, and the sheets left out on purpose (07 §5, OD-22). */
+export interface ExtractOptions extends AdapterContext {
+  /**
+   * Optional sheets to leave unread: none of their rows, findings or held
+   * rows exist, as if the workbook had no such sheet, and nothing is said
+   * about what they hold. Never one of REQUIRED_SHEETS.
+   */
+  skipSheets?: readonly string[]
+  /**
+   * The vault loader's read (workbookLogins): a Credentials row whose
+   * CLIENT_ID joins no client is carried in `logins` too, password and all,
+   * with the CLIENT_ID as written, so the pipeline can match it by its
+   * CRED_ID once a partner has attached its held login to a client (07 §8
+   * (2)). An import never sets it: its rows, findings, held rows and counts
+   * are the same either way.
+   */
+  withOrphanLogins?: boolean
+}
 
 /** The register each sheet's findings concern, in the issue register's words. */
 const SHEET_ENTITY: Record<string, string> = {
@@ -285,7 +304,10 @@ export const masterWorkbook: ImportAdapter = {
     }
   },
 
-  async extract(file: SourceFile, ctx: AdapterContext): Promise<CanonicalBundle> {
+  async extract(file: SourceFile, ctx: ExtractOptions): Promise<CanonicalBundle> {
+    const skipped = new Set(ctx.skipSheets ?? [])
+    const needed = REQUIRED_SHEETS.find((s) => skipped.has(s))
+    if (needed) throw new Error(`The ${needed} sheet can’t be left out: the import needs it`)
     const wb = await load(file)
     const bundle: CanonicalBundle = {
       adapter: { id: this.id, label: this.label, version: this.version },
@@ -312,10 +334,11 @@ export const masterWorkbook: ImportAdapter = {
     /** Reads an agent field: the practice's own name (Settings → Firm details) says "own agent" (C6.10a). */
     const ownAgent = V.filingRouteFor(ctx.firmName)
     const findings = new Map<string, CanonicalIssue>()
-    const finding = (kind: string, severity: CanonicalIssue['severity'], source: SourceRef, clientKey: string | null, title: string, detail: string | null = null, field: string | null = null, entity = SHEET_ENTITY[source.sheet] ?? 'import'): void => {
+    /** `choice`: the two values a choose-a-value finding offers (07 §9 row 5). */
+    const finding = (kind: string, severity: CanonicalIssue['severity'], source: SourceRef, clientKey: string | null, title: string, detail: string | null = null, field: string | null = null, entity = SHEET_ENTITY[source.sheet] ?? 'import', choice?: CanonicalChoice): void => {
       const key = `${kind}:${source.sheet}:${source.id}${field ? `:${field}` : ''}`
       if (findings.has(key)) return
-      findings.set(key, { key, source, clientKey, severity, kind, entity, field, title, detail, status: 'open', resolvedAt: null, waivedReason: null })
+      findings.set(key, { key, source, clientKey, severity, kind, entity, field, title, detail, status: 'open', resolvedAt: null, waivedReason: null, ...(choice ? { choice } : {}) })
     }
     const ref = (s: SheetData, r: SheetRecord, idCol: string): SourceRef => ({ sheet: s.name, row: r.row, id: text(r.values[idCol]) ?? `row-${r.row}` })
     const date = (raw: CellValue, source: SourceRef, clientKey: string | null, field: string): CivilDate | null => {
@@ -340,6 +363,8 @@ export const masterWorkbook: ImportAdapter = {
       if (lc(r.values.REQUIRED) === 'calculated') calculated.add(`${text(r.values.TABLE_NAME)}.${text(r.values.FIELD)}`)
     })
     const sheet = (name: string, keyCol: string): SheetData | null => {
+      // Left out on purpose (07 §5): not read, so it gives no rows, no findings and no held rows.
+      if (skipped.has(name)) return null
       const s = readSheet(wb, name, keyCol)
       if (!s) {
         bundle.warnings.push(`Sheet “${name}” not found, so it was skipped`)
@@ -434,7 +459,8 @@ export const masterWorkbook: ImportAdapter = {
     }
     const setOnClient = <K extends 'utr' | 'nino' | 'authCode' | 'vatNumber' | 'ctUtr' | 'payeRef' | 'accountsOfficeRef'>(clientKey: string, field: K, value: string, source: SourceRef, column: string): void => {
       const c = clients.get(clientKey)!
-      if (c[field] && c[field] !== value) finding('conflicting_value', 'warning', source, clientKey, `Two different values for ${column} on one client; the first was kept`, 'Confirm which is right.', column)
+      const kept = c[field]
+      if (kept && kept !== value) finding('conflicting_value', 'warning', source, clientKey, `Two different values for ${column} on one client; the first was kept`, 'Confirm which is right.', column, undefined, { of: 'value', record: 'client', field, kept, other: value })
       else c[field] = value
     }
 
@@ -500,7 +526,8 @@ export const masterWorkbook: ImportAdapter = {
         notes: null
       })
       if (!code) return
-      if (contact.personalCode && contact.personalCode !== code) finding('conflicting_value', 'warning', source, clientKey, 'Two different personal codes for the same director', 'Confirm the code with the director.', 'PERSONAL_CODE')
+      if (contact.personalCode && contact.personalCode !== code)
+        finding('conflicting_value', 'warning', source, clientKey, 'Two different personal codes for the same director', 'Confirm the code with the director.', 'PERSONAL_CODE', undefined, { of: 'value', record: 'contact', field: 'personalCode', kept: contact.personalCode, other: code })
       else contact.personalCode = code
       if (!name) finding('code_without_director', 'warning', source, clientKey, 'Personal code recorded with no director name', 'Add the director’s name so the code is held against the right person.', 'DIRECTOR_NAME')
     }
@@ -785,7 +812,7 @@ export const masterWorkbook: ImportAdapter = {
         }
         schemes.set(sk, scheme)
       } else if (aoValue && scheme.accountsOfficeRef && aoValue !== scheme.accountsOfficeRef) {
-        finding('conflicting_value', 'warning', source, clientKey, 'Two Accounts Office references for one PAYE scheme', null, 'ACCOUNTS_OFFICE_REF')
+        finding('conflicting_value', 'warning', source, clientKey, 'Two Accounts Office references for one PAYE scheme', null, 'ACCOUNTS_OFFICE_REF', undefined, { of: 'value', record: 'payroll_scheme', field: 'accountsOfficeRef', kept: scheme.accountsOfficeRef, other: aoValue })
       } else scheme.accountsOfficeRef ??= aoValue
       const ty = taxYear(v.TAX_YEAR)
       const rti = lc(v.RTI_STATUS)
@@ -1135,12 +1162,25 @@ export const masterWorkbook: ImportAdapter = {
 
     // ── Credentials: auth codes to the client record; logins (with passwords) only to the vault's loader ──
     let passwords = 0
+    let loginRows = 0
     const credSheet = sheet('Credentials', 'CRED_ID')
     for (const rec of credSheet?.records ?? []) {
       const v = rec.values
       const source = ref(credSheet!, rec, 'CRED_ID')
       const password = typeof v.PASSWORD === 'number' ? String(v.PASSWORD) : text(v.PASSWORD)
       if (password) passwords += 1
+      const user = text(v.USER_ID)
+      /** The row as the vault's loader takes it; the pipeline matches it to a client. */
+      const login = (clientRef: string | null): CanonicalBundle['logins'][number] => ({
+        credId: source.id,
+        clientId: null,
+        clientRef,
+        platform: text(v.SYSTEM) ?? 'Unknown system',
+        loginId: user,
+        password,
+        lastVerified: isoDate(v.LAST_VERIFIED).value,
+        notes: cleanNote(v.NOTES)
+      })
       const clientKey = clientOf(rec, source)
       if (!clientKey) {
         // Held for triage (07 §7.2), without the password: the orphan_row finding stands.
@@ -1150,28 +1190,24 @@ export const masterWorkbook: ImportAdapter = {
           clientRef: text(v.CLIENT_ID),
           payload: { platform: text(v.SYSTEM), loginId: typeof v.USER_ID === 'number' ? String(v.USER_ID) : text(v.USER_ID), lastVerified: isoDate(v.LAST_VERIFIED).value, notes: cleanNote(v.NOTES) }
         })
+        // Only the loader's read carries the whole row, for a held login attached to a client since (07 §8 (2)).
+        if (ctx.withOrphanLogins && (user || password)) bundle.logins.push(login(text(v.CLIENT_ID)))
         continue
       }
       const auth = authCode(v.AUTH_CODE)
       if (auth.problem) finding('invalid_identifier', 'info', source, clientKey, 'Companies House authentication code is not 6 characters', 'Request a new code if needed.', 'AUTH_CODE')
       if (auth.value) setOnClient(clientKey, 'authCode', auth.value, source, 'AUTH_CODE')
-      const user = text(v.USER_ID)
       if (user || password) {
-        bundle.logins.push({
-          credId: source.id,
-          clientId: null,
-          clientRef: clientKey,
-          platform: text(v.SYSTEM) ?? 'Unknown system',
-          loginId: user,
-          password,
-          lastVerified: isoDate(v.LAST_VERIFIED).value,
-          notes: cleanNote(v.NOTES)
-        })
+        bundle.logins.push(login(clientKey))
+        loginRows += 1
       }
     }
-    const loadedLater = 'Import → The workbook’s passwords (Settings → Import → Import again, or load the passwords)'
-    bundle.excluded.push({ what: 'Passwords', count: passwords, reason: 'Not written by the import. Loaded into the vault afterwards, from the workbook, once each client’s permission is on record.', later: loadedLater })
-    bundle.excluded.push({ what: 'Login IDs', count: bundle.logins.length, reason: 'Loaded into the vault with the passwords, not into the client record.', later: loadedLater })
+    // A sheet left out on purpose was not read, so nothing is counted for it.
+    if (!skipped.has('Credentials')) {
+      const loadedLater = 'Import → The workbook’s passwords (Settings → Import → Import again, or load the passwords)'
+      bundle.excluded.push({ what: 'Passwords', count: passwords, reason: 'Not written by the import. Loaded into the vault afterwards, from the workbook, once each client’s permission is on record.', later: loadedLater })
+      bundle.excluded.push({ what: 'Login IDs', count: loginRows, reason: 'Loaded into the vault with the passwords, not into the client record.', later: loadedLater })
+    }
 
     // ── The workbook's own issue log ────────────────────────────────────────
     const issuesSheet = sheet('Data_Issues', 'ISSUE_ID')
@@ -1221,7 +1257,7 @@ export const masterWorkbook: ImportAdapter = {
       if (!em || yesNo(v.ALREADY_IN_MASTER) === true || (byClient.get(ck) ?? []).some((c) => c.email === em)) continue
       addContact({ key: source.id, source, clientKey: ck, role: 'contact', name: text(v.NAME_ON_RECORD) ?? em, position: 'From the email directory', phone: null, email: em, isPrimary: false, personalCode: null, notes: null })
     }
-    bundle.excluded.push({ what: 'Unattributed email addresses', count: unattributed, reason: 'A triage list, not client data: holding them would keep personal data with no purpose.' })
+    if (!skipped.has('Email_Directory')) bundle.excluded.push({ what: 'Unattributed email addresses', count: unattributed, reason: 'A triage list, not client data: holding them would keep personal data with no purpose.' })
 
     // Other names: deduplicated after the SA merge, dropping those equal to the client's own name.
     for (const c of clients.values()) {

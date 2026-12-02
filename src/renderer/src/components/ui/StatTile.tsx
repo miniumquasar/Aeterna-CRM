@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronRight, type LucideIcon } from 'lucide-react'
 import { cx } from '../../lib/cx'
-import { useReducedMotion } from '../../theme/motion'
-import { figureAt, hasCounted, markCounted, readFigure } from './countUp'
+import { useCountUp } from '../../lib/design/countUp'
 import { ICON_TILE_TONE, TEXT_TONE, type Tone } from './tones'
 
 /**
@@ -92,41 +91,8 @@ export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', tre
 
 /** The figure, counting up the first time this tile shows one in the session. */
 function CountedFigure({ text, id }: { text: string; id: string }): JSX.Element {
-  const figure = useMemo(() => readFigure(text), [text])
-  const reduced = useReducedMotion()
-  const [shown, setShown] = useState<string | null>(() => (figure && figure.value > 0 && !reduced && !hasCounted(id) ? figureAt(figure, 0) : null))
-  const animating = shown !== null
-
-  useEffect(() => {
-    if (!animating || !figure) return
-    markCounted(id)
-    const start = performance.now()
-    let frame = 0
-    const finish = (): void => {
-      cancelAnimationFrame(frame)
-      clearTimeout(land)
-      setShown(null)
-    }
-    const tick = (): void => {
-      // The clock is read here, not taken from the frame, so every environment agrees.
-      const t = (performance.now() - start) / 600
-      if (t >= 1) {
-        finish()
-        return
-      }
-      setShown(figureAt(figure, t))
-      frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    // A hidden or minimised window gets no animation frames: the real figure always lands.
-    const land = setTimeout(finish, 750)
-    return () => {
-      cancelAnimationFrame(frame)
-      clearTimeout(land)
-    }
-  }, [animating, figure, id])
-
-  if (!animating) return <>{text}</>
+  const shown = useCountUp(text, id)
+  if (shown === null) return <>{text}</>
   return (
     <>
       <span aria-hidden className="tabular">

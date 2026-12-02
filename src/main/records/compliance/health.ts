@@ -88,6 +88,13 @@
  *                                House; not former) with no `ceased_on`: target 0
  *   H11                   07 §36.5  former clients with open rows (not kept as history), which every list
  *                                hides; by kind. H9 to H11 added after H13 (C15.21a)
+ *   H15                   07 §36.7  periods of account and accounts due dates that differ from Companies
+ *                                House's: the notes crossCheckCompaniesHouse() gives the live clients'
+ *                                periods (`ch_period_differs`, `ch_due_differs`), as the Accounting
+ *                                periods card lists them (src/main/records/compliance/periods.ts), one
+ *                                period each; only while Companies House's data is under 30 days old
+ *                                (its fact source supplies it no longer), and nothing applied (OD-27
+ *                                (a)). Added after H11 (C15.32e)
  *
  * Last in the deadlines section, whether the six-hourly background
  * deadline check is alive (07 §29.2, C6.18d), which the audit log can't
@@ -115,7 +122,7 @@
  * H1 to H8 are the queries of 07 §23.4, with London's day in place of
  * date('now'). The checks of OD-46 (H9 onward, 07 §36) come with the tasks
  * that make what they count: H14 with C15.6b, H16 to H18 with C15.9b, H12
- * and H13 with C15.17, H9 to H11 with C15.21a. Every check runs over the
+ * and H13 with C15.17, H9 to H11 with C15.21a, H15 with C15.32e. Every check runs over the
  * live clients except H9 to H11, which are about the clients that are not:
  * H9 to H10 over the current and winding-down ones (deadlineClientsSql,
  * src/main/records/compliance/deadlines.ts), H11 over the former ones.
@@ -160,7 +167,7 @@ import {
 import { liveClientsSql } from '@shared/domain/client-status'
 import { checkVatNumber } from '@shared/domain/references'
 import { addDays, addMonths, addYears, compareDates, parseCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
-import { PERIOD_CHANGE_ASSUMED, periodsOfAccount } from '@shared/domain/accounting-periods'
+import { PERIOD_CHANGE_ASSUMED, crossCheckCompaniesHouse, periodsOfAccount, type CompaniesHouseAccountsFacts, type PeriodInputs } from '@shared/domain/accounting-periods'
 import { RETIRED_RULE_PREFIX, WITHIN_YEAR_ONLY, deadlineKey, isRetired, manualRowNotes, type HmrcFlagCode, type ManualRowNoteCode, type StoredDeadline } from '@shared/domain/deadline-plan'
 import { DEADLINE_KINDS, deadlineOccurrences, deadlinePlanProblems, nextConfirmationDate, taxYearStart, yearEndInUse, type DeadlineFacts, type DeadlineKind, type PlanProblem } from '@shared/domain/deadlines'
 import type { Db } from '../../db/connection'
@@ -696,6 +703,69 @@ const windingDownUndated = (db: Db): number => one(db, `SELECT count(*) AS n FRO
 const formerClientsHidden = (db: Db): Pick<DeadlineHealthCheck, 'count' | 'parts'> =>
   byKind(all(db, `SELECT d.client_id, d.kind FROM deadlines d JOIN clients c ON c.id = d.client_id WHERE NOT ${DEADLINE_CLIENT} AND d.status = 'open' AND d.historic = 0`))
 
+// ── H15: periods and due dates differing from Companies House (07 §36.7, §36.9, C15.32e) ─
+
+/** A date as a fact source supplied it, or null when it isn't one. */
+const suppliedDate = (value: unknown): CivilDate | null => (typeof value === 'string' && parseCivilDate(value) ? value : null)
+
+/**
+ * Companies House's accounts dates among a client's facts, read as the
+ * Accounting periods card reads them (src/main/records/compliance/periods.ts):
+ * the last accounts period, the next made-up-to date and the next due date
+ * its fact source supplies (C15.32a), or null when it supplies none. The
+ * source supplies them only while its data is under 30 days old, so they
+ * are taken as fresh.
+ */
+function companiesHouseAccounts(f: DeadlineFacts): CompaniesHouseAccountsFacts | null {
+  const supplied = f as DeadlineFacts & { chLastAccountsPeriod?: unknown; chAccountsNextMadeUpTo?: unknown }
+  const l = supplied.chLastAccountsPeriod
+  const last = l !== null && typeof l === 'object' ? (l as { startsOn?: unknown; endsOn?: unknown }) : null
+  const startsOn = suppliedDate(last?.startsOn)
+  const endsOn = suppliedDate(last?.endsOn)
+  const ch: CompaniesHouseAccountsFacts = {
+    chLastAccountsPeriod: startsOn && endsOn ? { startsOn, endsOn } : null,
+    chAccountsNextMadeUpTo: suppliedDate(supplied.chAccountsNextMadeUpTo),
+    chAccountsNextDue: suppliedDate(f.chAccountsNextDue)
+  }
+  return ch.chLastAccountsPeriod || ch.chAccountsNextMadeUpTo || ch.chAccountsNextDue ? ch : null
+}
+
+/**
+ * H15: the notes crossCheckCompaniesHouse() gives the live clients'
+ * periods of account and accounts due dates as they stand, as the
+ * Accounting periods card lists them: `ch_period_differs` for a period
+ * Companies House holds otherwise, `ch_due_differs` for an accounts due
+ * date it gives otherwise (the date on file being the period's accounts
+ * row's when there is one, open rows first, so an override of Companies
+ * House's date ends it). Each note is one period. A client with no year
+ * end in use has no periods to compare; nothing is applied (OD-27 (a)).
+ */
+function companiesHouseDiffers(db: Db, now: Date): number {
+  const compared = new Map<number, { inputs: PeriodInputs; ch: CompaniesHouseAccountsFacts }>()
+  for (const [clientId, f] of liveFacts(db, now)) {
+    const ch = companiesHouseAccounts(f)
+    const inUse = ch ? yearEndInUse(f) : null
+    if (ch && inUse) compared.set(clientId, { ch, inputs: { yearEnd: inUse.yearEnd, incorporated: f.incorporationDate, recorded: f.accountingPeriods ?? [], anchors: f.accountsOnFile ?? [] } })
+  }
+  if (!compared.size) return 0
+  const accounts = new Map<number, Array<{ periodEnd: CivilDate; dueDate: CivilDate }>>()
+  for (const r of all<{ client_id: number; periodEnd: CivilDate; dueDate: CivilDate }>(
+    db,
+    `SELECT client_id, period_end AS periodEnd, due_date AS dueDate FROM deadlines
+     WHERE kind = 'accounts' AND status != 'not_needed' AND client_id IN (${IDS})
+     ORDER BY client_id, status = 'open' DESC, id`,
+    JSON.stringify([...compared.keys()])
+  )) {
+    const rows = accounts.get(r.client_id) ?? []
+    rows.push({ periodEnd: r.periodEnd, dueDate: r.dueDate })
+    accounts.set(r.client_id, rows)
+  }
+  const today = todayInLondon(now)
+  let count = 0
+  for (const [clientId, { inputs, ch }] of compared) count += crossCheckCompaniesHouse(inputs, ch, today, accounts.get(clientId) ?? []).length
+  return count
+}
+
 // ── HMRC's data readiness (07 §29.3) ────────────────────────────────────────
 
 const presentIn = (column: string): string => `coalesce(trim(${column}), '') <> ''`
@@ -907,6 +977,7 @@ export function deadlineHealth(db: Db, now: Date = new Date(), options: Deadline
       counted('H9b', ['07 §36.5'], 'Deadlines from the workbook or added by hand for a period opening after the business stopped: check they are still needed', 'deadlines', stopped.H9b),
       counted('H10', ['07 §36.5'], 'Ceased or dissolved clients with no date the business stopped: add it with Stop deadlines…', 'clients', windingDownUndated(db)),
       counted('H11', ['07 §36.5'], 'Former clients with open deadlines, hidden from every list', 'clients', formerClientsHidden(db)),
+      counted('H15', ['07 §36.7'], 'Periods of account or accounts due dates that differ from Companies House’s: check them on the client’s Accounting periods card', 'periods', companiesHouseDiffers(db, now)),
       counted('deadline_check_late', ['07 §29.2'], 'The background deadline check hasn’t finished in the last 7 hours while the app was open', 'hours', hours),
       readiness('vat_no_valid_vrn', HMRC_READINESS, 'A running VAT service, and no valid VAT number', 'clients', vatNoValidVrn(db)),
       readiness('vat_number_shared', HMRC_READINESS, 'VAT numbers on more than one live client', 'vat_numbers', vatNumberShared(db)),

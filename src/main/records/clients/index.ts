@@ -28,6 +28,14 @@
  *       clients.update refuses. Both are validated, audited and announced,
  *       and join the caller's transaction.
  *
+ *   saveContact(db, actor, { clientId, values }, now)
+ *       Adds a contact to a client (or changes one) with every rule
+ *       clients.saveContact applies: client access, the checks on each
+ *       field, the primary mark, the audit entry and the change
+ *       announcement. The import domain adds the contact an email address
+ *       it held back becomes once a partner attaches it to a client
+ *       (07 §7.3); it joins the caller's transaction.
+ *
  *   SEALED
  *       The field-crypto contexts the client's sealed columns use (the
  *       import domain seals NI numbers and authentication codes with them).
@@ -48,6 +56,7 @@ export {
   type ClientRegister
 } from './hooks'
 export { setClientStatus, setStopDates } from './clients'
+export { saveContact } from './contacts'
 export { SEALED, clientLabel } from './rows'
 export { nameKey, searchText } from './search'
 export { liveClientsSql, currentClientSql, noLongerClientSql, clientViewSql, clientDisplayName, isNoLongerClient, noLongerLabel } from '@shared/domain/client-status'

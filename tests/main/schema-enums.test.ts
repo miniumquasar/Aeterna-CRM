@@ -32,7 +32,8 @@ import { describe, expect, it } from 'vitest'
 import { openMemoryDatabase } from '@main/db/connection'
 import { migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
-import { AML_CHECK_KINDS, CDD_OUTCOMES, ID_EVIDENCE_TYPES, ISSUE_SEVERITIES, ISSUE_STATUSES, PEP_OUTCOMES, RISK_LEVELS, SANCTIONS_OUTCOMES, VERIFICATION_METHODS, type AuditActor } from '@shared/contracts/aml'
+import type { AuditActor } from '@shared/contracts/aml'
+import { AML_CHECK_KINDS, CDD_OUTCOMES, ID_EVIDENCE_TYPES, ISSUE_SEVERITIES, ISSUE_STATUSES, PEP_OUTCOMES, RISK_LEVELS, SANCTIONS_OUTCOMES, VERIFICATION_METHODS } from '@shared/domain/aml'
 import type { SignInKind } from '@shared/contracts/analytics'
 import type { SignInOutcome } from '@shared/contracts/auth'
 import type { BackupKind, RecoverySheetStatus } from '@shared/contracts/backup'
@@ -52,8 +53,8 @@ import {
   SERVICE_FREQUENCIES,
   VAT_SCHEMES,
   VAT_STAGGERS,
-} from '@shared/contracts/clients'
-import { COMM_CHANNELS, COMM_DIRECTIONS, COMM_STATUSES, DOCUMENT_CATEGORIES, SENT_VIA, TEMPLATE_CHANNELS } from '@shared/contracts/comms'
+} from '@shared/domain/clients'
+import { COMM_CHANNELS, COMM_DIRECTIONS, COMM_STATUSES, DOCUMENT_CATEGORIES, SENT_VIA, TEMPLATE_CHANNELS } from '@shared/domain/comms'
 import {
   ACCOUNTING_PERIOD_CHANGES,
   ACCOUNTING_PERIOD_LIMIT_EXCEPTIONS,
@@ -84,10 +85,11 @@ import {
 } from '@shared/contracts/hmrc'
 import type { HeldRowKind, HeldRowStatus, ImportBatchStatus } from '@shared/contracts/import'
 import type { NotificationAudience, NotificationDoneReason, NotificationSeverity } from '@shared/contracts/insights'
-import { CH_CHANGE_CATEGORIES, type AssistantMessage, type ChChange } from '@shared/contracts/integrations'
+import type { AssistantMessage, ChChange } from '@shared/contracts/integrations'
+import { CH_CHANGE_CATEGORIES } from '@shared/domain/companies-house'
 import type { LicenceKeyRecord } from '@shared/contracts/licence'
 import { IDENTIFIER_STATUSES, type VaultEntry } from '@shared/contracts/references'
-import { INVOICE_KINDS, INVOICE_STATUSES, RECEIPT_METHODS, TASK_PRIORITIES, TASK_STATUSES, VAT_RATES, WIP_KINDS } from '@shared/contracts/work'
+import { INVOICE_KINDS, INVOICE_STATUSES, RECEIPT_METHODS, TASK_PRIORITIES, TASK_STATUSES, VAT_RATES, WIP_KINDS } from '@shared/domain/work'
 import { CLIENT_STATUSES } from '@shared/domain/client-status'
 import { DEADLINE_KINDS, HMRC_SUBMISSION_KINDS, ITSA_YEAR_STATUSES } from '@shared/domain/deadlines'
 import { AUTHORISATION_METHODS, AUTHORISATION_STATUSES, CONSENT_METHODS, LOGIN_KINDS, SECRET_FIELDS } from '@shared/domain/reference-types'

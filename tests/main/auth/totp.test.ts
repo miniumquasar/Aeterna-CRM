@@ -8,7 +8,7 @@
  * by the person or by a partner for a lost phone. Made-up people only.
  */
 import { describe, expect, it } from 'vitest'
-import { LOCK_AFTER_FAILURES, REAUTH_MINUTES, TOTP_PERIOD_SECONDS } from '@shared/contracts/auth'
+import { LOCK_AFTER_FAILURES, REAUTH_MINUTES, TOTP_PERIOD_SECONDS } from '@shared/domain/auth'
 import { hashPasswordAsync } from '@main/auth/passwords'
 import { base32Decode, base32Encode, hotp, matchingStep, otpauthUri, totpCode, totpStep } from '@main/auth/totp'
 import { TEST_PASSWORD, minutes, practice, type Practice, useCheapHashes } from './helpers'

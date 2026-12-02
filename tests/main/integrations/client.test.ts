@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { companyNumber, natureOfControlLabel, officerRoleLabel, companyTypeLabel } from '@shared/contracts/integrations'
+import { companyNumber, natureOfControlLabel, officerRoleLabel, companyTypeLabel } from '@shared/domain/companies-house'
 import { CompaniesHouseClient, CompaniesHouseError, RateLimiter, addressLine, filingDescription, parseProfile, personName, requireCompanyNumber } from '@main/integrations/companies-house/client'
 import { fetchHttpGet, HttpUnreachable, type NetFetch } from '@main/integrations/companies-house/http'
 import { alphaRoutes, fakeCompaniesHouse, filingsFixture, json, profileFixture, searchFixture } from './helpers'

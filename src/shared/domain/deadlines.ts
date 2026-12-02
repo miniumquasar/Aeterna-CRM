@@ -10,10 +10,15 @@
  * that made it, so a change in the law is a change here and a recheck,
  * never a hunt through the data.
  *
- *   periodsOfAccount(inputs, range)            (accounting-periods.ts) the periods of account, from the accounts on file
- *                                               (accountsOnFile), the year end and incorporation
- *   accountsDue(periodEnd, { incorporated })   9 months (corresponding date); first accounts longer than 12 months: 21 / 3 months
- *   ct600Due(periodEnd)                         12 months
+ *   periodsOfAccount(inputs, range)            (accounting-periods.ts) the periods of account, from the recorded periods
+ *                                               (accountingPeriods), the accounts on file (accountsOnFile), the year end
+ *                                               and incorporation; a recorded period's accounts by accountsDueFor(), its
+ *                                               CT periods by corporationTaxPeriods() and their CT600s by ct600DueFor()
+ *   accountsDue(periodEnd, { incorporated })   9 months (corresponding date); first accounts longer than 12 months: the later of
+ *                                               9 months from the first anniversary of incorporation and 3 months (s442(3))
+ *   ct600Due(periodEnd)                         12 months (a CT period that is a whole period of account of 12 months or
+ *                                               less; a longer one's, or one with HMRC's notice to file recorded, by FA
+ *                                               1998 Sch 18 para 14(1), ct600DueFor())
  *   ctPaymentDue(periodEnd)                     9 months and 1 day
  *   vatReturnDue(periodEnd)                     1 month and 7 days
  *   confirmationStatementDue(confirmationDate)  14 days
@@ -48,7 +53,7 @@
  *                                               (period end within 10 days), which needs a confirmation (07 §36.6)
  */
 import type { ClientType, FilingRoute, PayrollStatus, SaStatus, VatStagger } from '../contracts/clients'
-import { periodsOfAccount, type PeriodOfAccount } from './accounting-periods'
+import { accountsDueFor, corporationTaxPeriods, ct600DueFor, periodsOfAccount, type AccountsDue, type Ct600Due, type CtPeriod, type PeriodInputs, type PeriodOfAccount, type RecordedPeriod } from './accounting-periods'
 import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, endOfMonth, formatCivilDate, isLeapYear, MONTHS_LONG, parseCivilDate, startOfMonth, type CivilDate } from './dates'
 
 /**
@@ -67,8 +72,27 @@ import { addDays, addMonths, civilDate, compareDates, daysBetween, daysInMonth, 
  * (`accountsOnFile`); after the last, the period runs to the next year end,
  * taken as shortened (`period_change_assumed`) when the year end changed;
  * Corporation Tax splits any period of account over 12 months.
+ * 2026.14: first accounts over 12 months are due 9 months from the first
+ * anniversary of incorporation, not 21 months from incorporation, when that
+ * is later than 3 months after the period end (CA 2006 s442(3), OD-54,
+ * C15.7). It differs only for an incorporation on 28 February, where the
+ * anniversary is a month end and the incorporation is not, or the reverse.
+ * 2026.15: deadlines from the recorded accounting periods (07 §36.7, C15.26,
+ * OD-54): a recorded period of account is kept exactly, its accounts due in
+ * the order s442(3) or s442(2), from the reference date within 7 days
+ * (s390(3)), then a shortened period's notice (s442(4)); a recorded
+ * Corporation Tax period replaces the ones it covers; and every CT600 is
+ * due on the latest of the limbs of FA 1998 Sch 18 para 14(1)(a) to (c), so
+ * the first CT600 of a period of account over 12 months is due 12 months
+ * after the period of account ends (a 13-month first period's moves from
+ * 12 months after its first twelve months, 1 Jun 2027, to 30 Jun 2027).
+ * With no recorded period, only those CT600s change.
+ * 2026.16: a CT600 is never due before 3 months after the day HMRC's notice
+ * to file was served, when that day is recorded on the accounting period
+ * (FA 1998 Sch 18 para 14(1)(d); OD-54, row 12 as corrected; P7.46c). With
+ * no notice recorded, no date changes.
  */
-export const DEADLINE_RULES_VERSION = '2026.13'
+export const DEADLINE_RULES_VERSION = '2026.16'
 
 // ── Kinds of deadline ───────────────────────────────────────────────────────
 
@@ -207,14 +231,25 @@ export function taxYearOf(date: CivilDate): string {
 
 /**
  * Private company and LLP accounts to Companies House (Companies Act 2006
- * s442): 9 months after the accounting reference date, to the
- * corresponding date. First accounts covering more than 12 months: the
- * later of 21 months after incorporation and 3 months after the period end.
+ * s442(2)): 9 months after the accounting reference date, to the
+ * corresponding date (s443). First accounts covering more than 12 months,
+ * whether set at incorporation, extended or shortened (s442(3)): the later
+ * of 9 months from the first anniversary of incorporation and 3 months
+ * after the period end. The 9 months run from the anniversary itself, so an
+ * anniversary on a month end ends on a month end: incorporated 28 Feb 2024,
+ * the anniversary 28 Feb 2025 gives 30 Nov 2025; incorporated 28 Feb 2023,
+ * the anniversary 28 Feb 2024 gives 28 Nov 2024. A 29 February
+ * incorporation's anniversary is 28 February.
  */
 export function accountsDue(periodEnd: CivilDate, options: { incorporated?: CivilDate | null } = {}): CivilDate {
   const inc = options.incorporated ?? null
-  if (inc && isLongFirstPeriod(periodEnd, inc)) return later(monthsOn(inc, 21), monthsOn(periodEnd, 3))
+  if (inc && isLongFirstPeriod(periodEnd, inc)) return later(monthsOn(firstAnniversary(inc), 9), monthsOn(periodEnd, 3))
   return monthsOn(periodEnd, 9)
+}
+
+/** The first anniversary of incorporation: the same day a year on, 29 February falling on the 28th. */
+function firstAnniversary(incorporated: CivilDate): CivilDate {
+  return addMonths(incorporated, 12)
 }
 
 /** A charity's annual return and accounts to the Charity Commission: 10 months after the year end. */
@@ -426,6 +461,14 @@ export interface DeadlineFacts {
    * the periods follow the year end alone.
    */
   accountsOnFile?: readonly CivilDate[]
+  /**
+   * The accounting periods recorded for the client (`accounting_periods`,
+   * 07 §36.7): periods of account (scope `accounts`) and Corporation Tax
+   * periods (scope `ct`) a person, Companies House or a stop fixed, each
+   * kept exactly. The year end is the pattern after the last of them. Left
+   * out or empty, the periods follow the anchors and the year end.
+   */
+  accountingPeriods?: readonly RecordedPeriod[]
   /**
    * Companies House's next accounts due date (`accounts_next_due`), given
    * only while its data is fresh (`companiesHouseFresh()`). A cross-check:
@@ -677,12 +720,60 @@ function dayAfterPreviousYearEnd(end: CivilDate, yearEnd: { month: number; day: 
 }
 
 /**
- * The periods of account ending in the range (periodsOfAccount()): from the
- * accounts on file (`accountsOnFile`) and the year end in use, which the
- * caller has checked is there.
+ * What the period generator is given: the recorded periods
+ * (`accountingPeriods`), the accounts on file (`accountsOnFile`) and the
+ * year end in use, which the caller has checked is there.
  */
+function periodInputs(f: DeadlineFacts): PeriodInputs {
+  return { yearEnd: f.yearEnd!, incorporated: f.incorporationDate, recorded: f.accountingPeriods ?? [], anchors: f.accountsOnFile ?? [] }
+}
+
+/** The periods of account ending in the range (periodsOfAccount()). */
 function periodsOf(f: DeadlineFacts, r: DateRange): PeriodOfAccount[] {
-  return periodsOfAccount({ yearEnd: f.yearEnd!, incorporated: f.incorporationDate, anchors: f.accountsOnFile ?? [] }, r)
+  return periodsOfAccount(periodInputs(f), r)
+}
+
+/** What a recorded period of account's change adds to its name. */
+const changeTag = (p: PeriodOfAccount): string => (p.change === 'shortened' ? ' (shortened)' : p.change === 'extended' ? ' (extended)' : p.change === 'final' ? ' (the final period)' : '')
+
+/**
+ * The basis of a recorded period of account's accounts (accountsDueFor(),
+ * 07 §36.7): the rule that decides the date, with its section, and the
+ * reference date or the notice when they count.
+ */
+function recordedAccountsBasis(p: PeriodOfAccount, due: AccountsDue, who: string): string {
+  const head = p.first ? `First accounts, for ${d(p.start)} to ${d(p.end)}${changeTag(p)}` : `Accounts for the period ${d(p.start)} to ${d(p.end)}${changeTag(p)}`
+  const from = due.from === p.end ? 'the period end' : `the accounting reference date, ${d(due.from)}`
+  const base = due.longFirst ? `the later of 9 months from the first anniversary of incorporation and 3 months after ${from}` : `9 months after ${from}`
+  const notice = due.afterNotice && p.noticeOn ? `3 months from the notice of ${d(p.noticeOn)}` : null
+  const words = !notice ? base : due.limb === 's442(4)' ? `${notice}, as that is later than ${base}` : `${base}, as that is no earlier than ${notice}`
+  const sections = [due.longFirst ? 's442(3)' : 's442(2)', ...(notice ? ['s442(4)'] : []), ...(due.from === p.end ? [] : ['s390(3)'])]
+  const madeUpTo = due.from === p.end ? '' : `; the accounts are made up to ${d(p.end)}, within 7 days of it`
+  return `${head}: ${words} (CA 2006 ${sections.join(', ')}; ${who}, Companies House)${madeUpTo}`
+}
+
+/** What a recorded period of account is called in a Corporation Tax basis. */
+const recordedAccountWords = (p: PeriodOfAccount): string =>
+  p.change === 'shortened' ? 'a shortened period of accounts' : p.change === 'extended' ? 'an extended period of accounts' : p.first ? 'the first period of accounts' : p.change === 'final' ? 'the final period of accounts' : 'a period of accounts'
+
+/** What a Corporation Tax deadline says about its period, after its dates (CTA 2009 s10). */
+function ctNote(p: CtPeriod): string {
+  const a = p.account
+  switch (p.part) {
+    case 'whole':
+      return a?.problem ? CT_ASSUMED : a?.source === 'recorded' ? ` (${recordedAccountWords(a)}, recorded on the client’s file)` : ''
+    case 'first':
+      return a?.first ? ' (the first twelve months of the first, longer period of accounts: CTA 2009 s10(1)(a))' : ' (the first twelve months of a longer period of accounts: CTA 2009 s10(1)(a))'
+    case 'next':
+      return ' (the next twelve months of a longer period of accounts: CTA 2009 s10(1)(a))'
+    case 'rest':
+      return a?.first ? ' (the rest of the first period of accounts: CTA 2009 s10(1)(a))' : ' (the rest of a longer period of accounts: CTA 2009 s10(1)(a))'
+    case 'beside':
+      return a ? ` (the part of the period of accounts ${d(a.start)} to ${d(a.end)} outside the Corporation Tax period recorded on the client’s file)` : ''
+    case 'recorded':
+      if (p.recorded?.change !== 'final') return ' (a Corporation Tax period recorded on the client’s file)'
+      return p.recorded.origin === 'stop' ? ' (the final Corporation Tax period, recorded when trading stopped: CTA 2009 s10(1)(c) and s12)' : ' (the final Corporation Tax period)'
+  }
 }
 
 /** What an accounts deadline for a period taken as shortened (`period_change_assumed`) says, after its basis. */
@@ -1086,18 +1177,39 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
       const end = p.end
       const opensOn = p.start
       const assumed = p.problem ? assumedNote(p) : ''
+      const recorded = p.source === 'recorded'
       if (f.type === 'charity' && !f.companyNumber) {
         push(
           {
             kind: 'accounts',
             periodEnd: end,
-            periodStart: p.problem ? p.start : null,
+            periodStart: p.problem || recorded ? p.start : null,
             taxYear: null,
             source: '',
             dueDate: charityAccountsDue(end),
             opensOn,
-            basis: `Annual return and accounts for the ${p.problem ? `period ${d(p.start)} to ${d(end)}` : `year ending ${d(end)}`}: 10 months after the year end (Charity Commission)${assumed}`,
+            basis: `Annual return and accounts for the ${p.problem || recorded ? `period ${d(p.start)} to ${d(end)}` : `year ending ${d(end)}`}: 10 months after the year end (Charity Commission)${assumed}`,
             rule: rule('accounts.charity.10m')
+          },
+          accounts
+        )
+        continue
+      }
+      const who = f.type === 'llp' ? 'LLP' : 'private company'
+      if (recorded) {
+        // A recorded period of account: kept exactly, its date in the order of 07 §36.7.
+        const due = accountsDueFor(p, inc)
+        push(
+          {
+            kind: 'accounts',
+            periodEnd: end,
+            periodStart: p.start,
+            taxYear: null,
+            source: '',
+            dueDate: due.dueDate,
+            opensOn,
+            basis: checked(end, recordedAccountsBasis(p, due, who)),
+            rule: rule(due.limb === 's442(4)' ? 'accounts.notice.3m' : due.longFirst ? 'accounts.first.21m3m' : 'accounts.private.9m')
           },
           accounts
         )
@@ -1105,7 +1217,6 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
       }
       const first = p.first && !!inc
       const long = first && isLongFirstPeriod(end, inc!)
-      const who = f.type === 'llp' ? 'LLP' : 'private company'
       push(
         {
           kind: 'accounts',
@@ -1118,7 +1229,7 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
           basis: checked(
             end,
             long
-              ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 21 months after incorporation and 3 months after the period end (Companies House)`
+              ? `First accounts, for ${d(inc!)} to ${d(end)}: the later of 9 months from the first anniversary of incorporation and 3 months after the period end (CA 2006 s442(3); Companies House)`
               : first
                 ? `First accounts, for ${d(inc!)} to ${d(end)}: 9 months after the period end (${who}, Companies House)`
                 : p.problem
@@ -1132,44 +1243,59 @@ export function deadlineOccurrences(given: DeadlineFacts, range: DateRange): Dea
     }
   }
 
-  // Corporation Tax: the return and the payment. A first period of accounts
-  // longer than twelve months is two Corporation Tax periods: its first
-  // twelve months, and the rest.
+  // Corporation Tax: the return and the payment, for each Corporation Tax
+  // period (corporationTaxPeriods()): a period of account longer than twelve
+  // months splits into twelve-month periods from its start, the last taking
+  // the rest (CTA 2009 s10(1)(a)), and a recorded CT period replaces the
+  // ones it covers. Each opens with the period of account it is part of.
   const ct = serviceOf(f, 'ct600')
   if (ct && f.yearEnd && PAYS_CORPORATION_TAX(f)) {
-    // Each Corporation Tax period opens with the period of account it is part
-    // of; one longer than twelve months is split into twelve-month periods
-    // from its start, the last taking the rest (CTA 2009 s10(1)(a)).
-    const periods: Array<{ end: CivilDate; start: CivilDate | null; opensOn: CivilDate; note: string }> = []
-    for (const a of periodsOf(f, { from: range.from, to: addMonths(range.to, 12) })) {
-      const opensOn = a.start
-      if (compareDates(a.end, addMonths(a.start, 12)) >= 0) {
-        let start = a.start
-        for (let n = 0; n < 100 && compareDates(a.end, addMonths(start, 12)) >= 0; n += 1) {
-          const split = addDays(addMonths(start, 12), -1)
-          const note = n > 0 ? ' (the next twelve months of a longer period of accounts)' : a.first ? ' (the first twelve months of the first, longer period of accounts)' : ' (the first twelve months of a longer period of accounts)'
-          periods.push({ end: split, start, opensOn, note })
-          start = addDays(split, 1)
-        }
-        periods.push({ end: a.end, start, opensOn, note: a.first ? ' (the rest of the first period of accounts)' : ' (the rest of a longer period of accounts)' })
-      } else {
-        periods.push({ end: a.end, start: a.problem ? a.start : null, opensOn, note: a.problem ? CT_ASSUMED : '' })
-      }
-    }
-    for (const p of periods) {
-      if (!inRange(p.end, range)) continue
-      const what = p.start ? `${d(p.start)} to ${d(p.end)}` : `the period ending ${d(p.end)}`
-      push({ kind: 'ct600', periodEnd: p.end, periodStart: p.start, taxYear: null, source: '', dueDate: ct600Due(p.end), opensOn: p.opensOn, basis: `Corporation Tax return for ${what}${p.note}: 12 months after the period end`, rule: rule('ct600.12m') }, ct)
+    for (const p of corporationTaxPeriods(periodInputs(f), range)) {
+      const a = p.account
+      // A whole period of account of a plain year is named by its end alone, as it always was.
+      const start = p.part !== 'whole' || a?.problem || a?.source === 'recorded' ? p.start : null
+      const opensOn = a ? (compareDates(a.start, p.start) <= 0 ? a.start : p.start) : p.start
+      const what = start ? `${d(start)} to ${d(p.end)}` : `the period ending ${d(p.end)}`
+      const note = ctNote(p)
+      // The sections are named for a split, recorded or replaced period; a worked-out whole one reads as it always did.
+      const cite = p.part !== 'whole' || a?.source === 'recorded'
+      const due = ct600DueFor(p, a)
+      const limbWords = (limb: Ct600Due['baseLimb']): string =>
+        limb === 'b'
+          ? `12 months after the period of accounts ends on ${d(a!.end)} (FA 1998 Sch 18 para 14(1)(b))`
+          : limb === 'c'
+            ? `30 months from the start of the period of accounts on ${d(a!.start)}, as it is longer than 18 months (FA 1998 Sch 18 para 14(1)(c))`
+            : cite
+              ? '12 months after the period end (FA 1998 Sch 18 para 14(1)(a))'
+              : '12 months after the period end'
+      // HMRC's notice to file, when its served day is recorded: named when it decides the date, and when it doesn't.
+      const notice = due.afterNotice && p.ctNoticeServedOn ? `3 months after HMRC’s notice to file was served on ${d(p.ctNoticeServedOn)}` : null
+      const base = limbWords(due.baseLimb)
+      const words = !notice ? base : due.limb === 'd' ? `${notice} (FA 1998 Sch 18 para 14(1)(d)), as that is later than ${base}` : `${base}, as that is no earlier than ${notice}`
+      push(
+        {
+          kind: 'ct600',
+          periodEnd: p.end,
+          periodStart: start,
+          taxYear: null,
+          source: '',
+          dueDate: due.dueDate,
+          opensOn,
+          basis: `Corporation Tax return for ${what}${note}: ${words}`,
+          rule: rule(due.limb === 'd' ? 'ct600.notice.3m' : due.limb === 'b' ? 'ct600.account.12m' : due.limb === 'c' ? 'ct600.account.30m' : 'ct600.12m')
+        },
+        ct
+      )
       push(
         {
           kind: 'ct_payment',
           periodEnd: p.end,
-          periodStart: p.start,
+          periodStart: start,
           taxYear: null,
           source: '',
           dueDate: ctPaymentDue(p.end),
-          opensOn: p.opensOn,
-          basis: `Corporation Tax for ${what}${p.note}: 9 months and 1 day after the period end (for a company that doesn’t pay by quarterly instalments)`,
+          opensOn,
+          basis: `Corporation Tax for ${what}${note}: 9 months and 1 day after the period end (${cite ? 'TMA 1970 s59D, ' : ''}for a company that doesn’t pay by quarterly instalments)`,
           rule: rule('ct_payment.9m1d')
         },
         ct

@@ -21,8 +21,9 @@
  * The vocabularies both processes share (check kinds, risk levels,
  * outcomes, standings, issue statuses) and the small rules that go with
  * them, with the words the audit log reads in, live in
- * src/shared/domain/aml.ts and are re-exported here; this file holds the
- * request and response shapes and the channels.
+ * src/shared/domain/aml.ts, and importers take them from there; this file
+ * passes on their types and holds the request and response shapes and the
+ * channels.
  */
 import type { CivilDate } from '../domain/dates'
 import type {
@@ -42,7 +43,7 @@ import type {
 import type { ClientType, PersonRef } from './clients'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-export * from '../domain/aml'
+export type * from '../domain/aml'
 
 // ── AML shapes ──────────────────────────────────────────────────────────────
 
@@ -242,6 +243,15 @@ export interface AmlRevealResult {
 /** Where to put an issue right: a route and its parameters, with the button's words. */
 export interface IssueTarget {
   route: string
+  /**
+   * The route's parameters. On the client file ('clientFile'): `clientId`,
+   * `tab` (the tab the record lives on) and, for a finding the import raised
+   * whose workbook row is traced through import_links to a CRM row still on
+   * that client, `recordId`: that row's id in its own table (the deadline,
+   * the contact, the PAYE scheme, the pension scheme, the Self Assessment
+   * registration or the client), for the tab to open the record. A finding
+   * that can't be traced gives the tab alone.
+   */
   params: Record<string, string | number>
   label: string
 }
@@ -252,7 +262,9 @@ export interface DataIssue {
   severity: IssueSeverity
   source: string
   sourceLabel: string
+  /** What kind of problem, as stored ('conflicting_value', 'utr_check') and in words (issueKindLabel). */
   kind: string
+  kindLabel: string
   title: string
   detail: string | null
   client: { id: number; code: string; name: string } | null
@@ -272,7 +284,23 @@ export interface DataIssue {
   resolvedAt: string | null
   waivedReason: string | null
   target: IssueTarget | null
+  /**
+   * A choose-a-value issue's two values (07 §9 row 5), for the dialog to show
+   * and to offer the other in one step (`issues.applyValue`); null (or
+   * absent) on every other issue, and on one about a sealed value (the NI
+   * number, the authentication code), which is put right on the client file.
+   */
+  values?: IssueValues | null
 }
+
+/**
+ * The two values of a choose-a-value issue, from `data_issues.params_json`:
+ * for `conflicting_value` (`choice: 'other'`), the value kept and the one
+ * the source gave that was set aside, each as the field holds it; for
+ * `due_date_differs_from_rule` (`choice: 'rule'`), the workbook's due date,
+ * which was kept, and the statutory rule's.
+ */
+export type IssueValues = { choice: 'other'; kept: string; other: string } | { choice: 'rule'; workbook: CivilDate; rule: CivilDate }
 
 export interface IssueListQuery {
   /** 'open' (default: open and in progress), 'all', 'resolved' or 'waived'. */
@@ -280,6 +308,8 @@ export interface IssueListQuery {
   status?: IssueStatus | null
   severity?: IssueSeverity | null
   source?: string | null
+  /** One kind of problem, as stored ('conflicting_value', 'workbook_clients'). */
+  kind?: string | null
   clientId?: number | null
   /** Words in the title, detail, note, client or field. */
   search?: string
@@ -287,12 +317,26 @@ export interface IssueListQuery {
   limit?: number
 }
 
+/** A kind of problem, in words, with how many issues are of that kind. */
+export interface IssueKindCount {
+  kind: string
+  label: string
+  count: number
+}
+
 export interface IssueFacets {
-  /** Issues in each status (with the search, severity, source and client applied). */
+  /** Issues in each status (with the search, severity, source, kind and client applied). */
   status: Record<IssueStatus, number>
   /** Open and in-progress issues by severity. */
   severity: Record<IssueSeverity, number>
   sources: Array<{ source: string; label: string; count: number }>
+  /**
+   * The kinds among the issues the view (or status) shows, most first, with
+   * the search, severity, source and client applied and the kind filter
+   * itself left out, so that another kind can be chosen. The chosen kind is
+   * always listed, at 0 when the view shows none of it.
+   */
+  kinds: IssueKindCount[]
 }
 
 export interface IssueList {
@@ -310,24 +354,60 @@ export interface IssueSummary {
   waived: number
   /** Resolved in the last 30 days. */
   resolvedRecently: number
+  /** Open and in-progress issues by where they came from and their kind, most first. */
+  byKind: Array<IssueKindCount & { source: string }>
 }
 
-export interface IssueStatusInput {
-  ids: number[]
+/**
+ * Which issues a status change is for: the ticked ones by id (at most
+ * 1,000), or every issue the register's filters match (at most 5,000; the
+ * query's limit is not used), each still checked against what the person
+ * may see.
+ */
+export type IssueSelection = { ids: number[]; query?: undefined } | { query: IssueListQuery; ids?: undefined }
+
+export type IssueStatusInput = IssueSelection & {
   status: IssueStatus
-  /** Why it isn't a problem (required when waiving). */
+  /** Why it isn't a problem (required when waiving, except for a preview). */
   reason?: string | null
+  /** Count the issues only: nothing is changed or recorded. */
+  preview?: true
 }
 
 export interface IssueStatusResult {
+  /** How many issues the selection holds: the ids given, or the issues the filters match. */
+  matched: number
+  /** How many changed status (with preview, how many would). */
   changed: number
-  /** The issues as they stand now. */
+  /** The issues as they stand now, for a selection by id; none for a query or a preview (the list is read again). */
   issues: DataIssue[]
 }
 
 export interface IssueNoteInput {
   id: number
   note: string | null
+}
+
+/**
+ * The value a choose-a-value issue applies in one step (07 §9 row 5):
+ * `other`, for a `conflicting_value` issue, writes the value the source gave
+ * that was set aside in place of the one kept; `rule`, for a
+ * `due_date_differs_from_rule` issue, makes the deadline due on the
+ * statutory rule's date instead of the workbook's.
+ */
+export const ISSUE_VALUE_CHOICES = ['other', 'rule'] as const
+export type IssueValueChoice = (typeof ISSUE_VALUE_CHOICES)[number]
+
+/**
+ * Applies the other value of a choose-a-value issue and resolves it. Only an
+ * issue whose two values are on file can (`data_issues.params_json`): one
+ * about a sealed value (the NI number, the authentication code) is put right
+ * on the client file. The change is written by the domain that owns the
+ * record (clients, or compliance for a due date) and audited there too.
+ */
+export interface IssueApplyValueInput {
+  id: number
+  choice: IssueValueChoice
 }
 
 // ── The audit log ───────────────────────────────────────────────────────────
@@ -441,9 +521,16 @@ export interface AmlContract {
   'issues.list': ChannelSpec<IssueListQuery, IssueList>
   'issues.summary': ChannelSpec<void, IssueSummary>
   'issues.get': ChannelSpec<{ id: number }, DataIssue>
-  /** Open, in progress, resolved or waived (with a reason), one or many at once. */
+  /** Open, in progress, resolved or waived (with a reason): the ticked issues, or every issue matching the filters, counted first with preview. */
   'issues.setStatus': ChannelSpec<IssueStatusInput, IssueStatusResult>
   'issues.setNote': ChannelSpec<IssueNoteInput, DataIssue>
+  /**
+   * Puts a choose-a-value issue right in one step and resolves it: `other`
+   * writes the value set aside (a conflicting value), `rule` makes the
+   * deadline due on the statutory rule's date (a manager's change). Refused
+   * conflict when the issue doesn't hold its two values.
+   */
+  'issues.applyValue': ChannelSpec<IssueApplyValueInput, DataIssue>
 
   /** A page of the audit log, newest first, with the filters' choices. Managers and partners. */
   'audit.list': ChannelSpec<AuditQuery, AuditPage>
@@ -467,6 +554,7 @@ export const amlChannels = {
   'issues.get': { kind: 'read' },
   'issues.setStatus': { kind: 'write' },
   'issues.setNote': { kind: 'write' },
+  'issues.applyValue': { kind: 'write' },
 
   'audit.list': { kind: 'read' },
   'audit.check': { kind: 'read' },

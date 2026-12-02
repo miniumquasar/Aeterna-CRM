@@ -7,7 +7,7 @@
  * Registering also installs the session resolver (idle sign-out, access
  * turned off) and the background check for idle sessions.
  */
-import type { SignOutInput } from '@shared/contracts/auth'
+import type { SetupStatus, SignOutInput } from '@shared/contracts/auth'
 import type { Actor } from '@shared/domain/roles'
 import { requireRole } from '../access/policy'
 import { runtimeInfo } from '../app/runtime'
@@ -29,6 +29,7 @@ import {
   turnOffSecondFactorFor
 } from '../auth/totp'
 import type { Db } from '../db/connection'
+import { pauseVaultIdleLock } from '../references/vault'
 import { setSessionResolver, type HandlerContext } from './context'
 import { UserFacingError, isUserFacingError } from './errors'
 import { handle } from './registry'
@@ -75,6 +76,16 @@ function devFirstUser(db: Db): { username: string; name: string } | null {
 const inviteKey = (ctx: HandlerContext): string => `window:${ctx.senderId}`
 
 const partnerOnly = (actor: Actor | null): Actor => requireRole(actor, 'partner', 'manage people')
+
+/**
+ * The vault's idle lock waits while the wizard reports itself not finished,
+ * so a long import does not end with a locked vault; setup.finish resumes it
+ * (07 §17.2, companion 2).
+ */
+function holdVaultOpenWhileWizardRuns(ctx: HandlerContext, status: SetupStatus): SetupStatus {
+  pauseVaultIdleLock(ctx.db, !status.complete, ctx.now())
+  return status
+}
 
 export function registerAuthHandlers(): void {
   setSessionResolver(resolveSession)
@@ -226,7 +237,7 @@ export function registerAuthHandlers(): void {
   handle('firm.update', (req, ctx) => saveFirm(ctx.db, ctx.requireActor(), req, ctx.now()))
 
   // ── First-run setup ───────────────────────────────────────────────────────
-  handle('setup.status', (_req, ctx) => setupStatus(ctx.db, ctx.actor))
+  handle('setup.status', (_req, ctx) => holdVaultOpenWhileWizardRuns(ctx, setupStatus(ctx.db, ctx.actor)))
 
   handle('setup.saveFirm', (req, ctx) => saveFirmDuringSetup(ctx.db, req, ctx.now()))
 
@@ -237,10 +248,13 @@ export function registerAuthHandlers(): void {
     return authStatus(ctx.db, actor)
   })
 
-  handle('setup.progress', (req, ctx) => recordSetupProgress(ctx.db, ctx.requireActor(), req))
+  handle('setup.progress', (req, ctx) => holdVaultOpenWhileWizardRuns(ctx, recordSetupProgress(ctx.db, ctx.requireActor(), req)))
 
   handle('setup.finish', (_req, ctx) => {
-    finishSetup(ctx.db, ctx.actor, ctx.now())
+    const now = ctx.now()
+    finishSetup(ctx.db, ctx.actor, now)
+    // The wizard is done: the vault locks itself again after VAULT_IDLE_MINUTES without use.
+    pauseVaultIdleLock(ctx.db, false, now)
     return authStatus(ctx.db, ctx.actor)
   })
 }

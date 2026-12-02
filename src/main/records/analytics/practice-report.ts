@@ -10,7 +10,8 @@
  * always shows whose licence produced it.
  */
 import type { PracticeReport, ReportCount, ReportExportResult } from '@shared/contracts/analytics'
-import { CLIENT_TYPE_LABELS, type ClientType } from '@shared/contracts/clients'
+import type { ClientType } from '@shared/contracts/clients'
+import { CLIENT_TYPE_LABELS } from '@shared/domain/clients'
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, liveClientsSql, noLongerClientSql, type ClientStatus } from '@shared/domain/client-status'
 import { formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KIND_INFO, type DeadlineKind } from '@shared/domain/deadlines'

@@ -14,7 +14,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Amount, GlassButton, GlassCard, GlassTable, RadioCards, Reference, SearchInput, Segmented, StatTile, Tabs, Tooltip, type Column } from '@renderer/components/ui'
 import { ToastStack } from '@renderer/components/ui/Toast'
-import { figureAt, readFigure, resetCounted } from '@renderer/components/ui/countUp'
+import { figureAt, readFigure, resetCounted } from '@renderer/lib/design/countUp'
 import { stripMask } from '@renderer/components/ui/Tabs'
 
 afterEach(() => {

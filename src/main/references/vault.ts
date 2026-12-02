@@ -14,6 +14,9 @@
  *   unlocked   the key lives in main-process memory only, and is wiped after
  *              VAULT_IDLE_MINUTES without use, on Lock, and at exit. Five
  *              wrong passphrases in a row pause unlocking for 30 seconds.
+ *              While the first-run wizard is open the idle lock waits, so a
+ *              long import does not end with a locked vault; setup.finish
+ *              starts the idle time again (07 §17.2, companion 2).
  *   the switch a partner switches storing government sign-ins on for the
  *              practice (off on a fresh install).
  *   permission a client's government sign-in is stored only while the
@@ -113,9 +116,11 @@ interface VaultState {
   failures: number
   pausedUntilMs: number
   sheet: PendingSheet | null
+  /** The first-run wizard is open: the idle lock waits (pauseVaultIdleLock). */
+  idlePaused: boolean
 }
 
-const fresh = (): VaultState => ({ key: null, version: 0, lastUseMs: 0, failures: 0, pausedUntilMs: 0, sheet: null })
+const fresh = (): VaultState => ({ key: null, version: 0, lastUseMs: 0, failures: 0, pausedUntilMs: 0, sheet: null, idlePaused: false })
 
 let state: VaultState = fresh()
 
@@ -182,6 +187,8 @@ let sessionsEnded = 0
 export function lockVaultAtSessionEnd(db: Db, now: Date): void {
   sessionsEnded += 1
   state.sheet = null
+  // The wizard's pause belongs to the session that opened it.
+  state.idlePaused = false
   if (!state.key) return
   try {
     lockNow(db, null, now, 'session')
@@ -203,9 +210,31 @@ function sessionEndedSince(sinceCount: number, key: Buffer): boolean {
   return true
 }
 
-function expireIfIdle(db: Db, now: Date): void {
-  if (state.key && now.getTime() - state.lastUseMs > idleMs) lockNow(db, null, now, 'idle')
+/**
+ * The idle check. While the wizard is open (`paused`) the vault counts as in
+ * use, so it never locks itself and its lock time keeps moving; Lock, a
+ * session ending and exit still wipe the key. The passphrase sheet's window
+ * is never stretched.
+ */
+function expireIfIdle(db: Db, now: Date, paused = state.idlePaused): void {
+  if (state.key && paused) state.lastUseMs = Math.max(state.lastUseMs, now.getTime())
+  else if (state.key && now.getTime() - state.lastUseMs > idleMs) lockNow(db, null, now, 'idle')
   if (state.sheet && now.getTime() > state.sheet.untilMs) state.sheet = null
+}
+
+/**
+ * Pauses the idle lock while `setup.status` reports the first-run wizard
+ * open, and resumes it at `setup.finish` (07 §17.2, companion 2): a long
+ * workbook import must not end with a locked vault at the passwords panel,
+ * whose inline unlock stays as the fallback. A key already past its idle
+ * time is locked before the pause takes hold; resuming starts the idle time
+ * from now, so the vault locks itself VAULT_IDLE_MINUTES later unless used.
+ */
+export function pauseVaultIdleLock(db: Db, paused: boolean, now: Date): void {
+  if (state.idlePaused === paused) return
+  if (paused) expireIfIdle(db, now, false)
+  else if (state.key) state.lastUseMs = now.getTime()
+  state.idlePaused = paused
 }
 
 /** The key, for sealing and opening; refuses while locked. Using it keeps the vault open. */

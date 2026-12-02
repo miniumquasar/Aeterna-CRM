@@ -11,7 +11,7 @@
  * person can act on and whose status says what happened (401 the key was
  * refused, 404 not found, 429 too many requests).
  */
-import { companyNumber as normaliseNumber, companyTypeLabel, humanise, isRedStatus, natureOfControlLabel, officerRoleLabel, pscKindLabel, STRIKE_OFF_DETAIL } from '@shared/contracts/integrations'
+import { companyNumber as normaliseNumber, companyTypeLabel, humanise, isRedStatus, natureOfControlLabel, officerRoleLabel, pscKindLabel, STRIKE_OFF_DETAIL } from '@shared/domain/companies-house'
 import type { CompanyAccounts, CompanyAddressParts, CompanyConfirmationStatement, CompanyFiling, CompanyOfficer, CompanyProfile, CompanyPsc, CompanySearchResult, CompanySection } from '@shared/contracts/integrations'
 import { companyStatusLabel } from '@shared/domain/client-status'
 import { isCivilDate } from '@shared/domain/dates'

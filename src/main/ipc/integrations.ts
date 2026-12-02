@@ -17,7 +17,8 @@
  * A model download is the one piece of work a handler leaves running, so it
  * holds the database (07 §53.11) until its audit entry is written.
  */
-import { DEFAULT_MODEL, MODEL_NAME, companyNumber, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
+import { DEFAULT_MODEL, MODEL_NAME, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
+import { companyNumber } from '@shared/domain/companies-house'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { assertClientAccess, clientScopeSql, requireRole } from '../access/policy'

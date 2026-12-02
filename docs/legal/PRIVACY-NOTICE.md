@@ -24,11 +24,25 @@ This notice explains what AETERNA CRM does with information, and what Bitopi (th
 
 Everything the firm enters is stored in `%APPDATA%\AETERNA CRM` on each computer (for each Windows account), in an encrypted SQLite database (SQLCipher, AES-256), with stored documents beside it. Particularly sensitive values — National Insurance numbers, Companies House authentication codes, identity-document numbers from AML checks, and stored government sign-ins in the vault — are encrypted a second time inside the database. The encryption key is kept in a file beside the database and on the printed recovery sheet; the vault's passphrase is never stored.
 
+When the firm imports its master workbook, email addresses the import could not match to a client, and logins with no matching client (never their passwords), are kept encrypted for 90 days from the import so a partner can attach each to a client or discard it, then deleted automatically **[REVIEW: the retention period, for the solicitor]**.
+
 The software also keeps on the computer: a start-up log and crash reports (technical details only: times, steps, error messages, with no client records), an audit log of changes to records (who changed what, and the values before and after — kept so the firm can show what was done), sign-in history, and each person's own preferences (such as the colour theme).
 
 Backups contain the database and the documents, encrypted with the same key. They are written where the firm chooses: the app's own folder, another drive, a NAS, a USB drive, or a folder kept by a cloud storage program such as OneDrive, Dropbox, Google Drive or iCloud Drive. Bitopi never receives a backup.
 
 **Backups in a cloud folder.** When the firm puts its backup folder in a cloud folder, the cloud provider holds those backups, encrypted: it holds the firm's client data, though it cannot read it without the key. The provider is then the firm's processor, so the firm should use a business account that comes with a data-processing agreement; a personal account, a consumer account or an account belonging to a member of staff should not hold client data until the firm's adviser has confirmed it **[REVIEW]**. Backups are written once and not changed, so a client whose details are erased stays in older backups, and in the provider's version history and recycle bin, until those are removed; the firm should set how long it keeps backups, and the provider's own retention, to match **[REVIEW: the retention period]**. The working database itself is never kept in a cloud folder.
+
+**When the data is kept in a shared network folder (way 2).** A firm may keep its practice's data in a shared folder on its own NAS (network storage box) or file server, so that its PCs can use it one at a time. The data is then on the firm's NAS or file server, in the same encrypted database, with the stored documents and backups beside it; the key is never written to the shared folder. Who holds it:
+
+| | In a shared network folder |
+|---|---|
+| Holds the data and the key | Every PC that has used the folder (each with its own key file), and the NAS (the data, encrypted) |
+| Can read the practice's data with other tools | Whoever can use any of those PCs' Windows accounts |
+| Can put an older or damaged file in place of the data | Those accounts, the NAS's administrator, anyone who can write to the share |
+| Roles hold against | People using the app |
+| What protects a lost or stolen PC | Disk encryption and the Windows password, on each PC |
+
+The NAS or file server is the firm's own equipment; if someone else runs it for the firm, that party is the firm's processor **[REVIEW]**. As in every way, what the software exchanges with HM Revenue & Customs (section 3) goes from the PC in use directly to HMRC, and never through Bitopi. A template for the firm's own data protection impact assessment of this way is in `docs/legal/DPIA-WAY-2.md`. **[REVIEW: a solicitor is to confirm the wording of this paragraph and table (A12)]**
 
 ## 3. HMRC data
 
@@ -105,4 +119,4 @@ This notice is included with each release of the software and published at https
 
 ---
 
-*Draft v0.2, for review: adds the HMRC connection.*
+*Draft v0.3, for review: adds the HMRC connection, and the shared network folder (way 2).*

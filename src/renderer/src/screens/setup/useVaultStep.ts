@@ -8,7 +8,17 @@
  *    whether its passphrase sheet can still be printed, and whether it was;
  *  - `vault.printSheet` and `vault.saveSheetPdf`: print the passphrase sheet
  *    or save it as a PDF, after the person's password is asked again, with
- *    their toasts, invalidating through VAULT_QUERIES.
+ *    their toasts, invalidating through VAULT_QUERIES;
+ *  - `vault.setGovernmentSignIn`: the practice's switch for storing HMRC and
+ *    GOV.UK sign-ins, saved when the step continues (07 §17.2 option (b)),
+ *    invalidating through VAULT_QUERIES. The main process writes the
+ *    partner's answer to the audit log, as it does from Settings → Vault.
+ *
+ * The switch is asked about once the vault is set up, of a partner. Its
+ * answer on show is the one chosen here, else the one on record, else on
+ * (OD-28 (b), the owner, 22 November 2026). Nothing is saved until Continue:
+ * a first answer is saved either way, a later one only when it changes the
+ * switch, and a change is put as Settings → Vault puts it first.
  *
  * Also here: Continue, which asks before carrying on while the sheet can
  * still be printed and hasn't been, and the wizard's Back and Skip.
@@ -16,16 +26,44 @@
  *   const s = useVaultStep({ next, back, isFirst })
  *   <VaultStepView {...s} />
  */
+import { useState } from 'react'
 import type { VaultStatus } from '@shared/contracts/references'
-import { toast, useConfirm } from '@renderer/components/ui'
+import { toast, useConfirm, type ConfirmOptions } from '@renderer/components/ui'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
-import { useApiMutation, type ApiCallError } from '@renderer/lib/api'
-import { formatDateTime } from '@renderer/lib/format'
+import { errorMessage, useApiMutation, type ApiCallError } from '@renderer/lib/api'
+import { formatDateTime, formatRelative } from '@renderer/lib/format'
 import { VAULT_QUERIES, useVaultStatus } from '@renderer/screens/practice/kit'
 import type { SetupStepProps } from './steps'
 
 /** How the passphrase sheet goes out: to a printer, or saved as a PDF. */
 export type VaultSheetOutput = 'print' | 'pdf'
+
+/** The switch's answer in the wizard before anyone has given one: on (OD-28 (b)). */
+const STORE_SIGN_INS_BY_DEFAULT = true
+
+/** What Settings → Vault asks before the switch goes on, and before it goes off. */
+const ALLOW_SIGN_INS: ConfirmOptions = {
+  title: 'Allow HMRC and GOV.UK sign-in details to be stored for this practice?',
+  body: 'Client sign-ins will still need the client’s permission on record, and every reveal is logged with whether the client was present.',
+  confirmLabel: 'Allow them'
+}
+const STOP_SIGN_INS: ConfirmOptions = {
+  title: 'Stop storing new HMRC and GOV.UK sign-in details?',
+  body: 'Anything already stored stays until it is removed or a client withdraws permission.',
+  confirmLabel: 'Stop storing them'
+}
+
+/** The practice's switch for storing HMRC and GOV.UK sign-ins, as the step asks about it. */
+export interface VaultStepSignIns {
+  /** The answer on show: the one chosen here, else the one on record, else on. */
+  store: boolean
+  /** Changes the answer; nothing is saved until Continue. */
+  choose: (store: boolean) => void
+  /** Who last set the switch and when ("Switched on by Pat Partner, 5 minutes ago."), or null when nobody has. */
+  recorded: string | null
+  /** The answer is being saved. */
+  saving: boolean
+}
 
 export interface VaultStepState {
   /** The vault's status couldn't be read. */
@@ -46,7 +84,9 @@ export interface VaultStepState {
   savingPdf: boolean
   /** Print the sheet or save it as a PDF, with the password asked again. */
   output: (method: VaultSheetOutput) => void
-  /** Continue, asking first if the sheet could still be printed and hasn't been. */
+  /** The switch, once the vault is set up and the person may change it (a partner); otherwise null. */
+  signIns: VaultStepSignIns | null
+  /** Continue, asking first if the sheet could still be printed and hasn't been, then saving the switch's answer. */
   carryOn: () => void
   /** Skip for now (the vault isn't set up). */
   skip: () => void
@@ -63,10 +103,15 @@ export function useVaultStep({ next, back, isFirst }: Pick<SetupStepProps, 'next
   const confirm = useConfirm()
   const print = useApiMutation('vault.printSheet', { invalidates: VAULT_QUERIES })
   const pdf = useApiMutation('vault.saveSheetPdf', { invalidates: VAULT_QUERIES })
+  const switchIt = useApiMutation('vault.setGovernmentSignIn', { invalidates: VAULT_QUERIES })
+  const [chosen, setChosen] = useState<boolean | null>(null)
   const s = status.data
   const setUp = !!s?.setUp
   const printable = !!s?.sheet.availableUntil
   const printed = !!s?.sheet.last && !s.sheet.outOfDate
+  const onRecord = s?.governmentSignIn
+  const asked = setUp && !!s?.can.administer
+  const store = chosen ?? (onRecord?.changedAt ? onRecord.allowed : STORE_SIGN_INS_BY_DEFAULT)
 
   const output = async (method: VaultSheetOutput): Promise<void> => {
     try {
@@ -77,11 +122,31 @@ export function useVaultStep({ next, back, isFirst }: Pick<SetupStepProps, 'next
     }
   }
 
+  /** Saves the switch's answer as the step continues; false when the step stays (the question was turned down, or the switch couldn't be changed). */
+  const saveSignIns = async (): Promise<boolean> => {
+    if (!asked || !onRecord) return true
+    const changes = store !== onRecord.allowed
+    // The answer on record already: nothing to save, and nothing more for the audit log.
+    if (!changes && onRecord.changedAt) return true
+    if (changes && !(await confirm(store ? ALLOW_SIGN_INS : STOP_SIGN_INS))) return false
+    try {
+      await switchIt.mutateAsync({ allowed: store })
+    } catch (err) {
+      // An answer that leaves the switch as it stands has nothing to put right, so the wizard carries on.
+      if (!changes) return true
+      toast.error('The switch wasn’t changed', { description: errorMessage(err) })
+      return false
+    }
+    if (changes) toast.success(store ? 'Government sign-ins can now be stored' : 'New government sign-ins are no longer stored')
+    return true
+  }
+
   const carryOn = async (): Promise<void> => {
     if (setUp && printable && !printed) {
       const ok = await confirm({ title: 'Carry on without printing?', body: 'Make sure the passphrase is written down somewhere safe first: it is never stored, so it can’t be shown again.', confirmLabel: 'Carry on', cancelLabel: 'Go back', tone: 'danger' })
       if (!ok) return
     }
+    if (!(await saveSignIns())) return
     next()
   }
 
@@ -95,6 +160,15 @@ export function useVaultStep({ next, back, isFirst }: Pick<SetupStepProps, 'next
     printing: print.isPending,
     savingPdf: pdf.isPending,
     output: (method) => void output(method),
+    signIns:
+      asked && onRecord
+        ? {
+            store,
+            choose: setChosen,
+            recorded: onRecord.changedAt ? `${onRecord.allowed ? 'Switched on' : 'Switched off'} by ${onRecord.changedBy ?? 'a partner'}, ${formatRelative(onRecord.changedAt)}.` : null,
+            saving: switchIt.isPending
+          }
+        : null,
     carryOn: () => void carryOn(),
     skip: next,
     back,

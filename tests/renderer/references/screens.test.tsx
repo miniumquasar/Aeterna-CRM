@@ -248,6 +248,41 @@ describe('the client file’s References tab', () => {
     await waitFor(() => expect(callsTo(bridge, 'vault.unlock')).toEqual([{ passphrase: PASSPHRASE_TYPED }]))
   })
 
+  it('lets a partner withdraw a client’s permission once the licence has lapsed, while recording one stays closed', async () => {
+    const given = sheet().consent.active!
+    let withdrawn = false
+    const bridge = installBridge({
+      'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2026-10-01', graceEndsOn: '2026-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })),
+      'references.forClient': () => ok(withdrawn ? sheet({ consent: { active: null, history: [{ ...given, withdrawnOn: TODAY, withdrawnBy: { id: 1, name: 'Pat Partner' }, active: false }] }, logins: [] }) : sheet()),
+      'vault.withdrawConsent': () => {
+        withdrawn = true
+        return ok({ consent: { ...given, withdrawnOn: TODAY, withdrawnBy: { id: 1, name: 'Pat Partner' }, active: false }, removedLogins: 1 })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ClientReferencesTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    // The licence has been read as read-only once the tab's other saves say so.
+    await waitFor(() => expect(screen.getByTestId('authorisation-add').getAttribute('data-read-only')).toBe('true'))
+    const withdraw = screen.getByTestId('consent-withdraw')
+    expect(withdraw.getAttribute('aria-disabled')).not.toBe('true')
+    expect(withdraw.getAttribute('data-read-only')).toBeNull()
+    await user.click(withdraw)
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Withdraw permission' }))
+    await waitFor(() => expect(callsTo(bridge, 'vault.withdrawConsent')).toEqual([{ clientId: 1 }]))
+    expect(await screen.findByText('Permission withdrawn')).toBeTruthy()
+    // Recording a fresh permission is a plain save, so it stays a WriteButton and explains itself instead.
+    const record = await screen.findByTestId('consent-record')
+    expect(record.getAttribute('aria-disabled')).toBe('true')
+    await user.click(record)
+    expect(await screen.findByText('Nothing can be changed while AETERNA CRM is read-only')).toBeTruthy()
+    expect(callsTo(bridge, 'vault.recordConsent')).toEqual([])
+  })
+
   it('opens the authorisation dialog from a row, with the posted code’s standing', async () => {
     installBridge({ 'references.forClient': () => ok(sheet()) })
     const user = userEvent.setup()
@@ -328,6 +363,45 @@ describe('the client file’s References tab', () => {
     expect(screen.getByText('No agent authorisations recorded')).toBeTruthy()
     expect(screen.queryByText('Permission to hold sign-in details')).toBeNull()
     expect(screen.getByText(/A partner sets the vault up once/)).toBeTruthy()
+  })
+
+  it('marks the further reference a data issue points at and brings it into view, and ignores a recordId it doesn’t hold', async () => {
+    // jsdom draws no layout, so it has no scrollIntoView: record which elements are asked to come into view.
+    const proto = HTMLElement.prototype as { scrollIntoView?: HTMLElement['scrollIntoView'] }
+    const original = proto.scrollIntoView
+    const scrolled: HTMLElement[] = []
+    proto.scrollIntoView = function (this: HTMLElement): void {
+      scrolled.push(this)
+    }
+    try {
+      installBridge({ 'references.forClient': () => ok(sheet({ identifiers: [identifier(), identifier({ id: 10, kind: 'eori_xi', kindLabel: 'EORI number (XI)', value: 'XI123456782000' })] })) })
+      useRouter.getState().navigate('clientFile', { clientId: 1, tab: 'references', recordId: 10 })
+      renderWithApp(<ClientReferencesTab clientId={1} />)
+      const row = await screen.findByRole('row', { name: 'Open the EORI number (XI)' })
+      expect(row.getAttribute('aria-current')).toBe('true')
+      expect(screen.getByRole('row', { name: 'Open the EORI number (GB)' }).getAttribute('aria-current')).toBeNull()
+      expect(scrolled.length).toBeGreaterThan(0)
+      expect(scrolled.every((el) => el === row)).toBe(true)
+      cleanup()
+      scrolled.length = 0
+
+      // A record that isn't one of this client's further references: nothing is marked or scrolled to.
+      useRouter.getState().navigate('clientFile', { clientId: 1, tab: 'references', recordId: 77 })
+      renderWithApp(<ClientReferencesTab clientId={1} />)
+      const table = await screen.findByRole('table', { name: 'Further references' })
+      expect(within(table).getAllByRole('row').filter((r) => r.hasAttribute('aria-current'))).toHaveLength(0)
+      expect(scrolled).toHaveLength(0)
+      cleanup()
+
+      // Another client's file names its own records, not this client's.
+      useRouter.getState().navigate('clientFile', { clientId: 2, tab: 'references', recordId: 10 })
+      renderWithApp(<ClientReferencesTab clientId={1} />)
+      expect((await screen.findByRole('row', { name: 'Open the EORI number (XI)' })).hasAttribute('aria-current')).toBe(false)
+      expect(scrolled).toHaveLength(0)
+    } finally {
+      if (original) proto.scrollIntoView = original
+      else delete proto.scrollIntoView
+    }
   })
 })
 
