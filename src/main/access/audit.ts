@@ -436,6 +436,12 @@ export type ChainCheck =
  * and every other stretch by its links only, and reported with the PC its
  * switch-over names. A listed id that isn't a switch-over in the chain reads
  * `unkeyed` there.
+ *
+ * An entry before any switch-over that carries this PC's MAC was written by
+ * this PC while a switch-over it had recorded (the one at `keyedFromId`, or
+ * one of its listed stretches) was gone from the database: a write records
+ * no fresh one then (ensureSwitchOver()). The check reads that as `unkeyed`
+ * at the switch-over that is gone, not as that entry `changed`.
  */
 export function verifyAuditChain(db: Db): ChainCheck {
   let expectedPrev = GENESIS_HASH
@@ -472,7 +478,7 @@ export function verifyAuditChain(db: Db): ChainCheck {
       }
       if (!stretch || stretch.own) {
         const { hash, ...rest } = r
-        if ((stretch ? entryMac(rest, state.key) : entryHash(rest)) !== hash) return { ok: false, entries, firstBadId: r.id, reason: 'changed', message: `Audit entry ${r.id} was changed outside the app.` }
+        if (stretch ? entryMac(rest, state.key) !== hash : entryHash(rest) !== hash) return stretch ? changed(entries, r.id) : changedBeforeAnyKey(db, state, r, entries)
       }
       expectedPrev = r.hash
       expectedId += 1
@@ -483,7 +489,7 @@ export function verifyAuditChain(db: Db): ChainCheck {
       if (elsewhereFrom === null && isSwitchOver(r)) elsewhereFrom = r.id
       if (elsewhereFrom === null) {
         const { hash, ...rest } = r
-        if (entryHash(rest) !== hash) return { ok: false, entries, firstBadId: r.id, reason: 'changed', message: `Audit entry ${r.id} was changed outside the app.` }
+        if (entryHash(rest) !== hash) return changedBeforeAnyKey(db, state, r, entries)
       }
       expectedPrev = r.hash
       expectedId += 1
@@ -505,8 +511,10 @@ export function verifyAuditChain(db: Db): ChainCheck {
         message: `The audit log is keyed from entry ${r.id} on, and its key isn’t on this PC, so entries ${r.id} on can’t be checked here. The entries before them are as the app wrote them.`
       }
     }
-    if ((keyedFrom !== null && state ? entryMac(rest, state.key) : entryHash(rest)) !== hash) {
-      return { ok: false, entries, firstBadId: r.id, reason: 'changed', message: `Audit entry ${r.id} was changed outside the app.` }
+    if (keyedFrom !== null && state) {
+      if (entryMac(rest, state.key) !== hash) return changed(entries, r.id)
+    } else if (entryHash(rest) !== hash) {
+      return changedBeforeAnyKey(db, state, r, entries)
     }
     expectedPrev = hash
     expectedId += 1
@@ -548,6 +556,39 @@ function stretchPc(r: Pick<AuditRow, 'after_json'>): string | null {
   } catch {
     return null
   }
+}
+
+function changed(entries: number, firstBadId: number): ChainCheck {
+  return { ok: false, entries, firstBadId, reason: 'changed', message: `Audit entry ${firstBadId} was changed outside the app.` }
+}
+
+/**
+ * What the check answers for an entry before any switch-over whose SHA-256
+ * doesn't match. Such an entry reads `changed`, with one exception: when it
+ * carries this PC's MAC and a switch-over this PC recorded isn't in the
+ * chain, this PC wrote it after the chain's keyed part was cut off before
+ * it (a write keys what it writes and records no fresh switch-over then, see
+ * ensureSwitchOver()). The entry is as the app wrote it; what is gone is the
+ * keyed part, so the answer is `unkeyed` at the first switch-over missing.
+ */
+function changedBeforeAnyKey(db: Db, state: AuditKeyState | null, r: AuditRow, entries: number): ChainCheck {
+  if (state) {
+    const { hash, ...rest } = r
+    const lost = entryMac(rest, state.key) === hash ? lostSwitchOver(db, state) : null
+    if (lost !== null) return unkeyed(entries, lost)
+  }
+  return changed(entries, r.id)
+}
+
+/** The first switch-over this PC recorded (its listed stretches, or the one at `keyedFromId`) that isn't one in the chain (null: none). */
+function lostSwitchOver(db: Db, state: AuditKeyState): number | null {
+  const recorded = state.ownStretches ?? (state.keyedFromId !== null ? [state.keyedFromId] : [])
+  const at = db.prepare('SELECT action, entity FROM audit_log WHERE id = ?')
+  for (const id of recorded) {
+    const row = at.get(id) as Pick<AuditRow, 'action' | 'entity'> | undefined
+    if (!row || !isSwitchOver(row)) return id
+  }
+  return null
 }
 
 function unkeyed(entries: number, firstBadId: number): ChainCheck {

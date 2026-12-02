@@ -288,6 +288,36 @@ describe('the keyed audit chain (OD-12)', () => {
     expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 3, reason: 'unkeyed' })
   })
 
+  it('names the keyed part gone, not its own entry changed, after a write to a chain cut back to before the recorded switch-over', () => {
+    // As a database put back to before the chain was keyed, on a PC that holds the key and its switch-over's id (20).
+    const { db } = createTestDb()
+    for (let i = 0; i < 2; i++) recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task', entityId: i })
+    const key = randomBytes(32)
+    useAuditKey(key, 20)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, entries: 2, firstBadId: 20, reason: 'unkeyed' })
+    // The write is keyed and records no fresh switch-over. Entry 3 is as the app wrote it, so the check goes on naming what is gone.
+    expect(startKeyedChain(db)).toBeNull()
+    recordChange(db, actorFor('staff'), { action: 'tasks.update', entity: 'task', entityId: 9 })
+    expect(entries(db).filter((e) => e.action === AUDIT_KEYED_ACTION)).toHaveLength(0)
+    const [, , third] = entries(db) as Array<Parameters<typeof entryHash>[0] & { hash: string }>
+    const { hash, ...rest } = third
+    expect(hash).toBe(entryMac(rest, key))
+    expect(verifyAuditChain(db)).toEqual({
+      ok: false,
+      entries: 3,
+      firstBadId: 20,
+      reason: 'unkeyed',
+      message: 'The audit log’s keyed entries, from entry 20 on, are missing or were replaced outside the app.'
+    })
+    // An entry there under a key this PC doesn't hold is named changed, as before.
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare('UPDATE audit_log SET hash = ? WHERE id = 3').run(entryMac(rest, randomBytes(32)))
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 3, reason: 'changed' })
+    // And so is an entry written before any key and then edited.
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 2").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 2, reason: 'changed' })
+  })
+
   it('refuses an entry keyed with another key', () => {
     const { db } = createTestDb()
     unkeyedThenKeyed(db, randomBytes(32))
@@ -401,6 +431,20 @@ describe('a log keyed on another PC before this PC’s stretch (07 §44.2, OD-86
     // And no fresh switch-over is recorded to cover it.
     write(db, 1, 30)
     expect(entries(db).filter((e) => e.action === AUDIT_KEYED_ACTION).map((e) => e.id)).toEqual([3])
+  })
+
+  it('names this PC’s stretch gone, not its own entry changed, after a write to a chain cut back to before any key', () => {
+    // This PC's key, its switch-over at 6 and the flag, and a database that holds only entries written before any key.
+    const { db } = createTestDb()
+    write(db, 2)
+    useAuditKey(randomBytes(32), 6, true)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, entries: 2, firstBadId: 6, reason: 'unkeyed' })
+    write(db, 1, 30)
+    expect(entries(db).filter((e) => e.action === AUDIT_KEYED_ACTION)).toHaveLength(0)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, entries: 3, firstBadId: 6, reason: 'unkeyed' })
+    db.exec('DROP TRIGGER audit_log_append_only_update')
+    db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 1").run()
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 1, reason: 'changed' })
   })
 
   it('without the switch-over’s id, starts this PC’s stretch at the newest switch-over', () => {
@@ -615,6 +659,33 @@ describe('a log written in stretches by several PCs (07 §58.3, §44.3, OD-108)'
     const again = alternating(other)
     useAuditKey(again.keys.A, null, false, [...again.stretches.A, 20])
     expect(verifyAuditChain(other)).toMatchObject({ ok: false, firstBadId: 20, reason: 'unkeyed' })
+  })
+
+  it('names the stretch gone, not this PC’s own entry changed, after a write to a chain cut back to before any switch-over', () => {
+    // A's key and its stretches (3 and 9), and a database that holds neither: an empty one first.
+    const made = alternating(createTestDb().db)
+    const empty = createTestDb().db
+    checkedAs('A', made)
+    expect(verifyAuditChain(empty)).toMatchObject({ ok: false, entries: 0, firstBadId: 3, reason: 'unkeyed' })
+    // No new lease, so no stretch is started: the write is keyed and records no switch-over (P9.52a), and the check goes on naming the stretch.
+    write(empty, 1)
+    expect(switchOvers(empty)).toEqual([])
+    expect(verifyAuditChain(empty)).toMatchObject({ ok: false, entries: 1, firstBadId: 3, reason: 'unkeyed' })
+
+    // Then one cut back to the two entries written before any key, with stretch 9 in the list.
+    useAuditKey(null)
+    const cut = createTestDb().db
+    write(cut, 2)
+    useAuditKey(made.keys.A, null, false, [9])
+    write(cut, 1, 40)
+    expect(verifyAuditChain(cut)).toMatchObject({ ok: false, entries: 3, firstBadId: 9, reason: 'unkeyed' })
+    // A later lease starts a stretch at 4; the one gone is still the one named, not the new one.
+    expect(startNewKeyedStretch(cut, new Date(), PCS.A)).toBe(4)
+    write(cut, 1, 50)
+    expect(verifyAuditChain(cut)).toMatchObject({ ok: false, entries: 3, firstBadId: 9, reason: 'unkeyed' })
+    // An entry written before any key and then edited is still named changed.
+    edit(cut, 2)
+    expect(verifyAuditChain(cut)).toMatchObject({ ok: false, firstBadId: 2, reason: 'changed' })
   })
 
   it('reports a stretch whose switch-over names no PC with pc null', () => {
