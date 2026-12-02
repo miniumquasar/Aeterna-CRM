@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/repo-guards`, from the integration branch at `f61b56a`; the app's code is as at `0850353` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/repo-guards`, from the integration branch at `f61b56a`; the app's code is as at `ec8a3bf` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 2 of 34 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 3 of 34 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1356 of 1452 done** |
+| **All** | | **1357 of 1452 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 416 (331 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 416 (332 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8069,7 +8069,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `test/ts-strict`
   - Commit: `chore(repo): type-check the scripts and the e2e driver`
 
-- [ ] P4.17 Hold file size and line length at today's level
+- [x] P4.17 Hold file size and line length at today's level — ec8a3bf
   - Why: D-11 (no formatter or size rule; 2,792 lines over 160 characters, 327 over 250; 11 files over 800 lines)
   - Files: `tests/repo/size-ratchet.test.ts` (new)
   - Depends on: P4.1
@@ -8077,6 +8077,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/repo`, `npm run lint`
   - Branch: `test/repo-guards`
   - Commit: `test(repo): hold file size and line length at their current level`
+  - Note: tests/repo/size-ratchet.test.ts holds file size and line length where the tree had them on 2 Dec 2026 (this branch, f61b56a plus P4.1 and P4.2). What counts: every file git ls-files --cached --others --exclude-standard lists in the working copy (tracked, or new and not ignored) whose name ends in .ts, .tsx, .mts, .cts, .js, .jsx, .mjs, .cjs, .css, .html, .py, .sh, .yml or .yaml, outside docs/ and recovered-from-claude-chat/, less src/main/db/schema.generated.ts (written by a command, OD-60); JSON (fixtures and the lock file), Markdown and files with no extension (.githooks/pre-commit) are not counted, 1,323 files in all. A line is what an editor shows (split at line feeds, a carriage return before one left out, nothing after a final line feed), its length in characters (code points). Rules: a file not in LARGE_FILES may not pass 800 lines; the 47 files over 800 today are held at their length (the largest src/main/ipc/hmrc.ts 2,913 and tests/main/integrations/hmrc/handlers.test.ts 3,284) and one that falls to 800 or fewer, or goes, must leave the list; LONG_LINES holds the lines over 250 characters file by file (592 in 216 files, the most src/shared/contracts/import-dictionary.ts 72), a file may not gain one and a figure that falls is lowered in the same commit (rule 8). Each failure names the file, and for long lines each offending line as path:line (length), so lanes merged later are reconciled from the message; D-11's older figures (11 files, 327 lines over 250) counted src, tools and scripts only. The test reads the files when it runs, so it is related to no source file: the hook and the gate run it when it changes, the full run at each merge against everything. Seen to fail: with a 253-character comment added to src/shared/domain/money.ts, a line added to src/main/ipc/hmrc.ts and five taken from src/main/records/clients/clients.ts in the working copy, both rules failed naming money.ts:418, hmrc.ts at 2,914 over 2,913 and clients.ts at 798 to be taken out; restored with git checkout. Gates on ec8a3bf: npm test -- tests/repo 2 files, 55 tests pass; npm run lint pass; npm run gate pass (typecheck, lint, related tests: 2 files, 55 tests).
 
 - [ ] P4.18 Add an e2e flow runner
   - Why: R-13 (e2e drives no business flow: the first run to every route is `e2e/smoke.mjs:92-195`, `:66-126` at `8a01ebf`); GAP-TRD-24
