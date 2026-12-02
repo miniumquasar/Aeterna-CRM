@@ -310,7 +310,8 @@ choices, second-factor and invitation codes, role descriptions; its types passed
 `contracts/auth.ts`), `comms.ts` (communication channels, directions and statuses, follow-up
 states, limits, merge fields and filling them, template keys and the built-in templates, the
 WhatsApp number rule, email methods, conversation filters, document categories; its types passed on by
-`contracts/comms.ts`), `work.ts` (task statuses, priorities and groups and when a task is due,
+`contracts/comms.ts`, which also writes out `DEFAULT_TEMPLATES`, the list the released migration 0801
+seeds from by that path, and `comms.ts` hands it on), `work.ts` (task statuses, priorities and groups and when a task is due,
 list limits, work-in-progress kinds and views, reading and writing time, invoice kinds,
 statuses, VAT rates, standings and filters, receipt methods, billing limits, invoice numbers
 and the prefix rule; its types passed on by `contracts/work.ts`), `companies-house.ts` (the Companies

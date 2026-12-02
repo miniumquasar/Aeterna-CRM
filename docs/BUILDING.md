@@ -348,7 +348,9 @@ the foundation settled while it was being built.
   for any domain that emails (About's support form, invoices by email). Templates:
   `mergeContext`, `mergeTemplate`, `suggestTemplates` in `src/main/records/comms/templates.ts`;
   `fillMergeFields`, `unfilled`, `MERGE_FIELDS`, `DEFAULT_TEMPLATES`, `whatsappNumber`,
-  `whatsappLink` in `@shared/contracts/comms`. Documents: `countDocuments(db, clientId)`,
+  `whatsappLink` in `@shared/domain/comms` (`DEFAULT_TEMPLATES` is written out in
+  `@shared/contracts/comms`, where the released migration 0801 imports it, and handed on by the
+  domain module). Documents: `countDocuments(db, clientId)`,
   `listDocuments`, `folderFor`, `absolutePath`, `isInside`, `opensDirectly` in
   `src/main/records/comms/documents.ts` (files live under `dataPaths().documents/<client code>/`).
   `commsPlatform()` / `setCommsPlatform(fake)` (`src/main/records/comms/platform.ts`) wraps
