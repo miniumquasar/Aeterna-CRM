@@ -43,8 +43,13 @@
  * What start-up does with the answer (`runSyncGuard`, before any folder, log
  * or lease is made): `proceed` carries on; `warn` adds a start-up notice and
  * carries on; `stop` asks the person, in a plain message box, and never
- * creates anything in the stopped folder. When that folder is not this PC's
- * standard one, the start-up log goes to the standard folder.
+ * creates anything in the stopped folder, nor in any folder a link leads into
+ * or a sync program keeps. A stop still leaves its record (`stopLog`): the
+ * start-up log goes to this PC's standard folder when the stop is outside it,
+ * and otherwise to this PC's local folder (`localFolder`), on Windows
+ * `%LOCALAPPDATA%\AETERNA CRM\logs\startup.log`: the standard folder's own
+ * `logs/` is then the link, below one or inside the sync folder. The stop,
+ * the choice made and what came of it are written there.
  *
  *   The stop                                   The choices
  *   A pointer names the folder (any reason)    Use this PC's own folder: the
@@ -449,7 +454,7 @@ export interface RunSyncGuardDeps {
   restart: () => void
   quit: () => void
   notice: (level: 'info' | 'warning', message: string) => void
-  /** Where the start-up log goes from now on (`StartupRunner.attachLog`). */
+  /** Where the start-up log goes from now on (`StartupRunner.attachLog`): at a stop, a folder on this PC's own disk (`stopLog`). */
   attachLog: (file: string) => void
   /** A line in the start-up log. */
   line: (message: string) => void
@@ -489,7 +494,8 @@ async function guardStartUp(deps: RunSyncGuardDeps): Promise<SyncGuardOutcome> {
   const pointed = override === null ? host.readPointer(deps.appData) : null
   const root = override ?? pointed ?? standardRoot
 
-  const decision = guardDataRoot({ enabled: true, root, standardRoot, self: host.self }, { ...host.checks, extraRoots: syncRootsIn(deps, p) })
+  const extraRoots = syncRootsIn(deps, p)
+  const decision = guardDataRoot({ enabled: true, root, standardRoot, self: host.self }, { ...host.checks, extraRoots })
   for (const problem of decision.problems) deps.line(`sync-folder guard couldn’t finish its check, so start-up carries on: ${problem.message}`)
   if (decision.action === 'proceed') {
     if (decision.reason === 'not-synced') deps.line('sync-folder guard: the data folder is in no folder a sync program keeps')
@@ -503,13 +509,24 @@ async function guardStartUp(deps: RunSyncGuardDeps): Promise<SyncGuardOutcome> {
     return 'proceed'
   }
 
-  // A stop. Nothing is created in the stopped folder; the log goes to this PC's own folder when that is elsewhere.
-  if (!rules.within(standardRoot, facts.root)) deps.attachLog(p.join(standardRoot, 'logs', 'startup.log'))
+  // A stop. Nothing is created in the stopped folder, nor where a link leads or a sync program keeps: the log goes to
+  // this PC's standard folder when the stop is outside it, and otherwise to this PC's local folder (stopLog).
+  const log = stopLog(facts, standardRoot, host.checks, extraRoots, rules)
+  if (log?.standard) deps.attachLog(log.file)
+  else if (log) {
+    // Until P9.10b such a stop kept no log at all, so a log that can't be made must not turn the stop into a start.
+    try {
+      deps.attachLog(log.file)
+    } catch (err) {
+      deps.line(`sync-folder guard: no log could be kept at ${log.file}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
   const linked = facts.link === 'data-folder' ? ', the folder is a link' : facts.link === 'higher-up' ? ', a folder above it is a link' : ''
   deps.line(`sync-folder guard stopped start-up (${decision.reason}${linked}): ${facts.root} is kept by ${facts.program} (${facts.syncRoot})`)
   const plan = stopPlan(facts, { standardRoot, override: override !== null, pointerFile: p.join(standardRoot, DATA_LOCATION_FILE) }, host, rules)
   const choice = await deps.ask({ message, detail: plan.detail, choices: plan.choices })
   if (choice === 'own-folder' && plan.ownFolder) {
+    deps.line(`sync-folder guard: ${GUARD_CHOICES['own-folder']} chosen`)
     deps.line(`sync-folder guard: ${plan.ownFolder()}`)
     deps.restart()
     return 'restart'
@@ -517,6 +534,61 @@ async function guardStartUp(deps: RunSyncGuardDeps): Promise<SyncGuardOutcome> {
   deps.line('sync-folder guard: Quit chosen; nothing was changed')
   deps.quit()
   return 'quit'
+}
+
+/** Where a stop is logged: the file, and whether it is in this PC's standard folder, as before P9.10b, or in its local one. */
+interface StopLog {
+  file: string
+  standard: boolean
+}
+
+/**
+ * Where the log of a stop goes (P9.10b): this PC's standard folder when the
+ * stop is outside it, and otherwise this PC's local folder. Either is used
+ * only when it is outside the stopped folder and its sync folder, no link is
+ * on its path and no sync program keeps it, so nothing is written where a
+ * link leads or a sync program would carry it: a standard folder that is the
+ * link, is below one or is in the sync folder itself is passed over. Null
+ * when neither will do. A fault while looking passes a folder over too,
+ * because a stop holds whatever becomes of its record.
+ */
+function stopLog(facts: GuardFacts, standardRoot: string, checks: SyncGuardDeps, extraRoots: readonly string[], rules: PathRules): StopLog | null {
+  const { p, windows, clean, same, within, realOf } = rules
+  /** The log's file in the folder `name` gives, when the log may be kept there; null when not, or when looking failed. */
+  const fileIn = (name: () => string): string | null => {
+    try {
+      const folder = name()
+      const at = clean(folder)
+      if (!p.isAbsolute(at) || [facts.root, facts.realPath, facts.syncRoot].some((kept) => within(at, kept))) return null
+      const file = p.join(folder, 'logs', 'startup.log')
+      // A network folder, taken as the decision takes one: no sync program keeps it, and looking would wait on the network.
+      if (windows && isUncPath(at)) return file
+      const real = realOf(at)
+      if (windows && isUncPath(real)) return file
+      if (!same(real, at)) return null
+      const found = syncFolderOf(at, checks.probe)
+      return !found.recognised && !found.error && extraSyncRoot(at, extraRoots, rules) === null ? file : null
+    } catch {
+      return null
+    }
+  }
+  const standard = fileIn(() => standardRoot)
+  if (standard !== null) return { file: standard, standard: true }
+  const local = fileIn(() => p.join(localFolder(checks.probe, p), DATA_FOLDER_NAME))
+  return local === null ? null : { file: local, standard: false }
+}
+
+/**
+ * This PC's folder for what must stay on its own disk, which Windows never
+ * roams and OneDrive's folder backup never moves: `%LOCALAPPDATA%` on
+ * Windows, `~/Library/Logs` on a Mac, `$XDG_STATE_HOME` (or `~/.local/state`)
+ * elsewhere.
+ */
+function localFolder(probe: SyncProbe, p: PlatformPath): string {
+  const named = (probe.platform === 'win32' ? probe.env.LOCALAPPDATA : probe.platform === 'darwin' ? undefined : probe.env.XDG_STATE_HOME)?.trim()
+  if (named && p.isAbsolute(named)) return named
+  if (probe.platform === 'win32') return p.join(probe.home, 'AppData', 'Local')
+  return probe.platform === 'darwin' ? p.join(probe.home, 'Library', 'Logs') : p.join(probe.home, '.local', 'state')
 }
 
 /** AETERNA_SYNC_ROOTS's folders, split as PATH is; none in an installed copy, which says so. */

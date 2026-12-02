@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 /**
  * The compliance screens with a fake main process: the Deadlines worklist
- * (the overdue section above the list, chips with counts, Mark filed with the HMRC log, Not
- * needed with a reason, the done view), the HMRC log, Onboarding gaps
- * (chips, Provided and Waived) and the client file's Deadlines tab. Made-up
- * data only.
+ * (the overdue section above the list, chips with counts, the Later window
+ * with the "N more due later" footer and the Period in progress badge, Mark
+ * filed with the HMRC log, Not needed with a reason, the done view), the HMRC log, Onboarding gaps
+ * (chips, Provided and Waived) and the client file's Deadlines tab (the open
+ * card's two groups with their counts, "Deadlines stopped from {date}", "Add
+ * the date it stopped (Stop deadlines…)" for a winding-down client, and a
+ * former client's hidden open deadlines). Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -86,7 +89,7 @@ function list(rows: DeadlineRow[], over: Partial<DeadlineList> = {}): DeadlineLi
     rows,
     total: rows.length,
     facets: {
-      due: { overdue: 1, week: 1, month: 2, quarter: 2, all: 2 },
+      due: { overdue: 1, week: 1, month: 2, quarter: 2, later: 0, all: 2 },
       kinds: [
         { kind: 'accounts', label: 'Annual accounts', count: 1 },
         { kind: 'vat_return', label: 'VAT return', count: 1 }
@@ -251,8 +254,62 @@ describe('the Deadlines screen', () => {
     expect(screen.getByRole('heading', { name: 'Overdue', level: 2 })).toBeTruthy()
   })
 
+  it('reads Overdue to All open with Later, offers the rows due later under every window that leaves them out, and badges a period in progress', async () => {
+    // A year in progress (07 §36.2 (b)): its period ends after today, and it is due more than 90 days ahead.
+    const yearInProgress = deadline({ id: 13, kind: 'accounts', kindLabel: 'Annual accounts', period: 'Year ending 31 Mar 2027', periodEnd: '2027-03-31', dueDate: '2027-12-31', daysLeft: 430, urgency: 'upcoming', submissionKind: null, basis: 'Accounts for the year ending 31 Mar 2027: 9 months after the year end (private company, Companies House)' })
+    expect(yearInProgress.periodInProgress).toBe(true)
+    const due = { overdue: 1, week: 1, month: 1, quarter: 1, later: 1, all: 3 }
+    installBridge({
+      'deadlines.list': (req) => {
+        const asked = (req as { due?: string }).due
+        const rows = asked === 'overdue' ? [accounts] : asked === 'later' ? [yearInProgress] : asked === 'all' ? [accounts, vat, yearInProgress] : [vat]
+        return ok(list(rows, { facets: { ...list([]).facets, due } }))
+      },
+      'deadlines.summary': () => ok(summary)
+    })
+    const user = userEvent.setup()
+    renderWithApp(<DeadlinesScreen params={{}} />)
+    const windows = (): HTMLElement => screen.getByRole('radiogroup', { name: 'Due' })
+    await waitFor(() => expect(within(windows()).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Overdue · 1', 'Next 7 days · 1', 'Next 30 days · 1', 'Next 90 days · 1', 'Later · 1', 'All open · 3']))
+
+    // The next 90 days leave the year in progress out: the footer says so, and neither row there is badged.
+    expect(await screen.findByText('1 more due later.')).toBeTruthy()
+    expect(screen.queryByText('Period in progress')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show the 1 deadline due later' }))
+    expect(useDeadlinesState.getState().due).toBe('later')
+    expect(within(windows()).getByRole('radio', { name: 'Later · 1' }).getAttribute('aria-checked')).toBe('true')
+
+    // Later holds it, with the badge beside its status; nothing is due later than Later, so no footer.
+    const row = await screen.findByRole('row', { name: /^Open Annual accounts for Alder Bakeries Ltd, due .+, upcoming, period in progress$/ })
+    expect(within(row).getByText('Upcoming')).toBeTruthy()
+    expect(within(row).getByText('Period in progress')).toBeTruthy()
+    expect(screen.queryByText(/more due later/)).toBeNull()
+
+    // Every window before Later has the footer; All open has none, and badges only the period in progress.
+    for (const name of [/^Overdue/, /^Next 7 days/, /^Next 30 days/, /^Next 90 days/]) {
+      await user.click(within(windows()).getByRole('radio', { name }))
+      expect(await screen.findByText('1 more due later.')).toBeTruthy()
+    }
+    await user.click(within(windows()).getByRole('radio', { name: /^All open/ }))
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(3))
+    expect(screen.queryByText(/more due later/)).toBeNull()
+    expect(screen.getAllByText('Period in progress')).toHaveLength(1)
+    expect(screen.getByRole('row', { name: /^Open VAT return for Alder Bakeries Ltd, due .+, due soon$/ })).toBeTruthy()
+  })
+
+  it('says when nothing is due later, and offers every open deadline', async () => {
+    installBridge({ 'deadlines.list': byWindow([], []), 'deadlines.summary': () => ok(summary) })
+    const user = userEvent.setup()
+    renderWithApp(<DeadlinesScreen params={{ due: 'later' }} />)
+    expect(await screen.findByRole('heading', { name: 'Nothing due later' })).toBeTruthy()
+    expect(screen.getByText('Nothing falls due more than 90 days ahead.')).toBeTruthy()
+    expect(screen.queryByText(/more due later/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show all open' }))
+    expect(useDeadlinesState.getState().due).toBe('all')
+  })
+
   it('says when there is nothing open', async () => {
-    installBridge({ 'deadlines.list': () => ok(list([], { facets: { ...list([]).facets, due: { overdue: 0, week: 0, month: 0, quarter: 0, all: 0 } } })), 'deadlines.summary': () => ok({ ...summary, overdue: 0, dueIn30Days: 0, next: null }) })
+    installBridge({ 'deadlines.list': () => ok(list([], { facets: { ...list([]).facets, due: { overdue: 0, week: 0, month: 0, quarter: 0, later: 0, all: 0 } } })), 'deadlines.summary': () => ok({ ...summary, overdue: 0, dueIn30Days: 0, next: null }) })
     renderWithApp(<DeadlinesScreen params={{}} />)
     expect(await screen.findByRole('heading', { name: 'No open deadlines' })).toBeTruthy()
   })
@@ -397,6 +454,90 @@ describe('the client file’s Deadlines tab', () => {
     installBridge({ 'deadlines.forClient': () => ok({ client: { ...CLIENT, noLonger: 'Former client' }, open: [], openGroups: openGroups([]), done: [], historic: [], cannotWorkOut: [], noLonger: true, stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 3, hasDeadlineServices: false, today: TODAY }) })
     renderWithApp(<ClientDeadlinesTab clientId={1} />)
     expect(await screen.findByRole('heading', { name: 'No deadlines: former client' })).toBeTruthy()
+    expect(screen.getByText('3 open deadlines are hidden because Alder Bakeries Ltd is a former client')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /^Due within 12 months/ })).toBeNull()
+    expect(screen.queryByTestId('deadlines-add-stop-date')).toBeNull()
+  })
+
+  /** deadlines.forClient for a current client with nothing open, changed by `over`; the groups follow `open`. */
+  function forClient(over: Partial<ClientDeadlines>): ClientDeadlines {
+    const open = over.open ?? []
+    return { client: CLIENT, open, openGroups: openGroups(open), done: [], historic: [], cannotWorkOut: [], noLonger: false, stoppedOn: null, tradingStoppedOn: null, hiddenOpen: 0, hasDeadlineServices: true, today: TODAY, ...over }
+  }
+
+  const yearInProgress = deadline({ id: 13, kind: 'accounts', kindLabel: 'Annual accounts', period: 'Year ending 31 Mar 2027', periodEnd: '2027-03-31', dueDate: '2027-12-31', daysLeft: 430, urgency: 'upcoming', submissionKind: null, basis: 'Accounts for the year ending 31 Mar 2027: 9 months after the year end (private company, Companies House)' })
+
+  it('splits the open card into Due within 12 months and Later: periods under way, each with its count', async () => {
+    installBridge({ 'deadlines.forClient': () => ok(forClient({ open: [accounts, vat, yearInProgress] })) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByRole('heading', { name: 'Due within 12 months (2)' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Later: periods under way (1)' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Open deadlines' })).toBeTruthy()
+    const soon = screen.getByRole('table', { name: 'Due within 12 months' })
+    expect(within(soon).getByRole('row', { name: /^Open Annual accounts for Alder Bakeries Ltd, due 20 Oct 2026/ })).toBeTruthy()
+    expect(within(soon).getByRole('row', { name: /^Open VAT return for Alder Bakeries Ltd, due 7 Nov 2026/ })).toBeTruthy()
+    expect(within(soon).queryByRole('row', { name: /due 31 Dec 2027/ })).toBeNull()
+    const later = screen.getByRole('table', { name: 'Later: periods under way' })
+    expect(within(later).getByRole('row', { name: /^Open Annual accounts for Alder Bakeries Ltd, due 31 Dec 2027/ })).toBeTruthy()
+    expect(within(later).queryByRole('row', { name: /due 7 Nov 2026/ })).toBeNull()
+    // A current client with no stop: neither banner.
+    expect(screen.queryByTestId('deadlines-stopped')).toBeNull()
+    expect(screen.queryByTestId('deadlines-add-stop-date')).toBeNull()
+  })
+
+  it('leaves an empty group out', async () => {
+    installBridge({ 'deadlines.forClient': () => ok(forClient({ open: [yearInProgress] })) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByRole('heading', { name: 'Later: periods under way (1)' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /^Due within 12 months/ })).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Due within 12 months' })).toBeNull()
+  })
+
+  it('says Nothing open, with no groups, when both are empty', async () => {
+    installBridge({ 'deadlines.forClient': () => ok(forClient({})) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByText('Nothing open')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /^Due within 12 months/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Later: periods under way/ })).toBeNull()
+  })
+
+  it('shows "Deadlines stopped from {date}" when a stop is set, and asks for no date then', async () => {
+    installBridge({ 'deadlines.forClient': () => ok(forClient({ client: { ...CLIENT, noLonger: 'Ceased' }, open: [vat], stoppedOn: '2026-10-01' })) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByText('Deadlines stopped from 1 October 2026')).toBeTruthy()
+    expect(screen.getByText('The business ceased on 1 October 2026.')).toBeTruthy()
+    expect(screen.queryByTestId('deadlines-add-stop-date')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Due within 12 months (1)' })).toBeTruthy()
+  })
+
+  it('asks for the date it stopped for a winding-down client with no day the business ceased, and keeps its deadlines listed', async () => {
+    installBridge({ 'deadlines.forClient': () => ok(forClient({ client: { ...CLIENT, noLonger: 'Dissolved' }, open: [accounts] })) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    const banner = await screen.findByTestId('deadlines-add-stop-date')
+    expect(within(banner).getByText('Add the date it stopped (Stop deadlines…)')).toBeTruthy()
+    expect(banner.textContent).toContain('Alder Bakeries Ltd is dissolved, but the day the business ceased isn’t recorded.')
+    expect(screen.queryByTestId('deadlines-stopped')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Due within 12 months (1)' })).toBeTruthy()
+  })
+
+  it('still asks for the day the business ceased when only the trading stop is recorded', async () => {
+    installBridge({ 'deadlines.forClient': () => ok(forClient({ client: { ...CLIENT, noLonger: 'Ceased' }, tradingStoppedOn: '2026-06-30' })) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByText('Deadlines stopped from 30 June 2026')).toBeTruthy()
+    expect(screen.getByTestId('deadlines-add-stop-date')).toBeTruthy()
+  })
+
+  it('counts one hidden open deadline in the singular, and says nothing when none is hidden', async () => {
+    const former = { client: { ...CLIENT, noLonger: 'Former client' }, noLonger: true, hasDeadlineServices: false }
+    installBridge({ 'deadlines.forClient': () => ok(forClient({ ...former, hiddenOpen: 1 })) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByText('1 open deadline is hidden because Alder Bakeries Ltd is a former client')).toBeTruthy()
+    cleanup()
+
+    installBridge({ 'deadlines.forClient': () => ok(forClient({ ...former, hiddenOpen: 0 })) })
+    renderWithApp(<ClientDeadlinesTab clientId={1} />)
+    expect(await screen.findByRole('heading', { name: 'No deadlines: former client' })).toBeTruthy()
+    expect(screen.queryByTestId('deadlines-hidden-open')).toBeNull()
   })
 
   const past = deadline({ id: 12, kindLabel: 'VAT return', period: 'Period ending 31 Mar 2019', periodEnd: '2019-03-31', dueDate: '2019-05-07', daysLeft: -2730, historic: true, urgency: null, origin: 'imported' })
@@ -410,7 +551,7 @@ describe('the client file’s Deadlines tab', () => {
     expect(screen.getByText('Periods the master workbook listed with no outcome. They are not on the worklist.')).toBeTruthy()
     const table = screen.getByRole('table', { name: 'Historic periods' })
     expect(within(table).getByText('No filing date recorded')).toBeTruthy()
-    expect(within(screen.getByRole('table', { name: 'Open deadlines' })).queryByText('31 Mar 2019', { exact: false })).toBeNull()
+    expect(within(screen.getByRole('table', { name: 'Due within 12 months' })).queryByText('31 Mar 2019', { exact: false })).toBeNull()
     expect(heading).toBeTruthy()
     await user.click(within(table).getByRole('row', { name: /Open VAT return for Alder Bakeries Ltd/ }))
     expect(screen.getByRole('dialog')).toBeTruthy()

@@ -86,6 +86,7 @@ import {
   DUE_WINDOWS,
   DEFAULT_DUE_WINDOW,
   DUE_WINDOW_DAYS,
+  LATER_AFTER_DAYS,
   MAX_DEADLINE_LIMIT,
   SUBMISSION_OUTCOMES,
   type AssignDeadlinesInput,
@@ -492,11 +493,16 @@ const SEARCHED = ['c.name', 'c.trading_name', 'c.code', KIND_LABEL_SQL, KIND_SHO
  * arithmetic against today in the UK (todayInLondon(now), passed in):
  * 'overdue' (-1) is due before today; 'week', 'month' and 'quarter' are due
  * from today to today plus the window's days (DUE_WINDOW_DAYS), so the
- * overdue ones are in their own window and no other (C6.14); 'all' is every
- * one. Due dates are checked YYYY-MM-DD dates (0501_compliance.ts), so this is
- * 0 <= daysBetween(today, due) <= days, as the rows' `daysLeft` counts.
+ * overdue ones are in their own window and no other (C6.14); 'later' is due
+ * after today plus LATER_AFTER_DAYS, where 'quarter' ends, with no limit
+ * ahead (07 §36.3); 'all' is every one. Due dates are checked YYYY-MM-DD
+ * dates (0501_compliance.ts), so a window ahead is
+ * 0 <= daysBetween(today, due) <= days and 'later' is
+ * daysBetween(today, due) > LATER_AFTER_DAYS, as the rows' `daysLeft` counts:
+ * every open deadline is in exactly one of 'overdue', 'quarter' and 'later'.
  */
 function dueWindowSql(window: DueWindow, today: CivilDate): Where {
+  if (window === 'later') return { sql: 'd.due_date > date(?, ?)', params: [today, `+${LATER_AFTER_DAYS} days`] }
   const days = DUE_WINDOW_DAYS[window]
   if (days === null) return { sql: '1', params: [] }
   if (days < 0) return { sql: 'd.due_date <= date(?, ?)', params: [today, `${days} days`] }

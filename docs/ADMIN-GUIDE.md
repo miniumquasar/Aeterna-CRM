@@ -36,6 +36,7 @@ A backup is a verified copy of the encrypted database and every stored document.
   - **Use this PC's own folder**: the data folder setting is set aside (renamed `data-location.json.set-aside-<date>`), or, when the data folder itself is a link, the link alone is removed (never what it points at), and the app restarts with this PC's own folder: the practice already there, or the first-run question for a new one. Nothing in the cloud folder is added, changed or removed.
   - **Quit**: nothing is changed.
   - Where there is no other folder of this PC's own to use, only **Quit** is offered, with what to do by hand (below).
+  - The stop is written to a start-up log on this PC's own disk, never in the cloud folder: `%APPDATA%\AETERNA CRM\logs\startup.log` when the stop is for a folder the data folder setting names, and `%LOCALAPPDATA%\AETERNA CRM\logs\startup.log` when the data folder itself is a link or is inside the sync folder. It names the folder, the program, the choice made and what came of it.
 - **Bringing a practice onto a second PC** is by a backup and the recovery sheet, never by pointing at another PC's data folder: on the new PC answer *Yes* to "Does your practice already use AETERNA CRM?", choose the backup file and type the key. Work done on that PC afterwards stays on that PC.
 
 **Undoing a link made by hand.** Someone may have made a link (a junction or a symbolic link, for example with `mklink /J`) so that the data folder, `AppData` or the whole profile lives inside OneDrive. The app removes a link only when it is the data folder itself. For a link higher up, on Windows:
@@ -144,4 +145,4 @@ Data issues (a reference that fails its check, an import finding, an AML check o
 
 ## 11. Getting help
 
-About and help (the foot of the sidebar) writes a support email with this copy's version and system for your mail app; or info@bitopi.co.uk and 07555 221010. Leave clients' details out — support doesn't need them. If the app can't start, the message says which step failed; the start-up log is `%APPDATA%\AETERNA CRM\logs\startup.log`.
+About and help (the foot of the sidebar) writes a support email with this copy's version and system for your mail app; or info@bitopi.co.uk and 07555 221010. Leave clients' details out — support doesn't need them. If the app can't start, the message says which step failed; the start-up log is `%APPDATA%\AETERNA CRM\logs\startup.log`. When the app stopped because the data folder is a link into a sync folder, or is inside one, that stop's log is `%LOCALAPPDATA%\AETERNA CRM\logs\startup.log` instead (§3a).
