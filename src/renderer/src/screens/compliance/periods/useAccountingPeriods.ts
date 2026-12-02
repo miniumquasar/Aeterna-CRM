@@ -131,8 +131,6 @@ export interface ChangePeriodState {
   client: string
   /** The year end on the client's record (or Companies House's), for the wording; null for none. */
   yearEnd: YearEnd | null
-  /** The recorded period being changed, or null for a new one. */
-  editingId: number | null
   /** Who fixed the period: a person, or Companies House's period recorded as it is. */
   origin: PeriodInputOrigin
   mode: ChangeMode
@@ -571,7 +569,6 @@ export function useAccountingPeriods(clientId: number, { available = true }: Acc
       step,
       client: list?.client ?? '',
       yearEnd: list?.yearEnd ?? null,
-      editingId,
       origin,
       mode,
       setMode: changed((m: ChangeMode) => {
