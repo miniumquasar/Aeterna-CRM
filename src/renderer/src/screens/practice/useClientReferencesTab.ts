@@ -14,6 +14,10 @@
  * The dialogs (a reference, an authorisation, the permission) open from here;
  * each dialog runs its own saves.
  *
+ * The client file's `recordId` (a data issue's way to its record, P5.35)
+ * names one of the client's further references: the table marks that row and
+ * brings it into view. A `recordId` naming none of them is ignored.
+ *
  *   const t = useClientReferencesTab(clientId)
  *   if (t.state === 'ready') <ClientReferencesTabView {...t} />
  */
@@ -22,6 +26,7 @@ import type { AgentAuthorisation, ClientIdentifier, ClientReferenceSheet } from 
 import { toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
+import { useRoute } from '@renderer/stores/router'
 import { REFERENCE_QUERIES, VAULT_QUERIES } from './kit'
 
 /** A dialog that opens on a row, or empty to add one. */
@@ -39,6 +44,8 @@ export interface ClientReferencesTabReady {
   held: ClientReferenceSheet['core']
   /** The record's references that are not held. */
   missing: ClientReferenceSheet['core']
+  /** The further reference the route's `recordId` points at, to mark and bring into view; null when it names none of them. */
+  highlight: number | null
   /** The reference dialog, open on a reference or to add one; null when shut. */
   identifier: OpenDialog<ClientIdentifier> | null
   openIdentifier: (identifier: ClientIdentifier | null) => void
@@ -60,6 +67,7 @@ export type ClientReferencesTabState = { state: 'loading' } | { state: 'error'; 
 
 export function useClientReferencesTab(clientId: number): ClientReferencesTabState {
   const q = useApiQuery('references.forClient', { clientId })
+  const route = useRoute()
   const [identifier, setIdentifier] = useState<OpenDialog<ClientIdentifier> | null>(null)
   const [authorisation, setAuthorisation] = useState<OpenDialog<AgentAuthorisation> | null>(null)
   const [consent, setConsent] = useState(false)
@@ -74,6 +82,8 @@ export function useClientReferencesTab(clientId: number): ClientReferencesTabSta
   if (!q.data) return { state: 'loading' }
   const d = q.data
   const government = d.logins.filter((l) => l.kind === 'government_sign_in').length
+  // Only this client's file points at one of its references.
+  const asked = route.id === 'clientFile' && route.params.clientId === clientId ? route.params.recordId : undefined
 
   const withdraw = async (): Promise<void> => {
     const what = government === 0 ? 'No HMRC or GOV.UK sign-ins are stored for this client.' : `This deletes ${plural(government, 'stored HMRC or GOV.UK sign-in')} for this client at once.`
@@ -87,6 +97,7 @@ export function useClientReferencesTab(clientId: number): ClientReferencesTabSta
     client: { id: d.client.id, name: d.client.name, type: d.client.type },
     held: d.core.filter((c) => c.value || c.sealed?.set),
     missing: d.core.filter((c) => !c.value && !c.sealed?.set),
+    highlight: typeof asked === 'number' && d.identifiers.some((i) => i.id === asked) ? asked : null,
     identifier,
     openIdentifier: (item) => setIdentifier({ open: true, item }),
     closeIdentifier: () => setIdentifier(null),

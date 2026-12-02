@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/merge-lanes`, from the integration branch at `1ba415a`, combining `docs/hmrc-evidence-pack` (the app's code as at `334f342`), `refactor/split-sign-in-history` (the app's code as at `860f2aa`) and `refactor/split-client-issues-tab` (the app's code as at `487d002`) · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/merge-lanes`, from the integration branch at `1ba415a`, combining `docs/hmrc-evidence-pack` (the app's code as at `334f342`), `refactor/split-sign-in-history` (the app's code as at `860f2aa`), `refactor/split-client-issues-tab` (the app's code as at `487d002`) and `refactor/split-title-bar` (the app's code as at `c8cadd8`) · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 445 of 456 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 463 of 465 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 25 of 65 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 86 of 88 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 39 of 46 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 107 of 121 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 328 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 35 of 35 done |
-| **All** | | **1184 of 1296 done** |
+| **All** | | **1263 of 1328 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,9 +228,9 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (44 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 258 (198 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 281 (259 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 338 (293 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 347 (311 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -249,7 +249,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4B.** Part A's history, then the rest of the workbook corrections, with P7.13a so that a re-import can turn rows already stored into history: `P5.5, P5.10–P5.15b, P7.1a, P7.3b, P7.12–P7.13a, P7.16, P7.18b, P7.18c`. The sweep offers only *Treat as history* for the VAT and MTD rows of clients with a VAT number, so that HMRC can fill in the real filing dates once it is live (OD-52; P5.15, P5.28). Then S4.1 and S4.2.
   - **4C.** Phase 3's groundwork (sections 3A to 3F, with the chart kit before the design-system components so that their branch closes in one go), then a split of each existing screen that a later stage changes: `P3.1–P3.25, P3.43–P3.48, P3.26–P3.31, P3.49, P3.32–P3.42a, P3.50, P3.51, P3.52, P3.60, P3.60a, P3.61, P3.61a, P3.65, P3.65a, P3.72, P3.72a, P3.73, P3.73a, P3.92, P3.92a, P3.94, P3.94z, P3.109, P3.109a, P3.113, P3.113a, P3.116, P3.116a, P3.123, P3.123a, P3.126, P3.126a, P3.129, P3.129a, P3.141, P3.141a, P3.153, P3.153a, P3.155, P3.155a`.
   - **4D.** OD-46, with S4.3 once P7.28 and P7.28a are in: `P7.26b, P7.26ba, P7.28b, P7.29a–P7.31, P7.34–P7.44a, P7.32, P7.45–P7.53`. Then S4.4.
-  - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
+  - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23a, P5.33–P5.37da, P5.24–P5.32a, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
   - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
@@ -5387,14 +5387,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(auth): draw the wizard's last step from its hook and presenter`
   - Note: DoneStep.tsx keeps its name and default export with the same SetupStepProps, so screens/setup/steps.ts (which loads it lazily) and tests/renderer/auth/done-step.test.tsx import it unchanged; it draws DoneStepView from useDoneStep({ status, back }) and no longer calls the API. The presenter ratchet's API_BASELINE falls from 66 to 65 in the same commit (QUERY_CLIENT_BASELINE unchanged at 4; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.132 and P3.132a the split acceptance holds. Targeted checks on a33468d: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run; tests/renderer/auth (with P3.132a's test), the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.133 Split `screens/setup/FirmStep.tsx`
-  - Why: R-06 (78 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/setup/FirmStep.tsx`, `src/renderer/src/screens/setup/FirmStepView.tsx` (new), `src/renderer/src/screens/setup/useFirmStep.ts` (new)
+- [x] P3.133 Split `screens/setup/FirmStep.tsx` — 0bd0e58
+  - Why: R-06 (78 lines; 1 q, 1 m, 0 e, 0 c). `tests/renderer/auth/first-run.test.tsx` already draws the step (it types the firm's name into `setup-firm-name`, presses Continue and finds `setup.saveFirm` sent once and the wizard at First partner), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/screens/setup/FirmStepView.tsx` (new), `src/renderer/src/screens/setup/useFirmStep.ts` (new); the container `FirmStep.tsx` moves onto them in P3.133a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.129 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useFirmStep({ draft, updateDraft, next })` holds the step's query (`setup.status`, the firm's details saved before, to start the form from, with the draft's name in their absence) and its mutation (`setup.saveFirm`, once `firmProblem()` finds nothing that stops saving, invalidating through a named `SETUP_QUERIES` (`auth.status`, `setup.status`) in place of the hand-written keys; on success the name saved goes into the wizard's draft and the wizard goes on; a refusal shows on the box it names, or as the step's alert line when it names none of the step's fields), the values (the name kept in the draft as it is typed, a refusal and the alert line cleared by a change), which boxes show their checks (once left, or all once Continue is pressed), and the step's two groups of fields (the name; the address line, town, postcode, email and phone); the checks and the request still come from `FirmFields`, and nothing the step works out is worked out anywhere else, so nothing moves to `@shared/domain`; `FirmStepView` draws the two groups (still `FirmFields`), the note about the references, the alert line and Continue from what it returns, with the same words, icons, classes and test ids, and raises no presenter-lint warning; with P3.133a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-firm-step`
   - Commit: `refactor(auth): split FirmStep into a hook and a presenter`
+  - Note: useFirmStep.ts holds the wizard's Firm details step: setup.status to start the form from (with the draft's name in its absence), setup.saveFirm for Continue once firmProblem() finds nothing, invalidating through a named SETUP_QUERIES (auth.status, setup.status) in place of the hand-written keys, the name saved into the draft before the wizard goes on, a refusal on the box it names or as the alert line, the values, the checks shown and the two groups of fields; nothing moves to @shared/domain, as nothing else works the step out. FirmStepView.tsx draws it with the same words, icons, classes and test ids and no presenter-lint warning. tests/renderer/auth/first-run.test.tsx already draws the step, so no characterisation test was needed; the container moves onto the hook and view, with the ratchet baseline, in P3.133a (split off under rule 2). Targeted checks on 0bd0e58: typecheck (tsconfig.web.json) and eslint on the two new files pass with no warnings; no tests run; tests/renderer/auth, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.133a Draw the wizard's Firm details step from its hook and presenter — 5878ffa
+  - Why: R-06; split off P3.133 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/setup/FirmStep.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.133
+  - Acceptance: `FirmStep.tsx` keeps its file name and default export `FirmStep(props: SetupStepProps)`, so `screens/setup/steps.ts` (which loads it lazily) and the tests import it unchanged; it calls `useFirmStep()` and draws `FirmStepView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the step never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.133 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-firm-step`
+  - Commit: `refactor(auth): draw the wizard's Firm details step from its hook and presenter`
+  - Note: FirmStep.tsx keeps its name and default export with the same SetupStepProps, so screens/setup/steps.ts (which loads it lazily) and tests/renderer/auth/first-run.test.tsx import it unchanged; it draws FirmStepView from useFirmStep({ draft, updateDraft, next }) and no longer calls the API. The presenter ratchet's API_BASELINE falls from 96 to 95 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.133 the split acceptance holds. Targeted checks on 5878ffa: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/auth, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.134 Split the clients kit’s ui — 1c801d4
   - Why: R-06 (346 lines; 0 q, 1 m, 0 e, 0 c)
@@ -5456,14 +5467,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(clients): move the client picker's search into the clients kit's hook`
   - Note: useClientKitFields.ts now holds the client picker's state and search (useClientPicker: clients.search once typing has settled, six at most, leaving out the client the picker is for and only while no client is chosen; the text, the arrow keys, Enter, Change and choosing a client); fields.tsx keeps its name and re-exports every name it had, so importers do not change, ClientPicker keeps its props and draws ClientPickerView from the hook, and the kit no longer calls the API; the presenter ratchet's API_BASELINE falls from 65 to 64 in the same commit (QUERY_CLIENT_BASELINE unchanged at 4; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.136 the split acceptance holds. Targeted checks on 729a053: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the three changed files pass; no tests run; tests/renderer/clients, work and comms, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.137 Split `screens/calendar/CalendarScreen.tsx`
+- [x] P3.137 Split `screens/calendar/CalendarScreen.tsx` — ca20855
   - Why: R-06 (290 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/calendar/CalendarScreen.tsx`, `src/renderer/src/screens/calendar/CalendarScreenView.tsx` (new), `src/renderer/src/screens/calendar/useCalendarScreen.ts` (new)
+  - Files: `src/renderer/src/screens/calendar/CalendarScreenView.tsx` (new), `src/renderer/src/screens/calendar/useCalendarScreen.ts` (new); the container `CalendarScreen.tsx` moves onto them in P3.137a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49, P3.19
-  - Acceptance: the split acceptance in §3G; its raw `<table>` becomes `GlassTable` or meets its checklist (GAP-UI-07); presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useCalendarScreen(params)` holds the screen's query (`calendar.range` for the days the view draws, the month's weeks or the week, each read kept fresh for 30 seconds and the last range kept as a placeholder while the next is read, so the days are drawn loading, not empty, until it is read; no mutation, so nothing to invalidate), a link's month or day ({ month, day, view }, read once through `stateFromParams()` and then taken off the route), the view, the day with focus and the day chosen (still kept in `calendarState.ts`), moving between days by the arrows, Home and End, Page Up and Page Down and with Previous, Today and Next (a month on or back keeping the day of the month where it can, now `addMonths()` from `@shared/domain/dates`, and the weekday for Home and End from `dayOfWeek()`, in place of the screen's own arithmetic), the title, the summary line and the grid's caption, what each day cell shows (its name, up to three lines in the month view and eight in the week view, how many more, whether any is overdue), the chosen day's deadlines and tasks, and which record's dialog is open; `CalendarScreenView` draws the header with Month and Week, the grid with Previous, Today and Next and the keys, the chosen day's list (each line opening its record, Mark filed where the deadline may be changed), the problem with Try again, and the deadline and task dialogs from what it returns, with the same words, labels, icons and test ids, and raises no presenter-lint warning; the grid stays a raw `<table>` (a week to a row, each day a button that takes focus, not a sortable list of records) and meets `GlassTable`'s checklist (GAP-UI-07): a caption names it (the words of its former `aria-label`), its headings are `scope="col"`, its figures are `tabular`, and its day cells follow Settings → Appearance → Density (their padding from `--pad-sm`: 8px Comfortable as before, a third less in Compact); `tests/renderer/insights/screens.test.tsx` already draws the screen (the month, moving by keyboard, a day's list, Page Down, the week view, the days loading, the problem and Try again), so no characterisation test is added (§3H); with P3.137a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/insights`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-calendar-screen`
   - Commit: `refactor(insights): split CalendarScreen into a hook and a presenter`
+  - Note: useCalendarScreen.ts holds the Calendar: calendar.range for the days the view draws (fresh for 30 seconds, the last range kept as a placeholder so the days are drawn loading, not empty), a link's month or day read once and taken off the route, the view, focus and chosen day from calendarState.ts, moving by the arrows, Home and End, Page Up and Page Down and with Previous, Today and Next (addMonths() and dayOfWeek() from @shared/domain/dates in place of the screen's own arithmetic), the title, summary line and caption, each day cell's lines, the chosen day's list and the open dialog; no mutation, so nothing to invalidate. CalendarScreenView.tsx draws it with the same words, labels, icons and test ids and no presenter-lint warning; its grid stays a raw table that meets GlassTable's checklist (GAP-UI-07: a caption with the former aria-label's words, scope=col headings, tabular, day-cell padding from --pad-sm so it follows the density). tests/renderer/insights/screens.test.tsx already draws the screen, so no characterisation test; the container moves onto the hook and view, with the ratchet baseline, in P3.137a (split off under rule 2). Targeted checks on ca20855: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; no tests run; tests/renderer/insights, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.137a Draw the Calendar from its hook and presenter — ee0aa55
+  - Why: R-06; split off P3.137 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/calendar/CalendarScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.137
+  - Acceptance: `CalendarScreen.tsx` keeps its file name and default export `CalendarScreen({ params }: ScreenProps)`, so `navigation/routes.ts` and `tests/renderer/insights/screens.test.tsx` import it unchanged; it draws `CalendarScreenView` with what `useCalendarScreen(params)` returns and no longer calls the API, so the grid is the presenter's, which meets `GlassTable`'s checklist (GAP-UI-07); `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/insights` pass unchanged; the split acceptance in §3G holds for P3.137 and this task together.
+  - Verify: `npm test -- tests/renderer/insights tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-calendar-screen`
+  - Commit: `refactor(insights): draw the Calendar from its hook and presenter`
+  - Note: CalendarScreen.tsx keeps its name and default export CalendarScreen({ params }: ScreenProps), so navigation/routes.ts and tests/renderer/insights/screens.test.tsx import it unchanged; it draws CalendarScreenView from useCalendarScreen(params) and no longer calls the API, so the grid is the presenter's, which meets GlassTable's checklist (GAP-UI-07). The presenter ratchet's API_BASELINE falls from 95 to 94 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.137 the split acceptance holds. Targeted checks on ee0aa55: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/insights, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.138 Split `screens/forecast/ForecastScreen.tsx` — b21ff00
   - Why: R-06 (265 lines; 1 q, 0 m, 0 e, 0 c)
@@ -5545,14 +5567,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(aml): draw the data issues table from its hook and presenter`
   - Note: IssuesTable.tsx keeps its name and exports and draws WaiveDialogView, BulkBarView and IssuesTableView from useWaiveDialog(), useIssuesBulkBar() and the props, re-exporting useIssueActions; API_BASELINE falls from 99 to 98 (QUERY_CLIENT_BASELINE unchanged). Gates on 0c7afc6: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/aml tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P3.142 Split the aml kit
+- [x] P3.142 Split the aml kit — cc7b1e2
   - Why: R-06 (202 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/aml/kit.tsx`, `src/renderer/src/screens/aml/AmlKitView.tsx` (new), `src/renderer/src/screens/aml/useAmlKit.ts` (new)
+  - Files: `src/renderer/src/screens/aml/kit.tsx`, `src/renderer/src/screens/aml/AmlKitView.tsx` (new); the hook `useAmlKit.ts` follows in P3.142a (rule 2: with the presenter-ratchet baseline that falls when `kit.tsx` stops calling the API, the split is four code files, as P3.139 found); the kit re-derives no shared rule (its labels, tones and the review date's words already come from `@shared/domain/aml`, and `screeningWords` only puts the two screening outcomes' words and a tone together for display, with no counterpart in main), so nothing moves under §3G (5)
   - Depends on: P3.3, P3.49, P3.30
-  - Acceptance: the split acceptance in §3G; every component the kit exports keeps its name and props, so importers do not change; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `AmlKitView.tsx` holds the kit's drawn pieces and words (`AmlStateBadge`, `RiskBadge`, `OutcomeBadge`, `ReviewCell`, `screeningWords`, `ScreeningBadge`, `IssueStatusBadge`, `SeverityBadge`, `WhenCell`, `orDash`, and `SealedIdNumberView`, which draws the sealed ID document number from props through the design system's `SealedValue`) with the same words, classes and props, its labels and tones from `@shared/domain/aml`, and raises no presenter-lint warning; `kit.tsx` re-exports them by the same names, and `SealedIdNumber` keeps its name and props (`checkId`, `set`, `label`) and draws `SealedIdNumberView`, so the AML tab, the client file's AML tab, the AML check dialog, the Data issues table and dialog and the import's sweep do not change; `tests/renderer/aml/screens.test.tsx` already exercises the kit (`screeningWords`, and the ID document number asking for the password again and being refused), so no characterisation test is added (§3H); the existing renderer tests pass unchanged; with P3.142a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/compliance`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-aml-kit`
   - Commit: `refactor(aml): split the aml kit into a hook and a presenter`
+  - Note: AmlKitView.tsx holds the aml kit's drawn pieces and words (the AML standing, risk, outcome, screening, issue status and severity pills, ReviewCell, screeningWords, WhenCell, orDash, and SealedIdNumberView drawing the sealed ID document number from props through SealedValue), with the same words, classes and props and the labels and tones from @shared/domain/aml; kit.tsx re-exports them by the same names and SealedIdNumber keeps its name and props and draws its view, so importers do not change; tests/renderer/aml/screens.test.tsx already exercises the kit, so no characterisation test; the queries and the number's state and actions move into useAmlKit.ts, with the ratchet baseline, in P3.142a (split off under rule 2). Targeted checks on cc7b1e2: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/aml and tests/renderer/compliance, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.142a Move the aml kit's state and actions into its hook — ad3baf3
+  - Why: R-06; split off P3.142 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as `kit.tsx` stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/aml/useAmlKit.ts` (new), `src/renderer/src/screens/aml/kit.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.142
+  - Acceptance: `useAmlKit.ts` holds `AML_QUERIES` and `ISSUE_QUERIES`, unchanged, and `useSealedIdNumber(checkId, label)`: the number once shown, Show through `aml.reveal` (asking for the password again through `withReauth()` with the ID-number reason when it wasn't given lately, OD-7; any refusal but a cancelled password shown as the same toast), Hide, and Copy (which reads the number first while it is hidden, then copies it through `copyText()`); the kit changes no record (the main process records the look in the audit log), so it invalidates nothing, and the screens that change checks and issues invalidate through `AML_QUERIES` and `ISSUE_QUERIES`; `kit.tsx` keeps its file name and re-exports every name it exported before (`Fact` among them), and `SealedIdNumber` keeps its name and props and draws `SealedIdNumberView` with what `useSealedIdNumber()` returns, so importers do not change, and `kit.tsx` no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the kit never called `useQueryClient()`); the existing renderer tests pass unchanged; the split acceptance in §3G holds for P3.142 and this task together.
+  - Verify: `npm test -- tests/renderer/aml tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-aml-kit`
+  - Commit: `refactor(aml): move the aml kit's state and actions into its hook`
+  - Note: useAmlKit.ts holds AML_QUERIES and ISSUE_QUERIES, unchanged, and useSealedIdNumber(checkId, label): the number once shown, Show through aml.reveal (withReauth() with the ID-number reason when the password wasn't given lately, OD-7; any other refusal the same toast), Hide, and Copy, reading the number first while hidden; the kit changes no record, so it invalidates nothing. kit.tsx keeps its name and re-exports every name it exported before (Fact among them), SealedIdNumber keeps its name and props and draws SealedIdNumberView from the hook, so importers do not change, and the kit no longer calls the API; the presenter ratchet's API_BASELINE falls from 94 to 93 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.142 the split acceptance holds. Targeted checks on ad3baf3: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the three changed files pass; no tests run; tests/renderer/aml and tests/renderer/compliance, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.143 Split `screens/practice/PracticeScreen.tsx` — fec7b19
   - Why: R-06 (196 lines; 1 q, 0 m, 0 e, 0 c)
@@ -5614,14 +5647,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(compliance): draw the client file's AML tab from its hook and presenter`
   - Note: ClientAmlTab.tsx keeps its name and default export, so clientFileTabs.ts's lazy import (and through it slots.test.tsx) and tests/renderer/aml/screens.test.tsx are unchanged; it calls useClientAmlTab(clientId) and draws ClientAmlTabView with what it returns, filling the dialog slot with AmlCheckDialog (the check open, or none for a new one, the client and what a new check starts as) while it is open, so the file no longer calls the API; the presenter ratchet's API_BASELINE falls from 63 to 62 in the same commit (QUERY_CLIENT_BASELINE unchanged at 4; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.145 the split acceptance holds. Targeted checks on bffaae0: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/aml, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.146 Split `screens/auth/people/InviteDialog.tsx`
-  - Why: R-06 (167 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/auth/people/InviteDialog.tsx`, `src/renderer/src/screens/auth/people/InviteDialogView.tsx` (new), `src/renderer/src/screens/auth/people/useInviteDialog.ts` (new)
+- [x] P3.146 Split `screens/auth/people/InviteDialog.tsx` — 9e323fb
+  - Why: R-06 (167 lines; 0 q, 1 m, 0 e, 0 c). `tests/renderer/auth/people.test.tsx` already draws the dialog (from Settings → People it fills in `invite-name`, presses Create invitation, finds `people.invite` sent once with the name, no email, staff and 7 days, and the code shown in `invite-code-shown`), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/screens/auth/people/InviteDialogView.tsx` (new), `src/renderer/src/screens/auth/people/useInviteDialog.ts` (new); the container `InviteDialog.tsx` moves onto them in P3.146a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useInviteForm()` holds the form's values (their name, their email if wanted, the role, staff to start with, and how long the invitation lasts, `DEFAULT_INVITE_DAYS` to start with), the checks found (their name; an email, if given, that looks like one, by the shared `looksLikeEmail()`, with the main process's words) and its mutation (`people.invite`, once the checks find nothing, invalidating through a named `INVITE_QUERIES` (`people.list`) in place of the hand-written key; the invitation made, with its code, kept to be shown once; a refusal on the box it names, or as the form's alert line when it names none); `useInviteCode(created, firmName)` holds the date the code works until, the invitation to pass on in words, and Copy code, Copy the invitation and Email it (null when the invitation has no email address), changing no record; the checks already come from `@shared/domain/auth` and the main process checks the same, and nothing else the dialog works out has a counterpart elsewhere, so nothing moves to `@shared/domain`; `InviteDialogView.tsx` draws the dialog's frame (`InviteDialogView`), the form (`InviteFormView`), the code shown once (`InviteCodeView`) and a renewed code's frame (`InviteCodeDialogView`) from what they return, with the same words, icons, classes and test ids, and raises no presenter-lint warning; with P3.146a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-invite-dialog`
   - Commit: `refactor(auth): split InviteDialog into a hook and a presenter`
+  - Note: useInviteDialog.ts holds the invitation form (their name, email if wanted, the role, how long it lasts, the checks found by the shared looksLikeEmail() and the name check) and people.invite for Create invitation, invalidating through a named INVITE_QUERIES (people.list) in place of the hand-written key, the invitation made kept to be shown once and a refusal on the box it names or as the alert line; useInviteCode() holds the code's date, the invitation in words, and Copy code, Copy the invitation and Email it (null without an email address); nothing moves to @shared/domain, as the checks already come from it. InviteDialogView.tsx draws the two frames, the form and the code with the same words, icons, classes and test ids and no presenter-lint warning. tests/renderer/auth/people.test.tsx already draws the dialog, so no characterisation test was needed; the container moves onto the hooks and view, with the ratchet baseline, in P3.146a (split off under rule 2). Targeted checks on 9e323fb: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; no tests run; tests/renderer/auth, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.146a Draw the invitation dialog from its hooks and presenter — f5feca4
+  - Why: R-06; split off P3.146 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/auth/people/InviteDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.146
+  - Acceptance: `InviteDialog.tsx` keeps its file name and its exports (`InviteDialog`, `InviteCode` and `InviteCodeDialog`) with the same props, so `screens/settings/PeopleSection.tsx` and the tests import it unchanged; `InviteDialog` draws `InviteDialogView` with the form mounted only while it is open (so it starts afresh each time), the form calls `useInviteForm()` and draws `InviteFormView`, or `InviteCode` once the invitation is made, `InviteCode` calls `useInviteCode()` and draws `InviteCodeView`, and `InviteCodeDialog` draws `InviteCodeDialogView`; the file no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.146 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-invite-dialog`
+  - Commit: `refactor(auth): draw the invitation dialog from its hooks and presenter`
+  - Note: InviteDialog.tsx keeps its name and its exports (InviteDialog, InviteCode, InviteCodeDialog) with the same props, so screens/settings/PeopleSection.tsx and tests/renderer/auth/people.test.tsx import it unchanged; InviteDialog draws InviteDialogView with the form mounted only while open, the form calls useInviteForm() and draws InviteFormView (or InviteCode once the invitation is made), InviteCode draws InviteCodeView from useInviteCode(), and InviteCodeDialog draws InviteCodeDialogView; the file no longer calls the API. The presenter ratchet's API_BASELINE falls from 93 to 92 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.146 the split acceptance holds. Targeted checks on f5feca4: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/auth, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.147 Split `screens/compliance/HmrcTab.tsx` — 89fd066
   - Why: R-06 (166 lines; 1 q, 0 m, 0 e, 0 c)
@@ -5683,14 +5727,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(licence): draw the Licence screen from its hook and presenter`
   - Note: LicenceScreen.tsx keeps its name, default export and ScreenProps, so routes.ts's lazy import and tests/renderer/licence/screens.test.tsx are unchanged; it calls useLicenceScreen() and draws LicenceScreenView with what it returns, filling the key-box slot with KeyEntry (with the licence's development flag) while the hook offers it, so the file no longer calls the API; the presenter ratchet's API_BASELINE falls from 62 to 61 in the same commit (QUERY_CLIENT_BASELINE unchanged at 4; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.149 the split acceptance holds. Targeted checks on 206eeee: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/licence, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.150 Split `screens/setup/PartnerStep.tsx`
-  - Why: R-06 (155 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/setup/PartnerStep.tsx`, `src/renderer/src/screens/setup/PartnerStepView.tsx` (new), `src/renderer/src/screens/setup/usePartnerStep.ts` (new)
+- [x] P3.150 Split `screens/setup/PartnerStep.tsx` — 1c27a68
+  - Why: R-06 (155 lines; 0 q, 1 m, 0 e, 0 c). `tests/renderer/auth/first-run.test.tsx` already draws the step (it types the name and the password twice into `setup-partner-name`, `setup-partner-password` and `setup-partner-confirm`, presses Create partner account and finds `setup.createFirstPartner` sent once and the wizard at the next step), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/screens/setup/PartnerStepView.tsx` (new), `src/renderer/src/screens/setup/usePartnerStep.ts` (new); the container `PartnerStep.tsx` moves onto them in P3.150a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `usePartnerStep({ draft, next, back })` holds the step's values (your name, the username suggested from the name by the shared `suggestUsername()` until one is typed, your email if wanted, the password and the password again), the checks found (your name; the shared `usernameProblem()` and `passwordProblem()`; an email, if given, that looks like one, by the shared `looksLikeEmail()`; the two passwords the same), a box's check and the alert line cleared once the box changes, and its mutation (`setup.createFirstPartner`, once the checks find nothing, with the firm's name from the wizard's draft when one was typed, invalidating through the named `SETUP_QUERIES` (`auth.status`, `setup.status`) of `useFirmStep.ts` in place of the hand-written keys; on success the username is remembered for the sign-in page and the wizard goes on; a refusal shows on the box it names, or as the step's alert line when it names none of the step's boxes); the checks already come from `@shared/domain/auth` and the main process checks the same, so nothing moves to `@shared/domain`; `PartnerStepView` draws who will be the first partner, the five boxes, the note about the password, the alert line, Back and Create partner account from what it returns, with the same words, icons, classes and test ids, and raises no presenter-lint warning; with P3.150a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-partner-step`
   - Commit: `refactor(auth): split PartnerStep into a hook and a presenter`
+  - Note: usePartnerStep.ts holds the wizard's First partner step: the values (the username suggested from the name by the shared suggestUsername() until one is typed), the checks found by the shared usernameProblem(), passwordProblem() and looksLikeEmail() with the name check and the two passwords the same, a box's check and the alert line cleared once it changes, and setup.createFirstPartner for Create partner account, invalidating through the named SETUP_QUERIES (auth.status, setup.status) of useFirmStep.ts in place of the hand-written keys, the username remembered and the wizard moved on, and a refusal on the box it names or as the alert line; nothing moves to @shared/domain, as the checks already come from it. PartnerStepView.tsx draws the step with the same words, icons, classes and test ids and no presenter-lint warning. tests/renderer/auth/first-run.test.tsx already draws the step, so no characterisation test was needed; the container moves onto the hook and view, with the ratchet baseline, in P3.150a (split off under rule 2). Targeted checks on 1c27a68: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; no tests run; tests/renderer/auth, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.150a Draw the wizard's First partner step from its hook and presenter — 5208e79
+  - Why: R-06; split off P3.150 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/setup/PartnerStep.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.150
+  - Acceptance: `PartnerStep.tsx` keeps its file name and default export `PartnerStep(props: SetupStepProps)`, so `screens/setup/steps.ts` (which loads it lazily) and the tests import it unchanged; it calls `usePartnerStep()` and draws `PartnerStepView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the step never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.150 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-partner-step`
+  - Commit: `refactor(auth): draw the wizard's First partner step from its hook and presenter`
+  - Note: PartnerStep.tsx keeps its name and default export with the same SetupStepProps, so screens/setup/steps.ts (which loads it lazily) and tests/renderer/auth/first-run.test.tsx import it unchanged; it draws PartnerStepView from usePartnerStep({ draft, next, back }) and no longer calls the API. The presenter ratchet's API_BASELINE falls from 92 to 91 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.150 the split acceptance holds. Targeted checks on 5208e79: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/auth, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.151 Split `screens/setup/LicenceStep.tsx` — 6bcf2c4
   - Why: R-06 (151 lines; 0 q, 1 m, 0 e, 0 c)
@@ -5792,14 +5847,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(compliance): move the compliance kit's actions into its hook`
   - Note: useComplianceKit.ts now holds COMPLIANCE_QUERIES, useToday and useDeadlineActions (deadlines.reopen through COMPLIANCE_QUERIES, same toasts and Undo); kit.tsx keeps its name and re-exports every name it had, so importers do not change, and no longer calls the API; API_BASELINE falls from 97 to 96 (QUERY_CLIENT_BASELINE unchanged). Gates on 74f39f7: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and npx electron-vite build run at the branch's merge.
 
-- [ ] P3.156 Split `screens/work/TaskTable.tsx`
-  - Why: R-06 (130 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/TaskTable.tsx`, `src/renderer/src/screens/work/TaskTableView.tsx` (new), `src/renderer/src/screens/work/useTaskTable.ts` (new)
+- [x] P3.156 Split `screens/work/TaskTable.tsx` — 93dc27a
+  - Why: R-06 (130 lines; 0 q, 1 m, 0 e, 0 c). `tests/renderer/work/screens.test.tsx` already draws the table through the Tasks screen (it presses Mark “Chase the bank statements” done on a row, finds `tasks.setStatus` sent once with `status: 'done'`, then presses Undo on the toast and finds it sent again with `status: 'open'`), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/screens/work/TaskTableView.tsx` (new), `src/renderer/src/screens/work/useTaskTable.ts` (new); the container `TaskTable.tsx` moves onto them in P3.156a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useTaskTable()` holds the table's mutation through `useTaskStatus()`, which moves here unchanged (`tasks.setStatus`, invalidating through `WORK_QUERIES`; Done says Task done with the task's title and an Undo that reopens it without a second toast, Reopen says Task reopened, and a refusal says the task couldn’t be marked done or couldn’t be reopened, with the reason), and returns `markDone(task)` and `reopen(task)` for the row's buttons; whether a task is open already comes from the shared `isOpenTaskStatus()` and the rest is wording, so nothing moves to `@shared/domain`; `TaskTableView` draws the caption, the columns (Task with its priority and, beneath it, the deadline and the client when shown; Due; Client when shown; Who; Status; Done or Reopen), the row labels, the sorting, the tick boxes, the loading and empty states and the dense rows in `GlassTable` from `TaskTableProps` and what the hook returns, with the same words, icons, classes and test ids, and raises no presenter-lint warning; with P3.156a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/work`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-task-table`
   - Commit: `refactor(work): split TaskTable into a hook and a presenter`
+  - Note: useTaskTable.ts holds the table's tasks.setStatus mutation through useTaskStatus(), moved here unchanged (invalidating through WORK_QUERIES; Task done with the title and a quiet Undo, Task reopened, and the two refusals with the reason), and returns markDone and reopen for the row's buttons; whether a task is open already comes from the shared isOpenTaskStatus() and the rest is wording, so nothing moves to @shared/domain. TaskTableView.tsx draws the table in GlassTable from TaskTableProps and those actions with the same words, icons, classes and test ids and no presenter-lint warning. tests/renderer/work/screens.test.tsx already draws the table through the Tasks screen, so no characterisation test was needed; the container moves onto the hook and view, with the ratchet baseline, in P3.156a (split off under rule 2). Targeted checks on 93dc27a: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; no tests run; tests/renderer/work, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.156a Draw the task table from its hook and presenter — 095ba50
+  - Why: R-06; split off P3.156 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/work/TaskTable.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.156
+  - Acceptance: `TaskTable.tsx` keeps its file name and its `TaskTable` export with the same props, and still exports `TaskTableProps` (from `TaskTableView.tsx`) and `useTaskStatus()` (from `useTaskTable.ts`), so the Tasks screen, the client file's Work tab, Home and the tests import it unchanged; it calls `useTaskTable()` and draws `TaskTableView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the table never called `useQueryClient()`); the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.156 and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-task-table`
+  - Commit: `refactor(work): draw the task table from its hook and presenter`
+  - Note: TaskTable.tsx keeps its name and its TaskTable export with the same props, and still exports TaskTableProps (from TaskTableView.tsx) and useTaskStatus() (from useTaskTable.ts), so TasksScreen.tsx, ClientWorkTab.tsx, HomeScreen.tsx and tests/renderer/work/screens.test.tsx import it unchanged; it draws TaskTableView from useTaskTable() and no longer calls the API. The presenter ratchet's API_BASELINE falls from 91 to 90 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.156 the split acceptance holds. Targeted checks on 095ba50: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/work, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.157 Split `screens/auth/people/ResetPasswordDialog.tsx` — 08491cb
   - Why: R-06 (124 lines; 0 q, 1 m, 0 e, 0 c)
@@ -5891,14 +5957,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(references): draw the permission dialog from its hook and presenter`
   - Note: ConsentDialog.tsx keeps its name and its ConsentDialog export with the same props (ConsentDialogProps, re-exported from useConsentDialog.ts), so screens/practice/ClientReferencesTabView.tsx and tests/renderer/references/consent-dialog.test.tsx import it unchanged; it draws ConsentDialogView from useConsentDialog(props) and no longer calls the API. The presenter ratchet's API_BASELINE falls from 60 to 59 in the same commit (QUERY_CLIENT_BASELINE unchanged at 4; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.159 and P3.159a the split acceptance holds. Targeted checks on ba35614: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/references (with P3.159a's test), the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.160 Split `components/licence/LicenceBanner.tsx`
-  - Why: R-06 (104 lines; 0 q, 0 m, 1 e, 0 c); GAP-UI-15 (shell component fetching data)
-  - Files: `src/renderer/src/components/licence/LicenceBanner.tsx`, `src/renderer/src/components/licence/LicenceBannerView.tsx` (new), `src/renderer/src/components/licence/useLicenceBanner.ts` (new)
+- [x] P3.160 Split `components/licence/LicenceBanner.tsx` — 02b1109
+  - Why: R-06 (104 lines; 0 q, 0 m, 1 e, 0 c); GAP-UI-15 (shell component fetching data). `tests/renderer/licence/banner-and-read-only.test.tsx` already draws the banner (the trial's days shown quietly and hidden until next time when asked, with `aeterna.licence.trialBannerHidden` set in `sessionStorage`; the reminder from 30 days leading partners and managers to key entry; a calm read-only, with See the licence for staff and no Hide; nothing while a licence has more than 30 days, or on the Licence screen; and the Licence screen opened when `licence.reminderOpened` fires), so §3H needs no characterisation test first.
+  - Files: `src/renderer/src/components/licence/LicenceBannerView.tsx` (new), `src/renderer/src/components/licence/useLicenceBanner.ts` (new); the container `LicenceBanner.tsx` moves onto them in P3.160a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.133 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useLicenceBanner()` holds the banner's query through the shared `useLicenceStatus()` (`licence.status`), the route (nothing on the Licence screen itself), whether the person enters licence keys (`useCanEnterKeys()`: partners and managers), whether the trial notice was hidden until AETERNA CRM is next opened (`sessionStorage` `aeterna.licence.trialBannerHidden`, read once and set by the notice's ✕) and its event (`licence.reminderOpened`, which opens the Licence screen), and returns what the banner says (from `bannerFor()` in `words.ts`, or null when it says nothing), whether to offer Enter a licence key or See the licence, `openLicence()` and `hideTrial()`; what the banner says already comes from the pure `bannerFor()` (tested on its own in `tests/renderer/licence/words.test.ts`) and the event invalidates nothing, so nothing moves to `@shared/domain` and no `…_QUERIES` constant is needed; `LicenceBannerView` draws the quiet trial line with its ✕, and the panel for the reminder, the grace and read-only, each with its button, from what it returns, with the same words, icons, classes, attributes and labels, and raises no presenter-lint warning; with P3.160a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/licence`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-licence-banner`
   - Commit: `refactor(licence): split LicenceBanner into a hook and a presenter`
+  - Note: useLicenceBanner.ts holds the banner's licence.status query through the shared useLicenceStatus(), the route (nothing on the Licence screen), whether the person enters keys (useCanEnterKeys()), the trial notice hidden until AETERNA CRM is next opened (sessionStorage aeterna.licence.trialBannerHidden, read once and set by its ✕) and the licence.reminderOpened event that opens the Licence screen, and returns what the banner says from the pure bannerFor() in words.ts (or null), canEnter, openLicence() and hideTrial(); the event invalidates nothing and the wording is already pure and tested, so nothing moves to @shared/domain. LicenceBannerView.tsx draws the quiet trial line with its ✕ and the panel for the reminder, the grace and read-only with the same words, icons, classes, attributes and labels and no presenter-lint warning. tests/renderer/licence/banner-and-read-only.test.tsx already draws the banner, so no characterisation test was needed; the container moves onto the hook and view, with the ratchet baseline, in P3.160a (split off under rule 2). Targeted checks on 02b1109: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; no tests run; tests/renderer/licence, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.160a Draw the licence banner from its hook and presenter — 3b74ed8
+  - Why: R-06, GAP-UI-15; split off P3.160 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/components/licence/LicenceBanner.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.160
+  - Acceptance: `LicenceBanner.tsx` keeps its file name and its `LicenceBanner` export with no props, so `AppShell.tsx` and the tests (`tests/renderer/licence/banner-and-read-only.test.tsx`, which draws it, and `tests/renderer/design/shell.test.tsx`, which wraps it) import it unchanged; it calls `useLicenceBanner()`, draws nothing when that says nothing and otherwise draws `LicenceBannerView` with what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the banner never called `useQueryClient()`); the existing tests in `tests/renderer/licence` and `tests/renderer/design` pass unchanged; the split acceptance in §3G holds for P3.160 and this task together.
+  - Verify: `npm test -- tests/renderer/licence tests/renderer/design tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-licence-banner`
+  - Commit: `refactor(licence): draw the licence banner from its hook and presenter`
+  - Note: LicenceBanner.tsx keeps its name and its LicenceBanner export with no props, so AppShell.tsx, tests/renderer/licence/banner-and-read-only.test.tsx (which draws it) and tests/renderer/design/shell.test.tsx (which wraps it) import it unchanged; it calls useLicenceBanner(), draws nothing when that says nothing and otherwise draws LicenceBannerView, and no longer calls the API. The presenter ratchet's API_BASELINE falls from 90 to 89 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.160 the split acceptance holds. Targeted checks on 3b74ed8: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/licence, tests/renderer/design, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.161 Split `screens/work/ReceiptsTab.tsx` — 4972901
   - Why: R-06 (98 lines; 1 q, 0 m, 0 e, 0 c)
@@ -5980,14 +6057,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(insights): draw Home's quick actions from their hook and presenter`
   - Note: QuickActions.tsx keeps its name and its QuickActions export with the same props (compact, through QuickActionsProps re-exported from useQuickActions.ts), so screens/home/HomeScreen.tsx and tests/renderer/insights/quick-actions.test.tsx import it unchanged; it draws QuickActionsView from useQuickActions(props), filling the dialog slot with QuickAddDialog or TaskDialog (a new task, its client link shown) while one is open, and no longer calls the API or useQueryClient(). The presenter ratchet's API_BASELINE falls from 59 to 58 and QUERY_CLIENT_BASELINE from 4 to 3 in the same commit (both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.163 and P3.163a the split acceptance holds. Targeted checks on 03c5b37: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/insights (with P3.163a's test), the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.164 Split `screens/auth/NewPasswordForm.tsx`
+- [x] P3.164 Split `screens/auth/NewPasswordForm.tsx` — b40909f
   - Why: R-06 (81 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/auth/NewPasswordForm.tsx`, `src/renderer/src/screens/auth/NewPasswordFormView.tsx` (new), `src/renderer/src/screens/auth/useNewPasswordForm.ts` (new)
+  - Files: `src/renderer/src/screens/auth/NewPasswordFormView.tsx` (new), `src/renderer/src/screens/auth/useNewPasswordForm.ts` (new); the container `NewPasswordForm.tsx` moves onto them in P3.164a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.116 and P3.160 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useNewPasswordForm(person, currentPassword)` holds the new password, the same again and the authenticator app's code (asked for only when the person's second factor is on), checks them before sending as the form did (`passwordProblem()` leaving out their username and name, the two matching, a code of `TOTP_DIGITS` digits), and holds `auth.completePasswordChange`, invalidating through an exported `NEW_PASSWORD_QUERIES` (`auth.status`), remembering the username and clearing the sign-out notice when it saves, and putting a refusal under the new password, under the code (which empties) or above Save my password; it returns them with the strength guide's context, `submit()` and whether it is saving; the checks already come from the pure `passwordProblem()` and `normaliseTotpCode()` in `@shared`, so nothing moves to `@shared/domain`; `NewPasswordFormView` draws the card, the boxes, the code box, the form's problem and Save my password from the person, Back and what the hook returns, with the same words, icons, classes, attributes, labels and test ids, and raises no presenter-lint warning; with P3.164a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/auth`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-new-password-form`
   - Commit: `refactor(auth): split NewPasswordForm into a hook and a presenter`
+  - Note: useNewPasswordForm.ts holds the new password, the same again and the authenticator app's code (asked for only with the second factor on), checks them as the form did (passwordProblem() leaving out the username and name, the two matching, a code of TOTP_DIGITS digits) and holds auth.completePasswordChange, invalidating through the exported NEW_PASSWORD_QUERIES (auth.status), remembering the username and clearing the sign-out notice, with a refusal under the new password, under the code (emptied) or above Save my password; the checks already come from the pure passwordProblem() and normaliseTotpCode() in @shared, so nothing moves to @shared/domain. NewPasswordFormView.tsx draws the card from the person, Back and what the hook returns with the same words, icons, classes, attributes, labels and test ids and no presenter-lint warning; tests/renderer/auth/totp.test.tsx already draws the form, so no characterisation test was needed; the container moves onto the hook and view, with the ratchet baseline, in P3.164a (split off under rule 2). Targeted checks on b40909f: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; no tests run; tests/renderer/auth, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.164a Draw the new-password form from its hook and presenter — 0f471c0
+  - Why: R-06; split off P3.164 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/auth/NewPasswordForm.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.164
+  - Acceptance: `NewPasswordForm.tsx` keeps its file name and its `NewPasswordForm({ person, currentPassword, onBack })` export, so `SignInScreenView.tsx` and `tests/renderer/auth/totp.test.tsx` (which draws it) import it unchanged; it calls `useNewPasswordForm(person, currentPassword)` and draws `NewPasswordFormView` with the person, Back and what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the form never called `useQueryClient()`); the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.164 and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-new-password-form`
+  - Commit: `refactor(auth): draw the new-password form from its hook and presenter`
+  - Note: NewPasswordForm.tsx keeps its name and its NewPasswordForm({ person, currentPassword, onBack }) export, so SignInScreenView.tsx and tests/renderer/auth/totp.test.tsx (which draws it) import it unchanged; it draws NewPasswordFormView with the person, Back and what useNewPasswordForm(person, currentPassword) returns, and no longer calls the API. The presenter ratchet's API_BASELINE falls from 89 to 88 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.164 the split acceptance holds. Targeted checks on 0f471c0: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/auth, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.165 Split `screens/assistant/AssistantBriefing.tsx` — b0b211d
   - Why: R-06 (80 lines; 0 q, 0 m, 0 e, 1 c)
@@ -6049,14 +6137,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(analytics): draw the sign-in history from its hook and presenter`
   - Note: SignInHistory.tsx keeps its name and its SignInHistory export with the same props (manager, through SignInHistoryProps re-exported from useSignInHistory.ts), so OverviewTab.tsx, tests/renderer/analytics/reports-security.test.tsx and tests/renderer/auth/sign-in-history.test.tsx import it unchanged; it draws SignInHistoryView from useSignInHistory(props) and no longer calls the API. The presenter ratchet's API_BASELINE falls from 58 to 57 in the same commit (counted over the scanned .tsx files with the ratchet's own pattern; QUERY_CLIENT_BASELINE unchanged at 3), so with P3.167 the split acceptance holds. Targeted checks on 860f2aa: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run; tests/renderer/analytics, tests/renderer/auth, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.168 Split `components/layout/TitleBar.tsx`
+- [x] P3.168 Split `components/layout/TitleBar.tsx` — 4ca2910
   - Why: R-06 (59 lines; 1 q, 0 m, 0 e, 0 c); GAP-UI-15 (shell component fetching data)
-  - Files: `src/renderer/src/components/layout/TitleBar.tsx`, `src/renderer/src/components/layout/TitleBarView.tsx` (new), `src/renderer/src/components/layout/useTitleBar.ts` (new)
+  - Files: `src/renderer/src/components/layout/TitleBarView.tsx` (new), `src/renderer/src/components/layout/useTitleBar.ts` (new); the container `TitleBar.tsx` moves onto them in P3.168a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.116, P3.160 and P3.164 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Acceptance: `useTitleBar(firmName)` holds the bar's query (`system.info`, kept for five minutes) and returns the firm the bar names (the licence holder's name, or the firm's name from setup until there is one, or null) and `openAssistant()`, which opens the Assistant screen; it has no mutation or event, so it invalidates nothing and needs no `…_QUERIES` constant, and the one choice it makes (`licenceHolder ?? firmName`) is not logic to move to `@shared/domain`; `TitleBarView` draws the mark, the product name, the firm, Go to… (Ctrl+K), the Assistant button and the notification bell (its own container) from what the hook returns and the shell's `onOpenPalette`, with the same words, icons, classes, attributes, labels and test ids, and raises no presenter-lint warning; with P3.168a, the split acceptance in §3G.
+  - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/split-title-bar`
   - Commit: `refactor(design): split TitleBar into a hook and a presenter`
+  - Note: useTitleBar.ts holds the bar's system.info query (kept five minutes) and returns the firm it names (licenceHolder ?? firmName, or null) and openAssistant(), which opens the Assistant screen; it has no mutation or event, so it invalidates nothing and needs no …_QUERIES constant, and nothing moves to @shared/domain. TitleBarView.tsx draws the mark, the product name, the firm, Go to… (Ctrl+K), the Assistant button and the notification bell (its own container) from what the hook returns and the shell's onOpenPalette, with the same words, icons, classes, attributes, labels and test ids and no presenter-lint warning; the container moves onto them, with the ratchet baseline, in P3.168a (split off under rule 2). Targeted checks on 4ca2910: npx tsc --noEmit -p tsconfig.web.json and eslint --max-warnings 0 on the two new files pass; no tests run; tests/renderer/design, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.168a Draw the title bar from its hook and presenter — c8cadd8
+  - Why: R-06; GAP-UI-15; split off P3.168 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/components/layout/TitleBar.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.168
+  - Acceptance: `TitleBar.tsx` keeps its file name and its `TitleBar({ firmName, onOpenPalette })` and `TitleBarProps` exports, so `AppShell.tsx` and `tests/renderer/design/shell.test.tsx` (which mocks the module and draws the real `TitleBar`) import it unchanged; it calls `useTitleBar(firmName)` and draws `TitleBarView` with `onOpenPalette` and what it returns, and no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the bar never called `useQueryClient()`); the existing tests in `tests/renderer/design` pass unchanged; the split acceptance in §3G holds for P3.168 and this task together.
+  - Verify: `npm test -- tests/renderer/design tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-title-bar`
+  - Commit: `refactor(design): draw the title bar from its hook and presenter`
+  - Note: TitleBar.tsx keeps its name and its TitleBar({ firmName, onOpenPalette }) and TitleBarProps exports, so AppShell.tsx and tests/renderer/design/shell.test.tsx (which mocks the module and draws the real TitleBar) import it unchanged; it draws TitleBarView with onOpenPalette and what useTitleBar(firmName) returns, and no longer calls the API. The presenter ratchet's API_BASELINE falls from 88 to 87 in the same commit (QUERY_CLIENT_BASELINE unchanged at 12; both counted over the scanned .tsx files with the ratchet's own patterns), so with P3.168 the split acceptance holds. Targeted checks on c8cadd8: npx tsc --noEmit -p tsconfig.web.json and -p tsconfig.node.json, and eslint --max-warnings 0 on the two changed files pass; no tests run; tests/renderer/design, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.169 Split `screens/work/OwedTab.tsx` — 2404ce4
   - Why: R-06 (54 lines; 1 q, 0 m, 0 e, 0 c)
@@ -7550,23 +7649,45 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Commit: `feat(import): apply the run's omission through the pipeline`
   - Note: extractAndProject hands the run's left-out sheets to the adapter as skipSheets (through a typed ExtractOptions value, as ImportAdapter.extract is still declared with AdapterContext in canonical.ts) and its left-out clients to the projector as omitClientKeys; previewImport plans with the omission and commitPreviewed gives the same set to commitImport in its meta, so the choice is in the fingerprint and a commit must replay it; workbookLogins still reads the Credentials sheet whole. Targeted checks on 3fd307b: npx tsc --noEmit -p tsconfig.node.json and eslint on pipeline.ts pass; no test was run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). No test exercises the pipeline with an omission yet: P5.8's workbook test and P5.9 are the first.
 
-- [ ] P5.8 Report what is left out, and record it on the batch and in the audit log
+- [x] P5.8 Report what is left out, and record it on the batch and in the audit log — 51371cd
   - Why: §5
-  - Files: `src/main/import/core/report.ts`, `src/main/import/core/engine.ts`, `tests/main/import/workbook.test.ts`
+  - Files: `src/main/import/core/report.ts`, `src/main/import/core/engine.ts`, `tests/main/import/workbook.test.ts` (split under plan rule 2: `importStatus` reads the batch in `src/main/import/service.ts` with the contract's `ImportBatch`, and `commitPreviewed` in `src/main/import/pipeline.ts` gives the commit its meta, so the status is P5.8a and the cascade's hand-over with the done result is P5.8b)
   - Depends on: P5.7, P5.7a
   - Acceptance: the report and the Markdown gain *Left out on purpose* ("n clients and k sheets; this also leaves out …" from the cascade; "Run the import again without them to bring them in: only what is missing is added"); `commitImport` writes `omitted` into `import_batches.stats_json` and into the `import.commit` audit entry's `after`; `importStatus` returns each batch's `omitted`; the test commits with one client left out, then re-imports without the omission and sees exactly that client's rows inserted and nothing else changed.
   - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/import-omission`
   - Commit: `feat(import): report and record what an import left out on purpose`
+  - Note: The report fills leftOut.cascade from the projector's count and keeps a left-out client's issues, companies and pension schemes out of its figures; the Markdown gains Left out on purpose (how many clients and sheets, what that also leaves out per register, which they are, and "Run the import again without them to bring them in: only what is missing is added"); commitImport records the omission, with the cascade its meta carries, in import_batches.stats_json.omitted and in the import.commit audit entry's after and summary, and returns it; the workbook test leaves Cedar Holdings (C0003) out, commits, then imports again without the omission and sees only that client's rows added and every earlier row unchanged; 05_Schema.md describes stats_json. Targeted checks on 51371cd: npx tsc --noEmit -p tsconfig.node.json and eslint on the three changed files pass; no test was run, the new one included, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). Left undone, split under plan rule 2: importStatus returning each batch's omitted needs the contract, the service and the renderer's fixture (P5.8a); the pipeline handing the projector's cascade to the commit, and the done result carrying the omission, need pipeline.ts (P5.8b), so until then a batch's cascade is empty.
 
-- [ ] P5.9 Pin the omission rules in the engine and IPC tests
+- [x] P5.8a Return what each import left out from the status — e4473c2
+  - Why: P5.8 split under plan rule 2: its report, engine and workbook test made three code files, and `importStatus` builds each batch from `stats_json` in `src/main/import/service.ts` (`toBatch`) as the `ImportBatch` the shared contract declares (07 §5: "The *Left out* tab lists, per batch, what was left out")
+  - Files: `src/shared/contracts/import.ts`, `src/main/import/service.ts`, `tests/renderer/import/screens.test.tsx` (the tests are typechecked, so the renderer's batch fixture gains `omitted`)
+  - Depends on: P5.8
+  - Acceptance: `ImportBatch` gains `omitted: ImportLeftOut` (`{ clientKeys, sheets, cascade }`); `importStatus` fills it from `import_batches.stats_json.omitted` for every batch it lists, and with empty lists for an import made before P5.8 or whose statistics can't be read; nothing else in the status changes.
+  - Verify: `npm test -- tests/main/import`, `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): list what each import left out in the status`
+  - Note: ImportBatch gains omitted (ImportLeftOut: clientKeys, sheets, cascade), and importStatus fills it for every batch it lists from import_batches.stats_json.omitted (toBatch, through leftOutOf, which keeps only text keys and well-formed cascade rows), with empty lists for an import made before P5.8 or whose statistics can't be read; nothing else in the status changes, and the renderer's batch fixture gains the field. Targeted checks on e4473c2: npx tsc --noEmit -p tsconfig.node.json and -p tsconfig.web.json, and eslint on the three changed files, pass; no test was run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). No test reads a batch's omitted from the status yet: P5.9 pins that the batch list carries it.
+
+- [x] P5.8b Hand the cascade to the commit, and return what was left out — f50d129
+  - Why: P5.8 split under plan rule 2: `commitPreviewed` in `src/main/import/pipeline.ts` gives `commitImport` its meta, so the projector's cascade reaches the batch from there (P5.32 lists each batch's clients, sheets and cascade), and P5.9 pins that the done result carries the omission, which `ImportCommitResult` does not hold yet
+  - Files: `src/shared/contracts/import.ts`, `src/main/import/pipeline.ts`, `tests/renderer/import/screens.test.tsx` (the renderer's commit result fixture gains `omitted`)
+  - Depends on: P5.8a
+  - Acceptance: `commitPreviewed` passes `projection.leftOut.cascade` to `commitImport` as `cascade`, so `import_batches.stats_json.omitted.cascade` and the `import.commit` audit entry hold what leaving the clients out also left out; `ImportCommitResult` gains `omitted: ImportLeftOut`, which `commitPreviewed` returns from the engine's result (empty lists when nothing was left out).
+  - Verify: `npm test -- tests/main/import`, `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): record the cascade on the batch and return what an import left out`
+  - Note: commitPreviewed passes projection.leftOut.cascade to commitImport as cascade, so import_batches.stats_json.omitted.cascade and the import.commit audit entry's after hold what leaving the clients out also left out, per table; ImportCommitResult gains omitted (ImportLeftOut), which commitPreviewed returns from the engine's result, with empty lists when nothing was left out; the renderer's commit result fixture gains the field. Targeted checks on f50d129: npx tsc --noEmit -p tsconfig.node.json and -p tsconfig.web.json, and eslint on the three changed files, pass; no test was run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). No test reads the batch's cascade or the done result's omitted yet: P5.8's workbook test matches the batch's clients and sheets only, and P5.9 pins that the done result and the batch list carry the omission.
+
+- [x] P5.9 Pin the omission rules in the engine and IPC tests — fe8abdf
   - Why: §5; `tests/main/import/engine.test.ts:57-66` pins the fingerprint today
   - Files: `tests/main/import/engine.test.ts`, `tests/main/import/ipc.test.ts`
-  - Depends on: P5.8
+  - Depends on: P5.8, P5.8a, P5.8b
   - Acceptance: same intents, different `omitted` → different fingerprints; a required sheet in `sheets` is refused `invalid` with field `sheets`; a manager may preview with an omission, only a partner commits it; the done result and the batch list carry it.
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/import-omission`
   - Commit: `test(import): pin the omission rules`
+  - Note: The engine test pins that the same intents with a different omission set get a different fingerprint (one set hashes the same however it is listed, and nothing left out keeps the rows-only fingerprint), that a commit naming no set, another set or the whole plan's fingerprint is refused writing nothing, and that the batch, the import.commit audit entry and the result carry the sorted omission with its cascade; the IPC test pins that a required sheet is refused invalid with field sheets (as is an unknown sheet or an over-long list, with its field), that the commit is held to the preview's omission, and that the done result and the list of imports carry what each import left out. The entry's 'a manager may preview with an omission' predates OD-4 (b): Import is for partners only, so the test pins that a manager and a member of staff are refused both preview and commit before the omission is read. Targeted checks on fe8abdf: npx tsc --noEmit -p tsconfig.node.json and eslint on the two changed test files pass; no test was run, these included, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 ### 5C. History in the compliance domain
 
@@ -7692,25 +7813,37 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
 
 ### 5D. Held rows: service and channels
 
-- [ ] P5.16 The held-rows service: summary and masked list
+- [x] P5.16 The held-rows service: summary and masked list — dc54849
   - Why: §7.3; §4.2 tiles
   - Files: `src/main/import/held.ts` (new), `src/shared/contracts/import.ts` (the summary, query and row types; no channel yet), `tests/main/import/held.test.ts` (new)
   - Depends on: P5.4, OD-19, OD-23
-  - Acceptance: `heldSummary(db, actor)` returns counts by kind and status, the next `expires_on`, and the last passwords preview's waiting counts when a selection holds one; `heldList(db, actor, { kind, status?, search? })` returns rows with id, source ref ("Email_Directory row 212 (EM-0457)"), `clientRef`, `matchWords`, status, `expiresOn`, `resolvedAt`, `resolvedBy`, and `masked` computed in main from the sealed payload (`j•••@example.org`; `ab•••` for a user ID) — never the value; both require the role OD-19 records (`requireRole`); search matches the source ref, `clientRef` and the masked domain only; tests: a held email lists masked and never in clear (the test searches the whole JSON reply for the fixture address); the summary's counts and next expiry; staff refused `forbidden`.
+  - Acceptance: `heldSummary(db, actor, lastPasswords?)` returns counts by kind and status, the next `expires_on`, and the last passwords preview's waiting counts when a selection holds one (the caller passes that preview's outcome counts; the selection holds only its fingerprint, so keeping the counts there is P5.16b, split off under rule 2 since it takes `selections.ts` and `service.ts` too); `heldList(db, actor, { kind, status?, search? })` returns rows with id, source ref ("Email_Directory row 212 (EM-0457)"), `clientRef`, `matchWords`, status, `expiresOn`, `resolvedAt`, `resolvedBy`, and `masked` computed in main from the sealed payload (`j•••@example.org`; `ab•••` for a user ID) — never the value; both require the role OD-19 records (`requireRole`); search matches the source ref, `clientRef` and the masked domain only; tests: a held email lists masked and never in clear (the test searches the whole JSON reply for the fixture address); the summary's counts and next expiry; staff refused `forbidden`.
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): list what the import held back, masked`
+  - Note: heldSummary (counts by kind and state, the next expiry of what is held, the waiting counts of a passwords preview's outcome counts when given) and heldList (one kind's rows with source ref, CLIENT_ID, MATCH_STATUS, state, expiry, resolution and the value masked in main, never in clear; search on the source ref, CLIENT_ID and an email's domain only), partners only (OD-19 (a)); keeping the counts on the selection is split off as P5.16b. Targeted checks on dc54849: typecheck (node and web) and eslint on the changed files pass; tests/main/import/held.test.ts is written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.16a `import.heldSummary` and `import.heldList`: declare, handle and classify the channels
+- [x] P5.16b Keep the last passwords preview's counts on its chosen file — e36017f
+  - Why: §7.3 (`import.heldSummary` gives the logins-waiting counts from the last passwords preview, if any); §4.2's *Logins waiting* tile; split from P5.16 under rule 2: the selection keeps only the preview's fingerprint, and keeping its counts takes `selections.ts` and `service.ts` besides P5.16's three files
+  - Files: `src/main/import/selections.ts` (the selection's `passwords` keeps the preview's outcome `counts` and when it was made; `lastPasswordsCounts(now)`), `src/main/import/service.ts` (`previewPasswords` keeps them), `tests/main/import/held.test.ts`
+  - Depends on: P5.16
+  - Acceptance: after `previewPasswords`, `lastPasswordsCounts(now)` gives that preview's `counts` (outcome counts only, never a value); with several chosen files, the most recent preview's; null when no live selection holds one (none made, its token expired or forgotten, or `loadPasswords` has used it); `heldSummary(db, actor, lastPasswordsCounts(now))` then gives the waiting counts, as P5.16a's `import.heldSummary` handler calls it; tests: a passwords preview of the fixture workbook is what `lastPasswordsCounts` gives back and what the summary's `loginsWaiting` counts; the later of two previews wins; an expired selection gives null.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `feat(import): keep the last passwords preview's counts for the held-rows summary`
+  - Note: The selection's passwords preview keeps its outcome counts and when it was made; previewPasswords stores them, and lastPasswordsCounts(now) gives the most recent live one (null when none, forgotten or expired) for heldSummary's logins waiting. Targeted checks on e36017f: typecheck and eslint on the changed files pass; the new tests in tests/main/import/held.test.ts are written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.16a `import.heldSummary` and `import.heldList`: declare, handle and classify the channels — 555e712
   - Why: §7.3; the task that declares a channel classifies it, or the access matrix fails (P1.16f)
   - Files: `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`, `tests/main/access-matrix.test.ts`
-  - Depends on: P5.16
-  - Acceptance: both channels `{ kind: 'read' }`, handled with P5.16's services; classified *no client data* in the access-matrix list, the class P5.23 gave them before P1.16f (a held row belongs to no client until it is attached); `tests/contract.test.ts` passes unchanged.
+  - Depends on: P5.16, P5.16b
+  - Acceptance: both channels `{ kind: 'read' }`, handled with P5.16's services (the summary given `lastPasswordsCounts(ctx.now())`, P5.16b); classified *no client data* in the access-matrix list, the class P5.23 gave them before P1.16f (a held row belongs to no client until it is attached); `tests/contract.test.ts` passes unchanged.
   - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): add the held-rows summary and list channels`
+  - Note: Declared import.heldSummary and import.heldList (both reads) in the import contract, handled them with heldSummary (given lastPasswordsCounts(ctx.now()), P5.16b) and heldList, partners only, and classified both no client data in the access matrix. Targeted checks on 555e712: typecheck (node and web) and eslint on the changed files pass; tests/main/access-matrix.test.ts and tests/contract.test.ts are not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.17 Reveal one held value, audited: the service
+- [x] P5.17 Reveal one held value, audited: the service — 76c7943
   - Why: §4.4, §7.3, §7.5 (the value must never reach the audit log)
   - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts` (the revealed value's type), `tests/main/import/held.test.ts`
   - Depends on: P5.16a, OD-23
@@ -7718,8 +7851,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): reveal a held value, audited`
+  - Note: revealHeld opens one still-held row in clear for partners only (OD-23) and returns its payload (HeldReveal: the address, name on record and workbook words, or the user ID), recording import.revealHeld on import_held_row with the source ref and kind word only, never the value; a row no longer held is refused conflict, a value that won't open unavailable, with nothing recorded. Targeted checks on 76c7943: typecheck (node and web) and eslint on the changed files pass; tests/main/import/held.test.ts is written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.17a `import.revealHeld`: declare, handle and classify the channel, behind a recent password
+- [x] P5.17a `import.revealHeld`: declare, handle and classify the channel, behind a recent password — 15bdaaa
   - Why: §4.4, §7.3; `requireRecentReauth` (`src/main/auth/reauth.ts:71-75`); the task that declares a channel classifies it, or the access matrix fails (P1.16f)
   - Files: `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P5.17
@@ -7727,8 +7861,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): add the held-value reveal channel behind a recent password`
+  - Note: Declared import.revealHeld (a write, refused while read-only until P5.23) and handled it actor, then partners only, then requireRecentReauth with HELD_REVEAL_ACTIONS' 'show a held email address' or 'show a held user ID' by the row's kind (only the kind is read, never the value), then P5.17's revealHeld, so without a proof it refuses forbidden, field reauth, before anything is opened or audited; classified no client data in the access matrix. Targeted checks on 15bdaaa: typecheck (node and web) and eslint on the changed files pass; tests/main/access-matrix.test.ts and tests/contract.test.ts are not run (the handler's tests are P5.17b), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.17b Pin the reveal's recent-password rule
+- [x] P5.17b Pin the reveal's recent-password rule — 87fd856
   - Why: §4.4, §7.5; the lettered task carries P5.17a's handler tests
   - Files: `tests/main/import/ipc.test.ts`
   - Depends on: P5.17a
@@ -7736,8 +7871,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `test(import): pin the held-value reveal's recent-password rule`
+  - Note: Pinned import.revealHeld's recent-password rule through the real registry in tests/main/import/ipc.test.ts: a partner without a proof is refused exactly forbidden, field reauth, with the sentence naming the row's kind, and nothing is opened or recorded; after auth.reauth the value is shown and the look recorded without it, a further Show inside REAUTH_MINUTES does not ask again and a lapsed proof asks again; staff and managers are refused forbidden by role with no reauth field, with or without a fresh proof. Targeted checks on 87fd856: typecheck (node) and eslint on the changed file pass; tests/main/import/ipc.test.ts is written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.18 Attach a held row to a client: the service
+- [x] P5.18 Attach a held row to a client: the service — d3f99f5
   - Why: §7.3
   - Files: `src/main/import/held.ts`, `src/main/records/clients/index.ts` (exports `saveContact` from `./contacts`), `tests/main/import/held.test.ts`
   - Depends on: P5.17b
@@ -7745,8 +7881,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): attach a held row to a client`
+  - Note: attributeHeld(db, actor, { id, clientId, name? }, now) in src/main/import/held.ts: partners only with assertClientAccess on the client; an email row becomes the client's contact through saveContact (now exported from the clients index) or reuses the contact that already holds the address, a login takes only the client; the row becomes attributed with no value, audited as import.attributeHeld without the value. Targeted checks on d3f99f5: typecheck (tsconfig.node.json) and eslint on the changed files pass; tests/main/import/held.test.ts is written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.18a `import.attributeHeld`: declare, handle and prove the channel
+- [x] P5.18a `import.attributeHeld`: declare, handle and prove the channel — e3b490d
   - Why: §7.3; the task that declares a channel classifies it, or the access matrix fails (P1.16f)
   - Files: `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`, `tests/main/access/other.test.ts`
   - Depends on: P5.18, P1.47a
@@ -7754,8 +7891,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): add the held-row attribution channel`
+  - Note: Declared import.attributeHeld (a write, refused while read-only) taking { id, clientId, name? } and handled it with P5.18's attributeHeld (partners only, assertClientAccess on the client); its proveClientScoping() fixture in tests/main/access/other.test.ts classifies it client-scoped (a held email attached to the seeded client, minRole partner), and a further test pins that the outsider, the member of staff and the manager are refused forbidden with the row still held and sealed, no contact added and nothing recorded, while a partner attaches it. The contract now carries HeldAttributeInput and HeldAttribution; held.ts keeps its matching copies until P5.19 next edits it (the handler's types check the two agree). Targeted checks on e3b490d: typecheck (node and web) and eslint on the changed files pass; tests/main/access/other.test.ts is written but not run, and the access matrix, contract test, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.19 Discard held rows: the service
+- [x] P5.19 Discard held rows: the service — 40b4e8c
   - Why: §7.3
   - Files: `src/main/import/held.ts`, `src/shared/contracts/import.ts` (the result type), `tests/main/import/held.test.ts`
   - Depends on: P5.18a
@@ -7763,8 +7901,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): discard held rows`
+  - Note: discardHeld(db, actor, { ids }, now) in src/main/import/held.ts: partners only, 1 to HELD_DISCARD_MAX (5,000, in the contract) ids counted once; each row still held becomes discarded with no value and resolved_at/by, recorded as import.discardHeld with the source ref and kind word, never the value, plus one summary entry with the counts; rows no longer held or gone are skipped and counted, and nothing is recorded when nothing was discarded. The contract gains HeldDiscardInput and HeldDiscardResult, and held.ts now takes HeldAttributeInput and HeldAttribution from the contract (P5.18a's copies removed). Targeted checks on 40b4e8c: typecheck (node and web) and eslint on the changed files pass; tests/main/import/held.test.ts is written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.19a `import.discardHeld`: declare, handle and classify the channel
+- [x] P5.19a `import.discardHeld`: declare, handle and classify the channel — a7f06e3
   - Why: §7.3; the task that declares a channel classifies it, or the access matrix fails (P1.16f)
   - Files: `src/shared/contracts/import.ts`, `src/main/ipc/import.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P5.19
@@ -7772,8 +7911,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): add the held-row discard channel`
+  - Note: Declared import.discardHeld (a write, refused while read-only until P5.23) taking HeldDiscardInput { ids } and answering HeldDiscardResult, handled with P5.19's discardHeld (partners only, 1 to 5,000 ids counted once, values deleted and the discard recorded without them); classified no client data in the access matrix. Targeted checks on a7f06e3: typecheck (node and web) and eslint on the changed files pass; tests/main/access-matrix.test.ts and tests/contract.test.ts are not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.20 Delete held values automatically at the retention date
+- [x] P5.20 Delete held values automatically at the retention date — feb999b
   - Why: §7.4; OD-20
   - Files: `src/main/import/held.ts`, `src/main/ipc/import.ts`, `src/shared/contracts/import.ts` (`HELD_RETENTION_DAYS`)
   - Depends on: P5.19a, OD-20
@@ -7781,8 +7921,19 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): delete held values at the retention date`
+  - Note: Built expireHeld in the held-rows service (every row still held whose expires_on is before today, London, becomes expired, its value deleted and resolved_at stamped, with one SYSTEM_ACTOR import.expireHeld entry carrying only the count, none when nothing expired), the shared HELD_RETENTION_DAYS (90, OD-20) in the import contract, and the interval job import.heldExpiry (first run after 2 minutes, then every 6 hours) registered by registerImportHandlers. Targeted checks on feb999b: typecheck (node and web) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). The projector's own copy of the constant moves to the shared one in P5.20b (a fourth code file); the tests are P5.20a.
 
-- [ ] P5.20a Tests for the expiry job
+- [x] P5.20b Date held rows with the shared retention constant — 1d671cc
+  - Why: §7.4; OD-20. P5.20 put `HELD_RETENTION_DAYS` in the import contract for the screen and the expiry job, and the projector still declares its own copy (`src/main/import/core/project.ts:233` at `feb999b`); changing it was a fourth code file for P5.20, so it is split off under plan rule 2
+  - Files: `src/main/import/core/project.ts`
+  - Depends on: P5.20, OD-20
+  - Acceptance: `project.ts` declares no retention number of its own: it dates every held-row intent's `expires_on` with `@shared/contracts/import`'s `HELD_RETENTION_DAYS` and re-exports it under the same name, so `tests/main/import/engine.test.ts` reads the one constant unchanged; `HISTORY_AFTER_DAYS` and `HELD_PAYLOAD_CONTEXT` are unchanged.
+  - Verify: `npm test -- tests/main/import/engine.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `refactor(import): date held rows with the shared retention constant`
+  - Note: The projector now dates every held-row intent with the import contract's HELD_RETENTION_DAYS and re-exports it under the same name, so the projector, the screen and the import.heldExpiry job read one constant (still 90, OD-20). Targeted checks on 1d671cc: typecheck (node) and eslint on project.ts pass; tests/main/import/engine.test.ts is not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.20a Tests for the expiry job — 7e7ac27
   - Why: §7.4
   - Files: `tests/main/import/held.test.ts`, `tests/main/app.test.ts`
   - Depends on: P5.20
@@ -7790,8 +7941,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import tests/main/app.test.ts tests/contract.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `test(import): pin the held-row expiry`
+  - Note: Pinned expireHeld in held.test.ts (a held row past its London date is expired, its value gone and resolved by nobody; a row on its date or later is kept; resolved rows are left alone; one SYSTEM_ACTOR import.expireHeld entry carries only the count, none when nothing expired; an imported row's value goes the day after its 90 days) and, in app.test.ts, that import.heldExpiry is registered once among all jobs at 2 minutes then every 6 hours, refuses a second job of its name, and deletes and logs on its first run. Targeted checks on 7e7ac27: typecheck (node) and eslint on the two test files pass; the tests themselves are not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.21 Mark a held email attributed when a later import matches it
+- [x] P5.21 Mark a held email attributed when a later import matches it — f7fb489
   - Why: §7.2 last bullet
   - Files: `src/main/import/pipeline.ts`, `src/main/import/held.ts`, `tests/main/import/workbook.test.ts`
   - Depends on: P5.20a
@@ -7799,8 +7951,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import/workbook.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): settle held emails a later import matches`
+  - Note: Built attributeMatchedHeld in the held-rows service, called by commitPreviewed straight after commitImport in the same transaction: every email row still held whose EMAIL_ID is now an import_links key for client_contacts becomes attributed with that contact and its client, payload NULL, resolved by the importer, and is audited once per row as import.attributeHeld with after.by 'workbook' and no address; a discarded or attached row is left as it is. Targeted checks on f7fb489: typecheck (node) and eslint on the changed files pass; the test in tests/main/import/workbook.test.ts (a second import with EM-0003 matched, EM-0004 discarded first, and a third import settling nothing more) is written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.22 Let the passwords loader find an orphan login once it is attached
+- [x] P5.22 Let the passwords loader find an orphan login once it is attached — 28ca55f
   - Why: §8 (2); `workbookLogins()` maps `clientRef` through `import_links` and `legacy_ref` only (`src/main/import/pipeline.ts:106-119`)
   - Files: `src/main/import/pipeline.ts`, `tests/main/import/workbook.test.ts`
   - Depends on: P5.18a
@@ -7808,8 +7961,9 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/import/workbook.test.ts tests/main/references/workbook.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): match an attached orphan login when loading passwords`
+  - Note: workbookLogins() reads the Credentials sheet with the adapter's new withOrphanLogins option (the third code file, src/main/import/adapters/master-workbook.ts: orphan rows never reached bundle.logins), and maps a row whose CRED_ID is an attributed held login to that client, so its preview outcome is no longer unknown_client and the unmatched list leaves it out; an orphan still held, discarded or expired stays out of the loader, the import's own read is unchanged, and the password comes only from the workbook at load time. Targeted checks on 28ca55f: typecheck (tsconfig.node.json) and eslint on the changed files pass; the new tests in tests/main/import/workbook.test.ts were written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.23 Let a held value be shown or discarded while read-only
+- [x] P5.23 Let a held value be shown or discarded while read-only — 1f3edbc
   - Why: §7.3 (data minimisation must work with a lapsed licence, as `vault.withdrawConsent`, `src/shared/contracts/references.ts:594-595`), §10; P1.55 pins the channels allowed while read-only against `01_PRD.md` §6.3, so the flags, the pinned list and §6.3 change in one task. Since P1.16f each Phase 5 channel is classified by the task that declares it
   - Files: `src/shared/contracts/import.ts`, `tests/main/licence/handlers.test.ts`, `tests/main/import/ipc.test.ts`; `docs/01_PRD.md` §6.3, §3.2 — the document edits are not code files
   - Depends on: P5.17b, P5.19a, P1.55
@@ -7817,12 +7971,23 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Verify: `npm test -- tests/main/licence tests/main/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/held-rows-service`
   - Commit: `feat(import): let a held value be shown or discarded while read-only`
+  - Note: Flagged import.revealHeld (a look, still behind a recent password) and import.discardHeld allowWhenReadOnly, with import.attributeHeld refused; P1.55's pinned list and 01_PRD.md §6.3 gain the row for what the import held back (the attachment, deadlines.setHistoric and deadlines.sweep named refused), §3.2 gains 07 §10's rows, and ADMIN-GUIDE §5, the licence README and 02_AppFlow §7.2 say the same; tests/main/import/ipc.test.ts shows, read-only, a reveal after auth.reauth and a discard served and an attachment refused read_only. Targeted checks on 1f3edbc: typecheck (node and web) and eslint on the changed files pass; tests/main/import/ipc.test.ts and tests/main/licence/handlers.test.ts are written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing). The licence.ts header's read-only list is split to P5.23a (a fourth code file).
+
+- [x] P5.23a Name the held-row reveal and discard in the `licence.ts` header's read-only list — 27c9c59
+  - Why: §7.3, §10; `01_PRD.md` §6.3 (*Pinned (P1.55)*: a flag added changes the table, the pinned list and the `licence.ts` header in the same task), OD-6 (b). Split from P5.23, whose three code files are the flags, the pinned list and the handler tests (as P8.14b was from P8.14a).
+  - Files: `src/shared/contracts/licence.ts` (the header comment only)
+  - Depends on: P5.23
+  - Acceptance: the header's list of what stays open while read-only names showing one value the import held back and discarding what it held back (`import.revealHeld`, `import.discardHeld`), and its refused list names attaching a held row to a client, treating a deadline as history or live work and the sweep (`import.attributeHeld`, `deadlines.setHistoric`, `deadlines.sweep`), as `01_PRD.md` §6.3, `tools/licence-generator/README.md` and `docs/ADMIN-GUIDE.md` §5 say after P5.23; no code changes.
+  - Verify: `npm test -- tests/main/licence/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/held-rows-service`
+  - Commit: `docs(licence): name the held-row reveal and discard in the read-only list`
+  - Note: Named showing one value the import held back and discarding held rows (import.revealHeld, .discardHeld) in the licence.ts header's read-only list, and attaching a held row, treating a deadline as history or live work and the sweep among the refused writes, matching 01_PRD.md §6.3; comment only. Targeted checks on 27c9c59: typecheck (node and web) and eslint on the changed file pass; tests/main/licence/handlers.test.ts is not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
 ### 5E. The Import corrections screen
 
 Every rendering file here is a presenter with a hook beside it (the presenter ratchet, P3.3). The route is in `navigation/routes.ts`, a shared file: the task names it and the integrator makes the change.
 
-- [ ] P5.24 The route and the screen shell
+- [x] P5.24 The route and the screen shell — 022e3fb
   - Why: §4.1, §4.2; the smoke run visits every route (`e2e/smoke.mjs:61-65`, `:32-35` at `8a01ebf`)
   - Files: `src/renderer/src/navigation/routes.ts`, `src/renderer/src/screens/import/CorrectionsScreen.tsx` (new, presenter), `src/renderer/src/screens/import/useCorrections.ts` (new, hook)
   - Depends on: P5.16a, OD-19
@@ -7830,8 +7995,29 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): add the Import corrections screen`
+  - Note: Built the importCorrections route (partners, OD-19 (a); no sidebar entry; keywords held, workbook, corrections) and CorrectionsScreen with useCorrections: a PageHeader h1, the four tiles from import.heldSummary and issues.summary, the assurance sentence of §4.2, Tabs for email addresses · history · logins · data issues · left out on the route's tab param (written in place), and the loading, empty (Nothing is waiting, and each tab's) and error states; nothing opens a dialog or asks for a password at load. Neither channel counts historic periods, so the tile shows no count yet: split off as P5.24a (the count in heldSummary) and P5.24b (the tile shows it). Targeted checks on 022e3fb: typecheck (web) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.25 The emails tab: masked rows, Show, Discard
+- [x] P5.24a Count the historic periods in the held-rows summary — 6b9afc8
+  - Why: §4.2's *Historic periods* tile (count, clients); split from P5.24 under rule 2: neither `import.heldSummary` nor `issues.summary` counts the periods kept as history, and counting them takes the service, the contract and its test besides P5.24's three files
+  - Files: `src/main/import/held.ts` (`heldSummary`), `src/shared/contracts/import.ts` (`HeldSummary.historic`), `tests/main/import/held.test.ts`
+  - Depends on: P5.16, P5.10
+  - Acceptance: `heldSummary` also returns `historic: { periods, clients }`: the open deadlines with `historic = 1` across the practice and how many clients they belong to, whether or not the practice still acts for a client (as the client file's *Historic periods* card lists them, P5.10); a row filed, not needed or treated as live work again is not counted; still partners only; tests: two historic rows on one client and one on another give 3 periods on 2 clients, beside a live open row and a filed row that are not counted; a practice with none gives 0 and 0.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): count the historic periods in the held-rows summary`
+  - Note: heldSummary also returns historic { periods, clients }: the open deadlines with historic = 1 across the practice and how many clients they belong to, former clients included as their files list them; 07 §7.3's row says so. Tests: three periods on two clients beside a live open row and a filed one, one fewer once a period is live work again, and 0 and 0 with none. Targeted checks on 6b9afc8: typecheck (node and web) and eslint on the changed files pass; tests/main/import/held.test.ts is written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.24b The Historic periods tile shows the count — b7de8ee
+  - Why: §4.2; split from P5.24 with P5.24a, whose count the hook passes on
+  - Files: `src/renderer/src/screens/import/useCorrections.ts`, `src/renderer/src/screens/import/CorrectionsScreen.tsx` (the tile's interim no-count branch goes)
+  - Depends on: P5.24, P5.24a
+  - Acceptance: the *Historic periods* tile gives `import.heldSummary`'s periods with "On n clients", the History tab's badge and panel the same counts ("No historic periods" when there are none), and *Nothing is waiting* shows only when there are none.
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): show the historic periods on Import corrections`
+  - Note: The Historic periods tile gives import.heldSummary's periods with 'On n clients', the History tab's badge and panel the same counts (No historic periods when there are none), and Nothing is waiting counts them; the presenter's interim no-count branch is gone, so its Files name it beside the hook. Targeted checks on b7de8ee: typecheck (web) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.25 The emails tab: masked rows, Show, Discard — 393b5c2
   - Why: §4.2, §4.4
   - Files: `src/renderer/src/screens/import/HeldEmailsTab.tsx` (new), `src/renderer/src/screens/import/useHeldEmails.ts` (new), `tests/renderer/import/corrections.test.tsx` (new)
   - Depends on: P5.24, P5.19a
@@ -7839,8 +8025,19 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): the held emails tab`
+  - Note: Built the Email addresses tab and its hook (HeldEmailsTab.tsx, useHeldEmails.ts): a dense GlassTable of import.heldList { kind: 'email' } with tick boxes, a search, and Row, Match words, Client ref, Address (masked in main), Expires and Status; Show calls import.revealHeld through withReauth with HELD_REVEAL_ACTIONS.email and expands the row to the address, name on record and notes with the toast "This look is recorded in the audit log" (a cancelled question shows and says nothing); Discard (ticked rows) and Discard all unreviewed (every row still held that wasn't shown on this visit) ask with useConfirm, tone danger, and call import.discardHeld in batches of HELD_DISCARD_MAX. Show and both discards are plain GlassButtons, not WriteButtons: P5.23 opened both channels while read-only (07 §10, 01_PRD §6.3) and a WriteButton would refuse them, as 02_AppFlow §13.4 keeps vault unlock a plain button. Drawing the tab on the screen is a fourth code file, split off as P5.25a. Targeted checks on 393b5c2: typecheck (web) and eslint on the changed files pass; tests/renderer/import/corrections.test.tsx is written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.26 Attach to a client
+- [x] P5.25a The Email addresses tab draws the held emails table — b4721e6
+  - Why: §4.2; split from P5.25 under rule 2: P5.25's three code files are the tab, its hook and the test, and the screen shell's emails tab still shows P5.24's interim count panel (`src/renderer/src/screens/import/CorrectionsScreen.tsx`, `TabBody`'s default branch), so drawing the tab there is a fourth code file
+  - Files: `src/renderer/src/screens/import/CorrectionsScreen.tsx`
+  - Depends on: P5.25
+  - Acceptance: the Email addresses tab (`tab` `emails`, the default) draws `HeldEmailsTab` in place of the interim count panel, and its own states (loading, error, "No email addresses are held") replace the panel's; the other tabs, the tiles, the badges and *Nothing is waiting* are unchanged; nothing opens a dialog or asks for a password at load (Show asks only when pressed), so the smoke's h1 still settles within 8 s.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): show the held emails on Import corrections`
+  - Note: The Email addresses tab, the default, now draws HeldEmailsTab in place of P5.24's interim count panel, with the tab's own loading, error and "No email addresses are held" states; the tiles, badges, other tabs and Nothing is waiting are unchanged, and nothing asks for a password at load (Show asks only when pressed). Targeted checks on b4721e6: typecheck (web) and eslint on the changed file pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.26 Attach to a client — a9c9b06
   - Why: §4.2; `ClientPicker` (`screens/clients/kit/fields`) is the existing picker
   - Files: `src/renderer/src/screens/import/AttachHeldDialog.tsx` (new), `src/renderer/src/screens/import/useAttachHeld.ts` (new), `tests/renderer/import/corrections.test.tsx`
   - Depends on: P5.25
@@ -7848,8 +8045,19 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): attach a held row to a client from the screen`
+  - Note: Built AttachHeldDialog and its hook useAttachHeld: a GlassModal with ClientPicker, an optional contact's name for an email address (left empty, the workbook's name on record; when main refuses for want of one, the field asks for it), the sentence on what attaching does for an email address or, for an orphan login, that it is matched to the client at the next passwords preview, and Attach as a WriteButton calling import.attributeHeld (a login sends no name); success names the client in a toast, closes the dialog and invalidates import.heldList, import.heldSummary and the client's records, so the list refreshes. Opening the dialog from the Email addresses tab is a fourth and fifth code file, split off as P5.26a. Targeted checks on a9c9b06: typecheck (web) and eslint on the changed files pass; tests/renderer/import/corrections.test.tsx gains the attach tests, written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.27 The history tab
+- [x] P5.26a The Email addresses tab opens Attach to a client… — 1c6de37
+  - Why: §4.2 (*Emails*: **Attach to a client…**); split from P5.26 under rule 2: P5.26's three code files are the dialog, its hook and the test, and nothing opens the dialog yet: the row's action (`src/renderer/src/screens/import/HeldEmailsTab.tsx`) and which row is being attached (`src/renderer/src/screens/import/useHeldEmails.ts`) are two more code files
+  - Files: `src/renderer/src/screens/import/HeldEmailsTab.tsx`, `src/renderer/src/screens/import/useHeldEmails.ts`, `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.26
+  - Acceptance: every row still held has **Attach to a client…** in its Address cell beside Show, labelled for its row, a `WriteButton` (attaching is refused while read-only, P5.23); pressing it opens `AttachHeldDialog` for that row (`useHeldEmails` holds the row as it was when pressed, with `attach(id)` and `closeAttach()`, so the dialog stays on it while the list refreshes behind it and its toast still shows); a row whose value can't be opened offers no attach (main would refuse it; Discard is the way); after success the dialog closes and the refreshed row reads *No longer held* with the status Attached; nothing opens at load, so the smoke's h1 still settles within 8 s; the test drives the button from the tab to the dialog and back.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): attach a held email address from its row`
+  - Note: Every email row still held has Attach to a client… beside Show (and beside Hide once shown), a WriteButton labelled for its row, opening AttachHeldDialog; useHeldEmails keeps the row as it was when pressed (attaching, attach(id), closeAttach()), so the dialog and its toast outlast the list's refresh, after which the row reads No longer held with the status Attached; a row whose value can't be opened offers no attach, and nothing opens at load. Targeted checks on 1c6de37: typecheck (web) and eslint on the changed files pass; tests/renderer/import/corrections.test.tsx gains the tab-to-dialog test, written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.27 The history tab — 9ef3a39
   - Why: §4.2, §6
   - Files: `src/renderer/src/screens/import/HistoryTab.tsx` (new), `src/renderer/src/screens/import/useHistoryTab.ts` (new), `tests/renderer/import/corrections.test.tsx`
   - Depends on: P5.24, P5.13b
@@ -7857,8 +8065,19 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): the history tab`
+  - Note: Built the History tab and its hook (HistoryTab.tsx, useHistoryTab.ts): the periods kept as history found by client with a client search (clients.search, at most HISTORY_SEARCH_LIMIT 12, then deadlines.forClient for each client found, under the client file's query key), each client with any a GlassCard with Open the client file and a DeadlineTable whose row opens DeadlineDialog (Mark filed, Not needed, Treat as live work), a client found with none counted under the groups; the explanation with import.heldSummary's count, read again when the dialog closes so the tile and badge follow; No historic periods when there are none; Sweep… a WriteButton whose open state the hook holds (sweeping, openSweep, closeSweep) for P5.28's dialog, which P5.28's three files don't draw yet. No channel lists historic periods across the practice, so the tab can't list the clients before a search; the summary's client list (07 §4.2's other option) would take main changes. Drawing the tab on the screen is a fourth code file, split off as P5.27a. Targeted checks on 9ef3a39: typecheck (web) and eslint on the changed files pass; tests/renderer/import/corrections.test.tsx gains the History tab tests, written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.28 The sweep dialog
+- [x] P5.27a The History tab draws the historic periods — bac0a96
+  - Why: §4.2; split from P5.27 under rule 2: P5.27's three code files are the tab, its hook and the test, and the screen shell's History tab still shows P5.24's interim count panel (`src/renderer/src/screens/import/CorrectionsScreen.tsx`, `TabBody`'s `history` branch), so drawing the tab there is a fourth code file
+  - Files: `src/renderer/src/screens/import/CorrectionsScreen.tsx`
+  - Depends on: P5.27
+  - Acceptance: the History tab (`tab` `history`) draws `HistoryTab` in place of the interim count panel, and its own states (loading, error, "No historic periods", the client search, the groups) replace the panel's; the other tabs, the tiles, the badges and *Nothing is waiting* are unchanged; nothing opens a dialog or reads a client's deadlines at load (the search reads them only once something is typed), so the smoke's h1 still settles within 8 s.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): show the historic periods on Import corrections`
+  - Note: The History tab now draws HistoryTab in place of P5.24's interim count panel, with the tab's own loading, error, No historic periods, client search and group states; the tiles, badges, other tabs and Nothing is waiting are unchanged, and nothing opens a dialog or reads a client's deadlines at load (the search reads them only once something is typed). Targeted checks on bac0a96: typecheck (web) and eslint on the changed file pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.28 The sweep dialog — 20e20e7
   - Why: §6.4; OD-52
   - Files: `src/renderer/src/screens/import/SweepDialog.tsx` (new), `src/renderer/src/screens/import/useSweep.ts` (new), `tests/renderer/import/corrections.test.tsx`
   - Depends on: P5.27, P5.15b
@@ -7866,8 +8085,19 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): the sweep dialog`
+  - Note: Built SweepDialog and its hook useSweep: every kind of deadline is counted first at any age with deadlines.sweep previews, and each with something past due is a row with Older than (365 days to start with, checked as a whole number up to 18,262), RadioCards for Mark filed on the due date (Mark paid for a payment), Treat as history or Leave open (the default; VAT returns and MTD updates offer only Treat as history and Leave open, saying HMRC fills in the real filing dates once it is connected, OD-52) and its live count from a preview taken as the days and choice settle; kinds with nothing past due are counted under the rows. Apply asks with the totals (Mark 97 accounts periods filed on their due date and treat 140 confirmation statements as history?), sweeps each kind chosen in turn, invalidates the deadlines, the tiles' summary, the data issues and the previews, and says the counts and any left open in its toast; a refusal part way keeps the dialog open saying where it stopped. Opening it from the History tab's Sweep… is a fourth code file, split off as P5.28a. Targeted checks on 20e20e7: typecheck (web) and eslint on the changed files pass; tests/renderer/import/corrections.test.tsx gains the sweep dialog tests, written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.29 The logins tab: the passwords panel from any workbook, plus orphan rows
+- [x] P5.28a The History tab opens the sweep dialog — e2cd06c
+  - Why: §4.2 (*History*: **Sweep…**), §6.4; split from P5.28 under rule 2: P5.28's three code files are the dialog, its hook and the test, and the History tab's **Sweep…** only sets `useHistoryTab`'s `sweeping` (P5.27), so drawing `SweepDialog` from the tab (`src/renderer/src/screens/import/HistoryTab.tsx`) is a fourth code file
+  - Files: `src/renderer/src/screens/import/HistoryTab.tsx`, `tests/renderer/import/corrections.test.tsx`
+  - Depends on: P5.28
+  - Acceptance: while `sweeping` is true the History tab draws `SweepDialog`, closed through `closeSweep` (Cancel, Escape, the × or a finished sweep); pressing **Sweep…** opens it whether or not there are historic periods; nothing opens at load, so the smoke's h1 still settles within 8 s; after a sweep the tab's count follows, since the sweep invalidates `import.heldSummary`; the test drives **Sweep…** from the tab to the dialog and back.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): open the sweep from the History tab`
+  - Note: The History tab draws SweepDialog while useHistoryTab's sweeping is set, closed through closeSweep (Cancel, Escape, the close button or a finished sweep); Sweep… opens it with or without historic periods, nothing opens or is counted at load, and a sweep's invalidation of import.heldSummary makes the tab's count follow. Targeted checks on e2cd06c: typecheck (web) and eslint on the changed files pass; tests/renderer/import/corrections.test.tsx gains the tab-to-dialog tests, written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.29 The logins tab: the passwords panel from any workbook, plus orphan rows — 9d6e5a1
   - Why: §8
   - Files: `src/renderer/src/screens/import/LoginsTab.tsx` (new), `src/renderer/src/screens/import/useLoginsTab.ts` (new), `tests/renderer/import/corrections.test.tsx`
   - Depends on: P5.26, P3.94a, OD-24
@@ -7875,127 +8105,251 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): the logins tab`
+  - Note: Built the Logins tab and its hook (LoginsTab.tsx, useLoginsTab.ts): Choose the workbook… calls import.chooseFile and hands a recognised workbook's token to the existing PasswordsPanel (Preview the passwords, the outcomes, the vault banners and VaultUnlock, permission in one step, Load, under the passwords' read-only note), started afresh for each file, with no preview of the import and no Import button; a file that isn't the workbook gets the Import flow's Workbook not recognised banner and no panel, and a cancelled dialog changes nothing. A second card, Logins held with no client, lists import.heldList { kind: 'login' } (Row, Client ref, User ID masked in main, Expires, Status): Show calls import.revealHeld through withReauth with HELD_REVEAL_ACTIONS.login and expands the row to the user ID, the system, when it was last checked and the notes, with the toast This look is recorded in the audit log; Attach to a client… (a WriteButton) opens AttachHeldDialog for the row as it was when pressed, offered whether or not the user ID can be shown, since main needs only the client. Drawing the tab on the screen is a fourth code file, split off as P5.29a. The Logins waiting tile follows a passwords preview made here only when the screen is read again (usePasswordsPanel doesn't invalidate import.heldSummary; another file). Targeted checks on 9d6e5a1: typecheck (web) and eslint on the changed files pass; tests/renderer/import/corrections.test.tsx gains the Logins tab tests, written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.30 Entry points: the done panel, Settings → Import, and the report
-  - Why: §4.3
-  - Files: `src/renderer/src/screens/import/ImportFlow.tsx` (or `ImportFlowView.tsx` after P3.94), `src/renderer/src/screens/settings/ImportSection.tsx`, `tests/renderer/import/screens.test.tsx`
+- [x] P5.29a The Logins tab draws the workbook's passwords and the held logins — f73e0e9
+  - Why: §4.2, §8; split from P5.29 under rule 2: P5.29's three code files are the tab, its hook and the test, and the screen shell's Logins tab still shows P5.24's interim count panel (`src/renderer/src/screens/import/CorrectionsScreen.tsx`, `TabBody`'s `logins` branch), so drawing the tab there is a fourth code file
+  - Files: `src/renderer/src/screens/import/CorrectionsScreen.tsx`
+  - Depends on: P5.29
+  - Acceptance: the Logins tab (`tab` `logins`) draws `LoginsTab` in place of the interim count panel, and its own parts (**Choose the workbook…** with the passwords panel, the "Workbook not recognised" banner, and the held logins' loading, error and "No logins are held" states) replace the panel's; the other tabs, the tiles, the badges and *Nothing is waiting* are unchanged; nothing opens a dialog or asks for a password at load (the file dialog waits for its button, Show asks only when pressed), so the smoke's h1 still settles within 8 s.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): show the logins on Import corrections`
+  - Note: The Logins tab now draws LoginsTab in place of P5.24's interim count panel: Choose the workbook… with the passwords panel and the Workbook not recognised banner, and the logins held with no client with their own loading, error and No logins are held states; the tiles, badges, other tabs and Nothing is waiting are unchanged, and nothing opens a dialog or asks for a password at load (the file dialog waits for its button, Show asks only when pressed). Targeted checks on f73e0e9: typecheck (web) and eslint on the changed file pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.30 Entry points: the done panel, Settings → Import, and the report — 5d75852
+  - Why: §4.3. Split under plan rule 2: since P3.94 the flow is a hook (`useImportFlow.ts`, the calls and `navigate`) and a view (`ImportFlowView.tsx`, OD-2 strict: no store), the done panel's assurance date comes from `import.heldSummary` (a query in the hook), and the report's *Held for later* lines are drawn in `kit.tsx`'s `ReportView`; with Settings → Import and the test that makes five code files. The done panel and Settings → Import are this task; the report's link and the tests are P5.30a
+  - Files: `src/renderer/src/screens/import/useImportFlow.ts`, `src/renderer/src/screens/import/ImportFlowView.tsx`, `src/renderer/src/screens/settings/ImportSection.tsx`
   - Depends on: P5.24
-  - Acceptance: the done panel gains the assurance sentence and **Open Import corrections** (`navigate('importCorrections')`); Settings → Import shows **Import again** and **Open Import corrections** (test id `import-section-open` stays on the first); the report's *Held for later* lines get a callback-driven **Open Import corrections** link rendered by the host, so `kit.tsx` stays free of `navigate`.
+  - Acceptance: the done panel gains the assurance sentence (`correctionsAssurance()` with `import.heldSummary`'s `nextExpiry`, read once the commit is done; the retention period if it can't be read) and **Open Import corrections** (`navigate('importCorrections')`, from the hook; not in the setup wizard, which draws in place of the app); Settings → Import shows **Import again** and **Open Import corrections** (test id `import-section-open` stays on the first; the second once any import has been made).
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): reach Import corrections from the import, the report and Settings`
+  - Note: The import's done panel shows the sentence that nothing is lost, dated by import.heldSummary's soonest deletion day (read once the commit is done; the retention period if it can't be read), and Open Import corrections (useImportFlow's openCorrections, to importCorrections; not in the setup wizard, which draws in place of the app); Settings → Import's button becomes Import again (import-section-open) and, once an import has been made, Open Import corrections. Split under plan rule 2: the report's Held for later link and the tests are P5.30a. The Passwords and Login IDs lines' Loaded later text (src/main/import/adapters/master-workbook.ts) still names the old Settings button, Import again, or load the passwords: outside this task's files, left for a later task. Targeted checks on 5d75852: typecheck (web) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
-- [ ] P5.31 Leave out clients or sheets before importing
-  - Why: §5
-  - Files: `src/renderer/src/screens/import/LeaveOutPanel.tsx` (new), `src/renderer/src/screens/import/useImportFlow.ts` (P3.94's hook; or `ImportFlow.tsx` if not yet split), `tests/renderer/import/screens.test.tsx`
+- [x] P5.30a Open Import corrections from the report's Held for later, and the tests — ed9b730
+  - Why: P5.30, split under plan rule 2; §4.3: the report's *Not imported, and why* fold says where each held line is dealt with, and the host passes the action, so the fold stays visual
+  - Files: `src/renderer/src/screens/import/kit.tsx`, `src/renderer/src/screens/import/ImportFlowView.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P5.30
+  - Acceptance: `ReportView` takes an optional `heldAction` (a render function given each *Held for later* line), drawn under that line's *Loaded later*, and `kit.tsx` stays free of `navigate`; `ImportFlowView` passes one that draws **Open Import corrections** calling the hook's `openCorrections` (not in the setup wizard); *Left out* lines get none. The tests assert: the done panel shows the assurance sentence with `import.heldSummary`'s date and **Open Import corrections** goes to `importCorrections`, and the wizard's done panel has the sentence but no button; Settings → Import shows **Import again** (`import-section-open`, to `import`) and **Open Import corrections** (to `importCorrections`); the report's held line has **Open Import corrections** (to `importCorrections`), the left-out line none, and the fold no other action.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): open Import corrections from the report's held lines`
+  - Note: The report's Held for later lines take the host's heldAction under their Loaded later (Left out lines none; kit.tsx moves nowhere itself), and ImportFlowView passes Open Import corrections, named for the line, calling openCorrections (not in the setup wizard); screens.test.tsx covers the held lines' way and the fold's only other button, the done panel's sentence with import.heldSummary's date (the retention period when it can't be read) and its way to importCorrections, the wizard's sentence without a way, and Settings → Import's Import again and Open Import corrections. Targeted checks on ed9b730: typecheck (web) and eslint on the changed files pass; the tests are written but not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
+
+- [x] P5.31 Say what a preview may leave out — 8ba786a
+  - Why: §5. Split under plan rule 2: the panel lists the optional sheets the workbook has and the clients with a *Needs fixing* issue, which nothing the renderer is given names (the report's issue groups carry three examples each, and `ImportFileToken.sheets` is empty for a recognised workbook), so the preview names them first; and since the screen was split into a hook and a view (P3.94's containers), the panel, `useImportFlow.ts` and `ImportFlowView.tsx` make three more files. What may be left out is this task; the panel, the hook and the view are P5.31a; the report's *Left out on purpose* and the test are P5.31b
+  - Files: `src/shared/contracts/import.ts` (`ImportLeaveOutChoices`, `ImportPreview.canLeaveOut`), `src/main/import/service.ts` (`preview`), `tests/renderer/import/screens.test.tsx` (the typed preview fixture gains `canLeaveOut`)
   - Depends on: P5.9, P5.30
-  - Acceptance: under the report, **Leave out…** opens a panel with the optional sheets (tick boxes) and the clients that have a *Needs fixing* issue (search, tick boxes); **Preview again with these left out** re-runs `import.preview` with `omit`; the report then shows *Left out on purpose* with the cascade; the Import button sends the same omission; the test asserts `import.preview` is called with the chosen keys and `import.commit` after it.
-  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: `import.preview` returns `canLeaveOut`: `sheets`, the optional sheets the workbook has (read by the master workbook's adapter, never one of `REQUIRED_SHEETS`), in the workbook's order, with any the preview leaves out; `clients`, every client with an open or in-progress issue that needs fixing (severity `error`) and every client the preview leaves out, by CLIENT_ID in order, each with its name (null when the workbook has no such client) and how many such issues it has; nothing else in the preview changes.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): say what a preview may leave out`
+  - Note: import.preview returns canLeaveOut: the optional sheets the workbook has (never a required one), in its order, and every client with an open or in-progress issue that needs fixing, by CLIENT_ID with its name and count, what the preview already leaves out staying listed; the renderer's typed preview fixture gains it. Split under plan rule 2: the panel, hook and view are P5.31a, the report's Left out on purpose and the test P5.31b. Targeted checks on 8ba786a: typecheck (node and web) and eslint on the changed files pass; no test was run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). No main test pins canLeaveOut yet (none asked for).
+
+- [x] P5.31a Leave out clients or sheets before importing — 3bfc00d
+  - Why: §5; P5.31 split under plan rule 2
+  - Files: `src/renderer/src/screens/import/LeaveOutPanel.tsx` (new, presenter), `src/renderer/src/screens/import/useImportFlow.ts`, `src/renderer/src/screens/import/ImportFlowView.tsx`
+  - Depends on: P5.31
+  - Acceptance: under the report, **Leave out…** opens a panel with the preview's optional sheets (tick boxes) and the clients that have a *Needs fixing* issue (search, tick boxes), ticked as the report leaves them out; **Preview again with these left out** re-runs `import.preview` with `omit` (none when nothing is ticked), and Try again repeats that request; the Import button sends the omission the report was made with (its `leftOut` clients and sheets), and none when nothing is left out; choosing a file starts with nothing left out.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): leave chosen clients and sheets out of an import`
+  - Note: Under the report, Leave out… opens LeaveOutPanel with the preview's optional sheets and the clients with an issue that needs fixing (search on name and CLIENT_ID), each a tick box ticked as the report leaves them out; Preview again with these left out re-runs import.preview with omit (none when nothing is ticked) and Try again repeats that request; Import sends the omission the report was made with (its leftOut), none when nothing is left out; a new file starts with nothing left out. The panel is drawn in the wizard's step too. Targeted checks on 3bfc00d: typecheck (web) and eslint on the three changed files pass; no test was run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). The report's Left out on purpose and the test are P5.31b.
 
-- [ ] P5.32 The left-out and issues tabs, and the screenshots
-  - Why: §4.2; `tests/renderer/import/screenshots.mjs` documents the import screens
-  - Files: `src/renderer/src/screens/import/LeftOutTab.tsx` (new, with its hook inlined as a `useLeftOut` export of `useCorrections.ts`), `src/renderer/src/screens/import/IssuesTab.tsx` (new), `tests/renderer/import/screenshots.mjs`
+- [x] P5.31b Show what the report leaves out on purpose, and the tests — ca0dc5e
+  - Why: §5 (*Left out on purpose*, as the Markdown has it since P5.8); P5.31 split under plan rule 2
+  - Files: `src/renderer/src/screens/import/kit.tsx` (`ReportView`), `tests/renderer/import/screens.test.tsx`
+  - Depends on: P5.31a
+  - Acceptance: the report shows *Left out on purpose* when it leaves anything out: how many clients and sheets, what leaving the clients out also leaves out per register (the cascade), which they are, and "Run the import again without them to bring them in: only what is missing is added."; the test chooses the workbook, opens **Leave out…**, ticks a sheet and a client found by the search, previews again, sees *Left out on purpose* with the cascade, imports, and asserts `import.preview` is called with the chosen keys and `import.commit` after it with the same omission.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): show what the report leaves out on purpose`
+  - Note: ReportView shows Left out on purpose near the top when the preview leaves anything out: how many clients and sheets, what leaving the clients out also leaves out per register (the cascade without the clients' own rows), which they are, and 'Run the import again without them to bring them in: only what is missing is added.'; the Import screen's test ticks a sheet and a client found by the search, previews again, reads the section, sees the panel ticked as the report leaves them out, imports, and asserts import.preview was called with the chosen keys and import.commit after it with the same omission. Targeted checks on ca0dc5e: typecheck (web) and eslint on the two changed files pass; no test was run, the new one included, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P5.32 The left-out and issues tabs, and the screenshots — 8da4f11
+  - Why: §4.2; `tests/renderer/import/screenshots.mjs` documents the import screens. Split under plan rule 2: the two tabs' hooks go in `useCorrections.ts` (a third file the entry didn't count), and drawing the tabs on the screen is `CorrectionsScreen.tsx` (`TabBody`'s `issues` and `leftOut` branches still show P5.24's interim panels), with the screenshot script that makes five code files. The two tabs and their hooks are this task; drawing them and the screenshots are P5.32a, as P5.29a did for the Logins tab
+  - Files: `src/renderer/src/screens/import/LeftOutTab.tsx` (new, with its hook inlined as a `useLeftOut` export of `useCorrections.ts`), `src/renderer/src/screens/import/IssuesTab.tsx` (new, its hook a `useIssuesTab` export of the same file), `src/renderer/src/screens/import/useCorrections.ts`
   - Depends on: P5.31, P5.33a
-  - Acceptance: the left-out tab lists each batch's `omitted` (clients, sheets, cascade) with **Import again** → `import`; the issues tab shows counts by kind from `issues.summary` (P5.33) with **Open the register** → `issues { source: 'import', kind }`; the screenshot script visits `#/importCorrections?tab=…` for every tab in Day and Night.
+  - Acceptance: the left-out tab lists each batch's `omitted` (clients, sheets, cascade), newest first, with **Import again** → `import`, "No imports yet" before any import and "Nothing was left out" when none left anything out; the issues tab shows counts by kind from `issues.summary` (P5.33b) for the import's issues with **Open the register** → `issues { source: 'import', kind }` (and the card's own on `issues { source: 'import' }`), saying how many open issues came from other checks; each tab has its own loading and error states.
   - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/corrections-screen`
   - Commit: `feat(import): the left-out and issues tabs`
+  - Note: The Data issues tab (IssuesTab.tsx) counts the open issues the import raised by kind from issues.summary, each with Open the register on issues { source: 'import', kind } and the card's own on every import kind, saying how many open issues came from other checks; the Left out tab (LeftOutTab.tsx) lists each import's omitted clients, sheets and cascade from import.status, newest first and marked undone or in place, with Import again to import, No imports yet and Nothing was left out; their hooks useIssuesTab and useLeftOut are exports of useCorrections.ts, each tab with its own loading and error states. Split under plan rule 2: drawing the tabs on the screen and the screenshots are P5.32a (P5.38 now depends on it). Targeted checks on 8da4f11: typecheck (web) and eslint on the three changed files pass; no test was run (none asked for), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P5.32a Import corrections draws the issues and left-out tabs, and the screenshots — 0023757
+  - Why: §4.2; P5.32 split under plan rule 2: `CorrectionsScreen.tsx`'s `TabBody` still draws P5.24's interim panels for `issues` and `leftOut`, and `tests/renderer/import/screenshots.mjs` documents the import screens
+  - Files: `src/renderer/src/screens/import/CorrectionsScreen.tsx`, `tests/renderer/import/screenshots.mjs`
+  - Depends on: P5.32
+  - Acceptance: the Data issues tab (`tab` `issues`) draws `IssuesTab` and the Left out tab (`tab` `leftOut`) draws `LeftOutTab` in place of the interim panels; the other tabs, the tiles, the badges and *Nothing is waiting* are unchanged, and nothing opens a dialog or asks for a password at load, so the smoke's h1 still settles within 8 s; the screenshot script visits `#/importCorrections?tab=…` for every tab (`emails`, `history`, `logins`, `issues`, `leftOut`) in Day and Night, after its import.
+  - Verify: `npm test -- tests/renderer/import`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/corrections-screen`
+  - Commit: `feat(import): show the data issues and what was left out on Import corrections`
+  - Note: Import corrections' Data issues and Left out tabs now draw IssuesTab and LeftOutTab in place of P5.24's interim panels, the other tabs, the tiles, the badges and Nothing is waiting unchanged, and nothing opens a dialog or asks for a password at load; the import screenshot script visits #/importCorrections?tab=… for every tab (emails, history, logins, issues, leftOut) in Day and Night after its import, whose Left out tab shows Nothing was left out since the script's import leaves nothing out. Targeted checks on 0023757: typecheck (web) and eslint on the two changed files pass; the screenshot script was not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026: no testing).
 
 ### 5F. The data-issues workbench
 
-- [ ] P5.33 A kind facet and one label map for issue kinds
-  - Why: §9 row 1; `kind` has no label, filter or facet in the register (`src/main/records/aml/issues.ts:211-222`); labels live only in the import report (`report.ts:19-45`)
-  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `src/main/import/core/report.ts`
+- [x] P5.33 One label map for data issue kinds — 58be1c3
+  - Why: §9 row 1; `kind` has no label, filter or facet in the register (`src/main/records/aml/issues.ts:211-222`); labels live only in the import report (`report.ts:19-45`). Split under plan rule 2: a contract holds no function (04 §4.5, the lint rule since P2.40), so `issueKindLabel()` lives in `src/shared/domain/aml.ts`, which the aml contract re-exports; and the contract's new fields need the typed fixtures in `tests/renderer/aml/screens.test.tsx` changed with them, a fourth and fifth file. The label map and the report are this task; the filter, the facet and the counts are P5.33b
+  - Files: `src/shared/domain/aml.ts`, `src/main/import/core/report.ts`
   - Depends on: P2.53
-  - Acceptance: `ISSUE_KIND_LABELS` and `issueKindLabel()` move to the aml contract (pattern kinds `<field>_check`, `firm_*_check`, `workbook_<table>` covered); the report imports them; `IssueListQuery` gains `kind`; `IssueFacets` gains `kinds: Array<{ kind; label; count }>` within scope; `issues.summary` gains `byKind` for open issues; `DataIssue` gains `kindLabel`.
+  - Acceptance: `ISSUE_KIND_LABELS` and `issueKindLabel()` move to `src/shared/domain/aml.ts`, re-exported by the aml contract (pattern kinds `<field>_check`, `firm_*_check`, `workbook_<table>` covered; any other kind reads as its key in words, as `issueSourceLabel()` does); the report imports them from there and keeps no map of its own; the report's labels for the kinds it named are unchanged.
   - Verify: `npm test -- tests/main/aml tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
-  - Commit: `feat(aml): filter and count data issues by kind`
+  - Commit: `feat(aml): one label map for data issue kinds`
+  - Note: ISSUE_KIND_LABELS and issueKindLabel() moved from the import report to src/shared/domain/aml.ts (re-exported by the aml contract), covering workbook_<table>, firm_<field>_check and <field>_check, with any other kind read as its key in words; the report imports the function and keeps no map of its own. Split under plan rule 2: the filter, facet and counts are P5.33b. Targeted checks on 58be1c3: typecheck (node and web) and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.33a The kind select and column
-  - Why: §9 row 1
-  - Files: `src/renderer/src/screens/data/IssuesScreen.tsx` (or its hook after §3G), `src/renderer/src/screens/aml/IssuesTable.tsx`, `tests/renderer/aml/screens.test.tsx` (or the issues screen's test file)
+- [x] P5.33b Filter and count data issues by kind — fd81ea6
+  - Why: P5.33, split under plan rule 2; §9 row 1: `kind` has no filter or facet in the register (`src/main/records/aml/issues.ts:211-222`)
+  - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `tests/renderer/aml/screens.test.tsx` (its typed `DataIssue`, `IssueList` and `IssueSummary` fixtures gain the new fields)
   - Depends on: P5.33
-  - Acceptance: a Kind `Select` fed by the facet (label and count), the `kind` route param, a Kind column (`hideBelow: 'lg'`), and the dialog shows the kind label.
+  - Acceptance: `IssueListQuery` gains `kind`; `IssueFacets` gains `kinds: Array<{ kind; label; count }>` within scope (the search, severity, source and client applied, the kind filter itself left out; counted in the view; the chosen kind always listed); `issues.summary` gains `byKind` for open and in-progress issues, by source and kind with the kind's label; `DataIssue` gains `kindLabel`.
+  - Verify: `npm test -- tests/main/aml tests/renderer/aml`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): filter and count data issues by kind`
+  - Note: issues.list takes a kind and returns the kinds facet (counted in the view, the kind filter itself left out, the chosen kind always listed), issues.summary gains byKind for open and in-progress issues by source and kind, and each DataIssue carries kindLabel; the renderer aml tests' typed fixtures gain the new fields. Targeted checks on fd81ea6: typecheck (node and web) and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). No new test of the filter, facet or counts was written (none asked for; no testing, 23 Nov 2026).
+
+- [x] P5.33a The kind select and column — 89f66f8
+  - Why: §9 row 1. Split under plan rule 2: since the screen, the table and the dialog were split into hooks and views (P3.94's containers), the select is drawn in `IssuesScreenView.tsx` from `useIssuesScreen.ts`, the column in `IssuesTableView.tsx` and the dialog in `IssueDialogView.tsx`, which with the test file makes five; the select, the route param and the column are this task, the dialog's kind label and the test are P5.33aa
+  - Files: `src/renderer/src/screens/data/useIssuesScreen.ts`, `src/renderer/src/screens/data/IssuesScreenView.tsx`, `src/renderer/src/screens/aml/IssuesTableView.tsx`
+  - Depends on: P5.33b
+  - Acceptance: a Kind `Select` fed by the facet (label and count), the `kind` route param (read once, as the other filters are, and taken off by **Clear**), `kind` sent to `issues.list`, and a Kind column (`hideBelow: 'lg'`) with the kind's label.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): show and filter issues by kind`
+  - Note: The Data issues screen has a Kind select fed by the kinds facet (label and count), read once from a kind route param, sent to issues.list and taken off by Clear, and the issues table a Kind column (hideBelow lg) with the kind's label; 02_AppFlow's route table names the param. Split under plan rule 2: the dialog's kind label and the tests are P5.33aa. Targeted checks on 89f66f8: typecheck (web) and eslint on the changed files pass; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.34 Change the status of every issue that matches the current filters
+- [x] P5.33aa The kind in the issue dialog, and the tests — abd9f49
+  - Why: P5.33a, split under plan rule 2; §9 row 1
+  - Files: `src/renderer/src/screens/aml/IssueDialogView.tsx`, `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.33a
+  - Acceptance: the issue dialog shows the kind's label (`kindLabel`) among its facts; the Data issues screen's test asserts that choosing a kind in the Kind select sends `kind` to `issues.list`, that a `kind` route param is sent on the first read and shown as chosen, that **Clear** takes it off, that the table shows the Kind column, and that the dialog shows the kind's label.
+  - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): show the kind of an issue in its dialog`
+  - Note: The issue dialog shows the kind's label among its facts, and the Data issues screen's tests cover the Kind select (choosing a kind sends it to issues.list, Clear takes it off), a kind route param sent on the first read and shown as chosen, the Kind column and the dialog's label. Targeted checks on abd9f49: typecheck (web) and eslint on the changed files pass; the tests were written but not run (no testing, 23 Nov 2026), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P5.34 Change the status of every issue that matches the current filters — 8d63d13
   - Why: §9 row 2; `issues.setStatus` takes ids only, ≤ 1,000 (`issues.ts:254-256`)
   - Files: `src/shared/contracts/aml.ts`, `src/main/records/aml/issues.ts`, `tests/main/aml/issues.test.ts`
-  - Depends on: P5.33
+  - Depends on: P5.33b
   - Acceptance: `IssueStatusInput` becomes `{ ids: number[] } | { query: IssueListQuery }` plus `status`, `reason?`, `preview?: true`; a query selection runs through the same scope and access checks row by row, caps at 5,000 (`invalid` above it), `preview: true` returns the count only; every change is audited per row inside one transaction plus a summary entry `issues.setStatusBulk` with the query and counts.
   - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): change every issue matching the filters in one step`
+  - Note: issues.setStatus takes the ticked ids (at most 1,000) or the register's query (at most 5,000, invalid above it, the query's limit unused), with preview: true returning only matched and would-change counts; a query selection reads issues.list's own filters, checks each issue with issueFor, audits each change in one transaction and adds one issues.setStatusBulk entry with the filters and counts, and the result gains matched (no issues are returned for a query or a preview). Targeted checks on 8d63d13: typecheck (node and web) and eslint on the changed files pass; tests/main/aml/issues.test.ts gains two cases but was not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.34a The count-first bulk bar
-  - Why: §9 row 2
-  - Files: `src/renderer/src/screens/aml/IssuesTable.tsx`, `src/renderer/src/screens/data/IssuesScreen.tsx` (or its hook), `tests/renderer/aml/screens.test.tsx`
+- [x] P5.34a The count-first bulk bar — 6b40c67
+  - Why: §9 row 2. Split under plan rule 2: since the table and the screen were split into hooks and views (P3.94's containers), the bulk bar's state is in `useIssuesTable.ts`, its drawing in `IssuesTableView.tsx` and the screen's filters in `useIssuesScreen.ts`, which with the test file makes four; the bar, its dialog and the screen's filters are this task (the list's filters and total reach the bar through `useIssueActions()`, which `IssuesScreenView.tsx` already passes, so `IssuesTable.tsx` and `IssuesScreenView.tsx` are unchanged), the test is P5.34aa
+  - Files: `src/renderer/src/screens/aml/useIssuesTable.ts`, `src/renderer/src/screens/aml/IssuesTableView.tsx`, `src/renderer/src/screens/data/useIssuesScreen.ts`
   - Depends on: P5.34
-  - Acceptance: with nothing ticked, the bulk bar offers **All 110 matching…** which previews the count, confirms ("Waive 110 issues of this kind?" with the reason box for waiving) and sends the query; ticked rows keep today's path.
+  - Acceptance: with nothing ticked, the bulk bar offers **All 110 matching…** (the list's total, once the list for the current filters has come, and more than one) which previews the count (`issues.setStatus` with the list's query and `preview: true`, again for each status chosen), confirms ("Waive 110 issues of this kind?" with the reason box for waiving; the issues already so are counted apart, and nothing can be confirmed when none would change or the count is refused, as above 5,000) and sends the query; ticked rows keep today's path; the client file's Issues tab and the issue dialog are unchanged.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): act on every matching issue from the bulk bar`
+  - Note: With nothing ticked, the Data issues screen's bulk bar offers All N matching… (the list's total once the list for the current filters has come, more than one): a dialog that chooses the status, previews the count with the list's query and preview: true for each status chosen, titles the change ("Waive 110 issues of this kind?"), counts the issues already so apart, shows a refused count (above 5,000) in its place, asks why when waiving and sends the query; ticked rows keep today's path, and 02_AppFlow §11.20 names the action. Split under plan rule 2: the test is P5.34aa. Targeted checks on 6b40c67: typecheck (web) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.35 Point an import finding at its record
+- [x] P5.34aa Test the count-first bulk bar — e914b9e
+  - Why: P5.34a, split under plan rule 2; §9 row 2
+  - Files: `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.34a
+  - Acceptance: the Data issues screen's test asserts that with nothing ticked the bar offers **All N matching…** with the list's total, that it previews with the list's query, the status and `preview: true`, that the dialog's title says how many would change ("Waive 110 issues of this kind?" with a kind chosen) and asks for a reason before waiving, that confirming sends `{ query, status, reason }` without `preview`, that a refused count (more than 5,000) is shown and can't be confirmed, and that ticking a row brings back today's bar.
+  - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `test(aml): the count-first bulk bar`
+  - Note: The Data issues screen's tests cover All N matching… with nothing ticked: the preview sent with the list's own filters, the status and preview: true (counted again for each status), the change's title ("Waive 110 issues of this kind?", "Resolve 6,200 matching issues?") with the issues already so counted apart, the reason asked before waiving, the query sent without preview on confirm, a refused count (above 5,000) shown in its place with the confirm disabled, and ticking a row bringing back today's bar. Targeted checks on e914b9e: typecheck (web) and eslint on the changed file pass; the tests were written but not run (no testing, 23 Nov 2026), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P5.35 Point an import finding at its record — 37da016
   - Why: §9 row 3; `entity_id` of an import finding is the workbook's row id (`project.ts:437`), so the target is a tab only (`issues.ts:105-115`)
   - Files: `src/main/records/aml/issues.ts`, `src/shared/contracts/aml.ts`, `tests/main/aml/issues.test.ts`
-  - Depends on: P5.33
+  - Depends on: P5.33b
   - Acceptance: `issueTarget` resolves `source = 'import'` findings through `import_links (source_system, entity_table, external_key)` to the CRM row and adds `recordId` to `target.params` when found; `IssueTarget` documents the param; unresolved findings keep today's tab-only target.
   - Verify: `npm test -- tests/main/aml tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): point an import finding at the record it concerns`
+  - Note: issueTarget now traces an import finding through import_links (the workbook row id as the external key, under the source system the issue's own link names) to the CRM row still on the issue's client and adds recordId to the client-file params (a PAYE scheme through its year row); IssueTarget documents the param, and untraced findings keep the tab-only target. Targeted checks on 37da016: typecheck (node and web) and eslint on the changed files pass; tests/main/aml/issues.test.ts gains the case but was not run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.35a Open the record on the client-file tabs that can
-  - Why: §9 row 3
-  - Files: `src/renderer/src/screens/practice/ClientReferencesTab.tsx` (or its presenter), `src/renderer/src/screens/compliance/ClientDeadlinesTab.tsx` (or its presenter), `tests/renderer/clients/screens.test.tsx` (or the two tabs' test files)
+- [x] P5.35a Open the record on the client-file tabs that can — e102dde
+  - Why: §9 row 3. Split under plan rule 2: the tabs get only `clientId`, so each reads `recordId` from the route in its screen hook (03_UI_Spec §7.1), and `GlassTable` has no way to mark a row, so the References tab's half is three files (the table's new optional prop, the tab's hook and its view); the Deadlines tab's half, which is its hook alone, and the two tabs' tests are P5.35aa
+  - Files: `src/renderer/src/components/ui/GlassTable.tsx`, `src/renderer/src/screens/practice/useClientReferencesTab.ts`, `src/renderer/src/screens/practice/ClientReferencesTabView.tsx`
   - Depends on: P5.35
-  - Acceptance: with `params.recordId`, the references tab scrolls to and highlights the reference row and the deadlines tab opens that deadline's dialog; other tabs ignore the param.
+  - Acceptance: `GlassTable` gains an optional, documented `highlightKey`: that row takes the selection's accent tint and bar, is marked `aria-current="true"` and is scrolled into view as it is first drawn (not again on a re-render or re-sort), with no state or effect added; with `params.recordId` on the client's own file naming one of its further references, the References tab marks that row and brings it into view; a `recordId` naming none of them, and every other tab, ignores the param; 02_AppFlow (the `clientFile` route and §11.17) and 03_UI_Spec §7.3 say so.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(clients): open the record a data issue points at`
+  - Note: GlassTable gains an optional highlightKey (the row takes the selection's accent tint and bar, aria-current, and is scrolled into view as it is first drawn, through a stable ref callback with no state or effect), and the client file's References tab reads recordId from the route in its hook and, on the client's own file, marks the further reference it names and brings it into view; a recordId naming none of them, and every other tab, ignores it; 02_AppFlow (the clientFile route, §11.17) and 03_UI_Spec §7.3 say so. Split under plan rule 2: the Deadlines tab's half and the two tabs' tests are P5.35aa. No issue target names a further reference yet (P5.35 traces import findings to deadlines, contacts, schemes, registrations and clients), so the References tab's half waits for one. Targeted checks on e102dde: typecheck (web) and eslint on the changed files pass (GlassTable's two warnings are its existing useState calls); the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.36 Next issue
-  - Why: §9 row 4; the dialog closes after every status change (`screens/aml/IssueDialog.tsx:31`)
-  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook after §3G), `tests/renderer/aml/screens.test.tsx`
+- [x] P5.35aa Open the deadline a data issue points at — ba8fe70
+  - Why: P5.35a, split under plan rule 2; §9 row 3
+  - Files: `src/renderer/src/screens/compliance/useClientDeadlinesTab.ts`, `tests/renderer/compliance/screens.test.tsx`, `tests/renderer/references/screens.test.tsx`
+  - Depends on: P5.35a
+  - Acceptance: with `params.recordId` on the client's own file naming one of the client's deadlines (open, historic, or filed and not needed), the Deadlines tab opens that deadline's dialog once the deadlines have come; closing it takes `recordId` out of the route (replaced, so Back doesn't reopen it); a deadline opened from a row still opens as today; a `recordId` naming none of them is ignored; 02_AppFlow §11.17 says so. The compliance test opens the pointed-at deadline and checks the route after closing; the references test checks that the pointed-at further reference is marked (`aria-current`) and scrolled to, and that a `recordId` naming none marks nothing.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/references`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(compliance): open the deadline a data issue points at`
+  - Note: The Deadlines tab reads recordId from the route in its hook: on the client's own file the deadline with that id (open, historic, or filed and not needed) opens in the deadline dialog once the deadlines have come, and closing it takes recordId out of the route, replaced so Back doesn't reopen it; a row still opens its own deadline, and a recordId naming none of them, or on another client's file, is ignored; 02_AppFlow (the clientFile route, §11.17) says so. The compliance test opens the pointed-at deadline and checks the route and Back after closing; the references test checks P5.35a's marked and scrolled-to further reference and that an unheld recordId, or another client's, marks nothing. Targeted checks on ba8fe70: typecheck (web) and eslint on the changed files pass; the tests were written but not run (no testing, 23 Nov 2026), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P5.36 Next issue — d864f82
+  - Why: §9 row 4; the dialog closes after every status change (`screens/aml/IssueDialog.tsx:31`). Split under plan rule 2: after the split of §3G the dialog is three files (its container, presenter and hook), and the two lists that open it must hand it their rows, so the dialog's half is here and the two lists and the test are P5.36a
+  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx`, `src/renderer/src/screens/aml/IssueDialogView.tsx`, `src/renderer/src/screens/aml/useIssueDialog.ts`
   - Depends on: P5.33a
-  - Acceptance: after a status change the dialog stays open on the next issue in the list (the previous one's new status is shown in a toast); **Next** and **Previous** buttons; Escape closes as before; the test walks three issues.
+  - Acceptance: `IssueDialog` takes an optional `issues` (the rows of the list it was opened from, in their order, as last read); given them, after a status change the dialog stays open on the next issue in the list (the previous one's new status is shown in the existing toast) and closes after the last; **Next** and **Previous** buttons with the issue's place in the list ("Issue 3 of 12"), shown when the list holds more than one, disabled while a change is on its way; the issue shown is read from the list as it stands, so a saved note or a new status shows; without `issues` the dialog behaves as today; Escape closes as before.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): work through issues without closing the dialog`
+  - Note: IssueDialog takes an optional issues prop (the rows of the list it was opened from): after a status change the dialog stays open on the next issue down, the existing toast saying the previous one's new status, and closes after the last; Previous and Next with the issue's place in the list (shown when it holds more than one, disabled while a change is on its way), and the issue shown read from the list as it stands, so a saved note or new status shows; without the rows it behaves as before, and Escape closes as before. Split under plan rule 2: the two lists that hand it their rows, 02_AppFlow §11.20 and the test that walks three issues are P5.36a. It walks the rows in the order the list read them, not a column sort the table applies on top. Targeted checks on d864f82: typecheck (web) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.37 Add and describe `data_issues.params_json` (aml migration 0703)
+- [x] P5.36a Walk the list an issue was opened from — cae961e
+  - Why: P5.36, split under plan rule 2; §9 row 4. The Data issues screen and the client file's Issues tab open the dialog with the issue alone, so it can't move down their lists until they hand it their rows
+  - Files: `src/renderer/src/screens/data/IssuesScreenView.tsx`, `src/renderer/src/screens/data/ClientIssuesTab.tsx`, `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.36
+  - Acceptance: both lists pass their rows to `IssueDialog` as `issues`; opened from either, a status change keeps the dialog open on the next issue of that list with the toast saying the previous one's new status, **Next** and **Previous** move through it, the last issue's change closes the dialog, and Escape closes it as before; the test walks three issues on the Data issues screen (resolve the first, move on to the second, waive it with a reason, back with **Previous**, on to the third with **Next**, resolve the last and the dialog closes) and checks Escape; 02_AppFlow §11.20 says so.
+  - Verify: `npm test -- tests/renderer/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): walk the list an issue was opened from`
+  - Note: The Data issues screen and the client file's Issues tab hand their rows to the issue dialog, so a status change keeps it open on the next issue of the list (the toast saying the previous one's new status), Previous and Next move through it, the last change closes it and Escape closes it as before; 02_AppFlow §11.20 says so. tests/renderer/aml/screens.test.tsx walks three issues on the Data issues screen (Escape changing nothing, Next and Previous with the place in the list, resolve, waive with a reason, the last resolve closing the dialog). Targeted checks on cae961e: typecheck (web) and eslint on the changed files pass; the test was written but not run (no testing, 23 Nov 2026), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P5.37 Add and describe `data_issues.params_json` (aml migration 0704; the proposed 0703 went to `0703_instant_shape`) — 6abbbfc
   - Why: §9 row 5; the alternative value exists only in the text; `CLAUDE.md` (*Schema changes only through migrations*: described in `05_Schema.md` and the import data dictionary in the same task)
-  - Files: `src/main/db/migrations/0700_aml/0703_issue_params.ts` (new, proposed id), `src/main/db/migrations/0700_aml/index.ts`, `src/shared/contracts/import-dictionary.ts`; `src/main/db/schema.generated.ts` (regenerated, not counted: OD-60); `docs/05_Schema.md` §4.1, §6.5.2 — the document edits are not code files
-  - Depends on: P5.33
+  - Files: `src/main/db/migrations/0700_aml/0704_issue_params.ts` (new; the proposed id 0703 was taken), `src/main/db/migrations/0700_aml/index.ts`, `src/shared/contracts/import-dictionary.ts`; `src/main/db/schema.generated.ts` (regenerated, not counted: OD-60); `docs/05_Schema.md` §4.1, §6.5.2 — the document edits are not code files
+  - Depends on: P5.33b
   - Acceptance: `ALTER TABLE data_issues ADD COLUMN params_json TEXT CHECK (params_json IS NULL OR json_valid(params_json))`; the dictionary lists `params_json` under `hidden`; `05_Schema.md` §6.5.2 gains the column and §4.1 the aml range's new migration; `tests/main/migrate.test.ts`, `tests/main/schema.test.ts` and `tests/main/import/explorer.test.ts` pass unchanged; the generated types carry the column.
   - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/import/explorer.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): add params_json to data_issues`
+  - Note: Aml migration 0704_issue_params adds data_issues.params_json (TEXT, NULL or json_valid), hidden in the dictionary, described in 05_Schema.md §4.1 and §6.5.2 and 07 §9 row 5, with schema.generated.ts regenerated (DataIssuesRow carries params_json); the proposed id 0703 was already 0703_instant_shape, so it is 0704. Targeted checks on 6abbbfc: typecheck (node and web) and eslint on the changed files pass; the migrate, schema and explorer tests, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.37a Fill the params for the two choose-a-value kinds
+- [x] P5.37a Fill the params for the two choose-a-value kinds — baaa837
   - Why: §9 row 5
-  - Files: `src/main/import/core/project.ts`, `tests/main/import/workbook.test.ts`
+  - Files: `src/main/import/core/project.ts`, `src/main/import/core/canonical.ts` (the finding's `choice`, which the adapter needs to hand the two values over), `tests/main/import/workbook.test.ts`; the adapter's part, a fourth code file, is P5.37aa (rule 2)
   - Depends on: P5.37
-  - Acceptance: `conflicting_value` findings carry `{ table, column, kept, other }` and `due_date_differs_from_rule` findings carry `{ workbook: CivilDate, rule: CivilDate }` in `params_json` (the import intent includes the column; the schema-drift guard passes); a test reads both back.
+  - Acceptance: `conflicting_value` findings carry `{ table, column, kept, other }` and `due_date_differs_from_rule` findings carry `{ workbook: CivilDate, rule: CivilDate }` in `params_json` (the import intent includes the column; the schema-drift guard passes); a test reads both back. A sealed value (the NINO, the authentication code) is never written in clear: its issue's `params_json` is NULL. Here the conflicting-value mapping is proved through `project()` with a finding that carries its `choice`; P5.37aa makes the adapter set it.
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(import): carry both values on a choose-a-value finding`
+  - Note: The canonical finding gains an optional choice (the two values a choose-a-value finding offers), and the projection writes it to data_issues.params_json on every data issue intent: { table, column, kept, other } for conflicting_value, each as the column holds it and NULL for a sealed NINO or authentication code, and { workbook, rule } for due_date_differs_from_rule; 05 §6.5.2 describes it. The adapter's part, a fourth code file, is split to P5.37aa. Targeted checks on baaa837: typecheck (node) and eslint on the changed files pass; tests/main/import/workbook.test.ts (the due-date params read back from the register, the conflicting-value mapping through project()), the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.37b Use the other value in one step: the service
+- [x] P5.37aa The workbook's conflicting-value findings name both values — 88ad015
+  - Why: §9 row 5; split from P5.37a under rule 2 (the canonical `choice`, the projection, the adapter and the test were four code files)
+  - Files: `src/main/import/adapters/master-workbook.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P5.37a
+  - Acceptance: the master workbook adapter's three `conflicting_value` findings (a client reference read twice, a director's personal code, a PAYE scheme's Accounts Office reference) carry `choice: { of: 'value', record, field, kept, other }`, `kept` the value the bundle carries and `other` the one set aside; after a commit, a workbook giving one client two valid Corporation Tax UTRs leaves a `conflicting_value` issue whose `params_json` is `{ table: 'clients', column: 'ct_utr', kept, other }`, and one giving a client two NINOs leaves it NULL; a test reads both back.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(import): name both values on the workbook's conflicting-value findings`
+  - Note: The master workbook adapter's three conflicting_value findings (a client reference read twice, a director's personal code, a PAYE scheme's Accounts Office reference) carry choice { of: 'value', record, field, kept, other }, kept the value the bundle carries and other the one set aside; the test reads them from the bundle and, after a commit, a second CT UTR's params_json and a second NINO's NULL. Targeted checks on 88ad015: typecheck (node) and eslint on the changed files pass; tests/main/import/workbook.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P5.37b Use the other value in one step: the service — eab7401
   - Why: §9 row 5
   - Files: `src/shared/contracts/aml.ts` (the request type; no channel yet), `src/main/records/aml/issues.ts`, `tests/main/aml/issues.test.ts`
-  - Depends on: P5.37a
+  - Depends on: P5.37a, P5.37aa
   - Acceptance: `applyValue(db, actor, { id, choice: 'other' | 'rule' }, now)` returns the `DataIssue`; for `conflicting_value` it writes `other` to the named client column through the clients domain's save path (never raw SQL on another domain's table); for `due_date_differs_from_rule` it sets the deadline's `due_date` to the rule's date with a basis sentence through compliance; then resolves the issue; audited through the domain that wrote plus `issues.applyValue`; refused `conflict` when `params_json` is missing; tests cover both kinds, the audit entries and the refusal.
   - Verify: `npm test -- tests/main/aml`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): apply the other value of a choose-a-value issue`
+  - Note: applyValue (src/main/records/aml/issues.ts) puts a choose-a-value issue right in one step from its params_json and resolves it: 'other' writes the value set aside through the clients domain's save path (clients.update for a client reference, saveContact or savePayrollScheme for the contact or PAYE scheme holding the value kept), 'rule' makes the deadline the finding's workbook row became (import_links) due on the rule's date through compliance's editDeadline (a manager's override, basis sentence naming the workbook's date); the writing domain audits its change and the resolution is audited as issues.applyValue; refused conflict without params_json (a sealed value, another kind) or when the record holds neither value now, invalid for the wrong choice, and applied again it changes nothing; the contract gains ISSUE_VALUE_CHOICES and IssueApplyValueInput (no channel: P5.37c). DataIssue does not carry the two values yet, so P5.37d's dialog will need them added to show both. Targeted checks on eab7401: typecheck (node) and eslint on the changed files pass; tests/main/aml/issues.test.ts (both kinds, the audit entries, the refusals) was written but not run (no testing, 23 Nov 2026), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.37c `issues.applyValue`: declare, handle and prove the channel
+- [x] P5.37c `issues.applyValue`: declare, handle and prove the channel — c0fdf56
   - Why: §9 row 5; no task classified this channel before P1.16f, so the access matrix would have failed on it
   - Files: `src/shared/contracts/aml.ts`, `src/main/ipc/aml.ts`, `tests/main/access/compliance-aml.test.ts`
   - Depends on: P5.37b, P1.47a
@@ -8003,26 +8357,39 @@ Every rendering file here is a presenter with a hook beside it (the presenter ra
   - Verify: `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/contract.test.ts tests/main/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): add the issues.applyValue channel`
+  - Note: Declared issues.applyValue in the aml contract (write, refused while read-only; IssueApplyValueInput to DataIssue) and handled it in src/main/ipc/aml.ts with P5.37b's applyValue; a proveClientScoping() fixture in tests/main/access/compliance-aml.test.ts (a conflicting CT UTR on the seeded client, its two values in params_json) classifies it client-scoped per P1.47a, with no ACCESS entry, and a second check shows the outsider refused forbidden with the client's CT UTR and the issue left as they were while Sam's call writes the other value and resolves it. Targeted checks on c0fdf56: typecheck (node and web) and eslint on the changed files pass; tests/main/access/compliance-aml.test.ts was written but not run (no testing, 23 Nov 2026), and the access matrix, contract test, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P5.37d The one-click fixer in the dialog
-  - Why: §9 row 5
-  - Files: `src/renderer/src/screens/aml/IssueDialog.tsx` (or its presenter and hook), `tests/renderer/aml/screens.test.tsx`
+- [x] P5.37d The one-click fixer in the dialog — a2256f9
+  - Why: §9 row 5. Split under plan rule 2: `DataIssue` did not carry the two values (P5.37b's note), so the dialog needs them declared on the contract, drawn by its presenter and offered by its hook, and the register filling them from `params_json` with the main and renderer tests would make five code files; the contract and the dialog's half are here, and the register's mapping and the tests are P5.37da
+  - Files: `src/shared/contracts/aml.ts` (`DataIssue.values`, `IssueValues`), `src/renderer/src/screens/aml/useIssueDialog.ts`, `src/renderer/src/screens/aml/IssueDialogView.tsx`; `toIssue` and the tests are P5.37da (rule 2)
   - Depends on: P5.37c
-  - Acceptance: the dialog shows both values and **Use the workbook's value** / **Use the rule's date** (`WriteButton`, `useConfirm`) calling `issues.applyValue`; the renderer test clicks one (P5.37b tests the service).
-  - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
+  - Acceptance: `DataIssue` gains `values` (optional, null on every other issue and on a sealed value's): `{ choice: 'other', kept, other }` or `{ choice: 'rule', workbook, rule }`; for an open issue carrying them the dialog shows both values and **Use the workbook's value** / **Use the rule's date** (`WriteButton`, `useConfirm`) calling `issues.applyValue`, which, once done, says so in a toast and moves on as a status change does (the next issue of the list, or closes after the last), the refusal shown in a toast; the dialog's other buttons and **Previous** / **Next** wait while it is on its way; the renderer test that clicks one is P5.37da (P5.37b tests the service).
+  - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `feat/issues-workbench`
   - Commit: `feat(aml): fix a choose-a-value issue in one click`
+  - Note: DataIssue gains an optional values (IssueValues: the value kept and the workbook's other value, or the workbook's due date and the statutory rule's), and for an open issue carrying them the issue dialog shows both with Use the workbook's value or Use the rule's date (WriteButton, useConfirm first), calling issues.applyValue and invalidating the issues, client and deadline queries; once done a toast says so and the dialog moves on as after a status change (the next issue, or closes after the last), a refusal shown in a toast, and the other buttons and Previous/Next wait while it is on its way. Split under plan rule 2: toIssue filling values from params_json, the main test reading them back, the renderer test that clicks one and 02_AppFlow §11.20 are P5.37da. Targeted checks on a2256f9: typecheck (web and node) and eslint on the changed files pass; the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P5.37da The register hands the dialog a choose-a-value issue's two values — 54cca1c
+  - Why: §9 row 5; split from P5.37d under plan rule 2 (the contract's `values`, the dialog's hook and presenter, the register's mapping and the tests were five code files). P5.37d declares and draws `DataIssue.values`, but `toIssue` does not fill it yet, so the dialog has nothing to offer until it does
+  - Files: `src/main/records/aml/issues.ts`, `tests/main/aml/issues.test.ts`, `tests/renderer/aml/screens.test.tsx`
+  - Depends on: P5.37d
+  - Acceptance: `toIssue` reads `params_json` into `values`: `{ choice: 'other', kept, other }` for a `conflicting_value` issue and `{ choice: 'rule', workbook, rule }` for a `due_date_differs_from_rule` one, null for every other kind and for a NULL (sealed) or unreadable `params_json`; a main test reads both back through the register and a sealed value's null; the renderer test opens a `conflicting_value` issue on the Data issues screen, sees both values, clicks **Use the workbook's value**, confirms, and checks `issues.applyValue` was called with `{ id, choice: 'other' }`, the toast and the dialog moving on to the next issue, and that Cancel on a due-date issue's **Use the rule's date** calls nothing; 02_AppFlow §11.20 says so.
+  - Verify: `npm test -- tests/main/aml tests/renderer/aml`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `feat/issues-workbench`
+  - Commit: `feat(aml): hand the issue dialog a choose-a-value issue's two values`
+  - Note: toIssue reads data_issues.params_json into DataIssue.values the way applyValue reads it ({ choice: 'other', kept, other } for conflicting_value, { choice: 'rule', workbook, rule } for due_date_differs_from_rule, null for any other kind, a sealed value or values that can't be read), so the dialog P5.37d built has both values to show and offer; 02_AppFlow §11.20 says so. tests/main/aml/issues.test.ts reads them back through issues.get and issues.list (a sealed value's, a partial one's and another kind's null), and tests/renderer/aml/screens.test.tsx sees both values on the Data issues screen, uses the workbook's after the question (issues.applyValue { id, choice: 'other' }, the toast, the dialog moving on to the due-date issue) and cancels the rule's date with nothing called. Targeted checks on 54cca1c: typecheck (node and web) and eslint on the changed files pass; both tests were written but not run (no testing, 23 Nov 2026), and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 ### 5G. Documents and passes
 
-- [ ] P5.38 Bring the documents to current
+- [x] P5.38 Bring the documents to current — 046dbbb
   - Why: `CLAUDE.md` (documents are read before every task); `07_Onboarding_Corrections.md` was written as target
   - Files: `docs/01_PRD.md` (§3.2, §4.11 US-IMP-04 to US-IMP-08 and their acceptance lines from target to current, §6.3, KL-19 retired, GAP-15 closed), `docs/02_AppFlow.md` (§6.4 table, §10 route row, §11.26, §13.6), `docs/03_UI_Spec.md` (the masked-value cell and any new component), `docs/05_Schema.md`, `docs/07_Onboarding_Corrections.md` (status line), `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/legal/PRIVACY-NOTICE.md` §2 (the retention sentence, marked for solicitor review) — documentation only
-  - Depends on: P5.32, P5.37d
+  - Depends on: P5.32a, P5.37d, P5.37da
   - Acceptance: every *target* line that P5 made true reads *current* with its file and line; the guides say where the correction area is, that showing a held value asks for the password again, and how long held addresses are kept; `git diff --name-only` shows only `docs/**`.
   - Verify: `git diff --name-only`
   - Branch: `docs/import-corrections-current`
   - Commit: `docs(import): record the import corrections area as built`
+  - Note: The Import corrections area's documents now read current with their files: 07 §4, 02 §10/§11.26/§13.4a, 03's masked-value cell, PRD US-IMP-04 to 08 (KL-19 retired, GAP-15 closed), the user and admin guides and the privacy notice's 90-day retention sentence (marked for solicitor review); 05_Schema already described import_held_rows. Documents only, so no checks were needed.
 
 - [ ] P5.39 Record the Phase 5 full check
   - Why: `CLAUDE.md` "Passes"

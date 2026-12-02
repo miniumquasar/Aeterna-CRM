@@ -11,7 +11,7 @@
  */
 import type { VatScheme, VatStagger } from '@shared/contracts/clients'
 import { SERVICE_KINDS, VAT_SCHEMES } from '@shared/domain/clients'
-import type { ImportDueDateStat, ImportLeftOut } from '@shared/contracts/import'
+import { HELD_RETENTION_DAYS, type ImportDueDateStat, type ImportLeftOut } from '@shared/contracts/import'
 import { tableSpec } from '@shared/contracts/import-dictionary'
 import { addDays, addMonths, compareDates, daysBetween, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'
@@ -21,7 +21,7 @@ import { checkAccountsOfficeReference, checkAuthenticationCode, checkCompanyNumb
 import { parseVatStagger } from '@shared/domain/vat-stagger'
 import { SEALED, nameKey } from '../../records/clients'
 import type { ReferenceEntity } from '../../records/clients/reference-issues'
-import type { CanonicalBundle, CanonicalClient, CanonicalIssue, CanonicalPensionScheme, CanonicalPeriod, SourceRef } from './canonical'
+import type { CanonicalBundle, CanonicalChoice, CanonicalClient, CanonicalIssue, CanonicalPensionScheme, CanonicalPeriod, SourceRef } from './canonical'
 
 export type Scalar = string | number | null
 export interface ClientToken {
@@ -229,12 +229,66 @@ export const HISTORY_AFTER_DAYS = 90
 
 /**
  * How many days after the import a held email address or login is kept for
- * attribution before it is deleted (OD-20: 90, no per-row extension; 07 §7.4).
+ * attribution before it is deleted: the import contract's one number (OD-20;
+ * 07 §7.4), which the screen and the import.heldExpiry job read too.
  */
-export const HELD_RETENTION_DAYS = 90
+export { HELD_RETENTION_DAYS }
 
 /** The field-crypto context of a held row's sealed value (07 §7.1). */
 export const HELD_PAYLOAD_CONTEXT = 'import_held_rows.payload'
+
+type ValueChoice = Extract<CanonicalChoice, { of: 'value' }>
+interface ChoiceColumn {
+  table: EntityTable
+  column: string
+  /** The check that writes a value as the column holds it, or null when it is kept as read. */
+  check: ((raw: string) => ReferenceResult) | null
+}
+
+/**
+ * Where each client field the source may give two values for is kept, as the
+ * clients projection above writes it. Null for a sealed field (the NINO and
+ * the authentication code): its values are never written in clear, so the
+ * issue offers no one-click fix and the person corrects it on the client file.
+ */
+const CLIENT_CHOICE_COLUMNS: Record<Extract<ValueChoice, { record: 'client' }>['field'], ChoiceColumn | null> = {
+  utr: { table: 'clients', column: 'utr', check: checkUtr },
+  ctUtr: { table: 'clients', column: 'ct_utr', check: checkUtr },
+  vatNumber: { table: 'clients', column: 'vat_number', check: checkVatNumber },
+  payeRef: { table: 'clients', column: 'paye_ref', check: checkPayeReference },
+  accountsOfficeRef: { table: 'clients', column: 'accounts_office_ref', check: checkAccountsOfficeReference },
+  nino: null,
+  authCode: null
+}
+
+function choiceColumn(c: ValueChoice): ChoiceColumn | null {
+  switch (c.record) {
+    case 'client':
+      return CLIENT_CHOICE_COLUMNS[c.field]
+    case 'contact':
+      return { table: 'client_contacts', column: 'ch_personal_code', check: null }
+    case 'payroll_scheme':
+      return { table: 'payroll_schemes', column: 'accounts_office_ref', check: checkAccountsOfficeReference }
+  }
+}
+
+/**
+ * A choose-a-value issue's two values as `data_issues.params_json` (07 §9
+ * row 5; 05 §6.5.2), so the register can apply the other in one step. For
+ * `conflicting_value`: the table and column, and the value kept and the
+ * other, each as the column holds it; the row is the issue's client's own,
+ * or the client's contact or PAYE scheme holding `kept`. For
+ * `due_date_differs_from_rule`: the workbook's date, which was kept, and the
+ * rule's. Null for every other issue and for a sealed value.
+ */
+function issueParams(choice: CanonicalChoice | undefined): string | null {
+  if (!choice) return null
+  if (choice.of === 'due_date') return JSON.stringify({ workbook: choice.workbook, rule: choice.rule })
+  const at = choiceColumn(choice)
+  if (!at) return null
+  const held = (raw: string): string => (at.check ? at.check(raw).value : raw)
+  return JSON.stringify({ table: at.table, column: at.column, kept: held(choice.kept), other: held(choice.other) })
+}
 
 export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projection {
   const intents: RowIntent[] = []
@@ -285,7 +339,7 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
     // An open period due more than HISTORY_AFTER_DAYS before the import day comes in as
     // history too (OD-41, C6.13; DC-6): old open rows are not overdue work.
     const archived = p.archived || (p.status === 'open' && dueDate !== null && daysBetween(dueDate, opts.today) > HISTORY_AFTER_DAYS)
-    if (basisKind === 'source_differs_from_rule' && RULE_AUTHORITATIVE.has(p.kind) && !archived && live.get(p.clientKey)) {
+    if (src && rule && basisKind === 'source_differs_from_rule' && RULE_AUTHORITATIVE.has(p.kind) && !archived && live.get(p.clientKey)) {
       findings.push({
         key: `due_rule:${p.key}`,
         source: p.source,
@@ -298,7 +352,8 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
         detail: 'The workbook’s date was kept. Confirm the period end and the due date.',
         status: 'open',
         resolvedAt: null,
-        waivedReason: null
+        waivedReason: null,
+        choice: { of: 'due_date', workbook: src, rule }
       })
     }
     // An archived, open period comes in as history (OD-21 (b)): open, outcome unknown, hidden from the worklist.
@@ -531,7 +586,8 @@ export function project(bundle: CanonicalBundle, opts: ProjectOptions): Projecti
         entity_id: i.source.id,
         field: i.field,
         resolved_at: i.resolvedAt ? `${i.resolvedAt}T00:00:00.000Z` : null,
-        waived_reason: i.waivedReason
+        waived_reason: i.waivedReason,
+        params_json: issueParams(i.choice)
       }
     })
   }

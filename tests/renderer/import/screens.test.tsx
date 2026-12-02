@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
 /**
  * The import domain's screens with a fake main process: the Import screen
- * (choose, the report, Import, the done notice, the workbook's passwords
- * before Import once an import is in place, earlier imports with Undo and
- * its refusal), the setup step (with the two gates for the workbook's
- * logins, and permission in one step), Settings → Import and the Data
- * explorer (registers by domain, a page with sealed values held back,
+ * (choose, the report, Import, the done notice with the sentence that
+ * nothing is lost and the way to Import corrections, the report's held
+ * lines with theirs, Leave out… with the preview again, the report's *Left
+ * out on purpose* and the commit with the same omission, the workbook's
+ * passwords before Import once an import is in place, earlier imports with
+ * Undo and its refusal), the setup step (with the two gates for the
+ * workbook's logins, and permission in one step; the sentence without the
+ * way), Settings → Import (Import again and Open Import corrections) and the
+ * Data explorer (registers by domain, a page with sealed values held back,
  * search, sort, opening a client). Made-up data only.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ImportBatch, ImportCommitResult, ImportFileToken, ImportPasswordsPreview, ImportPreview, ImportReport, ImportStatus, RegisterCatalogue, RegisterPage } from '@shared/contracts/import'
+import { HELD_RETENTION_DAYS, type HeldSummary, type ImportBatch, type ImportCommitResult, type ImportFileToken, type ImportPasswordsPreview, type ImportPreview, type ImportReport, type ImportStatus, type RegisterCatalogue, type RegisterPage } from '@shared/contracts/import'
 import type { WorkbookLoginPreviewRow } from '@shared/contracts/references'
 import ImportScreen from '@renderer/screens/import/ImportScreen'
 import ImportStep from '@renderer/screens/setup/ImportStep'
@@ -68,6 +72,7 @@ function batch(over: Partial<ImportBatch> = {}): ImportBatch {
     undoneBy: null,
     totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 },
     clientMatching: null,
+    omitted: { clientKeys: [], sheets: [], cascade: [] },
     canUndo: true,
     ...over
   }
@@ -77,12 +82,12 @@ function status(over: Partial<ImportStatus> = {}): ImportStatus {
   return { imported: false, latest: null, batches: [], clients: { total: 0, imported: 0 }, can: { preview: true, commit: true }, ...over }
 }
 
-const preview = (): ImportPreview => ({ token: 'tok', fingerprint: 'a'.repeat(64), report: report(), markdown: '# Import preview' })
+const preview = (): ImportPreview => ({ token: 'tok', fingerprint: 'a'.repeat(64), report: report(), markdown: '# Import preview', canLeaveOut: { sheets: ['VAT', 'Email_Directory'], clients: [{ key: 'C0005', name: 'Elm Trading Ltd', needsFixing: 2 }] } })
 
 /** A recognised workbook behind the given token. */
 const workbook = (token = 'tok'): ImportFileToken => ({ token, fileName: 'master.xlsx', size: 240_000, adapter: { id: 'master-workbook-v2', label: 'Master client workbook (v2)' }, sheets: [] })
 
-const committed = (batchId = 1): ImportCommitResult => ({ batchId, totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 }, clientMatching: report().clientMatching, deadlines: { clients: 120, added: 40 } })
+const committed = (batchId = 1): ImportCommitResult => ({ batchId, totals: { insert: 412, update: 0, unchanged: 0, link: 3, conflicts: 2 }, clientMatching: report().clientMatching, deadlines: { clients: 120, added: 40 }, omitted: { clientKeys: [], sheets: [], cascade: [] } })
 
 /** An import in place, as import.status says it. */
 const inPlace = (): ImportStatus => status({ imported: true, latest: batch(), batches: [batch()], clients: { total: 120, imported: 120 } })
@@ -107,6 +112,24 @@ function passwordsWaiting(token: string): ImportPasswordsPreview {
   const rows: WorkbookLoginPreviewRow[] = waiting.map((c, i) => ({ index: i + 1, credId: `CR00${i + 1}`, client: { id: c.id, code: c.code, name: c.name }, clientRef: c.code, platform: 'HMRC Government Gateway', loginId: `gateway-${i + 1}`, kind: 'government_sign_in', flags: [], outcome: 'needs_permission' }))
   return { ...base, preview: { ...base.preview, rows, rowsRead: 2, passwordRows: 2, counts: { ...base.preview.counts, needs_permission: 2 }, clientsNeedingPermission: waiting } }
 }
+
+/** What import.heldSummary says: nothing held but the soonest deletion day given. */
+function heldSummary(nextExpiry: HeldSummary['nextExpiry']): HeldSummary {
+  const none = { held: 0, attributed: 0, discarded: 0, expired: 0 }
+  return { counts: { email: { ...none, held: nextExpiry ? 3 : 0 }, login: { ...none } }, nextExpiry, loginsWaiting: null, historic: { periods: 0, clients: 0 } }
+}
+
+/** The report's two held lines and one left out, as the master workbook gives them. */
+const heldAndLeftOut = (): ImportReport['excluded'] => [
+  { what: 'Passwords', count: 4, reason: 'Loaded into the vault afterwards.', later: 'Import corrections → Logins' },
+  { what: 'Login IDs', count: 4, reason: 'Loaded with the passwords.', later: 'Import corrections → Logins' },
+  { what: 'Historic periods', count: 2, reason: 'Kept out so they don’t show as overdue.' }
+]
+
+/** The setup wizard's import step, signed in as a partner. */
+const wizardStep = (): JSX.Element => (
+  <ImportStep status={{ setupNeeded: false, setupComplete: false, signedIn: true, actor: { id: 1, username: 'pat', name: 'Pat', role: 'partner' }, firmName: 'Test LLP' }} draft={{ firmName: 'Test LLP' }} updateDraft={() => undefined} next={() => undefined} back={() => undefined} isFirst={false} />
+)
 
 /** Whether `later` comes after `first` in the page. */
 const follows = (first: Element, later: Element): boolean => (first.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
@@ -223,7 +246,73 @@ describe('the Import screen', () => {
     })
   })
 
-  it('shows what is held for later apart from what is left out, with where it comes in, and no action in the fold', async () => {
+  it('leaves out the sheet and client ticked under the report, previews again, shows what that leaves out and imports with the same omission', async () => {
+    const omit = { clientKeys: ['C0005'], sheets: ['Email_Directory'] }
+    const cascade = [
+      { table: 'clients', label: 'Clients', count: 1 },
+      { table: 'deadlines', label: 'Deadlines', count: 6 },
+      { table: 'client_contacts', label: 'Contacts', count: 2 }
+    ]
+    // The preview without the two: its own fingerprint, the omission and what it also leaves out in its report.
+    const leaving = (): ImportPreview => ({ ...preview(), fingerprint: 'c'.repeat(64), report: report({ fingerprint: 'c'.repeat(64), leftOut: { ...omit, cascade } }) })
+    const bridge = installBridge({
+      'import.status': () => ok(status()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': (req) => ok((req as { omit?: unknown }).omit ? leaving() : preview()),
+      'import.commit': (req) => ((req as { fingerprint: string }).fingerprint === 'c'.repeat(64) ? ok(committed()) : refuse('conflict', 'Preview again.')),
+      'import.heldSummary': () => ok(heldSummary(null)),
+      'import.previewPasswords': () => refuse('unavailable', 'not in this test')
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    // Nothing is left out until it is chosen.
+    expect(screen.queryByTestId('import-report-left-out-on-purpose')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'What to leave out of the import' })).toBeNull()
+
+    await user.click(screen.getByTestId('import-leave-out-toggle'))
+    const panel = screen.getByRole('region', { name: 'What to leave out of the import' })
+    expect(within(panel).getByLabelText('VAT')).toBeTruthy()
+    expect(within(panel).getByText('C0005 · 2 issues need fixing')).toBeTruthy()
+    // Nothing ticked yet, so nothing would change.
+    expect((screen.getByTestId('import-leave-out-preview') as HTMLButtonElement).disabled).toBe(true)
+    await user.click(within(panel).getByLabelText('Email_Directory'))
+    await user.type(within(panel).getByRole('searchbox', { name: 'Search the clients to leave out' }), 'no such client')
+    expect(within(panel).getByText('No client matches the search')).toBeTruthy()
+    await user.clear(within(panel).getByRole('searchbox', { name: 'Search the clients to leave out' }))
+    await user.type(within(panel).getByRole('searchbox', { name: 'Search the clients to leave out' }), 'elm')
+    await user.click(within(panel).getByLabelText('Elm Trading Ltd'))
+    expect(within(panel).getByText('1 client and 1 sheet ticked.')).toBeTruthy()
+    await user.click(screen.getByTestId('import-leave-out-preview'))
+
+    const leftOut = await screen.findByTestId('import-report-left-out-on-purpose')
+    expect(leftOut.textContent).toContain('1 client and 1 sheet left out; this also leaves out 8 rows that belong to that client:')
+    expect(within(leftOut).getByText('Deadlines')).toBeTruthy()
+    expect(within(leftOut).getByText('Contacts')).toBeTruthy()
+    expect(within(leftOut).queryByText('Clients')).toBeNull()
+    expect(leftOut.textContent).toContain('C0005')
+    expect(leftOut.textContent).toContain('Email_Directory')
+    expect(leftOut.textContent).toContain('Run the import again without them to bring them in: only what is missing is added.')
+    // The panel closes once the report is read again, and says what this report leaves out.
+    expect(screen.queryByRole('region', { name: 'What to leave out of the import' })).toBeNull()
+    expect(screen.getByTestId('import-leave-out').textContent).toContain('This report leaves out 1 client and 1 sheet.')
+    expect(callsTo(bridge, 'import.preview')).toEqual([{ token: 'tok' }, { token: 'tok', omit }])
+
+    // Opened again, the panel is ticked as the report leaves them out.
+    await user.click(screen.getByTestId('import-leave-out-toggle'))
+    const again = screen.getByRole('region', { name: 'What to leave out of the import' })
+    expect((within(again).getByLabelText('Email_Directory') as HTMLInputElement).checked).toBe(true)
+    expect((within(again).getByLabelText('Elm Trading Ltd') as HTMLInputElement).checked).toBe(true)
+    expect((within(again).getByLabelText('VAT') as HTMLInputElement).checked).toBe(false)
+    await user.click(screen.getByTestId('import-leave-out-toggle'))
+
+    await user.click(screen.getByTestId('import-commit'))
+    await screen.findByTestId('import-done')
+    expect(callsTo(bridge, 'import.commit')).toEqual([{ token: 'tok', fingerprint: 'c'.repeat(64), omit }])
+  })
+
+  it('shows what is held for later apart from what is left out, with where it comes in and the way to Import corrections on the held lines only', async () => {
     const later = 'Import → The workbook’s passwords'
     installBridge({
       'import.status': () => ok(status()),
@@ -253,9 +342,78 @@ describe('the Import screen', () => {
     expect(within(leftOut).getByText('Historic periods')).toBeTruthy()
     expect(leftOut.textContent).not.toContain('Loaded later')
     expect(within(held).queryByText('Historic periods')).toBeNull()
-    // The fold's only button is its own toggle: no action inside it.
-    expect(within(fold).getAllByRole('button')).toHaveLength(1)
+    // The held line has the host's way to Import corrections, under where it comes in; the left-out line has none.
+    const open = within(held).getByRole('button', { name: /Open Import corrections/ })
+    expect(open.textContent).toBe('Open Import corrections')
+    expect(follows(within(held).getByText(`Loaded later: ${later}`), open)).toBe(true)
+    expect(within(leftOut).queryAllByRole('button')).toHaveLength(0)
+    // Besides it, the fold's only button is its own toggle: no other action inside it.
+    expect(within(fold).getAllByRole('button')).toHaveLength(2)
     expect(within(fold).queryAllByRole('link')).toHaveLength(0)
+    await user.click(open)
+    expect(useRouter.getState().location.id).toBe('importCorrections')
+  })
+
+  it('gives each held line its own way to Import corrections, named for the line', async () => {
+    installBridge({
+      'import.status': () => ok(status()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok({ ...preview(), report: report({ excluded: heldAndLeftOut() }) })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    const fold = await screen.findByTestId('import-report-excluded')
+    await user.click(within(fold).getByRole('button', { name: /Not imported, and why/ }))
+    const held = within(fold).getByTestId('import-report-held')
+    expect(within(held).getAllByTestId('import-report-held-corrections')).toHaveLength(2)
+    expect(within(held).getByRole('button', { name: 'Open Import corrections for Passwords' })).toBeTruthy()
+    expect(within(held).getByRole('button', { name: 'Open Import corrections for Login IDs' })).toBeTruthy()
+    expect(within(within(fold).getByTestId('import-report-left-out')).queryAllByRole('button')).toHaveLength(0)
+    await user.click(within(held).getByRole('button', { name: 'Open Import corrections for Login IDs' }))
+    expect(useRouter.getState().location.id).toBe('importCorrections')
+  })
+
+  it('after Import, says nothing is lost with the day held email addresses are deleted, and opens Import corrections', async () => {
+    const bridge = installBridge({
+      'import.status': () => ok(status()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok(preview()),
+      'import.commit': () => ok(committed()),
+      'import.heldSummary': () => ok(heldSummary('2027-01-18'))
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    // The held summary is read once the commit is done, not before.
+    expect(callsTo(bridge, 'import.heldSummary')).toEqual([])
+    await user.click(screen.getByTestId('import-commit'))
+    const done = await screen.findByTestId('import-done')
+    const assurance = await within(done).findByTestId('import-done-assurance')
+    expect(assurance.textContent).toMatch(/^Nothing is lost\./)
+    expect(assurance.textContent).toContain('Email addresses are held here until 18 January 2027, to attach to a client or discard.')
+    expect(callsTo(bridge, 'import.heldSummary').length).toBeGreaterThan(0)
+    await user.click(within(done).getByTestId('import-done-corrections'))
+    expect(useRouter.getState().location.id).toBe('importCorrections')
+  })
+
+  it('names the retention period in the done panel when the held summary can’t be read', async () => {
+    installBridge({
+      'import.status': () => ok(status()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok(preview()),
+      'import.commit': () => ok(committed()),
+      'import.heldSummary': () => refuse('unavailable', 'The held rows couldn’t be read.')
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await user.click(await screen.findByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    await user.click(screen.getByTestId('import-commit'))
+    const assurance = await screen.findByTestId('import-done-assurance')
+    expect(assurance.textContent).toContain(`Email addresses are held here for ${HELD_RETENTION_DAYS} days after the import`)
+    expect(screen.getByTestId('import-done-corrections')).toBeTruthy()
   })
 
   it('with an import in place, waits for the report before showing the passwords', async () => {
@@ -465,13 +623,51 @@ describe('the setup step and Settings → Import', () => {
     expect(calls[0]).toMatchObject({ clientIds: [11, 12], method: 'signed_agreement' })
   })
 
-  it('the settings section sums up the latest import and leads to the Import screen', async () => {
+  it('the step’s report and done panel say nothing is lost, with no way to Import corrections, which the wizard draws in place of', async () => {
+    installBridge({
+      'import.status': () => ok(status()),
+      'import.chooseFile': () => ok(workbook()),
+      'import.preview': () => ok({ ...preview(), report: report({ excluded: heldAndLeftOut() }) }),
+      'import.commit': () => ok(committed()),
+      'import.heldSummary': () => ok(heldSummary('2027-01-18'))
+    })
+    const user = userEvent.setup()
+    renderWithApp(wizardStep())
+    await user.click(await screen.findByTestId('import-choose'))
+    const fold = await screen.findByTestId('import-report-excluded')
+    await user.click(within(fold).getByRole('button', { name: /Not imported, and why/ }))
+    expect(within(fold).getByTestId('import-report-held').textContent).toContain('Loaded later: Import corrections → Logins')
+    expect(within(fold).getAllByRole('button')).toHaveLength(1)
+    expect(within(fold).queryByTestId('import-report-held-corrections')).toBeNull()
+    await user.click(screen.getByTestId('import-commit'))
+    const done = await screen.findByTestId('import-done')
+    expect((await within(done).findByTestId('import-done-assurance')).textContent).toContain('Email addresses are held here until 18 January 2027')
+    expect(within(done).queryByTestId('import-done-corrections')).toBeNull()
+    expect(within(done).queryByRole('button', { name: /Open Import corrections/ })).toBeNull()
+  })
+
+  it('the settings section sums up the latest import and leads to Import again and Import corrections', async () => {
     installBridge({ 'import.status': () => ok(status({ imported: true, latest: batch(), batches: [batch()], clients: { total: 130, imported: 120 } })) })
     const user = userEvent.setup()
     renderWithApp(<ImportSection />)
     await screen.findByText(/120 of the 130 clients on file came from it/)
-    await user.click(screen.getByTestId('import-section-open'))
+    const again = screen.getByTestId('import-section-open')
+    expect(again.textContent).toBe('Import again')
+    expect(screen.queryByText(/load the passwords/)).toBeNull()
+    await user.click(again)
     expect(useRouter.getState().location.id).toBe('import')
+    const corrections = screen.getByTestId('import-section-corrections')
+    expect(corrections.textContent).toBe('Open Import corrections')
+    await user.click(corrections)
+    expect(useRouter.getState().location.id).toBe('importCorrections')
+  })
+
+  it('the settings section offers only Open Import before any import is made', async () => {
+    installBridge({ 'import.status': () => ok(status()) })
+    renderWithApp(<ImportSection />)
+    expect((await screen.findByTestId('import-section-open')).textContent).toBe('Open Import')
+    expect(screen.queryByTestId('import-section-corrections')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Open Import corrections/ })).toBeNull()
   })
 })
 

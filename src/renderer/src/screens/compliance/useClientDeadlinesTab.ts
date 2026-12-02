@@ -17,7 +17,11 @@
  * banner "Add the date it stopped (Stop deadlines…)" for a winding-down
  * client with no day the business ceased, and a former client's hidden
  * open deadlines. The banner "Deadlines stopped from {date}" is
- * useStopDeadlines()'s, with its Undo.
+ * useStopDeadlines()'s, with its Undo. The client file's `recordId` (a data
+ * issue's way to its record, P5.35) names one of the client's deadlines: its
+ * dialog opens once the deadlines have come, and closing it takes `recordId`
+ * out of the route (replaced, so Back doesn't reopen it). A `recordId`
+ * naming none of them is ignored.
  *
  *   const s = useClientDeadlinesTab(clientId)
  *   <ClientDeadlinesTabView {...s} />
@@ -26,7 +30,7 @@ import { useState } from 'react'
 import type { ClientDeadlineGroup, ClientDeadlines, DeadlinePlanNote, DeadlineRow } from '@shared/contracts/compliance'
 import { toast } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
-import { navigate } from '@renderer/stores/router'
+import { navigate, useRoute } from '@renderer/stores/router'
 import type { DeadlineDialogMode } from './useDeadlineDialog'
 import { COMPLIANCE_QUERIES } from './kit'
 
@@ -74,12 +78,27 @@ export interface ClientDeadlinesTabState {
   recheck: () => void
 }
 
+/** The client's deadline with this id, in any of the tab's lists, or null. */
+function deadlineWithId(d: ClientDeadlines, id: number): DeadlineRow | null {
+  return [...d.open, ...d.historic, ...d.done].find((r) => r.id === id) ?? null
+}
+
 export function useClientDeadlinesTab(clientId: number): ClientDeadlinesTabState {
   const q = useApiQuery('deadlines.forClient', { clientId })
   const recheck = useApiMutation('deadlines.recheck', { invalidates: COMPLIANCE_QUERIES })
   const [open, setOpen] = useState<OpenClientDeadline | null>(null)
+  const route = useRoute()
 
   const toTab = (tab: string): void => navigate('clientFile', { clientId, tab }, { replace: true })
+  // Only this client's file points at one of its deadlines; the dialog opened from a row comes first.
+  const asked = route.id === 'clientFile' && route.params.clientId === clientId && typeof route.params.recordId === 'number' ? route.params.recordId : null
+  const pointed = asked !== null && q.data ? deadlineWithId(q.data, asked) : null
+  const closeDeadline = (): void => {
+    setOpen(null)
+    if (asked === null) return
+    const { recordId: _recordId, ...rest } = route.params
+    navigate('clientFile', rest, { replace: true })
+  }
 
   const d = q.data
   // Main hides only a former client's deadlines (noLonger); a client it still
@@ -92,9 +111,9 @@ export function useClientDeadlinesTab(clientId: number): ClientDeadlinesTabState
     openGroups: d ? d.openGroups.filter((g) => g.count > 0) : [],
     stopDateMissing: d && windingDownAs && !d.stoppedOn ? { client: d.client.name, status: windingDownAs } : null,
     hiddenOpen: d && d.noLonger && d.hiddenOpen > 0 ? { count: d.hiddenOpen, client: d.client.name } : null,
-    open,
+    open: open ?? (pointed ? { deadline: pointed, mode: 'details' } : null),
     openDeadline: (deadline, mode) => setOpen({ deadline, mode }),
-    closeDeadline: () => setOpen(null),
+    closeDeadline,
     openFix: (fix) => toTab(fix === 'registers' ? 'registers' : 'overview'),
     openServices: () => toTab('overview'),
     rechecking: recheck.isPending,

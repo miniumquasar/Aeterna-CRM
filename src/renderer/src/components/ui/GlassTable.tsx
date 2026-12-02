@@ -1,7 +1,8 @@
 /**
  * A table on glass: sortable columns, row click, sticky frosted header,
  * keyboard row navigation (↑ ↓ Home End, Enter opens), optional tick-box
- * selection, and an empty state when there are no rows. Figures are
+ * selection, an optional highlighted row (the one a link points at, brought
+ * into view), and an empty state when there are no rows. Figures are
  * tabular, so columns of money and dates line up; rows follow Settings →
  * Appearance → Density (44px Comfortable, 32px Compact).
  */
@@ -46,6 +47,8 @@ export type RowKey = string | number
  * @prop rowLabel          The accessible name of a row's action: (row) => `Open ${row.name}`.
  * @prop sort / onSortChange   Controlled sorting; or `initialSort` for the table to keep its own.
  * @prop selectedKeys / onSelectionChange   Turns on tick boxes for bulk actions.
+ * @prop highlightKey      The row a link points at (the record a data issue concerns): drawn with the focus tint
+ *                         and bar, marked `aria-current`, and brought into view as it is first drawn.
  * @prop empty             Shown instead of the body when there are no rows (an EmptyState).
  * @prop loading           Shows Loading in the body.
  * @prop stickyHeader      Default true. The header sticks while the table scrolls in its own box, so give the
@@ -65,6 +68,7 @@ export interface GlassTableProps<T> {
   initialSort?: SortState | null
   selectedKeys?: ReadonlySet<RowKey>
   onSelectionChange?: (keys: Set<RowKey>) => void
+  highlightKey?: RowKey
   empty?: ReactNode
   loading?: boolean
   stickyHeader?: boolean
@@ -86,6 +90,15 @@ function compare(a: string | number | null | undefined, b: string | number | nul
 const HIDE: Record<NonNullable<Column<unknown>['hideBelow']>, string> = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' }
 const ALIGN = { start: 'text-left', end: 'text-right', center: 'text-center' } as const
 
+/**
+ * Brings the highlighted row into view. The callback is the same function on
+ * every render, so React calls it only as the row is drawn (or becomes the
+ * highlighted one), not again on each re-render or re-sort.
+ */
+function bringIntoView(row: HTMLTableRowElement | null): void {
+  row?.scrollIntoView?.({ block: 'center' })
+}
+
 export function GlassTable<T>({
   caption,
   showCaption = false,
@@ -99,6 +112,7 @@ export function GlassTable<T>({
   initialSort = null,
   selectedKeys,
   onSelectionChange,
+  highlightKey,
   empty,
   loading = false,
   stickyHeader = true,
@@ -260,24 +274,28 @@ export function GlassTable<T>({
               sorted.map((row, index) => {
                 const key = rowKey(row)
                 const selected = selectable && selectedKeys.has(key)
+                const highlighted = highlightKey !== undefined && key === highlightKey
                 return (
                   <tr
                     key={key}
+                    ref={highlighted ? bringIntoView : undefined}
                     data-row
                     tabIndex={index === activeIndex ? 0 : -1}
                     aria-selected={selectable ? selected : undefined}
+                    aria-current={highlighted ? 'true' : undefined}
                     aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={(e) => onRowKey(e, row, index)}
                     onFocus={() => setFocusIndex(index)}
                     data-selected={selected || undefined}
+                    data-highlighted={highlighted || undefined}
                     className={cx(
                       'group outline-none transition-colors duration-150',
                       onRowClick && 'cursor-pointer',
                       'hover:bg-fg/[0.035]',
-                      // Focus and selection: the accent tint and a 3px bar on the first cell (rows can't draw shadows).
+                      // Focus, selection and the highlighted row: the accent tint and a 3px bar on the first cell (rows can't draw shadows).
                       'focus-visible:bg-accent-soft [&:focus-visible>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]',
-                      selected && 'bg-accent-soft [&>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]'
+                      (selected || highlighted) && 'bg-accent-soft [&>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]'
                     )}
                   >
                     {selectable && (

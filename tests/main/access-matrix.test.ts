@@ -326,6 +326,10 @@ const ACCESS = {
   'import.saveReport': 'client-scoped',
   'import.previewPasswords': 'client-scoped',
   'import.loadPasswords': 'client-scoped',
+  'import.heldSummary': 'no client data', // partners only; a held row belongs to no client until it is attached (P5.16a)
+  'import.heldList': 'no client data', // partners only; masked values of rows no client holds yet (P5.16a)
+  'import.revealHeld': 'no client data', // partners only, after a recent password; one row no client holds yet, in clear (P5.17a)
+  'import.discardHeld': 'no client data', // partners only; deletes the values of rows no client holds yet (P5.19a)
   'data.catalogue': 'client-scoped', // counts the rows each person may see
   'data.rows': 'client-scoped',
   // insights

@@ -15,6 +15,14 @@ import {
 } from '@main/app/window'
 import { startupErrorHtml } from '@main/startup/error-window'
 import { StartupFailure, StartupRunner } from '@main/startup/steps'
+import type { Db } from '@main/db/connection'
+import { HELD_PAYLOAD_CONTEXT } from '@main/import/core/project'
+import { HELD_EXPIRY } from '@main/ipc/import'
+import { registerAllHandlers } from '@main/ipc/register-all'
+import { clearHandlers } from '@main/ipc/registry'
+import { clearJobs, intervalJob, registerJob, registeredJobs, startJobs } from '@main/jobs'
+import { encryptField } from '@main/security/field-crypto'
+import { createTestDb } from '../helpers/db'
 import { readFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -442,5 +450,57 @@ describe('start-up', () => {
     expect(html).toContain('The key &lt;file&gt; is missing.')
     expect(html).toContain('startup.log')
     expect(html).toContain("default-src 'none'")
+  })
+})
+
+describe('the held-row expiry job (P5.20; 07 §7.4)', () => {
+  const NOW = new Date('2026-10-20T10:00:00.000Z')
+
+  afterEach(() => {
+    clearJobs()
+    clearHandlers()
+    vi.useRealTimers()
+  })
+
+  /** A held email address with a fabricated value, due for deletion the day after `expiresOn`. */
+  function hold(db: Db, sourceId: string, expiresOn: string): number {
+    const r = db
+      .prepare(
+        `INSERT INTO import_held_rows (source_system, external_key, kind, source_sheet, source_row, source_id, payload_enc, expires_on)
+         VALUES ('test-source', ?, 'email', 'Email_Directory', 2, ?, ?, ?)`
+      )
+      .run(`email:${sourceId}`, sourceId, encryptField(JSON.stringify({ address: 'made-up@example.org' }), HELD_PAYLOAD_CONTEXT), expiresOn)
+    return Number(r.lastInsertRowid)
+  }
+  const statuses = (db: Db): string[] => db.prepare('SELECT status FROM import_held_rows ORDER BY id').pluck().all() as string[]
+  const expiries = (db: Db): number => (db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'import.expireHeld'").get() as { n: number }).n
+
+  it('is registered with the other jobs at start-up, once, under a name no other job has: first after 2 minutes, then every 6 hours', () => {
+    registerAllHandlers()
+    const jobs = registeredJobs()
+    expect(jobs.filter((name) => name === 'import.heldExpiry')).toEqual(['import.heldExpiry'])
+    expect(new Set(jobs).size).toBe(jobs.length)
+    expect(HELD_EXPIRY).toEqual({ name: 'import.heldExpiry', firstRunAfterMs: 2 * 60_000, everyMs: 6 * 60 * 60_000 })
+    expect(() => registerJob(intervalJob(HELD_EXPIRY.name, HELD_EXPIRY, () => undefined))).toThrow('A background job called import.heldExpiry is already registered.')
+  })
+
+  it('deletes the values past their date on its first run, two minutes after it starts, logs how many, and finds nothing more six hours on', async () => {
+    const { db } = createTestDb()
+    hold(db, 'EM-0901', '2026-10-19')
+    hold(db, 'EM-0902', '2026-10-20')
+    registerAllHandlers()
+    vi.useFakeTimers()
+    const log = createMemoryLogger()
+    expect(startJobs({ db, log, now: () => NOW, emit: () => undefined }, [HELD_EXPIRY.name])).toEqual([HELD_EXPIRY.name])
+    await vi.advanceTimersByTimeAsync(HELD_EXPIRY.firstRunAfterMs - 1)
+    expect(statuses(db)).toEqual(['held', 'held'])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(statuses(db)).toEqual(['expired', 'held'])
+    expect(expiries(db)).toBe(1)
+    expect(log.lines).toEqual([expect.stringMatching(/ INFO \[import\.heldExpiry\] Held rows past their retention date: 1 value deleted\.$/)])
+    await vi.advanceTimersByTimeAsync(HELD_EXPIRY.everyMs)
+    expect(statuses(db)).toEqual(['expired', 'held'])
+    expect(expiries(db)).toBe(1)
+    expect(log.lines).toHaveLength(1)
   })
 })

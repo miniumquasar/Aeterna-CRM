@@ -1,6 +1,6 @@
 # 07 — Import corrections, onboarding additions and HMRC (the onboarding correction area)
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 (Part C: 31 Oct 2026) · **Status:** **built in part** — Phases 1 to 8 of `docs/06_Plan.md` carry Parts A, B and C; the owner's rulings of 2 November 2026 (OD-64, OD-65) built the HMRC integration, the Companies House watch and the deadline corrections ahead of Phases 1 and 2, and the clean-slate review of pass 142 checked that build, so most of this document now exists in the code. Lines marked *current* were true when written; where a section says *proposed* or *target*, read the code and `06_Plan.md` for what was built. Part A's tasks are Phase 5 of `docs/06_Plan.md` and may not start before P2.53 is ticked (`CLAUDE.md`); Part C's deadline corrections in OD-29's set may run earlier if the owner chooses OD-29 (a) and `CLAUDE.md` is amended first (C14.7). Three small corrections to today's screens are in Phase 3 because they fix existing states rather than add a capability: P3.94a is done, with its follow-up P3.94b (the commit held to the report's file), and P3.111a and P3.111b are scheduled. **Part B (§15–§21)** holds the owner's second request of the same day — the data folder at first run and on a shared folder, the Companies House red-flags page and the check's confirmation, the vault ready for the workbook's logins, and HMRC in Settings — as a design and task list, now Phases 6–8 of `06_Plan.md` with Part C (P8.106, `bd9dd29`; C14.6 done). **Part C (§22–§36)** answers the owner's third request (31 Oct 2026). It covers why the imported data shows history but not the current and next periods, with the corrections. It also covers the HMRC integration from the owner's research bundle, the sync that keeps the deadlines current, how to prove the database is being updated, and the final correction build plan across Parts A, B and C (§34). It is likewise in Phases 6–8 of `06_Plan.md` (P8.106, `bd9dd29`).
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026 (Part C: 31 Oct 2026) · **Status:** **built in part** — Phases 1 to 8 of `docs/06_Plan.md` carry Parts A, B and C; the owner's rulings of 2 November 2026 (OD-64, OD-65) built the HMRC integration, the Companies House watch and the deadline corrections ahead of Phases 1 and 2, and the clean-slate review of pass 142 checked that build, so most of this document now exists in the code. Lines marked *current* were true when written; where a section says *proposed* or *target*, read the code and `06_Plan.md` for what was built. Part A's tasks are Phase 5 of `docs/06_Plan.md` and may not start before P2.53 is ticked (`CLAUDE.md`); Part C's deadline corrections in OD-29's set may run earlier if the owner chooses OD-29 (a) and `CLAUDE.md` is amended first (C14.7). Part A's Import corrections area is built (Phase 5 to P5.37da, recorded by P5.38 at `29df3f2`): §4's tables are *current*, with the files named in `02_AppFlow.md` §11.26. Three small corrections to today's screens are in Phase 3 because they fix existing states rather than add a capability: P3.94a is done, with its follow-up P3.94b (the commit held to the report's file), and P3.111a and P3.111b are scheduled. **Part B (§15–§21)** holds the owner's second request of the same day — the data folder at first run and on a shared folder, the Companies House red-flags page and the check's confirmation, the vault ready for the workbook's logins, and HMRC in Settings — as a design and task list, now Phases 6–8 of `06_Plan.md` with Part C (P8.106, `bd9dd29`; C14.6 done). **Part C (§22–§36)** answers the owner's third request (31 Oct 2026). It covers why the imported data shows history but not the current and next periods, with the corrections. It also covers the HMRC integration from the owner's research bundle, the sync that keeps the deadlines current, how to prove the database is being updated, and the final correction build plan across Parts A, B and C (§34). It is likewise in Phases 6–8 of `06_Plan.md` (P8.106, `bd9dd29`).
 
 > **What this answers.** The import preview of the practice's real master workbook listed four things under *Not imported, and why*: 225 passwords, 235 login IDs, 457 unattributed email addresses and 478 historic periods; it listed 1,243 data issues to work through. The owner asked for a way to keep that data reachable behind password authentication, and for a correction area where the practice can put things right, leave things out of an import on purpose, and be sure it can bring the data in later. This document is the design and the development plan for that, read against the code as it is.
 
@@ -70,26 +70,28 @@ A new route, `importCorrections` — **Import corrections** — with no sidebar 
 
 ---
 
-## 4. The Import corrections screen (target)
+## 4. The Import corrections screen (current)
 
 ### 4.1 Route
 
 | Route id | Title | Group | Min role | Params read | Screen |
 |---|---|---|---|---|---|
-| `importCorrections` | Import corrections | — | partner (manager if OD-4 chooses (a)) | `tab` (`emails` default \| `history` \| `logins` \| `issues` \| `leftOut`) | `screens/import/CorrectionsScreen.tsx` (proposed) |
+| `importCorrections` | Import corrections | — | partner (manager if OD-4 chooses (a)) | `tab` (`emails` default \| `history` \| `logins` \| `issues` \| `leftOut`) | `screens/import/CorrectionsScreen.tsx` (current; route `src/renderer/src/navigation/routes.ts:137`) |
 
 ### 4.2 Screen spec (the `02_AppFlow.md` §11 form)
 
+Current at `29df3f2`: the screen is `src/renderer/src/screens/import/CorrectionsScreen.tsx` with its hook `useCorrections.ts` (the tiles, the assurance copy at `useCorrections.ts:58`); the tabs are `HeldEmailsTab.tsx` (`useHeldEmails.ts`, `useAttachHeld.ts`, `AttachHeldDialog.tsx`), `HistoryTab.tsx` (`useHistoryTab.ts`, `useSweep.ts`, `SweepDialog.tsx`), `LoginsTab.tsx` (`useLoginsTab.ts`), `IssuesTab.tsx` and `LeftOutTab.tsx`; the held-row channels are in `src/shared/contracts/import.ts:509-525` and `src/main/import/held.ts`.
+
 | Aspect | Detail | Status |
 |---|---|---|
-| Channels | `import.heldSummary`, `import.heldList`, `import.revealHeld` (re-auth), `import.attributeHeld`, `import.discardHeld` (allowed read-only); history tab `deadlines.forClient`, `deadlines.setHistoric`, `deadlines.markFiled`, `deadlines.markNotNeeded`, `deadlines.sweep`; logins tab `import.chooseFile`, `import.previewPasswords`, `import.loadPasswords`, `vault.status`, `vault.unlock`, `vault.recordConsents`; issues tab `issues.summary`; left-out tab `import.status` | target |
-| Tiles | **Email addresses held** (count; "deleted on {date}"), **Historic periods** (count, clients), **Logins waiting** (needs permission · no client · switch off), **Data issues** (open · need fixing) | target |
-| Actions | *Emails*: search, tick rows, **Show** (one row; re-auth), **Attach to a client…** (client picker; creates the contact), **Discard** (confirm, tone danger), **Discard all unreviewed**. *History*: by client, **Mark filed…**, **Not needed…**, **Treat as live work**, **Sweep…** (§6.4). *Logins*: **Choose the workbook…** (previews the Credentials sheet only), then the existing passwords panel; orphan rows: **Attach to a client…**. *Issues*: counts by kind with **Open the register** filtered. *Left out*: what each import left out on purpose, with **Import again** (opens Import). | target |
-| Transitions | `clientFile { clientId, tab }`; `issues { source, kind }`; `import`; `settings { section: 'vault' }` | target |
-| Loading | "Reading what the import held back…" | target |
-| Empty | "Nothing is waiting" — "Every email address has been attached or discarded, every historic period dealt with, and the workbook's logins are in the vault." Per tab: "No email addresses are held", "No historic periods", "No logins waiting", "No imports yet" | target |
-| Error | `LoadProblem` "What the import held back couldn’t be read" with Try again | target |
-| Assurance copy (shown under the tiles and in the import's done panel) | "Nothing is lost. Passwords and login IDs are loaded into the vault from here, from the workbook, whenever you choose. Email addresses are held here until {date}, to attach to a client or discard. Historic periods are on each client’s file as history, hidden from the worklist. Anything you left out of an import comes in when you run the import again without it: only what is missing is added." | target |
+| Channels | `import.heldSummary`, `import.heldList`, `import.revealHeld` (re-auth), `import.attributeHeld`, `import.discardHeld` (allowed read-only); history tab `deadlines.forClient`, `deadlines.setHistoric`, `deadlines.markFiled`, `deadlines.markNotNeeded`, `deadlines.sweep`; logins tab `import.chooseFile`, `import.previewPasswords`, `import.loadPasswords`, `vault.status`, `vault.unlock`, `vault.recordConsents`; issues tab `issues.summary`; left-out tab `import.status` | current |
+| Tiles | **Email addresses held** (count; "deleted on {date}"), **Historic periods** (count, clients), **Logins waiting** (needs permission · no client · switch off), **Data issues** (open · need fixing) | current |
+| Actions | *Emails*: search, tick rows, **Show** (one row; re-auth), **Attach to a client…** (client picker; creates the contact), **Discard** (confirm, tone danger), **Discard all unreviewed**. *History*: by client, **Mark filed…**, **Not needed…**, **Treat as live work**, **Sweep…** (§6.4). *Logins*: **Choose the workbook…** (previews the Credentials sheet only), then the existing passwords panel; orphan rows: **Attach to a client…**. *Issues*: counts by kind with **Open the register** filtered. *Left out*: what each import left out on purpose, with **Import again** (opens Import). | current |
+| Transitions | `clientFile { clientId, tab }`; `issues { source, kind }`; `import`; `settings { section: 'vault' }` | current |
+| Loading | "Reading what the import held back…" | current |
+| Empty | "Nothing is waiting" — "Every email address has been attached or discarded, every historic period dealt with, and the workbook's logins are in the vault." Per tab: "No email addresses are held", "No historic periods", "No logins waiting", "No imports yet" | current |
+| Error | `LoadProblem` "What the import held back couldn’t be read" with Try again | current |
+| Assurance copy (shown under the tiles and in the import's done panel) | "Nothing is lost. Passwords and login IDs are loaded into the vault from here, from the workbook, whenever you choose. Email addresses are held here until {date}, to attach to a client or discard. Historic periods are on each client’s file as history, hidden from the worklist. Anything you left out of an import comes in when you run the import again without it: only what is missing is added." | current |
 
 ### 4.3 Entry points
 
@@ -100,12 +102,14 @@ A new route, `importCorrections` — **Import corrections** — with no sidebar 
 
 ### 4.4 The re-authentication dialog for a reveal (the `02_AppFlow.md` §13 form)
 
+Current: `useHeldEmails.ts:129` calls `import.revealHeld` through `withReauth`; the handler is `src/main/ipc/import.ts:88`.
+
 | State | Behaviour | Status |
 |---|---|---|
-| Show pressed, no recent proof | `import.revealHeld` refuses `forbidden`, field `reauth`; the renderer's `withReauth` opens "Enter your password again" — "To show a held email address, confirm it’s you." | target |
-| Confirmed | The row expands to the address, the name on record and the workbook's notes for that row; a toast "This look is recorded in the audit log". The value is never copied to the clipboard by the app. | target |
-| Cancelled | `ReauthCancelled`; nothing shown, nothing recorded. | target |
-| Proof alive (≤ 5 min) | Further Shows in the same window do not ask again (`REAUTH_MINUTES`). | target |
+| Show pressed, no recent proof | `import.revealHeld` refuses `forbidden`, field `reauth`; the renderer's `withReauth` opens "Enter your password again" — "To show a held email address, confirm it’s you." | current |
+| Confirmed | The row expands to the address, the name on record and the workbook's notes for that row; a toast "This look is recorded in the audit log". The value is never copied to the clipboard by the app. | current |
+| Cancelled | `ReauthCancelled`; nothing shown, nothing recorded. | current |
+| Proof alive (≤ 5 min, `REAUTH_MINUTES`, `src/shared/domain/auth.ts:99`) | Further Shows in the same window do not ask again (`REAUTH_MINUTES`). | current |
 
 ---
 
@@ -172,7 +176,7 @@ Dictionary: domain `imports`, grain "row the import held back", `browse: 'manage
 
 | Channel | Kind / flags | Who | Does |
 |---|---|---|---|
-| `import.heldSummary` | read | partner (OD-19) | Counts by kind and status, next expiry date, logins-waiting counts from the last passwords preview if any |
+| `import.heldSummary` | read | partner (OD-19) | Counts by kind and status, next expiry date, logins-waiting counts from the last passwords preview if any, and the open periods kept as history across the practice with how many clients they belong to (§4.2's *Historic periods* tile; P5.24a) |
 | `import.heldList` | read | partner | Rows of one kind: source ref, `client_ref`, `match_words`, status, expiry, and a **masked** form computed in main (`j•••@example.org`; `ab•••` for a user ID). Never the value |
 | `import.revealHeld` | write, `allowWhenReadOnly` (a look, like `clients.reveal`) | partner; `requireRecentReauth(ctx, 'show a held email address')` | Decrypts one row; audit `import.revealHeld` with `after: { shown: 'email address' }` — never the value |
 | `import.attributeHeld` | write | partner | Email: creates the client's contact through the clients domain (`saveContact`, exported from its index), sets `client_id`, `contact_id`, status `attributed`, payload NULL; login: sets `client_id`, status `attributed`, payload NULL — the next passwords preview matches that `CRED_ID` to the client. Audit `import.attributeHeld` naming the row by source ref |
@@ -210,7 +214,7 @@ The register already has what the PRD asks (four statuses, bulk by ticked rows, 
 | Act on a whole kind | `issues.setStatus` takes explicit ids, ≤ 1,000; select-all ticks the 500 shown (`issues.ts:254-256`, `:186`) | `issues.setStatus` also accepts the current query (`view`, `severity`, `source`, `kind`, `clientId`, `search`) with a cap of 5,000 and a count-first confirm ("Waive 110 issues of this kind?") |
 | Go to the record, not just the tab | The target is a route plus client-file tab; import findings carry the workbook row id (`issues.ts:105-115`, `project.ts:437`) | `issueTarget` resolves the workbook id through `import_links` to the CRM row and passes `recordId` so the tab opens the record |
 | Work through them | The dialog closes after every status change (`IssueDialog.tsx:31`) | **Next issue** keeps the dialog open and moves down the list |
-| Fix a value in place | "Two different values for one field" and "due date differs from the statutory rule" name the other value only in the text | A `params_json` column on `data_issues` (aml migration `0703`, *proposed*) carries the two values; the dialog offers **Use the workbook's value** / **Use the rule's date** as one click |
+| Fix a value in place | "Two different values for one field" and "due date differs from the statutory rule" name the other value only in the text | A `params_json` column on `data_issues` (aml migration `0704_issue_params`, *current* since P5.37; the proposed 0703 went to the instant triggers) carries the two values; the dialog offers **Use the workbook's value** / **Use the rule's date** as one click |
 | Clear the historic pile | 343 open imported deadlines past due; the workbook's own "passed with no filing date" issues | The sweep (§6.4) |
 
 ### 9.1 What the real preview's kinds resolve to

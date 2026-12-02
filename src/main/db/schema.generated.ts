@@ -753,7 +753,8 @@ export const SCHEMA: readonly TableDescription[] = [
       { name: 'updated_at', type: 'TEXT', notNull: true, default: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", primaryKey: 0 },
       { name: 'note', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
       { name: 'status_by', type: 'INTEGER', notNull: false, default: null, primaryKey: 0 },
-      { name: 'status_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
+      { name: 'status_at', type: 'TEXT', notNull: false, default: null, primaryKey: 0 },
+      { name: 'params_json', type: 'TEXT', notNull: false, default: null, primaryKey: 0 }
     ],
     foreignKeys: [
       { columns: ['client_id'], table: 'clients', references: ['id'], onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
@@ -2839,6 +2840,7 @@ export interface DataIssuesRow {
   note: string | null
   status_by: number | null
   status_at: string | null
+  params_json: string | null
 }
 
 /** A row of `deadlines`. */

@@ -1,52 +1,23 @@
 /**
  * The dry run's report: what an import WOULD do, before anything is
  * written. The same object drives the Import screen and the Markdown file
- * a person can save and pass on.
+ * a person can save and pass on. What the run leaves out on purpose (07 §5)
+ * is in none of its figures: it is reported on its own, with what leaving
+ * those clients out also leaves out.
  */
-import type { ImportIssueSeverity, ImportOmission, ImportReport, ImportTableStats } from '@shared/contracts/import'
+import type { ImportIssueSeverity, ImportLeftOut, ImportOmission, ImportReport, ImportTableStats } from '@shared/contracts/import'
 import { columnLabel, tableSpec } from '@shared/contracts/import-dictionary'
+// The register's label map: a kind reads the same here as on the Data issues screen.
+import { issueKindLabel } from '@shared/domain/aml'
 import { addDays, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KIND_INFO, DEADLINE_RULES_VERSION } from '@shared/domain/deadlines'
 import type { CanonicalBundle } from './canonical'
-import type { Plan } from './engine'
+import { omissionWords, type Plan } from './engine'
 import type { Projection } from './project'
 
 const emptyStats = (): ImportTableStats => ({ insert: 0, update: 0, unchanged: 0, link: 0, conflicts: 0 })
 const cut = (s: string, n = 140): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 const n = (v: number): string => v.toLocaleString('en-GB')
-
-/** 'invalid_identifier' → 'Reference fails its check', with a few named outright. */
-const KIND_LABELS: Record<string, string> = {
-  invalid_identifier: 'A reference that doesn’t pass its check',
-  invalid_date: 'A date that can’t be read',
-  invalid_contact: 'A phone number or email address that can’t be right',
-  invalid_value: 'A value that can’t be read',
-  unknown_value: 'A value the app doesn’t recognise',
-  orphan_row: 'A row that doesn’t join to a client',
-  orphan_link: 'A link to a client that isn’t in the workbook',
-  duplicate_id: 'The same id on more than one row',
-  duplicate_period: 'The same period twice',
-  duplicate_identifier: 'The same reference on two rows',
-  conflicting_value: 'Two different values for one field',
-  multiple_primary: 'More than one primary contact',
-  missing_name: 'A contact with no name',
-  missing_input: 'Something the rules need is missing',
-  code_without_director: 'A personal code with no director named',
-  status_in_code_column: 'A status written where a code belongs',
-  scheme_without_employees: 'A PAYE scheme open with no employees',
-  due_date_differs_from_rule: 'A due date that differs from the statutory rule',
-  vat_stagger_unreadable: 'A VAT periods text that gives no stagger',
-  vat_stagger_conflict: 'A VAT periods text the VAT period ends contradict',
-  service_from_evidence: 'A service switched on from the workbook’s evidence',
-  vat_number_historic: 'A VAT number for a VAT service recorded as no longer running'
-}
-
-export function issueKindLabel(kind: string): string {
-  if (KIND_LABELS[kind]) return KIND_LABELS[kind]
-  if (kind.startsWith('workbook_')) return `From the workbook’s own issue log (${kind.slice(9).replace(/_/g, ' ')})`
-  const words = kind.replace(/_/g, ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
 
 export function buildReport(args: { bundle: CanonicalBundle; projection: Projection; plan: Plan; today: CivilDate; now: Date; omitted?: ImportOmission }): ImportReport {
   const { bundle, projection, plan, today, now } = args
@@ -67,7 +38,13 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
     totals.conflicts += o.conflicts.length
   }
 
-  const allIssues = [...bundle.issues, ...bundle.findings, ...projection.findings]
+  // A client left out on purpose has none of its rows in the plan, so none of them is in the report's figures either.
+  const leftOutClients = new Set(omitted.clientKeys)
+  const kept = (clientKey: string | null): boolean => clientKey === null || !leftOutClients.has(clientKey)
+  const clients = bundle.clients.filter((c) => kept(c.key))
+  const pensionSchemes = bundle.pensionSchemes.filter((p) => kept(p.clientKey))
+
+  const allIssues = [...bundle.issues, ...bundle.findings, ...projection.findings].filter((i) => kept(i.clientKey))
   const bySeverity: Record<ImportIssueSeverity, number> = { error: 0, warning: 0, info: 0 }
   const groups = new Map<string, { kind: string; label: string; severity: ImportIssueSeverity; count: number; examples: string[] }>()
   for (const i of allIssues) {
@@ -100,7 +77,7 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
   const insights: ImportReport['insights'] = []
 
   const withCode = new Set(bundle.contacts.filter((c) => c.personalCode).map((c) => c.clientKey))
-  const activeCos = bundle.clients.filter((c) => c.status === 'active' && (c.companyStatus === 'active' || c.companyStatus === null) && (c.type === 'company' || c.type === 'llp'))
+  const activeCos = clients.filter((c) => c.status === 'active' && (c.companyStatus === 'active' || c.companyStatus === null) && (c.type === 'company' || c.type === 'llp'))
   const noCode = activeCos.filter((c) => !withCode.has(c.key))
   const in60 = addDays(today, 60)
   const csSoon = noCode.filter((c) => projection.periods.some((p) => p.clientKey === c.key && p.kind === 'confirmation_statement' && p.status === 'open' && !p.archived && p.dueDate >= today && p.dueDate <= in60))
@@ -123,11 +100,11 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
       ? `${[...overdue].map(([k, c]) => `${DEADLINE_KIND_INFO[k as keyof typeof DEADLINE_KIND_INFO].label} ${n(c)}`).join(', ')}. Most were probably filed but never written back: mark them filed, or they stay on the worklist.`
       : 'None.'
   })
-  const noDuties = bundle.pensionSchemes.filter((p) => !p.dutiesStart && liveClient.get(p.clientKey)).length
+  const noDuties = pensionSchemes.filter((p) => !p.dutiesStart && liveClient.get(p.clientKey)).length
   insights.push({
     title: 'Workplace pensions',
-    count: bundle.pensionSchemes.length,
-    detail: `${n(bundle.pensionSchemes.length)} schemes; re-declaration deadlines are worked out by the app from each duties start date${noDuties ? `, which ${n(noDuties)} ${noDuties === 1 ? 'is' : 'are'} missing` : ''}.`
+    count: pensionSchemes.length,
+    detail: `${n(pensionSchemes.length)} schemes; re-declaration deadlines are worked out by the app from each duties start date${noDuties ? `, which ${n(noDuties)} ${noDuties === 1 ? 'is' : 'are'} missing` : ''}.`
   })
   insights.push({
     title: 'Data issues to work through',
@@ -163,9 +140,30 @@ export function buildReport(args: { bundle: CanonicalBundle; projection: Project
     insights,
     warnings,
     people: projection.people,
-    // What leaving the clients out also leaves out is counted by the projector (P5.7).
-    leftOut: { clientKeys: [...omitted.clientKeys], sheets: [...omitted.sheets], cascade: [] }
+    // What leaving the clients out also leaves out is counted by the projector, table by table.
+    leftOut: { clientKeys: [...omitted.clientKeys], sheets: [...omitted.sheets], cascade: projection.leftOut.cascade.map((c) => ({ ...c })) }
   }
+}
+
+/**
+ * The Markdown's *Left out on purpose* section (07 §5): how many clients and
+ * sheets, what leaving the clients out also leaves out (the cascade, without
+ * the clients' own rows), which they are, and how to bring them in. No lines
+ * when nothing is left out.
+ */
+function leftOutOnPurpose(leftOut: ImportLeftOut): string[] {
+  if (!leftOut.clientKeys.length && !leftOut.sheets.length) return []
+  const counted = omissionWords(leftOut)
+  const also = leftOut.cascade.filter((c) => c.table !== 'clients')
+  const rows = also.reduce((sum, c) => sum + c.count, 0)
+  const cascade = rows
+    ? `; this also leaves out ${n(rows)} ${rows === 1 ? 'row that belongs' : 'rows that belong'} to ${leftOut.clientKeys.length === 1 ? 'that client' : 'those clients'}: ${also.map((c) => `${c.label} ${n(c.count)}`).join(' · ')}.`
+    : '.'
+  const L = ['## Left out on purpose', '', `${counted.charAt(0).toUpperCase()}${counted.slice(1)}${cascade}`, '']
+  if (leftOut.clientKeys.length) L.push(`- Clients: ${leftOut.clientKeys.join(', ')}`)
+  if (leftOut.sheets.length) L.push(`- Sheets, which are not read, so nothing on them is imported or checked: ${leftOut.sheets.join(', ')}`)
+  L.push('', 'Run the import again without them to bring them in: only what is missing is added.', '')
+  return L
 }
 
 export function renderMarkdown(r: ImportReport): string {
@@ -178,6 +176,7 @@ export function renderMarkdown(r: ImportReport): string {
   L.push(`- Practice date: ${formatCivilDate(r.today)} · deadline rules ${r.rulesVersion} · generated ${r.generatedAt}`)
   L.push(`- Plan fingerprint: \`${r.fingerprint}\``, '')
   L.push('Import writes exactly this plan. If the file or the database changes first, the import is refused and the preview must be run again.', '')
+  L.push(...leftOutOnPurpose(r.leftOut))
 
   L.push('## What would change', '', row('Register', 'New', 'Changed', 'Same', 'Linked', 'Kept as is'), row('---', '--:', '--:', '--:', '--:', '--:'))
   for (const t of r.tables) L.push(row(t.label, t.stats.insert, t.stats.update, t.stats.unchanged, t.stats.link, t.stats.conflicts))

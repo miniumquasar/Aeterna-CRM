@@ -1,8 +1,9 @@
 /**
  * Data issues, drawn: the header with its line and four totals (each a link
- * to the list narrowed), the search, the view, severity and source filters,
- * the bulk bar, the list with its empty states, and the issue dialog; or the
- * screen's load problem, or the welcome when nothing has ever been raised.
+ * to the list narrowed), the search, the view, severity, source and kind
+ * filters, the bulk bar, the list with its empty states, and the issue
+ * dialog, given the list's rows to work down (P5.36); or the screen's load
+ * problem, or the welcome when nothing has ever been raised.
  * Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it
  * shows and does comes from useIssuesScreen(). Owned by the aml domain.
  */
@@ -19,7 +20,7 @@ const SEVERITY_OPTIONS = ISSUE_SEVERITIES.map((s) => ({ value: s, label: ISSUE_S
 
 export function IssuesScreenView(s: IssuesScreenState): JSX.Element {
   const { data, summary: t, filtered } = s
-  const dialog = s.openIssue && <IssueDialog issue={s.openIssue} onClose={() => s.setOpenIssue(null)} />
+  const dialog = s.openIssue && <IssueDialog issue={s.openIssue} issues={data?.rows} onClose={() => s.setOpenIssue(null)} />
 
   if (s.problem) {
     return (
@@ -70,6 +71,7 @@ export function IssuesScreenView(s: IssuesScreenState): JSX.Element {
         <div className="flex flex-wrap items-center gap-2" data-print="hide">
           <Select size="sm" aria-label="Severity" value={s.severity} placeholder="Any severity" options={SEVERITY_OPTIONS} onChange={s.setSeverity} className="w-44" />
           {s.sourceOptions.length > 0 && <Select size="sm" aria-label="Source" value={s.source} placeholder="Any source" options={s.sourceOptions} onChange={s.setSource} className="w-56" />}
+          {s.kindOptions.length > 0 && <Select size="sm" aria-label="Kind" value={s.kind} placeholder="Any kind" options={s.kindOptions} onChange={s.setKind} className="w-72 max-w-full" />}
           {s.shownClient && <span className="text-[13px] text-fg-muted">Issues for {s.shownClient}</span>}
           {filtered && (
             <GlassButton size="sm" variant="ghost" icon={X} onClick={s.clear}>

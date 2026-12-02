@@ -8,12 +8,16 @@
  * undo puts everything back and is refused, naming the row, after an edit,
  * and naming HMRC when HMRC's record now holds an imported deadline; held
  * rows are written sealed, triage on them never blocks an undo, and a
- * re-import never adds or changes one already here (07 §7.2).
+ * re-import never adds or changes one already here (07 §7.2); what a run
+ * leaves out on purpose is part of the fingerprint, so a commit must name
+ * the set that was reviewed, and the batch, the audit entry and the result
+ * carry it (07 §5).
  */
 import { describe, expect, it } from 'vitest'
 import { commitImport, defaultValue, FingerprintMismatchError, planImport, UndoBlockedError, undoImport } from '@main/import/core/engine'
 import type { CanonicalBundle } from '@main/import/core/canonical'
 import { HELD_PAYLOAD_CONTEXT, HELD_RETENTION_DAYS, project, type RowIntent } from '@main/import/core/project'
+import type { ImportOmission } from '@shared/contracts/import'
 import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
 import { decryptField } from '@main/security/field-crypto'
@@ -382,6 +386,90 @@ describe('commit and undo', () => {
     undoImport(db, partner, b.batchId, NOW)
     expect(count(db, 'clients')).toBe(0)
     expect(count(db, 'deadlines')).toBe(0)
+  })
+})
+
+/**
+ * 07 §5 (OD-22), P5.9: what a run leaves out on purpose can't be read from
+ * the ops (a row left out and a row that would have been skipped anyway plan
+ * alike), so the set itself is hashed into the fingerprint. The same intents
+ * with another set are another plan, and a commit must name the very set
+ * that was reviewed.
+ */
+describe('what a run leaves out on purpose', () => {
+  const print = (db: ReturnType<typeof freshDb>['db'], omitted?: ImportOmission): string => planImport(db, SYS, intents(), { omitted }).fingerprint
+  const batchOf = (db: ReturnType<typeof freshDb>['db'], batchId: number) => db.prepare('SELECT plan_fingerprint, stats_json FROM import_batches WHERE id = ?').get(batchId) as { plan_fingerprint: string; stats_json: string }
+  const auditOf = (db: ReturnType<typeof freshDb>['db']) => db.prepare("SELECT summary, after_json FROM audit_log WHERE action = 'import.commit'").get() as { summary: string; after_json: string }
+
+  it('gives the same intents a different fingerprint for each different set', () => {
+    const { db } = freshDb()
+    const whole = planImport(db, SYS, intents())
+    const without = planImport(db, SYS, intents(), { omitted: { clientKeys: ['C0003'], sheets: [] } })
+    // Nothing in the plan's rows differs: only the fingerprint tells the two plans apart.
+    expect(without.ops).toEqual(whole.ops)
+    expect(without.skipped).toEqual(whole.skipped)
+    expect(without.fingerprint).toMatch(/^[0-9a-f]{64}$/)
+    expect(without.fingerprint).not.toBe(whole.fingerprint)
+    const sets: ImportOmission[] = [
+      { clientKeys: [], sheets: [] },
+      { clientKeys: ['C0003'], sheets: [] },
+      { clientKeys: ['C0004'], sheets: [] },
+      { clientKeys: ['C0003', 'C0004'], sheets: [] },
+      { clientKeys: [], sheets: ['VAT'] },
+      // A client whose id reads like a sheet's name is not that sheet.
+      { clientKeys: ['VAT'], sheets: [] },
+      { clientKeys: [], sheets: ['Credentials', 'VAT'] },
+      { clientKeys: ['C0003'], sheets: ['VAT'] }
+    ]
+    expect(new Set(sets.map((s) => print(db, s))).size).toBe(sets.length)
+  })
+
+  it('gives one set the same fingerprint however it is listed, and nothing left out the fingerprint of the rows alone', () => {
+    const { db } = freshDb()
+    expect(print(db, { clientKeys: ['C0004', 'C0003', 'C0004'], sheets: ['VAT', 'Credentials', 'VAT'] })).toBe(print(db, { clientKeys: ['C0003', 'C0004'], sheets: ['Credentials', 'VAT'] }))
+    expect(print(db, { clientKeys: [], sheets: [] })).toBe(print(db))
+    expect(print(db)).toBe(planImport(db, SYS, intents()).fingerprint)
+  })
+
+  it('holds a commit to the set that was reviewed, writing nothing otherwise, and records and returns it', () => {
+    const { db } = freshDb()
+    const omitted: ImportOmission = { clientKeys: ['C0004', 'C0003', 'C0004'], sheets: ['VAT'] }
+    const cascade = [
+      { table: 'clients', label: 'Clients', count: 2 },
+      { table: 'client_contacts', label: 'Contacts', count: 3 }
+    ]
+    const reviewed = print(db, omitted)
+    const before = changes(db)
+    // No set, another set, or the whole plan's fingerprint: each is a plan other than the one reviewed.
+    expect(() => commitImport(db, partner, SYS, intents(), reviewed, META, NOW)).toThrow(FingerprintMismatchError)
+    expect(() => commitImport(db, partner, SYS, intents(), reviewed, { ...META, omitted: { clientKeys: ['C0003'], sheets: ['VAT'] } }, NOW)).toThrow(FingerprintMismatchError)
+    expect(() => commitImport(db, partner, SYS, intents(), print(db), { ...META, omitted }, NOW)).toThrow(FingerprintMismatchError)
+    expect(changes(db)).toBe(before)
+    expect(count(db, 'import_batches')).toBe(0)
+    expect(count(db, 'clients')).toBe(0)
+
+    const done = commitImport(db, partner, SYS, intents(), reviewed, { ...META, omitted, cascade }, NOW)
+    // Each list sorted and without repeats, with what leaving the clients out also left out beside it.
+    const recorded = { clientKeys: ['C0003', 'C0004'], sheets: ['VAT'], cascade }
+    expect(done.omitted).toEqual(recorded)
+    expect(done.totals.insert).toBe(3)
+    const batch = batchOf(db, done.batchId)
+    expect(batch.plan_fingerprint).toBe(reviewed)
+    expect((JSON.parse(batch.stats_json) as { omitted: unknown }).omitted).toEqual(recorded)
+    const audit = auditOf(db)
+    expect(JSON.parse(audit.after_json)).toMatchObject({ fingerprint: reviewed, omitted: recorded })
+    expect(audit.summary).toMatch(/; 2 clients and 1 sheet left out on purpose$/)
+  })
+
+  it('records and returns empty lists when nothing was left out, and the audit summary says nothing of it', () => {
+    const { db } = freshDb()
+    const done = commit(db, intents())
+    const nothing = { clientKeys: [], sheets: [], cascade: [] }
+    expect(done.omitted).toEqual(nothing)
+    expect((JSON.parse(batchOf(db, done.batchId).stats_json) as { omitted: unknown }).omitted).toEqual(nothing)
+    const audit = auditOf(db)
+    expect(JSON.parse(audit.after_json)).toMatchObject({ omitted: nothing })
+    expect(audit.summary).not.toContain('left out')
   })
 })
 

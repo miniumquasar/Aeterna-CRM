@@ -1,7 +1,7 @@
 /**
  * The client file's Issues tab: the data issues about this client, open
- * ones first, worked through one at a time or many with the tick boxes.
- * Owned by the aml domain.
+ * ones first, worked through one at a time (the dialog moves down the list,
+ * P5.36) or many with the tick boxes. Owned by the aml domain.
  *
  * The container (03_UI_Spec §7.1, OD-2 strict): useClientIssuesTab() holds
  * the read, the view, the tick boxes and the issue open in its dialog; this

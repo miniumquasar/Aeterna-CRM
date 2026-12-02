@@ -411,7 +411,7 @@ The renderer either asks first (`ensureRecentReauth`, which skips the question w
 | `vault.printSheet`, `vault.saveSheetPdf` | print the passphrase sheet | `src/main/ipc/references.ts` |
 | `vault.changePassphrase` | change the vault passphrase | `src/main/ipc/references.ts` |
 | `people.resetPassword` | set a temporary password | `src/main/ipc/auth.ts` |
-| `import.revealHeld` (**target**, Phase 5 P5.17a) | show a held email address / show a held user ID | `src/main/ipc/import.ts` |
+| `import.revealHeld` (current; `useHeldEmails.ts:129`) | show a held email address / show a held user ID | `src/main/ipc/import.ts` |
 
 `vault.unlock` is not re-auth protected: it requires the vault passphrase itself (§13.4).
 
@@ -456,7 +456,7 @@ stateDiagram-v2
 
 ### 7.2 Writes that stay open while read-only
 
-63 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`). Reads are never gated.
+66 channels carry `allowWhenReadOnly: true` (`src/shared/contracts/*.ts`; `01_PRD.md` §6.3 is the policy and `tests/main/licence/handlers.test.ts` pins it). Reads are never gated.
 
 | Group | Channels |
 |---|---|
@@ -467,9 +467,11 @@ stateDiagram-v2
 | Exports and printing | `audit.exportCsv`, `risk.exportCsv`, `reports.exportPdf`, `import.saveReport`, `invoices.savePdf`, `invoices.print` |
 | Revealing sealed values (records the look) | `clients.reveal`, `aml.reveal`, `references.revealAuthorisationCode`, `vault.reveal` |
 | Vault | `vault.unlock`, `vault.changePassphrase`, `vault.withdrawConsent` |
+| What the import held back (P5.23; `07_Onboarding_Corrections.md` §10) | `import.revealHeld` (still behind a recent password), `import.discardHeld` |
 | Your notifications | `notifications.refresh`, `notifications.markRead`, `notifications.markDone`, `notifications.reopen`, `notifications.saveSettings` |
 | This PC's appearance | `appearance.set` |
 | HMRC (OD-37; §12.1) | `hmrcConnection.disconnect`, `hmrcApiLog.export` |
+| The window's own error reports (P2.4) | `system.reportRendererError` |
 
 ---
 
@@ -633,14 +635,14 @@ From `src/renderer/src/navigation/routes.ts`. "Params" lists every parameter the
 | `activity` | Activity | — | staff | `tab` (`today` default \| `notifications`) | `screens/activity/ActivityScreen.tsx` |
 | `onboardingGaps` | Onboarding gaps | — | staff | — | `screens/compliance/OnboardingGapsScreen.tsx` |
 | `practice` | Practice details | — | staff | — | `screens/practice/PracticeScreen.tsx` |
-| `clientFile` | Client file | — | staff | `clientId` (required), `tab` (§11.17), `edit` (`details`, `references`, `contact` or `practice`: opens the edit dialog at that group on arrival, and closing it takes the param out of the route; anything else is ignored, and so is the param while read-only) | `screens/clients/ClientFileScreen.tsx` |
+| `clientFile` | Client file | — | staff | `clientId` (required), `tab` (§11.17), `edit` (`details`, `references`, `contact` or `practice`: opens the edit dialog at that group on arrival, and closing it takes the param out of the route; anything else is ignored, and so is the param while read-only), `recordId` (a record on the tab, from a data issue's way to it, P5.35: the `references` tab marks that further reference and brings it into view, and the `deadlines` tab opens that deadline's dialog, closing it taking the param out of the route; a tab that can't open a record ignores it, and changing tab drops it; §11.17) | `screens/clients/ClientFileScreen.tsx` |
 | `import` | Import | — | partner | — | `screens/import/ImportScreen.tsx` |
 | `data` | Data explorer | — | manager | `table`, `clientId` (initial values) | `screens/data/DataExplorer.tsx` |
-| `issues` | Data issues | — | staff | `view`, `severity`, `source`, `search`, `clientId` (initial values) | `screens/data/IssuesScreen.tsx` |
+| `issues` | Data issues | — | staff | `view`, `severity`, `source`, `kind` (P5.33a), `search`, `clientId` (initial values) | `screens/data/IssuesScreen.tsx` |
 | `licence` | Licence | — | staff | — | `screens/licence/LicenceScreen.tsx` |
 | `assistant` | Assistant | — | staff | `conversation` (id), `clientId` | `screens/assistant/AssistantScreen.tsx` |
 | `about` | About and help | — | staff | — | `screens/about/AboutScreen.tsx` |
-| `importCorrections` (**target**, Phase 5 P5.24) | Import corrections | — | partner (OD-19) | `tab` (`emails` \| `history` \| `logins` \| `issues` \| `leftOut`) | `screens/import/CorrectionsScreen.tsx` (proposed) |
+| `importCorrections` (current, `routes.ts:137`) | Import corrections | — | partner (OD-19) | `tab` (`emails` \| `history` \| `logins` \| `issues` \| `leftOut`) | `screens/import/CorrectionsScreen.tsx` |
 | `design` | Design gallery | — | staff, development builds only (`devOnly`) | — | `screens/system/DesignGallery.tsx` |
 
 `hmrc` and `aml` were one screen, `hmrcAml` (*HMRC & AML*), with an HMRC and an AML tab, until the owner split it (OD-63, 2 Nov 2026). An old address or remembered route naming `hmrcAml` is sent where its tab went before the route list is consulted: `?tab=aml` opens `aml`, any other tab or none opens `hmrc`, and the `tab` is dropped (`resolveLocation` in `src/renderer/src/stores/router.ts`; `tests/renderer/router.test.ts`).
@@ -893,6 +895,8 @@ Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_f
 
 The `deadlines` tab's target additions (07 §30.5, §36.3, §36.5–§36.7; C15.12, C15.16, C15.24, C15.30, C15.30a): the open card in two groups, *Due within 12 months* and *Later: periods under way*, each with a count; **Add a deadline** (§13.8); **Stop deadlines…** (managers, §13.9) and the banner "Deadlines stopped from {date}" (or, for a winding-down client without a date, "Add the date it stopped (Stop deadlines…)"); "{n} open deadlines are hidden because {client} is a former client"; the **Accounting periods** card with **Change the accounting period…** (managers, §13.10); the Historic periods card (P5.12). None of these is in the code yet.
 
+`recordId` on the tab (a data issue's way to its record, P5.35; `issueTarget` gives it for an import finding it traces to its CRM row): the `references` tab draws the further reference with that id with the focus tint and bar (`aria-current`) and brings it into view (`GlassTable` `highlightKey`, P5.35a); the `deadlines` tab opens the dialog of the client's deadline with that id (open, historic, or filed and not needed) once the deadlines have come, and closing it takes `recordId` out of the route, replaced, so Back doesn't reopen it; a deadline opened from a row opens as before (P5.35aa). A `recordId` naming none of the tab's records, one on another client's file, and every tab that can't open a record, ignores it.
+
 ### 11.17a The client file's HMRC tab
 
 `clientFile { clientId, tab: 'hmrc' }`, staff for their own clients, managers and partners for all, enforced in main (07 §30.2, §30.7; OD-36). A thin container, `src/renderer/src/screens/hmrc/ClientHmrcTab.tsx`, drawing, top to bottom, the cards below from their hooks; owned by the integrations domain. Every write is a `WriteButton`, so a read-only licence shows `ReadOnlyNote` "…request or end the client’s HMRC authorisation" and refuses in main (OD-37).
@@ -943,7 +947,7 @@ The `deadlines` tab's target additions (07 §30.5, §36.3, §36.5–§36.7; C15.
 | Aspect | Detail | Status |
 |---|---|---|
 | Channels | `issues.list`, `issues.summary`, `issues.setStatus`, `issues.setNote` | current |
-| Actions | Tiles (Open, In progress, …) switch the view; filters, **Clear**, **Clear the search and filters**; per issue status and note; with issues ticked, a bar of **Mark in progress**, **Mark resolved**, **Waive…**, **Reopen** and **Clear** (`IssuesTable.tsx:103-115`, the same lines at `8a01ebf`) | current |
+| Actions | Tiles (Open, In progress, …) switch the view; filters, **Clear**, **Clear the search and filters**; per issue status and note, in the issue dialog, which is given the list's rows (here and on the client file's Issues tab) and works down them: after a status change it stays open on the next issue of the list, the toast saying the previous one's new status ("1 issue marked resolved"), and closes after the last; **Previous** and **Next** with the issue's place in the list ("Issue 3 of 12", shown when the list holds more than one), in the order the list was read, not a column sort on top; Escape closes it (P5.36, P5.36a, `useIssueDialog.ts`); for an open choose-a-value issue whose two values are on file (`data_issues.params_json`, read into `DataIssue.values` by `toIssue`; none for a sealed value), the dialog shows both, the one on file now and the workbook's other value, or the workbook's due date and the statutory rule's, with **Use the workbook's value** or **Use the rule's date**, which asks first ("Use the workbook's other value?", "Use the rule's date?") and then calls `issues.applyValue`; once done the toast says so ("Used the workbook's value") and the dialog moves on as after a status change, a refusal (a due date is a manager's to change) shown in a toast (P5.37d, P5.37da, `useIssueDialog.ts`, `IssueDialogView.tsx`); with issues ticked, a bar of **Mark in progress**, **Mark resolved**, **Waive…**, **Reopen** and **Clear** (`IssuesTable.tsx:103-115`, the same lines at `8a01ebf`); with none ticked and more than one issue matching, **All N matching…**: a dialog that chooses the status (In progress, Resolved, Waived, Open), counts first (`issues.setStatus` with the list's query and `preview: true`; "Waive 110 issues of this kind?", the issues already so counted apart, a refusal above 5,000 shown in place of the count), asks why when waiving, and sends the query (P5.34a, `IssuesTableView.tsx`, `useIssuesTable.ts`) | current |
 | Loading | Tiles `loading`; table `loading` | current |
 | Empty | "No data issues" (page); table: "{empty.title}" from `IssuesTable` | current |
 | Error | `LoadProblem` "The issues couldn’t be loaded" with Try again | current |
@@ -992,9 +996,20 @@ Every component in the current theme (`screens/system/DesignGallery.tsx`). `canO
 
 ---
 
-### 11.26 `importCorrections` — Import corrections (target, Phase 5)
+### 11.26 `importCorrections` — Import corrections (current)
 
-Not in the code. The screen table (Channels, Tiles, Actions, Transitions, Loading, Empty, Error, assurance copy) is `docs/07_Onboarding_Corrections.md` §4.2; the re-authentication states of its **Show** action are §4.4 there. P5.38 moves both tables here when the screen is current.
+Built in Phase 5 (to P5.37da; recorded by P5.38 at `29df3f2`). Screen `src/renderer/src/screens/import/CorrectionsScreen.tsx`, state in `useCorrections.ts`; no sidebar entry, reached from the import's done panel, Settings → Import, the report's *Held for later* and *Go to…*.
+
+| Aspect | Detail | Status |
+|---|---|---|
+| Tabs | **Email addresses** `HeldEmailsTab.tsx` (`useHeldEmails.ts`, `useAttachHeld.ts`, `AttachHeldDialog.tsx`); **History** `HistoryTab.tsx` (`useHistoryTab.ts`, `useSweep.ts`, `SweepDialog.tsx`); **Logins** `LoginsTab.tsx` (`useLoginsTab.ts`); **Data issues** `IssuesTab.tsx`; **Left out** `LeftOutTab.tsx` | current |
+| Channels | `import.heldSummary`, `import.heldList`, `import.revealHeld` (re-auth), `import.attributeHeld`, `import.discardHeld` (`src/shared/contracts/import.ts:509-525`); `deadlines.forClient`, `deadlines.setHistoric`, `deadlines.markFiled`, `deadlines.markNotNeeded`, `deadlines.sweep` (`compliance.ts:857-905`); the logins tab's import and vault channels; `issues.summary` (`aml.ts:521`); `import.status` | current |
+| Loading | "Reading what the import held back…" (`CorrectionsScreen.tsx:42`); each tab its own | current |
+| Empty | "Nothing is waiting" (`CorrectionsScreen.tsx:64`); per tab as 07 §4.2 | current |
+| Error | `LoadProblem` with Try again, the screen's and each tab's own | current |
+| Held values | Each held address is shown masked (`Reference`, `HeldEmailsTab.tsx:137`); **Show** asks for the password again (§13.4a); a held row is deleted 90 days after the import (`HELD_RETENTION_DAYS`, `import.ts:227`; `expireHeld`, `held.ts`) | current |
+
+The full table (Tiles, Actions, Transitions, assurance copy) is `docs/07_Onboarding_Corrections.md` §4.2, now *current*; the re-authentication states are §4.4 there.
 
 ## 12. Settings sections
 
@@ -1169,9 +1184,9 @@ Source: `src/renderer/src/screens/practice/kit.tsx` (`VaultUnlock`, `VaultLine`)
 | Auto-lock | `useVaultChanged(locksAt)` re-reads at the lock time and on `vault.changed` | current |
 | Reveal | `vault.reveal` (allowed read-only); copied values cleared from the clipboard after `CLIPBOARD_CLEAR_SECONDS` | current |
 
-### 13.4a Show a held value (target, Phase 5)
+### 13.4a Show a held value (current)
 
-`import.revealHeld` refuses without a recent password (`forbidden`, field `reauth`); the renderer's `withReauth` opens the §6.4 dialog with the action "show a held email address"; the states are `docs/07_Onboarding_Corrections.md` §4.4.
+`import.revealHeld` refuses without a recent password (`forbidden`, field `reauth`); the renderer's `withReauth` opens the §6.4 dialog with the action "show a held email address"; the states are `docs/07_Onboarding_Corrections.md` §4.4. Current: `useHeldEmails.ts:129`, handler `src/main/ipc/import.ts:88`.
 
 ### 13.5 Other state-changing dialogs (inventory)
 

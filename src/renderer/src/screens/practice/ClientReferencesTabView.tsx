@@ -92,6 +92,7 @@ export function ClientReferencesTabView({
   client,
   held,
   missing,
+  highlight,
   identifier,
   openIdentifier,
   closeIdentifier,
@@ -145,7 +146,17 @@ export function ClientReferencesTabView({
         }
       >
         {d.identifiers.length ? (
-          <GlassTable caption="Further references" columns={IDENTIFIER_COLUMNS} rows={d.identifiers} rowKey={(r) => r.id} onRowClick={openIdentifier} rowLabel={(r) => `Open the ${r.kindLabel}`} initialSort={null} stickyHeader={false} />
+          <GlassTable
+            caption="Further references"
+            columns={IDENTIFIER_COLUMNS}
+            rows={d.identifiers}
+            rowKey={(r) => r.id}
+            onRowClick={openIdentifier}
+            rowLabel={(r) => `Open the ${r.kindLabel}`}
+            highlightKey={highlight ?? undefined}
+            initialSort={null}
+            stickyHeader={false}
+          />
         ) : (
           <QuietEmpty icon={IdCard} title="No further references yet" body="EORI numbers, CIS references, the Trust Registration Service, CGT on UK property, SDLT, ATED, charity and pension references all go here." />
         )}

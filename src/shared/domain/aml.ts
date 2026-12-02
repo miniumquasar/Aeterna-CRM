@@ -230,6 +230,55 @@ export const ISSUE_SOURCE_LABELS: Record<string, string> = {
 
 export const issueSourceLabel = (source: string): string => ISSUE_SOURCE_LABELS[source] ?? wordsFromKey(source, true)
 
+/**
+ * What kind of problem an issue is, in words, for the register and the
+ * import report alike: 'invalid_identifier' → 'A reference that doesn’t
+ * pass its check'. The kinds made from a pattern are read by
+ * issueKindLabel(), and anything else reads as its key in words.
+ */
+export const ISSUE_KIND_LABELS: Record<string, string> = {
+  invalid_identifier: 'A reference that doesn’t pass its check',
+  invalid_date: 'A date that can’t be read',
+  invalid_contact: 'A phone number or email address that can’t be right',
+  invalid_value: 'A value that can’t be read',
+  unknown_value: 'A value the app doesn’t recognise',
+  orphan_row: 'A row that doesn’t join to a client',
+  orphan_link: 'A link to a client that isn’t in the workbook',
+  duplicate_id: 'The same id on more than one row',
+  duplicate_period: 'The same period twice',
+  duplicate_identifier: 'The same reference on two rows',
+  conflicting_value: 'Two different values for one field',
+  multiple_primary: 'More than one primary contact',
+  missing_name: 'A contact with no name',
+  missing_input: 'Something the rules need is missing',
+  code_without_director: 'A personal code with no director named',
+  status_in_code_column: 'A status written where a code belongs',
+  scheme_without_employees: 'A PAYE scheme open with no employees',
+  due_date_differs_from_rule: 'A due date that differs from the statutory rule',
+  vat_stagger_unreadable: 'A VAT periods text that gives no stagger',
+  vat_stagger_conflict: 'A VAT periods text the VAT period ends contradict',
+  service_from_evidence: 'A service switched on from the workbook’s evidence',
+  vat_number_historic: 'A VAT number for a VAT service recorded as no longer running',
+  reference_value_check: 'An identifier that doesn’t pass its check'
+}
+
+/**
+ * An issue's kind in words. Besides the kinds listed, three are made from a
+ * pattern: the workbook's own issue log ('workbook_<table>',
+ * src/main/import/adapters/master-workbook.ts), the firm's references
+ * ('firm_<field>_check', src/main/auth/firm.ts) and a client's
+ * ('<field>_check', src/main/records/clients/reference-issues.ts).
+ */
+export function issueKindLabel(kind: string): string {
+  if (Object.hasOwn(ISSUE_KIND_LABELS, kind)) return ISSUE_KIND_LABELS[kind]
+  if (kind.startsWith('workbook_')) return `From the workbook’s own issue log (${kind.slice('workbook_'.length).replace(/_/g, ' ')})`
+  const firm = /^firm_(.+)_check$/.exec(kind)
+  if (firm) return `One of the firm’s references that doesn’t pass its check (${wordsFromKey(firm[1])})`
+  const field = /^(.+)_check$/.exec(kind)
+  if (field) return `A reference that doesn’t pass its check (${wordsFromKey(field[1])})`
+  return wordsFromKey(kind, true)
+}
+
 /** The views the Data issues screen offers. */
 export const ISSUE_VIEWS = ['open', 'all', 'resolved', 'waived'] as const
 export type IssueView = (typeof ISSUE_VIEWS)[number]

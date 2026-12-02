@@ -2,7 +2,8 @@
  * The client file's Issues tab, drawn: the data issues about this client
  * with the count still open, the view (open, everything, resolved, waived),
  * the bulk bar for the ticked ones, the table with its empty states, and the
- * issue dialog; or the quiet empty state for a client with no issue at all.
+ * issue dialog, given the table's rows to work down (P5.36); or the quiet
+ * empty state for a client with no issue at all.
  * Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it
  * shows and does comes from useClientIssuesTab(). Owned by the aml domain.
  */
@@ -52,7 +53,7 @@ export function ClientIssuesTabView(t: ClientIssuesTabReady): JSX.Element {
           />
         </div>
       </GlassCard>
-      {t.openIssue && <IssueDialog issue={t.openIssue} onClose={() => t.setOpenIssue(null)} />}
+      {t.openIssue && <IssueDialog issue={t.openIssue} issues={t.rows} onClose={() => t.setOpenIssue(null)} />}
     </div>
   )
 }

@@ -11,9 +11,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { setSetting } from '@main/db/settings'
 import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
-import { forgetWorkbook, masterWorkbook } from '@main/import/adapters/master-workbook'
+import { forgetWorkbook, masterWorkbook, type ExtractOptions } from '@main/import/adapters/master-workbook'
 import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
-import { HISTORY_AFTER_DAYS, project } from '@main/import/core/project'
+import { attributeHeld, discardHeld } from '@main/import/held'
+import { HISTORY_AFTER_DAYS, TABLE_ORDER, project } from '@main/import/core/project'
 import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
 import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines, regenerateAllDeadlines } from '@main/records/compliance'
@@ -22,7 +23,7 @@ import { addDeadline, editDeadline } from '@main/records/compliance/manual'
 import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/references/vault'
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
-import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeVat, staleFixtureSheets, withRows, writeFixtureWorkbook } from '../../fixtures/workbook'
+import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeUtr, makeVat, staleFixtureSheets, withRows, writeFixtureWorkbook, type Sheet } from '../../fixtures/workbook'
 import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
 import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
 import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
@@ -972,6 +973,124 @@ describe('the pipeline', () => {
 })
 
 /**
+ * 07 §5 (OD-22), P5.8: a client left out on purpose is in none of the plan's
+ * rows and none of the report's figures, the report and the Markdown say what
+ * leaving it out also leaves out, the batch and the audit log record it, and
+ * importing again without the omission adds that client's rows and changes
+ * nothing else. Cedar Holdings LLP (C0003) is left out: it has contacts,
+ * services, deadlines, a PAYE scheme with one year, a pension scheme and data
+ * issues of its own, and no link to another client.
+ */
+describe('a client left out on purpose (P5.8, 07 §5)', () => {
+  const opKey = (o: { table: string; key: string }): string => `${o.table}:${o.key}`
+
+  it('is reported and recorded, and importing again without the omission adds exactly that client’s rows', async () => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const omit = { clientKeys: ['C0003'], sheets: [] }
+    const whole = await previewImport(db, file, { today: TODAY }, NOW)
+    const preview = await previewImport(db, file, { today: TODAY, omit }, NOW)
+    const r = preview.report
+
+    // The plan: everything the whole workbook gives but Cedar Holdings' rows, under another fingerprint.
+    expect(r.fingerprint).not.toBe(whole.report.fingerprint)
+    const planned = new Set(preview.plan.ops.map(opKey))
+    const leftOutOps = whole.plan.ops.filter((o) => !planned.has(opKey(o)))
+    expect(leftOutOps.length).toBeGreaterThan(0)
+    // A payroll year names only its scheme, so it goes with the scheme (the cascade through a parent).
+    expect(leftOutOps.every((o) => o.table === 'payroll_scheme_years' || (o.table === 'clients' ? o.key : o.clientKey) === 'C0003')).toBe(true)
+    expect(preview.plan.ops.some((o) => (o.table === 'clients' ? o.key : o.clientKey) === 'C0003')).toBe(false)
+    expect(r.tables.find((t) => t.table === 'clients')?.stats.insert).toBe(6)
+    expect(r.clientMatching.new).toBe(6)
+    expect(r.totals.insert).toBe(whole.report.totals.insert - leftOutOps.length)
+
+    // The report: who is left out, and what that also leaves out, counted per table by the projector.
+    expect(whole.report.leftOut).toEqual({ clientKeys: [], sheets: [], cascade: [] })
+    expect(r.leftOut.clientKeys).toEqual(['C0003'])
+    expect(r.leftOut.sheets).toEqual([])
+    const keptIntents = new Set(preview.projection.intents.map(opKey))
+    const droppedPerTable: Record<string, number> = {}
+    for (const i of whole.projection.intents) if (!keptIntents.has(opKey(i))) droppedPerTable[i.table] = (droppedPerTable[i.table] ?? 0) + 1
+    expect(Object.fromEntries(r.leftOut.cascade.map((c) => [c.table, c.count]))).toEqual(droppedPerTable)
+    expect(r.leftOut.cascade[0]).toEqual({ table: 'clients', label: 'Clients', count: 1 })
+    expect(r.leftOut.cascade).toEqual(
+      expect.arrayContaining([
+        { table: 'payroll_schemes', label: 'PAYE schemes', count: 1 },
+        { table: 'payroll_scheme_years', label: 'Payroll years', count: 1 },
+        { table: 'pension_schemes', label: 'Workplace pensions', count: 1 }
+      ])
+    )
+    expect(r.leftOut.cascade.map((c) => c.table)).toEqual(expect.arrayContaining(['client_services', 'client_contacts', 'deadlines', 'data_issues']))
+    // Its issues and its pension scheme are in none of the report's figures.
+    expect(r.totals.issues).toBe(whole.report.totals.issues - (droppedPerTable.data_issues ?? 0))
+    expect(whole.report.insights.find((i) => i.title === 'Workplace pensions')?.count).toBe(2)
+    expect(r.insights.find((i) => i.title === 'Workplace pensions')?.count).toBe(1)
+
+    // The Markdown says the same, and how to bring the client in later.
+    expect(whole.markdown).not.toContain('Left out on purpose')
+    expect(preview.markdown).toContain('## Left out on purpose')
+    expect(preview.markdown).toMatch(/^1 client and no sheets; this also leaves out \d+ rows that belong to that client: /m)
+    expect(preview.markdown).toContain('PAYE schemes 1 · Payroll years 1 · Workplace pensions 1')
+    expect(preview.markdown).toContain('- Clients: C0003')
+    expect(preview.markdown).toContain('Run the import again without them to bring them in: only what is missing is added.')
+
+    // The commit must name the omission that was previewed; then it writes everything but Cedar Holdings.
+    await expect(commitPreviewed(db, partner, file, r.fingerprint, { today: TODAY }, NOW)).rejects.toThrow(/changed after the preview/)
+    expect(count(db, 'import_batches')).toBe(0)
+    const done = await commitPreviewed(db, partner, file, r.fingerprint, { today: TODAY, omit }, NOW)
+    expect(done.totals.insert).toBe(r.totals.insert)
+    expect(count(db, 'clients')).toBe(6)
+    expect(count(db, 'clients', "legacy_ref = 'C0003'")).toBe(0)
+    expect(count(db, 'payroll_schemes')).toBe(1)
+    expect(count(db, 'payroll_scheme_years')).toBe(2)
+    expect(count(db, 'pension_schemes')).toBe(1)
+    expect(count(db, 'data_issues', "source = 'import'")).toBe(r.totals.issues)
+    expect(db.pragma('foreign_key_check')).toEqual([])
+
+    // Recorded on the batch and in the audit log.
+    const statsOf = (batchId: number): string => (db.prepare('SELECT stats_json FROM import_batches WHERE id = ?').get(batchId) as { stats_json: string }).stats_json
+    const auditOf = (batchId: number): { summary: string; after_json: string } => db.prepare("SELECT summary, after_json FROM audit_log WHERE action = 'import.commit' AND entity_id = ?").get(String(batchId)) as { summary: string; after_json: string }
+    expect(JSON.parse(statsOf(done.batchId))).toMatchObject({ omitted: { clientKeys: ['C0003'], sheets: [] } })
+    expect(JSON.parse(auditOf(done.batchId).after_json)).toMatchObject({ fingerprint: r.fingerprint, omitted: { clientKeys: ['C0003'], sheets: [] } })
+    expect(auditOf(done.batchId).summary).toMatch(/; 1 client and no sheets left out on purpose$/)
+
+    // Importing again without the omission: only what is missing is added.
+    const rowsNow = (): Map<string, string> => {
+      const rows = new Map<string, string>()
+      for (const table of TABLE_ORDER) for (const row of db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Array<{ id: number }>) rows.set(`${table}:${row.id}`, JSON.stringify(row))
+      return rows
+    }
+    const before = rowsNow()
+    const again = await previewImport(db, file, { today: TODAY }, NOW)
+    expect(again.report.leftOut).toEqual({ clientKeys: [], sheets: [], cascade: [] })
+    expect(again.markdown).not.toContain('Left out on purpose')
+    expect(again.report.clientMatching).toEqual({ linked: 6, legacyRef: 0, companyNumber: 0, utr: 0, name: 0, new: 1 })
+    expect(
+      again.plan.ops
+        .filter((o) => o.action === 'insert')
+        .map(opKey)
+        .sort()
+    ).toEqual(leftOutOps.map(opKey).sort())
+    expect(again.report.totals.update + again.report.totals.conflicts).toBe(0)
+    const second = await commitPreviewed(db, partner, file, again.report.fingerprint, { today: TODAY }, NOW)
+    expect(second.totals).toMatchObject({ insert: leftOutOps.length, update: 0 })
+    // Every row that was here before is as it was, to the letter.
+    const after = rowsNow()
+    for (const [key, row] of before) expect(after.get(key), key).toBe(row)
+    // And the database now holds what the whole workbook gives.
+    expect(clientByLegacy(db, 'C0003')).toMatchObject({ code: 'CED01', name: 'Cedar Holdings LLP' })
+    expect(count(db, 'clients')).toBe(7)
+    expect(count(db, 'payroll_schemes')).toBe(2)
+    expect(count(db, 'payroll_scheme_years')).toBe(3)
+    expect(count(db, 'pension_schemes')).toBe(2)
+    expect(count(db, 'data_issues', "source = 'import'")).toBe(whole.report.totals.issues)
+    expect(db.pragma('foreign_key_check')).toEqual([])
+    expect(JSON.parse(statsOf(second.batchId))).toMatchObject({ omitted: { clientKeys: [], sheets: [], cascade: [] } })
+    expect(auditOf(second.batchId).summary).not.toContain('left out on purpose')
+  }, 60_000)
+})
+
+/**
  * 07 §27.1 ("A plan held there is recorded in the ledger with its trigger"),
  * P8.61f: a re-import whose deadline plan the circuit breaker holds for a
  * client fed by HMRC is recorded in the ledger under `import`, not under the
@@ -1205,6 +1324,182 @@ describe('a plan held after an import', () => {
 })
 
 /**
+ * P5.21 (07 §7.2, last bullet): an email address the first import held back
+ * that the workbook has matched to a client since becomes, at the next
+ * import, the contact the import makes of it; the held row is settled in the
+ * same commit, its value deleted, and recorded once as the workbook's doing,
+ * never with the address. A row a partner discarded first stays discarded.
+ */
+describe('a held email address a later import matches (P5.21)', () => {
+  interface HeldEmail {
+    id: number
+    status: string
+    payload_enc: string | null
+    client_id: number | null
+    contact_id: number | null
+    resolved_at: string | null
+    resolved_by: number | null
+  }
+  interface Attribution {
+    actor_id: number | null
+    entity: string
+    entity_id: string | null
+    client_id: number | null
+    summary: string | null
+    after_json: string | null
+  }
+  const MATCHED: Record<string, Array<string | null>> = {
+    'EM-0003': ['EM-0003', 'someone@nowhere.example', 'Unknown person', 'Matched', 'C0001', 'Alder Bakeries Ltd', 'N', 'Add', 'Outlook', null],
+    'EM-0004': ['EM-0004', 'another@nowhere.example', null, 'Matched', 'C0001', 'Alder Bakeries Ltd', 'N', 'Add', 'Outlook', null]
+  }
+
+  it('settles the held row with the contact the import made of it, in the same commit, recorded once by the workbook', async () => {
+    const { db } = freshDb()
+    const heldEmail = (emailId: string): HeldEmail =>
+      db.prepare("SELECT id, status, payload_enc, client_id, contact_id, resolved_at, resolved_by FROM import_held_rows WHERE kind = 'email' AND source_id = ?").get(emailId) as HeldEmail
+    const attributions = (): Attribution[] => db.prepare("SELECT actor_id, entity, entity_id, client_id, summary, after_json FROM audit_log WHERE action = 'import.attributeHeld' ORDER BY id").all() as Attribution[]
+    const first = await fixtureFile()
+    const preview = await previewImport(db, first, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, first, preview.report.fingerprint, { today: TODAY }, NOW)
+    expect(heldEmail('EM-0003')).toMatchObject({ status: 'held', client_id: null, contact_id: null, resolved_at: null })
+    expect(heldEmail('EM-0003').payload_enc).not.toBeNull()
+    // A partner discards EM-0004 before the workbook matches it.
+    discardHeld(db, partner, { ids: [heldEmail('EM-0004').id] }, NOW)
+    expect(attributions()).toEqual([])
+
+    // The workbook has since matched both addresses to Alder Bakeries Ltd.
+    const later = new Date(NOW.getTime() + 60 * 60 * 1000)
+    const matched = await fixtureFile('master-matched.xlsx', withRows('Email_Directory', (rows) => rows.map((r) => MATCHED[String(r[0])] ?? r)))
+    const again = await previewImport(db, matched, { today: TODAY }, later)
+    await commitPreviewed(db, partner, matched, again.report.fingerprint, { today: TODAY }, later)
+    const alder = Number(clientByLegacy(db, 'C0001').id)
+    const contactOf = (emailId: string): { id: number; client_id: number; email: string | null } =>
+      db.prepare("SELECT c.id, c.client_id, c.email FROM import_links l JOIN client_contacts c ON c.id = l.entity_id WHERE l.entity_table = 'client_contacts' AND l.external_key = ?").get(emailId) as never
+    const contact = contactOf('EM-0003')
+    expect(contact).toEqual({ id: contact.id, client_id: alder, email: 'someone@nowhere.example' })
+    const settled = heldEmail('EM-0003')
+    expect(settled).toEqual({ id: settled.id, status: 'attributed', payload_enc: null, client_id: alder, contact_id: contact.id, resolved_at: later.toISOString(), resolved_by: partner.id })
+    // The discarded row stays as the partner left it, though the import made a contact of its address too.
+    expect(contactOf('EM-0004')).toMatchObject({ client_id: alder, email: 'another@nowhere.example' })
+    expect(heldEmail('EM-0004')).toMatchObject({ status: 'discarded', payload_enc: null, client_id: null, contact_id: null, resolved_at: NOW.toISOString() })
+    // The orphan login is not an email: nothing matched it, so it is still held.
+    expect(count(db, 'import_held_rows', "kind = 'login' AND status = 'held'")).toBe(1)
+
+    const [entry, ...more] = attributions()
+    expect(more).toEqual([])
+    expect(entry).toEqual({
+      actor_id: partner.id,
+      entity: 'import_held_row',
+      entity_id: String(settled.id),
+      client_id: alder,
+      summary: expect.stringMatching(/^Attached the held email address from Email_Directory row \d+ \(EM-0003\) to Alder Bakeries Ltd\b.*, as the workbook now matches it$/),
+      after_json: JSON.stringify({ status: 'attributed', client_id: alder, contact_id: contact.id, by: 'workbook' })
+    })
+    for (const text of [entry.summary, entry.after_json]) {
+      expect(text ?? '').not.toContain('someone@nowhere.example')
+      expect(text ?? '').not.toContain('Unknown person')
+    }
+
+    // A third import of the same workbook finds nothing more to settle.
+    const third = await previewImport(db, matched, { today: TODAY }, later)
+    await commitPreviewed(db, partner, matched, third.report.fingerprint, { today: TODAY }, later)
+    expect(attributions()).toHaveLength(1)
+    expect(heldEmail('EM-0003')).toEqual(settled)
+  }, 60_000)
+})
+
+/**
+ * P5.22 (07 §8 (2)): the fixture's orphan Credentials row (CRED-0005, whose
+ * CLIENT_ID C0099 joins no client) is held as a login with no password, and
+ * the passwords loader leaves it out. Once a partner attaches it to a client,
+ * the loader matches its CRED_ID to that client: it is not unmatched, the
+ * vault's preview gives it an outcome like any other row, and its password is
+ * the workbook's, read when the loader reads the sheet, never one the
+ * database kept.
+ */
+describe('an orphan login attached to a client (P5.22)', () => {
+  const imported = async (): Promise<{ db: ReturnType<typeof freshDb>['db']; file: Awaited<ReturnType<typeof fixtureFile>>; heldId: number }> => {
+    const { db } = freshDb()
+    const file = await fixtureFile()
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const held = db.prepare("SELECT id FROM import_held_rows WHERE kind = 'login' AND source_id = 'CRED-0005'").get() as { id: number }
+    return { db, file, heldId: held.id }
+  }
+
+  it('is matched to that client by its CRED_ID the next time the passwords are read, with the workbook’s password', async () => {
+    const { db, file, heldId } = await imported()
+    // Held, not attached: the loader's rows are the four that join a client, and nothing is unmatched.
+    const before = await workbookLogins(db, file, { today: TODAY }, NOW)
+    expect(before.rows.map((r) => r.credId)).toEqual(['CRED-0001', 'CRED-0002', 'CRED-0003', 'CRED-0004'])
+    expect(before.unmatched).toEqual([])
+
+    const ann = Number(clientByLegacy(db, 'C0002').id)
+    attributeHeld(db, partner, { id: heldId, clientId: ann }, NOW)
+    // The database never had the password: the held row kept none, and attaching it deleted the rest of its value.
+    expect(db.prepare('SELECT status, client_id, payload_enc FROM import_held_rows WHERE id = ?').get(heldId)).toEqual({ status: 'attributed', client_id: ann, payload_enc: null })
+    expect(JSON.stringify(db.prepare('SELECT * FROM import_held_rows').all())).not.toContain('made-up-')
+
+    const after = await workbookLogins(db, file, { today: TODAY }, NOW)
+    expect(after.unmatched).toEqual([])
+    expect(after.rows.map((r) => [r.credId, r.clientId !== null])).toEqual([
+      ['CRED-0001', true],
+      ['CRED-0002', true],
+      ['CRED-0003', true],
+      ['CRED-0004', true],
+      ['CRED-0005', true]
+    ])
+    // The workbook's row as the loader reads it now: its CLIENT_ID as written, matched by its CRED_ID.
+    expect(after.rows.find((r) => r.credId === 'CRED-0005')).toEqual({
+      credId: 'CRED-0005',
+      clientId: ann,
+      clientRef: 'C0099',
+      platform: 'HMRC Government Gateway',
+      loginId: 'orphan',
+      password: 'made-up-orphan-password',
+      lastVerified: null,
+      notes: 'Orphan row'
+    })
+
+    // The vault's preview gives it an outcome like any other row: waiting for the client's permission, not "No client matched".
+    await setUpVault(db, partner, { passphrase: 'a made-up vault passphrase', confirm: 'a made-up vault passphrase' }, NOW)
+    setGovernmentSignIn(db, partner, { allowed: true }, NOW)
+    const waiting = previewWorkbookLogins(db, manager, { sha256: file.sha256, rows: after.rows }, NOW)
+    expect(waiting.rows.find((r) => r.credId === 'CRED-0005')).toMatchObject({ client: { id: ann }, clientRef: 'C0099', outcome: 'needs_permission' })
+    expect(waiting.counts.unknown_client).toBe(0)
+    expect(JSON.stringify(waiting)).not.toContain('made-up-')
+    recordConsents(db, partner, { clientIds: [ann], givenOn: TODAY, method: 'signed_agreement' }, NOW)
+    const ready = previewWorkbookLogins(db, manager, { sha256: file.sha256, rows: after.rows }, NOW)
+    expect(ready.rows.find((r) => r.credId === 'CRED-0005')?.outcome).toBe('load')
+    loadWorkbookLogins(db, manager, { sha256: file.sha256, rows: after.rows }, ready.fingerprint, NOW)
+    expect(db.prepare("SELECT client_id, platform, login_id FROM credential_vault WHERE login_id = 'orphan'").all()).toEqual([{ client_id: ann, platform: 'HMRC Government Gateway', login_id: 'orphan' }])
+    expect(JSON.stringify(db.prepare('SELECT * FROM credential_secrets').all())).not.toContain('made-up-')
+  }, 60_000)
+
+  it('stays out of the loader once discarded: the row is still in the workbook, but the practice decided against it', async () => {
+    const { db, file, heldId } = await imported()
+    discardHeld(db, partner, { ids: [heldId] }, NOW)
+    const { rows, unmatched } = await workbookLogins(db, file, { today: TODAY }, NOW)
+    expect(rows.map((r) => r.credId)).toEqual(['CRED-0001', 'CRED-0002', 'CRED-0003', 'CRED-0004'])
+    expect(unmatched).toEqual([])
+  }, 60_000)
+
+  it('the loader’s read of the sheet changes nothing an import sees', async () => {
+    const file = await fixtureFile()
+    const imports = await masterWorkbook.extract(file, { today: TODAY })
+    const loaderRead: ExtractOptions = { today: TODAY, withOrphanLogins: true }
+    const loader = await masterWorkbook.extract(file, loaderRead)
+    expect(loader.excluded).toEqual(imports.excluded)
+    expect(loader.heldLogins).toEqual(imports.heldLogins)
+    expect(loader.findings).toEqual(imports.findings)
+    // Only the loader's rows gain the orphan, password and all, in sheet order (CRED-0005 is the last row).
+    expect(imports.logins.map((l) => l.credId)).not.toContain('CRED-0005')
+    expect(loader.logins.slice(0, imports.logins.length)).toEqual(imports.logins)
+    expect(loader.logins.slice(imports.logins.length)).toMatchObject([{ credId: 'CRED-0005', clientId: null, clientRef: 'C0099', password: 'made-up-orphan-password' }])
+  })
+})
+
+/**
  * P7.19 (C6.19; 07 §23.2, §24, §34 Stage 2; DC-1 to DC-5; GAP-19): a workbook
  * last kept up in June 2025, imported on 10 Dec 2026. None of its VAT period
  * ends is within the last 15 months, so only the corrections of P7.1–P7.5
@@ -1333,5 +1628,117 @@ describe('a stale workbook imported at a later today', () => {
       { period_end: '2026-03-31' },
       { period_end: '2026-06-30' }
     ])
+  }, 60_000)
+})
+
+/**
+ * 07 §9 row 5 (P5.37a): a choose-a-value finding carries its two values in
+ * data_issues.params_json, so the register can apply the other in one step.
+ */
+describe('a choose-a-value finding carries both values (P5.37a)', () => {
+  afterEach(() => {
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+  })
+
+  it('a due date the rule disagrees with: the workbook’s date and the rule’s, read back from the register', async () => {
+    const { db } = freshDb()
+    const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`)
+    // Rowan Fields (C0006): the calendar's 2025-26 return due 15 Jan 2027, where the statutory rule gives 31 Jan 2027.
+    const sheets = withRows('Deadline_Calendar', (rows) => rows.map((r) => (r[0] === 'DL-0009' ? [...r.slice(0, 4), day('2027-01-15'), ...r.slice(5)] : r)))
+    const file = await fixtureFile('due-rule-params.xlsx', sheets)
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const row = db.prepare("SELECT kind, client_id, params_json FROM data_issues WHERE dedupe_key = 'import:due_rule:DL-0009'").get() as { kind: string; client_id: number; params_json: string | null }
+    expect(row).toMatchObject({ kind: 'due_date_differs_from_rule', client_id: clientByLegacy(db, 'C0006').id })
+    expect(JSON.parse(row.params_json!)).toEqual({ workbook: '2027-01-15', rule: '2027-01-31' })
+    // No other kind of issue carries any.
+    expect(count(db, 'data_issues', "params_json IS NOT NULL AND kind NOT IN ('due_date_differs_from_rule', 'conflicting_value')")).toBe(0)
+  }, 60_000)
+
+  it('two values for one field: the table and column, and the value kept and the other as the column holds them; none for a sealed value', async () => {
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    const otherUtr = makeUtr('111222333')
+    const base = { severity: 'warning' as const, kind: 'conflicting_value', title: 'Two different values for one field', detail: 'Confirm which is right.', status: 'open' as const, resolvedAt: null, waivedReason: null }
+    bundle.findings.push(
+      { ...base, key: 'choice:ct_utr', source: { sheet: 'Corporation_Tax', row: 3, id: 'CT-0002' }, clientKey: 'C0001', entity: 'deadline', field: 'CT_UTR', choice: { of: 'value', record: 'client', field: 'ctUtr', kept: UTR_ALDER, other: `${otherUtr.slice(0, 5)} ${otherUtr.slice(5)}` } },
+      { ...base, key: 'choice:ao', source: { sheet: 'Payroll_PAYE', row: 3, id: 'PAY-0002' }, clientKey: 'C0001', entity: 'payroll_scheme', field: 'ACCOUNTS_OFFICE_REF', choice: { of: 'value', record: 'payroll_scheme', field: 'accountsOfficeRef', kept: '123PA00123456', other: '123pa 0065 4321' } },
+      { ...base, key: 'choice:code', source: { sheet: 'Confirmation_Statement', row: 2, id: 'CS-0001' }, clientKey: 'C0001', entity: 'client_contact', field: 'PERSONAL_CODE', choice: { of: 'value', record: 'contact', field: 'personalCode', kept: 'Q7R-K2LM-9XZ4', other: 'Q7R-K2LM-0000' } },
+      { ...base, key: 'choice:nino', source: { sheet: 'Self_Assessment', row: 2, id: 'SA-0001' }, clientKey: 'C0002', entity: 'client', field: 'NINO', choice: { of: 'value', record: 'client', field: 'nino', kept: 'AB123456C', other: 'AB654321C' } }
+    )
+    const intents = project(bundle, { today: TODAY, people: [] }).intents
+    const params = (key: string): unknown => {
+      const raw = intents.find((i) => i.table === 'data_issues' && i.key === key)?.values.params_json
+      return typeof raw === 'string' ? JSON.parse(raw) : raw
+    }
+    expect(params('choice:ct_utr')).toEqual({ table: 'clients', column: 'ct_utr', kept: UTR_ALDER, other: otherUtr })
+    expect(params('choice:ao')).toEqual({ table: 'payroll_schemes', column: 'accounts_office_ref', kept: '123PA00123456', other: '123PA00654321' })
+    expect(params('choice:code')).toEqual({ table: 'client_contacts', column: 'ch_personal_code', kept: 'Q7R-K2LM-9XZ4', other: 'Q7R-K2LM-0000' })
+    // A sealed value is never written in clear: the issue offers no one-click fix.
+    expect(params('choice:nino')).toBeNull()
+    // Every data issue intent names the column, so the engine's schema-drift guard checks it.
+    expect(intents.filter((i) => i.table === 'data_issues').every((i) => 'params_json' in i.values)).toBe(true)
+  })
+})
+
+/**
+ * 07 §9 row 5 (P5.37aa): the master workbook's conflicting-value findings
+ * name the value kept and the one set aside, and a commit writes them to the
+ * issue's params_json (none for a sealed value).
+ */
+describe('the workbook’s conflicting-value findings name both values (P5.37aa)', () => {
+  afterEach(() => {
+    clearDeadlineFactSources()
+    clearHeldPlanRecorders()
+  })
+
+  const otherUtr = makeUtr('111222333')
+  /** The fixture with several sheets' rows changed. */
+  const changed = (edits: Record<string, (rows: Sheet['rows']) => Sheet['rows']>): Sheet[] => fixtureSheets().map((s) => (edits[s.name] ? { ...s, rows: edits[s.name](s.rows) } : s))
+  /** Alder Bakery (C0001): CT-0002 gives a second, valid Corporation Tax UTR. */
+  const secondCtUtr = (rows: Sheet['rows']): Sheet['rows'] => rows.map((r) => (r[0] === 'CT-0002' ? [r[0], r[1], otherUtr, ...r.slice(3)] : r))
+
+  it('a client reference read twice, a director’s personal code and a PAYE scheme’s Accounts Office reference carry the value kept and the one set aside', async () => {
+    const sheets = changed({
+      Corporation_Tax: secondCtUtr,
+      // Tom Alder's second personal code, on a row of its own.
+      Confirmation_Statement: (rows) => [...rows, ['CS-0005', 'C0001', null, null, null, 'Not started', 'Q7R-K2LM-0000', 'Tom Alder', 'CH', null]],
+      // The 2026/27 row gives Alder's scheme a second Accounts Office reference.
+      Payroll_PAYE: (rows) => rows.map((r) => (r[0] === 'PAY-0002' ? [...r.slice(0, 4), '123pa 0065 4321', ...r.slice(5)] : r))
+    })
+    const bundle = await masterWorkbook.extract(await fixtureFile('conflicting-values.xlsx', sheets), { today: TODAY })
+    const choice = (key: string): unknown => bundle.findings.find((f) => f.key === key)?.choice
+    expect(choice('conflicting_value:Corporation_Tax:CT-0002:CT_UTR')).toEqual({ of: 'value', record: 'client', field: 'ctUtr', kept: UTR_ALDER, other: otherUtr })
+    expect(choice('conflicting_value:Confirmation_Statement:CS-0005:PERSONAL_CODE')).toEqual({ of: 'value', record: 'contact', field: 'personalCode', kept: 'Q7RK2LM9XZ4', other: 'Q7RK2LM0000' })
+    expect(choice('conflicting_value:Payroll_PAYE:PAY-0002:ACCOUNTS_OFFICE_REF')).toEqual({ of: 'value', record: 'payroll_scheme', field: 'accountsOfficeRef', kept: '123PA00123456', other: '123PA00654321' })
+    // `kept` is the value the bundle carries.
+    expect(bundle.clients.find((c) => c.key === 'C0001')?.ctUtr).toBe(UTR_ALDER)
+    expect(bundle.contacts.find((c) => c.clientKey === 'C0001' && c.name === 'Tom Alder')?.personalCode).toBe('Q7RK2LM9XZ4')
+    expect(bundle.payrollSchemes.find((s) => s.clientKey === 'C0001')?.accountsOfficeRef).toBe('123PA00123456')
+    // No other finding offers a value to choose.
+    expect(bundle.findings.filter((f) => f.choice && f.kind !== 'conflicting_value')).toEqual([])
+  })
+
+  it('after a commit, two Corporation Tax UTRs leave the issue both values, and two NINOs leave none in clear', async () => {
+    const { db } = freshDb()
+    const sheets = changed({
+      Corporation_Tax: secondCtUtr,
+      // A second Self Assessment row for Ann Alder (C0002) with another NINO.
+      Self_Assessment: (rows) => [...rows, ['SA-0003', 'C0002', UTR_ANN, 'AB654321C', null, null, null, null, null, 'Registered', null, null, null, 'HMRC', null]]
+    })
+    const file = await fixtureFile('conflicting-values-commit.xlsx', sheets)
+    const preview = await previewImport(db, file, { today: TODAY }, NOW)
+    await commitPreviewed(db, partner, file, preview.report.fingerprint, { today: TODAY }, NOW)
+    const issue = (key: string): Record<string, unknown> => db.prepare('SELECT * FROM data_issues WHERE dedupe_key = ?').get(`import:${key}`) as Record<string, unknown>
+    const ct = issue('conflicting_value:Corporation_Tax:CT-0002:CT_UTR')
+    expect(ct).toMatchObject({ kind: 'conflicting_value', client_id: clientByLegacy(db, 'C0001').id, field: 'CT_UTR' })
+    expect(JSON.parse(ct.params_json as string)).toEqual({ table: 'clients', column: 'ct_utr', kept: UTR_ALDER, other: otherUtr })
+    // The value kept is the one on the client.
+    expect(clientByLegacy(db, 'C0001').ct_utr).toBe(UTR_ALDER)
+    // A sealed value is never written in clear: the issue offers no one-click fix.
+    const ni = issue('conflicting_value:Self_Assessment:SA-0003:NINO')
+    expect(ni).toMatchObject({ kind: 'conflicting_value', client_id: clientByLegacy(db, 'C0002').id, field: 'NINO', params_json: null })
+    expect(JSON.stringify(ni)).not.toContain('AB654321C')
+    expect(JSON.stringify(ni)).not.toContain('AB123456C')
   }, 60_000)
 })
