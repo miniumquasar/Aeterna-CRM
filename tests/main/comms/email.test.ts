@@ -3,7 +3,7 @@ import { get } from 'node:http'
 import { connect, createServer, type Server, type Socket } from 'node:net'
 import { createServer as createTlsServer } from 'node:tls'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MicrosoftError, REQUEST_TIMEOUT_MS, authorizeUrl, explainSignInError, graphSendMail, refreshTokens, signIn, whoAmI, type FetchLike } from '@main/email/microsoft'
+import { MICROSOFT, MicrosoftError, REQUEST_TIMEOUT_MS, authorizeUrl, explainSignInError, graphSendMail, refreshTokens, signIn, whoAmI, type FetchLike, type MicrosoftEndpoints } from '@main/email/microsoft'
 import { MAILTO_LIMIT, checkEmail, mailtoLink, parseAddresses } from '@main/email/message'
 import { microsoftSignIn, microsoftSignOut, sendEmail, sendTestEmail, type EmailDeps } from '@main/email/service'
 import { SendError, proxyEntries, sendByResend, sendBySmtp } from '@main/email/transports'
@@ -325,8 +325,15 @@ const CLIENT_ID = '11111111-2222-3333-4444-555555555555'
 const AUTH = 'https://login.example.test'
 const GRAPH = 'https://graph.example.test'
 
-/** Stands in for Microsoft: the token endpoint and Graph. */
-function microsoft(): { state: { challenge: string; refreshes: number; sent: unknown[]; token: string; refreshValid: boolean; failNextSend: number }; fetch: FetchLike; openBrowser: (link: string, answer?: (u: URL) => string) => Promise<void> } {
+interface StandInMicrosoft {
+  state: { challenge: string; refreshes: number; sent: unknown[]; token: string; refreshValid: boolean; failNextSend: number }
+  fetch: FetchLike
+  openBrowser: (link: string, answer?: (u: URL) => string) => Promise<void>
+}
+
+/** Stands in for Microsoft: the token endpoint and Graph, at made-up addresses or, for a call through the channel, at the app's own. */
+function microsoft(at: MicrosoftEndpoints = { authority: AUTH, graph: GRAPH }): StandInMicrosoft {
+  const { authority: AUTH, graph: GRAPH } = at
   const state = { challenge: '', refreshes: 0, sent: [] as unknown[], token: 'access-1', refreshValid: true, failNextSend: 0 }
   const fetch: FetchLike = async (url, init) => {
     expect(init?.signal).toBeInstanceOf(AbortSignal)
@@ -562,6 +569,67 @@ describe('the email service', () => {
     ])
     expect(microsoftSignOut(p.db, manager, new Date()).method).toBe('mail_app')
     expect((await p.refused('staff', 'email.microsoftSignOut', undefined)).code).toBe('forbidden')
+  })
+
+  it('signs in to Microsoft 365 through its channel for a manager or a partner, and records who is signed in and nothing secret', async () => {
+    // The channel uses the app's own Microsoft addresses; the stand-in answers at them, so nothing leaves this PC.
+    const ms = microsoft(MICROSOFT)
+    p.platform.fetchImpl = ms.fetch
+    const browsed: string[] = []
+    const browser = (answer?: (u: URL) => string) => (link: string): Promise<void> => {
+      browsed.push(link)
+      return ms.openBrowser(link, answer)
+    }
+    p.platform.openBrowser = browser()
+    const signedIn = async (): Promise<unknown> => (await p.ok('manager', 'email.settings', undefined)).microsoft365
+
+    // Staff are refused, and so is anyone before both IDs are saved: no sign-in page opens.
+    expect(await p.refused('staff', 'email.microsoftSignIn', undefined)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can sign in to Microsoft 365 for the practice.' })
+    expect(await p.refused('manager', 'email.microsoftSignIn', undefined)).toEqual({ code: 'invalid', message: 'Enter and save the tenant ID and the application (client) ID first.', field: 'microsoft365.tenant' })
+    await p.ok('manager', 'email.saveSettings', { microsoft365: { tenant: TENANT, clientId: CLIENT_ID } })
+    expect(await p.refused('staff', 'email.microsoftSignIn', undefined)).toMatchObject({ code: 'forbidden' })
+    expect(browsed).toEqual([])
+    expect(await signedIn()).toEqual({ tenant: TENANT, clientId: CLIENT_ID, account: null, connected: false })
+
+    // Microsoft says no (the person closed the page): a plain refusal, and nothing is kept or recorded.
+    p.platform.openBrowser = browser((u) => `error=access_denied&error_description=cancelled&state=${u.searchParams.get('state')}`)
+    expect(await p.refused('manager', 'email.microsoftSignIn', undefined)).toEqual({ code: 'unavailable', message: 'The sign-in was cancelled, or permission wasn’t given.' })
+    expect(await signedIn()).toMatchObject({ account: null, connected: false })
+    expect(p.audit('email.microsoftSignIn')).toEqual([])
+
+    // The sign-in: the page opened is Microsoft's own for this organisation, and the answer names the mailbox.
+    p.platform.openBrowser = browser()
+    expect(await p.ok('manager', 'email.microsoftSignIn', undefined)).toEqual({ account: 'office@madeup.example.org' })
+    expect(browsed).toHaveLength(2)
+    expect(browsed[1].startsWith(`https://login.microsoftonline.com/${TENANT}/oauth2/v2.0/authorize?`)).toBe(true)
+    expect(new URL(browsed[1]).searchParams.get('client_id')).toBe(CLIENT_ID)
+    expect(await signedIn()).toEqual({ tenant: TENANT, clientId: CLIENT_ID, account: 'office@madeup.example.org', connected: true })
+    // What Microsoft handed over is sealed on disk, and no token is in the audit log.
+    const stored = (p.db.prepare("SELECT value FROM settings WHERE \"group\" = 'email' AND key = 'm365RefreshToken_enc'").get() as { value: string }).value
+    expect(stored).toMatch(/^"v1:/)
+    expect(p.audit('email.microsoftSignIn')).toEqual([
+      { actor_name: 'Morgan Manager', summary: 'Signed in to Microsoft 365 for email as office@madeup.example.org', client_id: null, before: null, after: { m365_account: 'office@madeup.example.org' } }
+    ])
+    for (const secret of ['refresh-1', 'access-1']) expect(JSON.stringify(p.db.prepare('SELECT * FROM audit_log').all()) + stored).not.toContain(secret)
+    // Only now can emails be set to go by Microsoft 365, and the token just given is the one used.
+    await p.ok('partner', 'email.saveSettings', { method: 'microsoft365' })
+    expect(await p.ok('staff', 'email.status', undefined)).toMatchObject({ method: 'microsoft365', ready: true, from: 'office@madeup.example.org via Microsoft 365' })
+    expect(await p.ok('partner', 'email.send', { clientId: alder, to: 'client@example.org', subject: 'Hello', body: 'Hi' })).toMatchObject({ outcome: 'sent', via: 'microsoft365' })
+    expect(ms.state.refreshes).toBe(0)
+
+    // A partner signs in too. Signed out of the app, or while it is read-only, nobody does, and no page opens.
+    expect(await p.ok('partner', 'email.microsoftSignIn', undefined)).toEqual({ account: 'office@madeup.example.org' })
+    expect(p.audit('email.microsoftSignIn').map((e) => e.actor_name)).toEqual(['Morgan Manager', 'Pat Partner'])
+    p.ipc.signOut()
+    expect(await p.ipc.call('email.microsoftSignIn', undefined)).toMatchObject({ ok: false, error: { code: 'unauthenticated' } })
+    const ro = practice({ readOnly: true })
+    try {
+      ro.platform.openBrowser = browser()
+      expect((await ro.refused('partner', 'email.microsoftSignIn', undefined)).code).toBe('read_only')
+    } finally {
+      ro.close()
+    }
+    expect(browsed).toHaveLength(3)
   })
 
   it('records a send that timed out as not sent, and refuses a test email that timed out as unavailable', async () => {
