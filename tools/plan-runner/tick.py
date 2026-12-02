@@ -19,6 +19,9 @@ else:
     try: mb = git('merge-base', 'HEAD', 'origin/' + INTEGRATION)[:7]
     except Exception: mb = git('merge-base', 'HEAD', INTEGRATION)[:7]
     base = 'branch `%s`, from the integration branch at `%s`' % (cur, mb)
+    # A branch stacked on one not yet merged says so by hand ("branch `<cur>`, on `<other>` ..."); keep that and move only the sha (P3.170l).
+    kept = re.search(r"\*\*Code baseline:\*\* (branch `%s`, on `[^`]+`.*?); the app's code is as at `[0-9a-f]+` · " % re.escape(cur), s)
+    if kept: base = kept.group(1)
 s = set_header(s, baseline='%s; the app\'s code is as at `%s`' % (base, code_sha()))
 open(PLAN, 'w', encoding='utf-8').write(s)
 print('ticked', task, '— now commit docs/06_Plan.md: docs(plan): tick %s' % task)
