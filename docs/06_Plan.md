@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 126 of 126 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 464 of 466 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 464 of 477 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 86 of 88 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 128 of 128 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 328 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 62 of 63 done |
-| **All** | | **1327 of 1372 done** |
+| **All** | | **1327 of 1383 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 139 (139 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 279 (277 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 347 (311 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 358 (311 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -6229,10 +6229,109 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
 
 ### 3I. Closing Phase 3
 
+- [ ] P3.170a Take the HMRC authorisation section's navigation from its hook
+  - Why: R-06; OD-2 strict (`03_UI_Spec.md` §7.1: a presenter never imports a store; `stores/` keeps the app-wide router, read by the screen hook); P3.2's note found "AuthorisationView imports stores/router", which "the later Phase 3 tasks remove", but no task removed it: on the combined lanes (`chore/merge-lanes`, 2 Dec 2026) `screens/hmrc/client/AuthorisationView.tsx:20` still imports `navigate` from `@renderer/stores/router` for **Open the client’s record** (line 204), the one `presenter/no-restricted-imports` warning of the 23 presenter-rule warnings `npx eslint src/renderer` reports, and P3.170 makes the rule an error
+  - Files: `src/renderer/src/screens/hmrc/client/useClientHmrc.ts`, `src/renderer/src/screens/hmrc/client/AuthorisationView.tsx`
+  - Depends on: P3.169
+  - Acceptance: `ClientHmrcReady` gains `openRecord: () => void`, which `useClientHmrc(clientId)` returns as `() => navigate('clientFile', { clientId })` beside `openSettings` (the hook already imports the router); `AuthorisationView` calls `s.openRecord()` from a row's **Open the client’s record** button, with the same size, variant, icon, words and `data-testid` (`client-hmrc-<service>-open-record`), and imports nothing from `@renderer/stores/*`; `ClientHmrcTab.tsx`, which spreads the hook's state into the view, does not change; the presenter-rule warnings in `npx eslint src/renderer` fall by one (23 to 22) and lint has no error; P8.59h's test in `tests/renderer/integrations/hmrc/client.test.tsx` and the other tests in `tests/renderer/integrations/hmrc` pass unchanged; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/integrations/hmrc`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(integrations): open the client's record through useClientHmrc`
+
+- [ ] P3.170b Move the shell's listeners into a shell hook
+  - Why: R-06; OD-2 strict (`03_UI_Spec.md` §7.1: events belong in a hook, not in a file that renders); found with P3.2's leftovers when the lanes were combined (`chore/merge-lanes`, 2 Dec 2026): P3.3's presenter ratchet holds `API_BASELINE` at 1, and the one file is `components/layout/AppShell.tsx`, which calls `useApiEvent('menu.goTo', …)` and `useApiEvent('menu.openGoTo', …)` itself (lines 136–137); P3.170 fixes the ratchet's baselines at 0 (`QUERY_CLIENT_BASELINE` is 0 already), so the shell's subscription moves first
+  - Files: `src/renderer/src/components/layout/useAppShell.ts` (new), `src/renderer/src/components/layout/AppShell.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.169
+  - Acceptance: `useAppShell(actor)` holds the shell's state and listeners, moved from `AppShell` unchanged: the route remembered for the person and the address sync (on `actor.id`), Go to…'s open state with Ctrl+K and the application menu's `menu.goTo` (open that route) and `menu.openGoTo` (open Go to…) events, back and forward on Alt+← / Alt+→ and the mouse's side buttons (each standing aside while `dialogOpen()`), and the window title (`<route title> · AETERNA CRM`); it returns the location, the route and whether the person may open it, the route key, and Go to…'s open state with its open and close callbacks. `AppShell.tsx` keeps its file name, its `AppShell({ actor, firmName })`, `AppShellProps` and `PartBoundary` exports (so `App.tsx` and `tests/renderer/design/shell.test.tsx` import them unchanged), the markup, the main panel's pointer highlight (`useSpecular`) and the scroll reset on a new route (its layout effect on the scroller), and no longer calls `useApiEvent`; `API_BASELINE` in the presenter ratchet falls from 1 to 0 in the same commit (rule 8); `tests/renderer/design/shell.test.tsx` (the menu's events opening a route and Go to…, the scroll on a new route, the parts' boundaries) passes unchanged; behaviour unchanged.
+  - Verify: `npm test -- tests/renderer/design/shell.test.tsx tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the shell's listeners into useAppShell`
+
+- [ ] P3.170c Move the dialog's layer, focus and keys into a design-system hook
+  - Why: R-06; GAP-UI-15; OD-2 strict (`03_UI_Spec.md` §7.1); P3.2's note: `components/ui` "already used state, effects and zustand (Dialog, Tabs, Tooltip, Toast, Confirm and others; …), which the later Phase 3 tasks remove", but no task removed the state and effects (P3.50 and P3.51 moved only the stores), so on the combined lanes (`chore/merge-lanes`, 2 Dec 2026) `npx eslint src/renderer` still gives 22 `presenter/no-restricted-syntax` warnings in `components/ui`. The rule's files are `**/*View.tsx` and `components/ui/**/*.{ts,tsx}`, so a hook kept in `components/ui` would still be flagged: each primitive's ephemeral state and effects (open/closed, hover, focus, timers, listeners: the screen hook's row in §7.1) move, unchanged, into a hook under `src/renderer/src/lib/design/`, one module per primitive, which the primitive calls as its own container. `components/ui` already imports from `lib/` (`cx`, `focus`, `format`), which the rule allows (it refuses only `lib/api` there), and `lib/` takes nothing from `components/` at run time (a hook may take a primitive's types with `import type`); no module name ends in `State`, which the rule's `**/*State` pattern would refuse. This task is the first: `Dialog.tsx` holds 4 of the warnings (`useState` for its layer, line 91; `useEffect` for the latest `onClose`, the first focus and the keys, lines 97, 119 and 134)
+  - Files: `src/renderer/src/lib/design/dialog.ts` (new), `src/renderer/src/components/ui/Dialog.tsx`; `docs/03_UI_Spec.md` §7.1 and `docs/04_TRD.md` §4.4 record where a primitive's state lives
+  - Depends on: P3.170b
+  - Acceptance: `lib/design/dialog.ts` holds the dialog stack, its layers and `syncInert` (everything but the top dialog's layer `inert`; `data-inert-exempt` left alone), `dialogOpen()`, and `useDialog({ onClose, initialFocus, closeOnBackdrop, closeOnEscape })` with all `OpenDialog` held: its own layer at the end of `<body>` (`data-dialog-layer`), the panel's ref, the latest `onClose`, joining the stack (a layout effect) with focus given back where it was on close, the first focus (`initialFocus`, then `[data-autofocus]`, then the first control that is not `data-dialog-close`, then the first control, then the panel), Escape for the top dialog only (when `closeOnEscape`) and Tab wrapping, on `document` in the capture phase, and the backdrop's mouse-down (when `closeOnBackdrop`); it returns the layer, the panel's ref and the backdrop's handler. `Dialog.tsx` keeps `Dialog`, `DialogProps` and its doc comment, draws the same portal (classes, `role`, `aria-modal`, `aria-labelledby`, `aria-label`, `aria-describedby`, `tabIndex`, `data-testid="dialog-backdrop"`) from what the hook returns, re-exports `dialogOpen` (so `ui/index.ts` and `AppShell`'s use of it are unchanged), and calls no `useState` or `useEffect`; the presenter-rule warnings fall by 4 (22 to 18); 03_UI_Spec §7.1 says that a design-system primitive's ephemeral state and effects live in its hook under `lib/design/` (P3.170c to P3.170k), and 04_TRD §4.4's `lib/` row names `design/`; `tests/renderer/ui.test.tsx` (GlassModal, useConfirm, ConfirmDialog) and `tests/renderer/design` pass unchanged; rendering, focus, keys and accessibility unchanged.
+  - Verify: `npm test -- tests/renderer/ui.test.tsx tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the dialog's layer, focus and keys into useDialog`
+
+- [ ] P3.170d Move the tab strip's scrolling and keys into a design-system hook
+  - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c, which also says where the hook goes: `Tabs.tsx` holds 4 of the warnings (`useState` for the cut-off ends, line 61; `useEffect` for the chosen tab, the strip's resize and scroll, and keeping the chosen tab in view, lines 65, 82 and 104)
+  - Files: `src/renderer/src/lib/design/tabs.ts` (new), `src/renderer/src/components/ui/Tabs.tsx`
+  - Depends on: P3.170c
+  - Acceptance: `useTabs({ tabs, value, onChange })` holds the tab buttons' and the strip's refs, the chosen tab's index, which ends are cut off (measured as the strip is resized or scrolled), keeping the chosen tab clear of a cut-off end's fade (72px) on a resize and when a tab is chosen but not on a scroll, the chevrons' scroll (smooth unless Reduce motion) and ← → Home End over the enabled tabs (choosing and focusing); it returns what the strip draws from. `Tabs.tsx` keeps `Tabs`, `TabsProps`, `TabItem`, `stripMask` (which `tests/renderer/design/components.test.tsx` imports), `useId` and the same markup, and calls no `useState` or `useEffect`; the presenter-rule warnings fall by 4 (18 to 14); `tests/renderer/design/components.test.tsx` (Tabs) passes unchanged; rendering, scrolling, keys and accessibility unchanged.
+  - Verify: `npm test -- tests/renderer/design/components.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the tab strip's scrolling and keys into useTabs`
+
+- [ ] P3.170e Move the tooltip's open state into a design-system hook
+  - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c: `Tooltip.tsx` holds 3 of the warnings (`useState` for whether it is open, line 46; `useEffect` clearing its timer and listening for Escape, lines 52 and 53)
+  - Files: `src/renderer/src/lib/design/tooltip.ts` (new), `src/renderer/src/components/ui/Tooltip.tsx`
+  - Depends on: P3.170d
+  - Acceptance: `useTooltip(delayMs)` holds whether the hint is open, its timer (cleared on unmount), Escape closing it while open, showing it at once (focus) or after `delayMs` (hover), hiding it (blur), leaving (it closes after `LEAVE_MS`, 120 ms, so a pointer that comes back keeps it open) and clearing the timer (re-entering while open); it returns them. `Tooltip.tsx` keeps `Tooltip`, `TooltipProps`, `useId`, the `aria-describedby` it adds while open (when `describe`), `disabled` returning the child alone, the sides and the same markup, and calls no `useState` or `useEffect`; the presenter-rule warnings fall by 3 (14 to 11); `tests/renderer/design/components.test.tsx` (Tooltip) passes unchanged; rendering, timing, focus and accessibility unchanged.
+  - Verify: `npm test -- tests/renderer/design/components.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the tooltip's open state into useTooltip`
+
+- [ ] P3.170f Move the toast's pause and timer into a design-system hook
+  - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c (P3.50 moved the toast store out of `components/ui`, not the card's timer): `Toast.tsx` holds 2 of the warnings (`ToastCard`'s `useState` for whether it is paused, line 26, and `useEffect` for the timer that dismisses it, line 28)
+  - Files: `src/renderer/src/lib/design/toastCard.ts` (new), `src/renderer/src/components/ui/Toast.tsx`
+  - Depends on: P3.170e
+  - Acceptance: `useToastCard(item, onDismiss)` holds whether the card is paused (hovered or focused), its duration (`durationMs`, else 9 seconds for an error and 5 for the rest; 0 stays until dismissed) and the timer that dismisses it while it is not paused; it returns the pause and resume handlers. `Toast.tsx`'s `ToastCard` draws the same card with them and calls no `useState` or `useEffect`; `ToastStack`, `Toaster` and the `toast` re-export do not change; the presenter-rule warnings fall by 2 (11 to 9); `tests/renderer/design/components.test.tsx` (ToastStack) passes unchanged; rendering, timing and the live regions unchanged.
+  - Verify: `npm test -- tests/renderer/design/components.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the toast's pause and timer into useToastCard`
+
+- [ ] P3.170g Move the money box's typing state into a design-system hook
+  - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c: `MoneyInput.tsx` holds 3 of the warnings (`useState` for the typed text, whether it is being edited and its error, lines 28–30)
+  - Files: `src/renderer/src/lib/design/moneyInput.ts` (new), `src/renderer/src/components/ui/MoneyInput.tsx`
+  - Depends on: P3.170f
+  - Acceptance: `useMoneyInput({ value, onChange, allowNegative, label, onValidityChange })` holds the typed text, whether it is being edited and its error, what the box shows (the typed text while editing or wrong, else the tidy amount from `formatPenceNoSymbol`), reading a change with `parsePounds` from `@shared/domain/money` (`onValidityChange` each time, `onChange` only with a valid amount), focus (starting from `penceToPounds(value)` unless there is an error) and blur; it returns them. `MoneyInput.tsx` keeps `MoneyInput` and `MoneyInputProps`, gives `TextInput` the same `inputMode`, `autoComplete`, rest props, `tabular` class, `£` and `invalid`, still calls the caller's `onFocus` and `onBlur`, and calls no `useState`; the presenter-rule warnings fall by 3 (9 to 6); `tests/renderer/work/wip-dialog.test.tsx` and `tests/renderer/clients/service-dialog.test.tsx` (which type amounts) pass unchanged; rendering and what is reported unchanged.
+  - Verify: `npm test -- tests/renderer/work/wip-dialog.test.tsx tests/renderer/clients/service-dialog.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the money box's typing state into useMoneyInput`
+
+- [ ] P3.170h Move the table's sort and row focus into a design-system hook
+  - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c: `GlassTable.tsx` holds 2 of the warnings (`useState` for its own sort and the focused row, lines 123 and 125)
+  - Files: `src/renderer/src/lib/design/glassTable.ts` (new), `src/renderer/src/components/ui/GlassTable.tsx`
+  - Depends on: P3.170g
+  - Acceptance: `useGlassTable({ rows, columns, rowKey, sort, onSortChange, initialSort, selectedKeys, onSelectionChange, onRowClick })` holds the table's own sort when the caller doesn't control it (from `initialSort`), the sort cycle (ascending, descending, none, telling `onSortChange`), the sorted rows (its `compare`, with the UK collator and empty values after the rest, reversed for a descending sort), the focused row (roving `tabIndex`; ↑ ↓ Home End move, Enter opens, Space ticks) with the body's ref, and ticking a row; it returns what the table draws from, and takes `Column`, `SortState` and `RowKey` with `import type` from `components/ui/GlassTable.tsx`, where they stay (with `ui/index.ts`'s exports). `GlassTable.tsx` keeps its props, `bringIntoView` for `highlightKey`, the header tick box and the same markup, and calls no `useState`; the presenter-rule warnings fall by 2 (6 to 4); `tests/renderer/ui.test.tsx` and `tests/renderer/design/components.test.tsx` (GlassTable) pass unchanged; rendering, sorting, keys and accessibility unchanged.
+  - Verify: `npm test -- tests/renderer/ui.test.tsx tests/renderer/design/components.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the table's sort and row focus into useGlassTable`
+
+- [ ] P3.170i Move the stat tile's count-up into a design-system hook
+  - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c: `StatTile.tsx` holds 2 of the warnings (`CountedFigure`'s `useState` for the figure shown and `useEffect` for the count, lines 97 and 100); the count-up's helpers (`components/ui/countUp.ts`, no warning) move with the hook so that `lib/` takes nothing from `components/`
+  - Files: `src/renderer/src/lib/design/countUp.ts` (moved from `components/ui/countUp.ts` with `git mv`, gaining the hook), `src/renderer/src/components/ui/StatTile.tsx`, `tests/renderer/design/components.test.tsx` (its import of `figureAt`, `readFigure` and `resetCounted` only); `docs/03_UI_Spec.md` §7.3 if the `ui/StatTile.tsx:82` it cites moves
+  - Depends on: P3.170h
+  - Acceptance: `useCountUp(text, id)` holds the figure read from the text, the figure shown while it counts (from nought, eased out over 600 ms, the first time the tile shows a figure above nought in the session, never under reduced motion), marking it counted, and landing the real figure after 750 ms when no animation frame comes; it returns the figure to show while counting, or null. `StatTile.tsx`'s `CountedFigure` draws the same (the counting figure `aria-hidden`, the real one `sr-only`) and calls no `useState` or `useEffect`; `readFigure`, `writeFigure`, `figureAt`, `hasCounted`, `markCounted` and `resetCounted` are unchanged in their new module, and the test's only change is where it imports them from; the presenter-rule warnings fall by 2 (4 to 2); `tests/renderer/design/components.test.tsx` (StatTile) passes; rendering, timing and what screen readers hear unchanged.
+  - Verify: `npm test -- tests/renderer/design/components.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the stat tile's count-up into useCountUp`
+
+- [ ] P3.170j Move the tick box's dash into a design-system hook
+  - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c: `Checkbox.tsx` holds 1 of the warnings (the `useEffect` that sets the input's `indeterminate`, line 31)
+  - Files: `src/renderer/src/lib/design/checkbox.ts` (new), `src/renderer/src/components/ui/Checkbox.tsx`
+  - Depends on: P3.170i
+  - Acceptance: `useIndeterminate(indeterminate)` returns the input's ref and keeps its `indeterminate` property in step with the prop; `Checkbox.tsx` keeps `Checkbox`, `CheckboxProps`, `useId` and the same markup, and calls no `useEffect`; the presenter-rule warnings fall by 1 (2 to 1); `tests/renderer/ui.test.tsx` (the table's Tick every row) and `tests/renderer/design` pass unchanged; rendering and accessibility unchanged.
+  - Verify: `npm test -- tests/renderer/ui.test.tsx tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move the tick box's dash into useIndeterminate`
+
+- [ ] P3.170k Move the pointer highlight's hook out of `components/ui`
+  - Why: R-06; GAP-UI-15; OD-2 strict (§7.1); P3.2's note, as P3.170c: `components/ui/specular.ts` is itself a hook (`useSpecular`, its `useEffect` at line 13), the last presenter-rule warning; as a `.ts` file in `components/ui` it is flagged wherever its effect sits, so it moves to `lib/design/` whole
+  - Files: `src/renderer/src/lib/design/specular.ts` (moved from `components/ui/specular.ts` with `git mv`, unchanged: its `../../theme/motion` import resolves the same from there), `src/renderer/src/components/ui/GlassPanel.tsx`, `src/renderer/src/components/ui/index.ts`
+  - Depends on: P3.170j
+  - Acceptance: `GlassPanel.tsx` imports `useSpecular` from `lib/design/specular`; `ui/index.ts` exports `useSpecular` from there, so `AppShell.tsx`'s `import { …, useSpecular } from '../ui'` is unchanged; `npx eslint src/renderer` reports no presenter-rule warning (1 to 0) and no error, so P3.170 can make the rule an error; `tests/renderer/design` (GlassCard, the shell) passes unchanged; the highlight, Full effects only, unchanged.
+  - Verify: `npm test -- tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npm run smoke`
+  - Branch: `refactor/presenter-lint`
+  - Commit: `refactor(design): move useSpecular out of components/ui`
+
 - [ ] P3.170 Turn the presenter lint rule into an error
   - Why: R-06; `CLAUDE.md` "State Separation"
-  - Files: `eslint.config.mjs`, `tests/renderer/presenter-ratchet.test.ts` (baseline fixed at 0)
-  - Depends on: P3.169
+  - Files: `eslint.config.mjs`, `tests/renderer/presenter-ratchet.test.ts` (baseline fixed at 0); `docs/03_UI_Spec.md` §7.1 (the rule is an error, no longer a warning)
+  - Depends on: P3.170a, P3.170k
   - Acceptance: lint fails on a presenter that imports data access or stores; the ratchet's baseline is 0.
   - Verify: `npm run lint`, `npm test -- tests/renderer/presenter-ratchet.test.ts`
   - Branch: `refactor/presenter-lint`
