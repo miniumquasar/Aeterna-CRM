@@ -123,7 +123,7 @@ Declared on `:root` and on every `[data-theme-scope]` so previews take their own
 | `--grain-blend` | Light `soft-light`, dark `overlay` | `glass.css` |
 | `--segment-on`, `--header-fill`, `--track-off` | Chosen segment, frosted table header, switch-off track, per scheme | `glass.css` |
 | `--tint` | Tone tint inside `.glass` (`.tint-*` classes) | `glass.css` |
-| `--spec-x`, `--spec-y` | Pointer position for the specular layer | `ui/specular.ts` |
+| `--spec-x`, `--spec-y` | Pointer position for the specular layer | `lib/design/specular.ts` |
 
 ### 2.4 Tailwind mapping
 
@@ -620,7 +620,7 @@ Sources: `styles/index.css` (effects blocks), `styles/glass.css` (`.app-grain` h
 | On when the app setting is on **or** `prefers-reduced-motion: reduce` | Current | `ThemeProvider.tsx` |
 | `html[data-motion='reduce']` and the media query both force every animation and transition to 0.01ms, one iteration, and `scroll-behavior: auto` | Current | `styles/index.css` (end) |
 | framer-motion follows it: `<MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'}>` | Current | `ThemeProvider.tsx` |
-| No theme cross-fade; no splash; no stat count-up; no chart animation; no pointer specular; Tabs scroll without smoothing | Current | `theme/apply.ts` `morph()`; `layout/Splash.tsx`; `ui/StatTile.tsx`; chart files; `ui/specular.ts` via `useFullEffects()`; `ui/Tabs.tsx` |
+| No theme cross-fade; no splash; no stat count-up; no chart animation; no pointer specular; Tabs scroll without smoothing | Current | `theme/apply.ts` `morph()`; `layout/Splash.tsx`; `ui/StatTile.tsx`; chart files; `lib/design/specular.ts` via `useFullEffects()`; `ui/Tabs.tsx` |
 | `useReducedMotion()` works outside a provider by reading `<html data-motion>` | Current | `theme/motion.ts` |
 
 `ui/Skeleton.tsx` says it shimmers "still under reduced motion"; in practice the global rule above stops the shimmer. Minor wording inconsistency, listed in §10.
@@ -800,7 +800,7 @@ From `styles/glass.css` (recipe in `PALETTES.md` §7):
 | Check stroke draw | 260ms | ″ `.check-draw` |
 | Theme cross-fade | 240ms | `index.css`, `theme/apply.ts` |
 | Stat count-up | 600ms ease-out cubic, once per tile label per session; a 750ms timer lands the real figure if frames stop | `lib/design/countUp.ts` (`useCountUp`), `ui/StatTile.tsx` |
-| Pointer specular | 6% white radial, 34rem, opacity fade 420ms; Full effects, motion and transparency all on; written in an animation frame, no re-render | `ui/specular.ts`, `glass.css` `.specular` |
+| Pointer specular | 6% white radial, 34rem, opacity fade 420ms; Full effects, motion and transparency all on; written in an animation frame, no re-render | `lib/design/specular.ts` (`useSpecular`), `glass.css` `.specular` |
 | Splash | hold 620ms + fade 280ms, once per start; skipped by any key or click; none under reduced motion | `layout/Splash.tsx` |
 | Progress ring | `stroke-dashoffset` 400ms | `ui/ProgressRing.tsx` |
 
@@ -876,7 +876,7 @@ From `styles/glass.css` (recipe in `PALETTES.md` §7):
 
 - A screen's own zustand store lives beside the hook that owns it (`screens/<area>/…State.ts`, GAP_ANALYSIS D-01), not in `stores/`, and is never imported by a presenter or by `components/ui`; only the screen hook reads it. `stores/` keeps the app-wide stores (session, router).
 - Container exception: small connected components that exist to read one value everywhere, `WriteButton` and `ReadOnlyNote` (`components/licence/WriteButton.tsx` and `ReadOnlyNote.tsx`, both through `useReadOnly()` in `components/licence/useLicence.ts`), are containers by this definition and stay as they are.
-- Design-system primitives (P3.170c to P3.170k): a `components/ui` primitive's ephemeral state and effects (its layer, focus and keys, open/closed, scrolling, timers, typed text, sort and row focus) live in its hook under `src/renderer/src/lib/design/`, one module per primitive, and the primitive calls that hook as its own container, the way a screen's container calls `use<Screen>`. A hook kept in `components/ui` would still be flagged, because the presenter rule covers `components/ui/**/*.{ts,tsx}` whole. `lib/` takes nothing from `components/` at run time (a hook takes a primitive's types with `import type`), and no module's name ends in `State`, which the rule's `**/*State` pattern refuses. A primitive re-exports what its callers already take from it, so `ui/index.ts`'s exports keep working (`ui/Dialog.tsx` re-exports `dialogOpen` from `lib/design/dialog.ts`). The modules are `dialog.ts` (`useDialog`), `tabs.ts` (`useTabs`), `tooltip.ts` (`useTooltip`), `toastCard.ts` (`useToastCard`), `moneyInput.ts` (`useMoneyInput`), `glassTable.ts` (`useGlassTable`), `countUp.ts` (`useCountUp`, with the count-up's helpers), `checkbox.ts` (`useIndeterminate`) and `specular.ts`, each made by its task in P3.170c to P3.170k; a primitive whose task is still open in `06_Plan.md` keeps its state in `components/ui` until then, and the presenter rule's warnings there count what is left.
+- Design-system primitives (P3.170c to P3.170k): a `components/ui` primitive's ephemeral state and effects (its layer, focus and keys, open/closed, scrolling, timers, typed text, sort and row focus) live in its hook under `src/renderer/src/lib/design/`, one module per primitive, and the primitive calls that hook as its own container, the way a screen's container calls `use<Screen>`. A hook kept in `components/ui` would still be flagged, because the presenter rule covers `components/ui/**/*.{ts,tsx}` whole. `lib/` takes nothing from `components/` at run time (a hook takes a primitive's types with `import type`), and no module's name ends in `State`, which the rule's `**/*State` pattern refuses. A primitive re-exports what its callers already take from it, so `ui/index.ts`'s exports keep working (`ui/Dialog.tsx` re-exports `dialogOpen` from `lib/design/dialog.ts`). The modules are `dialog.ts` (`useDialog`), `tabs.ts` (`useTabs`), `tooltip.ts` (`useTooltip`), `toastCard.ts` (`useToastCard`), `moneyInput.ts` (`useMoneyInput`), `glassTable.ts` (`useGlassTable`), `countUp.ts` (`useCountUp`, with the count-up's helpers), `checkbox.ts` (`useIndeterminate`) and `specular.ts` (`useSpecular`, moved whole from `components/ui`; `ui/index.ts` exports it from there), each made by its task in P3.170c to P3.170k. With P3.170k done, no file in `components/ui` calls `useState` or `useEffect`, and `npx eslint src/renderer` reports no presenter-rule warning.
 - P3.2 adds a lint rule that warns when a presenter or `components/ui` imports `lib/api`, a store, `zustand`, `@tanstack/react-query` or a `*State` module, or calls `useState`/`useEffect`.
 
 ### 7.2 Universal states

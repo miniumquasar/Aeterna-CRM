@@ -1,6 +1,6 @@
 import { Children, forwardRef, useImperativeHandle, useRef, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 import { cx } from '../../lib/cx'
-import { useSpecular } from './specular'
+import { useSpecular } from '../../lib/design/specular'
 
 export type GlassTone = 'default' | 'raised' | 'sunken' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
 export type GlassPadding = 'none' | 'sm' | 'md' | 'lg'
