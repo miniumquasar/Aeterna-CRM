@@ -495,6 +495,8 @@ describe('a log written in stretches by several PCs (07 §58.3, §44.3, OD-108)'
    * of its own stretches, as P9.52a keeps it beside the key.
    */
   function alternating(db: Db): { keys: Record<Pc, Buffer>; stretches: Record<Pc, number[]> } {
+    // No key yet, whatever an earlier database in the same test left set: entries 1–2 are written before any key.
+    useAuditKey(null)
     write(db, 2)
     const keys: Record<Pc, Buffer> = { A: randomBytes(32), B: randomBytes(32) }
     const stretches: Record<Pc, number[]> = { A: [], B: [] }
