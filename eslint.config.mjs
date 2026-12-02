@@ -80,11 +80,15 @@ export default tseslint.config(
       ]
     }
   },
-  // Presenters (docs/03_UI_Spec.md §7.1, OD-2 strict): a *View.tsx and the
-  // design system take props in and give callbacks out, so they reach for no
-  // API, store or query library, and hold no state or effects. A warning for
-  // now (R-06); the rules run under their own names so the renderer's errors
-  // above keep their severity in these files.
+  // Presenters (docs/03_UI_Spec.md §7.1): a *View.tsx takes props in and gives
+  // callbacks out, so it reaches for no API, store or query library and holds
+  // no state or effects (OD-2 strict). A components/ui primitive reaches for
+  // none of those either; its own ephemeral state and effects (a dialog's
+  // focus and keys, a tooltip's open state, a toast's timer) live in its hook
+  // under lib/design/, which it calls as its own container, a reading that
+  // awaits the owner (OD-120). The rules flag only what these files call or
+  // import themselves. A warning for now (R-06); the rules run under their own
+  // names so the renderer's errors above keep their severity in these files.
   {
     files: ['src/renderer/src/**/*View.tsx', 'src/renderer/src/components/ui/**/*.{ts,tsx}'],
     plugins: { presenter: { rules: { 'no-restricted-imports': builtinRules.get('no-restricted-imports'), 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') } } },

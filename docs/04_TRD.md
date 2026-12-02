@@ -322,7 +322,7 @@ Pattern: a service that needs Electron (dialogs, `shell`, `net`, `BrowserWindow`
 | `components/ui/` | The glass design system (`docs/ARCHITECTURE.md`, The design system) |
 | `components/layout/`, `licence/`, `notifications/`, `recovery/`, `session/`, `system/` | Shell, banners, unlock and restore, re-auth prompt, idle |
 | `screens/<area>/` | One folder per area (23: `about`, `activity`, `aml`, `assistant`, `auth`, `calendar`, `clients`, `comms`, `companies-house`, `compliance`, `data`, `forecast`, `home`, `import`, `licence`, `practice`, `reports`, `risk`, `security`, `settings`, `setup`, `system`, `work`) |
-| `lib/` | `api.ts` (the only bridge user), `format.ts`, `focus.ts`, `hooks.ts`, `cx.ts`; `design/`, the design-system primitives' hooks, one module per primitive, which each `components/ui` primitive calls as its own container (`03_UI_Spec.md` §7.1; `dialog.ts` since P3.170c, the rest with P3.170d to P3.170k). `lib/` takes nothing from `components/` at run time |
+| `lib/` | `api.ts` (the only bridge user), `format.ts`, `focus.ts`, `hooks.ts`, `cx.ts`; `design/`, the design-system primitives' hooks, one module per primitive, which each `components/ui` primitive calls as its own container (`03_UI_Spec.md` §7.1; `dialog.ts` since P3.170c, the rest with P3.170d to P3.170k; a reading of OD-2 for the design system that awaits the owner, OD-120). `lib/` takes nothing from `components/` at run time |
 | `stores/` | zustand: `router.ts`, `session.ts`. `docs/ARCHITECTURE.md` also lists a `preferences` store, which does not exist; preferences are in `theme/storage.ts`. |
 | `theme/` | `ThemeProvider`, `ThemeScope`, palette application, motion |
 | `navigation/` | `routes.ts`, `nav.ts`, `searchProviders.ts` |
