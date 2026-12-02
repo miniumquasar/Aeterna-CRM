@@ -163,7 +163,7 @@ These are done by the owner outside the app, on the owner's own PC. No client ID
 | A4 | Write to HMRC's Software Developer Support Team with questions (a) to (j) of 07 §32: production access for the read-only Income Tax view; the rate limit for a desktop product sold to many firms; `Gov-Client-User-IDs` for background calls; the Multi-Factor header; agent use of Initiate payment; `Gov-Vendor-License-IDs` during a trial; uses of Check a UK VAT number; how the VAT obligations dates filter; a per-Windows-user device id; annual-accounting VAT obligations for agents. The answer to (a) decides when Income Tax goes live | |
 | A5 | Choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC" | 23 Nov 2026: **Bitopi** (the vendor's name, chosen by the developer at the owner's request) |
 | A6 | Publish a product-specific privacy policy and terms on bitopi.co.uk, and publish them again once the HMRC data is added to the drafts in `docs/legal/` | |
-| A7 | Name the responsible individual and have the registration evidence ready | |
+| A7 | Name the responsible individual and have the registration evidence ready | 23 Nov 2026: the owner (not named here); the registration evidence is ready when P8.91's form is filled in |
 | A8 | Keep the research bundle outside the repository. When development starts against the sandbox, generate a fresh sandbox secret, switch to it and delete the old one | |
 | A9 | Count the deadline problems on a copy of the database, as 07 §23.4 sets out, delete the copy, and send the counts without names | |
 

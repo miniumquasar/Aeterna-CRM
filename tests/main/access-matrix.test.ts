@@ -36,6 +36,13 @@
  * writes it; nothing reaches Companies House. So is the list of clients
  * whose record differs from the register as last seen (P6.14b), from a
  * stored profile.
+ *
+ * So are the accounting-period channels (P7.49; 07 §36.7, OD-53 and §30.7),
+ * each about one client's periods: the list is served to staff for their own
+ * clients, and the preview, the save and the remove to managers and partners
+ * only, both members of staff refused them. The client's periods are worked
+ * out from a made-up year end and incorporation date set through the
+ * channels; the change is 07 §36.7's shortened year.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -694,5 +701,62 @@ proveClientScoping({
       return undefined
     },
     shows: (rows, k) => rows.some((r) => r.client.id === k.clientId)
+  }
+})
+
+// ── The accounting periods (P7.49) ──────────────────────────────────────────
+
+/** The client's year end, 31 March, and incorporation, 2 Jun 2014, with the accounts service, set by a partner: its periods are worked out from them. */
+async function periodFacts(k: ScopeKit): Promise<void> {
+  k.signInAs('partner')
+  await k.ipc.ok('clients.update', { id: k.clientId, values: { yearEnd: { month: 3, day: 31 }, incorporationDate: '2014-06-02' } })
+  await k.ipc.ok('clients.saveService', { clientId: k.clientId, values: { service: 'accounts', frequency: 'annual' } })
+}
+
+/** The year to 31 Mar 2027 shortened to 31 Dec 2026 by an AA01 given on 20 Oct 2026, the year end moving to 31 December from now on (07 §36.7). */
+const shortenedYear = (k: ScopeKit) =>
+  ({
+    clientId: k.clientId,
+    startsOn: '2026-04-01',
+    endsOn: '2026-12-31',
+    change: 'shortened',
+    noticeOn: '2026-10-20',
+    yearEnd: { month: 12, day: 31 },
+    reason: 'Made-up reason: the directors moved the year end to 31 December'
+  }) as const
+
+proveClientScoping({
+  'accountingPeriods.list': {
+    arrange: async (k) => {
+      await periodFacts(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  // Changing the period, and seeing what it would do: managers and partners only.
+  'accountingPeriods.preview': {
+    arrange: async (k) => {
+      await periodFacts(k)
+      return shortenedYear(k)
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
+  'accountingPeriods.save': {
+    arrange: async (k) => {
+      await periodFacts(k)
+      return shortenedYear(k)
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
+  // The shortened year recorded by a partner: the caller removes it.
+  'accountingPeriods.remove': {
+    arrange: async (k) => {
+      await periodFacts(k)
+      return { id: (await k.ipc.ok('accountingPeriods.save', shortenedYear(k))).periodId }
+    },
+    shows: 'refused',
+    minRole: 'manager'
   }
 })

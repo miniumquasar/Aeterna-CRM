@@ -1,10 +1,13 @@
 /**
  * The client's full record, drawn in four groups: details, references,
  * contact and practice, with what HMRC's identity check found when it asks
- * before a save. Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1):
- * everything it shows and does comes from useClientEditDialog(). Owned by the
- * clients domain.
+ * before a save. Under the year end, a hint pointing to the Accounting
+ * periods card on the Deadlines tab (07 §36.7); with Ceased or Dissolved
+ * chosen, the offer of *Stop deadlines…* (07 §36.5). Visual only (CLAUDE.md,
+ * State Separation; 03_UI_Spec §7.1): everything it shows and does comes
+ * from useClientEditDialog(). Owned by the clients domain.
  */
+import { Ban } from 'lucide-react'
 import type { HmrcIdentityChangeCheck } from '@shared/contracts/hmrc'
 import type { Client } from '@shared/contracts/clients'
 import { CLIENT_TYPES, CLIENT_TYPE_LABELS, VAT_SCHEMES, VAT_SCHEME_LABELS, VAT_STAGGERS, VAT_STAGGER_LABELS, tidyPostcode } from '@shared/domain/clients'
@@ -23,6 +26,7 @@ import {
   formatVatNumber
 } from '@shared/domain/references'
 import { DateInput, Field, Select, Tabs, TextArea, TextInput, Toggle } from '@renderer/components/ui'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { PersonSelect, ReferenceField, SealedField, YearEndField } from './kit/fields'
 import { FormDialog, Pair } from './kit/ui'
 import type { ClientEditDialogState, Group } from './useClientEditDialog'
@@ -86,7 +90,9 @@ export function ClientEditDialogView({
   removing,
   problem,
   submit,
-  tryDelete
+  tryDelete,
+  offerStop,
+  stopDeadlines
 }: ClientEditDialogViewProps): JSX.Element {
   return (
     <FormDialog
@@ -121,6 +127,21 @@ export function ClientEditDialogView({
                 <Select value={d.status} onChange={(v) => set('status', v)} options={STATUS_OPTIONS} />
               </Field>
             </Pair>
+            {offerStop && (
+              <div
+                role="note"
+                aria-label="Stop deadlines"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning-soft px-3 py-2"
+                data-testid="client-edit-stop-offer"
+              >
+                <p className="min-w-0 flex-1 text-[13px] leading-5 text-fg">
+                  Add the date it stopped with Stop deadlines…: it stops the deadlines from that date and keeps the final ones. The changes here are saved first.
+                </p>
+                <WriteButton size="sm" icon={Ban} onClick={() => void stopDeadlines()} loading={saving} disabled={removing} data-testid="client-edit-stop">
+                  Stop deadlines…
+                </WriteButton>
+              </div>
+            )}
             <Pair>
               <Field
                 label="Client code"
@@ -131,6 +152,9 @@ export function ClientEditDialogView({
               </Field>
               <YearEndField value={d.yearEnd} onChange={(v) => set('yearEnd', v)} error={err('yearEnd')} />
             </Pair>
+            <p className="-mt-2 text-[13px] leading-5 text-fg-muted" data-testid="client-edit-year-end-hint">
+              A period that was shortened or extended, or a new year end given to Companies House on an AA01, is recorded with Change the accounting period… on the Accounting periods card of the Deadlines tab, which shows the deadlines it moves first. A year end changed here alone takes a period that now ends sooner as shortened.
+            </p>
             <Pair>
               {(company || d.incorporationDate) && (
                 <Field label="Incorporated on" optional error={err('incorporationDate')}>

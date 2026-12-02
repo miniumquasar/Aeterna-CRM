@@ -24,8 +24,9 @@ import {
   type DeadlineHealthCheck,
   type DeadlineHealthCheckId
 } from '@main/records/compliance/health'
+import { listPeriods } from '@main/records/compliance/periods'
 import { createTestDb } from '../../helpers/db'
-import { NOW, TODAY } from './helpers'
+import { NOW, TODAY, partner } from './helpers'
 
 let db: Db
 let made = 0
@@ -688,6 +689,66 @@ describe('the deadline health check', () => {
           { kind: 'vat_return', count: 2 }
         ]
       })
+    })
+  })
+
+  describe('H15: periods and due dates differing from Companies House (07 §36.7, §36.9, C15.32e)', () => {
+    const marchYearEnd = { year_end_month: 3, year_end_day: 31, incorporation_date: '2015-06-01' }
+    /** What Companies House's fact source supplies for a company, the periods' facts among it (C15.32a). */
+    type ChFacts = SuppliedDeadlineFacts & { chAccountsNextMadeUpTo?: string; chLastAccountsPeriod?: { startsOn: string; endsOn: string } }
+    /** What the fake Companies House source supplies, by client id, as its fact source does while its data is under 30 days old. */
+    const supplied = new Map<number, ChFacts>()
+    /** The last accounts filed, as Companies House has them: the year to 31 Mar 2025, as on the clients' files. */
+    const LAST = { startsOn: '2024-04-01', endsOn: '2025-03-31' }
+    /** Companies House agrees with a 31 March year end: the year to 31 Mar 2026 next, due 31 Dec 2026. */
+    const AGREES = { chLastAccountsPeriod: LAST, chAccountsNextMadeUpTo: '2026-03-31', chAccountsNextDue: '2026-12-31' }
+    /** A company with a March year end, its accounts running, and what Companies House supplies for it. */
+    const company = (facts: ChFacts, values: Record<string, Value> = {}): number => {
+      const id = client({ ...marchYearEnd, ...values })
+      service(id, 'accounts')
+      supplied.set(id, facts)
+      return id
+    }
+    /** The notes the Accounting periods card lists for each live client, counted. */
+    const cardNotes = (ids: readonly number[]): number => ids.reduce((n, id) => n + (listPeriods(db, partner, { clientId: id }, NOW).companiesHouse ?? []).length, 0)
+
+    beforeEach(() => {
+      supplied.clear()
+      registerDeadlineFactSource({
+        id: 'integrations.companiesHouse.test',
+        supply: (_db, clientIds) => new Map(clientIds.filter((id) => supplied.has(id)).map((id) => [id, supplied.get(id)!]))
+      })
+    })
+
+    it('counts each period or accounts due date Companies House gives otherwise, as the Accounting periods card notes them', () => {
+      const agrees = company(AGREES)
+      // No year end on the file: there are no periods to compare.
+      const noYearEnd = company({ ...AGREES, chAccountsNextDue: '2026-11-30' }, { year_end_month: null, year_end_day: null })
+      // A former client's differences are not counted.
+      company({ ...AGREES, chAccountsNextMadeUpTo: '2026-06-30', chAccountsNextDue: '2027-03-31' }, { status: 'former_client' })
+      expect(check('H15')).toMatchObject({ unit: 'periods', count: 0, parts: [] })
+
+      // The next period extended to 30 June 2026 at Companies House: ch_period_differs (next).
+      const extended = company({ ...AGREES, chAccountsNextMadeUpTo: '2026-06-30', chAccountsNextDue: '2027-03-31' })
+      // The accounts for the year to 31 Mar 2026 due a month earlier at Companies House: ch_due_differs.
+      const dueEarlier = company({ ...AGREES, chAccountsNextDue: '2026-11-30' })
+      // The last accounts filed made up to 31 Dec 2024: ch_period_differs (last).
+      const lastShortened = company({ chLastAccountsPeriod: { startsOn: '2024-04-01', endsOn: '2024-12-31' } })
+      const live = [agrees, noYearEnd, extended, dueEarlier, lastShortened]
+      expect(check('H15')).toMatchObject({ unit: 'periods', count: 3, parts: [] })
+      expect(cardNotes(live)).toBe(3)
+
+      // Companies House's date used as an override of the open accounts row ends the due note.
+      deadline(dueEarlier, 'accounts', '2026-03-31', '2026-11-30', { origin: 'manual', rule: 'manual:override:generated:accounts.private.9m@2026.13' })
+      expect(check('H15').count).toBe(2)
+      expect(cardNotes(live)).toBe(2)
+    })
+
+    it('counts only what Companies House’s fact source supplies, and nothing once it supplies nothing', () => {
+      company({ ...AGREES, chAccountsNextMadeUpTo: '2026-06-30', chAccountsNextDue: '2027-03-31' })
+      expect(check('H15').count).toBe(1)
+      clearDeadlineFactSources()
+      expect(check('H15').count).toBe(0)
     })
   })
 

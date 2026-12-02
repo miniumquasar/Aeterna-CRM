@@ -32,6 +32,16 @@
  * run and rolled back, so a read that writes nothing), `deadlines.stop` and
  * `deadlines.undoStop`. All three are client-scoped; the two writes are
  * refused while the database is read-only.
+ *
+ * Changing a client's accounting period (07 §36.7; who may, OD-53 and
+ * §30.7) goes through the period service in
+ * src/main/records/compliance/periods.ts: `accountingPeriods.list` (everyone
+ * who may see the client), `accountingPeriods.preview` (the save run and
+ * rolled back, so a read that writes nothing), `accountingPeriods.save` and
+ * `accountingPeriods.remove`, the last three for managers and partners, and
+ * a period over 18 months or a second extension within 5 years for a
+ * partner recording the exception. All four are client-scoped; the two
+ * writes are refused while the database is read-only.
  */
 import { registerPersonLinkCheck } from '../auth'
 import type { Db } from '../db/connection'
@@ -58,6 +68,7 @@ import { addDeadline, editDeadline, removeDeadline, revertToRules } from '../rec
 import { deleteSubmission, getSubmission, listSubmissions, saveSubmission } from '../records/compliance/hmrc'
 import { listenToClients } from '../records/compliance/listeners'
 import { clientGaps, gapsWorklist, markGap, recheckGaps, unmarkGap } from '../records/compliance/onboarding'
+import { listPeriods, previewPeriod, removePeriod, savePeriod } from '../records/compliance/periods'
 import { previewStop, stop, undoStop } from '../records/compliance/stop'
 import { sweepDeadlines } from '../records/compliance/sweep'
 import { record, requiredId } from './input'
@@ -146,6 +157,12 @@ export function registerComplianceHandlers(): void {
   handle('deadlines.previewStop', (req, ctx) => previewStop(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.stop', (req, ctx) => stop(ctx.db, ctx.requireActor(), req, ctx.now()))
   handle('deadlines.undoStop', (req, ctx) => undoStop(ctx.db, ctx.requireActor(), req, ctx.now()))
+
+  // ── Accounting periods ────────────────────────────────────────────────────
+  handle('accountingPeriods.list', (req, ctx) => listPeriods(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('accountingPeriods.preview', (req, ctx) => previewPeriod(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('accountingPeriods.save', (req, ctx) => savePeriod(ctx.db, ctx.requireActor(), req, ctx.now()))
+  handle('accountingPeriods.remove', (req, ctx) => removePeriod(ctx.db, ctx.requireActor(), req, ctx.now()))
 
   // ── HMRC submissions ──────────────────────────────────────────────────────
   handle('hmrc.list', (req, ctx) => listSubmissions(ctx.db, ctx.requireActor(), req))

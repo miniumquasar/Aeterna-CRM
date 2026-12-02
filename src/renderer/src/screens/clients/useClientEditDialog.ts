@@ -15,6 +15,13 @@
  *
  * Every mutation invalidates through CLIENT_QUERIES.
  *
+ * Choosing Ceased or Dissolved offers *Stop deadlines…* (07 §36.5) to a
+ * manager or partner while no ceased date is recorded: the changes are
+ * saved as Save changes saves them, then the client file's Deadlines tab
+ * opens with `stop: 'facts'` in the route, which asks for the Stop
+ * deadlines dialog at its first step. The dates themselves are never
+ * edited here: only Stop deadlines… sets them.
+ *
  *   const s = useClientEditDialog(client, onClose, startAt)
  *   <ClientEditDialogView client={client} onClose={onClose} {...s} />
  */
@@ -23,9 +30,11 @@ import type { Client, ClientInput, ClientType, PersonRef, VatScheme, VatStagger,
 import { codeProblem, emailProblem, hasCompanyRecord, isPerson, phoneProblem } from '@shared/domain/clients'
 import { isNoLongerStatus, type ClientStatus } from '@shared/domain/client-status'
 import { todayInLondon } from '@shared/domain/dates'
+import { roleAtLeast } from '@shared/domain/roles'
 import { toast, useConfirm } from '@renderer/components/ui'
 import { call, errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
+import { useActor } from '@renderer/stores/session'
 import { useFormErrors } from './kit/form'
 import { CLIENT_QUERIES } from './kit/ui'
 import { IdentityRecheckBody } from './ClientEditDialogView'
@@ -147,6 +156,9 @@ function draftOf(c: Client): Draft {
 
 const blank = (s: string): string | null => (s.trim() === '' ? null : s.trim())
 
+/** The statuses that offer Stop deadlines… (07 §36.5). */
+const STOP_STATUSES: readonly ClientStatus[] = ['ceased', 'dissolved']
+
 /** Only what changed, as the update channel takes it. */
 function changes(c: Client, d: Draft): ClientInput {
   const out: ClientInput = {}
@@ -218,6 +230,10 @@ export interface ClientEditDialogState {
   problem: string | null
   submit: () => Promise<void>
   tryDelete: () => Promise<void>
+  /** Stop deadlines… is offered: Ceased or Dissolved is chosen, no ceased date is recorded, and the person is a manager or partner. */
+  offerStop: boolean
+  /** Save the changes as submit does, then open Stop deadlines… on the client file's Deadlines tab. */
+  stopDeadlines: () => Promise<void>
 }
 
 export function useClientEditDialog(client: Client, onClose: () => void, startAt: Group = 'details'): ClientEditDialogState {
@@ -233,6 +249,7 @@ export function useClientEditDialog(client: Client, onClose: () => void, startAt
   const [checking, setChecking] = useState(false)
   const identity = useIdentityRecheck(client)
   const today = useMemo(() => todayInLondon(), [])
+  const manager = roleAtLeast(useActor()?.role, 'manager')
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K], field: string = key): void => {
     setD((x) => ({ ...x, [key]: value }))
@@ -249,7 +266,8 @@ export function useClientEditDialog(client: Client, onClose: () => void, startAt
   const company = hasCompanyRecord(d.type)
   const person = isPerson(d.type)
 
-  const submit = async (): Promise<void> => {
+  /** Save what changed; once saved (or with nothing to save) the dialog closes, and `then` runs. */
+  const saveThen = async (then?: () => void): Promise<void> => {
     const problems: Record<string, string> = {}
     if (!d.name.trim()) problems.name = 'Enter the client’s name.'
     const code = codeProblem(d.code)
@@ -267,6 +285,7 @@ export function useClientEditDialog(client: Client, onClose: () => void, startAt
     const values = changes(client, d)
     if (Object.keys(values).length === 0) {
       onClose()
+      then?.()
       return
     }
     const answer = await identity.recheck(values)
@@ -294,6 +313,7 @@ export function useClientEditDialog(client: Client, onClose: () => void, startAt
           if (r.notes.length) toast.warning('Saved, with a note', { description: r.notes.join(' '), durationMs: 9000 })
           else toast.success('Changes saved')
           onClose()
+          then?.()
         },
         onError: (e) => {
           const field = form.fail(e)
@@ -366,7 +386,9 @@ export function useClientEditDialog(client: Client, onClose: () => void, startAt
     saving: identity.checking || save.isPending,
     removing: checking || remove.isPending,
     problem: form.problem,
-    submit,
-    tryDelete
+    submit: () => saveThen(),
+    tryDelete,
+    offerStop: manager && STOP_STATUSES.includes(d.status) && client.ceasedOn === null,
+    stopDeadlines: () => saveThen(() => navigate('clientFile', { clientId: client.id, tab: 'deadlines', stop: 'facts' }, { replace: true }))
   }
 }
