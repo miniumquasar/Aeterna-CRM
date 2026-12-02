@@ -93,7 +93,7 @@ Every version in `package.json` is an exact pin (no `^` or `~`). The resolved ve
 | `exceljs` | 4.4.0 | 4.4.0 | Reading the master workbook for import (`src/main/import/`) | node `>=8.3.0` |
 | `nodemailer` | 10.0.15 | 10.0.15 | SMTP sending (`src/main/email/transports.ts`) | node `>=20.0.0` |
 
-The packaged `app.asar` from pass 19 has 193 entries directly under `node_modules/` (194 top-level packages when the two scope folders `@fast-csv` and `@types` are expanded; 217 `package.json` files including nested copies; listed with `@electron/asar`), and its `package.json` lists exactly these three dependencies. React and the other renderer libraries are bundled into `out/renderer` by Vite, so they are deliberately `devDependencies` (moved in commit `738cbcd`).
+The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-level packages when the two scope folders `@fast-csv` and `@types` are expanded; 197 `package.json` files including nested copies; listed with `@electron/asar` from a `npm run dist:win:linux` build on 2 Dec 2026), and its `package.json` lists exactly these three dependencies. From pass 19 until P4.26 the figures were 193, 194 and 217: `prebuild-install` and the 19 packages only it needs were packed too, and are now left out (§12.4, GAP-TRD-26). React and the other renderer libraries are bundled into `out/renderer` by Vite, so they are deliberately `devDependencies` (moved in commit `738cbcd`).
 
 ### 2.3 Development dependencies
 
@@ -1114,7 +1114,7 @@ Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm 
 | Setting | Value |
 |---|---|
 | `appId` / `productName` | `uk.co.bitopi.aeternacrm` / `AETERNA CRM`. Both must never change: upgrades and the data folder depend on them (`docs/RELEASING.md` §1). |
-| `files` | `out/**/*`, excluding `**/*.map` and the SQLite module's C sources, objects and `test_extension.node` |
+| `files` | `out/**/*`, excluding `**/*.map`, the SQLite module's C sources, objects and `test_extension.node`, and `prebuild-install` with the 19 packages only it needs, each left out by name (P4.26, GAP-TRD-26) |
 | `asar` / `asarUnpack` | `true` / native binaries and the SQLite module |
 | `extraResources` | `build/dictionaries/*.bdic` → `dictionaries` |
 | `electronLanguages` | `en-GB`, `en-US` |
@@ -1125,7 +1125,7 @@ Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm 
 
 Last installer: pass 19 (`17f12eb`), `release/AETERNA CRM Setup 1.0.0.exe`, 93,704,728 bytes, SHA-256 `4b53af94bdf2480516b7932d98d0ea13973d2fd1b3156d5417a61ea956c4b9e3` (matches `release/SHA256SUMS.txt` and `docs/PASSES.md`). It was built on Linux with `npm run dist:win:linux`, which fetches the SQLite module's Windows build with `prebuild-install`.
 
-**GAP-TRD-26 (low).** `prebuild-install` and its dependency tree (`tar-fs`, `simple-get`, `rc`, `tunnel-agent` and others) are runtime dependencies of `better-sqlite3-multiple-ciphers`, so they ship inside `app.asar` (193 modules listed), although the installed app never runs them. **Target:** exclude them in `files`, verified by the asar listing in the installer pass.
+**GAP-TRD-26 (low, closed by P4.26).** `prebuild-install` and the packages only it needs (`tar-fs`, `simple-get`, `rc`, `tunnel-agent` and others, 20 packages with it) are runtime dependencies of `better-sqlite3-multiple-ciphers`, so they shipped inside `app.asar`, although the installed app never runs them: `prebuild-install` fetches the module's binary when the module is installed, and the module's own code loads only `bindings`. `electron-builder.yml` now leaves all twenty out in `files`. electron-builder packs every production package at the top of `node_modules`, whatever its place in the lockfile, so each is left out by name, and a name is all a pattern goes by: a package of the same name that the app does load would be left out with it. `tests/main/release/asar-contents.test.ts` therefore holds the list to `package-lock.json`. It fails when a package only `prebuild-install` needs is not on the list, when a name on the list is also a package the app loads, and when the database module's own code loads a package that is not packed. Checked on a `npm run dist:win:linux` build (2 Dec 2026, `npx @electron/asar list release/win-unpacked/resources/app.asar`): none of the twenty is listed; `app.asar` holds 197 packages where it held 217 (5,373 entries, was 5,536; 24,873,542 bytes, was 25,140,970); every other entry is as before, the database module's files and its copy in `app.asar.unpacked` (the Windows x64 `better_sqlite3.node` among its 16 files) included.
 
 ### 12.5 Release helper scripts (`scripts/release/`)
 
@@ -1244,6 +1244,6 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-23 | Testing | Smoke not in CI; tests the unpackaged app (`--no-sandbox` as root) | Packaged-app smoke on Windows in CI, sandbox on | Medium |
 | GAP-TRD-24 | Testing | No coverage measurement or floor | `@vitest/coverage-v8` with floors for security-critical folders | Low |
 | GAP-TRD-25 | Release | Unsigned installer and app; plain checksums; no provenance; macOS not built (PRD GAP-12) | Code signing when a certificate exists; signed checksums or attestation | High (public release) |
-| GAP-TRD-26 | Packaging | `prebuild-install` and its tree ship in `app.asar` unused | Exclude in `files`; verify in the installer pass | Low |
+| GAP-TRD-26 | Packaging | **Closed** by P4.26 (§12.4): `prebuild-install` and the 19 packages only it needs are left out of `app.asar` in `files`, each by name, and `tests/main/release/asar-contents.test.ts` holds the list to `package-lock.json` | — | Low |
 | GAP-TRD-27 | Documentation | `public-keys.ts:10-14` comment says no key is configured; `docs/ARCHITECTURE.md` lists a `preferences` store that doesn't exist and omits the `1150` analytics migration range | Correct the comment and fold the corrections into the numbered set | Low |
 | GAP-TRD-28 | Integrations | `pruneApiLog()` (`integrations/hmrc/api-log.ts`) is never scheduled, so `hmrc_api_log` keeps rows past its 24 months (§10.7.6) | Run it from a background job | Low |

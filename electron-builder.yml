@@ -25,6 +25,31 @@ files:
   - '!node_modules/better-sqlite3-multiple-ciphers/{deps,src,build/Release/obj,build/Release/obj.target,build/Release/.deps}/**'
   - '!node_modules/better-sqlite3-multiple-ciphers/build/Release/test_extension.node'
   - '!node_modules/better-sqlite3-multiple-ciphers/build/Release/.forge-meta'
+  # prebuild-install fetches the database module's binary when the module is
+  # installed. The installed app never runs it, so it stays out with the
+  # packages nothing else needs (GAP-TRD-26). electron-builder packs every
+  # package at the top of node_modules, so each is named, one to a line;
+  # tests/main/release/asar-contents.test.ts holds the list to package-lock.json.
+  - '!node_modules/prebuild-install/**'
+  - '!node_modules/chownr/**'
+  - '!node_modules/decompress-response/**'
+  - '!node_modules/deep-extend/**'
+  - '!node_modules/detect-libc/**'
+  - '!node_modules/expand-template/**'
+  - '!node_modules/github-from-package/**'
+  - '!node_modules/ini/**'
+  - '!node_modules/mimic-response/**'
+  - '!node_modules/mkdirp-classic/**'
+  - '!node_modules/napi-build-utils/**'
+  - '!node_modules/node-abi/**'
+  - '!node_modules/pump/**'
+  - '!node_modules/rc/**'
+  - '!node_modules/semver/**'
+  - '!node_modules/simple-concat/**'
+  - '!node_modules/simple-get/**'
+  - '!node_modules/strip-json-comments/**'
+  - '!node_modules/tar-fs/**'
+  - '!node_modules/tunnel-agent/**'
 
 asar: true
 # Native modules must sit outside the archive so the operating system can load them.
