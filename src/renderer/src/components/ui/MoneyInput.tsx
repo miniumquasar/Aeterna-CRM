@@ -1,12 +1,14 @@
-import { useState, type InputHTMLAttributes } from 'react'
-import { formatPenceNoSymbol, parsePounds, penceToPounds } from '@shared/domain/money'
+import type { InputHTMLAttributes } from 'react'
+import { useMoneyInput } from '../../lib/design/moneyInput'
 import { TextInput } from './TextInput'
 
 /**
  * An amount in pounds, held as whole pence. Typing '1,250' or '£1250.5' is
  * read with the shared money rules; the box tidies to '1,250.00' when you
  * leave it. A typing mistake is reported through `onValidityChange` (put it
- * in the Field's error) and `onChange` isn't called until it's fixed.
+ * in the Field's error) and `onChange` isn't called until it's fixed. The
+ * typed text, whether it is being edited and its error live in useMoneyInput
+ * (lib/design/moneyInput.ts).
  *
  * @prop value            Pence, or null for no amount.
  * @prop onChange         Called with pence (or null when emptied) whenever the text is a valid amount.
@@ -25,20 +27,7 @@ export interface MoneyInputProps extends Omit<InputHTMLAttributes<HTMLInputEleme
 }
 
 export function MoneyInput({ value, onChange, allowNegative = false, label, onValidityChange, invalid, onBlur, onFocus, className, ...rest }: MoneyInputProps): JSX.Element {
-  const [text, setText] = useState('')
-  const [editing, setEditing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // While typing (or while the text has a mistake) the box shows what was typed; otherwise the tidy amount.
-  const shown = editing || error !== null ? text : value === null ? '' : formatPenceNoSymbol(value)
-
-  const read = (next: string): void => {
-    setText(next)
-    const parsed = parsePounds(next, { allowNegative, label })
-    const message = parsed.ok ? null : parsed.error
-    setError(message)
-    onValidityChange?.(message)
-    if (parsed.ok) onChange(parsed.pence)
-  }
+  const { shown, error, read, focus, blur } = useMoneyInput({ value, onChange, allowNegative, label, onValidityChange })
 
   return (
     <TextInput
@@ -50,13 +39,12 @@ export function MoneyInput({ value, onChange, allowNegative = false, label, onVa
       invalid={invalid ?? (error !== null || undefined)}
       leading={<span aria-hidden>£</span>}
       onFocus={(e) => {
-        if (error === null) setText(value === null ? '' : penceToPounds(value))
-        setEditing(true)
+        focus()
         onFocus?.(e)
       }}
       onChange={(e) => read(e.target.value)}
       onBlur={(e) => {
-        setEditing(false)
+        blur()
         onBlur?.(e)
       }}
     />
