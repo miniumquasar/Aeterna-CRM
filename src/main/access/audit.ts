@@ -437,11 +437,14 @@ export type ChainCheck =
  * switch-over names. A listed id that isn't a switch-over in the chain reads
  * `unkeyed` there.
  *
- * An entry before any switch-over that carries this PC's MAC was written by
- * this PC while a switch-over it had recorded (the one at `keyedFromId`, or
- * one of its listed stretches) was gone from the database: a write records
- * no fresh one then (ensureSwitchOver()). The check reads that as `unkeyed`
- * at the switch-over that is gone, not as that entry `changed`.
+ * An entry before any switch-over that carries this PC's MAC, while a
+ * switch-over this PC recorded (the one at `keyedFromId`, or one of its
+ * listed stretches) isn't in the database as its own, was written by this PC
+ * after that switch-over was gone: a write records no fresh one then
+ * (ensureSwitchOver()). The check reads that as `unkeyed` at the first
+ * switch-over that is gone, not as that entry `changed`. With nothing it
+ * recorded missing (an empty list of stretches, say), such an entry still
+ * reads `changed`.
  */
 export function verifyAuditChain(db: Db): ChainCheck {
   let expectedPrev = GENESIS_HASH
@@ -478,7 +481,11 @@ export function verifyAuditChain(db: Db): ChainCheck {
       }
       if (!stretch || stretch.own) {
         const { hash, ...rest } = r
-        if (stretch ? entryMac(rest, state.key) !== hash : entryHash(rest) !== hash) return stretch ? changed(entries, r.id) : changedBeforeAnyKey(db, state, r, entries)
+        if (stretch) {
+          if (entryMac(rest, state.key) !== hash) return changed(entries, r.id)
+        } else if (entryHash(rest) !== hash) {
+          return changedBeforeAnyKey(db, state, r, entries)
+        }
       }
       expectedPrev = r.hash
       expectedId += 1
@@ -530,9 +537,7 @@ export function verifyAuditChain(db: Db): ChainCheck {
         message: lastId + 1 === head.id ? `Audit entry ${head.id}, the newest, is missing from the audit log.` : `Entries ${lastId + 1} to ${head.id}, the newest, are missing from the audit log.`
       }
     }
-    if (head.hash !== expectedPrev) {
-      return { ok: false, entries, firstBadId: lastId, reason: 'changed', message: `Audit entry ${lastId} was changed outside the app.` }
-    }
+    if (head.hash !== expectedPrev) return changed(entries, lastId)
   }
   if (ownStretches) {
     // A stretch of this PC's that the chain no longer reaches: its keyed part was cut off and the head rewritten.
@@ -566,10 +571,11 @@ function changed(entries: number, firstBadId: number): ChainCheck {
  * What the check answers for an entry before any switch-over whose SHA-256
  * doesn't match. Such an entry reads `changed`, with one exception: when it
  * carries this PC's MAC and a switch-over this PC recorded isn't in the
- * chain, this PC wrote it after the chain's keyed part was cut off before
- * it (a write keys what it writes and records no fresh switch-over then, see
- * ensureSwitchOver()). The entry is as the app wrote it; what is gone is the
- * keyed part, so the answer is `unkeyed` at the first switch-over missing.
+ * database as its own, this PC wrote it after the chain's keyed part was cut
+ * off before it (a write keys what it writes and records no fresh
+ * switch-over then, see ensureSwitchOver()). The entry is as the app wrote
+ * it; what is gone is the keyed part, so the answer is `unkeyed` at the first
+ * switch-over missing.
  */
 function changedBeforeAnyKey(db: Db, state: AuditKeyState | null, r: AuditRow, entries: number): ChainCheck {
   if (state) {
@@ -580,13 +586,24 @@ function changedBeforeAnyKey(db: Db, state: AuditKeyState | null, r: AuditRow, e
   return changed(entries, r.id)
 }
 
-/** The first switch-over this PC recorded (its listed stretches, or the one at `keyedFromId`) that isn't one in the chain (null: none). */
+/**
+ * The first switch-over this PC recorded (its listed stretches from the
+ * lowest id up, or the one at `keyedFromId`) that isn't in the database as
+ * its own (null: none). The row at a recorded id lies after the entry the
+ * walk stopped at, so nothing has checked it: only a switch-over under this
+ * PC's key counts, never a row that merely has a switch-over's action (one
+ * planted there, or another key's switch-over that took the id once the rows
+ * and the head were cut back).
+ */
 function lostSwitchOver(db: Db, state: AuditKeyState): number | null {
   const recorded = state.ownStretches ?? (state.keyedFromId !== null ? [state.keyedFromId] : [])
-  const at = db.prepare('SELECT action, entity FROM audit_log WHERE id = ?')
-  for (const id of recorded) {
-    const row = at.get(id) as Pick<AuditRow, 'action' | 'entity'> | undefined
+  const at = db.prepare('SELECT * FROM audit_log WHERE id = ?')
+  // From the lowest id up, as the end of the walk names a stretch gone: startNewKeyedStretch() adds to the list unsorted.
+  for (const id of [...recorded].sort((a, b) => a - b)) {
+    const row = at.get(id) as AuditRow | undefined
     if (!row || !isSwitchOver(row)) return id
+    const { hash, ...rest } = row
+    if (entryMac(rest, state.key) !== hash) return id
   }
   return null
 }

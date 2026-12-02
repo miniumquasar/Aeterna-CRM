@@ -20,6 +20,33 @@ function entries(db: ReturnType<typeof createTestDb>['db']): Array<Record<string
   return db.prepare('SELECT * FROM audit_log ORDER BY id').all() as Array<Record<string, unknown>>
 }
 
+/**
+ * Puts a row with a switch-over's action and entity at `id`, outside the app
+ * and linked to nothing: hashed with SHA-256, as someone without an audit key
+ * can write it, or keyed with `key`, as a switch-over under another key is.
+ */
+function plantSwitchOver(db: ReturnType<typeof createTestDb>['db'], id: number, key: Buffer | null = null): void {
+  const row: Parameters<typeof entryHash>[0] = {
+    id,
+    created_at: '2026-10-20T10:00:00.000Z',
+    actor_kind: 'system',
+    actor_id: null,
+    actor_name: SYSTEM_ACTOR.name,
+    action: AUDIT_KEYED_ACTION,
+    entity: 'audit_log',
+    entity_id: null,
+    client_id: null,
+    summary: 'The audit log is keyed from this entry on',
+    before_json: null,
+    after_json: null,
+    prev_hash: 'a'.repeat(64)
+  }
+  db.prepare(
+    `INSERT INTO audit_log (id, created_at, actor_kind, actor_id, actor_name, action, entity, entity_id, client_id, summary, before_json, after_json, prev_hash, hash)
+     VALUES (@id, @created_at, @actor_kind, @actor_id, @actor_name, @action, @entity, @entity_id, @client_id, @summary, @before_json, @after_json, @prev_hash, @hash)`
+  ).run({ ...row, hash: key ? entryMac(row, key) : entryHash(row) })
+}
+
 describe('the audit log', () => {
   it('records who did what, before and after, chained from the genesis hash', () => {
     const { db } = createTestDb()
@@ -309,6 +336,9 @@ describe('the keyed audit chain (OD-12)', () => {
       reason: 'unkeyed',
       message: 'The audit log’s keyed entries, from entry 20 on, are missing or were replaced outside the app.'
     })
+    // A row put at entry 20 outside the app, with a switch-over's action and a plain hash, is not this PC's switch-over: the answer stays.
+    plantSwitchOver(db, 20)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, entries: 3, firstBadId: 20, reason: 'unkeyed' })
     // An entry there under a key this PC doesn't hold is named changed, as before.
     db.exec('DROP TRIGGER audit_log_append_only_update')
     db.prepare('UPDATE audit_log SET hash = ? WHERE id = 3').run(entryMac(rest, randomBytes(32)))
@@ -441,6 +471,9 @@ describe('a log keyed on another PC before this PC’s stretch (07 §44.2, OD-86
     expect(verifyAuditChain(db)).toMatchObject({ ok: false, entries: 2, firstBadId: 6, reason: 'unkeyed' })
     write(db, 1, 30)
     expect(entries(db).filter((e) => e.action === AUDIT_KEYED_ACTION)).toHaveLength(0)
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, entries: 3, firstBadId: 6, reason: 'unkeyed' })
+    // A switch-over under another key that stands at entry 6 is not this PC's: its stretch is still the one gone.
+    plantSwitchOver(db, 6, randomBytes(32))
     expect(verifyAuditChain(db)).toMatchObject({ ok: false, entries: 3, firstBadId: 6, reason: 'unkeyed' })
     db.exec('DROP TRIGGER audit_log_append_only_update')
     db.prepare("UPDATE audit_log SET summary = 'edited' WHERE id = 1").run()
@@ -671,6 +704,11 @@ describe('a log written in stretches by several PCs (07 §58.3, §44.3, OD-108)'
     write(empty, 1)
     expect(switchOvers(empty)).toEqual([])
     expect(verifyAuditChain(empty)).toMatchObject({ ok: false, entries: 1, firstBadId: 3, reason: 'unkeyed' })
+    // Rows put at entries 3 and 9 outside the app, with a switch-over's action and a plain hash, are not A's stretches: stretch 3 is still the first gone.
+    plantSwitchOver(empty, 3)
+    expect(verifyAuditChain(empty)).toMatchObject({ ok: false, entries: 1, firstBadId: 3, reason: 'unkeyed' })
+    plantSwitchOver(empty, 9)
+    expect(verifyAuditChain(empty)).toMatchObject({ ok: false, entries: 1, firstBadId: 3, reason: 'unkeyed' })
 
     // Then one cut back to the two entries written before any key, with stretch 9 in the list.
     useAuditKey(null)
@@ -683,9 +721,36 @@ describe('a log written in stretches by several PCs (07 §58.3, §44.3, OD-108)'
     expect(startNewKeyedStretch(cut, new Date(), PCS.A)).toBe(4)
     write(cut, 1, 50)
     expect(verifyAuditChain(cut)).toMatchObject({ ok: false, entries: 3, firstBadId: 9, reason: 'unkeyed' })
+    // Once the app has written an entry 9 of its own, the stretch recorded at 9 is still the one gone: that row is no switch-over.
+    write(cut, 4, 60)
+    expect(switchOvers(cut)).toEqual([4])
+    expect(verifyAuditChain(cut)).toMatchObject({ ok: false, entries: 3, firstBadId: 9, reason: 'unkeyed' })
     // An entry written before any key and then edited is still named changed.
     edit(cut, 2)
     expect(verifyAuditChain(cut)).toMatchObject({ ok: false, firstBadId: 2, reason: 'changed' })
+
+    // The list is read from its lowest id up, however it came to be ordered: with 9 listed, a stretch started at 3, and a chain cut back to entry 1.
+    useAuditKey(null)
+    const order = createTestDb().db
+    write(order, 2)
+    useAuditKey(made.keys.A, null, false, [9])
+    expect(startNewKeyedStretch(order, new Date(), PCS.A)).toBe(3)
+    order.exec('DROP TRIGGER audit_log_append_only_delete')
+    order.prepare('DELETE FROM audit_log WHERE id >= 2').run()
+    order.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run(JSON.stringify({ id: 1, hash: entries(order)[0].hash }), AUDIT_HEAD_KEY)
+    expect(verifyAuditChain(order)).toMatchObject({ ok: false, entries: 1, firstBadId: 3, reason: 'unkeyed' })
+    write(order, 1, 80)
+    expect(switchOvers(order)).toEqual([])
+    expect(verifyAuditChain(order)).toMatchObject({ ok: false, entries: 2, firstBadId: 3, reason: 'unkeyed' })
+
+    // An entry with this PC's MAC when nothing it recorded is missing is named changed, as before: an empty list starts no stretch.
+    useAuditKey(null)
+    const none = createTestDb().db
+    write(none, 1)
+    useAuditKey(made.keys.A, null, false, [])
+    write(none, 1, 70)
+    expect(switchOvers(none)).toEqual([])
+    expect(verifyAuditChain(none)).toMatchObject({ ok: false, entries: 2, firstBadId: 2, reason: 'changed' })
   })
 
   it('reports a stretch whose switch-over names no PC with pc null', () => {
