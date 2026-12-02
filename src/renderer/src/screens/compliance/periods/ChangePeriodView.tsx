@@ -1,8 +1,9 @@
 /**
  * Change the accounting period…, drawn (07 §36.7; 02_AppFlow §13.10;
- * 03_UI_Spec §9a.2): a dialog in two steps. The details: the mode (this
- * period only; change the year end from now on; the year end was recorded
- * wrongly), a period of account or a Corporation Tax period only (this
+ * 03_UI_Spec §9a.2): a dialog in two steps, under that one name however it
+ * is opened, for a new period or a recorded one (P7.52g). The details: the
+ * mode (this period only; change the year end from now on; the year end was
+ * recorded wrongly), a period of account or a Corporation Tax period only (this
  * period only), the first and last day, how it changed, the AA01 notice
  * date (required for a person's shortened or extended change), the 7-day
  * option with the accounting reference date (CA 2006 s390(3)), the day
@@ -81,7 +82,7 @@ export function ChangePeriodView(s: ChangePeriodState): JSX.Element {
     <GlassModal
       open
       onClose={s.dismiss}
-      title={s.editingId === null ? 'Change the accounting period' : 'Change the recorded period'}
+      title="Change the accounting period"
       description={
         p
           ? `What the change does to ${p.client}’s deadlines. Nothing has changed yet.`

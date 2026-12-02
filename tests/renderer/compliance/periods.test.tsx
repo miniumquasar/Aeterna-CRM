@@ -3,12 +3,15 @@
  * The Accounting periods card on the client file's Deadlines tab, its
  * Change the accounting period… dialog, and the client edit dialog's
  * year-end hint and Stop deadlines… offer (07 §36.5, §36.7; P7.50, P7.50a,
- * P7.50b, P7.52d): each period listed with its source, the change and row actions
- * for managers and partners only; the three modes and what each sends to
+ * P7.50b, P7.52d, P7.52g): each period listed with its source, the change
+ * and row actions for managers and partners only; the three modes and what
+ * each sends to
  * the preview (the AA01 date asked for a shortened or extended change, the
  * 7-day option); the preview's check and rows, then the save with its
- * reason; Confirm as shortened and It was extended opening the dialog
- * prefilled; and choosing Ceased or Dissolved offering Stop deadlines…,
+ * reason; a recorded period's Change… opening the same dialog, under the
+ * same name, prefilled with the period as recorded; Confirm as shortened and
+ * It was extended opening the dialog prefilled; and choosing Ceased or
+ * Dissolved offering Stop deadlines…,
  * which saves the changes and opens the Stop dialog on the Deadlines tab;
  * and Companies House's notes on the card, for everyone, with *Record
  * Companies House's period* (the dialog prefilled, then the preview and the
@@ -352,6 +355,35 @@ describe('the three modes of Change the accounting period…', () => {
     expect((within(dialog).getByTestId('period-save') as HTMLButtonElement).disabled).toBe(true)
     expect(within(dialog).queryByRole('textbox', { name: /^Why/ })).toBeNull()
     expect(callsTo(bridge, 'accountingPeriods.save')).toEqual([])
+  })
+})
+
+describe('a recorded period', () => {
+  it('Change… opens the same dialog, under the same name, prefilled with the period as recorded, and previews it under its id', async () => {
+    const bridge = installBridge({ 'deadlines.forClient': () => ok(forClient()), 'accountingPeriods.list': () => ok(list([shortened, workedOut])), 'accountingPeriods.preview': previewing() })
+    const user = userEvent.setup()
+    renderTab()
+    await user.click(await screen.findByRole('button', { name: 'Change the period 1 Apr 2025 to 31 Dec 2025' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Change the accounting period' })
+    expect(within(dialog).getByRole('radio', { name: /^This period only/ }).getAttribute('aria-checked')).toBe('true')
+    expect(field(dialog, /^First day/).value).toBe('2025-04-01')
+    expect(field(dialog, /^Last day/).value).toBe('2025-12-31')
+    expect((within(dialog).getByRole('combobox', { name: /^How the period changed/ }) as HTMLSelectElement).value).toBe('shortened')
+    expect(field(dialog, /^AA01 notice given on/).value).toBe('2025-10-15')
+    expect(callsTo(bridge, 'accountingPeriods.preview')).toEqual([])
+    await user.click(within(dialog).getByTestId('period-preview'))
+    await waitFor(() => expect(callsTo(bridge, 'accountingPeriods.preview')).toHaveLength(1))
+    expect(callsTo(bridge, 'accountingPeriods.preview')[0]).toMatchObject({
+      id: 7,
+      scope: 'accounts',
+      startsOn: '2025-04-01',
+      endsOn: '2025-12-31',
+      change: 'shortened',
+      origin: 'person',
+      noticeOn: '2025-10-15',
+      reason: 'AA01 filed to line up with the group',
+      yearEnd: null
+    })
   })
 })
 
