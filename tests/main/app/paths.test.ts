@@ -123,20 +123,23 @@ describe('a share mounted on a Mac, with the networkFolders switch (P9.45)', () 
   }
   const on: RootKindOptions = { networkFolders: true }
 
-  /** A Mac probe that records every path it is asked about. */
-  function mac(deviceOf: ((path: string) => number | null) | undefined = (path) => devices[path] ?? null): { probe: RootProbe; asked: string[] } {
+  /**
+   * A Mac probe that records every path it is asked about. `null` gives one
+   * with no `deviceOf` at all; `undefined` can't, since it takes the default.
+   */
+  function mac(deviceOf: ((path: string) => number | null) | null = (path) => devices[path] ?? null): { probe: RootProbe; asked: string[] } {
     const asked: string[] = []
     const probe: RootProbe = {
       platform: 'darwin',
       isNetworkDrive: () => {
         throw new Error('a Mac has no drive letters')
       },
-      deviceOf:
-        deviceOf &&
-        ((path) => {
-          asked.push(path)
-          return deviceOf(path)
-        })
+      deviceOf: deviceOf
+        ? (path) => {
+            asked.push(path)
+            return deviceOf(path)
+          }
+        : undefined
     }
     return { probe, asked }
   }
@@ -163,7 +166,7 @@ describe('a share mounted on a Mac, with the networkFolders switch (P9.45)', () 
     expect(dataRootKind('/Volumes/locked/AETERNA CRM', mac(denied).probe, on)).toBe('network')
     expect(dataRootKind('/Users/a/AETERNA CRM', mac((path) => (path === home ? null : 1)).probe, on)).toBe('network')
     expect(dataRootKind('/nothing/here', mac((path) => (path === home ? 1 : null)).probe, on)).toBe('network')
-    expect(dataRootKind('/Users/a/Library/Application Support/AETERNA CRM', mac(undefined).probe, on)).toBe('network')
+    expect(dataRootKind('/Users/a/Library/Application Support/AETERNA CRM', mac(null).probe, on)).toBe('network')
   })
 
   it('is network for a UNC path, as before, without asking for a device', () => {
