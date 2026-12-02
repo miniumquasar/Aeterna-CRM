@@ -1,10 +1,11 @@
 /**
- * The workbook's passwords under the import, drawn: Preview, then the count
- * of each outcome, the Credentials sheet row by row (never a password), the
- * vault's state, permission in one step for the clients waiting on it, and
- * Load. Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1):
- * everything it shows and does comes from usePasswordsPanel(). Owned by the
- * import domain.
+ * The workbook's passwords under the import, drawn: a first line naming the
+ * two gates (the practice's switch and each client's permission, 07 §17.2),
+ * Preview, then the count of each outcome, the Credentials sheet row by row
+ * (never a password), the vault's state, permission in one step for the
+ * clients waiting on it, and Load. Visual only (CLAUDE.md, State Separation;
+ * 03_UI_Spec §7.1): everything it shows and does comes from
+ * usePasswordsPanel(). Owned by the import domain.
  */
 import { KeyRound, LockKeyhole, ShieldCheck, Upload } from 'lucide-react'
 import type { ImportPasswordsPreview } from '@shared/contracts/import'
@@ -54,7 +55,7 @@ export function PasswordsPanelView({ preview, busy, error, loaded, read, load, o
   if (!preview) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-[13px] leading-5 text-fg-muted">The Credentials sheet is read again and each row given an outcome: stored, already there, waiting for the client’s permission, or not matched. Nothing is stored until Load.</p>
+        <p className="text-[13px] leading-5 text-fg-muted">Logins are loaded into the vault, after this practice’s switch is on and each client’s permission is on record. Both can be done here.</p>
         {error && <Banner tone="danger" icon={KeyRound} label="Passwords problem" title={error} />}
         <div>
           <GlassButton icon={KeyRound} loading={busy === 'preview'} onClick={read} data-testid="passwords-preview">

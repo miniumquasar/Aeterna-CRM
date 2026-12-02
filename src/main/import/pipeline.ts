@@ -2,6 +2,9 @@
  * The import pipeline: the only entry point the IPC layer (and tests) use.
  *
  *   previewImport    extract → project → plan → report. Read-only, always.
+ *                    What the run leaves out on purpose (07 §5) is applied
+ *                    at each step: sheets by the adapter, clients by the
+ *                    projector, and the set is bound into the plan.
  *   commitPreviewed  re-extract and re-plan inside one transaction; writes
  *                    only if the plan's fingerprint equals the reviewed one,
  *                    then has compliance work out the deadlines of every
@@ -22,6 +25,7 @@ import { CLIENT_REFERENCE_COLUMNS, referenceInSentence, storedCheck, clientRow }
 import { settleReference } from '../records/clients/reference-issues'
 import { regenerateAllDeadlines } from '../records/compliance'
 import { detectAdapter } from './adapters'
+import type { ExtractOptions } from './adapters/master-workbook'
 import type { CanonicalBundle, ImportAdapter, SourceFile } from './core/canonical'
 import { commitImport, planImport, undoImport as undoInEngine, type Plan } from './core/engine'
 import { project, type Projection } from './core/project'
@@ -57,25 +61,27 @@ async function resolveAdapter(file: SourceFile): Promise<ImportAdapter> {
 async function extractAndProject(db: Db, file: SourceFile, opts: ImportRunOptions, now: Date) {
   const adapter = await resolveAdapter(file)
   const today = opts.today ?? todayInLondon(now)
-  const bundle = await adapter.extract(file, { today, firmName: firmName(db) })
+  // The sheets left out are the master workbook's, the one layout there is: the adapter doesn't read them.
+  const extract: ExtractOptions = { today, firmName: firmName(db), skipSheets: opts.omit?.sheets }
+  const bundle = await adapter.extract(file, extract)
   const people = activePeople(db).map((p) => ({ id: p.id, name: p.name }))
-  const projection = project(bundle, { today, people })
+  const projection = project(bundle, { today, people, omitClientKeys: opts.omit?.clientKeys })
   return { adapter, bundle, projection, today }
 }
 
 /** The dry run. Never writes to the database. */
 export async function previewImport(db: Db, file: SourceFile, opts: ImportRunOptions = {}, now: Date = new Date()): Promise<PreviewResult> {
   const { adapter, bundle, projection, today } = await extractAndProject(db, file, opts, now)
-  const plan = planImport(db, bundle.sourceSystem, projection.intents)
+  const plan = planImport(db, bundle.sourceSystem, projection.intents, { omitted: opts.omit })
   const report = buildReport({ bundle, projection, plan, today, now, omitted: opts.omit })
   return { adapter, bundle, projection, plan, report, markdown: renderMarkdown(report) }
 }
 
-/** Commits exactly the previewed plan (or refuses with FingerprintMismatchError), then works out the deadlines. */
+/** Commits exactly the previewed plan, with the omission it was previewed with (or refuses with FingerprintMismatchError), then works out the deadlines. */
 export async function commitPreviewed(db: Db, actor: Actor, file: SourceFile, expectedFingerprint: string, opts: ImportRunOptions, now: Date = new Date()): Promise<ImportCommitResult> {
   const { adapter, bundle, projection, today } = await extractAndProject(db, file, opts, now)
   return db.transaction((): ImportCommitResult => {
-    const done = commitImport(db, actor, bundle.sourceSystem, projection.intents, expectedFingerprint, { adapter: { id: adapter.id, version: adapter.version }, file: bundle.file, today }, now)
+    const done = commitImport(db, actor, bundle.sourceSystem, projection.intents, expectedFingerprint, { adapter: { id: adapter.id, version: adapter.version }, file: bundle.file, today, omitted: opts.omit }, now)
     const touched = new Set(done.clientIds)
     const deadlines = touched.size ? regenerateAllDeadlines(db, { actor, now, trigger: 'import' }, (row) => touched.has(row.id)) : { clients: 0, added: 0, removed: 0, updated: 0 }
     return { batchId: done.batchId, totals: done.totals, clientMatching: done.clientMatching, deadlines: { clients: deadlines.clients, added: deadlines.added } }
@@ -105,7 +111,8 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date = ne
 /**
  * The Credentials sheet's rows for the vault's loader, each matched to the
  * client the import linked (or the client whose record keeps the workbook
- * id). Passwords are carried here and nowhere else.
+ * id). Passwords are carried here and nowhere else. What an import left out
+ * does not narrow it: the sheet is read whole.
  */
 export async function workbookLogins(db: Db, file: SourceFile, opts: ImportRunOptions = {}, now: Date = new Date()): Promise<{ rows: WorkbookLoginRow[]; unmatched: string[] }> {
   const adapter = await resolveAdapter(file)

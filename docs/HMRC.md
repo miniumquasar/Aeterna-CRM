@@ -239,3 +239,18 @@ npx tsx tools/hmrc-sandbox/regression.ts connect
 It prints HMRC's sandbox sign-in address. Open it, sign in as the test **agent** (its user ID and password from *Create Test User*), and grant access. The script stores the refresh token as `HMRC_SANDBOX_AGENT_REFRESH_TOKEN` through `gh secret set`, without printing it. The first weekly run then asks for the agent's authorisation for the organisation, and accepts it in the sandbox if it is missing. The grant lasts 18 months.
 
 If HMRC faults `Gov-Client-Multi-Factor`, the run warns about it. That would answer the 10 November 2026 question about its millisecond timestamp, and the fault is filed as a lettered task against `src/main/integrations/hmrc/fph/collect.ts`.
+
+## 11. The monthly fraud-prevention status check (C13.8)
+
+HMRC's Test Fraud Prevention Headers API works only in the sandbox. In production, the only view of how HMRC rates the headers the app sends is the production application's *Fraud prevention* page on the Developer Hub, which Settings → HMRC → *Diagnostics* links to. HMRC lists each header there as valid, *Missing* or *Invalid*, from the calls of the last weeks.
+
+**Who watches it.** The owner, as the holder of the production application on the Developer Hub, opens that page once a month, in the first week of the month, from the owner's own PC; the responsible individual named under A7 does it when the owner cannot. The practices using the app do not have access to the page and are not asked to check it. Each check is noted in the owner-actions record with its date and the result (all valid, or which headers were flagged), never with a client ID, secret or other credential.
+
+**When a header shows *Missing* or *Invalid*:**
+
+1. Note the header, the API it was seen on (VAT or Income Tax) and the date range HMRC gives.
+2. Check whether it is an omission HMRC has agreed in writing (§26.4 of `07_Onboarding_Corrections.md`: Multi-Factor, and License-IDs on the trial, if agreed). If it is, nothing more is done; the note says so.
+3. Otherwise compare it with *Check the fraud-prevention headers* in Diagnostics on a PC that makes production calls, and with the omissions in the API log, to see which collector failed or what value was sent.
+4. File the fault as a lettered task in `06_Plan.md` against `src/main/integrations/hmrc/fph/` (the collector or `headers.ts`), reproduced in the sandbox with the weekly regression (section 10) or the sandbox Diagnostics, and fix it in the next release. A header that is *Missing* because a collector cannot read it is never filled with a placeholder value.
+5. If HMRC has written about the header, or the fault cannot be fixed within a month, write to HMRC's Software Developer Support Team with what was found and when the fix will ship, and note the reply.
+6. At the next monthly check, confirm the header shows valid again on calls made after the fix.

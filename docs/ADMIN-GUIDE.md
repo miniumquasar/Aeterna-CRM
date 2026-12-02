@@ -116,6 +116,21 @@ What protects the data:
 - **Cloud folders.** Keep one backup folder for each PC; it may be in a cloud folder (OneDrive, Dropbox, Google Drive, iCloud Drive), which then holds the practice's encrypted backups. Use a business account with a data-processing agreement, not a personal or staff member's account, and set the provider's version-history and recycle-bin retention to match how long you keep backups. The working data (the app's data folder) never goes in a synced folder: a sync program can copy a half-written database and damage it.
 - Nothing leaves the computer except what you turn on: Companies House look-ups, the HMRC connection ([HMRC.md](HMRC.md)), email through a provider you set up, and the assistant's one-off download. The spelling checker's dictionary ships with the app, so even that never goes online.
 
+## 8a. If something goes wrong: a security incident
+
+A security incident is anything that may have let someone outside the practice read, change or lose the practice's data, or use its HMRC connection: a PC, a backup drive, a recovery sheet or a vault sheet lost or stolen; someone signing in who shouldn't; the data folder or a backup copied by someone outside the practice; a cloud account that holds backups broken into; a leaver who still has a copy.
+
+Two deadlines of 72 hours start when someone at the practice first knows of it. Don't wait until it is understood.
+
+1. **Note the time** it was first known, who noticed and what is known so far.
+2. **Limit the harm.** A partner removes the person who should no longer sign in (Settings → People). For anything involving HMRC, a partner chooses **Disconnect** in Settings → HMRC and, if the agent services account's own sign-in may be known to someone else, changes it with HMRC ([HMRC.md](HMRC.md) §2). For a lost PC, backup or recovery sheet: the data is encrypted and a backup alone can't be opened, but the key file sits beside the data on a PC, where anyone who can sign in to that Windows account can use it, and the sheet opens any backup, so treat a lost PC whose Windows account may be opened, or a lost sheet, as a possible breach. A newly printed sheet carries the same key, so a lost sheet stays usable: keep every backup out of reach of whoever may hold it. Stored sign-ins stay sealed by the vault's passphrase; if its sheet is lost too, have the clients' services issue new sign-ins. Change the password of a cloud account that holds backups.
+3. **Tell us within 72 hours,** and sooner if you can: info@bitopi.co.uk or 07555 221010. HMRC's terms ask the software's vendor to raise a ticket with HMRC within 72 hours of a security incident that touches the HMRC connection or data that came from HMRC; we raise it, and need from you when it was first known, what happened, and roughly how many clients are affected. Leave clients' names and details out of the email.
+4. **Report to the ICO within 72 hours, where a report is due.** The practice is the controller of its clients' data, so the report is the practice's to make: <https://ico.org.uk/for-organisations/report-a-breach/> or the ICO's helpline. The law asks for a report within 72 hours of becoming aware of a personal data breach unless it is unlikely to put anyone at risk; if you decide not to report, write down why. A report may be made with what is known and completed later. Where the risk to the people concerned is high, they must be told too.
+5. **Think of the others who need to know:** your professional body, your insurer, and your AML supervisor where the rules ask.
+6. **Keep a record:** what happened, the times, what was done, the ICO's reference and ours. The audit log and the sign-in history (the practice → Security) show who signed in and what was changed, and can be exported for it.
+
+This is a summary of the steps, not legal advice; the ICO's guidance is the authority on whether and how to report.
+
 ## 9. Data issues and onboarding gaps
 
 Data issues (a reference that fails its check, an import finding, an AML check overdue) are listed under Data issues and on each client's Issues tab; resolve them by correcting the record, or waive one with a note. Onboarding gaps lists clients still missing the practice's onboarding requirements (a signed 64-8, an AML check, an engagement letter) so nothing starts without them.

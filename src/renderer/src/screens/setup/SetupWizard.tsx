@@ -14,54 +14,17 @@
  * §56.1). The question is not a step: Yes opens the restore dialog, and No
  * starts the steps at Firm details, either as they stand or with Import
  * straight after the first partner. Once the firm is saved it doesn't return.
+ *
+ * The container (03_UI_Spec §7.1): useSetupWizard() holds the query, the
+ * progress it records and the wizard's state; this picks Loading or
+ * LoadProblem in the wizard's frame, or SetupWizardView with what the hook
+ * returns.
  */
-import { Suspense, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Check, Minus } from 'lucide-react'
-import type { AuthStatus, SetupStatus, SetupStepState } from '@shared/contracts/auth'
-import { PRODUCT_NAME } from '@shared/product'
+import type { AuthStatus } from '@shared/contracts/auth'
 import { SEVERAL_PCS } from '@shared/several-pcs'
-import { BrandMark } from '@renderer/components/layout/BrandMark'
-import { ModeSwitch } from '@renderer/components/layout/ModeSwitch'
-import { RestoreDialog } from '@renderer/components/recovery/RestoreDialog'
-import { RestoreOffer } from '@renderer/components/recovery/RestoreOffer'
-import { ReauthHost } from '@renderer/components/session/ReauthDialog'
-import { GlassPanel, Loading, LoadProblem } from '@renderer/components/ui'
-import { apiQueryKey, useApiMutation, useApiQuery } from '@renderer/lib/api'
-import { cx } from '@renderer/lib/cx'
-import { FirstRunChoice } from './FirstRunChoice'
-import { SETUP_STEPS, type SetupDraft, type SetupStep, type SetupStepId } from './steps'
-
-const PARTNER = SETUP_STEPS.findIndex((s) => s.id === 'partner')
-
-/** *Start a new practice and bring in our workbook* (07 §56.1): the same steps, with Import straight after the first partner. */
-const IMPORT_FIRST: readonly SetupStep[] = [
-  ...SETUP_STEPS.slice(0, PARTNER + 1),
-  ...SETUP_STEPS.filter((s) => s.id === 'import'),
-  ...SETUP_STEPS.slice(PARTNER + 1).filter((s) => s.id !== 'import')
-]
-
-/** How the person answered the first-run question's *No*. */
-type NewPractice = 'new' | 'new-import'
-
-function Frame({ children, aside }: { children: ReactNode; aside?: ReactNode }): JSX.Element {
-  return (
-    <div className="relative flex h-full flex-col">
-      <div className="app-backdrop" aria-hidden />
-      <header className="titlebar relative z-10 flex shrink-0 items-center gap-2.5 pl-5">
-        <BrandMark size={22} />
-        <span className="font-display text-[13px] font-semibold tracking-[0.18em] text-fg">{PRODUCT_NAME}</span>
-      </header>
-      <main className="relative z-10 flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-6 py-10">
-        <div className="grid w-full max-w-4xl grid-cols-1 gap-8 md:grid-cols-[14rem_minmax(0,1fr)]">
-          {aside ?? <div />}
-          {children}
-        </div>
-      </main>
-      <ReauthHost />
-    </div>
-  )
-}
+import { Loading, LoadProblem } from '@renderer/components/ui'
+import { SetupFrame, SetupWizardView } from './SetupWizardView'
+import { useSetupWizard } from './useSetupWizard'
 
 export interface SetupWizardProps {
   status: AuthStatus
@@ -70,148 +33,20 @@ export interface SetupWizardProps {
 }
 
 export function SetupWizard({ status, firstRunChoice = SEVERAL_PCS.firstRunChoice }: SetupWizardProps): JSX.Element {
-  const setup = useApiQuery('setup.status', undefined, { staleTime: 0 })
-  const queryClient = useQueryClient()
-  const [chosen, setChosen] = useState<SetupStepId | null>(null)
-  const [newPractice, setNewPractice] = useState<NewPractice | null>(null)
-  const [restoring, setRestoring] = useState(false)
-  const [draft, setDraft] = useState<SetupDraft>({ firmName: status.firmName ?? '' })
-  const progress = useApiMutation('setup.progress', {
-    onSuccess: (data) => queryClient.setQueryData(apiQueryKey('setup.status', undefined), data)
-  })
-
-  if (setup.isPending) {
+  const w = useSetupWizard(status, firstRunChoice)
+  if (w.state === 'loading') {
     return (
-      <Frame>
+      <SetupFrame>
         <Loading label="Opening setup…" />
-      </Frame>
+      </SetupFrame>
     )
   }
-  if (setup.isError) {
+  if (w.state === 'error') {
     return (
-      <Frame>
-        <LoadProblem title="Setup couldn’t be opened" error={setup.error} onRetry={() => void setup.refetch()} retrying={setup.isFetching} />
-      </Frame>
+      <SetupFrame>
+        <LoadProblem title="Setup couldn’t be opened" error={w.error} onRetry={w.retry} retrying={w.retrying} />
+      </SetupFrame>
     )
   }
-
-  const data: SetupStatus = setup.data
-  const stateOf = (id: SetupStepId): SetupStepState => data.steps.find((s) => s.id === id)?.state ?? 'todo'
-  const heading = (
-    <>
-      <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-fg-subtle">Setting up</p>
-      <h1 className="mb-6 font-serif text-unlock-title font-semibold text-fg">{status.firmName ?? 'Welcome'}</h1>
-    </>
-  )
-  const modeSwitch = (
-    <div className="mt-8">
-      <ModeSwitch />
-    </div>
-  )
-
-  // The first-run question, before the steps: only while nobody can sign in and no firm is saved.
-  if (firstRunChoice && status.setupNeeded && !newPractice && stateOf('firm') !== 'done') {
-    return (
-      <Frame
-        aside={
-          <aside>
-            {heading}
-            {modeSwitch}
-          </aside>
-        }
-      >
-        <FirstRunChoice onNew={() => setNewPractice('new')} onNewWithImport={() => setNewPractice('new-import')} onRestore={() => setRestoring(true)} />
-        <RestoreDialog open={restoring} onClose={() => setRestoring(false)} mode="setup" />
-      </Frame>
-    )
-  }
-
-  const importFirst = newPractice === 'new-import'
-  const steps = importFirst ? IMPORT_FIRST : SETUP_STEPS
-  const indexOf = (id: SetupStepId): number => steps.findIndex((s) => s.id === id)
-  // Once the partner exists, the steps before it are done and can't be reopened.
-  const firstAvailable = status.setupNeeded ? 0 : PARTNER + 1
-  const at = Math.max(firstAvailable, chosen ? indexOf(chosen) : indexOf(data.resumeAt))
-  const current = steps[at]
-  const Step = current.component
-
-  const go = (index: number): void => {
-    const target = steps[Math.max(firstAvailable, Math.min(steps.length - 1, index))]
-    setChosen(target.id)
-    // Remembered once a partner can sign in, so the wizard carries on here after a restart. Import brought
-    // forward isn't: a restart there carries on at the step after the partner, with Import in its usual place.
-    if (!status.setupNeeded && indexOf(target.id) > PARTNER && !(importFirst && target.id === 'import')) progress.mutate({ at: target.id })
-  }
-
-  const aside = (
-    <aside>
-      {heading}
-      <ol className="flex flex-col gap-1" aria-label="Setup steps">
-        {steps.map((s, i) => {
-          const active = i === at
-          const state = stateOf(s.id)
-          const passed = i < at
-          // Only a step whose domain says its work isn't done counts as left for later. Import brought forward
-          // and skipped reads as todo (it is after the furthest step recorded), so it counts too.
-          const later = passed && (state === 'skipped' || (importFirst && state === 'todo'))
-          const ticked = passed && !later
-          return (
-            <li key={s.id} aria-current={active ? 'step' : undefined} className={cx('flex items-start gap-3 rounded-xl px-3 py-2', active && 'glass')}>
-              <span
-                className={cx(
-                  'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold',
-                  ticked ? 'border-accent bg-accent text-accent-fg' : later ? 'border-warning/60 text-warning' : active ? 'border-accent text-accent-text' : 'border-line/30 text-fg-subtle'
-                )}
-                aria-hidden
-              >
-                {ticked ? <Check size={12} strokeWidth={3} /> : later ? <Minus size={12} strokeWidth={3} /> : i + 1}
-              </span>
-              <span className="min-w-0">
-                <span className={cx('block text-[13px] font-medium', active || passed ? 'text-fg' : 'text-fg-muted')}>{s.title}</span>
-                <span className="block text-xs text-fg-subtle">{later ? 'Left for later' : s.description}</span>
-                <span className="sr-only">{ticked ? ' (done)' : later ? ' (left for later)' : active ? ' (this step)' : ''}</span>
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-      {status.setupNeeded && (
-        <div className="mt-6 empty:hidden">
-          <RestoreOffer />
-        </div>
-      )}
-      {modeSwitch}
-    </aside>
-  )
-
-  return (
-    <Frame aside={aside}>
-      <GlassPanel tone="raised" padding="lg" as="section" aria-labelledby="setup-step-title">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-fg-subtle">
-            Step {at + 1} of {steps.length}
-          </p>
-          <div className="flex w-28 gap-1" aria-hidden>
-            {steps.map((s, i) => (
-              <span key={s.id} className={cx('h-1 flex-1 rounded-full', i <= at ? 'bg-accent' : 'bg-fg/[0.1]')} />
-            ))}
-          </div>
-        </div>
-        <h2 id="setup-step-title" className="mb-5 mt-1 font-display text-xl font-semibold text-fg">
-          {current.title}
-        </h2>
-        <Suspense fallback={<Loading />}>
-          <Step
-            key={current.id}
-            status={status}
-            draft={draft}
-            updateDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-            next={() => go(at + 1)}
-            back={() => go(at - 1)}
-            isFirst={at === firstAvailable}
-          />
-        </Suspense>
-      </GlassPanel>
-    </Frame>
-  )
+  return <SetupWizardView {...w} />
 }

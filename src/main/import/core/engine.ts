@@ -11,7 +11,8 @@
  *      the CRM; both changed → keep the CRM and report a conflict. A row
  *      matched for the first time (no link yet) only has its blanks filled:
  *      an import never overwrites what someone typed in;
- *   3. fingerprint the whole plan (SHA-256 over every operation).
+ *   3. fingerprint the whole plan (SHA-256 over every operation, then over
+ *      what the run leaves out on purpose, when it leaves anything out).
  *
  * COMMIT re-plans inside one transaction and refuses unless the fingerprint
  * equals the one the person reviewed: what was previewed is exactly what is
@@ -24,7 +25,7 @@
  * import; a deadline row HMRC's record now holds is named as HMRC's change.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import type { ImportClientMatching, ImportTableStats } from '@shared/contracts/import'
+import type { ImportClientMatching, ImportOmission, ImportTableStats } from '@shared/contracts/import'
 import { tableWords } from '@shared/contracts/import-dictionary'
 import { codeProblem } from '@shared/domain/clients'
 import type { Actor } from '@shared/domain/roles'
@@ -184,7 +185,17 @@ const crnKey = (v: Scalar): string | null => {
 
 // ── PLAN ─────────────────────────────────────────────────────────────────────
 
-export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): Plan {
+export interface PlanOptions {
+  /**
+   * The clients and sheets the run leaves out on purpose (07 §5). The ops
+   * cannot show it (a row left out and a row that would have been skipped
+   * anyway plan alike), so it is bound into the fingerprint: a commit must
+   * name the very set that was previewed.
+   */
+  omitted?: ImportOmission
+}
+
+export function planImport(db: Db, sourceSystem: string, intents: RowIntent[], opts: PlanOptions = {}): Plan {
   const cols = new Map<string, Set<string>>()
   const colsOf = (t: string): Set<string> => {
     let c = cols.get(t)
@@ -435,6 +446,10 @@ export function planImport(db: Db, sourceSystem: string, intents: RowIntent[]): 
     const set = Object.fromEntries(Object.entries(o.set).map(([k, v]) => [k, planValue(v)]))
     fp.update(stable([o.table, o.key, o.action, o.entityId, set, o.conflicts.map((c) => c.column)]))
   }
+  // The omission, each list sorted and without repeats so one set always hashes the same.
+  // Nothing left out adds nothing, so such a plan keeps the fingerprint of its ops alone.
+  const omitted: ImportOmission = { clientKeys: [...new Set(opts.omitted?.clientKeys ?? [])].sort(), sheets: [...new Set(opts.omitted?.sheets ?? [])].sort() }
+  if (omitted.clientKeys.length || omitted.sheets.length) fp.update(stable(omitted))
   return { sourceSystem, ops, skipped, clientMatching, warnings, fingerprint: fp.digest('hex') }
 }
 
@@ -444,6 +459,8 @@ export interface CommitMeta {
   adapter: { id: string; version: string }
   file: { name: string; sha256: string; size: number }
   today: string
+  /** What the previewed run left out on purpose: the commit's own plan is fingerprinted with it, as the preview's was. */
+  omitted?: ImportOmission
 }
 
 export interface CommitResult {
@@ -458,7 +475,7 @@ const emptyTotals = (): ImportTableStats => ({ insert: 0, update: 0, unchanged: 
 
 export function commitImport(db: Db, actor: Actor, sourceSystem: string, intents: RowIntent[], expectedFingerprint: string, meta: CommitMeta, now: Date): CommitResult {
   return db.transaction((): CommitResult => {
-    const plan = planImport(db, sourceSystem, intents)
+    const plan = planImport(db, sourceSystem, intents, { omitted: meta.omitted })
     if (plan.fingerprint !== expectedFingerprint) throw new FingerprintMismatchError()
     const at = now.toISOString()
     const batchUid = randomUUID()

@@ -12,7 +12,7 @@ import type { SetupStepProps } from './steps'
 const POINTS = [
   { icon: ListChecks, text: 'The workbook is read and checked first. The report says what would come in, what matched and what is left out; nothing changes until Import is pressed.' },
   { icon: FileSpreadsheet, text: 'Every register comes in: clients and their contacts, services, deadlines and filings, PAYE schemes, pensions, Self Assessment and the workbook’s own issue log.' },
-  { icon: ShieldCheck, text: 'Passwords never come in with the records. They can be loaded into the vault afterwards, once each client’s permission is on record.' }
+  { icon: ShieldCheck, text: 'Passwords are loaded into the vault in the same step, once the practice’s switch is on and each client’s permission is recorded; they never go into the records.' }
 ]
 
 export default function ImportStep({ next, back, isFirst }: SetupStepProps): JSX.Element {
