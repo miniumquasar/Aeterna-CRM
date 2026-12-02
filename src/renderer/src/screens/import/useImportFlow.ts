@@ -28,7 +28,7 @@
  */
 import { useState } from 'react'
 import type { ImportCommitResult, ImportFileToken, ImportLeaveOutClient, ImportOmission, ImportPreview } from '@shared/contracts/import'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { call, errorMessage, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 import { n, useRefreshEverything } from './kit'
