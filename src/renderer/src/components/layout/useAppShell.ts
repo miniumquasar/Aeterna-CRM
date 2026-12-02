@@ -1,0 +1,110 @@
+/**
+ * The shell's state and listeners, for AppShell.tsx, which draws what this
+ * returns (03_UI_Spec §7.1, OD-2 strict: events belong in a hook, not in a
+ * file that renders). Owned by the design domain (the shell).
+ *
+ * It holds:
+ *  - the route remembered for the person: where they were last time, unless
+ *    the address already names a route, and the address kept in step with
+ *    the route (on `actor.id`);
+ *  - Go to…'s open state, toggled by Ctrl+K and opened by the application
+ *    menu's `menu.openGoTo`; the menu's `menu.goTo` opens the route it names
+ *    (src/main/app/menu.ts);
+ *  - back and forward on Alt+← / Alt+→ and the mouse's side buttons, each
+ *    standing aside while a dialog is open (`dialogOpen()`);
+ *  - the window title, `<route title> · AETERNA CRM`.
+ *
+ * It reads no query and runs no mutation, so it invalidates nothing.
+ *
+ *   const s = useAppShell(actor)
+ *   <CommandPalette open={s.paletteOpen} onClose={s.closePalette} role={actor.role} />
+ */
+import { useEffect, useState } from 'react'
+import type { Actor } from '@shared/domain/roles'
+import { useApiEvent } from '../../lib/api'
+import { useHotkey } from '../../lib/hooks'
+import { canOpen } from '../../navigation/nav'
+import { ROUTE_BY_ID, type RouteDef } from '../../navigation/routes'
+import { installHashSync, recallRoute, rememberRoute, useRoute, useRouter, type RouteLocation } from '../../stores/router'
+import { dialogOpen } from '../ui'
+
+export interface AppShellState {
+  /** Where the app is: the route and its params. */
+  location: RouteLocation
+  /** The route's definition: its title and screen. */
+  route: RouteDef
+  /** The person may open the route (their role, and development-only routes in development). */
+  allowed: boolean
+  /** The route and its params as one key: the screen's boundary starts afresh when it changes. */
+  routeKey: string
+  /** Go to… is open. */
+  paletteOpen: boolean
+  /** Opens Go to… (the title bar's button). */
+  openPalette: () => void
+  /** Closes Go to…. */
+  closePalette: () => void
+}
+
+export function useAppShell(actor: Actor): AppShellState {
+  const location = useRoute()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+
+  // Where this person was last time, unless the address already names a route.
+  useEffect(() => {
+    if (!window.location.hash) {
+      const last = recallRoute(actor.id)
+      if (last) useRouter.getState().navigate(last.id, last.params, { replace: true })
+    }
+    const stopSync = installHashSync()
+    const stopRemember = useRouter.subscribe((s) => rememberRoute(actor.id, s.location))
+    return () => {
+      stopSync()
+      stopRemember()
+    }
+  }, [actor.id])
+
+  useHotkey('k', (e) => {
+    e.preventDefault()
+    setPaletteOpen((open) => !open)
+  }, { mod: true })
+  // The application menu's items (src/main/app/menu.ts): open a screen, or Go to….
+  useApiEvent('menu.goTo', ({ route }) => useRouter.getState().navigate(route))
+  useApiEvent('menu.openGoTo', () => setPaletteOpen(true))
+  useHotkey('ArrowLeft', (e) => {
+    if (dialogOpen()) return
+    e.preventDefault()
+    useRouter.getState().goBack()
+  }, { alt: true })
+  useHotkey('ArrowRight', (e) => {
+    if (dialogOpen()) return
+    e.preventDefault()
+    useRouter.getState().goForward()
+  }, { alt: true })
+  useEffect(() => {
+    const onMouse = (e: MouseEvent): void => {
+      if (dialogOpen()) return
+      if (e.button === 3) useRouter.getState().goBack()
+      if (e.button === 4) useRouter.getState().goForward()
+    }
+    window.addEventListener('mouseup', onMouse)
+    return () => window.removeEventListener('mouseup', onMouse)
+  }, [])
+
+  const route = ROUTE_BY_ID[location.id]
+  const allowed = canOpen(route, actor.role, import.meta.env.DEV)
+  const routeKey = `${location.id}:${JSON.stringify(location.params)}`
+
+  useEffect(() => {
+    document.title = `${route.title} · AETERNA CRM`
+  }, [route.title])
+
+  return {
+    location,
+    route,
+    allowed,
+    routeKey,
+    paletteOpen,
+    openPalette: () => setPaletteOpen(true),
+    closePalette: () => setPaletteOpen(false)
+  }
+}
