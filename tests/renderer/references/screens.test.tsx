@@ -248,6 +248,41 @@ describe('the client file’s References tab', () => {
     await waitFor(() => expect(callsTo(bridge, 'vault.unlock')).toEqual([{ passphrase: PASSPHRASE_TYPED }]))
   })
 
+  it('lets a partner withdraw a client’s permission once the licence has lapsed, while recording one stays closed', async () => {
+    const given = sheet().consent.active!
+    let withdrawn = false
+    const bridge = installBridge({
+      'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2026-10-01', graceEndsOn: '2026-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })),
+      'references.forClient': () => ok(withdrawn ? sheet({ consent: { active: null, history: [{ ...given, withdrawnOn: TODAY, withdrawnBy: { id: 1, name: 'Pat Partner' }, active: false }] }, logins: [] }) : sheet()),
+      'vault.withdrawConsent': () => {
+        withdrawn = true
+        return ok({ consent: { ...given, withdrawnOn: TODAY, withdrawnBy: { id: 1, name: 'Pat Partner' }, active: false }, removedLogins: 1 })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ClientReferencesTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    // The licence has been read as read-only once the tab's other saves say so.
+    await waitFor(() => expect(screen.getByTestId('authorisation-add').getAttribute('data-read-only')).toBe('true'))
+    const withdraw = screen.getByTestId('consent-withdraw')
+    expect(withdraw.getAttribute('aria-disabled')).not.toBe('true')
+    expect(withdraw.getAttribute('data-read-only')).toBeNull()
+    await user.click(withdraw)
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Withdraw permission' }))
+    await waitFor(() => expect(callsTo(bridge, 'vault.withdrawConsent')).toEqual([{ clientId: 1 }]))
+    expect(await screen.findByText('Permission withdrawn')).toBeTruthy()
+    // Recording a fresh permission is a plain save, so it stays a WriteButton and explains itself instead.
+    const record = await screen.findByTestId('consent-record')
+    expect(record.getAttribute('aria-disabled')).toBe('true')
+    await user.click(record)
+    expect(await screen.findByText('Nothing can be changed while AETERNA CRM is read-only')).toBeTruthy()
+    expect(callsTo(bridge, 'vault.recordConsent')).toEqual([])
+  })
+
   it('opens the authorisation dialog from a row, with the posted code’s standing', async () => {
     installBridge({ 'references.forClient': () => ok(sheet()) })
     const user = userEvent.setup()
