@@ -8,7 +8,7 @@
  * (GAP-TRD-10).
  */
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from '@shared/contracts/auth'
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from '@shared/domain/auth'
 
 export { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem }
 

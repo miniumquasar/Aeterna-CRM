@@ -123,6 +123,27 @@ export interface ImportClientMatching {
   new: number
 }
 
+/**
+ * What a partner chose to leave out of an import (07 §5, OD-22): clients by
+ * the workbook's CLIENT_ID, and optional sheets by name (never one the
+ * workbook must have). Each list is sorted and without repeats.
+ */
+export interface ImportOmission {
+  clientKeys: string[]
+  sheets: string[]
+}
+
+/** The omission as a request names it: either list may be left off. */
+export interface ImportOmissionRequest {
+  clientKeys?: string[]
+  sheets?: string[]
+}
+
+/** What the import leaves out on purpose, and what leaving those clients out also leaves out, per table. */
+export interface ImportLeftOut extends ImportOmission {
+  cascade: Array<{ table: string; label: string; count: number }>
+}
+
 export interface ImportReport {
   adapter: { id: string; label: string; version: string }
   sourceSystem: string
@@ -145,6 +166,8 @@ export interface ImportReport {
   warnings: string[]
   /** Names in the workbook's ASSIGNED_TO column: matched to people who can sign in, or not. */
   people: { matched: string[]; unknown: string[] }
+  /** The clients and sheets left out on purpose (empty lists when nothing is). */
+  leftOut: ImportLeftOut
 }
 
 export interface ImportPreview {
@@ -300,8 +323,10 @@ export interface ImportContract {
   'import.status': ChannelSpec<void, ImportStatus>
   /** Opens the file dialog in the main process; the renderer gets a token, never a path. Null when cancelled. */
   'import.chooseFile': ChannelSpec<void, ImportFileToken | null>
-  'import.preview': ChannelSpec<{ token: string }, ImportPreview>
-  'import.commit': ChannelSpec<{ token: string; fingerprint: string }, ImportCommitResult>
+  /** `omit` leaves clients and optional sheets out; the commit replays the preview's set. */
+  'import.preview': ChannelSpec<{ token: string; omit?: ImportOmissionRequest }, ImportPreview>
+  /** An `omit` other than the preview's is refused `conflict`. */
+  'import.commit': ChannelSpec<{ token: string; fingerprint: string; omit?: ImportOmissionRequest }, ImportCommitResult>
   'import.undo': ChannelSpec<{ batchId: number }, ImportUndoResult>
   'import.saveReport': ChannelSpec<{ token: string }, ImportSaveReportResult>
   'import.previewPasswords': ChannelSpec<{ token: string }, ImportPasswordsPreview>

@@ -13,7 +13,8 @@
  */
 import type { ReactNode } from 'react'
 import { ArrowLeft, Ban, CalendarClock, Check, FolderOpen, History, ListTodo, Pencil, RotateCcw, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
-import { DEADLINE_KIND_INFO, SUBMISSION_OUTCOMES, SUBMISSION_OUTCOME_LABELS, dueInWords, type DeadlineRow } from '@shared/contracts/compliance'
+import { SUBMISSION_OUTCOMES, SUBMISSION_OUTCOME_LABELS, type DeadlineRow } from '@shared/contracts/compliance'
+import { DEADLINE_KIND_INFO, dueInWords } from '@shared/domain/deadlines'
 import { Checkbox, DateInput, Field, GlassButton, GlassModal, MoneyInput, Reference, Segmented, Select, TextArea, TextInput } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'

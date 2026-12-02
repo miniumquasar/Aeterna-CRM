@@ -7,7 +7,8 @@
  */
 import { useState, type ReactNode } from 'react'
 import { CircleAlert, CircleCheck, KeyRound, LockKeyhole, ShieldOff, Timer, UserX } from 'lucide-react'
-import { IDLE_CHOICES, MIN_PASSWORD_LENGTH, idleLabel, passwordProblem, signInFailureLabel, signInFailureNote, type Account, type SignInEvent, type SignInOutcome } from '@shared/contracts/auth'
+import type { Account, SignInEvent, SignInOutcome } from '@shared/contracts/auth'
+import { IDLE_CHOICES, MIN_PASSWORD_LENGTH, idleLabel, passwordProblem, signInFailureLabel, signInFailureNote } from '@shared/domain/auth'
 import { ROLE_LABELS } from '@shared/domain/roles'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Avatar, Field, GlassBadge, GlassButton, Loading, LoadProblem, Select, toast } from '@renderer/components/ui'

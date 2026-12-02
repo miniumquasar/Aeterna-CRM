@@ -171,16 +171,44 @@ The last sandbox call (A1): *not yet recorded here*.
 
 ## 9. The terms-of-use evidence pack
 
-HMRC's terms of use ask the software to show, before production, how it meets them. The pack is written here when the work it describes is in place (`06_Plan.md` P8.93). It will cover:
+HMRC's terms of use ask the software to show, before production, how it meets them (07 §25.3, §26.6, §31). This is the evidence, point by point, with where each one lives in the code so that it can be checked (`06_Plan.md` P8.93, OD-34).
 
-- error handling to the specification: one mapper from every documented code to a plain sentence and an action;
-- encryption: tokens and the client secret sealed inside the encrypted database;
-- roles: the table in section 4, enforced in the main process;
-- export and delete of HMRC data;
-- the accessibility statement;
-- the honest answer about clients' HMRC sign-ins: where they are held at all, it is only with the client's written permission, kept apart in the vault, and never used by the software; the HMRC connection never reads the vault.
+### 9.1 Error handling to the specification
 
-*Not written yet.*
+- One mapper turns every documented HMRC error code into a plain sentence and a next step: `src/shared/domain/hmrc/errors.ts` (`explainHmrcError`, `primaryHmrcErrorCode`). Every HMRC failure becomes one `HmrcError` (`src/main/integrations/hmrc/http/errors.ts`), whose `message` is that plain sentence, never HMRC's developer text.
+- HMRC's own code, message, field paths, HTTP status and `X-CorrelationId` are kept on the error for the retry policy and the API log; HMRC's developer message is shown in Diagnostics only.
+- Only the code, message and paths are read from an error body, so a VRN or NINO echoed back by HMRC never travels with the error.
+- An unknown code still gets a plain sentence and an action (try again, or contact support with the correlation id), so no person ever sees a raw HMRC body (section *When something goes wrong*).
+
+### 9.2 Encryption at rest
+
+- The whole database is SQLCipher, keyed per practice.
+- Inside it, tokens and the client secret are sealed again with `field-crypto`: the refresh token in `hmrc_connections.refresh_token_enc` (migration 1210, with a check that a connected row has one), and the sandbox and production client secrets under the settings keys of `src/main/integrations/hmrc/settings.ts` (`*_client_secret`, `*_client_secret_enc`).
+- The renderer never receives a token, the secret (only its last four characters, in development builds), a period key or a raw HMRC body (07 §26.6).
+
+### 9.3 Roles, enforced in the main process
+
+- Who may do what is the table in section 4 (07 §30.7, OD-36): a partner connects and disconnects, a manager or partner files, staff prepare.
+- Every HMRC channel checks the role and the client in the main process (`src/main/ipc/hmrc.ts`, through `requireRole` and `assertClientAccess` in `src/main/access/policy.ts`); the renderer's buttons only follow what main says (`canConnect` and the like). `tests/main/access-matrix.test.ts` covers each channel.
+- Practices are kept apart by installation: one database per practice.
+
+### 9.4 Export and delete
+
+- HMRC data is part of the client's record: it goes out with the client's export, and is deleted with the client (`ON DELETE CASCADE`).
+- The exception is the record of what was sent to HMRC: any VAT return attempt (`vat_returns`, whatever its state) and `hmrc_submission_log` stop a client being deleted, because an attempt left `sending` or `unknown` may still be at HMRC and a refused one's payload hash is the evidence of what was sent (OD-69, migration 1219).
+- Disconnect and the API log export stay open while the app is read-only (`01_PRD.md` §6.3).
+
+### 9.5 The accessibility statement
+
+The app's screens are built from one set of design-system components with these properties (`03_UI_Spec.md` §8.1): British English page language; a skip link; a visible focus ring with at least 4.5:1 contrast; full keyboard use (Go to…, roving focus in tabs, tables and choices, Escape closes); modal dialogs with focus trap and return; live regions for toasts, loading and alerts; labelled fields and named roles; money read in words; status never shown by colour alone; reduced motion, reduced transparency and high contrast honoured. The HMRC screens use those same components. What is not yet met is listed openly in `03_UI_Spec.md` §8.2 (GAP-UI-08 to GAP-UI-11) and is to be closed before production.
+
+### 9.6 Clients' HMRC sign-ins: the honest answer
+
+HMRC's terms say software "should not store customers' HMRC sign-in details". The answer given to the production questionnaire is (07 §31 item 4, OD-34):
+
+- The connection to HMRC uses OAuth only: the practice signs in at HMRC, and the app keeps a sealed refresh token, never a password.
+- Sign-ins are held only where a client has given written permission, kept separately in the vault, and never used by the software. Whether the vault holds government sign-ins at all is asked at first run, and the answer defaults to off (OD-28 (b′)).
+- The HMRC module never reads the vault. `tests/main/integrations/hmrc/boundary.test.ts` (P8.19) fails if any file under `src/main/integrations/hmrc/` imports the vault.
 
 ## 10. The weekly sandbox regression (P8.96) and its GitHub secrets
 

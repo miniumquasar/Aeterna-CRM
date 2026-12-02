@@ -10,8 +10,9 @@
  *
  * The vocabularies both processes share (types, contact roles, services,
  * register choices) and the small rules that go with them live in
- * src/shared/domain/clients.ts and are re-exported here; this file holds the
- * request and response shapes and the channels.
+ * src/shared/domain/clients.ts, and importers take them from there; this file
+ * passes on their types and holds the request and response shapes and the
+ * channels.
  */
 import type { CivilDate } from '../domain/dates'
 import type { ClientStatus, ClientView } from '../domain/client-status'
@@ -40,7 +41,7 @@ import type { Role } from '../domain/roles'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
 export type { ClientStatus, ClientView } from '../domain/client-status'
-export * from '../domain/clients'
+export type * from '../domain/clients'
 
 // ── Shared shapes ───────────────────────────────────────────────────────────
 

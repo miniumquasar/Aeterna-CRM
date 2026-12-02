@@ -43,8 +43,8 @@ export const NOTIFICATION_GROUP_LABELS: Record<NotificationGroup, string> = {
   other: 'Other'
 }
 
-/** Which group a kind falls in (notificationGroup). */
-export * from '../domain/notifications'
+// Which group a kind falls in (notificationGroup) is in
+// src/shared/domain/notifications.ts.
 
 export interface AppNotification {
   id: number

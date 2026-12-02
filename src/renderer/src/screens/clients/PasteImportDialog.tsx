@@ -7,7 +7,8 @@
  */
 import { useMemo, useState } from 'react'
 import { CircleCheck, ClipboardPaste, FileSpreadsheet, MinusCircle } from 'lucide-react'
-import { CLIENT_TYPES, CLIENT_TYPE_LABELS, IMPORT_FIELD_LABELS, MAX_IMPORT_ROWS, type ClientType, type ImportField, type ImportPreview } from '@shared/contracts/clients'
+import { MAX_IMPORT_ROWS, type ClientType, type ImportField, type ImportPreview } from '@shared/contracts/clients'
+import { CLIENT_TYPES, CLIENT_TYPE_LABELS, IMPORT_FIELD_LABELS } from '@shared/domain/clients'
 import { CLIENT_STATUS_LABELS } from '@shared/domain/client-status'
 import { roleAtLeast } from '@shared/domain/roles'
 import { Field, GlassBadge, GlassButton, GlassModal, GlassTable, Select, TextArea, toast, type Column } from '@renderer/components/ui'

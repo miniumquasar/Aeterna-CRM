@@ -5,7 +5,8 @@
  */
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Search, X } from 'lucide-react'
-import { maxYearEndDay, type ClientSearchResult, type YearEnd } from '@shared/contracts/clients'
+import type { ClientSearchResult, YearEnd } from '@shared/contracts/clients'
+import { maxYearEndDay } from '@shared/domain/clients'
 import { MASKED, MAX_REFERENCE_LENGTH, compactReference, type ReferenceResult } from '@shared/domain/references'
 import { MONTHS_LONG } from '@shared/domain/dates'
 import { Field, GlassBadge, GlassButton, Reference, Select, TextInput, type SelectOption } from '@renderer/components/ui'

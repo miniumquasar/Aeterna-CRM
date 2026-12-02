@@ -18,12 +18,12 @@
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
   NOTIFICATION_GROUPS,
-  notificationGroup,
   type AppNotification,
   type NotificationCounts,
   type NotificationGroup,
   type NotificationSettings
 } from '@shared/contracts/insights'
+import { notificationGroup } from '@shared/domain/notifications'
 import { ROLES, roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'
 import type { NotificationAudience } from '../../access/notify'

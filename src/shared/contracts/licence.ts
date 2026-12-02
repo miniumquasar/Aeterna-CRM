@@ -43,13 +43,13 @@
  * The main process decides (src/main/licence/); the screens show what it
  * says. The pure helpers (the shape of a key as it is typed, a key found in
  * a pasted email, file names that carry the licence holder's name) are in
- * src/shared/domain/licence-keys.ts, re-exported here, shared so both sides
- * agree.
+ * src/shared/domain/licence-keys.ts, imported from there by both sides, so
+ * they agree.
  */
 import type { CivilDate } from '../domain/dates'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-export * from '../domain/licence-keys'
+export type * from '../domain/licence-keys'
 
 // ── The policy's numbers ────────────────────────────────────────────────────
 

@@ -7,24 +7,21 @@
  * Owned by the comms domain.
  */
 import type { PersonRef } from '@shared/contracts/clients'
-import {
-  COMMS_LIMITS,
-  COMM_CHANNELS,
-  COMM_CHANNEL_LABELS,
-  COMM_DIRECTIONS,
-  type ClientTimeline,
-  type CommChannel,
-  type CommDirection,
-  type CommStatus,
-  type CommsSummary,
-  type Communication,
-  type ConversationFilter,
-  type ConversationList,
-  type ConversationRow,
-  type FollowUpState,
-  type SentVia,
-  type TimelineContact
+import type {
+  ClientTimeline,
+  CommChannel,
+  CommDirection,
+  CommStatus,
+  CommsSummary,
+  Communication,
+  ConversationFilter,
+  ConversationList,
+  ConversationRow,
+  FollowUpState,
+  SentVia,
+  TimelineContact
 } from '@shared/contracts/comms'
+import { COMMS_LIMITS, COMM_CHANNELS, COMM_CHANNEL_LABELS, COMM_DIRECTIONS } from '@shared/domain/comms'
 import { daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { roleAtLeast, type Actor, type Role } from '@shared/domain/roles'
 import { SYSTEM_ACTOR } from '../../access/audit'

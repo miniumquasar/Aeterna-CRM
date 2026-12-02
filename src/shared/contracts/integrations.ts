@@ -19,9 +19,9 @@
  * The Companies House vocabularies both processes share (the streams, the
  * kinds of change, company numbers, red-flag statuses, the words for company
  * types, officer roles, PSC kinds and natures of control, and the fields an
- * update can change) live in src/shared/domain/companies-house.ts and are
- * re-exported here; this file holds the request and response shapes and the
- * channels.
+ * update can change) live in src/shared/domain/companies-house.ts, and
+ * importers take them from there; this file passes on their types and holds
+ * the request and response shapes and the channels.
  */
 import type { ChannelTable, ChannelSpec } from '../ipc/spec'
 import type { ChChangeCategory, ChStreamEndpoint, ChUpdateFieldId } from '../domain/companies-house'
@@ -29,7 +29,7 @@ import type { CivilDate } from '../domain/dates'
 import type { PersonRef } from './clients'
 import { hmrcChannels, type HmrcContract } from './hmrc'
 
-export * from '../domain/companies-house'
+export type * from '../domain/companies-house'
 
 // ── Companies House: what the register says ─────────────────────────────────
 

@@ -7,9 +7,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Trash2, TriangleAlert } from 'lucide-react'
 import {
-  HMRC_SUBMISSION_KINDS,
-  HMRC_SUBMISSION_LABELS,
-  SUBMISSION_BY_TAX_YEAR,
   SUBMISSION_OUTCOMES,
   SUBMISSION_OUTCOME_LABELS,
   type DeadlineRow,
@@ -17,9 +14,9 @@ import {
   type HmrcSubmissionKind,
   type SubmissionOutcome
 } from '@shared/contracts/compliance'
-import { normaliseTaxYear } from '@shared/contracts/clients'
+import { normaliseTaxYear } from '@shared/domain/clients'
 import { compareDates, type CivilDate } from '@shared/domain/dates'
-import { filingOpensOn } from '@shared/domain/deadlines'
+import { filingOpensOn, HMRC_SUBMISSION_KINDS, HMRC_SUBMISSION_LABELS, SUBMISSION_BY_TAX_YEAR } from '@shared/domain/deadlines'
 import { DateInput, Field, GlassButton, GlassModal, MoneyInput, Select, TextArea, TextInput, toast, useConfirm, type SelectOption } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'

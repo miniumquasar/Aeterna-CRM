@@ -10,25 +10,21 @@
  * issue stays waived when the problem is seen again; a resolved one is
  * reopened by whichever check raised it, once the problem is back.
  */
-import {
-  ISSUE_SEVERITIES,
-  ISSUE_STATUSES,
-  entityWords,
-  fieldWords,
-  issueSourceLabel,
-  type DataIssue,
-  type IssueFacets,
-  type IssueList,
-  type IssueListQuery,
-  type IssueNoteInput,
-  type IssueSeverity,
-  type IssueStatus,
-  type IssueStatusInput,
-  type IssueStatusResult,
-  type IssueSummary,
-  type IssueTarget,
-  type IssueView
+import type {
+  DataIssue,
+  IssueFacets,
+  IssueList,
+  IssueListQuery,
+  IssueNoteInput,
+  IssueSeverity,
+  IssueStatus,
+  IssueStatusInput,
+  IssueStatusResult,
+  IssueSummary,
+  IssueTarget,
+  IssueView
 } from '@shared/contracts/aml'
+import { ISSUE_SEVERITIES, ISSUE_STATUSES, entityWords, fieldWords, issueSourceLabel } from '@shared/domain/aml'
 import type { PersonRef } from '@shared/contracts/clients'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../../access/audit'

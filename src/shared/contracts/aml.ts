@@ -21,8 +21,9 @@
  * The vocabularies both processes share (check kinds, risk levels,
  * outcomes, standings, issue statuses) and the small rules that go with
  * them, with the words the audit log reads in, live in
- * src/shared/domain/aml.ts and are re-exported here; this file holds the
- * request and response shapes and the channels.
+ * src/shared/domain/aml.ts, and importers take them from there; this file
+ * passes on their types and holds the request and response shapes and the
+ * channels.
  */
 import type { CivilDate } from '../domain/dates'
 import type {
@@ -42,7 +43,7 @@ import type {
 import type { ClientType, PersonRef } from './clients'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-export * from '../domain/aml'
+export type * from '../domain/aml'
 
 // ── AML shapes ──────────────────────────────────────────────────────────────
 

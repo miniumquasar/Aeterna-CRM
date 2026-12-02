@@ -6,7 +6,8 @@
  * clients domain.
  */
 import type { HmrcIdentityChangeCheck } from '@shared/contracts/hmrc'
-import { CLIENT_TYPES, CLIENT_TYPE_LABELS, VAT_SCHEMES, VAT_SCHEME_LABELS, VAT_STAGGERS, VAT_STAGGER_LABELS, tidyPostcode, type Client } from '@shared/contracts/clients'
+import type { Client } from '@shared/contracts/clients'
+import { CLIENT_TYPES, CLIENT_TYPE_LABELS, VAT_SCHEMES, VAT_SCHEME_LABELS, VAT_STAGGERS, VAT_STAGGER_LABELS, tidyPostcode } from '@shared/domain/clients'
 import { CLIENT_STATUSES, CLIENT_STATUS_DESCRIPTIONS, CLIENT_STATUS_LABELS } from '@shared/domain/client-status'
 import {
   checkAccountsOfficeReference,

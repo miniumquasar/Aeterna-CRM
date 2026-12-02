@@ -6,7 +6,8 @@
  */
 import { useState } from 'react'
 import { Archive, Plus, ShieldCheck, ShieldQuestion } from 'lucide-react'
-import { AML_RETENTION_YEARS, ID_EVIDENCE_LABELS, VERIFICATION_METHOD_LABELS, type AmlCheck } from '@shared/contracts/aml'
+import type { AmlCheck } from '@shared/contracts/aml'
+import { AML_RETENTION_YEARS, ID_EVIDENCE_LABELS, VERIFICATION_METHOD_LABELS } from '@shared/domain/aml'
 import { GlassBadge, GlassCard, GlassTable, Loading, type Column } from '@renderer/components/ui'
 import { Banner } from '@renderer/components/system/Banner'
 import { WriteButton } from '@renderer/components/licence/WriteButton'

@@ -6,7 +6,8 @@
  * Every list is the same list the screens show (open deadlines, open tasks,
  * the receivables rule, AML standing), never re-derived.
  */
-import { CLIENT_TYPE_LABELS, type ClientType } from '@shared/contracts/clients'
+import type { ClientType } from '@shared/contracts/clients'
+import { CLIENT_TYPE_LABELS } from '@shared/domain/clients'
 import { companyStatusLabel, CLIENT_STATUS_LABELS } from '@shared/domain/client-status'
 import { todayInLondon, formatCivilDate, isCivilDate } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'

@@ -6,7 +6,8 @@
  */
 import { useState } from 'react'
 import { Star, UserPlus, Users } from 'lucide-react'
-import { CONTACT_ROLE_LABELS, IDV_STATUS_LABELS, type ClientContact, type IdvStatus } from '@shared/contracts/clients'
+import type { ClientContact, IdvStatus } from '@shared/contracts/clients'
+import { CONTACT_ROLE_LABELS, IDV_STATUS_LABELS } from '@shared/domain/clients'
 import { EmptyState, GlassBadge, GlassTable, Loading, Reference, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiQuery } from '@renderer/lib/api'

@@ -5,7 +5,8 @@
  * settings table under 'billing'; managers and partners change them.
  * Owned by the work domain.
  */
-import { BILLING_LIMITS, VAT_RATES, invoiceNumber, prefixProblem, type BillingSettings, type BillingSettingsInput, type InvoiceKind, type VatRate } from '@shared/contracts/work'
+import type { BillingSettings, BillingSettingsInput, InvoiceKind, VatRate } from '@shared/contracts/work'
+import { BILLING_LIMITS, VAT_RATES, invoiceNumber, prefixProblem } from '@shared/domain/work'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { changedFields, recordChange } from '../../access/audit'
 import { requireRole } from '../../access/policy'

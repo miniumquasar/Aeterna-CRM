@@ -9,7 +9,7 @@
 import { useState } from 'react'
 import { ArchiveRestore, CircleCheck, FileArchive, FolderOpen, RotateCcw } from 'lucide-react'
 import type { ChosenBackupFile, RestorePrepared } from '@shared/contracts/backup'
-import { parseRecoveryKey } from '@shared/contracts/backup'
+import { parseRecoveryKey } from '@shared/domain/recovery'
 import { ApiCallError, errorMessage, useApiMutation } from '../../lib/api'
 import { formatDateTime, plural } from '../../lib/format'
 import { ReauthCancelled, withReauth } from '../session/reauth'

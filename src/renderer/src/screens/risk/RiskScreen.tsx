@@ -8,7 +8,8 @@
  */
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, CircleCheck, FileDown, Info, SearchX, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert, X } from 'lucide-react'
-import { RISK_BAND_LABELS, RISK_BAND_TONES, RISK_BANDS, RISK_POINTS, RISK_THRESHOLDS, type ClientRisk, type RiskBand, type RiskTarget } from '@shared/contracts/analytics'
+import { RISK_BAND_LABELS, RISK_BAND_TONES, RISK_BANDS, RISK_POINTS, type ClientRisk, type RiskBand, type RiskTarget } from '@shared/contracts/analytics'
+import { RISK_THRESHOLDS } from '@shared/domain/risk'
 import { Checkbox, EmptyState, GlassBadge, GlassButton, GlassCard, GlassPanel, LoadProblem, PageHeader, Reference, SearchInput, Select, StatTile, toast } from '@renderer/components/ui'
 import { Banner } from '@renderer/components/system/Banner'
 import { errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'

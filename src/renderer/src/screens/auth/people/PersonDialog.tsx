@@ -8,7 +8,8 @@
  */
 import { useState, type ReactNode } from 'react'
 import { KeyRound, LockKeyholeOpen, Save, ShieldOff, ShieldX, Trash2, UserRound } from 'lucide-react'
-import { ROLE_DESCRIPTIONS, looksLikeEmail, type Person, type RemovalCheck } from '@shared/contracts/auth'
+import type { Person, RemovalCheck } from '@shared/contracts/auth'
+import { ROLE_DESCRIPTIONS, looksLikeEmail } from '@shared/domain/auth'
 import { ROLE_LABELS, ROLES, type Role } from '@shared/domain/roles'
 import { Avatar, Field, GlassButton, GlassModal, GlassPanel, Segmented, TextInput, Toggle, toast, useConfirm } from '@renderer/components/ui'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'

@@ -7,8 +7,10 @@
  * first. Staff see and change only their own clients' work. Owned by the
  * work domain.
  */
-import { SERVICE_KINDS, serviceLabel, type PersonRef } from '@shared/contracts/clients'
-import { BILLING_LIMITS, WIP_KINDS, WIP_VIEWS, type SaveWipInput, type WipClientTotal, type WipEntry, type WipInput, type WipKind, type WipList, type WipListQuery, type WipTotals } from '@shared/contracts/work'
+import type { PersonRef } from '@shared/contracts/clients'
+import { SERVICE_KINDS, serviceLabel } from '@shared/domain/clients'
+import type { SaveWipInput, WipClientTotal, WipEntry, WipInput, WipKind, WipList, WipListQuery, WipTotals } from '@shared/contracts/work'
+import { BILLING_LIMITS, WIP_KINDS, WIP_VIEWS } from '@shared/domain/work'
 import { todayInLondon } from '@shared/domain/dates'
 import { formatPence, timeValue } from '@shared/domain/money'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'

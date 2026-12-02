@@ -21,7 +21,8 @@
  * are marked, for Risk and notifications. The client record's company
  * status follows the register, recorded in the audit log by the app.
  */
-import { CH_CHANGE_CATEGORY_LABELS, companyNumber, type ChFlaggedCompany, type ChFlaggedQuery, type ChNotFoundCompany, isRedStatus, STRIKE_OFF_DETAIL, humanise, type ChChange, type ChChangeCategory, type ChChangesQuery, type ChCompanyState, type CompanyProfile } from '@shared/contracts/integrations'
+import type { ChFlaggedCompany, ChFlaggedQuery, ChNotFoundCompany, ChChange, ChChangeCategory, ChChangesQuery, ChCompanyState, CompanyProfile } from '@shared/contracts/integrations'
+import { CH_CHANGE_CATEGORY_LABELS, companyNumber, isRedStatus, STRIKE_OFF_DETAIL, humanise } from '@shared/domain/companies-house'
 import { CLIENT_STATUS_LABELS, companyStatusLabel, isClientStatus, liveClientsSql } from '@shared/domain/client-status'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../../access/audit'

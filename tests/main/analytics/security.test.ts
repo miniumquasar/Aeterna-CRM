@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { needsALook, registerVaultStatusSource, securityOverview, signInHistory } from '@main/records/analytics'
-import { LOCK_AFTER_FAILURES, signInFailureLabel, signInFailureNote, TOTP_PERIOD_SECONDS } from '@shared/contracts/auth'
+import { LOCK_AFTER_FAILURES, signInFailureLabel, signInFailureNote, TOTP_PERIOD_SECONDS } from '@shared/domain/auth'
 import { base32Decode, totpCode } from '@main/auth/totp'
 import { TEST_PASSWORD } from '../../helpers/db'
 import { manager, NOW, partner, practice, staff, type Practice } from './helpers'

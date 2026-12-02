@@ -7,7 +7,8 @@
  * a reminder and Go to…. Owned by the licence domain.
  */
 import { Copy, KeyRound, Mail, MonitorSmartphone, Phone } from 'lucide-react'
-import { licenceLabel, type LicenceStatus } from '@shared/contracts/licence'
+import type { LicenceStatus } from '@shared/contracts/licence'
+import { licenceLabel } from '@shared/domain/licence-keys'
 import { formatCivilDate } from '@shared/domain/dates'
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '@shared/product'
 import { KeyEntry } from '@renderer/components/licence/KeyEntry'

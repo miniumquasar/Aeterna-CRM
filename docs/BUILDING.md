@@ -251,8 +251,8 @@ the foundation settled while it was being built.
   tests/renderer/references/screenshots.mjs`.
 - **compliance:** built. The statutory rules live in `src/shared/domain/deadlines.ts`
   (`DEADLINE_KINDS`, `DEADLINE_KIND_INFO`, `deadlineOccurrences`, `deadlinePeriod`, `dueInWords`,
-  `deadlineUrgency`, `HMRC_SUBMISSION_KINDS`), re-exported with the contract types from
-  `@shared/contracts/compliance`. What compliance offers the other domains, all from
+  `deadlineUrgency`, `HMRC_SUBMISSION_KINDS`), imported from `@shared/domain/deadlines`;
+  `@shared/contracts/compliance` passes on only its types, with the contract's own. What compliance offers the other domains, all from
   `src/main/records/compliance/index.ts`: `openDeadlines(db, actor, { withinDays?, assignee?,
   includeOverdue, clientId?, kind?, now? })` is THE open-deadline list (Home, notifications,
   forecast, reports never re-derive it), with `countOpenDeadlines` and `deadlineSummary(db, actor,

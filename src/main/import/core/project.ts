@@ -9,7 +9,8 @@
  * who sign in, vocabularies are mapped to this schema's, and sealed values
  * are marked for sealing.
  */
-import { SERVICE_KINDS, VAT_SCHEMES, type VatScheme, type VatStagger } from '@shared/contracts/clients'
+import type { VatScheme, VatStagger } from '@shared/contracts/clients'
+import { SERVICE_KINDS, VAT_SCHEMES } from '@shared/domain/clients'
 import type { ImportDueDateStat } from '@shared/contracts/import'
 import { addDays, addMonths, compareDates, daysBetween, formatCivilDate, type CivilDate } from '@shared/domain/dates'
 import { CREATE_HORIZON_DAYS, CREATE_LOOKBACK_DAYS } from '@shared/domain/deadline-plan'

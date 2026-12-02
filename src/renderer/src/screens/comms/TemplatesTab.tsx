@@ -6,7 +6,8 @@
  */
 import { useRef, useState } from 'react'
 import { Eye, FileText, Plus, RotateCcw } from 'lucide-react'
-import { COMMS_LIMITS, TEMPLATE_CHANNELS, TEMPLATE_CHANNEL_LABELS, templateKeyFrom, templateKeyProblem, unfilled, type EmailTemplate, type TemplateChannel } from '@shared/contracts/comms'
+import type { EmailTemplate, TemplateChannel } from '@shared/contracts/comms'
+import { COMMS_LIMITS, TEMPLATE_CHANNELS, TEMPLATE_CHANNEL_LABELS, templateKeyFrom, templateKeyProblem, unfilled } from '@shared/domain/comms'
 import { roleAtLeast } from '@shared/domain/roles'
 import { EmptyState, Field, GlassBadge, GlassButton, GlassModal, GlassPanel, GlassTable, Loading, LoadProblem, Segmented, TextArea, TextInput, toast, useConfirm, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'

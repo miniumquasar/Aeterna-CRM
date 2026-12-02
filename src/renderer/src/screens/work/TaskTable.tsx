@@ -7,7 +7,8 @@
  */
 import type { ReactNode } from 'react'
 import { Check, RotateCcw } from 'lucide-react'
-import { isOpenTaskStatus, type TaskRow } from '@shared/contracts/work'
+import type { TaskRow } from '@shared/contracts/work'
+import { isOpenTaskStatus } from '@shared/domain/work'
 import type { CivilDate } from '@shared/domain/dates'
 import { GlassTable, VisuallyHidden, toast, type Column, type RowKey } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'

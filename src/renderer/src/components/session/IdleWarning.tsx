@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Clock3, LogOut } from 'lucide-react'
-import { ACTIVITY_REPORT_SECONDS, DEFAULT_IDLE_MINUTES, IDLE_WARNING_SECONDS, idleLabel } from '@shared/contracts/auth'
+import { ACTIVITY_REPORT_SECONDS, DEFAULT_IDLE_MINUTES, IDLE_WARNING_SECONDS, idleLabel } from '@shared/domain/auth'
 import { invoke, useApiEvent, useApiQuery } from '../../lib/api'
 import { setSignOutNotice, useSignOut } from '../../stores/session'
 import { GlassButton, GlassModal, ProgressRing } from '../ui'

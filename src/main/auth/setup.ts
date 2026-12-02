@@ -7,7 +7,8 @@
  * without a session: reading the wizard's state, saving the firm's details,
  * and creating the first partner. After that, the wizard is a partner's.
  */
-import { SETUP_STEP_IDS, type SetupStatus, type SetupStepId } from '@shared/contracts/auth'
+import type { SetupStatus, SetupStepId } from '@shared/contracts/auth'
+import { SETUP_STEP_IDS } from '@shared/domain/auth'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import type { Db } from '../db/connection'
 import { UserFacingError, invalid } from '../ipc/errors'

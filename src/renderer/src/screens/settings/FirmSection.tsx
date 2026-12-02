@@ -7,7 +7,8 @@
  */
 import { useState } from 'react'
 import { ArrowRight, Building, RotateCcw, Save } from 'lucide-react'
-import { FIRM_FIELDS, FIRM_FIELD_LABELS, type FirmField, type FirmView } from '@shared/contracts/auth'
+import type { FirmField, FirmView } from '@shared/contracts/auth'
+import { FIRM_FIELDS, FIRM_FIELD_LABELS } from '@shared/domain/auth'
 import { formatInstant } from '@shared/domain/dates'
 import { EmptyState, GlassButton, Loading, LoadProblem, toast } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'

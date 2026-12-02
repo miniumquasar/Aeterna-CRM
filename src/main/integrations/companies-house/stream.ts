@@ -12,7 +12,8 @@
  * `net.fetch`), and so the way this PC's proxy settings say, as every
  * outbound call does (04_TRD.md §10.6, OD-16).
  */
-import { CH_STREAM_LABELS, type ChStreamEndpoint, type ChStreamState, type ChStreamStatus } from '@shared/contracts/integrations'
+import type { ChStreamEndpoint, ChStreamState, ChStreamStatus } from '@shared/contracts/integrations'
+import { CH_STREAM_LABELS } from '@shared/domain/companies-house'
 
 export const CH_STREAM_BASE = 'https://stream.companieshouse.gov.uk'
 

@@ -10,15 +10,12 @@
  * pass its check (company number, VAT number, UTR, PAYE reference) is kept,
  * with a note and a data issue that resolves itself when it is corrected.
  */
-import {
-  FIRM_FIELDS,
-  FIRM_FIELD_LABELS,
-  FIRM_REFERENCE_FIELDS,
-  checkFirmField,
-  type FirmDetails,
-  type FirmField,
-  type FirmView
+import type {
+  FirmDetails,
+  FirmField,
+  FirmView
 } from '@shared/contracts/auth'
+import { FIRM_FIELDS, FIRM_FIELD_LABELS, FIRM_REFERENCE_FIELDS, checkFirmField } from '@shared/domain/auth'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { changedFields, recordChange } from '../access/audit'
 import { raiseIssue, resolveIssue } from '../access/issues'

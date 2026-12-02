@@ -25,7 +25,8 @@
  *   <DeadlineDialogView {...s} showClientLink={showClientLink} />
  */
 import { useId, useState, type FormEvent } from 'react'
-import { doneWord, type DeadlineRow, type SubmissionOutcome } from '@shared/contracts/compliance'
+import type { DeadlineRow, SubmissionOutcome } from '@shared/contracts/compliance'
+import { doneWord } from '@shared/domain/deadlines'
 import { compareDates, type CivilDate } from '@shared/domain/dates'
 import { toast, useConfirm } from '@renderer/components/ui'
 import { errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'

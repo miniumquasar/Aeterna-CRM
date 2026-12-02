@@ -5,7 +5,8 @@
  * Firm details and the wizard's first step. Owned by the auth domain.
  */
 import type { ReactNode } from 'react'
-import { FIRM_FIELDS, FIRM_FIELD_LABELS, checkFirmField, type FirmDetails, type FirmField, type FirmInput } from '@shared/contracts/auth'
+import type { FirmDetails, FirmField, FirmInput } from '@shared/contracts/auth'
+import { FIRM_FIELDS, FIRM_FIELD_LABELS, checkFirmField } from '@shared/domain/auth'
 import { Field, TextInput } from '@renderer/components/ui'
 import { cx } from '@renderer/lib/cx'
 

@@ -21,7 +21,7 @@ import {
   taxYearOn,
   tidyPostcode,
   typeFromName
-} from '@shared/contracts/clients'
+} from '@shared/domain/clients'
 import {
   clientDisplayName,
   clientViewSql,

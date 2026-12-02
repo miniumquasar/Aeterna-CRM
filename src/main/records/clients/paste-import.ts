@@ -15,21 +15,14 @@
  * ready, all in one go.
  */
 import {
-  CLIENT_TYPE_LABELS,
-  CLIENT_TYPES,
   MAX_IMPORT_ROWS,
-  codeProblem,
-  emailProblem,
-  parseClientType,
-  phoneProblem,
-  typeFromName,
   type ClientType,
   type ImportInput,
   type ImportPreview,
   type ImportPreviewRow,
   type ImportResult
 } from '@shared/contracts/clients'
-import { VAT_STAGGER_LABELS } from '@shared/domain/clients'
+import { VAT_STAGGER_LABELS, CLIENT_TYPE_LABELS, CLIENT_TYPES, codeProblem, emailProblem, parseClientType, phoneProblem, typeFromName } from '@shared/domain/clients'
 import { CLIENT_STATUS_LABELS, parseClientStatus, type ClientStatus } from '@shared/domain/client-status'
 import { checkCompanyNumber, checkUtr, checkVatNumber, keptAsEntered, type ReferenceResult } from '@shared/domain/references'
 import { parseVatStagger } from '@shared/domain/vat-stagger'

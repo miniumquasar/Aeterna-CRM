@@ -4,7 +4,8 @@
  * forecast's expected billing follow the services.
  */
 import { useState } from 'react'
-import { SERVICE_FEE_PER, SERVICE_FREQUENCIES, SERVICE_FREQUENCY_LABELS, SERVICE_KINDS, annualPence, serviceLabel, type ClientService, type ServiceFrequency, type ServiceInput } from '@shared/contracts/clients'
+import type { ClientService, ServiceFrequency, ServiceInput } from '@shared/contracts/clients'
+import { SERVICE_FEE_PER, SERVICE_FREQUENCIES, SERVICE_FREQUENCY_LABELS, SERVICE_KINDS, annualPence, serviceLabel } from '@shared/domain/clients'
 import { DateInput, Field, MoneyInput, Select, TextArea, Toggle, toast, useConfirm } from '@renderer/components/ui'
 import { useApiMutation } from '@renderer/lib/api'
 import { formatAmountText } from '@renderer/lib/format'

@@ -5,7 +5,8 @@
  */
 import { useState } from 'react'
 import { BadgePoundSterling, Check, Hourglass, ListChecks, ListPlus, Plus, Receipt, Wallet } from 'lucide-react'
-import { formatMinutes, type ClientWork, type InvoiceRow, type ReceiptRow, type TaskRow, type WipEntry } from '@shared/contracts/work'
+import type { ClientWork, InvoiceRow, ReceiptRow, TaskRow, WipEntry } from '@shared/contracts/work'
+import { formatMinutes } from '@shared/domain/work'
 import { Amount, GlassButton, GlassCard, GlassTable, Loading, StatTile, toast, useConfirm, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'

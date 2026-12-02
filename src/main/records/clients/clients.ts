@@ -27,19 +27,11 @@
  *              transaction
  */
 import {
-  CLIENT_LIMITS,
   CLIENT_REFERENCE_FIELDS,
-  CLIENT_TYPES,
   MAX_BULK,
   STOP_DATES_REFUSAL,
   STOP_DATE_FIELDS,
   STOP_DATE_MAX_DAYS_AHEAD,
-  VAT_SCHEMES,
-  VAT_STAGGERS,
-  emailProblem,
-  maxYearEndDay,
-  phoneProblem,
-  tidyPostcode,
   type AssignInput,
   type BulkResult,
   type Client,
@@ -57,6 +49,16 @@ import {
   type StopDatesResult,
   type YearEnd
 } from '@shared/contracts/clients'
+import {
+  CLIENT_LIMITS,
+  CLIENT_TYPES,
+  VAT_SCHEMES,
+  VAT_STAGGERS,
+  emailProblem,
+  maxYearEndDay,
+  phoneProblem,
+  tidyPostcode
+} from '@shared/domain/clients'
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, isNoLongerStatus, type ClientStatus } from '@shared/domain/client-status'
 import { addDays, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { MAX_REFERENCE_LENGTH, formatNino, keptAsEntered, type ReferenceResult } from '@shared/domain/references'

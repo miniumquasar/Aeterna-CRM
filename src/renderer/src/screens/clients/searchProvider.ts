@@ -5,7 +5,7 @@
  * so (Former client, Ceased, Dissolved). Owned by the clients domain.
  */
 import { FolderOpen, FolderX } from 'lucide-react'
-import { CLIENT_TYPE_LABELS } from '@shared/contracts/clients'
+import { CLIENT_TYPE_LABELS } from '@shared/domain/clients'
 import { call } from '@renderer/lib/api'
 import type { SearchProvider, SearchResult } from '@renderer/navigation/searchProviders'
 

@@ -11,7 +11,8 @@
  */
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { CalendarRange, CircleCheck, ClipboardPaste, Code2, KeyRound, MonitorSmartphone, TriangleAlert, Wrench } from 'lucide-react'
-import { keyShape, keyShapeProblem, type LicenceActivation, type LicenceKeyPreview } from '@shared/contracts/licence'
+import type { LicenceActivation, LicenceKeyPreview } from '@shared/contracts/licence'
+import { keyShape, keyShapeProblem } from '@shared/domain/licence-keys'
 import { formatCivilDate } from '@shared/domain/dates'
 import { useApiMutation, type ApiCallError } from '../../lib/api'
 import { useReducedMotion } from '../../theme'

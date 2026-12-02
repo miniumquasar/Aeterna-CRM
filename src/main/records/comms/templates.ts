@@ -10,7 +10,15 @@
  * HMRC authorisation link and its expiry); Suggest one looks at the same records and
  * chooses, saying why. Owned by the comms domain.
  */
-import { CLIENT_TYPE_LABELS, formatYearEnd, isPerson, nextYearEnd, taxYearOn } from '@shared/contracts/clients'
+import { CLIENT_TYPE_LABELS, formatYearEnd, isPerson, nextYearEnd, taxYearOn } from '@shared/domain/clients'
+import type {
+  EmailTemplate,
+  MergeResult,
+  MergeValueKey,
+  SuggestResult,
+  TemplateChannel,
+  TemplateSuggestion
+} from '@shared/contracts/comms'
 import {
   COMMS_LIMITS,
   DEFAULT_TEMPLATE_KEYS,
@@ -21,14 +29,8 @@ import {
   placeholdersIn,
   templateKeyFrom,
   templateKeyProblem,
-  unfilled,
-  type EmailTemplate,
-  type MergeResult,
-  type MergeValueKey,
-  type SuggestResult,
-  type TemplateChannel,
-  type TemplateSuggestion
-} from '@shared/contracts/comms'
+  unfilled
+} from '@shared/domain/comms'
 import { daysBetween, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { formatPence } from '@shared/domain/money'
 import { formatUtr, formatVatNumber } from '@shared/domain/references'

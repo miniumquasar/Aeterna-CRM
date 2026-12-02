@@ -9,14 +9,15 @@
  * and `tests/`. Type-only imports are not counted: the contracts keep their
  * shapes. P3.172 moves the importers it prints to `@shared/domain/*`, lowering
  * BASELINE in the same commit (plan rule 8); nothing may raise it. P3.173 then
- * removes the re-exports.
+ * removes the re-exports, and the contracts pass on only their domain
+ * modules' types; this test also holds that no contract re-exports logic.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-/** 723 (in 192 files) when P3.171 landed, 719 after the split Issues screen imported its lists from @shared/domain, 718 after its table (P3.141), 715 after the split compliance kit imported its deadline helpers from @shared/domain (P3.155); 0 is the goal (P3.172). Lower it, never raise it. */
-const BASELINE = 715
+/** 723 (in 192 files) when P3.171 landed, 719 after the split Issues screen imported its lists from @shared/domain, 718 after its table (P3.141), 715 after the split compliance kit imported its deadline helpers from @shared/domain (P3.155), 713 after the split Communications screen imported its filters from @shared/domain (P3.125, not lowered then), 712 after the temporary password dialog's check moved to its hook, from @shared/domain (P3.157b), 711 after the Receipts tab's method labels moved to its presenter, from @shared/domain (P3.161b), 682 after P3.172 moved the AML audit log and checks and this test stopped counting its own examples; each of P3.172's lettered rows lowers it by the imports it moves, to 0. Lower it, never raise it. */
+const BASELINE = 0
 
 const ROOT = join(__dirname, '..', '..')
 const CONTRACTS = join(ROOT, 'src', 'shared', 'contracts')
@@ -74,12 +75,17 @@ function contractOf(fromFile: string, spec: string): string | null {
   return relative(CONTRACTS, file).replace(/\.tsx?$/, '')
 }
 
+/** Each contract's name (`work` for `contracts/work.ts`) and source. */
+function contractSources(): { name: string; text: string }[] {
+  return readdirSync(CONTRACTS)
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => ({ name: f.replace(/\.ts$/, ''), text: readFileSync(join(CONTRACTS, f), 'utf8') }))
+}
+
 /** For each contract, the value names it re-exports from `src/shared/domain`. */
-function reexportedLogic(): Map<string, Set<string>> {
+function reexportedLogic(contracts: readonly { name: string; text: string }[] = contractSources()): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>()
-  for (const file of readdirSync(CONTRACTS).filter((f) => f.endsWith('.ts'))) {
-    const path = join(CONTRACTS, file)
-    const text = readFileSync(path, 'utf8')
+  for (const { name, text } of contracts) {
     const names = new Set<string>()
     const fromDomain = (spec: string): string | null => {
       const target = moduleFile(CONTRACTS, spec)
@@ -93,7 +99,7 @@ function reexportedLogic(): Map<string, Set<string>> {
       if (m[1] !== 'export' || m[2] || !fromDomain(m[4])) continue
       for (const n of valueNames(m[3])) names.add(n)
     }
-    if (names.size > 0) out.set(file.replace(/\.ts$/, ''), names)
+    if (names.size > 0) out.set(name, names)
   }
   return out
 }
@@ -135,15 +141,36 @@ describe('logic imported through contracts (P3.171)', () => {
     expect([...counts]).toEqual([['a.tsx', ['work.invoiceTotals', 'work.parseMinutes']]])
   })
 
-  it('finds the re-exported logic of the contracts', () => {
-    const logic = reexportedLogic()
+  it('finds the re-exported logic of a contract and skips type re-exports', () => {
+    const logic = reexportedLogic([
+      {
+        name: 'work',
+        text: [
+          "export type * from '../domain/clients'",
+          "export * from '../domain/work'",
+          "export { invoiceTotals, type AgedBucket } from '../domain/money'",
+          "export type { AgedBuckets } from '../domain/money'"
+        ].join('\n')
+      }
+    ])
     expect(logic.get('work')?.has('invoiceTotals')).toBe(true)
-    expect(logic.get('clients')?.has('annualPence')).toBe(true)
+    expect(logic.get('work')?.has('parseMinutes')).toBe(true)
+    expect(logic.get('work')?.has('annualPence')).toBe(false)
+    expect(logic.get('work')?.has('AgedBucket')).toBe(false)
+    expect(logic.get('work')?.has('AgedBuckets')).toBe(false)
+  })
+
+  it('finds no logic re-exported by the contracts (P3.173)', () => {
+    expect([...reexportedLogic().keys()]).toEqual([])
   })
 
   it(`stays at or below ${BASELINE}`, () => {
     const logic = reexportedLogic()
-    const files = SCANNED.flatMap(sourceFiles).map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, 'utf8') }))
+    // This file's own examples are strings that read like contract imports, so it is not scanned.
+    const self = join(ROOT, 'tests', 'shared', 'contract-reexports.test.ts')
+    const files = SCANNED.flatMap(sourceFiles)
+      .filter((p) => p !== self)
+      .map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, 'utf8') }))
     const counts = logicImports(files, logic, (file, spec) => contractOf(join(ROOT, file), spec))
     const total = [...counts.values()].reduce((a, b) => a + b.length, 0)
     const listing = [...counts]

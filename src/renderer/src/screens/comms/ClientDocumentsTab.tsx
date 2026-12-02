@@ -6,7 +6,8 @@
  */
 import { useState } from 'react'
 import { ExternalLink, FileText, FolderOpen, FolderPlus, Image, FileSpreadsheet, FileArchive, Mail, Pencil, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, type ClientDocument, type DocumentCategory } from '@shared/contracts/comms'
+import type { ClientDocument, DocumentCategory } from '@shared/contracts/comms'
+import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS } from '@shared/domain/comms'
 import { Field, GlassBadge, GlassButton, GlassCard, GlassTable, Loading, Select, TextArea, TextInput, Tooltip, toast, useConfirm, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { formatBytes } from '@renderer/components/system/format'

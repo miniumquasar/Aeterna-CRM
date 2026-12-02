@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { registeredJobs } from '@main/jobs'
 import { matches, words } from '@main/records/work/common'
 import { checkCreditNotes, orphanCreditNoteKey } from '@main/records/work/credit-note-check'
-import { INVOICE_FILTERS, INVOICE_STANDINGS, type InvoiceFilter, type InvoiceListQuery, type InvoiceRow, type InvoiceStanding, type ReceiptListQuery, type ReceiptRow } from '@shared/contracts/work'
+import type { InvoiceFilter, InvoiceListQuery, InvoiceRow, InvoiceStanding, ReceiptListQuery, ReceiptRow } from '@shared/contracts/work'
+import { INVOICE_FILTERS, INVOICE_STANDINGS } from '@shared/domain/work'
 import { TODAY, manager, partner, practice, resetPlatform, staff, fakePlatform, type Practice } from './helpers'
 
 /** The chips as they were worked out in JavaScript before P2.16. */

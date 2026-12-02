@@ -5,7 +5,8 @@
  * step starts afresh each time it is shown. Owned by the auth domain.
  */
 import { ArrowLeft, CircleAlert, LockKeyhole, ShieldOff, Smartphone } from 'lucide-react'
-import { TOTP_DIGITS, type SecondFactorNeeded } from '@shared/contracts/auth'
+import type { SecondFactorNeeded } from '@shared/contracts/auth'
+import { TOTP_DIGITS } from '@shared/domain/auth'
 import { Field, GlassButton, TextInput } from '@renderer/components/ui'
 import { useSecondFactorSignIn } from '@renderer/screens/security/useTotpSetup'
 import { AuthCard, AuthNotice } from './AuthLayout'

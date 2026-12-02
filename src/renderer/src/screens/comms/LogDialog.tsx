@@ -5,7 +5,8 @@
  * change. Owned by the comms domain.
  */
 import { useState } from 'react'
-import { COMM_CHANNELS, COMM_CHANNEL_LABELS, COMMS_LIMITS, type CommChannel, type CommDirection, type Communication, type LogInput } from '@shared/contracts/comms'
+import type { CommChannel, CommDirection, Communication, LogInput } from '@shared/contracts/comms'
+import { COMM_CHANNELS, COMM_CHANNEL_LABELS, COMMS_LIMITS } from '@shared/domain/comms'
 import { addDays, type CivilDate } from '@shared/domain/dates'
 import { Checkbox, DateInput, Field, GlassButton, Segmented, Select, TextArea, TextInput, toast } from '@renderer/components/ui'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'

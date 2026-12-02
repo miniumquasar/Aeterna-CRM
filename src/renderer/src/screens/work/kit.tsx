@@ -8,19 +8,21 @@
 import { useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Search, X } from 'lucide-react'
 import type { ClientSearchResult } from '@shared/contracts/clients'
+import type {
+  InvoiceStanding,
+  TaskPriority,
+  TaskRow,
+  TaskStatus,
+  WorkClient
+} from '@shared/contracts/work'
 import {
   INVOICE_STANDING_LABELS,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
   formatMinutes,
   parseMinutes,
-  taskDueWords,
-  type InvoiceStanding,
-  type TaskPriority,
-  type TaskRow,
-  type TaskStatus,
-  type WorkClient
-} from '@shared/contracts/work'
+  taskDueWords
+} from '@shared/domain/work'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
 import { FormProblem, GlassBadge, GlassButton, GlassModal, Reference, TextInput, type BadgeTone, type ModalSize, type SelectOption } from '@renderer/components/ui'

@@ -7,7 +7,8 @@
  */
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, LogIn, LogOut, Send } from 'lucide-react'
-import { EMAIL_METHODS, EMAIL_METHOD_DESCRIPTIONS, EMAIL_METHOD_LABELS, type EmailMethod, type EmailSettings, type EmailSettingsInput, type SmtpSecurity } from '@shared/contracts/comms'
+import type { EmailMethod, EmailSettings, EmailSettingsInput, SmtpSecurity } from '@shared/contracts/comms'
+import { EMAIL_METHODS, EMAIL_METHOD_DESCRIPTIONS, EMAIL_METHOD_LABELS } from '@shared/domain/comms'
 import { Field, GlassButton, GlassPanel, Loading, LoadProblem, RadioCards, Select, TextInput, toast } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'

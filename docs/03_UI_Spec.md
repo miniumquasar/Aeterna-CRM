@@ -962,7 +962,7 @@ Every interactive component must support the states below. "Current" columns say
 
 ### 7.5 Tables outside `GlassTable`
 
-Seven files render their own `<table>`: the chart kit's `FiguresTable` and `HeatTable` (`screens/forecast/charts/Charts.tsx`), `ForecastScreen.tsx`, `ReportsScreen.tsx`, `home/DeadlinesChart.tsx`, `calendar/CalendarScreen.tsx`, `security/AuditLogTab.tsx`, `companies-house/UpdateFromCompaniesHouseDialog.tsx`. This document does not verify that each has a caption, header scopes, tabular figures and density behaviour. **Target:** each either uses `GlassTable` or meets the same checklist (listed with GAP-UI-07).
+Seven files render their own `<table>`: the chart kit's `FiguresTable` and `HeatTable` (`screens/forecast/charts/Charts.tsx`), `ForecastScreen.tsx`, `ReportsScreen.tsx`, `home/DeadlinesChart.tsx`, `calendar/CalendarScreen.tsx`, `security/AuditLogTab.tsx`, `companies-house/UpdateFromCompaniesHouseDialogView.tsx`. This document does not verify that each has a caption, header scopes, tabular figures and density behaviour, except the last: since P3.130 and P3.130a, Update the client from Companies House draws its comparison in its presenter, with a screen-reader caption, `scope="col"` on each heading, `tabular` on the `<table>` and `h-row` rows with GlassTable's vertical cell padding (a tick box only on the fields that differ keeps it a plain table). **Target:** each either uses `GlassTable` or meets the same checklist (listed with GAP-UI-07).
 
 ---
 

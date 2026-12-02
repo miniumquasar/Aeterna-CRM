@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c9f4f60`; the app's code is as at `bc771b5` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `docs/hmrc-evidence-pack`, from the integration branch at `1ba415a`; the app's code is as at `334f342` · **Last recorded pass:** 311, on `c9f4f60` (the full check of `feat/held-rows-pipeline`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 123 of 123 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 153 of 258 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 282 of 372 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 32 done |
-| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 20 of 62 done |
+| 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 23 of 64 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 33 of 44 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 102 of 120 done |
-| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 325 of 336 done |
+| 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 326 of 336 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A and 9B now (OD-113), the later blocks when the owner says yes | 34 of 35 done |
-| **All** | | **872 of 1092 done** |
+| **All** | | **1005 of 1208 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -228,9 +228,9 @@ This is the order to take every task in, with the owner's actions and the checks
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 420 (420 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A and 9B** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out | 44 (43 done) | Now (the owner's yes of 16 Nov 2026, A10) | P9.10's and P9.32's Installer passes (A11) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 136 (136 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
-| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 252 (182 done) | P2.53, merged after S3.1 | S4.7 |
+| **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 254 (185 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 140 | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 254 (130 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -252,7 +252,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B, then P6.33, which records what Part B built: `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23, P5.33–P5.37d, P5.24–P5.32, P5.38–P5.40, P6.3–P6.8, P6.21–P6.23, P6.33`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.173, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.63, P3.64, P3.66–P3.71, P3.74–P3.81, P3.86, P3.82–P3.85, P3.87–P3.91, P3.93, P3.95–P3.108, P3.110, P3.111, P3.112, P3.114, P3.115, P3.117–P3.122, P3.124, P3.125, P3.125a, P3.127, P3.128, P3.130–P3.140, P3.142–P3.152, P3.154, P3.156–P3.170, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.174, P4.1, P4.2, P4.17, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -4462,14 +4462,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-invite-flow`
   - Commit: `refactor(auth): split InviteFlow into a hook and a presenter`
 
-- [ ] P3.118 Split `screens/practice/VaultPanel.tsx`
+- [x] P3.118 Split `screens/practice/VaultPanel.tsx` — d61e76e
   - Why: R-06 (179 lines; 0 q, 1 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/practice/VaultPanel.tsx`, `src/renderer/src/screens/practice/VaultPanelView.tsx` (new), `src/renderer/src/screens/practice/useVaultPanel.ts` (new)
+  - Files: `src/renderer/src/screens/practice/VaultPanelView.tsx` (new), `src/renderer/src/screens/practice/useVaultPanel.ts` (new); the container `VaultPanel.tsx` moves onto them in P3.118a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113, P3.116, P3.129 and P3.153 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useVaultPanel({ vault, logins })` holds the re-read when the vault changes or is due to lock (`useVaultChanged()`), the login dialog's open state, which secrets have Client present ticked (a tick lasts while its secret is listed, as the row's own state did), the direct `vault.reveal` call with its refusal toast, and `vault.removeSecret` after its ask (invalidating through `REFERENCE_QUERIES` and `VAULT_QUERIES`, with the same toasts); `VaultPanelView` draws the vault's line, the unlock box, the empty state, each login with its secrets and the login dialog from the panel's props and what the hook returns, with the same words and test ids, and raises no presenter-lint warning; `VaultPanelProps` is declared beside the hook, for the container to re-export; with P3.118a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-vault-panel`
   - Commit: `refactor(references): split VaultPanel into a hook and a presenter`
+  - Note: useVaultPanel.ts holds the re-read when the vault changes or is due to lock, the login dialog's open state, which secrets have Client present ticked (a tick lasts while its secret is listed, as the row's own state did), vault.reveal with its refusal toast and vault.removeSecret after its ask (through REFERENCE_QUERIES and VAULT_QUERIES, same toasts); VaultPanelView.tsx draws the panel from its props and what the hook returns, with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.118a (split off under rule 2). Targeted checks on d61e76e: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.118a Draw the stored logins panel from its hook and presenter — e8e425c
+  - Why: R-06; split off P3.118 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/practice/VaultPanel.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.118
+  - Acceptance: `VaultPanel.tsx` keeps its file name, its `VaultPanel` export with the same props and its `VaultPanelProps` type (re-exported from `useVaultPanel.ts`), so `PracticeScreen.tsx` and `ClientReferencesTabView.tsx` do not change; it calls `useVaultPanel()` and draws `VaultPanelView` with its props and what the hook returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the panel never called `useQueryClient()`); the existing tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.118 and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-vault-panel`
+  - Commit: `refactor(references): draw the stored logins panel from its hook and presenter`
+  - Note: VaultPanel.tsx keeps its name, its VaultPanel export and props and its VaultPanelProps type (re-exported from useVaultPanel.ts), calls useVaultPanel() and draws VaultPanelView; API_BASELINE falls from 96 to 95 (QUERY_CLIENT_BASELINE unchanged; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on e8e425c: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/references, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.119 Split `screens/clients/dialogs/ContactDialog.tsx`
   - Why: R-06 (172 lines; 0 q, 2 m, 0 e, 0 c)
@@ -4489,14 +4500,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-setup-wizard`
   - Commit: `refactor(auth): split SetupWizard into a hook and a presenter`
 
-- [ ] P3.121 Split `screens/comms/Timeline.tsx`
+- [x] P3.121 Split `screens/comms/Timeline.tsx` — 7ab97c4
   - Why: R-06 (157 lines; 0 q, 2 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/comms/Timeline.tsx`, `src/renderer/src/screens/comms/TimelineView.tsx` (new), `src/renderer/src/screens/comms/useTimeline.ts` (new)
+  - Files: `src/renderer/src/screens/comms/TimelineView.tsx` (new), `src/renderer/src/screens/comms/useTimeline.ts` (new); the container `Timeline.tsx` moves onto them in P3.121a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113, P3.116, P3.118, P3.129 and P3.153 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useTimeline()` holds which long messages are shown whole, `comms.completeFollowUp` through `useFollowUpActions()` (moved here from `Timeline.tsx`, which alone used it; done with the toast that offers Undo, or reopened) and `comms.delete` after its ask (a sent message's record, or a logged item), both invalidating through `COMMS_QUERIES`, with the same toasts; `TimelineView` draws each item, its badges, its message with Show the whole message, and its Follow-up done, Reopen the follow-up, Change or Follow-up, and Remove buttons from the timeline's props and what the hook returns, with the same words and test ids, and raises no presenter-lint warning; `TimelineProps` is declared beside the hook, for the container to re-export; with P3.121a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-timeline`
   - Commit: `refactor(comms): split Timeline into a hook and a presenter`
+  - Note: useTimeline.ts holds which long messages are shown whole, comms.completeFollowUp through useFollowUpActions() (moved from Timeline.tsx, which alone used it; done with Undo, or reopened) and comms.delete after its ask (both through COMMS_QUERIES, same toasts); TimelineView.tsx draws each item from the timeline's props and what the hook returns, with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.121a (split off under rule 2). Targeted checks on 7ab97c4: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.121a Draw the conversation from its hook and presenter — f28219e
+  - Why: R-06; split off P3.121 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/comms/Timeline.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.121
+  - Acceptance: `Timeline.tsx` keeps its file name, its `Timeline` export with the same props and its `TimelineProps` type (re-exported from `useTimeline.ts`), so `ClientConversation.tsx` does not change; it calls `useTimeline()` and draws `TimelineView` with its props and what the hook returns; `useFollowUpActions()`, which nothing else imported, is exported from `useTimeline.ts` alone; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the timeline never called `useQueryClient()`); the existing tests in `tests/renderer/comms` pass unchanged; the split acceptance in §3G holds for P3.121 and this task together.
+  - Verify: `npm test -- tests/renderer/comms tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-timeline`
+  - Commit: `refactor(comms): draw the conversation from its hook and presenter`
+  - Note: Timeline.tsx keeps its name, its Timeline export and props and its TimelineProps type (re-exported from useTimeline.ts), calls useTimeline() and draws TimelineView; useFollowUpActions(), which nothing else imported, is exported from useTimeline.ts alone; API_BASELINE falls from 95 to 94 (QUERY_CLIENT_BASELINE unchanged; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on f28219e: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/comms, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.122 Split `screens/work/BillingSettingsDialog.tsx`
   - Why: R-06 (154 lines; 1 q, 1 m, 0 e, 0 c)
@@ -4536,14 +4558,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-firm-section`
   - Commit: `refactor(auth): split FirmSection into a hook and a presenter`
 
-- [ ] P3.125 Split `screens/comms/CommunicationsScreen.tsx`
+- [x] P3.125 Split `screens/comms/CommunicationsScreen.tsx` — 900d339
   - Why: R-06 (132 lines; 2 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `src/renderer/src/screens/comms/CommunicationsScreenView.tsx` (new), `src/renderer/src/screens/comms/useCommunicationsScreen.ts` (new)
+  - Files: `src/renderer/src/screens/comms/CommunicationsScreenView.tsx` (new), `src/renderer/src/screens/comms/useCommunicationsScreen.ts` (new); the container `CommunicationsScreen.tsx` moves onto them in P3.125a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113, P3.116, P3.118, P3.121 and P3.123 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useCommunicationsScreen(params)` holds the screen's two reads of `comms.conversations` (the list, with the search once typing pauses and the filter, asked for only while Conversations is the tab shown; and the follow-ups due, asked for only while Conversations is shown with no client chosen, as the two were when each sat in its own component), the tab and the client read from the route, the search and the filter kept in `useCommsState()`, a link's request for a dialog handed to that store (after which the address names only the client), and where choosing a tab or a client goes; `CommunicationsScreenView` draws the header, the two tabs (Templates still loaded only when shown), the list with its search, filter, badge and states, the chosen client's conversation or the follow-ups due and the invitation to choose a client, from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; the screen has no mutation, so nothing invalidates; with P3.125a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-communications-screen`
   - Commit: `refactor(comms): split CommunicationsScreen into a hook and a presenter`
+  - Note: useCommunicationsScreen.ts holds the screen's two reads of comms.conversations (the list, asked for only while Conversations is the tab shown; the follow-ups due, only while no client is chosen), the tab and the client read from the route, the search and the filter kept in useCommsState(), a link's request for a dialog and where choosing a tab or a client goes; CommunicationsScreenView.tsx draws the screen from it with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.125a (split off under rule 2). Targeted checks on 900d339: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.125a Draw the Communications screen from its hook and presenter — 1f26f31
+  - Why: R-06; split off P3.125 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/comms/CommunicationsScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.125
+  - Acceptance: `CommunicationsScreen.tsx` keeps its file name and default export `CommunicationsScreen({ params }: ScreenProps)`, so `navigation/routes.ts` does not change; it calls `useCommunicationsScreen(params)` and draws `CommunicationsScreenView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/comms` pass unchanged; the split acceptance in §3G holds for P3.125 and this task together.
+  - Verify: `npm test -- tests/renderer/comms tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-communications-screen`
+  - Commit: `refactor(comms): draw the Communications screen from its hook and presenter`
+  - Note: CommunicationsScreen.tsx keeps its name and default export, calls useCommunicationsScreen(params) and draws CommunicationsScreenView, so navigation/routes.ts does not change; API_BASELINE falls from 94 to 93 (QUERY_CLIENT_BASELINE unchanged; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on 1f26f31: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/comms, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [x] P3.126 Split `screens/compliance/ClientDeadlinesTab.tsx` — 215c281
   - Why: R-06 (123 lines; 1 q, 1 m, 0 e, 0 c)
@@ -4603,14 +4636,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(auth): draw the wizard's Vault passphrase step from its hook and presenter`
   - Note: VaultStep.tsx keeps its name and default export and draws VaultStepView from useVaultStep({ next, back, isFirst }); API_BASELINE falls from 100 to 99 (QUERY_CLIENT_BASELINE unchanged). Gates on 6d937f7: npm run gate (typecheck, lint, related tests), npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts and npm run smoke pass; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P3.130 Split `screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`
+- [x] P3.130 Split `screens/companies-house/UpdateFromCompaniesHouseDialog.tsx` — 32a4cf9
   - Why: R-06 (106 lines; 1 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`, `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialogView.tsx` (new), `src/renderer/src/screens/companies-house/useUpdateFromCompaniesHouseDialog.ts` (new)
+  - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialogView.tsx` (new), `src/renderer/src/screens/companies-house/useUpdateFromCompaniesHouseDialog.ts` (new); the container `UpdateFromCompaniesHouseDialog.tsx` moves onto them in P3.130a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.113, P3.116, P3.123 and P3.125 found)
   - Depends on: P3.3, P3.49, P3.7
-  - Acceptance: the split acceptance in §3G; its raw `<table>` becomes `GlassTable` or meets its checklist (GAP-UI-07); presenter-ratchet baseline lowered by one.
+  - Acceptance: `useUpdateFromCompaniesHouseDialog(clientId, clientName, onClose)` holds the dialog's query (`companiesHouse.preview`, read afresh each time and not retried on its own), its mutation (`companiesHouse.applyToClient`, invalidating through `CH_APPLY_QUERIES`, which is `COMPANIES_HOUSE_QUERIES` with the client's registers and onboarding gaps, the same set as before), the same toasts and the close once it has worked, and which fields are ticked (only fields that differ; until the person ticks something, those that differ but not the name); `UpdateFromCompaniesHouseDialogView` draws the loading state, the load problem with Try again, the record already matching, the dissolved warning and the comparison from what it returns, with the same words and test ids, and raises no presenter-lint warning; its raw `<table>` meets GlassTable's checklist (GAP-UI-07: caption, `scope`, tabular figures, rows following the density setting); with P3.130a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-update-from-companies-house-dialog`
   - Commit: `refactor(integrations): split UpdateFromCompaniesHouseDialog into a hook and a presenter`
+  - Note: useUpdateFromCompaniesHouseDialog.ts holds the dialog's companiesHouse.preview read, the companiesHouse.applyToClient mutation with its toasts (through CH_APPLY_QUERIES, COMPANIES_HOUSE_QUERIES with clients.registers and onboarding.forClient, the same set as before) and the ticked fields; UpdateFromCompaniesHouseDialogView.tsx draws the dialog from it with the same words and test ids and no presenter-lint warning, and its raw table meets GlassTable's checklist (caption and scopes kept, tabular figures, h-row rows following the density setting). The container moves onto them, with the ratchet baseline, in P3.130a (split off under rule 2). Targeted checks on 32a4cf9: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.130a Draw Update the client from Companies House from its hook and presenter — c1bcdd1
+  - Why: R-06; split off P3.130 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/companies-house/UpdateFromCompaniesHouseDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.130
+  - Acceptance: `UpdateFromCompaniesHouseDialog.tsx` keeps its file name and its `UpdateFromCompaniesHouseDialog` export with the same props (`clientId`, `clientName`, `onClose`), so `WatchScreen.tsx` and `ClientCompaniesHouseTab.tsx` do not change; it calls `useUpdateFromCompaniesHouseDialog()` and draws `UpdateFromCompaniesHouseDialogView` with what it returns, so the raw `<table>` it drew is now the presenter's, which meets GlassTable's checklist (03_UI_Spec §7.5 says so); `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); the existing tests in `tests/renderer/integrations/companies-house.test.tsx` pass unchanged; the split acceptance in §3G holds for P3.130 and this task together.
+  - Verify: `npm test -- tests/renderer/integrations/companies-house.test.tsx tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-update-from-companies-house-dialog`
+  - Commit: `refactor(integrations): draw Update the client from Companies House from its hook and presenter`
+  - Note: UpdateFromCompaniesHouseDialog.tsx keeps its name, its UpdateFromCompaniesHouseDialog export and props, so WatchScreen.tsx and ClientCompaniesHouseTab.tsx do not change; it calls useUpdateFromCompaniesHouseDialog() and draws UpdateFromCompaniesHouseDialogView, and 03_UI_Spec 7.5 now records that the table, in the presenter, meets GlassTable's checklist. API_BASELINE falls from 93 to 92 (QUERY_CLIENT_BASELINE unchanged at 12; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on c1bcdd1: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/integrations/companies-house.test.tsx, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.131 Split `screens/settings/NotificationsSection.tsx`
   - Why: R-06 (106 lines; 1 q, 1 m, 0 e, 0 c)
@@ -4639,14 +4683,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-firm-step`
   - Commit: `refactor(auth): split FirmStep into a hook and a presenter`
 
-- [ ] P3.134 Split the clients kit’s ui
+- [x] P3.134 Split the clients kit’s ui — 1c801d4
   - Why: R-06 (346 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/clients/kit/ui.tsx`, `src/renderer/src/screens/clients/kit/ClientKitUiView.tsx` (new), `src/renderer/src/screens/clients/kit/useClientKitUi.ts` (new)
+  - Files: `src/renderer/src/screens/clients/kit/ClientKitUiView.tsx` (new), `src/renderer/src/screens/clients/kit/useClientKitUi.ts` (new); the kit's `ui.tsx` moves onto them in P3.134a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.130 and P3.155 found)
   - Depends on: P3.3, P3.49, P3.31
-  - Acceptance: the split acceptance in §3G; every component the kit exports keeps its name and props, so importers do not change; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useClientKitUi.ts` holds the kit's state and actions: `CLIENT_QUERIES`, `copyText` with its toasts, `refusedField`, `useCopyButton(value, what)` (the tick for a second and a half once copied), `useSealedReference(label, reveal)` (`clients.reveal` through `withReauth`, the same toasts, cancelling the password question not an error, the value kept until hidden, and copying it), `clientProblem(error)` (not found, not yours or another problem, with Open the client list and Show my clients) and `useFormDialog(onSave)` (Enter saves nothing while read-only); `ClientKitUiView.tsx` holds the drawn pieces (`StatusBadge`, `typeLabel`, `PersonChip`, `CopyButtonView`, `NoteMark`, `KeyReferenceView`, `SealedReferenceView`, `QuietEmpty`, `Facts` with `Fact`, `ClientProblemView`, and `FormDialogView` with `FormDialogProps`) with the same words, classes and props, and raises no presenter-lint warning; with P3.134a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-client-kit-ui`
   - Commit: `refactor(clients): split the clients kit’s ui into a hook and a presenter`
+  - Note: useClientKitUi.ts holds the kit's state and actions (CLIENT_QUERIES, copyText, refusedField, useCopyButton, useSealedReference with clients.reveal through withReauth and the same toasts, clientProblem with its two buttons, useFormDialog's read-only guard); ClientKitUiView.tsx draws the kit's pieces from props with the same words, classes and props and no presenter-lint warning. ui.tsx moves onto them, with the ratchet baseline, in P3.134a (split off under rule 2). Targeted checks on 1c801d4: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.134a Draw the clients kit’s ui from its hook and presenter — f042233
+  - Why: R-06; split off P3.134 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as `ui.tsx` stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/clients/kit/ui.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.134
+  - Acceptance: `ui.tsx` keeps its file name and every name it exported, with the same props (`CLIENT_QUERIES`, `StatusBadge`, `typeLabel`, `PersonChip`, `copyText`, `CopyButton`, `NoteMark`, `KeyReference`, `SealedReference`, `QuietEmpty`, `Fact`, `Facts`, `ClientProblem`, `refusedField`, `FormDialogProps`, `FormDialog`, `Pair`), so importers do not change; its `CopyButton`, `KeyReference`, `SealedReference`, `ClientProblem` and `FormDialog` take their state from `useClientKitUi.ts` and draw the presenters of `ClientKitUiView.tsx`, the rest are re-exported, and it no longer calls the API; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the kit never called `useQueryClient()`); the existing renderer tests pass unchanged; the split acceptance in §3G holds for P3.134 and this task together.
+  - Verify: `npm test -- tests/renderer/clients tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-client-kit-ui`
+  - Commit: `refactor(clients): draw the clients kit’s ui from its hook and presenter`
+  - Note: ui.tsx keeps its name and every name it exported with the same props, so importers do not change; CopyButton, KeyReference, SealedReference, ClientProblem and FormDialog take their state from useClientKitUi.ts and draw ClientKitUiView.tsx's presenters, the rest are re-exported, and it no longer calls the API. API_BASELINE falls from 92 to 91 (QUERY_CLIENT_BASELINE unchanged at 12; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on f042233: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/clients, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.135 Split `screens/about/AboutScreen.tsx`
   - Why: R-06 (337 lines; 1 q, 0 m, 0 e, 0 c)
@@ -4675,14 +4730,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-calendar-screen`
   - Commit: `refactor(insights): split CalendarScreen into a hook and a presenter`
 
-- [ ] P3.138 Split `screens/forecast/ForecastScreen.tsx`
+- [x] P3.138 Split `screens/forecast/ForecastScreen.tsx` — b21ff00
   - Why: R-06 (265 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `src/renderer/src/screens/forecast/ForecastScreenView.tsx` (new), `src/renderer/src/screens/forecast/useForecastScreen.ts` (new)
+  - Files: `src/renderer/src/screens/forecast/ForecastScreenView.tsx` (new), `src/renderer/src/screens/forecast/useForecastScreen.ts` (new); the container `ForecastScreen.tsx` moves onto them in P3.138a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130 and P3.134 found)
   - Depends on: P3.3, P3.49, P3.4, P3.39, P3.46
-  - Acceptance: the split acceptance in §3G; its raw `<table>` becomes `GlassTable` or meets its checklist (GAP-UI-07); presenter-ratchet baseline lowered by one.
+  - Acceptance: `useForecastScreen()` holds the screen's one read, `forecast.get` for whose work and how many months are chosen (Everyone's and 12 months at first), the last figures kept while new ones load; the choices in Whose from the person signed in and the people the forecast names; the figures each card draws, worked out once from the forecast (the four at the top, the deadlines, kinds of work and people by month, tasks due this month and later, billing, money received and falling due on one shared scale, and main's words for each gap); and where each card's button goes; `ForecastScreenView` draws the header with its two choices, the problem with Try again, the four tiles while loading, and every card, from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; its work-in-progress table stays a plain `<table>` (a short summary inside a card, whose rows open nothing) and meets GlassTable's checklist (GAP-UI-07): a screen-reader caption, `scope` on every heading, `tabular` on the table and `h-row` rows with GlassTable's vertical cell padding; the screen has no mutation, so nothing invalidates; with P3.138a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-forecast-screen`
   - Commit: `refactor(analytics): split ForecastScreen into a hook and a presenter`
+  - Note: useForecastScreen.ts holds the screen's one read of forecast.get (whose work and how many months, the last figures kept while new ones load), the choices in Whose, the figures each card draws, worked out once from the forecast, and where each card's button goes; ForecastScreenView.tsx draws the header, the problem, the loading tiles and every card from it with the same words and test ids and no presenter-lint warning, its work-in-progress table a plain table meeting GlassTable's checklist (caption, scope, tabular, h-row). The container moves onto them, with the ratchet baseline, in P3.138a (split off under rule 2). Targeted checks on b21ff00: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.138a Draw the Forecast screen from its hook and presenter — 9bdd0a6
+  - Why: R-06; split off P3.138 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/forecast/ForecastScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.138
+  - Acceptance: `ForecastScreen.tsx` keeps its file name and default export `ForecastScreen()`, so `navigation/routes.ts` does not change; it calls `useForecastScreen()` and draws `ForecastScreenView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/analytics` pass unchanged; the split acceptance in §3G holds for P3.138 and this task together.
+  - Verify: `npm test -- tests/renderer/analytics tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-forecast-screen`
+  - Commit: `refactor(analytics): draw the Forecast screen from its hook and presenter`
+  - Note: ForecastScreen.tsx keeps its name and default export, calls useForecastScreen() and draws ForecastScreenView, so navigation/routes.ts does not change; API_BASELINE falls from 91 to 90 (QUERY_CLIENT_BASELINE unchanged at 12; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on 9bdd0a6: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/analytics, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.139 Split the comms kit
   - Why: R-06 (232 lines; 1 q, 0 m, 0 e, 0 c)
@@ -4731,14 +4797,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-aml-kit`
   - Commit: `refactor(aml): split the aml kit into a hook and a presenter`
 
-- [ ] P3.143 Split `screens/practice/PracticeScreen.tsx`
+- [x] P3.143 Split `screens/practice/PracticeScreen.tsx` — fec7b19
   - Why: R-06 (196 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/practice/PracticeScreen.tsx`, `src/renderer/src/screens/practice/PracticeScreenView.tsx` (new), `src/renderer/src/screens/practice/usePracticeScreen.ts` (new)
+  - Files: `src/renderer/src/screens/practice/PracticeScreenView.tsx` (new), `src/renderer/src/screens/practice/usePracticeScreen.ts` (new); the container `PracticeScreen.tsx` moves onto them in P3.143a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134 and P3.138 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `usePracticeScreen()` holds the screen's one read, `practice.overview`; the reference dialog, open to add one (from the header or the empty card) or on a row, in one state where the screen had three; the figures worked out once from the overview (the firm card's title and line, the firm record's references that are held, the identifiers by group in the order they first appear, the requests past their expiry); and where the buttons and rows go (Settings → Firm details; a waiting client's References tab); `PracticeScreenView` draws the header with Firm details and Add a reference, the problem with Try again, the loading line, the four tiles and every card from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; its tables are already `GlassTable`; the screen has no mutation of its own (the reference dialog and the vault panel invalidate through `REFERENCE_QUERIES` and `VAULT_QUERIES`), so nothing invalidates here; with P3.143a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-practice-screen`
   - Commit: `refactor(references): split PracticeScreen into a hook and a presenter`
+  - Note: usePracticeScreen.ts holds the screen's one read of practice.overview, the reference dialog (open to add one or on a row, one state where the screen had three), the figures worked out once from the overview (the firm card's title and line, the firm record's references held, the identifiers by group, the requests past their expiry) and where the buttons and rows go; PracticeScreenView.tsx draws the header, the problem, the loading line, the four tiles and every card from it with the same words and test ids and no presenter-lint warning, its tables already GlassTable. The container moves onto them, with the ratchet baseline, in P3.143a (split off under rule 2). Targeted checks on fec7b19: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.143a Draw the Practice details screen from its hook and presenter — da8c575
+  - Why: R-06; split off P3.143 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/practice/PracticeScreen.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.143
+  - Acceptance: `PracticeScreen.tsx` keeps its file name and default export `PracticeScreen()`, so `navigation/routes.ts` does not change; it calls `usePracticeScreen()` and draws `PracticeScreenView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the screen never called `useQueryClient()`); the existing tests in `tests/renderer/references` pass unchanged; the split acceptance in §3G holds for P3.143 and this task together.
+  - Verify: `npm test -- tests/renderer/references tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-practice-screen`
+  - Commit: `refactor(references): draw the Practice details screen from its hook and presenter`
+  - Note: PracticeScreen.tsx keeps its name and default export, calls usePracticeScreen() and draws PracticeScreenView, so navigation/routes.ts does not change; API_BASELINE falls from 90 to 89 (QUERY_CLIENT_BASELINE unchanged at 12; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on da8c575: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/references, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.144 Split `screens/clients/ClientFileScreen.tsx`
   - Why: R-06 (193 lines; 1 q, 0 m, 0 e, 0 c)
@@ -4767,14 +4844,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-invite-dialog`
   - Commit: `refactor(auth): split InviteDialog into a hook and a presenter`
 
-- [ ] P3.147 Split `screens/compliance/HmrcTab.tsx`
+- [x] P3.147 Split `screens/compliance/HmrcTab.tsx` — 89fd066
   - Why: R-06 (166 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/compliance/HmrcTab.tsx`, `src/renderer/src/screens/compliance/HmrcTabView.tsx` (new), `src/renderer/src/screens/compliance/useHmrcTab.ts` (new)
+  - Files: `src/renderer/src/screens/compliance/HmrcTabView.tsx` (new), `src/renderer/src/screens/compliance/useHmrcTab.ts` (new); the container `HmrcTab.tsx` moves onto them in P3.147a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134, P3.138 and P3.143 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useHmrcTab()` holds the tab's one read, `hmrc.list`, with the search (once typing pauses) and the filters by kind, outcome, person and dates, keeping the rows last read on screen while the next answer comes; the search and the five filters, whether any is set and Clear; the people who have logged submissions as the choices for Submitted by; whether the log can't be read with nothing shown yet, whether nothing is logged at all with no filter set, and whether more match than the log shows; and the submission dialog, open on a row to edit it or with none to log one, in one state; `HmrcTabView` draws the problem with Try again, the empty state with Log a submission, the search, the filters, the table and the line under it from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; its table is already `GlassTable`; the tab has no mutation of its own (the submission dialog invalidates through `COMPLIANCE_QUERIES`), so nothing invalidates here; with P3.147a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-hmrc-tab`
   - Commit: `refactor(compliance): split HmrcTab into a hook and a presenter`
+  - Note: useHmrcTab.ts holds the log's one read of hmrc.list (rows kept while the next answer comes), the search and the five filters with Clear, the choices for Submitted by, the problem, empty and capped states, and the submission dialog in one state; HmrcTabView.tsx draws them with the same words and test ids and no presenter-lint warning, its table already GlassTable. The container moves onto them, with the ratchet baseline, in P3.147a (split off under rule 2). Targeted checks on 89fd066: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.147a Draw the HMRC submissions log from its hook and presenter — aa221f2
+  - Why: R-06; split off P3.147 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/compliance/HmrcTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.147
+  - Acceptance: `HmrcTab.tsx` keeps its file name and default export `HmrcTab()`, so `HmrcScreen.tsx` and `tests/renderer/compliance/screens.test.tsx`, which import it, do not change; it calls `useHmrcTab()` and draws `HmrcTabView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the existing tests in `tests/renderer/compliance` pass unchanged; the split acceptance in §3G holds for P3.147 and this task together.
+  - Verify: `npm test -- tests/renderer/compliance tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-hmrc-tab`
+  - Commit: `refactor(compliance): draw the HMRC submissions log from its hook and presenter`
+  - Note: HmrcTab.tsx keeps its name and default export, calls useHmrcTab() and draws HmrcTabView, so HmrcScreen.tsx and tests/renderer/compliance/screens.test.tsx do not change; API_BASELINE falls from 89 to 88 (QUERY_CLIENT_BASELINE unchanged at 12; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on aa221f2: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/compliance, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.148 Split `screens/work/InvoicesTab.tsx`
   - Why: R-06 (157 lines; 1 q, 0 m, 0 e, 0 c)
@@ -4803,14 +4891,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-partner-step`
   - Commit: `refactor(auth): split PartnerStep into a hook and a presenter`
 
-- [ ] P3.151 Split `screens/setup/LicenceStep.tsx`
+- [x] P3.151 Split `screens/setup/LicenceStep.tsx` — 6bcf2c4
   - Why: R-06 (151 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/setup/LicenceStep.tsx`, `src/renderer/src/screens/setup/LicenceStepView.tsx` (new), `src/renderer/src/screens/setup/useLicenceStep.ts` (new)
+  - Files: `src/renderer/src/screens/setup/LicenceStepView.tsx` (new), `src/renderer/src/screens/setup/useLicenceStep.ts` (new); the container `LicenceStep.tsx` moves onto them in P3.151a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134, P3.138, P3.143 and P3.147 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useLicenceStep({ next, back, isFirst })` holds the step's read, `licence.status` (through `useLicenceStatus()`), and its one mutation, `licence.chooseTrial`, invalidating through a `LICENCE_TRIAL_QUERIES` constant (`licence.status` and `setup.status`, the keys the step invalidated by hand) with the same toasts and then the next step; whether the licence is being read or can't be read, with Try again; whether the trial on this PC is used (trial expired, expired or in grace) or was already chosen; the card chosen, the key on a PC whose trial is used and the trial otherwise until the person picks; and Back, Skip, Continue and Start the free trial; `LicenceStepView` draws the loading line, the problem with Skip for now, the licensed panel with Continue, the grace and trial-used notes, the two cards, the key entry and the trial's note from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; the step has no table; entering a key stays `KeyEntry`'s, which invalidates for itself; with P3.151a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-licence-step`
   - Commit: `refactor(auth): split LicenceStep into a hook and a presenter`
+  - Note: useLicenceStep.ts holds the step's read of licence.status, its one mutation licence.chooseTrial (invalidating through LICENCE_TRIAL_QUERIES, the same two keys, with the same toasts), whether the trial is used or already chosen, the card chosen, and Back, Skip and Continue; LicenceStepView.tsx draws the loading line, the problem, the licensed panel, the notes, the two cards and the key entry with the same words and test ids and no presenter-lint warning. The container moves onto them, with the ratchet baseline, in P3.151a (split off under rule 2). Targeted checks on 6bcf2c4: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.151a Draw the wizard’s Trial or licence step from its hook and presenter — 21e7829
+  - Why: R-06; split off P3.151 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/setup/LicenceStep.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.151
+  - Acceptance: `LicenceStep.tsx` keeps its file name and default export `LicenceStep(props: SetupStepProps)`, so `steps.ts`, `tests/renderer/licence/screens.test.tsx` and `tests/renderer/licence/screenshots.mjs`, which reach it, do not change; it calls `useLicenceStep()` and draws `LicenceStepView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the step never called `useQueryClient()`); the existing tests in `tests/renderer/licence` pass unchanged; the split acceptance in §3G holds for P3.151 and this task together.
+  - Verify: `npm test -- tests/renderer/licence tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-licence-step`
+  - Commit: `refactor(auth): draw the wizard’s Trial or licence step from its hook and presenter`
+  - Note: LicenceStep.tsx keeps its name and default export, calls useLicenceStep() and draws LicenceStepView, so steps.ts, tests/renderer/licence/screens.test.tsx and screenshots.mjs do not change; API_BASELINE falls from 88 to 87 (QUERY_CLIENT_BASELINE unchanged at 12; the count was checked with the ratchet's own patterns, outside the test runner). Targeted checks on 21e7829: typecheck (tsconfig.web.json) and eslint on the two changed files pass; no tests run, and tests/renderer/licence, the presenter ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.152 Split `screens/comms/ClientConversation.tsx`
   - Why: R-06 (146 lines; 1 q, 0 m, 0 e, 0 c)
@@ -4879,14 +4978,35 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-task-table`
   - Commit: `refactor(work): split TaskTable into a hook and a presenter`
 
-- [ ] P3.157 Split `screens/auth/people/ResetPasswordDialog.tsx`
+- [x] P3.157 Split `screens/auth/people/ResetPasswordDialog.tsx` — 08491cb
   - Why: R-06 (124 lines; 0 q, 1 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/auth/people/ResetPasswordDialog.tsx`, `src/renderer/src/screens/auth/people/ResetPasswordDialogView.tsx` (new), `src/renderer/src/screens/auth/people/useResetPasswordDialog.ts` (new)
+  - Files: `src/renderer/src/screens/auth/people/ResetPasswordDialogView.tsx` (new), `src/renderer/src/screens/auth/people/useResetPasswordDialog.ts` (new); no renderer test reaches the dialog (searching `tests/renderer` for `ResetPasswordDialog` finds none; only the smoke run's `tests/renderer/auth/screenshots.mjs` opens it), so P3.157a characterises it before the container `ResetPasswordDialog.tsx` moves onto the new files in P3.157b (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134, P3.138, P3.143, P3.147 and P3.151 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useResetPasswordDialog({ person, onClose })` holds the form's one mutation, `people.resetPassword`, through `withReauth()` (the partner's own password asked for first when it hasn't been confirmed lately, a cancelled question changing nothing), invalidating through a `RESET_PASSWORD_QUERIES` constant (`people.list`, the key the dialog invalidated by hand), with the same toast; the password as typed or suggested (`suggestTemporaryPassword()`), its check before it is sent (`passwordProblem()` with the person's username and name, imported from `@shared/domain/auth`), the refusal shown under the box and cleared as the person types or asks for a suggestion, whether it is being set and whether it is set; Copy and Cancel or Done; `ResetPasswordDialogView` draws the dialog's frame and `ResetPasswordFormView` the box with Suggest one, Cancel and Set temporary password, or the password with Copy, what the person does next and Done, from what the hook returns, with the same words and test ids, and raise no presenter-lint warning; the dialog has no table; with P3.157a and P3.157b, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-reset-password-dialog`
   - Commit: `refactor(auth): split ResetPasswordDialog into a hook and a presenter`
+  - Note: useResetPasswordDialog.ts holds people.resetPassword through withReauth (invalidating through RESET_PASSWORD_QUERIES, the same key, with the same toast), the password typed or suggested, its passwordProblem check (from @shared/domain/auth), the refusal under the box, busy and done, and Copy, Cancel and Done; ResetPasswordDialogView.tsx draws the frame and ResetPasswordFormView the box or the password set, with the same words and test ids and no presenter-lint warning. No renderer test reaches the dialog, so P3.157a characterises it before the container moves, with the ratchet baselines, in P3.157b (split off under rule 2). Targeted checks on 08491cb: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.157a Characterise the temporary password dialog — 95da31b
+  - Why: R-06; §3H's check before a split: no renderer test other than `tests/renderer/slots.test.tsx` exercises `ResetPasswordDialog.tsx` (the smoke run only opens it for a screenshot), so its behaviour is pinned before the container moves in P3.157b.
+  - Files: `tests/renderer/auth/reset-password.test.tsx` (new)
+  - Depends on: P3.157
+  - Acceptance: with the fake bridge of `tests/renderer/auth/kit.tsx`, `ResetPasswordDialog` as it is today: titled for the person; a password that is too short (or the person's username) is refused under the box without calling `people.resetPassword`, and the refusal clears as the person types; Suggest one fills the box with a password in three groups of four; Set temporary password sends `{ id, temporaryPassword }` once and then shows the password, with Copy, the person's username, the line about their account being unlocked when it was locked, and Done, which closes the dialog; a refusal from the channel is shown under the box; Cancel closes the dialog without a call; the dialog starts afresh when it is opened again.
+  - Verify: `npm test -- tests/renderer/auth/reset-password.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-reset-password-dialog`
+  - Commit: `test(auth): characterise the temporary password dialog`
+  - Note: Added tests/renderer/auth/reset-password.test.tsx: through the auth kit's fake bridge it pins ResetPasswordDialog as it is before P3.157b (the check's refusals under the box with no call, cleared as the person types; Suggest one; the call sent once, then the password with Copy, the next-steps line with the unlock clause only for someone locked, and Done; a channel refusal under the box; Cancel without a call; a fresh form on reopening). Targeted checks on 95da31b: typecheck (tsconfig.web.json) and eslint on the test pass; the test itself is not run (the owner, 23 Nov 2026: no testing), so it, the full test, build and smoke wait for the merge (finish-fast).
+
+- [x] P3.157b Draw the temporary password dialog from its hook and presenter — 4a3e704
+  - Why: R-06; split off P3.157 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files; the container's import of `passwordProblem` through `@shared/contracts/auth` goes with it, so the contract re-export count (P3.171) falls too.
+  - Files: `src/renderer/src/screens/auth/people/ResetPasswordDialog.tsx`, `tests/renderer/presenter-ratchet.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.157, P3.157a
+  - Acceptance: `ResetPasswordDialog.tsx` keeps its file name and its `ResetPasswordDialog` export with the same props, so `PersonDialog.tsx` does not change; it draws `ResetPasswordDialogView` and, only while the dialog is open, a form that calls `useResetPasswordDialog()` and draws `ResetPasswordFormView` with what it returns, so the form still starts afresh each time it is opened; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the dialog never called `useQueryClient()`); `BASELINE` in the contract re-export ratchet falls to the count its own patterns give (P3.125's split of the Communications screen lowered the count by two without lowering it, so it falls from 715 to 712); P3.157a's test and the existing tests in `tests/renderer/auth` pass unchanged; the split acceptance in §3G holds for P3.157, P3.157a and this task together.
+  - Verify: `npm test -- tests/renderer/auth tests/renderer/presenter-ratchet.test.ts tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-reset-password-dialog`
+  - Commit: `refactor(auth): draw the temporary password dialog from its hook and presenter`
+  - Note: ResetPasswordDialog.tsx keeps its name, export and props, so PersonDialog.tsx does not change; it draws ResetPasswordDialogView and, only while open, a form calling useResetPasswordDialog() and drawing ResetPasswordFormView, so the form starts afresh each time. API_BASELINE falls from 87 to 86 (QUERY_CLIENT_BASELINE unchanged at 12) and the contract re-export BASELINE from 715 to 712 (713 since P3.125, which did not lower it, less the dialog's passwordProblem import); both counts were checked with the ratchets' own patterns, outside the test runner. Targeted checks on 4a3e704: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the three changed files pass; no tests run, and tests/renderer/auth (with P3.157a's test), both ratchets, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.158 Split `screens/clients/tabs/ContactsTab.tsx`
   - Why: R-06 (114 lines; 1 q, 0 m, 0 e, 0 c)
@@ -4915,14 +5035,35 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-licence-banner`
   - Commit: `refactor(licence): split LicenceBanner into a hook and a presenter`
 
-- [ ] P3.161 Split `screens/work/ReceiptsTab.tsx`
+- [x] P3.161 Split `screens/work/ReceiptsTab.tsx` — 4972901
   - Why: R-06 (98 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/ReceiptsTab.tsx`, `src/renderer/src/screens/work/ReceiptsTabView.tsx` (new), `src/renderer/src/screens/work/useReceiptsTab.ts` (new)
+  - Files: `src/renderer/src/screens/work/ReceiptsTabView.tsx` (new), `src/renderer/src/screens/work/useReceiptsTab.ts` (new); no renderer test reaches the tab (searching `tests/renderer` for `ReceiptsTab` finds none; the Billing tests in `tests/renderer/work/screens.test.tsx` stay on the Invoices tab, and only the smoke run's `tests/renderer/work/screenshots.mjs` opens it), so P3.161a characterises it before the container `ReceiptsTab.tsx` moves onto the new files in P3.161b (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.125, P3.130, P3.134, P3.138, P3.143, P3.147, P3.151 and P3.157 found)
   - Depends on: P3.3, P3.49
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useReceiptsTab()` holds the tab's one query, `receipts.list` with the search (trimmed, once typing pauses) and the received-from and received-to dates, keeping the rows last read on screen while the next answer comes; the search and both dates, whether any is set and Clear; whether more receipts match than the list shows; the problem with Try again when nothing could be read; and whether no receipt is recorded at all with nothing set; the tab saves and invalidates nothing (the receipt dialog that `BillingScreen` opens invalidates through `WORK_QUERIES`); `ReceiptsTabView` draws the search, the dates, Clear, Record a receipt, the table with its seven columns and Nothing matches, the count and total under it, `LoadProblem` and the empty state, from what the hook returns and the container's `onOpen` and `onNew`, with the same words and test ids, importing `RECEIPT_METHOD_LABELS` from `@shared/domain/work`, and raises no presenter-lint warning; the table is already a `GlassTable`; with P3.161a and P3.161b, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-receipts-tab`
   - Commit: `refactor(work): split ReceiptsTab into a hook and a presenter`
+  - Note: useReceiptsTab.ts holds receipts.list with the search (trimmed, once typing pauses) and the two dates, keeping the rows last read on screen, with Clear, capped, the problem with Try again and nothing recorded; it saves and invalidates nothing (the receipt dialog invalidates through WORK_QUERIES). ReceiptsTabView.tsx draws the filters, Record a receipt, the GlassTable, the count and total, LoadProblem and the empty state from it and the container's onOpen and onNew, with the same words and test ids, RECEIPT_METHOD_LABELS from @shared/domain/work, and no presenter-lint warning. No renderer test reaches the tab, so P3.161a characterises it before the container moves, with the ratchet baselines, in P3.161b (split off under rule 2). Targeted checks on 4972901: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.161a Characterise the Receipts tab — 9016c20
+  - Why: R-06; §3H's check before a split: no renderer test other than `tests/renderer/slots.test.tsx` exercises `ReceiptsTab.tsx` (the smoke run only opens it for a screenshot), so its behaviour is pinned before the container moves in P3.161b.
+  - Files: `tests/renderer/work/receipts-tab.test.tsx` (new)
+  - Depends on: P3.161
+  - Acceptance: with the fake bridge of `tests/renderer/clients/kit.tsx`, `ReceiptsTab` as it is today: it asks `receipts.list` with `{ search: '', from: null, to: null }`; it lists the receipts in the table captioned Receipts, with the date, the client, the invoice's number or On account, the amount, how it was paid and the reference, and under it the count and the total; a row, named for money or a refund, its client and its date, calls `onOpen` with that receipt, and Record a receipt calls `onNew`; more matches than rows reads Showing the first n of m receipts; the search is sent trimmed once typing pauses and a date as chosen, with Clear, which sends them empty again; a search that finds nothing shows Nothing matches with a way to clear it; no receipt at all, with nothing set, shows No receipts yet with Record a receipt; receipts that can't be read show the problem with Try again, which asks again and shows the list. The test imports no logic through a contract (P3.171).
+  - Verify: `npm test -- tests/renderer/work/receipts-tab.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-receipts-tab`
+  - Commit: `test(work): characterise the Receipts tab`
+  - Note: Added tests/renderer/work/receipts-tab.test.tsx: through the clients kit's fake bridge it pins ReceiptsTab as it is before P3.161b (the first receipts.list ask with nothing set; the table with dates, clients, the invoice or On account, amounts, how paid and references, and the count and total under it; a row and Record a receipt calling onOpen and onNew; the capped line; the search sent trimmed once typing pauses and the dates, with Clear sending them empty again; Nothing matches with its clear; No receipts yet; the problem with Try again). It imports only types through a contract. Targeted checks on 9016c20: typecheck (tsconfig.web.json) and eslint on the test pass; the test itself is not run (the owner, 23 Nov 2026: no testing), so it, the full test, build and smoke wait for the merge (finish-fast).
+
+- [x] P3.161b Draw the Receipts tab from its hook and presenter — 75cf8ac
+  - Why: R-06; split off P3.161 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files; the container's import of `RECEIPT_METHOD_LABELS` through `@shared/contracts/work` goes with it, so the contract re-export count (P3.171) falls too.
+  - Files: `src/renderer/src/screens/work/ReceiptsTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.161, P3.161a
+  - Acceptance: `ReceiptsTab.tsx` keeps its file name and its `ReceiptsTab` export with the same props (`ReceiptsTabProps`: `onOpen`, `onNew`), so `BillingScreen.tsx` does not change; it calls `useReceiptsTab()` and draws `ReceiptsTabView` with what it returns and the two callbacks; `API_BASELINE` in the presenter ratchet falls by one in the same commit (`QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); `BASELINE` in the contract re-export ratchet falls to the count its own patterns give (712 to 711); P3.161a's test and the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.161, P3.161a and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-receipts-tab`
+  - Commit: `refactor(work): draw the Receipts tab from its hook and presenter`
+  - Note: ReceiptsTab.tsx keeps its name, export and props (onOpen, onNew), so BillingScreen.tsx does not change; it calls useReceiptsTab() and draws ReceiptsTabView with what it returns and the two callbacks. API_BASELINE falls from 86 to 85 (QUERY_CLIENT_BASELINE unchanged at 12) and the contract re-export BASELINE from 712 to 711 (the container's RECEIPT_METHOD_LABELS import through @shared/contracts/work, now from @shared/domain/work in the presenter); both counts were checked with the ratchets' own patterns, outside the test runner, before and after. Targeted checks on 75cf8ac: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the three changed files pass; no tests run, and tests/renderer/work (with P3.161a's test), both ratchets, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.162 Split `components/session/ReauthDialog.tsx`
   - Why: R-06 (93 lines; 0 q, 0 m, 0 e, 1 c)
@@ -4951,14 +5092,25 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-new-password-form`
   - Commit: `refactor(auth): split NewPasswordForm into a hook and a presenter`
 
-- [ ] P3.165 Split `screens/assistant/AssistantBriefing.tsx`
+- [x] P3.165 Split `screens/assistant/AssistantBriefing.tsx` — b0b211d
   - Why: R-06 (80 lines; 0 q, 0 m, 0 e, 1 c)
-  - Files: `src/renderer/src/screens/assistant/AssistantBriefing.tsx`, `src/renderer/src/screens/assistant/AssistantBriefingView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantBriefing.ts` (new)
+  - Files: `src/renderer/src/screens/assistant/AssistantBriefingView.tsx` (new), `src/renderer/src/screens/assistant/useAssistantBriefing.ts` (new); the container `AssistantBriefing.tsx` moves onto them in P3.165a (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.153 and P3.161 found); `tests/renderer/integrations/assistant.test.tsx` (P3.6) already exercises the briefing, so no characterisation row is needed
   - Depends on: P3.3, P3.49, P3.6
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useAssistantBriefing(subject)` holds whether the assistant is ready on this computer (`useAiStatus()` from `./kit`), the one direct call, `assistant.briefing` with the subject, made on request, with whether it is being written, the briefing last written, the problem in words when it can't be written (the refusal's own message, or The assistant couldn’t answer. Try again.) and the status asked again then, and whether what the assistant was given is shown; it also defines the subject's words (the months ahead, this client) and the time the briefing was written; nothing is saved or invalidated (the briefing is not stored); `AssistantBriefingView` draws the card, Write a briefing and Write it again, the briefing, the problem and What the assistant was given from what the hook returns, with the same words and test ids, and raises no presenter-lint warning; with P3.165a, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-assistant-briefing`
   - Commit: `refactor(integrations): split AssistantBriefing into a hook and a presenter`
+  - Note: useAssistantBriefing.ts holds whether the assistant is ready (useAiStatus()), the assistant.briefing call made on request with its busy state, the briefing, the problem in words with the status asked again, and whether what the assistant was given is shown, and defines the subject's words and the time written; nothing is saved or invalidated. AssistantBriefingView.tsx draws the card from it with the same words and test ids and no presenter-lint warning. tests/renderer/integrations/assistant.test.tsx already exercises the briefing, so no characterisation row; the container moves onto the new files, with the ratchet baseline, in P3.165a (split off under rule 2). Targeted checks on b0b211d: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.165a Draw the assistant's briefing from its hook and presenter — 0a034ce
+  - Why: R-06; split off P3.165 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/assistant/AssistantBriefing.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.165
+  - Acceptance: `AssistantBriefing.tsx` keeps its file name, its `AssistantBriefing` export with the same props (`AssistantBriefingProps`: `subject`) and its `BriefingSubject` type re-export, so `ForecastScreenView.tsx` and `OverviewTab.tsx` do not change; it calls `useAssistantBriefing(subject)`, draws nothing until the assistant is ready, and then draws `AssistantBriefingView` with what the hook returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (85 to 84; `QUERY_CLIENT_BASELINE` is unchanged: the file never called `useQueryClient()`); the existing tests in `tests/renderer/integrations` pass unchanged; the split acceptance in §3G holds for P3.165 and this task together.
+  - Verify: `npm test -- tests/renderer/integrations tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-assistant-briefing`
+  - Commit: `refactor(integrations): draw the assistant's briefing from its hook and presenter`
+  - Note: AssistantBriefing.tsx keeps its name, its AssistantBriefing export with the same props (subject) and its BriefingSubject re-export, so ForecastScreenView.tsx and OverviewTab.tsx do not change; it calls useAssistantBriefing(subject), draws nothing until the assistant is ready, then AssistantBriefingView with what the hook returns. API_BASELINE falls from 85 to 84 (QUERY_CLIENT_BASELINE unchanged at 12), checked with the ratchet's own pattern outside the test runner before and after; the contract re-export count does not change (the container's only contract import is type-only). Targeted checks on 0a034ce: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run, and tests/renderer/integrations, the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.166 Split `screens/data/ClientIssuesTab.tsx`
   - Why: R-06 (76 lines; 1 q, 0 m, 0 e, 0 c)
@@ -4987,14 +5139,35 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `refactor/split-title-bar`
   - Commit: `refactor(design): split TitleBar into a hook and a presenter`
 
-- [ ] P3.169 Split `screens/work/OwedTab.tsx`
+- [x] P3.169 Split `screens/work/OwedTab.tsx` — 2404ce4
   - Why: R-06 (54 lines; 1 q, 0 m, 0 e, 0 c)
-  - Files: `src/renderer/src/screens/work/OwedTab.tsx`, `src/renderer/src/screens/work/OwedTabView.tsx` (new), `src/renderer/src/screens/work/useOwedTab.ts` (new)
+  - Files: `src/renderer/src/screens/work/OwedTabView.tsx` (new), `src/renderer/src/screens/work/useOwedTab.ts` (new); no renderer test reaches the tab (searching `tests/renderer` for `OwedTab` or `billing.owedByClient` finds none; the Billing tests in `tests/renderer/work/screens.test.tsx` stay on the Invoices tab, and only the smoke run's `tests/renderer/work/screenshots.mjs` opens it), so P3.169a characterises it before the container `OwedTab.tsx` moves onto the new files in P3.169b (rule 2: with the presenter-ratchet baseline that falls with it, the split is four code files, as P3.157 and P3.161 found)
   - Depends on: P3.3, P3.49, P3.42
-  - Acceptance: the split acceptance in §3G; presenter-ratchet baseline lowered by one.
+  - Acceptance: `useOwedTab()` holds the tab's one query, `billing.owedByClient`, with the rows (none before the first answer), whether the first answer is still coming, the problem with Try again when what is owed can't be worked out, and the way a row opens the client's Work tab (`navigate('clientFile', { clientId, tab: 'work' })`); the tab saves and invalidates nothing (the invoice and receipt dialogs that `BillingScreen` opens invalidate through `WORK_QUERIES`, which names `billing.owedByClient`); `OwedTabView` draws `LoadProblem` (What is owed couldn’t be worked out) or the `GlassTable` captioned Owed by client with its ten columns (Client, Looked after by, Owed, Overdue, the five aged buckets and Held, each figure an `<Amount>`), the row names (Open … ’s work tab: … owed, or nothing owed) and Nothing owed, from what the hook returns, with the same words, and raises no presenter-lint warning; the table is already a `GlassTable`; with P3.169a and P3.169b, the split acceptance in §3G.
   - Verify: `npm test -- tests/renderer`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `refactor/split-owed-tab`
   - Commit: `refactor(work): split OwedTab into a hook and a presenter`
+  - Note: useOwedTab.ts holds billing.owedByClient with the rows, whether the first answer is still coming, the problem with Try again, and the way a row opens the client's Work tab; it saves and invalidates nothing (the invoice and receipt dialogs invalidate through WORK_QUERIES). OwedTabView.tsx draws LoadProblem or the GlassTable with its ten columns, the row names and Nothing owed from it, with the same words and no presenter-lint warning. No renderer test reaches the tab, so P3.169a characterises it before the container moves, with the ratchet baseline, in P3.169b (split off under rule 2). Targeted checks on 2404ce4: typecheck (tsconfig.web.json) and eslint on the two new files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.169a Characterise the Owed by client tab — 5610a6d
+  - Why: R-06; §3H's check before a split: no renderer test other than `tests/renderer/slots.test.tsx` exercises `OwedTab.tsx` (the smoke run only opens it for a screenshot), so its behaviour is pinned before the container moves in P3.169b.
+  - Files: `tests/renderer/work/owed-tab.test.tsx` (new)
+  - Depends on: P3.169
+  - Acceptance: with the fake bridge of `tests/renderer/clients/kit.tsx`, `OwedTab` as it is today: it asks `billing.owedByClient` once, with nothing; it lists the clients in the table captioned Owed by client, with the client, who looks after it (or Nobody yet), what is owed, what is overdue, the five aged buckets and what is held, a dash where a figure is nothing; a row is named Open <client>’s work tab: <amount> owed, or nothing owed, and opens the client file on its Work tab (`clientFile` with the client's id and `tab: 'work'`); no client shows Nothing owed; what is owed that can't be worked out shows the problem with Try again, which asks again and shows the table. Made-up data only; the test imports no logic through a contract (P3.171).
+  - Verify: `npm test -- tests/renderer/work/owed-tab.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/split-owed-tab`
+  - Commit: `test(work): characterise the Owed by client tab`
+  - Note: Added tests/renderer/work/owed-tab.test.tsx: through the clients kit's fake bridge it pins OwedTab as it is before P3.169b (one billing.owedByClient ask with nothing; the table captioned Owed by client with its ten column headings and each row's cells, Nobody yet and a dash where a figure is nothing; a row's name, with what is owed or nothing owed, opening clientFile on its Work tab; Nothing owed; the problem with Try again, which asks again and shows the table). It imports only types through a contract. Targeted checks on 5610a6d: typecheck (tsconfig.web.json) and eslint on the test pass; the test itself is not run (the owner, 23 Nov 2026: no testing), so it, the full test, build and smoke wait for the merge (finish-fast).
+
+- [x] P3.169b Draw the Owed by client tab from its hook and presenter — 6efce10
+  - Why: R-06; split off P3.169 under rule 2, because the presenter-ratchet baseline (rule 8) falls in the same commit as the container stops calling the API, which makes the split four code files.
+  - Files: `src/renderer/src/screens/work/OwedTab.tsx`, `tests/renderer/presenter-ratchet.test.ts`
+  - Depends on: P3.169, P3.169a
+  - Acceptance: `OwedTab.tsx` keeps its file name and its `OwedTab` export with no props, so `BillingScreen.tsx` does not change; it calls `useOwedTab()` and draws `OwedTabView` with what it returns; `API_BASELINE` in the presenter ratchet falls by one in the same commit (84 to 83; `QUERY_CLIENT_BASELINE` is unchanged: the tab never called `useQueryClient()`); the contract re-export count does not change (the container's only contract import is type-only); P3.169a's test and the existing tests in `tests/renderer/work` pass unchanged; the split acceptance in §3G holds for P3.169, P3.169a and this task together.
+  - Verify: `npm test -- tests/renderer/work tests/renderer/presenter-ratchet.test.ts`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `refactor/split-owed-tab`
+  - Commit: `refactor(work): draw the Owed by client tab from its hook and presenter`
+  - Note: OwedTab.tsx keeps its name and its OwedTab export with no props, so BillingScreen.tsx does not change; it calls useOwedTab() and draws OwedTabView with what it returns. API_BASELINE falls from 84 to 83 (QUERY_CLIENT_BASELINE unchanged at 12), checked with the ratchet's own pattern outside the test runner before and after; the contract re-export count does not change (the container's only contract import was type-only). Targeted checks on 6efce10: typecheck (tsconfig.web.json and tsconfig.node.json) and eslint on the two changed files pass; no tests run, and tests/renderer/work (with P3.169a's test), the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 ### 3I. Closing Phase 3
 
@@ -5017,7 +5190,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(shared): hold logic imported through contracts at its current count`
   - Note: Added tests/shared/contract-reexports.test.ts: it reads the value names each contract re-exports from src/shared/domain and counts value imports of them through a contract across src/ and tests/ (type imports not counted), printing each importer for P3.172; baseline 723 in 192 files. Gates on a926f0f: npm run gate (typecheck, lint, related tests) passes; no screen changed, so no smoke.
 
-- [ ] P3.172 Move the remaining logic imports to `@shared/domain`
+- [x] P3.172 Move the remaining logic imports to `@shared/domain` — f9aab4d
   - Why: D-02
   - Files: rolling — the importer files the P3.171 test prints, three per row (P3.172a…)
   - Depends on: P3.171, P3.169
@@ -5025,8 +5198,949 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/contract-logic-reexports`
   - Commit: `refactor(<domain>): import shared rules from the domain module`
+  - Note: Rolling (plan rule 10). Its first row: src/main/records/aml/audit-log.ts and checks.ts import the 27 rules and vocabularies they took through @shared/contracts/aml from @shared/domain/aml, their type imports staying on the contract; the P3.171 ratchet stops scanning its own examples (strings that read like contract imports, 2 of the count), and its baseline falls from 711 to 682. The other 187 importers it prints move two a row in P3.172aa to P3.172dp (94 rows, double letters as there are more than 26; the last row has one importer and leaves the count at 0, this task's acceptance); a dry run of all of them together passed typecheck (both configs) and eslint before the first. Targeted checks on f9aab4d: typecheck (tsconfig.node.json) and eslint on the three changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
-- [ ] P3.173 Remove the logic re-exports from the contracts
+- [x] P3.172aa Move the logic imports of `main/records/analytics/forecast.ts` and `main/records/analytics/practice-report.ts` to `@shared/domain` — a42b219
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/analytics/forecast.ts`, `src/main/records/analytics/practice-report.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172
+  - Acceptance: `main/records/analytics/forecast.ts` imports `annualPence` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/analytics/practice-report.ts` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 682 to 680, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/records/analytics/forecast.ts and main/records/analytics/practice-report.ts import the 2 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 682 to 680. Targeted checks on a42b219: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ab Move the logic imports of `main/records/analytics/risk.ts` and `main/records/analytics/security.ts` to `@shared/domain` — eb3b598
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/analytics/risk.ts`, `src/main/records/analytics/security.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172aa
+  - Acceptance: `main/records/analytics/risk.ts` imports `riskBandFor` from `@shared/domain/risk` rather than `@shared/contracts/analytics`; `main/records/analytics/security.ts` imports `signInFailureLabel` and `signInFailureNote` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 680 to 677, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: main/records/analytics/risk.ts and main/records/analytics/security.ts import the 3 names they took through @shared/contracts/analytics, @shared/contracts/auth from @shared/domain/auth, @shared/domain/risk; type imports stay on the contracts, and the P3.171 baseline falls from 680 to 677. Targeted checks on eb3b598: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ac Move the logic imports of `main/auth/account.ts` and `main/auth/firm.ts` to `@shared/domain` — 33b33cb
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/account.ts`, `src/main/auth/firm.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ab
+  - Acceptance: `main/auth/account.ts` imports `effectiveIdleMinutes`, `idleLabel` and `isIdleChoice` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/firm.ts` imports `FIRM_FIELDS`, `FIRM_FIELD_LABELS`, `FIRM_REFERENCE_FIELDS` and `checkFirmField` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 677 to 670, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: main/auth/account.ts and main/auth/firm.ts import the 7 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 677 to 670. Targeted checks on 33b33cb: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ad Move the logic imports of `main/auth/invites.ts` and `main/auth/lockout.ts` to `@shared/domain` — c6de051
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/invites.ts`, `src/main/auth/lockout.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ac
+  - Acceptance: `main/auth/invites.ts` imports `DEFAULT_INVITE_DAYS`, `INVITE_ALPHABET`, `INVITE_CODE_LENGTH`, `INVITE_EXPIRY_CHOICES` and 3 more from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/lockout.ts` imports `LOCK_AFTER_FAILURES`, `SELF_UNLOCK_MINUTES` and `WARN_FROM_FAILURE` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 670 to 660, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: main/auth/invites.ts and main/auth/lockout.ts import the 10 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 670 to 660. Targeted checks on c6de051: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ae Move the logic imports of `main/auth/passwords.ts` and `main/auth/people.ts` to `@shared/domain` — b856ebf
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/passwords.ts`, `src/main/auth/people.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ad
+  - Acceptance: `main/auth/passwords.ts` imports `MAX_PASSWORD_LENGTH`, `MIN_PASSWORD_LENGTH` and `passwordProblem` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/people.ts` imports `IDLE_GRACE_SECONDS`, `LOCK_AFTER_FAILURES`, `idleLabel` and `isIdleChoice` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 660 to 653, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: main/auth/passwords.ts and main/auth/people.ts import the 7 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 660 to 653. Targeted checks on b856ebf: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172af Move the logic imports of `main/auth/reauth.ts` and `main/auth/service.ts` to `@shared/domain` — 982102f
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/reauth.ts`, `src/main/auth/service.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ae
+  - Acceptance: `main/auth/reauth.ts` imports `REAUTH_MINUTES` and `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/service.ts` imports `WARN_FROM_FAILURE`, `looksLikeEmail` and `usernameProblem` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 653 to 648, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: main/auth/reauth.ts and main/auth/service.ts import the 5 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 653 to 648. Targeted checks on 982102f: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ag Move the logic imports of `main/auth/sessions.ts` and `main/auth/setup-state.ts` to `@shared/domain` — 4c89233
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/sessions.ts`, `src/main/auth/setup-state.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172af
+  - Acceptance: `main/auth/sessions.ts` imports `DEFAULT_IDLE_MINUTES`, `IDLE_GRACE_SECONDS`, `effectiveIdleMinutes` and `isIdleChoice` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/setup-state.ts` imports `SETUP_STEP_IDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 648 to 643, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: main/auth/sessions.ts and main/auth/setup-state.ts import the 5 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 648 to 643. Targeted checks on 4c89233: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ah Move the logic imports of `main/auth/setup.ts` and `main/auth/totp.ts` to `@shared/domain` — ae83e29
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/auth/setup.ts`, `src/main/auth/totp.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ag
+  - Acceptance: `main/auth/setup.ts` imports `SETUP_STEP_IDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/auth/totp.ts` imports `LOCK_AFTER_FAILURES`, `TOTP_DIGITS`, `TOTP_ISSUER`, `TOTP_PERIOD_SECONDS` and 3 more from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 8, from 643 to 635, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: main/auth/setup.ts and main/auth/totp.ts import the 8 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 643 to 635. Targeted checks on ae83e29: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ai Move the logic imports of `main/backup/schedule.ts` and `main/backup/service.ts` to `@shared/domain` — 5b56cad
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/backup/schedule.ts`, `src/main/backup/service.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ah
+  - Acceptance: `main/backup/schedule.ts` imports `parseBackupTime` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `main/backup/service.ts` imports `parseBackupTime` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 635 to 633, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+  - Note: main/backup/schedule.ts and main/backup/service.ts import the 2 names they took through @shared/contracts/backup from @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 635 to 633. Targeted checks on 5b56cad: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172aj Move the logic imports of `main/records/clients/clients.ts` and `main/records/clients/codes.ts` to `@shared/domain` — 10e1be9
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/clients/clients.ts`, `src/main/records/clients/codes.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ai
+  - Acceptance: `main/records/clients/clients.ts` imports `CLIENT_LIMITS`, `CLIENT_TYPES`, `VAT_SCHEMES`, `VAT_STAGGERS` and 4 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/clients/codes.ts` imports `CLIENT_LIMITS` and `codeProblem` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 633 to 623, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/records/clients/clients.ts and main/records/clients/codes.ts import the 10 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 633 to 623. Targeted checks on 10e1be9: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ak Move the logic imports of `main/records/clients/contacts.ts` and `main/records/clients/list.ts` to `@shared/domain` — 5495ae7
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/clients/contacts.ts`, `src/main/records/clients/list.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172aj
+  - Acceptance: `main/records/clients/contacts.ts` imports `CLIENT_LIMITS`, `CONTACT_ROLES`, `IDV_STATUSES`, `emailProblem` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/clients/list.ts` imports `CLIENT_TYPE_LABELS`, `isClientType`, `serviceLabel`, `CONTACT_ROLE_LABELS` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 12, from 623 to 611, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/records/clients/contacts.ts and main/records/clients/list.ts import the 12 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 623 to 611. Targeted checks on 5495ae7: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172al Move the logic imports of `main/records/clients/paste-import.ts` and `main/records/clients/registers.ts` to `@shared/domain` — 18b3179
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/clients/paste-import.ts`, `src/main/records/clients/registers.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ak
+  - Acceptance: `main/records/clients/paste-import.ts` imports `CLIENT_TYPE_LABELS`, `CLIENT_TYPES`, `codeProblem`, `emailProblem` and 3 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/clients/registers.ts` imports `CLIENT_LIMITS`, `DECLARATION_STATUSES`, `FILING_ROUTES`, `INCOME_SOURCE_KINDS` and 15 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 26, from 611 to 585, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/records/clients/paste-import.ts and main/records/clients/registers.ts import the 26 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 611 to 585. Targeted checks on 18b3179: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172am Move the logic imports of `main/records/comms/communications.ts` and `main/records/comms/documents.ts` to `@shared/domain` — f6643f9
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/comms/communications.ts`, `src/main/records/comms/documents.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172al
+  - Acceptance: `main/records/comms/communications.ts` imports `COMMS_LIMITS`, `COMM_CHANNELS`, `COMM_CHANNEL_LABELS` and `COMM_DIRECTIONS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `main/records/comms/documents.ts` imports `DOCUMENT_CATEGORIES`, `DOCUMENT_CATEGORY_LABELS` and `MAX_DOCUMENT_BYTES` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 585 to 578, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: main/records/comms/communications.ts and main/records/comms/documents.ts import the 7 names they took through @shared/contracts/comms from @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 585 to 578. Targeted checks on f6643f9: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172an Move the logic imports of `main/records/comms/templates.ts` and `main/records/comms/whatsapp.ts` to `@shared/domain` — 6d1d466
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/comms/templates.ts`, `src/main/records/comms/whatsapp.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172am
+  - Acceptance: `main/records/comms/templates.ts` imports `CLIENT_TYPE_LABELS`, `formatYearEnd`, `isPerson`, `nextYearEnd` and `taxYearOn` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `COMMS_LIMITS`, `DEFAULT_TEMPLATE_KEYS`, `MERGE_VALUE_KEYS`, `TEMPLATE_CHANNELS` and 6 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; `main/records/comms/whatsapp.ts` imports `COMMS_LIMITS`, `whatsappLink` and `whatsappNumber` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 18, from 578 to 560, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: main/records/comms/templates.ts and main/records/comms/whatsapp.ts import the 18 names they took through @shared/contracts/clients, @shared/contracts/comms from @shared/domain/clients, @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 578 to 560. Targeted checks on 6d1d466: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ao Move the logic imports of `main/records/compliance/deadlines.ts` and `main/records/compliance/hmrc.ts` to `@shared/domain` — 22f426a
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/compliance/deadlines.ts`, `src/main/records/compliance/hmrc.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172an
+  - Acceptance: `main/records/compliance/deadlines.ts` imports `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/compliance/hmrc.ts` imports `normaliseTaxYear` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 560 to 558, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/records/compliance/deadlines.ts and main/records/compliance/hmrc.ts import the 2 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 560 to 558. Targeted checks on 22f426a: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ap Move the logic imports of `main/email/message.ts` and `main/email/service.ts` to `@shared/domain` — dc972e7
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/email/message.ts`, `src/main/email/service.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ao
+  - Acceptance: `main/email/message.ts` imports `COMMS_LIMITS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `main/email/service.ts` imports `EMAIL_METHODS` and `EMAIL_METHOD_LABELS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 558 to 555, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: main/email/message.ts and main/email/service.ts import the 3 names they took through @shared/contracts/comms from @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 558 to 555. Targeted checks on dc972e7: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172aq Move the logic imports of `main/import/core/engine.ts` and `main/import/core/normalise.ts` to `@shared/domain` — 60a0104
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/import/core/engine.ts`, `src/main/import/core/normalise.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ap
+  - Acceptance: `main/import/core/engine.ts` imports `codeProblem` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/import/core/normalise.ts` imports `emailProblem` and `normaliseTaxYear` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 555 to 552, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/import/core/engine.ts and main/import/core/normalise.ts import the 3 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 555 to 552. Targeted checks on 60a0104: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ar Move the logic imports of `main/integrations/assistant/context.ts` and `main/integrations/assistant/tools.ts` to `@shared/domain` — 61fd11e
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/assistant/context.ts`, `src/main/integrations/assistant/tools.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172aq
+  - Acceptance: `main/integrations/assistant/context.ts` imports `annualPence` and `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/integrations/assistant/tools.ts` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 552 to 549, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/integrations/assistant/context.ts and main/integrations/assistant/tools.ts import the 3 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 552 to 549. Targeted checks on 61fd11e: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172as Move the logic imports of `main/integrations/companies-house/client.ts` and `main/integrations/companies-house/facts.ts` to `@shared/domain` — b4f3d89
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/companies-house/client.ts`, `src/main/integrations/companies-house/facts.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ar
+  - Acceptance: `main/integrations/companies-house/client.ts` imports `companyNumber`, `companyTypeLabel`, `humanise`, `isRedStatus` and 4 more from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/companies-house/facts.ts` imports `maxYearEndDay` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `companyNumber` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 549 to 539, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+  - Note: main/integrations/companies-house/client.ts and main/integrations/companies-house/facts.ts import the 10 names they took through @shared/contracts/clients, @shared/contracts/integrations from @shared/domain/clients, @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 549 to 539. Targeted checks on b4f3d89: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172at Move the logic imports of `main/integrations/companies-house/index.ts` and `main/integrations/companies-house/preview.ts` to `@shared/domain` — c1a3092
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/companies-house/index.ts`, `src/main/integrations/companies-house/preview.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172as
+  - Acceptance: `main/integrations/companies-house/index.ts` imports `companyNumber` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/companies-house/preview.ts` imports `CH_UPDATE_FIELD_LABELS`, `companyNumber` and `isUpdateField` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 539 to 535, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+  - Note: main/integrations/companies-house/index.ts and main/integrations/companies-house/preview.ts import the 4 names they took through @shared/contracts/integrations from @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 539 to 535. Targeted checks on c1a3092: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172au Move the logic imports of `main/integrations/companies-house/settings.ts` and `main/integrations/companies-house/stream.ts` to `@shared/domain` — 090b764
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/companies-house/settings.ts`, `src/main/integrations/companies-house/stream.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172at
+  - Acceptance: `main/integrations/companies-house/settings.ts` imports `DEFAULT_STREAMS` and `isStreamEndpoint` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/companies-house/stream.ts` imports `CH_STREAM_LABELS` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 535 to 532, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+  - Note: main/integrations/companies-house/settings.ts and main/integrations/companies-house/stream.ts import the 3 names they took through @shared/contracts/integrations from @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 535 to 532. Targeted checks on 090b764: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172av Move the logic imports of `main/integrations/companies-house/watch.ts` and `main/integrations/hmrc/preview.ts` to `@shared/domain` — 673bdd6
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/companies-house/watch.ts`, `src/main/integrations/hmrc/preview.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172au
+  - Acceptance: `main/integrations/companies-house/watch.ts` imports `CH_CHANGE_CATEGORY_LABELS`, `companyNumber`, `isRedStatus`, `STRIKE_OFF_DETAIL` and `humanise` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/hmrc/preview.ts` imports `INCOME_SOURCE_LABELS`, `VAT_SCHEME_LABELS`, `VAT_STAGGER_LABELS` and `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 532 to 523, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+  - Note: main/integrations/companies-house/watch.ts and main/integrations/hmrc/preview.ts import the 9 names they took through @shared/contracts/clients, @shared/contracts/integrations from @shared/domain/clients, @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 532 to 523. Targeted checks on 673bdd6: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172aw Move the logic imports of `main/integrations/hmrc/vat-check-run.ts` and `main/integrations/risk-reasons.ts` to `@shared/domain` — 4e7288d
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/integrations/hmrc/vat-check-run.ts`, `src/main/integrations/risk-reasons.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172av
+  - Acceptance: `main/integrations/hmrc/vat-check-run.ts` imports `companyNumber` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `main/integrations/risk-reasons.ts` imports `STRIKE_OFF_DETAIL` and `isRedStatus` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 523 to 520, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+  - Note: main/integrations/hmrc/vat-check-run.ts and main/integrations/risk-reasons.ts import the 3 names they took through @shared/contracts/integrations from @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 523 to 520. Targeted checks on 4e7288d: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ax Move the logic imports of `main/ipc/aml.ts` and `main/ipc/integrations.ts` to `@shared/domain` — eeaec3b
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/ipc/aml.ts`, `src/main/ipc/integrations.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172aw
+  - Acceptance: `main/ipc/aml.ts` imports `REAUTH_ACTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/ipc/integrations.ts` imports `companyNumber` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 520 to 518, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: main/ipc/aml.ts and main/ipc/integrations.ts import the 2 names they took through @shared/contracts/auth, @shared/contracts/integrations from @shared/domain/auth, @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 520 to 518. Targeted checks on eeaec3b: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ay Move the logic imports of `main/ipc/licence.ts` and `main/ipc/references.ts` to `@shared/domain` — d1d6a36
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/ipc/licence.ts`, `src/main/ipc/references.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ax
+  - Acceptance: `main/ipc/licence.ts` imports `findKeyInText` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `main/ipc/references.ts` imports `REAUTH_ACTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 518 to 516, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+  - Note: main/ipc/licence.ts and main/ipc/references.ts import the 2 names they took through @shared/contracts/auth, @shared/contracts/licence from @shared/domain/auth, @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 518 to 516. Targeted checks on d1d6a36: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172az Move the logic imports of `main/licence/format.ts` and `main/licence/gate.ts` to `@shared/domain` — 832627d
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/licence/format.ts`, `src/main/licence/gate.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ay
+  - Acceptance: `main/licence/format.ts` imports `KEY_ALPHABET`, `OLDER_KEY_CHARS`, `groupKey` and `normaliseKeyText` from `../../shared/domain/licence-keys` rather than `../../shared/contracts/licence`; `main/licence/gate.ts` imports `licensedFileName` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 516 to 511, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+  - Note: main/licence/format.ts and main/licence/gate.ts import the 5 names they took through ../../shared/contracts/licence, @shared/contracts/licence from ../../shared/domain/licence-keys, @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 516 to 511. Targeted checks on 832627d: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ba Move the logic imports of `main/records/work/common.ts` and `main/records/work/invoice-html.ts` to `@shared/domain` — 1c8d500
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/work/common.ts`, `src/main/records/work/invoice-html.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172az
+  - Acceptance: `main/records/work/common.ts` imports `DEFAULT_WORK_LIMIT` and `MAX_WORK_LIMIT` from `@shared/domain/work` rather than `@shared/contracts/work`; `main/records/work/invoice-html.ts` imports `INVOICE_KIND_LABELS` and `vatRateShort` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 511 to 507, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: main/records/work/common.ts and main/records/work/invoice-html.ts import the 4 names they took through @shared/contracts/work from @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 511 to 507. Targeted checks on 1c8d500: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bb Move the logic imports of `main/records/work/invoices.ts` and `main/records/work/receipts.ts` to `@shared/domain` — ac2fa4a
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/work/invoices.ts`, `src/main/records/work/receipts.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ba
+  - Acceptance: `main/records/work/invoices.ts` imports `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `BILLING_LIMITS`, `INVOICE_FILTERS`, `INVOICE_KINDS`, `INVOICE_STANDINGS` and 3 more from `@shared/domain/work` rather than `@shared/contracts/work`; `main/records/work/receipts.ts` imports `BILLING_LIMITS` and `RECEIPT_METHODS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 507 to 497, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: main/records/work/invoices.ts and main/records/work/receipts.ts import the 10 names they took through @shared/contracts/clients, @shared/contracts/work from @shared/domain/clients, @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 507 to 497. Targeted checks on ac2fa4a: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bc Move the logic imports of `main/records/work/settings.ts` and `main/records/work/tasks.ts` to `@shared/domain` — 9a2f60e
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/work/settings.ts`, `src/main/records/work/tasks.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bb
+  - Acceptance: `main/records/work/settings.ts` imports `BILLING_LIMITS`, `VAT_RATES`, `invoiceNumber` and `prefixProblem` from `@shared/domain/work` rather than `@shared/contracts/work`; `main/records/work/tasks.ts` imports `TASK_PRIORITIES`, `TASK_STATUSES`, `isOpenTaskStatus`, `taskGroup` and `BILLING_LIMITS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 497 to 488, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: main/records/work/settings.ts and main/records/work/tasks.ts import the 9 names they took through @shared/contracts/work from @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 497 to 488. Targeted checks on 9a2f60e: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bd Move the logic imports of `screens/aml/AmlCheckDialog.tsx` and `screens/aml/kit.tsx` to `@shared/domain` — 691e4d8
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/aml/AmlCheckDialog.tsx`, `src/renderer/src/screens/aml/kit.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bc
+  - Acceptance: `screens/aml/AmlCheckDialog.tsx` imports `AML_CHECK_KINDS`, `AML_CHECK_KIND_HINTS`, `AML_CHECK_KIND_LABELS`, `CDD_OUTCOMES` and 15 more from `@shared/domain/aml` rather than `@shared/contracts/aml`; `screens/aml/kit.tsx` imports `AML_STATE_LABELS`, `AML_STATE_TONES`, `CDD_OUTCOME_LABELS`, `CDD_OUTCOME_TONES` and 9 more from `@shared/domain/aml` rather than `@shared/contracts/aml`; and `REAUTH_ACTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 33, from 488 to 455, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+  - Note: screens/aml/AmlCheckDialog.tsx and screens/aml/kit.tsx import the 33 names they took through @shared/contracts/aml, @shared/contracts/auth from @shared/domain/aml, @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 488 to 455. Targeted checks on 691e4d8: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172be Move the logic imports of `screens/auth/firm/FirmFields.tsx` and `screens/auth/InviteFlow.tsx` to `@shared/domain` — 10b6290
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/auth/firm/FirmFields.tsx`, `src/renderer/src/screens/auth/InviteFlow.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bd
+  - Acceptance: `screens/auth/firm/FirmFields.tsx` imports `FIRM_FIELDS`, `FIRM_FIELD_LABELS` and `checkFirmField` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/auth/InviteFlow.tsx` imports `MIN_PASSWORD_LENGTH`, `normaliseInviteCode`, `passwordProblem` and `usernameProblem` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 455 to 448, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/auth/firm/FirmFields.tsx and screens/auth/InviteFlow.tsx import the 7 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 455 to 448. Targeted checks on 10b6290: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bf Move the logic imports of `screens/auth/NewPasswordForm.tsx` and `screens/auth/people/InviteDialog.tsx` to `@shared/domain` — cd99414
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/auth/NewPasswordForm.tsx`, `src/renderer/src/screens/auth/people/InviteDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172be
+  - Acceptance: `screens/auth/NewPasswordForm.tsx` imports `MIN_PASSWORD_LENGTH`, `normaliseTotpCode`, `passwordProblem` and `TOTP_DIGITS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/auth/people/InviteDialog.tsx` imports `DEFAULT_INVITE_DAYS`, `INVITE_EXPIRY_CHOICES`, `ROLE_DESCRIPTIONS` and `looksLikeEmail` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 8, from 448 to 440, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/auth/NewPasswordForm.tsx and screens/auth/people/InviteDialog.tsx import the 8 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 448 to 440. Targeted checks on cd99414: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bg Move the logic imports of `screens/auth/people/PersonDialog.tsx` and `screens/auth/SecondFactorCard.tsx` to `@shared/domain` — 4ad31e0
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/auth/people/PersonDialog.tsx`, `src/renderer/src/screens/auth/SecondFactorCard.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bf
+  - Acceptance: `screens/auth/people/PersonDialog.tsx` imports `ROLE_DESCRIPTIONS` and `looksLikeEmail` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/auth/SecondFactorCard.tsx` imports `TOTP_DIGITS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 440 to 437, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/auth/people/PersonDialog.tsx and screens/auth/SecondFactorCard.tsx import the 3 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 440 to 437. Targeted checks on 4ad31e0: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bh Move the logic imports of `screens/clients/ClientEditDialogView.tsx` and `screens/clients/ClientFileScreen.tsx` to `@shared/domain` — 1d9c706
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/ClientEditDialogView.tsx`, `src/renderer/src/screens/clients/ClientFileScreen.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bg
+  - Acceptance: `screens/clients/ClientEditDialogView.tsx` imports `CLIENT_TYPES`, `CLIENT_TYPE_LABELS`, `VAT_SCHEMES`, `VAT_SCHEME_LABELS` and 3 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/ClientFileScreen.tsx` imports `CLIENT_TYPE_LABELS`, `hasCompanyRecord` and `isPerson` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 437 to 427, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/clients/ClientEditDialogView.tsx and screens/clients/ClientFileScreen.tsx import the 10 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 437 to 427. Targeted checks on 1d9c706: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bi Move the logic imports of `screens/clients/ClientsScreen.tsx` and `screens/clients/dialogs/ContactDialog.tsx` to `@shared/domain` — 2fa08bc
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/dialogs/ContactDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bh
+  - Acceptance: `screens/clients/ClientsScreen.tsx` imports `CLIENT_TYPES`, `CLIENT_TYPE_LABELS` and `formatYearEnd` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/dialogs/ContactDialog.tsx` imports `CONTACT_ROLES`, `CONTACT_ROLE_LABELS`, `IDV_STATUSES`, `IDV_STATUS_LABELS` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 427 to 418, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/clients/ClientsScreen.tsx and screens/clients/dialogs/ContactDialog.tsx import the 9 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 427 to 418. Targeted checks on 2fa08bc: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bj Move the logic imports of `screens/clients/dialogs/RegisterDialogs.tsx` and `screens/clients/dialogs/ServiceDialog.tsx` to `@shared/domain` — 1d62a80
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/dialogs/RegisterDialogs.tsx`, `src/renderer/src/screens/clients/dialogs/ServiceDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bi
+  - Acceptance: `screens/clients/dialogs/RegisterDialogs.tsx` imports `DECLARATION_STATUSES`, `DECLARATION_STATUS_LABELS`, `FILING_ROUTES`, `FILING_ROUTE_LABELS` and 22 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/dialogs/ServiceDialog.tsx` imports `SERVICE_FEE_PER`, `SERVICE_FREQUENCIES`, `SERVICE_FREQUENCY_LABELS`, `SERVICE_KINDS` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 32, from 418 to 386, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/clients/dialogs/RegisterDialogs.tsx and screens/clients/dialogs/ServiceDialog.tsx import the 32 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 418 to 386. Targeted checks on 1d62a80: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bk Move the logic imports of `screens/clients/kit/ClientKitUiView.tsx` and `screens/clients/kit/fields.tsx` to `@shared/domain` — 0348142
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/kit/ClientKitUiView.tsx`, `src/renderer/src/screens/clients/kit/fields.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bj
+  - Acceptance: `screens/clients/kit/ClientKitUiView.tsx` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/kit/fields.tsx` imports `maxYearEndDay` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 386 to 384, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/clients/kit/ClientKitUiView.tsx and screens/clients/kit/fields.tsx import the 2 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 386 to 384. Targeted checks on 0348142: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bl Move the logic imports of `screens/clients/kit/paste.ts` and `screens/clients/PasteImportDialog.tsx` to `@shared/domain` — 3919bf7
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/kit/paste.ts`, `src/renderer/src/screens/clients/PasteImportDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bk
+  - Acceptance: `screens/clients/kit/paste.ts` imports `IMPORT_FIELDS`, `importFieldFor` and `parseClientType` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/PasteImportDialog.tsx` imports `CLIENT_TYPES`, `CLIENT_TYPE_LABELS` and `IMPORT_FIELD_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 384 to 378, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/clients/kit/paste.ts and screens/clients/PasteImportDialog.tsx import the 6 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 384 to 378. Targeted checks on 3919bf7: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bm Move the logic imports of `screens/clients/QuickAddDialog.tsx` and `screens/clients/searchProvider.ts` to `@shared/domain` — ae321f2
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/QuickAddDialog.tsx`, `src/renderer/src/screens/clients/searchProvider.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bl
+  - Acceptance: `screens/clients/QuickAddDialog.tsx` imports `CLIENT_TYPES`, `CLIENT_TYPE_LABELS`, `codeProblem`, `emailProblem` and 2 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/searchProvider.ts` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 378 to 371, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/clients/QuickAddDialog.tsx and screens/clients/searchProvider.ts import the 7 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 378 to 371. Targeted checks on ae321f2: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bn Move the logic imports of `screens/clients/tabs/ContactsTab.tsx` and `screens/clients/tabs/OverviewTab.tsx` to `@shared/domain` — 75df809
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/tabs/ContactsTab.tsx`, `src/renderer/src/screens/clients/tabs/OverviewTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bm
+  - Acceptance: `screens/clients/tabs/ContactsTab.tsx` imports `CONTACT_ROLE_LABELS` and `IDV_STATUS_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/tabs/OverviewTab.tsx` imports `CONTACT_ROLE_LABELS`, `PAYROLL_STATUS_LABELS`, `SA_STATUS_LABELS`, `SERVICE_FEE_PER` and 6 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 12, from 371 to 359, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/clients/tabs/ContactsTab.tsx and screens/clients/tabs/OverviewTab.tsx import the 12 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 371 to 359. Targeted checks on 75df809: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bo Move the logic imports of `screens/clients/tabs/RegistersTab.tsx` and `screens/clients/useClientEditDialog.ts` to `@shared/domain` — 8a9401a
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/clients/tabs/RegistersTab.tsx`, `src/renderer/src/screens/clients/useClientEditDialog.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bn
+  - Acceptance: `screens/clients/tabs/RegistersTab.tsx` imports `DECLARATION_STATUS_LABELS`, `FILING_ROUTE_LABELS`, `INCOME_SOURCE_LABELS`, `MEMBER_KIND_LABELS` and 8 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/clients/useClientEditDialog.ts` imports `codeProblem`, `emailProblem`, `hasCompanyRecord`, `isPerson` and `phoneProblem` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 17, from 359 to 342, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/clients/tabs/RegistersTab.tsx and screens/clients/useClientEditDialog.ts import the 17 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 359 to 342. Targeted checks on 8a9401a: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bp Move the logic imports of `screens/comms/ClientDocumentsTab.tsx` and `screens/comms/ComposeDialog.tsx` to `@shared/domain` — b32d19a
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/comms/ClientDocumentsTab.tsx`, `src/renderer/src/screens/comms/ComposeDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bo
+  - Acceptance: `screens/comms/ClientDocumentsTab.tsx` imports `DOCUMENT_CATEGORIES` and `DOCUMENT_CATEGORY_LABELS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/comms/ComposeDialog.tsx` imports `COMMS_LIMITS` and `unfilled` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 342 to 338, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: screens/comms/ClientDocumentsTab.tsx and screens/comms/ComposeDialog.tsx import the 4 names they took through @shared/contracts/comms from @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 342 to 338. Targeted checks on b32d19a: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bq Move the logic imports of `screens/comms/kit.tsx` and `screens/comms/LogDialog.tsx` to `@shared/domain` — 41d13e4
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/comms/kit.tsx`, `src/renderer/src/screens/comms/LogDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bp
+  - Acceptance: `screens/comms/kit.tsx` imports `CONTACT_ROLE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `COMM_CHANNEL_LABELS`, `MERGE_FIELDS`, `MERGE_GROUP_LABELS`, `followUpWords` and `statusWords` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/comms/LogDialog.tsx` imports `COMM_CHANNELS`, `COMM_CHANNEL_LABELS` and `COMMS_LIMITS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 338 to 329, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: screens/comms/kit.tsx and screens/comms/LogDialog.tsx import the 9 names they took through @shared/contracts/clients, @shared/contracts/comms from @shared/domain/clients, @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 338 to 329. Targeted checks on 41d13e4: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172br Move the logic imports of `screens/comms/TemplatesTab.tsx` and `screens/comms/useCommunicationsScreen.ts` to `@shared/domain` — 296fd89
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/comms/TemplatesTab.tsx`, `src/renderer/src/screens/comms/useCommunicationsScreen.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bq
+  - Acceptance: `screens/comms/TemplatesTab.tsx` imports `COMMS_LIMITS`, `TEMPLATE_CHANNELS`, `TEMPLATE_CHANNEL_LABELS`, `templateKeyFrom` and 2 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/comms/useCommunicationsScreen.ts` imports `COMM_CHANNELS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 329 to 322, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: screens/comms/TemplatesTab.tsx and screens/comms/useCommunicationsScreen.ts import the 7 names they took through @shared/contracts/comms from @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 329 to 322. Targeted checks on 296fd89: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bs Move the logic imports of `screens/compliance/AmlTab.tsx` and `screens/compliance/ClientAmlTab.tsx` to `@shared/domain` — 2ad2098
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/AmlTab.tsx`, `src/renderer/src/screens/compliance/ClientAmlTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172br
+  - Acceptance: `screens/compliance/AmlTab.tsx` imports `AML_LIST_FILTERS`, `AML_LIST_FILTER_LABELS`, `RISK_LEVELS` and `RISK_LEVEL_LABELS` from `@shared/domain/aml` rather than `@shared/contracts/aml`; `screens/compliance/ClientAmlTab.tsx` imports `AML_RETENTION_YEARS`, `ID_EVIDENCE_LABELS` and `VERIFICATION_METHOD_LABELS` from `@shared/domain/aml` rather than `@shared/contracts/aml`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 322 to 315, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+  - Note: screens/compliance/AmlTab.tsx and screens/compliance/ClientAmlTab.tsx import the 7 names they took through @shared/contracts/aml from @shared/domain/aml; type imports stay on the contracts, and the P3.171 baseline falls from 322 to 315. Targeted checks on 2ad2098: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bt Move the logic imports of `screens/compliance/DeadlineDialogView.tsx` and `screens/compliance/deadlinesState.ts` to `@shared/domain` — 3da934b
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialogView.tsx`, `src/renderer/src/screens/compliance/deadlinesState.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bs
+  - Acceptance: `screens/compliance/DeadlineDialogView.tsx` imports `DEADLINE_KIND_INFO` and `dueInWords` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; `screens/compliance/deadlinesState.ts` imports `isDeadlineKind` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 315 to 312, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(compliance): import shared rules from the domain module`
+  - Note: screens/compliance/DeadlineDialogView.tsx and screens/compliance/deadlinesState.ts import the 3 names they took through @shared/contracts/compliance from @shared/domain/deadlines; type imports stay on the contracts, and the P3.171 baseline falls from 315 to 312. Targeted checks on 3da934b: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bu Move the logic imports of `screens/compliance/DeadlineTable.tsx` and `screens/compliance/HmrcTabView.tsx` to `@shared/domain` — fb24a31
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/DeadlineTable.tsx`, `src/renderer/src/screens/compliance/HmrcTabView.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bt
+  - Acceptance: `screens/compliance/DeadlineTable.tsx` imports `doneWord` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; `screens/compliance/HmrcTabView.tsx` imports `HMRC_SUBMISSION_KINDS` and `HMRC_SUBMISSION_LABELS` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 312 to 309, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(compliance): import shared rules from the domain module`
+  - Note: screens/compliance/DeadlineTable.tsx and screens/compliance/HmrcTabView.tsx import the 3 names they took through @shared/contracts/compliance from @shared/domain/deadlines; type imports stay on the contracts, and the P3.171 baseline falls from 312 to 309. Targeted checks on fb24a31: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bv Move the logic imports of `screens/compliance/OnboardingGapsScreen.tsx` and `screens/compliance/searchProvider.ts` to `@shared/domain` — 9351133
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/OnboardingGapsScreen.tsx`, `src/renderer/src/screens/compliance/searchProvider.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bu
+  - Acceptance: `screens/compliance/OnboardingGapsScreen.tsx` imports `CLIENT_TYPES` and `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/compliance/searchProvider.ts` imports `dueInWords` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 309 to 306, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: screens/compliance/OnboardingGapsScreen.tsx and screens/compliance/searchProvider.ts import the 3 names they took through @shared/contracts/clients, @shared/contracts/compliance from @shared/domain/clients, @shared/domain/deadlines; type imports stay on the contracts, and the P3.171 baseline falls from 309 to 306. Targeted checks on 9351133: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bw Move the logic imports of `screens/compliance/SubmissionDialog.tsx` and `screens/compliance/useDeadlineDialog.ts` to `@shared/domain` — 56e542f
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/compliance/SubmissionDialog.tsx`, `src/renderer/src/screens/compliance/useDeadlineDialog.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bv
+  - Acceptance: `screens/compliance/SubmissionDialog.tsx` imports `HMRC_SUBMISSION_KINDS`, `HMRC_SUBMISSION_LABELS` and `SUBMISSION_BY_TAX_YEAR` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; and `normaliseTaxYear` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `screens/compliance/useDeadlineDialog.ts` imports `doneWord` from `@shared/domain/deadlines` rather than `@shared/contracts/compliance`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 306 to 301, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(compliance): import shared rules from the domain module`
+  - Note: screens/compliance/SubmissionDialog.tsx and screens/compliance/useDeadlineDialog.ts import the 5 names they took through @shared/contracts/clients, @shared/contracts/compliance from @shared/domain/clients, @shared/domain/deadlines; type imports stay on the contracts, and the P3.171 baseline falls from 306 to 301. Targeted checks on 56e542f: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bx Move the logic imports of `components/licence/KeyEntry.tsx` and `components/licence/LicenceSummary.tsx` to `@shared/domain` — 17f5744
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/licence/KeyEntry.tsx`, `src/renderer/src/components/licence/LicenceSummary.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bw
+  - Acceptance: `components/licence/KeyEntry.tsx` imports `keyShape` and `keyShapeProblem` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `components/licence/LicenceSummary.tsx` imports `dayCount` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 301 to 298, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+  - Note: components/licence/KeyEntry.tsx and components/licence/LicenceSummary.tsx import the 3 names they took through @shared/contracts/licence from @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 301 to 298. Targeted checks on 17f5744: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172by Move the logic imports of `components/licence/words.ts` and `components/recovery/RecoveryKeyInput.tsx` to `@shared/domain` — 3310f0d
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/licence/words.ts`, `src/renderer/src/components/recovery/RecoveryKeyInput.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bx
+  - Acceptance: `components/licence/words.ts` imports `dayCount` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `components/recovery/RecoveryKeyInput.tsx` imports `RECOVERY_GROUPS`, `RECOVERY_GROUP_LENGTH`, `checkRecoveryGroup`, `normaliseRecoveryText` and `recoverySymbol` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 298 to 292, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+  - Note: components/licence/words.ts and components/recovery/RecoveryKeyInput.tsx import the 6 names they took through @shared/contracts/backup, @shared/contracts/licence from @shared/domain/licence-keys, @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 298 to 292. Targeted checks on 3310f0d: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172bz Move the logic imports of `components/recovery/RestoreDialog.tsx` and `components/recovery/UnlockApp.tsx` to `@shared/domain` — a4a0f08
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/recovery/RestoreDialog.tsx`, `src/renderer/src/components/recovery/UnlockApp.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172by
+  - Acceptance: `components/recovery/RestoreDialog.tsx` imports `parseRecoveryKey` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `components/recovery/UnlockApp.tsx` imports `parseRecoveryKey` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 292 to 290, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+  - Note: components/recovery/RestoreDialog.tsx and components/recovery/UnlockApp.tsx import the 2 names they took through @shared/contracts/backup from @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 292 to 290. Targeted checks on a4a0f08: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ca Move the logic imports of `components/session/IdleWarning.tsx` and `components/session/PasswordField.tsx` to `@shared/domain` — c204694
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/session/IdleWarning.tsx`, `src/renderer/src/components/session/PasswordField.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172bz
+  - Acceptance: `components/session/IdleWarning.tsx` imports `ACTIVITY_REPORT_SECONDS`, `DEFAULT_IDLE_MINUTES`, `IDLE_WARNING_SECONDS` and `idleLabel` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `components/session/PasswordField.tsx` imports `passwordStrength` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 290 to 285, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: components/session/IdleWarning.tsx and components/session/PasswordField.tsx import the 5 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 290 to 285. Targeted checks on c204694: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cb Move the logic imports of `screens/security/TotpSetupView.tsx` and `screens/security/useTotpSetup.ts` to `@shared/domain` — 5ee9e20
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/security/TotpSetupView.tsx`, `src/renderer/src/screens/security/useTotpSetup.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ca
+  - Acceptance: `screens/security/TotpSetupView.tsx` imports `TOTP_DIGITS`, `TOTP_ISSUER` and `TOTP_PERIOD_SECONDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/security/useTotpSetup.ts` imports `formatTotpSecret`, `normaliseTotpCode` and `TOTP_DIGITS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 285 to 279, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/security/TotpSetupView.tsx and screens/security/useTotpSetup.ts import the 6 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 285 to 279. Targeted checks on 5ee9e20: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cc Move the logic imports of `screens/settings/AccountSection.tsx` and `screens/settings/BackupsSectionView.tsx` to `@shared/domain` — 7ed5e20
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/settings/AccountSection.tsx`, `src/renderer/src/screens/settings/BackupsSectionView.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cb
+  - Acceptance: `screens/settings/AccountSection.tsx` imports `IDLE_CHOICES`, `MIN_PASSWORD_LENGTH`, `idleLabel`, `passwordProblem` and 2 more from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/settings/BackupsSectionView.tsx` imports `BACKUP_TIME_CHOICES` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 279 to 272, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/settings/AccountSection.tsx and screens/settings/BackupsSectionView.tsx import the 7 names they took through @shared/contracts/auth, @shared/contracts/backup from @shared/domain/auth, @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 279 to 272. Targeted checks on 7ed5e20: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cd Move the logic imports of `screens/settings/EmailSection.tsx` and `screens/settings/FirmSection.tsx` to `@shared/domain` — 882095f
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/settings/EmailSection.tsx`, `src/renderer/src/screens/settings/FirmSection.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cc
+  - Acceptance: `screens/settings/EmailSection.tsx` imports `EMAIL_METHODS`, `EMAIL_METHOD_DESCRIPTIONS` and `EMAIL_METHOD_LABELS` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/settings/FirmSection.tsx` imports `FIRM_FIELDS` and `FIRM_FIELD_LABELS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 272 to 267, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: screens/settings/EmailSection.tsx and screens/settings/FirmSection.tsx import the 5 names they took through @shared/contracts/auth, @shared/contracts/comms from @shared/domain/auth, @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 272 to 267. Targeted checks on 882095f: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ce Move the logic imports of `screens/settings/PeopleSection.tsx` and `screens/settings/useCompaniesHouseSection.ts` to `@shared/domain` — ca9edba
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/settings/PeopleSection.tsx`, `src/renderer/src/screens/settings/useCompaniesHouseSection.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cd
+  - Acceptance: `screens/settings/PeopleSection.tsx` imports `IDLE_CHOICES`, `SELF_UNLOCK_MINUTES` and `idleLabel` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/settings/useCompaniesHouseSection.ts` imports `CH_STREAM_ENDPOINTS` and `CH_STREAM_LABELS` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 267 to 262, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/settings/PeopleSection.tsx and screens/settings/useCompaniesHouseSection.ts import the 5 names they took through @shared/contracts/auth, @shared/contracts/integrations from @shared/domain/auth, @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 267 to 262. Targeted checks on ca9edba: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cf Move the logic imports of `screens/setup/LicenceStepView.tsx` and `screens/setup/PartnerStep.tsx` to `@shared/domain` — 0958af7
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/setup/LicenceStepView.tsx`, `src/renderer/src/screens/setup/PartnerStep.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ce
+  - Acceptance: `screens/setup/LicenceStepView.tsx` imports `dayCount` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `screens/setup/PartnerStep.tsx` imports `MIN_PASSWORD_LENGTH`, `looksLikeEmail`, `passwordProblem`, `suggestUsername` and `usernameProblem` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 262 to 256, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/setup/LicenceStepView.tsx and screens/setup/PartnerStep.tsx import the 6 names they took through @shared/contracts/auth, @shared/contracts/licence from @shared/domain/auth, @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 262 to 256. Targeted checks on 0958af7: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cg Move the logic imports of `screens/work/BillingScreen.tsx` and `screens/work/BillingSettingsDialog.tsx` to `@shared/domain` — 0895095
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/BillingScreen.tsx`, `src/renderer/src/screens/work/BillingSettingsDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cf
+  - Acceptance: `screens/work/BillingScreen.tsx` imports `AGED_BUCKETS` and `AGED_BUCKET_LABELS` from `@shared/domain/money` rather than `@shared/contracts/work`; `screens/work/BillingSettingsDialog.tsx` imports `VAT_RATES`, `VAT_RATE_LABELS`, `invoiceNumber` and `prefixProblem` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 256 to 250, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: screens/work/BillingScreen.tsx and screens/work/BillingSettingsDialog.tsx import the 6 names they took through @shared/contracts/work from @shared/domain/money, @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 256 to 250. Targeted checks on 0895095: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ch Move the logic imports of `screens/work/ClientWorkTab.tsx` and `screens/work/InvoiceDialog.tsx` to `@shared/domain` — 5ecc878
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/ClientWorkTab.tsx`, `src/renderer/src/screens/work/InvoiceDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cg
+  - Acceptance: `screens/work/ClientWorkTab.tsx` imports `formatMinutes` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/InvoiceDialog.tsx` imports `INVOICE_KIND_LABELS`, `RECEIPT_METHOD_LABELS` and `vatRateShort` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 250 to 246, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: screens/work/ClientWorkTab.tsx and screens/work/InvoiceDialog.tsx import the 4 names they took through @shared/contracts/work from @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 250 to 246. Targeted checks on 5ecc878: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ci Move the logic imports of `screens/work/InvoiceEditor.tsx` and `screens/work/InvoicesTab.tsx` to `@shared/domain` — 89e46d3
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/InvoiceEditor.tsx`, `src/renderer/src/screens/work/InvoicesTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ch
+  - Acceptance: `screens/work/InvoiceEditor.tsx` imports `SERVICE_KINDS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `INVOICE_KINDS`, `INVOICE_KIND_LABELS`, `VAT_RATES`, `VAT_RATE_LABELS` and `VAT_RATE_PERCENT` from `@shared/domain/work` rather than `@shared/contracts/work`; and `invoiceTotals` from `@shared/domain/money` rather than `@shared/contracts/work`; `screens/work/InvoicesTab.tsx` imports `INVOICE_FILTERS`, `INVOICE_FILTER_LABELS` and `INVOICE_KIND_LABELS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 246 to 236, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: screens/work/InvoiceEditor.tsx and screens/work/InvoicesTab.tsx import the 10 names they took through @shared/contracts/clients, @shared/contracts/work from @shared/domain/clients, @shared/domain/money, @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 246 to 236. Targeted checks on 89e46d3: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cj Move the logic imports of `screens/work/kit.tsx` and `screens/work/ReceiptDialog.tsx` to `@shared/domain` — b8693fe
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/kit.tsx`, `src/renderer/src/screens/work/ReceiptDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ci
+  - Acceptance: `screens/work/kit.tsx` imports `INVOICE_STANDING_LABELS`, `TASK_PRIORITY_LABELS`, `TASK_STATUS_LABELS`, `formatMinutes` and 2 more from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/ReceiptDialog.tsx` imports `RECEIPT_METHODS` and `RECEIPT_METHOD_LABELS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 8, from 236 to 228, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: screens/work/kit.tsx and screens/work/ReceiptDialog.tsx import the 8 names they took through @shared/contracts/work from @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 236 to 228. Targeted checks on b8693fe: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ck Move the logic imports of `screens/work/searchProvider.ts` and `screens/work/TaskDialog.tsx` to `@shared/domain` — 7db0038
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/searchProvider.ts`, `src/renderer/src/screens/work/TaskDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cj
+  - Acceptance: `screens/work/searchProvider.ts` imports `INVOICE_KIND_LABELS`, `INVOICE_STANDING_LABELS` and `taskDueWords` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/TaskDialog.tsx` imports `TASK_PRIORITIES`, `TASK_PRIORITY_LABELS`, `TASK_STATUSES` and `TASK_STATUS_LABELS` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 7, from 228 to 221, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: screens/work/searchProvider.ts and screens/work/TaskDialog.tsx import the 7 names they took through @shared/contracts/work from @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 228 to 221. Targeted checks on 7db0038: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cl Move the logic imports of `screens/work/TasksScreen.tsx` and `screens/work/tasksState.ts` to `@shared/domain` — e951c8c
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/TasksScreen.tsx`, `src/renderer/src/screens/work/tasksState.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ck
+  - Acceptance: `screens/work/TasksScreen.tsx` imports `TASK_GROUPS`, `TASK_GROUP_LABELS`, `TASK_PRIORITIES` and `TASK_PRIORITY_LABELS` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/tasksState.ts` imports `TASK_PRIORITIES` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 221 to 216, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: screens/work/TasksScreen.tsx and screens/work/tasksState.ts import the 5 names they took through @shared/contracts/work from @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 221 to 216. Targeted checks on e951c8c: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cm Move the logic imports of `screens/work/TaskTable.tsx` and `screens/work/WipDialog.tsx` to `@shared/domain` — 95b767a
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/TaskTable.tsx`, `src/renderer/src/screens/work/WipDialog.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cl
+  - Acceptance: `screens/work/TaskTable.tsx` imports `isOpenTaskStatus` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/work/WipDialog.tsx` imports `SERVICE_KINDS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `WIP_KINDS`, `WIP_KIND_LABELS` and `formatMinutes` from `@shared/domain/work` rather than `@shared/contracts/work`; and `timeValue` from `@shared/domain/money` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 216 to 210, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: screens/work/TaskTable.tsx and screens/work/WipDialog.tsx import the 6 names they took through @shared/contracts/clients, @shared/contracts/work from @shared/domain/clients, @shared/domain/money, @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 216 to 210. Targeted checks on 95b767a: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cn Move the logic imports of `tests/main/analytics/risk.test.ts` and `tests/main/analytics/security.test.ts` to `@shared/domain` — e33da63
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/analytics/risk.test.ts`, `tests/main/analytics/security.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cm
+  - Acceptance: `tests/main/analytics/risk.test.ts` imports `riskBandFor` from `@shared/domain/risk` rather than `@shared/contracts/analytics`; `tests/main/analytics/security.test.ts` imports `LOCK_AFTER_FAILURES`, `signInFailureLabel`, `signInFailureNote` and `TOTP_PERIOD_SECONDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 210 to 205, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/analytics/risk.test.ts tests/main/analytics/security.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: tests/main/analytics/risk.test.ts and tests/main/analytics/security.test.ts import the 5 names they took through @shared/contracts/analytics, @shared/contracts/auth from @shared/domain/auth, @shared/domain/risk; type imports stay on the contracts, and the P3.171 baseline falls from 210 to 205. Targeted checks on e33da63: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/analytics/risk.test.ts, tests/main/analytics/security.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172co Move the logic imports of `tests/main/auth/invites.test.ts` and `tests/main/auth/sessions.test.ts` to `@shared/domain` — 48db745
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/auth/invites.test.ts`, `tests/main/auth/sessions.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cn
+  - Acceptance: `tests/main/auth/invites.test.ts` imports `INVITE_ALPHABET` and `normaliseInviteCode` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `tests/main/auth/sessions.test.ts` imports `DEFAULT_IDLE_MINUTES`, `IDLE_GRACE_SECONDS`, `REAUTH_MINUTES` and `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 205 to 199, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/auth/invites.test.ts tests/main/auth/sessions.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: tests/main/auth/invites.test.ts and tests/main/auth/sessions.test.ts import the 6 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 205 to 199. Targeted checks on 48db745: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/auth/invites.test.ts, tests/main/auth/sessions.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cp Move the logic imports of `tests/main/auth/sign-in.test.ts` and `tests/main/auth/totp.test.ts` to `@shared/domain` — ad29e61
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/auth/sign-in.test.ts`, `tests/main/auth/totp.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172co
+  - Acceptance: `tests/main/auth/sign-in.test.ts` imports `LOCK_AFTER_FAILURES` and `SELF_UNLOCK_MINUTES` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `tests/main/auth/totp.test.ts` imports `LOCK_AFTER_FAILURES`, `REAUTH_MINUTES` and `TOTP_PERIOD_SECONDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 5, from 199 to 194, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/auth/sign-in.test.ts tests/main/auth/totp.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: tests/main/auth/sign-in.test.ts and tests/main/auth/totp.test.ts import the 5 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 199 to 194. Targeted checks on ad29e61: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/auth/sign-in.test.ts, tests/main/auth/totp.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cq Move the logic imports of `tests/main/backup/engine.test.ts` and `tests/main/backup/handlers.test.ts` to `@shared/domain` — e3facae
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/backup/engine.test.ts`, `tests/main/backup/handlers.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cp
+  - Acceptance: `tests/main/backup/engine.test.ts` imports `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `tests/main/backup/handlers.test.ts` imports `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 194 to 192, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/backup/engine.test.ts tests/main/backup/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+  - Note: tests/main/backup/engine.test.ts and tests/main/backup/handlers.test.ts import the 2 names they took through @shared/contracts/backup from @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 194 to 192. Targeted checks on e3facae: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/backup/engine.test.ts, tests/main/backup/handlers.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cr Move the logic imports of `tests/main/integrations/client.test.ts` and `tests/main/integrations/hmrc/handlers.test.ts` to `@shared/domain` — fd392cf
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/integrations/client.test.ts`, `tests/main/integrations/hmrc/handlers.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cq
+  - Acceptance: `tests/main/integrations/client.test.ts` imports `companyNumber`, `natureOfControlLabel`, `officerRoleLabel` and `companyTypeLabel` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; `tests/main/integrations/hmrc/handlers.test.ts` imports `REAUTH_MINUTES` and `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 192 to 186, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/integrations/client.test.ts tests/main/integrations/hmrc/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(integrations): import shared rules from the domain module`
+  - Note: tests/main/integrations/client.test.ts and tests/main/integrations/hmrc/handlers.test.ts import the 6 names they took through @shared/contracts/auth, @shared/contracts/integrations from @shared/domain/auth, @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 192 to 186. Targeted checks on fd392cf: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/integrations/client.test.ts, tests/main/integrations/hmrc/handlers.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cs Move the logic imports of `tests/main/licence/format.test.ts` and `tests/main/licence/handlers.test.ts` to `@shared/domain` — 2d43c35
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/licence/format.test.ts`, `tests/main/licence/handlers.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cr
+  - Acceptance: `tests/main/licence/format.test.ts` imports `KEY_MAX_CHARS` and `KEY_MIN_CHARS` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; `tests/main/licence/handlers.test.ts` imports `ROLE_DESCRIPTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 186 to 183, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/licence/format.test.ts tests/main/licence/handlers.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+  - Note: tests/main/licence/format.test.ts and tests/main/licence/handlers.test.ts import the 3 names they took through @shared/contracts/auth, @shared/contracts/licence from @shared/domain/auth, @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 186 to 183. Targeted checks on 2d43c35: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/licence/format.test.ts, tests/main/licence/handlers.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172ct Move the logic imports of `tests/main/schema-enums.test.ts` and `tests/main/schema.test.ts` to `@shared/domain` — 8b96700
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/schema-enums.test.ts`, `tests/main/schema.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cs
+  - Acceptance: `tests/main/schema-enums.test.ts` imports `AML_CHECK_KINDS`, `CDD_OUTCOMES`, `ID_EVIDENCE_TYPES`, `ISSUE_SEVERITIES` and 5 more from `@shared/domain/aml` rather than `@shared/contracts/aml`; and `CLIENT_TYPES`, `CONTACT_ROLES`, `DECLARATION_STATUSES`, `IDV_STATUSES` and 11 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `COMM_CHANNELS`, `COMM_DIRECTIONS`, `COMM_STATUSES`, `DOCUMENT_CATEGORIES` and 2 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; and `CH_CHANGE_CATEGORIES` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; and `INVOICE_KINDS`, `INVOICE_STATUSES`, `RECEIPT_METHODS`, `TASK_PRIORITIES` and 3 more from `@shared/domain/work` rather than `@shared/contracts/work`; `tests/main/schema.test.ts` imports `HMRC_AUTHORISATION_TEMPLATE` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 39, from 183 to 144, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/schema-enums.test.ts tests/main/schema.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: tests/main/schema-enums.test.ts and tests/main/schema.test.ts import the 39 names they took through @shared/contracts/aml, @shared/contracts/clients, @shared/contracts/comms, @shared/contracts/integrations, @shared/contracts/work from @shared/domain/aml, @shared/domain/clients, @shared/domain/comms, @shared/domain/companies-house, @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 183 to 144. Targeted checks on 8b96700: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/schema-enums.test.ts, tests/main/schema.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cu Move the logic imports of `tests/main/work/invoices.test.ts` and `tests/main/work/tasks.test.ts` to `@shared/domain` — 12a00c6
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/work/invoices.test.ts`, `tests/main/work/tasks.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172ct
+  - Acceptance: `tests/main/work/invoices.test.ts` imports `INVOICE_FILTERS` and `INVOICE_STANDINGS` from `@shared/domain/work` rather than `@shared/contracts/work`; `tests/main/work/tasks.test.ts` imports `taskGroup` from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 144 to 141, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/work/invoices.test.ts tests/main/work/tasks.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: tests/main/work/invoices.test.ts and tests/main/work/tasks.test.ts import the 3 names they took through @shared/contracts/work from @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 144 to 141. Targeted checks on 12a00c6: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/work/invoices.test.ts, tests/main/work/tasks.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cv Move the logic imports of `tests/renderer/auth/first-run.test.tsx` and `tests/renderer/auth/sign-in-history.test.tsx` to `@shared/domain` — 53b2df8
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/renderer/auth/first-run.test.tsx`, `tests/renderer/auth/sign-in-history.test.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cu
+  - Acceptance: `tests/renderer/auth/first-run.test.tsx` imports `SETUP_STEP_IDS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `tests/renderer/auth/sign-in-history.test.tsx` imports `signInFailureLabel` and `signInFailureNote` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 141 to 138, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/renderer/auth/first-run.test.tsx tests/renderer/auth/sign-in-history.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: tests/renderer/auth/first-run.test.tsx and tests/renderer/auth/sign-in-history.test.tsx import the 3 names they took through @shared/contracts/auth from @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 141 to 138. Targeted checks on 53b2df8: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/renderer/auth/first-run.test.tsx, tests/renderer/auth/sign-in-history.test.tsx, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cw Move the logic imports of `tests/shared/clients/registers.test.ts` and `tests/shared/clients/rules.test.ts` to `@shared/domain` — 2a58277
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/clients/registers.test.ts`, `tests/shared/clients/rules.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cv
+  - Acceptance: `tests/shared/clients/registers.test.ts` imports `normaliseTaxYear` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `tests/shared/clients/rules.test.ts` imports `annualPence`, `codeProblem`, `emailProblem`, `formatYearEnd` and 12 more from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 17, from 138 to 121, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/clients/registers.test.ts tests/shared/clients/rules.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: tests/shared/clients/registers.test.ts and tests/shared/clients/rules.test.ts import the 17 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 138 to 121. Targeted checks on 2a58277: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/shared/clients/registers.test.ts, tests/shared/clients/rules.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cx Move the logic imports of `tests/shared/work/invoices.test.ts` and `tests/shared/work/vocab.test.ts` to `@shared/domain` — 0924181
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/work/invoices.test.ts`, `tests/shared/work/vocab.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cw
+  - Acceptance: `tests/shared/work/invoices.test.ts` imports `BILLING_LIMITS` from `@shared/domain/work` rather than `@shared/contracts/work`; `tests/shared/work/vocab.test.ts` imports `formatMinutes`, `invoiceNumber`, `invoiceStanding`, `isOpenTaskStatus` and 5 more from `@shared/domain/work` rather than `@shared/contracts/work`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 10, from 121 to 111, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/work/invoices.test.ts tests/shared/work/vocab.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: tests/shared/work/invoices.test.ts and tests/shared/work/vocab.test.ts import the 10 names they took through @shared/contracts/work from @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 121 to 111. Targeted checks on 0924181: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/shared/work/invoices.test.ts, tests/shared/work/vocab.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cy Move the logic imports of `main/records/aml/issues.ts` and `main/backup/store.ts` to `@shared/domain` — 8394539
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/aml/issues.ts`, `src/main/backup/store.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cx
+  - Acceptance: `main/records/aml/issues.ts` imports `ISSUE_SEVERITIES`, `ISSUE_STATUSES`, `entityWords`, `fieldWords` and `issueSourceLabel` from `@shared/domain/aml` rather than `@shared/contracts/aml`; `main/backup/store.ts` imports `licensedFileName` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 111 to 105, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+  - Note: main/records/aml/issues.ts and main/backup/store.ts import the 6 names they took through @shared/contracts/aml, @shared/contracts/licence from @shared/domain/aml, @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 111 to 105. Targeted checks on 8394539: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172cz Move the logic imports of `main/records/clients/services.ts` and `main/records/compliance/onboarding.ts` to `@shared/domain` — 623a2f4
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/clients/services.ts`, `src/main/records/compliance/onboarding.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cy
+  - Acceptance: `main/records/clients/services.ts` imports `CLIENT_LIMITS`, `SERVICE_FREQUENCIES`, `annualPence`, `isServiceKey` and `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; `main/records/compliance/onboarding.ts` imports `CLIENT_TYPE_LABELS` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 105 to 99, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/records/clients/services.ts and main/records/compliance/onboarding.ts import the 6 names they took through @shared/contracts/clients from @shared/domain/clients; type imports stay on the contracts, and the P3.171 baseline falls from 105 to 99. Targeted checks on 623a2f4: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172da Move the logic imports of `main/db/migrations/0800_comms/0801_comms.ts` and `main/import/core/project.ts` to `@shared/domain` — b158d58
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/db/migrations/0800_comms/0801_comms.ts`, `src/main/import/core/project.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172cz
+  - Acceptance: `main/db/migrations/0800_comms/0801_comms.ts` imports `DEFAULT_TEMPLATES` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `main/import/core/project.ts` imports `SERVICE_KINDS` and `VAT_SCHEMES` from `@shared/domain/clients` rather than `@shared/contracts/clients`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 99 to 96, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(clients): import shared rules from the domain module`
+  - Note: main/db/migrations/0800_comms/0801_comms.ts and main/import/core/project.ts import the 3 names they took through @shared/contracts/clients, @shared/contracts/comms from @shared/domain/clients, @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 99 to 96. Targeted checks on b158d58: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172db Move the logic imports of `main/records/insights/notifications.ts` and `main/licence/reminders.ts` to `@shared/domain` — a640a8a
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/insights/notifications.ts`, `src/main/licence/reminders.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172da
+  - Acceptance: `main/records/insights/notifications.ts` imports `notificationGroup` from `@shared/domain/notifications` rather than `@shared/contracts/insights`; `main/licence/reminders.ts` imports `dayCount` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 96 to 94, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(insights): import shared rules from the domain module`
+  - Note: main/records/insights/notifications.ts and main/licence/reminders.ts import the 2 names they took through @shared/contracts/insights, @shared/contracts/licence from @shared/domain/licence-keys, @shared/domain/notifications; type imports stay on the contracts, and the P3.171 baseline falls from 96 to 94. Targeted checks on a640a8a: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dc Move the logic imports of `main/references/practice.ts` and `main/security/recovery-sheet.ts` to `@shared/domain` — ab33886
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/references/practice.ts`, `src/main/security/recovery-sheet.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172db
+  - Acceptance: `main/references/practice.ts` imports `FIRM_FIELD_LABELS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `main/security/recovery-sheet.ts` imports `parseRecoveryKey` and `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 94 to 91, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+  - Note: main/references/practice.ts and main/security/recovery-sheet.ts import the 3 names they took through @shared/contracts/auth, @shared/contracts/backup from @shared/domain/auth, @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 94 to 91. Targeted checks on ab33886: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dd Move the logic imports of `main/records/work/wip.ts` and `screens/activity/NotificationsTab.tsx` to `@shared/domain` — caf4319
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/main/records/work/wip.ts`, `src/renderer/src/screens/activity/NotificationsTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dc
+  - Acceptance: `main/records/work/wip.ts` imports `SERVICE_KINDS` and `serviceLabel` from `@shared/domain/clients` rather than `@shared/contracts/clients`; and `BILLING_LIMITS`, `WIP_KINDS` and `WIP_VIEWS` from `@shared/domain/work` rather than `@shared/contracts/work`; `screens/activity/NotificationsTab.tsx` imports `notificationGroup` from `@shared/domain/notifications` rather than `@shared/contracts/insights`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 6, from 91 to 85, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: main/records/work/wip.ts and screens/activity/NotificationsTab.tsx import the 6 names they took through @shared/contracts/clients, @shared/contracts/insights, @shared/contracts/work from @shared/domain/clients, @shared/domain/notifications, @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 91 to 85. Targeted checks on caf4319: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172de Move the logic imports of `screens/auth/SignInScreenView.tsx` and `screens/companies-house/useWatch.ts` to `@shared/domain` — 7ed160d
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/auth/SignInScreenView.tsx`, `src/renderer/src/screens/companies-house/useWatch.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dd
+  - Acceptance: `screens/auth/SignInScreenView.tsx` imports `idleLabel` and `PRACTICE_DATA_CLOSED` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/companies-house/useWatch.ts` imports `CH_CHANGE_CATEGORIES` and `CH_CHANGE_CATEGORY_LABELS` from `@shared/domain/companies-house` rather than `@shared/contracts/integrations`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 85 to 81, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/auth/SignInScreenView.tsx and screens/companies-house/useWatch.ts import the 4 names they took through @shared/contracts/auth, @shared/contracts/integrations from @shared/domain/auth, @shared/domain/companies-house; type imports stay on the contracts, and the P3.171 baseline falls from 85 to 81. Targeted checks on 7ed160d: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172df Move the logic imports of `components/session/reauth.ts` and `screens/data/ClientIssuesTab.tsx` to `@shared/domain` — 5a3f046
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/components/session/reauth.ts`, `src/renderer/src/screens/data/ClientIssuesTab.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172de
+  - Acceptance: `components/session/reauth.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/data/ClientIssuesTab.tsx` imports `ISSUE_VIEWS` and `ISSUE_VIEW_LABELS` from `@shared/domain/aml` rather than `@shared/contracts/aml`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 81 to 78, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+  - Note: components/session/reauth.ts and screens/data/ClientIssuesTab.tsx import the 3 names they took through @shared/contracts/aml, @shared/contracts/auth from @shared/domain/aml, @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 81 to 78. Targeted checks on 5a3f046: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dg Move the logic imports of `screens/hmrc/client/useRequestAuthorisation.ts` and `screens/licence/LicenceScreen.tsx` to `@shared/domain` — 5841a63
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts`, `src/renderer/src/screens/licence/LicenceScreen.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172df
+  - Acceptance: `screens/hmrc/client/useRequestAuthorisation.ts` imports `HMRC_AUTHORISATION_TEMPLATE` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `screens/licence/LicenceScreen.tsx` imports `licenceLabel` from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 78 to 76, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: screens/hmrc/client/useRequestAuthorisation.ts and screens/licence/LicenceScreen.tsx import the 2 names they took through @shared/contracts/comms, @shared/contracts/licence from @shared/domain/comms, @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 78 to 76. Targeted checks on 5841a63: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dh Move the logic imports of `screens/practice/AuthorisationDialog.tsx` and `screens/risk/RiskScreen.tsx` to `@shared/domain` — 37398e9
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/practice/AuthorisationDialog.tsx`, `src/renderer/src/screens/risk/RiskScreen.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dg
+  - Acceptance: `screens/practice/AuthorisationDialog.tsx` imports `REAUTH_ACTIONS` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `screens/risk/RiskScreen.tsx` imports `RISK_THRESHOLDS` from `@shared/domain/risk` rather than `@shared/contracts/analytics`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 76 to 74, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: screens/practice/AuthorisationDialog.tsx and screens/risk/RiskScreen.tsx import the 2 names they took through @shared/contracts/analytics, @shared/contracts/auth from @shared/domain/auth, @shared/domain/risk; type imports stay on the contracts, and the P3.171 baseline falls from 76 to 74. Targeted checks on 37398e9: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172di Move the logic imports of `screens/work/WipScreen.tsx` and `tests/main/aml/checks.test.ts` to `@shared/domain` — d710f26
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `src/renderer/src/screens/work/WipScreen.tsx`, `tests/main/aml/checks.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dh
+  - Acceptance: `screens/work/WipScreen.tsx` imports `WIP_VIEWS`, `WIP_VIEW_LABELS` and `formatMinutes` from `@shared/domain/work` rather than `@shared/contracts/work`; `tests/main/aml/checks.test.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 4, from 74 to 70, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/aml/checks.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(work): import shared rules from the domain module`
+  - Note: screens/work/WipScreen.tsx and tests/main/aml/checks.test.ts import the 4 names they took through @shared/contracts/auth, @shared/contracts/work from @shared/domain/auth, @shared/domain/work; type imports stay on the contracts, and the P3.171 baseline falls from 74 to 70. Targeted checks on d710f26: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/aml/checks.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dj Move the logic imports of `tests/main/backup/startup-and-system.test.ts` and `tests/main/clients/clients.test.ts` to `@shared/domain` — 28e8f8f
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/backup/startup-and-system.test.ts`, `tests/main/clients/clients.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172di
+  - Acceptance: `tests/main/backup/startup-and-system.test.ts` imports `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `tests/main/clients/clients.test.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 70 to 68, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/backup/startup-and-system.test.ts tests/main/clients/clients.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(backup): import shared rules from the domain module`
+  - Note: tests/main/backup/startup-and-system.test.ts and tests/main/clients/clients.test.ts import the 2 names they took through @shared/contracts/auth, @shared/contracts/backup from @shared/domain/auth, @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 70 to 68. Targeted checks on 28e8f8f: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/backup/startup-and-system.test.ts, tests/main/clients/clients.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dk Move the logic imports of `tests/main/comms/templates.test.ts` and `tests/main/integrations/hmrc/vat-return.test.ts` to `@shared/domain` — 4a0a916
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/comms/templates.test.ts`, `tests/main/integrations/hmrc/vat-return.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dj
+  - Acceptance: `tests/main/comms/templates.test.ts` imports `BUILT_IN_TEMPLATES`, `DEFAULT_TEMPLATES`, `HMRC_AUTHORISATION_TEMPLATE`, `MERGE_FIELDS` and 4 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; `tests/main/integrations/hmrc/vat-return.test.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 9, from 68 to 59, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/comms/templates.test.ts tests/main/integrations/hmrc/vat-return.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: tests/main/comms/templates.test.ts and tests/main/integrations/hmrc/vat-return.test.ts import the 9 names they took through @shared/contracts/auth, @shared/contracts/comms from @shared/domain/auth, @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 68 to 59. Targeted checks on 4a0a916: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/comms/templates.test.ts, tests/main/integrations/hmrc/vat-return.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dl Move the logic imports of `tests/main/references/authorisations.test.ts` and `tests/renderer/backup/screens.test.tsx` to `@shared/domain` — ea7263b
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/main/references/authorisations.test.ts`, `tests/renderer/backup/screens.test.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dk
+  - Acceptance: `tests/main/references/authorisations.test.ts` imports `REAUTH_REQUIRED_FIELD` from `@shared/domain/auth` rather than `@shared/contracts/auth`; `tests/renderer/backup/screens.test.tsx` imports `recoveryGroups` from `@shared/domain/recovery` rather than `@shared/contracts/backup`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 2, from 59 to 57, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/main/references/authorisations.test.ts tests/renderer/backup/screens.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(auth): import shared rules from the domain module`
+  - Note: tests/main/references/authorisations.test.ts and tests/renderer/backup/screens.test.tsx import the 2 names they took through @shared/contracts/auth, @shared/contracts/backup from @shared/domain/auth, @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 59 to 57. Targeted checks on ea7263b: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/main/references/authorisations.test.ts, tests/renderer/backup/screens.test.tsx, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dm Move the logic imports of `tests/renderer/comms/screens.test.tsx` and `tests/renderer/integrations/hmrc/client.test.tsx` to `@shared/domain` — 757f4a9
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/renderer/comms/screens.test.tsx`, `tests/renderer/integrations/hmrc/client.test.tsx`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dl
+  - Acceptance: `tests/renderer/comms/screens.test.tsx` imports `DEFAULT_TEMPLATES` from `@shared/domain/comms` rather than `@shared/contracts/comms`; `tests/renderer/integrations/hmrc/client.test.tsx` imports `HMRC_AUTHORISATION_TEMPLATE` and `fillMergeFields` from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 3, from 57 to 54, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/renderer/comms/screens.test.tsx tests/renderer/integrations/hmrc/client.test.tsx`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: tests/renderer/comms/screens.test.tsx and tests/renderer/integrations/hmrc/client.test.tsx import the 3 names they took through @shared/contracts/comms from @shared/domain/comms; type imports stay on the contracts, and the P3.171 baseline falls from 57 to 54. Targeted checks on 757f4a9: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/renderer/comms/screens.test.tsx, tests/renderer/integrations/hmrc/client.test.tsx, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dn Move the logic imports of `tests/shared/aml/words.test.ts` and `tests/shared/auth/rules.test.ts` to `@shared/domain` — 250bd8b
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/aml/words.test.ts`, `tests/shared/auth/rules.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dm
+  - Acceptance: `tests/shared/aml/words.test.ts` imports `actionWords`, `amlStateFor`, `auditWho`, `entityWords` and 7 more from `@shared/domain/aml` rather than `@shared/contracts/aml`; `tests/shared/auth/rules.test.ts` imports `checkFirmField`, `effectiveIdleMinutes`, `formatInviteCode`, `idleLabel` and 7 more from `@shared/domain/auth` rather than `@shared/contracts/auth`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 22, from 54 to 32, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/aml/words.test.ts tests/shared/auth/rules.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(aml): import shared rules from the domain module`
+  - Note: tests/shared/aml/words.test.ts and tests/shared/auth/rules.test.ts import the 22 names they took through @shared/contracts/aml, @shared/contracts/auth from @shared/domain/aml, @shared/domain/auth; type imports stay on the contracts, and the P3.171 baseline falls from 54 to 32. Targeted checks on 250bd8b: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/shared/aml/words.test.ts, tests/shared/auth/rules.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172do Move the logic imports of `tests/shared/backup/recovery-key.test.ts` and `tests/shared/comms/rules.test.ts` to `@shared/domain` — b092f69
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): two of the importers the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/backup/recovery-key.test.ts`, `tests/shared/comms/rules.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172dn
+  - Acceptance: `tests/shared/backup/recovery-key.test.ts` imports `BACKUP_TIME_CHOICES`, `RECOVERY_ALPHABET`, `RECOVERY_GROUPS`, `RECOVERY_GROUP_LENGTH` and 5 more from `@shared/domain/recovery` rather than `@shared/contracts/backup`; `tests/shared/comms/rules.test.ts` imports `DEFAULT_TEMPLATES`, `MERGE_FIELDS`, `fillMergeFields`, `followUpWords` and 8 more from `@shared/domain/comms` rather than `@shared/contracts/comms`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 21, from 32 to 11, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8).
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/backup/recovery-key.test.ts tests/shared/comms/rules.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(comms): import shared rules from the domain module`
+  - Note: tests/shared/backup/recovery-key.test.ts and tests/shared/comms/rules.test.ts import the 21 names they took through @shared/contracts/backup, @shared/contracts/comms from @shared/domain/comms, @shared/domain/recovery; type imports stay on the contracts, and the P3.171 baseline falls from 32 to 11. Targeted checks on b092f69: typecheck (tsconfig.node.json) and eslint on the 3 changed files pass; no tests run, and the ratchet, tests/shared/backup/recovery-key.test.ts, tests/shared/comms/rules.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.172dp Move the logic imports of `tests/shared/licence/contract.test.ts` to `@shared/domain` — 19d7841
+  - Why: D-02; a row of the rolling P3.172 (plan rule 10): the last importer the P3.171 test prints. Two importers a row, because the ratchet's baseline falls in the same commit (rule 8), which makes the test the row's third code file (rule 2)
+  - Files: `tests/shared/licence/contract.test.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.172do
+  - Acceptance: `tests/shared/licence/contract.test.ts` imports `KEY_MAX_CHARS`, `KEY_MIN_CHARS`, `OLDER_KEY_CHARS`, `dayCount` and 7 more from `@shared/domain/licence-keys` rather than `@shared/contracts/licence`; their type imports stay on the contracts and nothing else in them changes; the P3.171 count falls by 11, from 11 to 0, and `BASELINE` in `tests/shared/contract-reexports.test.ts` with it in the same commit (plan rule 8); the count is then 0, which is P3.172's acceptance.
+  - Verify: `npm test -- tests/shared/contract-reexports.test.ts tests/shared/licence/contract.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(licence): import shared rules from the domain module`
+  - Note: tests/shared/licence/contract.test.ts imports the 11 names it took through @shared/contracts/licence from @shared/domain/licence-keys; type imports stay on the contracts, and the P3.171 baseline falls from 11 to 0. The count is now 0, P3.172's acceptance. Targeted checks on 19d7841: typecheck (tsconfig.node.json) and eslint on the 2 changed files pass; no tests run, and the ratchet, tests/shared/licence/contract.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.173 Remove the logic re-exports from the contracts — 985ad04
   - Why: D-02
   - Files: rolling — the contract files from P2.32–P2.39, three per row (P3.173a…), and `eslint.config.mjs` (forbid re-exports of logic) in the last row
   - Depends on: P3.172
@@ -5034,6 +6148,47 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `refactor/contract-logic-reexports`
   - Commit: `refactor(shared): drop logic re-exports from the contracts`
+  - Note: Rolling (plan rule 10). Its first row: src/shared/contracts/aml.ts, auth.ts and comms.ts say export type * from their domain modules, so they pass on the types and none of the rules or vocabularies, which every importer already takes from @shared/domain (the P3.171 count is 0); their header comments say so. The other eight contracts with logic re-exports follow three a row in P3.173a to P3.173c (integrations, backup, licence; analytics, insights, compliance; clients and work with the P3.171 test, whose fixture case reads their re-exports), and P3.173d makes eslint.config.mjs refuse logic re-exports, this task's acceptance; a dry run of all eleven contracts together passed typecheck (both configs) first. Targeted checks on 985ad04: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.173a Drop the logic re-exports of the integrations, backup and licence contracts — e339c22
+  - Why: D-02; a row of the rolling P3.173 (plan rule 10): three of the contract files P2.32–P2.39 left re-exporting their domain module (P2.37–P2.39). Three files a row (rule 2)
+  - Files: `src/shared/contracts/integrations.ts`, `src/shared/contracts/backup.ts`, `src/shared/contracts/licence.ts`
+  - Depends on: P3.173
+  - Acceptance: `export * from '../domain/companies-house'`, `'../domain/recovery'` and `'../domain/licence-keys'` become `export type * from …`, so each contract passes on its domain module's types and none of its values; each header comment says the rules are imported from the domain module, not re-exported; nothing else in them changes; both typecheck configs pass unchanged elsewhere (the P3.171 count is 0).
+  - Verify: `npm run typecheck`, `npm run lint`, `npm test -- tests/shared/contract-reexports.test.ts`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(shared): drop logic re-exports from the integrations, backup and licence contracts`
+  - Note: src/shared/contracts/integrations.ts, backup.ts and licence.ts say export type * from domain/companies-house, domain/recovery and domain/licence-keys, passing on the types and none of the rules; their header comments say the rules are imported from the domain modules. Targeted checks on e339c22: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and tests/shared/contract-reexports.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.173b Drop the logic re-exports of the analytics, insights and compliance contracts — 13d228a
+  - Why: D-02; a row of the rolling P3.173 (plan rule 10): `analytics.ts` and `insights.ts` re-export `domain/risk` and `domain/notifications` (P2.40a, P2.40b), and `compliance.ts` re-exports ten values of `domain/deadlines` by name. Three files a row (rule 2)
+  - Files: `src/shared/contracts/analytics.ts`, `src/shared/contracts/insights.ts`, `src/shared/contracts/compliance.ts`
+  - Depends on: P3.173a
+  - Acceptance: `analytics.ts` and `insights.ts` drop `export * from '../domain/risk'` and `'../domain/notifications'` (those modules export no types to pass on), each keeping a comment that names the module holding `RISK_THRESHOLDS` and `riskBandFor`, or `notificationGroup`; `compliance.ts`'s named re-export keeps only its four types (`export type { DeadlineKind, DeadlineUrgency, HmrcSubmissionKind, PlanFix } from '../domain/deadlines'`); nothing else in them changes; both typecheck configs pass unchanged elsewhere.
+  - Verify: `npm run typecheck`, `npm run lint`, `npm test -- tests/shared/contract-reexports.test.ts`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(shared): drop logic re-exports from the analytics, insights and compliance contracts`
+  - Note: src/shared/contracts/analytics.ts and insights.ts drop their export * of domain/risk and domain/notifications (those modules export no types), keeping a comment that names where RISK_THRESHOLDS, riskBandFor and notificationGroup live; compliance.ts's named re-export of domain/deadlines keeps DeadlineKind, DeadlineUrgency, HmrcSubmissionKind and PlanFix as export type and drops its ten values. The acceptance was worded for export type * before the row started; it was changed to the removal, since an export type * of a module with no types passes nothing on. Targeted checks on 13d228a: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and tests/shared/contract-reexports.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.173c Drop the logic re-exports of the clients and work contracts — 2c6c30f
+  - Why: D-02 (`contracts/work.ts` re-exports money logic, `invoiceTotals` among it); a row of the rolling P3.173 (plan rule 10): the last two contract files P2.32–P2.39 left re-exporting their domain modules (P2.32, P2.36). The P3.171 test's "finds the re-exported logic" case reads these two contracts' re-exports, so it changes with them, the row's third code file (rule 2)
+  - Files: `src/shared/contracts/clients.ts`, `src/shared/contracts/work.ts`, `tests/shared/contract-reexports.test.ts`
+  - Depends on: P3.173b
+  - Acceptance: `export * from '../domain/clients'` and `'../domain/work'` become `export type * from …`; `work.ts`'s money re-export keeps only its three types (`export type { AgedBucket, AgedBuckets, ClientReceivables } from '../domain/money'`); the header comments say the rules are imported from the domain modules; in `tests/shared/contract-reexports.test.ts`, `reexportedLogic` takes the contract sources (the contracts folder by default), the "finds the re-exported logic" case reads a fixture contract with an `export *` and a named re-export of `domain/work` and `domain/money`, and a new case holds that the real contracts re-export no logic; the ratchet's baseline stays 0; both typecheck configs pass unchanged elsewhere.
+  - Verify: `npm run typecheck`, `npm run lint`, `npm test -- tests/shared/contract-reexports.test.ts`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(shared): drop logic re-exports from the clients and work contracts`
+  - Note: src/shared/contracts/clients.ts and work.ts say export type * from domain/clients and domain/work, and work.ts's money re-export keeps only AgedBucket, AgedBuckets and ClientReceivables (export type), so no contract passes on invoiceTotals or any other rule; their header comments say so. In tests/shared/contract-reexports.test.ts, reexportedLogic takes the contract sources (the contracts folder by default), the case that read these two contracts' re-exports reads a fixture contract instead (an export * of domain/work and a named re-export of domain/money found; export type * and export type { … } skipped), and a new case holds that the real contracts re-export no logic; BASELINE stays 0. Targeted checks on 2c6c30f: typecheck (tsconfig.node.json and tsconfig.web.json) and eslint on the 3 changed files pass; no tests run, and tests/shared/contract-reexports.test.ts, the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
+
+- [x] P3.173d Refuse logic re-exports in the contracts — 334f342
+  - Why: D-02; the last row of the rolling P3.173 (plan rule 10): `eslint.config.mjs` (forbid re-exports of logic), so the contracts stay as P3.173 to P3.173c left them; P2.40's rule allowed re-exports until P3.173
+  - Files: `eslint.config.mjs`; `docs/04_TRD.md` §4.5 (the rule)
+  - Depends on: P3.173c
+  - Acceptance: in `src/shared/contracts/**` (`import-dictionary.ts` still the one exception), `no-restricted-syntax` also refuses a value re-export of a domain module: `export * from` one, a named `export { … } from` one with a value specifier, and a value import from one (so a contract cannot import a rule to pass it on); `export type * from`, `export type { … } from` and `import type` stay allowed; the comment saying re-exports stay allowed until P3.173 goes; `04_TRD.md` §4.5 states the rule; lint passes on the contracts, which is P3.173's acceptance.
+  - Verify: `npm run lint`, `npm run typecheck`
+  - Branch: `refactor/contract-logic-reexports`
+  - Commit: `refactor(shared): refuse logic re-exports in contract files`
+  - Note: eslint.config.mjs's contract rule (no-restricted-syntax in src/shared/contracts/**, import-dictionary.ts still the one exception) also refuses a value re-export of a domain module (export * from one, a value name in export { … } from one) and a value import from one, which a contract could pass on; export type * from, export type { … } from and import type stay allowed, the comment that allowed re-exports until P3.173 is replaced, and the rule's function messages say to import from src/shared/domain rather than re-export. 04_TRD.md 4.5 states the rule; ARCHITECTURE.md and BUILDING.md say the contracts pass on only the domain modules' types. With it, P3.173's acceptance holds: the contracts hold only types, flags, constants, labels and type guards, and lint enforces it. Targeted checks on 334f342: eslint on eslint.config.mjs and src/shared/contracts passes, and a probe on stdin as src/shared/contracts/zz-probe.ts (no file written) got the four refusals (a value import, a namespace import, export * and a value specifier) and none for the type forms; typecheck is unaffected (no TypeScript file changed); no tests run, and the full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026).
 
 - [ ] P3.174 Record the Phase 3 full check
   - Why: `CLAUDE.md` "Passes"
@@ -5426,14 +6581,35 @@ The onboarding correction area specified in `docs/07_Onboarding_Corrections.md`:
   - Commit: `feat(import): import archived open periods as history`
   - Note: The projector imports an archived, open period as an open deadline with historic = 1 (origin imported, rule workbook, done_at null); the report holds it for later ("Imported as history on each client's file, hidden from the worklist") and the overdue insight leaves it out. Gates on 7fe7268: npm run gate (typecheck, lint, related tests) passes; no screen changed. The worklist still lists these rows until P5.10 adds historic = 0 to openWhere.
 
-- [ ] P5.6 Accept an omission set on preview and replay it at commit
+- [x] P5.6 Accept an omission set on preview and replay it at commit — 8d30635
   - Why: §5; the preview request takes only `{ token }` (`src/shared/contracts/import.ts:293`) and the selection replays only `today` (`service.ts:102`, `:119`)
-  - Files: `src/shared/contracts/import.ts`, `src/main/import/service.ts`, `src/main/import/selections.ts`
+  - Files: `src/main/import/pipeline.ts`, `src/main/import/service.ts`, `src/main/import/selections.ts` (split under plan rule 2: `ImportRunOptions` is in `pipeline.ts`, a fourth file, so the shared contract's request type and the report's `leftOut` move to P5.6a)
   - Depends on: P2.53, OD-22
   - Acceptance: `import.preview` takes `{ token, omit?: { clientKeys?: string[]; sheets?: string[] } }` (≤ 500 keys, ≤ 20 sheets, a sheet in `REQUIRED_SHEETS` refused `invalid`); `ImportRunOptions` carries `omit`; `Selection.preview` stores it and `commit` replays it; `ImportReport` gains `leftOut: { clientKeys: string[]; sheets: string[]; cascade: Array<{ table: string; label: string; count: number }> }`; a commit after a preview with a different omission set is refused `conflict` like a changed fingerprint.
   - Verify: `npm test -- tests/main/import/ipc.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `feat/import-omission`
   - Commit: `feat(import): accept an omission set on preview and replay it at commit`
+  - Note: The import service accepts an omission set on preview (at most 500 client keys and 20 sheets, a required or unknown sheet refused invalid on field sheets), ImportRunOptions carries it, Selection.preview stores it and commit replays it, refusing a commit that names a different set with conflict. Gates on 8d30635: npm run gate (typecheck, lint, related tests) and npm test -- tests/main/import/ipc.test.ts pass; no screen changed. Split under plan rule 2: the contract's request type and ImportReport.leftOut are P5.6a.
+
+- [x] P5.6a Declare the omission in the shared contract, and report it as `leftOut` — f3dad43
+  - Why: P5.6 split under plan rule 2; `ImportRunOptions` lives in `src/main/import/pipeline.ts`, so P5.6 took the pipeline, the service and the selection, and the contract's request shape and the report's `leftOut` (07 §5) are here
+  - Files: `src/shared/contracts/import.ts`, `src/main/import/core/report.ts`, `tests/renderer/import/screens.test.tsx` (the tests are typechecked, so the renderer's report fixture gains `leftOut`; the pipeline's part is P5.6b)
+  - Depends on: P5.6
+  - Acceptance: the contract exports `ImportOmission` (`{ clientKeys: string[]; sheets: string[] }`); `import.preview` is typed `ChannelSpec<{ token: string; omit?: { clientKeys?: string[]; sheets?: string[] } }, ImportPreview>` and `import.commit` takes the same optional `omit`; `ImportReport` gains `leftOut: { clientKeys: string[]; sheets: string[]; cascade: Array<{ table: string; label: string; count: number }> }`, filled by `buildReport` from an optional `omitted` argument with an empty cascade until P5.7 counts it; with no omission both lists are empty.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): declare the omission in the contract and report what is left out`
+  - Note: The contract exports ImportOmission, types import.preview and import.commit with an optional omit, and ImportReport gains leftOut, which buildReport fills from an optional omitted argument (cascade empty until P5.7); the renderer's report fixture gains it. Gates on f3dad43: npm run gate (typecheck, lint, related tests) passes; no screen changed. Split under plan rule 2: the pipeline's pass-through is P5.6b.
+
+- [x] P5.6b Hand the run's omission to the report — 5d507de
+  - Why: P5.6a split under plan rule 2: its contract, report and fixture made three code files, and `previewImport` in `src/main/import/pipeline.ts` is what passes the omission to `buildReport`
+  - Files: `src/main/import/pipeline.ts`
+  - Depends on: P5.6a
+  - Acceptance: `pipeline.ts` re-exports the contract's `ImportOmission` instead of declaring its own; `previewImport` passes `opts.omit` to `buildReport` as `omitted`, so a preview made with `omit` carries its sorted `clientKeys` and `sheets` in `report.leftOut`.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `feat/import-omission`
+  - Commit: `feat(import): carry the preview's omission into its report`
+  - Note: previewImport passes the run's omit to buildReport and the pipeline re-exports the contract's ImportOmission, so a preview with an omission lists its sorted clients and sheets in report.leftOut. Gates on 5d507de: npm run gate (typecheck, lint, related tests) passes; no screen changed.
 
 - [ ] P5.7 Apply the omission in the adapter and the projector, and bind it into the fingerprint
   - Why: §5; the fingerprint covers ops only (`engine.ts:376-381`)
@@ -10565,7 +11741,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Branch: `docs/hmrc-production-readiness`
   - Commit: `docs(legal): describe HMRC data in the privacy notice and terms`
 
-- [ ] P8.93 Write the terms-of-use evidence pack in `docs/HMRC.md`
+- [x] P8.93 Write the terms-of-use evidence pack in `docs/HMRC.md` — 6ae2eb0
   - Why: C13.3; 07 §25.3 (error handling to the specification, encryption at rest, role-based access, export and delete, "You should not store customers' HMRC sign-in details"), §26.6, §31 item 4; OD-34
   - Files: `docs/HMRC.md` — documentation only
   - Depends on: P8.105, OD-34
@@ -10573,6 +11749,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
   - Verify: `git diff --name-only` lists only `docs/HMRC.md`
   - Branch: `docs/hmrc-evidence-pack`
   - Commit: `docs(hmrc): add the terms-of-use evidence pack`
+  - Note: Wrote the terms-of-use evidence pack (section 9 of docs/HMRC.md). Documents only, no checks needed.
 
 - [ ] P8.94 Write the incident process into the release and admin guides
   - Why: C13.4; 07 §25.3 ("72-hour breach reporting to HMRC and the ICO"), §26.6

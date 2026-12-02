@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BILLING_LIMITS } from '@shared/contracts/work'
+import { BILLING_LIMITS } from '@shared/domain/work'
 import { MAX_INVOICE_LINES, dueDateProblem, lineAmountProblem, lineCountProblem, lineDescriptionProblem, validateInvoiceInput } from '@shared/domain/invoices'
 
 const line = (description: string | null, netPence: number | null): { description: string | null; netPence: number | null } => ({ description, netPence })

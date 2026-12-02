@@ -33,7 +33,7 @@
  * section at the end of this file. The key format itself is unchanged.
  */
 import { createCipheriv, createDecipheriv, hkdfSync, type KeyObject } from 'node:crypto'
-import { KEY_ALPHABET, OLDER_KEY_CHARS, groupKey, normaliseKeyText } from '../../shared/contracts/licence'
+import { KEY_ALPHABET, OLDER_KEY_CHARS, groupKey, normaliseKeyText } from '../../shared/domain/licence-keys'
 import { verifyEd25519 } from './ed25519'
 
 export const FORMAT_VERSION = 2

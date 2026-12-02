@@ -23,7 +23,7 @@ import {
   type SubmissionOutcome,
   type SubmissionSaveResult
 } from '@shared/contracts/compliance'
-import { normaliseTaxYear } from '@shared/contracts/clients'
+import { normaliseTaxYear } from '@shared/domain/clients'
 import { compareDates, formatCivilDate, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KIND_INFO, HMRC_SUBMISSION_KINDS, HMRC_SUBMISSION_LABELS, SUBMISSION_BY_TAX_YEAR, deadlinePeriod, doneWord, type DeadlineKind, type HmrcSubmissionKind } from '@shared/domain/deadlines'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'

@@ -8,7 +8,7 @@
  * Anything a person can fix is refused with a plain sentence naming the
  * field. Owned by the comms domain.
  */
-import { COMMS_LIMITS } from '@shared/contracts/comms'
+import { COMMS_LIMITS } from '@shared/domain/comms'
 import { invalid } from '../ipc/errors'
 
 export const MAX_SUBJECT = COMMS_LIMITS.subject

@@ -4,7 +4,8 @@
  * form, and is recorded in the client's conversation as opened — whether it
  * was then sent isn't known. Owned by the comms domain.
  */
-import { COMMS_LIMITS, whatsappLink, whatsappNumber, type WhatsAppResult } from '@shared/contracts/comms'
+import type { WhatsAppResult } from '@shared/contracts/comms'
+import { COMMS_LIMITS, whatsappLink, whatsappNumber } from '@shared/domain/comms'
 import type { Actor } from '@shared/domain/roles'
 import type { Db } from '../../db/connection'
 import { UserFacingError, invalid } from '../../ipc/errors'

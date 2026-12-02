@@ -13,25 +13,21 @@
  *              look after; open tasks follow a client given to someone else
  *   audit      every change, with the values before and after
  */
-import {
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  isOpenTaskStatus,
-  taskGroup,
-  type ClientTasks,
-  type SaveTaskInput,
-  type TaskAssigneeFilter,
-  type TaskFacets,
-  type TaskGroup,
-  type TaskInput,
-  type TaskList,
-  type TaskListQuery,
-  type TaskPriority,
-  type TaskRow,
-  type TaskStatus,
-  type TaskSummary,
-  BILLING_LIMITS
+import type {
+  ClientTasks,
+  SaveTaskInput,
+  TaskAssigneeFilter,
+  TaskFacets,
+  TaskGroup,
+  TaskInput,
+  TaskList,
+  TaskListQuery,
+  TaskPriority,
+  TaskRow,
+  TaskStatus,
+  TaskSummary
 } from '@shared/contracts/work'
+import { TASK_PRIORITIES, TASK_STATUSES, isOpenTaskStatus, taskGroup, BILLING_LIMITS } from '@shared/domain/work'
 import type { DeadlineStatus } from '@shared/contracts/compliance'
 import { addDays, daysBetween, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { DEADLINE_KINDS, DEADLINE_KIND_INFO, deadlinePeriod, type DeadlineKind } from '@shared/domain/deadlines'

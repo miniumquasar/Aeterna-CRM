@@ -5,7 +5,8 @@
  */
 import { useState } from 'react'
 import { CircleCheck } from 'lucide-react'
-import { ISSUE_VIEWS, ISSUE_VIEW_LABELS, type DataIssue, type IssueView } from '@shared/contracts/aml'
+import type { DataIssue, IssueView } from '@shared/contracts/aml'
+import { ISSUE_VIEWS, ISSUE_VIEW_LABELS } from '@shared/domain/aml'
 import { GlassCard, Loading, Segmented, type RowKey } from '@renderer/components/ui'
 import { useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'

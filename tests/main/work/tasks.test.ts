@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { matches, words } from '@main/records/work/common'
 import type { PersonRef } from '@shared/contracts/clients'
-import { taskGroup, type TaskFacets, type TaskGroup, type TaskListQuery, type TaskPriority, type TaskRow } from '@shared/contracts/work'
+import type { TaskFacets, TaskGroup, TaskListQuery, TaskPriority, TaskRow } from '@shared/contracts/work'
+import { taskGroup } from '@shared/domain/work'
 import { TODAY, manager, partner, practice, staff, type Practice } from './helpers'
 
 const GROUP_ORDER: Record<TaskGroup, number> = { overdue: 0, today: 1, week: 2, later: 3, none: 4 }

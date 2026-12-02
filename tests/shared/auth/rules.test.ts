@@ -12,7 +12,7 @@ import {
   usernameProblem,
   utrChecksumOk,
   vatChecksumOk
-} from '@shared/contracts/auth'
+} from '@shared/domain/auth'
 
 describe('passwords', () => {
   it.each([

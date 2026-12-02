@@ -6,7 +6,7 @@
  * the work domain.
  */
 import { CircleCheck, Hourglass, ListChecks, Receipt } from 'lucide-react'
-import { INVOICE_KIND_LABELS, INVOICE_STANDING_LABELS, taskDueWords } from '@shared/contracts/work'
+import { INVOICE_KIND_LABELS, INVOICE_STANDING_LABELS, taskDueWords } from '@shared/domain/work'
 import { formatCivilDate } from '@shared/domain/dates'
 import { call } from '@renderer/lib/api'
 import { formatAmountText } from '@renderer/lib/format'

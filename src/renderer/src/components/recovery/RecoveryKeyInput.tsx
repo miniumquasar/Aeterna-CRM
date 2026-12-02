@@ -14,7 +14,7 @@
  */
 import { useId, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Check } from 'lucide-react'
-import { RECOVERY_GROUPS, RECOVERY_GROUP_LENGTH, checkRecoveryGroup, normaliseRecoveryText, recoverySymbol } from '@shared/contracts/backup'
+import { RECOVERY_GROUPS, RECOVERY_GROUP_LENGTH, checkRecoveryGroup, normaliseRecoveryText, recoverySymbol } from '@shared/domain/recovery'
 import { cx } from '../../lib/cx'
 
 export const emptyRecoveryGroups = (): string[] => Array.from({ length: RECOVERY_GROUPS }, () => '')

@@ -4,7 +4,8 @@
  * client file finds it as it was. Owned by the work domain.
  */
 import { create } from 'zustand'
-import { TASK_PRIORITIES, type TaskAssigneeFilter, type TaskPriority, type TaskRow } from '@shared/contracts/work'
+import type { TaskAssigneeFilter, TaskPriority, TaskRow } from '@shared/contracts/work'
+import { TASK_PRIORITIES } from '@shared/domain/work'
 import type { RouteParams } from '@renderer/navigation/routes'
 
 /** The dialog a link asked for: a new task (for a client, about a deadline), a task to change, or one by id. */

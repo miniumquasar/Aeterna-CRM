@@ -10,7 +10,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, FileSpreadsheet, SearchX, UserPlus, Users, X } from 'lucide-react'
-import { CLIENT_TYPES, CLIENT_TYPE_LABELS, formatYearEnd, type ClientListItem, type ClientListQuery, type ClientSortKey } from '@shared/contracts/clients'
+import type { ClientListItem, ClientListQuery, ClientSortKey } from '@shared/contracts/clients'
+import { CLIENT_TYPES, CLIENT_TYPE_LABELS, formatYearEnd } from '@shared/domain/clients'
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, CLIENT_VIEW_LABELS, NO_LONGER_STATUSES, isClientStatus, type ClientStatus, type ClientView } from '@shared/domain/client-status'
 import { roleAtLeast } from '@shared/domain/roles'
 import {

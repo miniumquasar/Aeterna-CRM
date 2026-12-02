@@ -5,7 +5,8 @@
  */
 import { useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
-import { CLIENT_TYPES, CLIENT_TYPE_LABELS, codeProblem, emailProblem, phoneProblem, typeFromName, type ClientType } from '@shared/contracts/clients'
+import type { ClientType } from '@shared/contracts/clients'
+import { CLIENT_TYPES, CLIENT_TYPE_LABELS, codeProblem, emailProblem, phoneProblem, typeFromName } from '@shared/domain/clients'
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, type ClientStatus } from '@shared/domain/client-status'
 import { Field, GlassButton, Select, TextInput, toast } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'

@@ -14,7 +14,7 @@ import {
   setStopDates,
   type ClientChange
 } from '@main/records/clients'
-import { REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { STOP_DATES_REFUSAL } from '@shared/contracts/clients'
 import { TEST_PASSWORD } from '../../helpers/db'
 import { NOW, manager, partner, practice, staff } from './helpers'

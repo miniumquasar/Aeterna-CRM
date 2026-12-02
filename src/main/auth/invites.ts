@@ -12,6 +12,14 @@
  *    INVITE_ATTEMPT_LIMIT in INVITE_ATTEMPT_WINDOW_MS, the window must wait.
  */
 import { createHash, randomInt } from 'node:crypto'
+import type {
+  AcceptInviteInput,
+  InviteCreated,
+  InviteInput,
+  InvitePreview,
+  PendingInvite,
+  RenewInviteInput
+} from '@shared/contracts/auth'
 import {
   DEFAULT_INVITE_DAYS,
   INVITE_ALPHABET,
@@ -19,14 +27,8 @@ import {
   INVITE_EXPIRY_CHOICES,
   formatInviteCode,
   normaliseInviteCode,
-  suggestUsername,
-  type AcceptInviteInput,
-  type InviteCreated,
-  type InviteInput,
-  type InvitePreview,
-  type PendingInvite,
-  type RenewInviteInput
-} from '@shared/contracts/auth'
+  suggestUsername
+} from '@shared/domain/auth'
 import { formatInstant } from '@shared/domain/dates'
 import { isRole, type Actor, type Role } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'

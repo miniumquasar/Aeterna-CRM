@@ -5,7 +5,7 @@
  * proofs bound to the session.
  */
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_IDLE_MINUTES, IDLE_GRACE_SECONDS, REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/contracts/auth'
+import { DEFAULT_IDLE_MINUTES, IDLE_GRACE_SECONDS, REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { requireRecentReauth } from '@main/auth'
 import { endIdleSessions, trackWindowSession } from '@main/auth/sessions'
 import { UserFacingError } from '@main/ipc/errors'

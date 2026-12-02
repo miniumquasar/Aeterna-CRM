@@ -8,6 +8,16 @@
  */
 import { useId, useState, type FormEvent } from 'react'
 import { ShieldAlert, Trash2, TriangleAlert } from 'lucide-react'
+import type {
+  AmlCheck,
+  AmlCheckKind,
+  CddOutcome,
+  IdEvidenceType,
+  PepOutcome,
+  RiskLevel,
+  SanctionsOutcome,
+  VerificationMethod
+} from '@shared/contracts/aml'
 import {
   AML_CHECK_KINDS,
   AML_CHECK_KIND_HINTS,
@@ -27,16 +37,8 @@ import {
   SCREENING_NEEDS_EDD,
   VERIFICATION_METHODS,
   VERIFICATION_METHOD_LABELS,
-  reviewDateFor,
-  type AmlCheck,
-  type AmlCheckKind,
-  type CddOutcome,
-  type IdEvidenceType,
-  type PepOutcome,
-  type RiskLevel,
-  type SanctionsOutcome,
-  type VerificationMethod
-} from '@shared/contracts/aml'
+  reviewDateFor
+} from '@shared/domain/aml'
 import { todayInLondon } from '@shared/domain/dates'
 import { Checkbox, DateInput, Field, GlassButton, GlassModal, GlassPanel, Reference, Segmented, Select, TextArea, TextInput, toast, useConfirm } from '@renderer/components/ui'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'

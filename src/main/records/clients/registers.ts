@@ -20,6 +20,27 @@
  *   audit       every change, with the values before and after, in the same
  *               transaction, naming the client it was about.
  */
+import type {
+  ClientLink,
+  ClientMember,
+  ClientRegisters,
+  DeclarationStatus,
+  FilingRoute,
+  IncomeSource,
+  IncomeSourceKind,
+  LinkKind,
+  MemberKind,
+  OtherName,
+  OtherNameKind,
+  PayrollFrequency,
+  PayrollScheme,
+  PayrollStatus,
+  PayrollYear,
+  PensionScheme,
+  RtiStatus,
+  SaRegistration,
+  SaStatus
+} from '@shared/contracts/clients'
 import {
   CLIENT_LIMITS,
   DECLARATION_STATUSES,
@@ -39,27 +60,8 @@ import {
   emailProblem,
   linkSentence,
   normaliseTaxYear,
-  phoneProblem,
-  type ClientLink,
-  type ClientMember,
-  type ClientRegisters,
-  type DeclarationStatus,
-  type FilingRoute,
-  type IncomeSource,
-  type IncomeSourceKind,
-  type LinkKind,
-  type MemberKind,
-  type OtherName,
-  type OtherNameKind,
-  type PayrollFrequency,
-  type PayrollScheme,
-  type PayrollStatus,
-  type PayrollYear,
-  type PensionScheme,
-  type RtiStatus,
-  type SaRegistration,
-  type SaStatus
-} from '@shared/contracts/clients'
+  phoneProblem
+} from '@shared/domain/clients'
 import { noLongerLabel } from '@shared/domain/client-status'
 import {
   MAX_REFERENCE_LENGTH,

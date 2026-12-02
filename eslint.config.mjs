@@ -139,8 +139,10 @@ export default tseslint.config(
   },
   // Contract files hold channel types, flags, constants, label maps and is… type
   // guards; anything that computes a business value lives in src/shared/domain
-  // (docs/04_TRD.md §4.5). Re-exports (export * from, export { … } from) stay
-  // allowed until P3.173 removes them.
+  // (docs/04_TRD.md §4.5). A contract passes on only a domain module's types
+  // (export type * from, export type { … } from, import type); since P3.173 a
+  // value re-export of one, or a value import from one that it could pass on,
+  // is refused, so importers take the rules from @shared/domain.
   {
     files: ['src/shared/contracts/**/*.ts'],
     // import-dictionary.ts is the data dictionary the schema tests check against
@@ -161,7 +163,20 @@ export default tseslint.config(
         {
           selector:
             'ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name!=/^is[A-Z]/][init.type=/^(ArrowFunctionExpression|FunctionExpression)$/]',
-          message: 'Contracts hold types, flags, constants, labels and is… guards; put this function in src/shared/domain and re-export it (docs/04_TRD.md §4.5).'
+          message: 'Contracts hold types, flags, constants, labels and is… guards; put this function in src/shared/domain and import it from there (docs/04_TRD.md §4.5).'
+        },
+        {
+          selector: 'ExportAllDeclaration[exportKind="value"][source.value=/(^|\\W)domain\\W/]',
+          message: 'Contracts pass on only the types of src/shared/domain: write export type * from it, and import its rules from @shared/domain (docs/04_TRD.md §4.5).'
+        },
+        {
+          selector: 'ExportNamedDeclaration[exportKind="value"][source.value=/(^|\\W)domain\\W/] > ExportSpecifier[exportKind="value"]',
+          message: 'Contracts pass on only the types of src/shared/domain: re-export this with export type, or import it from @shared/domain where it is used (docs/04_TRD.md §4.5).'
+        },
+        {
+          selector:
+            'ImportDeclaration[importKind="value"][source.value=/(^|\\W)domain\\W/] > :matches(ImportSpecifier[importKind="value"], ImportDefaultSpecifier, ImportNamespaceSpecifier)',
+          message: 'Contracts take only types from src/shared/domain (import type), so they cannot pass its rules on (docs/04_TRD.md §4.5).'
         }
       ]
     }
