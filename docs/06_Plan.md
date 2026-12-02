@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build`; the app's code is as at `361db9b` · **Last recorded pass:** 312, on `c150532` (the full check of `refactor/presenter-lint`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/build-tool-advisories`, from the integration branch at `efa6957`; the app's code is as at `f0cd4eb` · **Last recorded pass:** 312, on `c150532` (the full check of `refactor/presenter-lint`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 126 of 128 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 33 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1353 of 1451 done** |
+| **All** | | **1354 of 1451 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (74 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 421 (421 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 92 (90 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 141 (139 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (329 done) | Stage 5 done | S6.5 |
@@ -726,7 +726,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `chore(deps): upgrade vitest past the tinypool advisory`
   - Note: vitest 3.2.7 -> 5.1.0; npm audit lists no vitest/tinypool advisory, no config change needed, full npm test under Electron's Node passes 3,890 tests (same as before). Gates on 4258271: npm run gate (typecheck, lint, related tests) pass.
 
-- [ ] P1.10a Clear the cross-spawn advisory in the build tools, and measure tar's
+- [x] P1.10a Clear the cross-spawn advisory in the build tools, and measure tar's — f0cd4eb
   - Why: GAP-TRD-03 and GAP-TRD-04's audit gate (P1.12a). Measured on 2 Dec 2026: `npm audit --audit-level=high` exits 1 on the whole tree, so GitHub's `Build` run stops at its second audit step on every push. Two packages, both under the build tools and neither shipped (`npm audit --omit=dev --audit-level=high` exits 0): `cross-spawn` 7.0.6 (critical, GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files; fixed in 7.1.0; under `eslint`, `builder-util` and `@electron/rebuild`), and `tar` 7.5.22 (high, eighteen advisories; under `app-builder-lib` and `node-gyp`). `cross-spawn` 7.1.2 and `tar` 7.5.24 are inside the ranges their dependents ask for. `tar` 7.5.24 clears one advisory (GHSA-ph3c-p786-j4rp); the other seventeen are fixed only in `tar` 8, and no release of `app-builder-lib` (26.18.0) or `node-gyp` (13.1.0) asks for it (`^7.5.7` both)
   - Files: `package-lock.json`
   - Depends on: P1.10
@@ -734,6 +734,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm ci`, `npm audit --audit-level=critical`, `npm audit --omit=dev --audit-level=high`, `npm run gate`, `npm run dist:win:linux`
   - Branch: `chore/build-tool-advisories`
   - Commit: `chore(deps): clear the cross-spawn advisory in the build tools`
+  - Note: cross-spawn 7.0.6 to 7.1.2 and tar 7.5.22 to 7.5.24 through the lockfile alone; package.json unchanged. On f0cd4eb: npm ci succeeds; npm audit --audit-level=critical exits 0 on the whole tree (14 moderate and tar left) and npm audit --omit=dev --audit-level=high exits 0; node-gyp install unpacks the Node 22.23.5 headers; npm run gate passes (typecheck, lint; no source file differs, so no related test); npm run dist:win:linux builds the unsigned installer (92.9 MB, SHA-256 bca18ccb…facd22f9), with the Windows build of the database module and the fuses as asked. Tried and not kept: an overrides entry forcing tar 8.0.5, with which node-gyp install fails (TypeError: extract needs input or file). 04_TRD §2.7 records it. The whole-tree audit step stays at high and still fails on tar alone: OD-122, P1.10b.
 
 - [ ] P1.10b Do what the owner chooses for tar under the build tools
   - Why: OD-122. After P1.10a the whole-tree audit step of `build.yml` fails on `tar` 7.5.24 alone (seventeen advisories fixed only in `tar` 8, which `node-gyp` cannot use), so GitHub's `Build` run is red on every push, and the tasks that need a green run wait
