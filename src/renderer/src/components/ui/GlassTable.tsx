@@ -4,11 +4,13 @@
  * selection, an optional highlighted row (the one a link points at, brought
  * into view), and an empty state when there are no rows. Figures are
  * tabular, so columns of money and dates line up; rows follow Settings →
- * Appearance → Density (44px Comfortable, 32px Compact).
+ * Appearance → Density (44px Comfortable, 32px Compact). The sort and the
+ * focused row live in useGlassTable (lib/design/glassTable.ts).
  */
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { cx } from '../../lib/cx'
+import { useGlassTable } from '../../lib/design/glassTable'
 import { Checkbox } from './Checkbox'
 import { Loading } from './Loading'
 
@@ -77,16 +79,6 @@ export interface GlassTableProps<T> {
   className?: string
 }
 
-const collator = new Intl.Collator('en-GB', { numeric: true, sensitivity: 'base' })
-
-function compare(a: string | number | null | undefined, b: string | number | null | undefined): number {
-  const aEmpty = a === null || a === undefined || a === ''
-  const bEmpty = b === null || b === undefined || b === ''
-  if (aEmpty || bEmpty) return aEmpty === bEmpty ? 0 : aEmpty ? 1 : -1
-  if (typeof a === 'number' && typeof b === 'number') return a - b
-  return collator.compare(String(a), String(b))
-}
-
 const HIDE: Record<NonNullable<Column<unknown>['hideBelow']>, string> = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' }
 const ALIGN = { start: 'text-left', end: 'text-right', center: 'text-center' } as const
 
@@ -120,82 +112,24 @@ export function GlassTable<T>({
   dense = false,
   className
 }: GlassTableProps<T>): JSX.Element {
-  const [ownSort, setOwnSort] = useState<SortState | null>(initialSort)
-  const sort = controlledSort !== undefined ? controlledSort : ownSort
-  const [focusIndex, setFocusIndex] = useState(0)
-  const body = useRef<HTMLTableSectionElement>(null)
+  const { sort, sorted, setSort, body, activeIndex, onRowFocus, onRowKey, toggle } = useGlassTable({
+    rows,
+    columns,
+    rowKey,
+    sort: controlledSort,
+    onSortChange,
+    initialSort,
+    selectedKeys,
+    onSelectionChange,
+    onRowClick
+  })
   const selectable = selectedKeys !== undefined && onSelectionChange !== undefined
-
-  const sorted = useMemo(() => {
-    if (!sort) return rows
-    const column = columns.find((c) => c.id === sort.columnId)
-    if (!column?.sortValue) return rows
-    const value = column.sortValue
-    const out = [...rows].sort((a, b) => compare(value(a), value(b)))
-    return sort.direction === 'desc' ? out.reverse() : out
-  }, [rows, columns, sort])
-
-  const setSort = (columnId: string): void => {
-    const next: SortState | null =
-      sort?.columnId !== columnId ? { columnId, direction: 'asc' } : sort.direction === 'asc' ? { columnId, direction: 'desc' } : null
-    if (onSortChange) onSortChange(next)
-    if (controlledSort === undefined) setOwnSort(next)
-  }
-
-  const focusRow = (index: number): void => {
-    const clamped = Math.max(0, Math.min(sorted.length - 1, index))
-    setFocusIndex(clamped)
-    body.current?.querySelectorAll<HTMLTableRowElement>('tr[data-row]')[clamped]?.focus()
-  }
-
-  const onRowKey = (event: KeyboardEvent<HTMLTableRowElement>, row: T, index: number): void => {
-    if (event.target !== event.currentTarget) return
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault()
-        focusRow(index + 1)
-        break
-      case 'ArrowUp':
-        event.preventDefault()
-        focusRow(index - 1)
-        break
-      case 'Home':
-        event.preventDefault()
-        focusRow(0)
-        break
-      case 'End':
-        event.preventDefault()
-        focusRow(sorted.length - 1)
-        break
-      case 'Enter':
-        if (onRowClick) {
-          event.preventDefault()
-          onRowClick(row)
-        }
-        break
-      case ' ':
-        if (selectable) {
-          event.preventDefault()
-          toggle(rowKey(row))
-        }
-        break
-    }
-  }
-
-  const toggle = (key: RowKey): void => {
-    if (!selectable) return
-    const next = new Set(selectedKeys)
-    if (next.has(key)) next.delete(key)
-    else next.add(key)
-    onSelectionChange(next)
-  }
 
   const allKeys = sorted.map(rowKey)
   const selectedCount = selectable ? allKeys.filter((k) => selectedKeys.has(k)).length : 0
   const cellPad = dense ? 'px-3 py-1' : 'px-4 py-1.5'
   const rowHeight = dense ? 'h-8' : 'h-row'
   const headerCell = cx('border-b hairline', stickyHeader && 'glass-header sticky top-0 z-10')
-  const activeIndex = Math.min(focusIndex, Math.max(0, sorted.length - 1))
 
   return (
     // The frame draws the glass and its shadow; the box inside it scrolls. A sticky header's frosted
@@ -286,7 +220,7 @@ export function GlassTable<T>({
                     aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={(e) => onRowKey(e, row, index)}
-                    onFocus={() => setFocusIndex(index)}
+                    onFocus={() => onRowFocus(index)}
                     data-selected={selected || undefined}
                     data-highlighted={highlighted || undefined}
                     className={cx(
