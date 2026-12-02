@@ -1097,9 +1097,9 @@ Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm 
 | Access matrix | Every channel classified *public*, *no client data* or *client-scoped* (public exactly when `auth: 'public'`): a public or no-client-data one by its entry in `ACCESS`, a client-scoped one by the `proveClientScoping()` fixture that proves it (an unassigned member of staff refused or left out, the assigned one, a manager and a partner served; P1.47a), the pending list that held the unproved ones (172 of 279 channels on 3 Nov 2026, P1.42; 10 after P1.47) empty since P1.47d, its baseline 0, so a client-scoped channel no fixture proves fails | `tests/main/access-matrix.test.ts`, `tests/helpers/access.ts` |
 | Slots | Every route, settings section, client-file tab and setup step renders without `console.error` | `tests/renderer/slots.test.tsx` |
 | Network | Integrations are tested against stand-ins (`HttpGet`, `Connect`, `FetchLike`, a local SMTP server with a throwaway certificate); no test calls a real service | `companies-house/http.ts:1-7`, `tests/main/comms/test-cert.ts` |
-| Coverage | **Not measured.** No `@vitest/coverage-*` package; no thresholds | `package.json`, `vitest.config.ts` |
+| Coverage | Measured with `@vitest/coverage-v8` 5.1.0 when asked (P4.3): `npm test -- --coverage` prints a summary and writes `coverage/coverage-summary.json` (`coverage/` is ignored). Every file under `src/` counts, loaded by a test or not, less `*.d.ts` and the generated schema. The whole suite on 2 Dec 2026 (279 files, 5,991 tests, on `test/coverage-floors`): statements 87.87 %, branches 80.32 %, functions 84.13 %, lines 90.41 %. Floors, the measured figures rounded down to whole percent (statements / branches / functions / lines; measured in brackets): `src/main/access` 96 / 94 / 100 / 97 (96.59 / 94.53 / 100 / 97.06), `src/main/security` 95 / 87 / 100 / 100 (95.51 / 87.50 / 100 / 100), `src/main/db` 96 / 85 / 99 / 97 (96.30 / 85.68 / 99.04 / 97.12), `src/shared/domain` 96 / 92 / 96 / 98 (96.94 / 92.34 / 96.90 / 98.42); below any of them the run fails, naming the folder and the figure. Coverage is off unless asked, so the gate, the pre-commit hook and a run of one file are not held to the floors; CI is held once the `checks` job asks for it (P4.3a) | `vitest.config.ts`, `package.json` |
 
-**GAP-TRD-24.** There is no coverage measurement. **Target:** `@vitest/coverage-v8`, reported in CI, with a floor for `src/main/access`, `src/main/auth`, `src/main/security`, `src/main/backup` and `src/main/licence` (for example 90 % of lines), and no fall in the overall figure without a note in `docs/PASSES.md`.
+**GAP-TRD-24.** **Closed** by P4.3 for the measurement and the floors (above), the floors on the four folders R-13 names; the `checks` job runs it from P4.3a. The target first written here named `src/main/auth`, `src/main/backup` and `src/main/licence` as well, with a floor such as 90 % of lines, and no fall in the overall figure without a note in `docs/PASSES.md`; those folders and the overall figure have no floor.
 
 ### 12.3 Smoke test (`scripts/smoke.mjs`, `e2e/smoke.mjs`)
 
@@ -1197,7 +1197,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | CI green on the release commit | gap | §12.6 | GAP-TRD-21 |
 | Windows-built installer from CI | gap | §12.6 | GAP-TRD-22 |
 | End-to-end test of the packaged app in CI | gap | §12.3 | GAP-TRD-23 |
-| Test coverage measured with a floor | **target** (absent) | §12.2 | GAP-TRD-24 |
+| Test coverage measured with a floor | current (P4.3; in CI from P4.3a) | §12.2: `npm test -- --coverage`, floors on four folders in `vitest.config.ts` | GAP-TRD-24 (closed) |
 | Code signing (Windows Authenticode; macOS Developer ID and notarisation) | **target** (absent) | `electron-builder.yml`; `docs/RELEASING.md` §5; PRD GAP-12 | GAP-TRD-25 |
 | Signed or otherwise authenticated checksums | **target** (absent) | `SHA256SUMS.txt` is plain text | GAP-TRD-25 |
 | Reproducible build provenance (build attestation) | **target** (absent) | — | GAP-TRD-25 |
@@ -1243,7 +1243,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-21 | CI | No green run after `ad83b0d`: `b054534` failed 3 SMTP tests (the certificate serial fixture, fixed by P1.2, `85f3998`), later runs not started (account billing); `push` only on `main`; actions pinned by tag; no CodeQL, and no secret scan in CI | Restore billing; green on the release commit; triggers; SHA pins; CodeQL (P1.15); the secret scan in CI (P1.4) | High (release) |
 | GAP-TRD-22 | Release | Windows CI job never run; installers only from the Linux cross-build | Build, check and record a Windows-runner installer before publishing | High (release) |
 | GAP-TRD-23 | Testing | Smoke not in CI; tests the unpackaged app (`--no-sandbox` as root) | Packaged-app smoke on Windows in CI, sandbox on | Medium |
-| GAP-TRD-24 | Testing | No coverage measurement or floor | `@vitest/coverage-v8` with floors for security-critical folders | Low |
+| GAP-TRD-24 | Testing | **Closed** by P4.3: `@vitest/coverage-v8` measures coverage on `npm test -- --coverage`, with floors on `src/main/access`, `src/main/security`, `src/main/db` and `src/shared/domain` (§12.2); the `checks` job runs it from P4.3a | — | Low |
 | GAP-TRD-25 | Release | Unsigned installer and app; plain checksums; no provenance; macOS not built (PRD GAP-12) | Code signing when a certificate exists; signed checksums or attestation | High (public release) |
 | GAP-TRD-26 | Packaging | `prebuild-install` and its tree ship in `app.asar` unused | Exclude in `files`; verify in the installer pass | Low |
 | GAP-TRD-27 | Documentation | `public-keys.ts:10-14` comment says no key is configured; `docs/ARCHITECTURE.md` lists a `preferences` store that doesn't exist and omits the `1150` analytics migration range | Correct the comment and fold the corrections into the numbered set | Low |
