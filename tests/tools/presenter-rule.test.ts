@@ -11,13 +11,19 @@
  * The import half names `lib/api` and the stores by their alias paths only:
  * a relative path to either passes today, and nothing here says it should
  * (OD-121, docs/06_Plan.md). P3.170v widens the patterns and adds its cases.
+ *
+ * The configuration is imported, not left for ESLint to find (P3.170x): the
+ * gate runs the tests related to the files a task changed, and only an
+ * import relates this test to eslint.config.mjs.
  */
 import { join } from 'node:path'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
+// @ts-expect-error -- the configuration is plain JavaScript with no declaration file; imported so a change to it is related to this test
+import repositoryConfig from '../../eslint.config.mjs'
 
 const ROOT = join(__dirname, '..', '..')
-const eslint = new ESLint({ cwd: ROOT, cache: false })
+const eslint = new ESLint({ cwd: ROOT, cache: false, overrideConfigFile: true, overrideConfig: repositoryConfig })
 
 /** Paths the rule covers: a presenter and a design-system primitive. */
 const RULE_FILES = ['src/renderer/src/screens/zz/ZzProbeView.tsx', 'src/renderer/src/components/ui/ZzProbe.tsx'] as const
