@@ -12,6 +12,10 @@ const noRecovered = {
   message: 'Port from recovered-from-claude-chat/; never import from it.'
 }
 
+// React's hooks that hold state or run effects, as an esquery regex: the
+// presenter rule below refuses a call under one of these names.
+const stateOrEffectHook = '/^use(State|Reducer|SyncExternalStore|Effect|LayoutEffect|InsertionEffect)$/'
+
 export default tseslint.config(
   {
     ignores: ['node_modules/**', 'out/**', 'release/**', 'dist/**', 'coverage/**', 'test-results/**', 'recovered-from-claude-chat/**', 'docs/**']
@@ -82,14 +86,20 @@ export default tseslint.config(
   },
   // Presenters (docs/03_UI_Spec.md §7.1): a *View.tsx takes props in and gives
   // callbacks out, so it reaches for no API, store or query library and holds
-  // no state or effects (OD-2 strict). A components/ui primitive reaches for
-  // none of those either; its own ephemeral state and effects (a dialog's
-  // focus and keys, a tooltip's open state, a toast's timer) live in its hook
-  // under lib/design/, which it calls as its own container, as the owner
-  // decided (OD-120 (a)). The rules flag only what these files call or import
-  // themselves. Errors since P3.170 (R-06); the rules run under their own
-  // names so the renderer's rules above keep their own paths, patterns and
-  // selector in these files.
+  // no state or effects (OD-2 strict). A components/ui primitive is held to
+  // the same rules; its own ephemeral state and effects (a dialog's focus and
+  // keys, a tooltip's open state, a toast's timer) live in its hook under
+  // lib/design/, which it calls as its own container, as the owner decided
+  // (OD-120 (a)). The rules flag only what these files call or import
+  // themselves, and they read names as written. The import rule names lib/api
+  // and the stores by their alias paths, so a relative path to either passes;
+  // five such imports stand in components/ui until OD-121 is decided and
+  // P3.170v widens the patterns (docs/06_Plan.md). The syntax rule names
+  // React's state and effect hooks (P3.170w) where they are called under
+  // their own names. tests/tools/presenter-rule.test.ts tries both on text.
+  // Errors since P3.170 (R-06); the rules run under their own names so the
+  // renderer's rules above keep their own paths, patterns and selector in
+  // these files.
   {
     files: ['src/renderer/src/**/*View.tsx', 'src/renderer/src/components/ui/**/*.{ts,tsx}'],
     plugins: { presenter: { rules: { 'no-restricted-imports': builtinRules.get('no-restricted-imports'), 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') } } },
@@ -111,7 +121,7 @@ export default tseslint.config(
       'presenter/no-restricted-syntax': [
         'error',
         {
-          selector: "CallExpression:matches([callee.name=/^use(State|Effect)$/], [callee.property.name=/^use(State|Effect)$/])",
+          selector: `CallExpression:matches([callee.name=${stateOrEffectHook}], [callee.property.name=${stateOrEffectHook}])`,
           message: 'A presenter holds no state or effects (OD-2 strict); move it into the screen hook and pass it in as props.'
         }
       ]
