@@ -138,6 +138,8 @@ export interface ClientHmrcReady {
   /** Managers and partners may open Settings → HMRC to connect. */
   canOpenSettings: boolean
   openSettings: () => void
+  /** Opens the client file's overview: a row with no identifier on the record offers it (P8.59h). */
+  openRecord: () => void
   rows: HmrcServiceRow[]
   /** No service is authorised and no request is waiting. */
   notAuthorised: boolean
@@ -330,6 +332,7 @@ export function useClientHmrc(clientId: number): ClientHmrcState {
     connected: a.connected,
     canOpenSettings: roleAtLeast(actor?.role, 'manager'),
     openSettings: () => navigate('settings', { section: 'hmrc' }),
+    openRecord: () => navigate('clientFile', { clientId }),
     rows,
     notAuthorised: rows.every((r) => !r.authorised && !r.waiting),
     refresh: () => void refresh(),

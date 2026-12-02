@@ -17,7 +17,6 @@ import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { EmptyState, GlassBadge, GlassButton, GlassCard, Loading, LoadProblem, type Tone } from '@renderer/components/ui'
 import { formatDate, formatDateTime } from '@renderer/lib/format'
-import { navigate } from '@renderer/stores/router'
 import { EnvironmentBadge } from '../settings/HmrcSettingsView'
 import { HMRC_AGENT_TYPE_LABELS, HMRC_SERVICE_LABELS, type ClientHmrcReady, type ClientHmrcState, type HmrcServiceRow } from './useClientHmrc'
 
@@ -201,7 +200,7 @@ function ServiceRow({ row, s }: { row: HmrcServiceRow; s: ClientHmrcReady }): JS
             </WriteButton>
           )
         ) : row.state === 'missing_identifier' ? (
-          <GlassButton size="sm" variant="secondary" icon={UserRound} onClick={() => navigate('clientFile', { clientId: s.clientId })} data-testid={`client-hmrc-${row.service}-open-record`}>
+          <GlassButton size="sm" variant="secondary" icon={UserRound} onClick={() => s.openRecord()} data-testid={`client-hmrc-${row.service}-open-record`}>
             Open the client’s record
           </GlassButton>
         ) : (
