@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/presenter-lint`, from the integration branch at `d19f5f4`; the app's code is as at `1e11b23` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/presenter-lint`, from the integration branch at `d19f5f4`; the app's code is as at `8861d63` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 129 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 483 of 533 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 484 of 533 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 33 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1355 of 1452 done** |
+| **All** | | **1356 of 1452 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 142 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (330 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (331 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -6431,7 +6431,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(design): take LoadProblem's sentence from lib/errors, not lib/api`
   - Note: src/renderer/src/lib/errors.ts (new) holds ApiCallError and errorMessage, moved unchanged, and imports only types (Channel from @shared/ipc/contract, ApiError and ErrorCode from @shared/ipc/result); lib/api.ts imports both from ./errors, throws the class from call() and re-exports both (export { ApiCallError, errorMessage }), so their importers (74 and 38 files naming them, none changed) and instanceof see one class, and its result import drops ApiError and ErrorCode, which it no longer uses; ui/LoadProblem.tsx takes errorMessage from ../../lib/errors and nothing from lib/api, with its props, words and role=alert unchanged; 04_TRD 4.4's lib/ row names errors.ts. No test mocks lib/api, the stores or the index, so none needed a change. Gates on 1e11b23: npm test -- tests/renderer/design tests/renderer/ui.test.tsx tests/renderer/api.test.tsx passes, 4 files, 78 tests (shell.test.tsx's logged stack traces are its expected boundary errors); npm run typecheck passes; npx eslint on the three files reports nothing; GATE_BASE=d19f5f4 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and npx electron-vite build are the branch's Full check.
 
-- [ ] P3.170o Mount the toasts from a layout container
+- [x] P3.170o Mount the toasts from a layout container — 8861d63
   - Why: R-06; GAP-UI-15; OD-121 (a); P3.170n's scan: `Toast.tsx:17` takes `toast` and `useToasts` from `../../stores/toast` so that `Toaster` can read the queue and dismiss a card. A host that reads an app-wide store is a container, as `ReauthHost` (`components/session/ReauthDialog.tsx`) is beside its store, and 03_UI_Spec §6 and 04_TRD §4.4 already list `components/layout/` for the shell
   - Files: `src/renderer/src/components/layout/Toaster.tsx` (new), `src/renderer/src/components/ui/Toast.tsx`, `src/renderer/src/components/ui/index.ts`
   - Depends on: P3.170n, OD-121
@@ -6439,6 +6439,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/design/components.test.tsx tests/renderer/ui.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(design): mount the toasts from a layout container`
+  - Note: components/layout/Toaster.tsx (new) renders <ToastStack items={useToasts()} onDismiss={toast.dismiss} />, taking ToastStack from ../ui/Toast (not the index, so no cycle while the index hands the host on) and toast and useToasts from ../../stores/toast; ui/Toast.tsx loses Toaster, its store import becomes import type { ToastItem, ToastTone }, and ToastStack, ToastCard, the live regions, the z-70 portal, data-inert-exempt and the toast re-export are unchanged (its header comment now says Toaster lives in components/layout); ui/index.ts exports toast and the two types from ./Toast as before and Toaster from ../layout/Toaster, so App.tsx and the tests that mount Toaster through the index don't change. Importers found beside the index: theme/ThemeProvider.tsx takes toast from ../components/ui/Toast and tests/renderer/design/components.test.tsx takes ToastStack from @renderer/components/ui/Toast; both still resolve. Gates on 8861d63: npm test -- tests/renderer/design/components.test.tsx tests/renderer/ui.test.tsx passes, 2 files, 42 tests; npm run typecheck passes; npx eslint on the three files reports nothing; GATE_BASE=15508e4 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass; npx electron-vite build passes; npm run smoke passes (54 route visits, 12 client-file tabs, 13 settings sections). The full npm test is the branch's Full check.
 
 - [ ] P3.170p Ask the pending question from a layout container
   - Why: R-06; GAP-UI-15; OD-121 (a); P3.170n's scan: `Confirm.tsx:15` takes `usePendingConfirm` and `answerConfirm` from `../../stores/confirm` so that `ConfirmHost` can read the oldest question and answer it; it becomes a container in `components/layout/`, as P3.170o does for `Toaster`
