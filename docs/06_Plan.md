@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `c150532`; the app's code is as at `361db9b` · **Last recorded pass:** 312, on `c150532` (the full check of `refactor/presenter-lint`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build`; the app's code is as at `361db9b` · **Last recorded pass:** 312, on `c150532` (the full check of `refactor/presenter-lint`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 126 of 126 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 481 of 533 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 33 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1352 of 1449 done** |
+| **All** | | **1353 of 1449 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -232,7 +232,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 139 (139 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (328 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (329 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -7871,7 +7871,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `fix(db): put migration 0801 back as released and keep its seed in the comms contract`
   - Note: src/main/db/migrations/0800_comms/0801_comms.ts is put back byte for byte as 1.0.0 shipped it (git checkout 1ba415a of that one file; git diff 1ba415a HEAD on it prints nothing, SHA-256 aea8037fc49c4cd247b976b18bed8549ac40bc83a5bbb43e265aa0c6f7a552c5), so it imports DEFAULT_TEMPLATES from @shared/contracts/comms again. src/shared/contracts/comms.ts writes the list out once more (the twelve templates, the same text as at 17f12eb and as domain/comms.ts held, with the seed's own private sign-off), typed by TemplateSeed through import type; it still says export type * from the domain module and takes no value from it. src/shared/domain/comms.ts imports the constant from the contract and hands it on, so DEFAULT_TEMPLATE_KEYS, BUILT_IN_TEMPLATES, defaultTemplate and every importer of @shared/domain/comms are unchanged; both headers say where the list is and why. Three code files; no test, fixture, lint rule or expectation changed, and tests/fixtures/released-migrations.json is untouched. All 15 released migrations were hashed against the fixture: only 0801 had been edited, and all 15 match now. P3.172da's acceptance for 0801 went against CLAUDE.md and OD-59 (b) and is undone here; its project.ts half stands. 04_TRD.md 4.5 names the one constant a contract holds for a released migration, and 01_PRD.md 4.9, ARCHITECTURE.md and BUILDING.md point at it. Gates on c298c98: tests/main/migration-rules.test.ts run by name passes in full, 5 of 5 (before: 4 passed, 1 failed); with tests/shared/contract-reexports.test.ts (BASELINE still 0, no logic re-exported), tests/main/schema.test.ts (0801's and 0802's seeds pinned), migrate, schema-generated, import/explorer and the comms tests of main, shared and renderer, 193 pass and 1 is skipped as before, in 13 files; npx electron-vite build passes. GATE_BASE=4ab0234 npm run gate (this task's three changed files): typecheck pass, lint pass, tests (related to 3 changed files, 203 test files, 3,979 tests) FAIL in two tests of two other files, both among the Full check's other failures with the same messages (tests/main/aml/issues.test.ts, tests/renderer/compliance/periods.test.tsx). Plain npm run gate compares this stacked branch with the integration branch: typecheck pass, lint pass, tests (related to 634 changed files) FAIL in four tests of four other files, the Full check's other failures, which this task does not touch (tests/main/aml/issues.test.ts, tests/main/app/paths.test.ts, tests/main/db/gate.test.ts, tests/renderer/compliance/periods.test.tsx); none is in tests/main/migration-rules.test.ts. Nothing under src/renderer changed, so no smoke; domain/comms.ts now brings the contract's module into the renderer bundle, which the build takes, and the branch's Full check runs the smoke test. Left as found: 05_Schema.md's email_templates Purpose still says HMRC_AUTHORISATION_TEMPLATE is in the contract (it has been in domain/comms.ts since P2.35).
 
-- [ ] P3.174 Record the Phase 3 full check
+- [x] P3.174 Record the Phase 3 full check — pass 312
   - Why: `CLAUDE.md` "Passes"
   - Files: `docs/PASSES.md`
   - Depends on: P3.173
@@ -7879,6 +7879,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm run build`, `npm run smoke`
   - Branch: integration branch (record only)
   - Commit: `docs(passes): record the full check that closes phase 3`
+  - Note: Recorded as pass 312 on c150532 (65d34b6), the Full check of refactor/presenter-lint's merge: npm run gate -- --full (typecheck, lint, the full npm test, electron-vite build) and npm run smoke pass, and all 71 smoke screenshots were looked at, each Day shot against its Night twin, with no defect found. P3.170n to P3.170v, filed after this task was written, stay open on OD-121.
 
 ---
 
