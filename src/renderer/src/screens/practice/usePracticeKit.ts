@@ -24,7 +24,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { VaultStatus } from '@shared/contracts/references'
 import { CLIPBOARD_CLEAR_SECONDS } from '@shared/domain/reference-types'
 import type { Channel } from '@shared/ipc/contract'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 
