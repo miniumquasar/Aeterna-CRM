@@ -24,6 +24,13 @@ export function focusableWithin(root: HTMLElement): HTMLElement[] {
   )
 }
 
+/**
+ * The control a surface puts focus on first, marked `data-autofocus` (`data-autofocus={false}`
+ * renders as "false" and marks nothing). React's own `autoFocus` is not used: jsx-a11y refuses it,
+ * and in a dialog it loses to the dialog's first focus anyway (P4.12a).
+ */
+export const MARKED = '[data-autofocus]:not([data-autofocus="false"])'
+
 /** Moves focus, without scrolling the page when the element is already in view. */
 export function focusElement(el: HTMLElement | null | undefined): void {
   if (!el) return
@@ -32,4 +39,14 @@ export function focusElement(el: HTMLElement | null | undefined): void {
   } catch {
     el.focus()
   }
+}
+
+/**
+ * A ref for a card, step or form that opens for one task in place of what the person was using
+ * (a sign-in card, a setup step, a form their own click revealed): when it mounts, focus goes to
+ * its control marked `data-autofocus`, as a dialog's does when it opens (lib/design/dialog.ts).
+ * Nothing marked, nothing moves.
+ */
+export function focusMarked(root: HTMLElement | null): void {
+  if (root) focusElement(root.querySelector<HTMLElement>(MARKED))
 }
