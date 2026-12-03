@@ -8,9 +8,10 @@
  * the repository's own configuration, under a path the rule covers or one it
  * leaves alone, and reads what the two presenter rules report.
  *
- * The import half names `lib/api` and the stores by their alias paths only:
- * a relative path to either passes today, and nothing here says it should
- * (OD-121, docs/06_Plan.md). P3.170v widens the patterns and adds its cases.
+ * The import half names `lib/api`, the stores and the `*State` modules by
+ * any path, alias or relative, with or without a file suffix, and the query
+ * libraries with their subpaths (OD-121 (a), P3.170v). A dynamic `import()`
+ * is not read: `no-restricted-imports` does not check one.
  *
  * The configuration is imported, not left for ESLint to find (P3.170x): the
  * gate runs the tests related to the files a task changed, and only an
@@ -87,7 +88,26 @@ describe('the presenter rule (P3.170w; docs/03_UI_Spec.md §7.1)', () => {
       expect(result?.messages.find((m) => m.ruleId === SYNTAX)).toMatchObject({ severity: 2, message: expect.stringContaining('A presenter holds no state or effects') })
     })
 
-    it.each(['@renderer/lib/api', '@renderer/stores/session', 'zustand', '@tanstack/react-query', './listState', '../clients/clientListState'])(
+    it.each([
+      '@renderer/lib/api',
+      '@renderer/stores/session',
+      'zustand',
+      '@tanstack/react-query',
+      './listState',
+      '../clients/clientListState',
+      // By a relative path, with a file suffix or as a subpath too (P3.170v).
+      '../../lib/api',
+      '../../lib/api.js',
+      '@renderer/lib/api.js',
+      '../../lib/api/index',
+      '../../stores/toast',
+      '../../stores/toast.js',
+      '@renderer/stores/router',
+      'zustand/vanilla',
+      '@tanstack/query-core',
+      './fooState',
+      './fooState.js'
+    ])(
       'refuses an import of %s, once',
       async (source) => {
         expect(await problems(file, `import { a } from '${source}'\nexport const b = a`)).toEqual([`1: ${IMPORTS}`])
@@ -100,7 +120,29 @@ describe('the presenter rule (P3.170w; docs/03_UI_Spec.md §7.1)', () => {
       expect(await problems(file, "export * from '@renderer/stores/confirm'")).toEqual([`1: ${IMPORTS}`])
     })
 
-    it.each(['@renderer/components/ui', '@renderer/lib/format', '@shared/domain/dates', './EmptyState', '../ui/EmptyState', '@renderer/lib/design/tooltip'])(
+    it('refuses a type import, a type re-export and a star re-export of a store by a relative path, each once', async () => {
+      expect(await problems(file, "import type { A } from '../../stores/session'\nexport type B = A")).toEqual([`1: ${IMPORTS}`])
+      expect(await problems(file, "export type { A } from '../../stores/toast'")).toEqual([`1: ${IMPORTS}`])
+      expect(await problems(file, "export * from '../../stores/confirm'")).toEqual([`1: ${IMPORTS}`])
+    })
+
+    it('passes a dynamic import() of lib/api or a store, which no-restricted-imports does not check', async () => {
+      expect(await problems(file, "export const load = () => import('../../lib/api')\nexport const store = () => import('@renderer/stores/toast')")).toEqual([])
+    })
+
+    it.each([
+      '@renderer/components/ui',
+      '@renderer/lib/format',
+      '@shared/domain/dates',
+      './EmptyState',
+      '../ui/EmptyState',
+      '@renderer/lib/design/tooltip',
+      // Near misses for the widened patterns (P3.170v).
+      '../../lib/errors',
+      './EmptyState.js',
+      '../../lib/apiary',
+      '../ui/Toast'
+    ])(
       'allows an import of %s',
       async (source) => {
         expect(await problems(file, `import { a } from '${source}'\nexport const b = a`)).toEqual([])
