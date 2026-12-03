@@ -25,10 +25,17 @@ const SHEET_WARNING = ['Keep this sheet', 'sealed and locked away'].join(' ')
 const SHEET_TEMPLATES = new Set(['src/main/security/recovery-sheet.ts', 'src/main/references/vault-sheet.ts'])
 const WORKBOOK = new Set(['.xlsx', '.xlsm'])
 
+/** Runs git with `args` and gives back what it printed. @param {...string} args */
 const git = (...args) => execFileSync('git', args, { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 })
+/** The paths in git's NUL-separated output. @param {Buffer} out */
 const list = (out) => out.toString('utf8').split('\0').filter(Boolean)
 
-/** Why `path` with `content` must not be committed, or null. */
+/**
+ * Why `path` with `content` must not be committed, or null.
+ * @param {string} path
+ * @param {Buffer} content
+ * @returns {string | null}
+ */
 function reasonToRefuse(path, content) {
   const p = path.replace(/\\/g, '/')
   if (basename(p) === 'database-key.json') return 'the database key file'

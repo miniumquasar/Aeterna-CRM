@@ -31,7 +31,10 @@ const BUILD = join(root, 'build')
 const FONTS = join(root, 'src', 'renderer', 'src', 'assets', 'fonts')
 
 export const ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-/** Apple's icon types, each with the pixel size it holds (the @2x slots repeat a size). */
+/**
+ * Apple's icon types, each with the pixel size it holds (the double-resolution slots repeat a size).
+ * @type {Array<[string, number]>}
+ */
 export const ICNS_TYPES = [
   ['icp4', 16], ['icp5', 32], ['icp6', 64], ['ic07', 128], ['ic08', 256], ['ic09', 512], ['ic10', 1024],
   ['ic11', 32], ['ic12', 64], ['ic13', 256], ['ic14', 512]
@@ -41,7 +44,7 @@ export const HEADER = { width: 150, height: 57 }
 
 // ── File formats (plain functions, tested in tests/main/release) ─────────────
 
-/** An .ico holding a PNG for each size (Windows Vista and later read PNG entries at any size). */
+/** An .ico holding a PNG for each size (Windows Vista and later read PNG entries at any size). @param {Map<number, Buffer>} pngBySize */
 export function icoFile(pngBySize) {
   const entries = [...pngBySize.entries()].sort((a, b) => a[0] - b[0])
   const header = Buffer.alloc(6)
@@ -68,7 +71,7 @@ export function icoFile(pngBySize) {
   return Buffer.concat([header, ...directory, ...blobs])
 }
 
-/** An .icns of PNGs: one entry per Apple type, each holding the PNG of its size. */
+/** An .icns of PNGs: one entry per Apple type, each holding the PNG of its size. @param {Map<number, Buffer>} pngBySize */
 export function icnsFile(pngBySize) {
   const parts = []
   for (const [type, size] of ICNS_TYPES) {
@@ -86,7 +89,12 @@ export function icnsFile(pngBySize) {
   return Buffer.concat([head, body])
 }
 
-/** A 24-bit, bottom-up Windows bitmap from BGRA pixels (the alpha is dropped: installer pictures are opaque). */
+/**
+ * A 24-bit, bottom-up Windows bitmap from BGRA pixels (the alpha is dropped: installer pictures are opaque).
+ * @param {Buffer} bgra
+ * @param {number} width
+ * @param {number} height
+ */
 export function bmpFile(bgra, width, height) {
   if (bgra.length !== width * height * 4) throw new Error(`Expected ${width * height * 4} bytes of BGRA, got ${bgra.length}`)
   const rowBytes = Math.ceil((width * 3) / 4) * 4
@@ -118,6 +126,7 @@ export function bmpFile(bgra, width, height) {
 
 // ── The pages Chromium draws ─────────────────────────────────────────────────
 
+/** A page holding `body`, styled by `css`, with the app's typeface. @param {string} body @param {string} css */
 const page = (body, css) => `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: Inter; src: url('${pathToFileURL(join(FONTS, 'InterVariable-latin.woff2')).href}') format('woff2'); font-weight: 100 900; }
 html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
@@ -126,10 +135,10 @@ ${css}
 
 const svgUrl = pathToFileURL(join(BUILD, 'icon.svg')).href
 
-/** The tile filling the square (Windows and Linux icons keep little margin). */
+/** The tile filling the square (Windows and Linux icons keep little margin). @param {number} size */
 const tilePage = (size) => page(`<img src="${svgUrl}" width="${size}" height="${size}" alt="">`, `img { display: block; width: ${size}px; height: ${size}px; }`)
 
-/** Apple's grid: the tile 824/1024 of the canvas, centred, over a soft shadow. */
+/** Apple's grid: the tile 824/1024 of the canvas, centred, over a soft shadow. @param {number} size */
 function macPage(size) {
   const inner = Math.round((size * 824) / 1024)
   const offset = Math.round((size - inner) / 2)
@@ -183,7 +192,7 @@ async function drawAll() {
   })
   win.webContents.on('did-fail-load', (_e, code, text, url) => console.error(`did-fail-load ${code} ${text} ${url}`))
   win.webContents.on('render-process-gone', (_e, details) => console.error(`renderer gone: ${details.reason}`))
-  /** Draws one page off screen at exactly width × height and returns the NativeImage. */
+  /** Draws one page off screen at exactly width × height and returns the NativeImage. @param {string} html @param {number} width @param {number} height */
   async function draw(html, width, height) {
     const file = join(scratch, `page-${(n += 1)}.html`)
     writeFileSync(file, html)
@@ -233,11 +242,14 @@ async function drawAll() {
 
 function launch() {
   const require = createRequire(import.meta.url)
-  const electron = require('electron')
+  // The electron package's main export is its binary's path when required from Node; its types
+  // describe the API inside Electron, so the path is typed as what it is.
+  const electron = /** @type {string} */ (/** @type {unknown} */ (require('electron')))
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   const args = ['--no-sandbox', '--force-device-scale-factor=1', '--disable-gpu', '--disable-dev-shm-usage', fileURLToPath(import.meta.url)]
   const headless = process.platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY
+  /** @type {[string, string[]]} */
   const [command, commandArgs] = headless ? ['xvfb-run', ['--auto-servernum', '--server-args=-screen 0 1280x1024x24', electron, ...args]] : [electron, args]
   const child = spawn(command, commandArgs, { stdio: 'inherit', env, cwd: root })
   child.on('error', (err) => {

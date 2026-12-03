@@ -74,7 +74,8 @@ jobs:
         run: node scripts/secret-scan.mjs --all
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
+      # --coverage holds the run to the floors in vitest.config.ts (docs/04_TRD.md section 12.2).
+      - run: npm test -- --coverage
       - run: npx electron-vite build
       - name: Install xvfb for the smoke test
         run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)

@@ -188,9 +188,9 @@ describe('the release workflow', () => {
   const wf = read('.github/workflows/build.yml')
   const job = (name: string): string => new RegExp(`^  ${name}:\\n((?:    .*\\n|\\n)+)`, 'm').exec(wf)?.[1] ?? ''
 
-  it('checks every push and pull request: typecheck, lint and tests', () => {
+  it('checks every push and pull request: typecheck, lint and tests, held to the coverage floors (P4.3a)', () => {
     expect(wf).toMatch(/^on:\n {2}push:\n {4}branches: \['\*\*'\]\n {4}tags: \['v\*'\]\n {2}pull_request:\n {2}workflow_dispatch:/m)
-    for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test']) expect(job('checks')).toContain(`- run: ${step}`)
+    for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test -- --coverage']) expect(job('checks')).toContain(`- run: ${step}\n`)
     expect(wf).toMatch(/^permissions:\n {2}contents: read$/m)
   })
 

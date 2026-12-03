@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url'
 
 const RELEASE_FILES = /\.(exe|dmg|zip|AppImage|deb)$/i
 
+/** A file's SHA-256, in hex. @param {string} file @returns {Promise<string>} */
 export function sha256(file) {
   return new Promise((done, fail) => {
     const hash = createHash('sha256')
@@ -24,6 +25,7 @@ export function sha256(file) {
   })
 }
 
+/** Writes SHA256SUMS.txt for the installers in a folder and returns its lines. @param {string} folder @returns {Promise<string[]>} */
 export async function writeChecksums(folder) {
   const files = readdirSync(folder)
     .filter((f) => RELEASE_FILES.test(f) && statSync(join(folder, f)).isFile())

@@ -1002,7 +1002,7 @@ Seven files render their own `<table>`: the chart kit's `FiguresTable` and `Heat
 | GAP-UI-08 | Every focusable element shows a focus indicator | `Tabs` gives the `tabpanel` `tabIndex={0}` with `outline-none` (`ui/Tabs.tsx`), so keyboard focus on the panel is invisible |
 | GAP-UI-09 | Pointer targets at least 24 × 24 CSS px (WCAG 2.2, 2.5.8) | `SearchInput` clear button is a 14px icon with 2px padding (about 18px); the toast dismiss button is a 15px icon with 4px padding (about 23px) |
 | GAP-UI-10 | Hover content can be hovered and stays until dismissed (WCAG 1.4.13) | `Tooltip` is `pointer-events: none` and hides when the pointer leaves its trigger |
-| GAP-UI-11 | Automated accessibility checks in CI | No `eslint-plugin-jsx-a11y` (`eslint.config.mjs`) and no axe or similar in `package.json`; accessibility is covered by component tests and the design gallery only. **Required:** a11y lint on `src/renderer/**`, and an automated scan of the design gallery and main screens in Day and Night |
+| GAP-UI-11 | Automated accessibility checks in CI | Since P4.11, `eslint-plugin-jsx-a11y`'s recommended rules run on `src/renderer/**` as warnings (`eslint.config.mjs`; 70 at the start, P4.12 clears them and makes them errors); no axe or similar in `package.json` (P4.13); accessibility is covered by component tests and the design gallery only. **Required:** a11y lint on `src/renderer/**`, and an automated scan of the design gallery and main screens in Day and Night |
 | (target) | `prefers-contrast: more` handled | Not handled (§3.7) |
 | (target) | `iconOnly` buttons always named | Documented, not enforced; covered by GAP-UI-11's lint |
 

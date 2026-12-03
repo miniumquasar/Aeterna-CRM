@@ -15,11 +15,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+/** @type {Record<number, string>} */
 const PE_MACHINES = { 0x014c: 'ia32', 0x8664: 'x64', 0xaa64: 'arm64', 0x01c4: 'arm' }
+/** @type {Record<number, string>} */
 const MACHO_CPUS = { 0x01000007: 'x64', 0x0100000c: 'arm64', 7: 'ia32', 12: 'arm' }
+/** @type {Record<number, string>} */
 const ELF_MACHINES = { 0x03: 'ia32', 0x3e: 'x64', 0xb7: 'arm64', 0x28: 'arm' }
 
-/** The architecture of a Windows program or library, from its PE header; null if it isn't one. */
+/** The architecture of a Windows program or library, from its PE header; null if it isn't one. @param {Buffer} buf @returns {string | null} */
 export function peArch(buf) {
   if (buf.length < 64 || buf.readUInt16LE(0) !== 0x5a4d) return null // "MZ"
   const pe = buf.readUInt32LE(0x3c)
@@ -27,7 +30,7 @@ export function peArch(buf) {
   return PE_MACHINES[buf.readUInt16LE(pe + 4)] ?? `unknown (0x${buf.readUInt16LE(pe + 4).toString(16)})`
 }
 
-/** The architectures in a Mac program or library, from its Mach-O header(s); null if it isn't one. */
+/** The architectures in a Mac program or library, from its Mach-O header(s); null if it isn't one. @param {Buffer} buf @returns {string[] | null} */
 export function machoArchs(buf) {
   if (buf.length < 8) return null
   const magicBE = buf.readUInt32BE(0)
@@ -44,7 +47,7 @@ export function machoArchs(buf) {
   return null
 }
 
-/** The architecture of a Linux program or library, from its ELF header; null if it isn't one. */
+/** The architecture of a Linux program or library, from its ELF header; null if it isn't one. @param {Buffer} buf @returns {string | null} */
 export function elfArch(buf) {
   if (buf.length < 20 || buf.readUInt32BE(0) !== 0x7f454c46) return null // "\x7fELF"
   const littleEndian = buf[5] === 1
@@ -52,7 +55,11 @@ export function elfArch(buf) {
   return ELF_MACHINES[machine] ?? `unknown (0x${machine.toString(16)})`
 }
 
-/** The kind of file and its architectures: { format: 'pe' | 'macho' | 'elf', archs } or null. */
+/**
+ * The kind of file and its architectures: { format: 'pe' | 'macho' | 'elf', archs } or null.
+ * @param {Buffer} buf
+ * @returns {{ format: 'pe' | 'macho' | 'elf', archs: string[] } | null}
+ */
 export function describeBinary(buf) {
   const pe = peArch(buf)
   if (pe) return { format: 'pe', archs: [pe] }
@@ -63,6 +70,7 @@ export function describeBinary(buf) {
   return null
 }
 
+/** Only the architectures of describeBinary(buf), or null. @param {Buffer} buf */
 export function archsOf(buf) {
   return describeBinary(buf)?.archs ?? null
 }

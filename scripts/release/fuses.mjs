@@ -42,13 +42,18 @@ export const EXPECTED = {
   grantFileProtocolExtraPrivileges: false
 }
 
-/** The fuses in a binary, by name: true (on), false (off) or 'removed'; null when the sentinel isn't there. */
+/**
+ * The fuses in a binary, by name: true (on), false (off) or 'removed'; null when the sentinel isn't there.
+ * @param {Buffer} buf
+ * @returns {{ version: number | undefined, fuses: Record<string, boolean | string> } | null}
+ */
 export function readFuses(buf) {
   const at = buf.indexOf(Buffer.from(SENTINEL, 'ascii'))
   if (at < 0) return null
   const version = buf[at + SENTINEL.length]
   const length = buf[at + SENTINEL.length + 1]
   const wire = buf.subarray(at + SENTINEL.length + 2, at + SENTINEL.length + 2 + length)
+  /** @type {Record<string, boolean | string>} */
   const fuses = {}
   for (let i = 0; i < wire.length; i += 1) {
     const name = FUSE_NAMES[i] ?? `fuse${i}`
@@ -57,7 +62,12 @@ export function readFuses(buf) {
   return { version, fuses }
 }
 
-/** The fuses that differ from EXPECTED, as "name: found, wanted" lines. */
+/**
+ * The fuses that differ from EXPECTED, as "name: found, wanted" lines.
+ * @param {Record<string, boolean | string>} fuses
+ * @param {Record<string, boolean>} [expected]
+ * @returns {string[]}
+ */
 export function fuseProblems(fuses, expected = EXPECTED) {
   return Object.entries(expected)
     .filter(([name, want]) => fuses[name] !== want)
