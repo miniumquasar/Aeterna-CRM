@@ -7,8 +7,10 @@
  *  - Escape and a click on the backdrop close it (each can be turned off);
  *  - focus goes to `initialFocus`, else an element marked data-autofocus,
  *    else the first control (the close button only if there is nothing else),
- *    else the panel,
- *    and returns where it was when the dialog closes.
+ *    else the panel, and returns where it was when the dialog closes; a
+ *    control marked data-autofocus that arrives later takes focus then.
+ * The backdrop is role="presentation": it only catches a mouse-down on
+ * itself, and Escape and the close button are the keyboard's way out.
  * Dialogs stack safely: only the top one responds to Escape and holds focus.
  * The layer, stack, focus and keys live in useDialog (lib/design/dialog.ts);
  * this file draws the portal from what it returns.
@@ -74,6 +76,7 @@ function OpenDialog({
         'dialog-scrim fixed inset-0 z-50 flex animate-fade-in justify-center overflow-y-auto px-4',
         placement === 'top' ? 'items-start pt-[12vh]' : 'items-start py-10'
       )}
+      role="presentation"
       onMouseDown={onBackdrop}
       data-testid="dialog-backdrop"
     >

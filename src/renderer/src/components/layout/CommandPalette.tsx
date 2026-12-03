@@ -128,6 +128,8 @@ function PaletteBody({ onClose, role }: { onClose: () => void; role: Role }): JS
               const selected = i === active
               const Icon = r.icon ?? ArrowRight
               return (
+                // The search box drives this listbox (aria-activedescendant): it takes the keys, so an option needs no focus or keys of its own.
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
                 <div
                   key={r.id}
                   id={`${listId}-${r.id}`}
