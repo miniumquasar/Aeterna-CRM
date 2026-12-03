@@ -638,6 +638,35 @@ describe('a network folder’s audit key, kept on each PC (07 §58.3, OD-108)', 
     expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 10, reason: 'changed' })
   })
 
+  it('starts one each time it takes the folder back, and keeps its key file’s stretches in order, each once', () => {
+    const { db, on } = bWroteMeanwhile()
+    expect(takeAgainOn(db, on, 'A')).toBe(9)
+    write(db, 1)
+    // B, still running, takes the folder back and writes.
+    keptOn(on, 'B')
+    expect(takeAgainOn(db, on, 'B')).toBe(11)
+    write(db, 2)
+    // A's file lists its two stretches out of order and one twice, as a copy edited by hand might.
+    keptOn(on, 'A')
+    writeFileSync(on.A.file, JSON.stringify({ ...JSON.parse(readFileSync(on.A.file, 'utf8')), stretches: [9, 3, 3] }))
+    expect(takeAgainOn(db, on, 'A')).toBe(14)
+    write(db, 1)
+    expect(switchOvers(db)).toEqual([3, 6, 9, 11, 14])
+    expect(JSON.parse(readFileSync(on.A.file, 'utf8'))).toMatchObject({ keyedFromId: 14, stretches: [3, 9, 14] })
+    expect(stretchesIn(on.B.file)).toEqual([6, 11])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 15, otherStretches: [{ from: 6, to: 8, pc: 'PC-B' }, { from: 11, to: 13, pc: 'PC-B' }] })
+    startOn(db, on, 'B', false)
+    expect(verifyAuditChain(db)).toEqual({
+      ok: true,
+      entries: 15,
+      otherStretches: [
+        { from: 3, to: 5, pc: 'PC-A' },
+        { from: 9, to: 10, pc: 'PC-A' },
+        { from: 14, to: 15, pc: 'PC-A' }
+      ]
+    })
+  })
+
   it('starts none, and writes nothing, when it takes the folder again and the newest stretch is still its own', () => {
     const { db } = createTestDb()
     const on = twoPcs(tempDir())
