@@ -1,5 +1,6 @@
 /**
- * Start-up's hooks (a staged restore swapped in and reported, the audit log
+ * Start-up's hooks (a staged restore swapped in and reported, the list of
+ * backups kept through it, the audit log
  * through a whole restore on a second PC, unlocking with the recovery
  * sheet), the schedule, crash reports, the database's health and
  * Windows-style file-lock retries.
@@ -11,7 +12,7 @@
  * stand-in for the first; those tests come last, as they load the window's
  * module afresh.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Database from 'better-sqlite3-multiple-ciphers'
@@ -24,12 +25,14 @@ import { createMemoryLogger } from '@main/app/logger'
 import { addStartupNotice, clearStartupNotices, startupNotices } from '@main/app/notices'
 import type { DataPaths } from '@main/app/paths'
 import { makeBackup } from '@main/backup/create'
-import { stageRestore } from '@main/backup/restore'
+import { backupEnvironment } from '@main/backup/environment'
+import { applyPendingRestore as applyStagedRestore, restoreMarkerPath, stageRestore } from '@main/backup/restore'
+import { runAutomaticIfDue } from '@main/backup/service'
 import { automaticToRemove, isDue, nextDue } from '@main/backup/schedule'
 import { namedFor } from '@main/backup/store'
 import { applyPendingRestore } from '@main/backup/startup'
 import { UnlockRefused, unlockWithSheet } from '@main/backup/unlock'
-import { applyKey, type Db } from '@main/db/connection'
+import { applyKey, openDatabase, type Db } from '@main/db/connection'
 import { readDatabaseKey, useKeyProtector, type KeyProtector } from '@main/db/key-file'
 import { migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
@@ -42,7 +45,7 @@ import { listCrashReports, watchMainProcess, writeCrashReport } from '@main/syst
 import { databaseHealth } from '@main/system/health'
 import { actorFor, createTestDb } from '../../helpers/db'
 import { createTestIpc } from '../../helpers/ipc'
-import { KEY, OTHER_KEY, TEST_PASSWORD, cleanUp, kit, practice, scratch } from './helpers'
+import { KEY, OTHER_KEY, TEST_PASSWORD, cleanUp, kit, practice, scratch, track, type Practice } from './helpers'
 
 afterEach(() => {
   cleanUp()
@@ -66,6 +69,127 @@ describe('start-up: a staged restore', () => {
     clearStartupNotices()
     await applyPendingRestore({ paths: p.paths, log, now: new Date() })
     expect(startupNotices()).toEqual([])
+  })
+
+  it('keeps the list of backups: the one restored, still by whoever made it, the two made after it and one before (P4.22a)', async () => {
+    const k = kit()
+    // One the manager makes before the one restored: the restored database lists it, but not its later test.
+    k.ipc.signInAs('manager')
+    const earliest = await k.ipc.ok('backup.create', undefined)
+    k.clock.now = new Date('2026-10-20T09:30:00.000Z')
+    k.ipc.signInAs('partner')
+    const restored = await k.ipc.ok('backup.create', { note: 'Before the year end' })
+    // The next day the automatic backup is made, and the day after the manager makes one and tests it and the earliest.
+    k.clock.now = new Date('2026-10-21T12:45:00.000Z')
+    const env = backupEnvironment(k.p.db)
+    if (!env.ok) throw new Error(env.reason)
+    expect(await runAutomaticIfDue(k.p.db, env.env, () => k.clock.now, () => undefined)).toMatchObject({ ran: true })
+    k.clock.now = new Date('2026-10-22T09:00:00.000Z')
+    k.ipc.signInAs('manager')
+    const later = await k.ipc.ok('backup.create', undefined)
+    await k.ipc.ok('backup.test', { id: later.backup.id })
+    await k.ipc.ok('backup.test', { id: earliest.backup.id })
+    const listed = await k.ipc.ok('backup.list', undefined)
+    expect(listed.map((b) => [b.kind, b.madeBy, b.present, b.test?.testedBy ?? null])).toEqual([
+      ['manual', 'Morgan Manager', true, 'Morgan Manager'],
+      ['automatic', null, true, null],
+      ['manual', 'Pat Partner', true, null],
+      ['manual', 'Morgan Manager', true, 'Morgan Manager']
+    ])
+    const before = await k.ipc.ok('backup.status', undefined)
+
+    // The partner restores the first, and the app starts again.
+    k.ipc.signInAs('partner')
+    await k.reauth()
+    await k.ipc.ok('backup.restore', { id: restored.backup.id })
+    k.p.close()
+    await applyPendingRestore({ paths: k.p.paths, log: createMemoryLogger(), now: k.clock.now })
+    expect(startupNotices()).toEqual([expect.objectContaining({ level: 'info', message: expect.stringMatching(/^Restored the backup made/) })])
+    const db = track(openDatabase({ file: k.p.paths.database, key: KEY }).db)
+    expect((db.prepare('SELECT count(*) AS n FROM clients').get() as { n: number }).n).toBe(2)
+
+    // The list is as it was, row for row: who made each, the note, the test; Last backup and the next automatic one follow from it.
+    const ipc = createTestIpc(db, { now: () => k.clock.now })
+    ipc.signInAs('manager')
+    const after = await ipc.ok('backup.list', undefined)
+    expect(after).toEqual(listed)
+    expect(after.find((b) => b.id === restored.backup.id)).toMatchObject({ madeBy: 'Pat Partner', note: 'Before the year end', fileName: restored.backup.fileName })
+    expect(await ipc.ok('backup.status', undefined)).toMatchObject({ count: 4, lastBackup: before.lastBackup, nextDue: before.nextDue, lastTest: before.lastTest })
+    expect(before.nextDue).not.toBe(k.clock.now.toISOString())
+  })
+
+  it('still restores when the database it replaces is too damaged to read the list from, and says so', async () => {
+    const p = practice()
+    const made = await makeBackup(
+      { db: p.db, dbPath: p.paths.database, docsDir: p.paths.documents, workDir: join(p.paths.root, 'w'), databaseKey: KEY, appVersion: '1.0.0', fileName: namedFor(null), now: () => new Date() },
+      p.paths.backups,
+      { kind: 'manual', actor: actorFor('partner'), note: null }
+    )
+    await stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: actorFor('partner'), now: new Date() })
+    p.close()
+    for (const s of ['-wal', '-shm']) rmSync(p.paths.database + s, { force: true })
+    writeFileSync(p.paths.database, 'a database damaged past reading')
+    const outcome = applyStagedRestore({ root: p.paths.root, database: p.paths.database, keyFile: p.paths.keyFile, documents: p.paths.documents })
+    expect(outcome).toMatchObject({ restored: true, level: 'warning' })
+    expect(outcome.notice).toMatch(/^Restored the backup made .* The list of backups couldn’t be carried over from the database as it was, so it shows only the backups made before this one/)
+    const db = track(openDatabase({ file: p.paths.database, key: KEY }).db)
+    expect((db.prepare('SELECT count(*) AS n FROM clients').get() as { n: number }).n).toBe(2)
+    expect((db.prepare('SELECT count(*) AS n FROM backups').get() as { n: number }).n).toBe(0)
+  })
+
+  /** A backup of `p`'s database made straight from the engine, by the person in `role` (P4.22b). */
+  const backupOf = (p: Practice, role: 'partner' | 'manager', note: string | null) =>
+    makeBackup(
+      { db: p.db, dbPath: p.paths.database, docsDir: p.paths.documents, workDir: join(p.paths.root, 'w'), databaseKey: p.key, appVersion: '1.0.0', fileName: namedFor(null), now: () => new Date() },
+      p.paths.backups,
+      { kind: 'manual', actor: actorFor(role), note }
+    )
+  const swapIn = (p: Practice) => applyStagedRestore({ root: p.paths.root, database: p.paths.database, keyFile: p.paths.keyFile, documents: p.paths.documents })
+  const listIn = (db: Db) => db.prepare('SELECT file_name, key_fingerprint, note, made_by FROM backups ORDER BY id').all()
+
+  it('keeps the list when a start finishes a swap an earlier start was cut off in after the restored database went in (P4.22b)', async () => {
+    const p = practice()
+    const restored = await backupOf(p, 'partner', 'The one restored')
+    const later = await backupOf(p, 'manager', null)
+    await stageRestore(restored.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: actorFor('partner'), now: new Date() })
+    p.close()
+    // The earlier start moved the live database aside and the restored one in, then stopped with the request still there.
+    const marker = JSON.parse(readFileSync(restoreMarkerPath(p.paths.root), 'utf8')) as { database: string }
+    const safety = join(p.paths.root, 'aeterna.before-restore-cut.db')
+    for (const s of ['', '-wal', '-shm']) if (existsSync(p.paths.database + s)) renameSync(p.paths.database + s, safety + s)
+    renameSync(join(p.paths.root, marker.database), p.paths.database)
+    writeFileSync(restoreMarkerPath(p.paths.root), JSON.stringify({ ...marker, safety: 'aeterna.before-restore-cut.db' }))
+
+    const outcome = swapIn(p)
+    expect(outcome).toMatchObject({ restored: true, level: 'info' })
+    expect(outcome.notice).toMatch(/kept in the data folder as aeterna\.before-restore-cut\.db/)
+    const fingerprint = keyFingerprint(KEY)
+    expect(listIn(track(openDatabase({ file: p.paths.database, key: KEY }).db))).toEqual([
+      { file_name: restored.fileName, key_fingerprint: fingerprint, note: 'The one restored', made_by: actorFor('partner').id },
+      { file_name: later.fileName, key_fingerprint: fingerprint, note: null, made_by: actorFor('manager').id }
+    ])
+  })
+
+  it('keeps this PC’s own backups listed, under their own key and by nobody, when it restores another installation’s database (P4.22b)', async () => {
+    // Another installation: its partner makes a backup under its key.
+    const other = practice(KEY)
+    const made = await backupOf(other, 'partner', null)
+    other.close()
+    // This PC: its own key, its people added at another moment, and a backup of its own made by its partner (the same id as the other's).
+    const pc = practice(OTHER_KEY)
+    pc.db.prepare("UPDATE users SET created_at = '2026-01-05T09:00:00.000Z'").run()
+    const own = await backupOf(pc, 'partner', 'This PC’s own')
+    // Restored with the other installation's key, typed from its recovery sheet.
+    await stageRestore(made.path, KEY, { dataDir: pc.paths.root, docsDir: pc.paths.documents, writeKey: true, actor: actorFor('partner'), now: new Date() })
+    pc.close()
+
+    const outcome = swapIn(pc)
+    expect(outcome).toMatchObject({ restored: true, level: 'info' })
+    expect(outcome.notice).not.toMatch(/list of backups/)
+    const db = track(openDatabase({ file: pc.paths.database, key: KEY }).db)
+    expect(listIn(db)).toEqual([{ file_name: own.fileName, key_fingerprint: keyFingerprint(OTHER_KEY), note: 'This PC’s own', made_by: null }])
+    // The restored database has a partner with that id, but not the person who made this PC's backup.
+    expect(db.prepare('SELECT count(*) AS n FROM users WHERE id = ?').get(actorFor('partner').id)).toEqual({ n: 1 })
   })
 })
 

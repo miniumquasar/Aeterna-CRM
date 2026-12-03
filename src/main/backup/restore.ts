@@ -18,13 +18,15 @@
  *             is kept as a safety copy); when the backup came with a key typed
  *             from the recovery sheet, the key file is set aside and the new key
  *             written (never over a key file); the database must open with the
- *             key — or everything is put back — and only then do the staged
- *             documents move in. A document already there with different content
- *             is kept aside, never overwritten. A restore that changed the key
- *             brought in another installation's database, whose audit log this
- *             PC's audit key never keyed: once it opens, audit-key.json is set
- *             aside beside the safety copy and a marker left, so the next start
- *             keys a new stretch of the log (07 §44.2; src/main/access/audit-key.ts).
+ *             key — or everything is put back — and only then is the list of
+ *             backups carried over from the safety copy (carryBackupList) and
+ *             do the staged documents move in. A document already there with
+ *             different content is kept aside, never overwritten. A restore
+ *             that changed the key brought in another installation's database,
+ *             whose audit log this PC's audit key never keyed: once it opens,
+ *             audit-key.json is set aside beside the safety copy and a marker
+ *             left, so the next start keys a new stretch of the log (07 §44.2;
+ *             src/main/access/audit-key.ts).
  *             With no request waiting, a database left in restore-staging/ by
  *             a restore cut off before its request was written (at quit, or by
  *             a crash) is removed; documents kept there are left.
@@ -41,6 +43,7 @@ import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../access/audit'
 import { AUDIT_KEY_FILE, setAuditKeyAsideAfterRestore } from '../access/audit-key'
 import { nullLogger } from '../app/logger'
+import type { Db } from '../db/connection'
 import { isDatabaseKey, readDatabaseKey, writeDatabaseKey } from '../db/key-file'
 import { migrate } from '../db/migrate'
 import { MIGRATIONS } from '../db/migrations'
@@ -410,6 +413,63 @@ export async function stageRestore(path: string, databaseKey: string, o: StageOp
   }
 }
 
+// ── The list of backups through a restore ──────────────────────────────────
+
+type BackupListRow = Record<string, unknown> & { id: number; file_path: string }
+
+const columnsOf = (db: Db, table: string): string[] => (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name)
+
+/**
+ * Carries the list of backups from the database a restore replaced (its safety
+ * copy) into the restored one, and returns how many rows it carried (P4.22a).
+ * The restored database is the snapshot a backup takes before its own row is
+ * written, so on its own it lists only the backups made before that one. Each
+ * row of the list as it was, the backup restored and any made after it among
+ * them, is written over the restored database's row for the same file, or
+ * added (keeping its id where that is free), with its note and latest test. A
+ * person is kept as who made or tested a backup only when the restored
+ * database has that same person (the same id, added at the same moment);
+ * otherwise it is left empty. Rows only the restored database has are left as
+ * they are. Throws when either database can't be opened or written.
+ */
+export function carryBackupList(replaced: { path: string; key: string }, restored: { path: string; key: string }): number {
+  const from = openCopy(replaced.path, replaced.key, { readonly: true })
+  let rows: BackupListRow[]
+  let people: Map<number, string>
+  try {
+    if (!from.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'backups'").get()) return 0
+    rows = from.prepare('SELECT * FROM backups ORDER BY id').all() as BackupListRow[]
+    const users = from.prepare('SELECT id, created_at FROM users').all() as Array<{ id: number; created_at: string }>
+    people = new Map(users.map((u) => [u.id, u.created_at]))
+  } finally {
+    from.close()
+  }
+  if (rows.length === 0) return 0
+  const to = openCopy(restored.path, restored.key)
+  try {
+    const columns = columnsOf(to, 'backups').filter((c) => c !== 'id' && c in rows[0])
+    const named = columns.map((c) => `"${c}"`)
+    const samePerson = to.prepare('SELECT 1 FROM users WHERE id = ? AND created_at = ?')
+    const person = (id: unknown): number | null => (typeof id === 'number' && people.has(id) && samePerson.get(id, people.get(id)) ? id : null)
+    const byFile = to.prepare('SELECT id FROM backups WHERE file_path = ?')
+    const idTaken = to.prepare('SELECT 1 FROM backups WHERE id = ?')
+    const update = to.prepare(`UPDATE backups SET ${columns.map((c, i) => `${named[i]} = @${c}`).join(', ')} WHERE id = @id`)
+    const insert = to.prepare(`INSERT INTO backups (id, ${named.join(', ')}) VALUES (@id, ${columns.map((c) => `@${c}`).join(', ')})`)
+    to.transaction(() => {
+      for (const row of rows) {
+        const values: Record<string, unknown> = {}
+        for (const c of columns) values[c] = c === 'made_by' || c === 'tested_by' ? person(row[c]) : row[c]
+        const same = byFile.get(row.file_path) as { id: number } | undefined
+        if (same) update.run({ ...values, id: same.id })
+        else insert.run({ ...values, id: idTaken.get(row.id) ? null : row.id })
+      }
+    })()
+  } finally {
+    to.close()
+  }
+  return rows.length
+}
+
 // ── Applying it at the next start ───────────────────────────────────────────
 
 export interface RestorePaths {
@@ -537,6 +597,8 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
 
   let safetyName: string | null = null
   let auditKeyAfresh = false
+  /** The database replaced and the key it opens with, and the restored database's key, for carrying the list of backups over. */
+  let carry: { safety: string; safetyKey: string | null; key: string } | null = null
   if (resumed && earlierSafety) {
     safetyName = basename(earlierSafety)
     auditKeyAfresh = m.auditKeyAfresh === true
@@ -549,6 +611,7 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
       }
       return failed('the restored database wouldn’t open with its key')
     }
+    carry = { safety: earlierSafety, safetyKey: earlierKeyAside ? readKey(earlierKeyAside) : key, key }
   } else {
     if (!existsSync(staged)) {
       cancelStagedRestore(root)
@@ -579,6 +642,19 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
     }
     safetyName = hadDb ? basename(safety) : null
     auditKeyAfresh = changingKey
+    const key = changingKey ? newKey : currentKey
+    if (hadDb && key) carry = { safety, safetyKey: currentKey, key }
+  }
+
+  // The list of backups as it was before the restore, carried into the restored database (P4.22a). Never a reason to undo the restore.
+  let listKept = true
+  if (carry) {
+    try {
+      if (!carry.safetyKey) throw new Error('the key of the database replaced isn’t known')
+      carryBackupList({ path: carry.safety, key: carry.safetyKey }, { path: dbPath, key: carry.key })
+    } catch {
+      listKept = false
+    }
   }
 
   // The database is in and opens. If it came under another key, this PC's audit key keyed none of its log (07 §44.2).
@@ -634,5 +710,8 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
   if (notPlaced) parts.push(`${plural(notPlaced, 'document')} couldn’t be put in place and ${notPlaced === 1 ? 'is' : 'are'} kept in ${leftIn ? basename(leftIn) : STAGING} in the data folder.`)
   if (newKey) parts.push('The key file now holds the key typed from the recovery sheet; the earlier key file was kept beside it.')
   if (auditKeyStuck) parts.push('This PC’s audit-log key couldn’t be set aside for the restored log, so the audit log may report entries from the other PC as changed.')
-  return { restored: true, level: notPlaced || auditKeyStuck ? 'warning' : 'info', notice: parts.join(' ') }
+  if (!listKept) {
+    parts.push('The list of backups couldn’t be carried over from the database as it was, so it shows only the backups made before this one; those in the backup folder made with this key are added back as they are found.')
+  }
+  return { restored: true, level: notPlaced || auditKeyStuck || !listKept ? 'warning' : 'info', notice: parts.join(' ') }
 }

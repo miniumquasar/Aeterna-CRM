@@ -19,6 +19,8 @@
  *   6. A notice says which backup was restored. Clients: the earlier client
  *      is there with its code, and Edit shows its email address; the later
  *      one is gone.
+ *   7. Settings → Backups: the backup restored is still in the list, backed
+ *      up by the partner and holding one client (P4.22a).
  */
 import { signIn, PRACTICE, runFlow } from '../launch.mjs'
 
@@ -102,4 +104,11 @@ await runFlow('backup-restore', async (flow) => {
   await flow.shot('earlier-client')
   await editing.getByRole('button', { name: 'Cancel' }).click()
   await flow.seesNot('the Edit dialog closed with nothing changed', editing)
+
+  flow.step('see the backup restored still in the list of backups')
+  await openBackups()
+  const kept = main().getByRole('row').filter({ hasText: `Backed up by ${PRACTICE.name}` }).filter({ hasText: '1 client' })
+  await flow.sees('the backup restored in the list, backed up by the partner and holding one client', kept)
+  await flow.sees('Restore offered on it again', kept.getByRole('button', { name: /^Restore the backup made / }))
+  await flow.shot('backups-after')
 })
