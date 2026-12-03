@@ -72,14 +72,18 @@ jobs:
       - run: npx electron-vite build
       - name: Install xvfb for the smoke test
         run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
-      - name: Smoke test the built app (under xvfb-run, scripts/smoke.mjs)
-        run: npm run smoke
-      - name: Keep the smoke test's screenshots and logs when it fails
+      # Each flow in e2e/flows/ runs after the smoke test, whether or not it
+      # passed, on a fresh data folder; either failing fails the step.
+      - name: Smoke test the built app, then the end-to-end flows (under xvfb-run, scripts/smoke.mjs)
+        run: npm run smoke -- --flows
+      - name: Keep the smoke test's and the flows' screenshots and logs when they fail
         if: ${{ failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: smoke-test-results
-          path: test-results/smoke/
+          path: |
+            test-results/smoke/
+            test-results/flows/
           if-no-files-found: ignore
           retention-days: 14
 
