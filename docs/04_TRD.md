@@ -99,9 +99,9 @@ The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-
 
 | Package | `package.json` = lock resolved | Used for |
 |---|---|---|
-| `electron` | 41.2.1 | Runtime and test runner (`scripts/electron-node.mjs`) |
+| `electron` | 42.11.18 | Runtime and test runner (`scripts/electron-node.mjs`); 42.x since P1.6a (§2.7) |
 | `electron-vite` | 5.0.0 | Dev server and the three-target build |
-| `vite` | 7.3.6 | Bundler under electron-vite |
+| `vite` | 7.3.8 | Bundler under electron-vite (P1.9) |
 | `@vitejs/plugin-react` | 5.2.0 | React transform |
 | `react` / `react-dom` | 18.3.1 / 18.3.1 | UI (bundled) |
 | `@types/react` / `@types/react-dom` | 18.3.31 / 18.3.7 | Types |
@@ -113,7 +113,8 @@ The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-
 | `framer-motion` | 11.18.2 | Motion |
 | `recharts` | 2.15.4 | Charts |
 | `lucide-react` | 1.52.0 | Icons |
-| `vitest` | 3.2.7 | Unit and integration tests |
+| `vitest` | 5.1.0 | Unit and integration tests (P1.10) |
+| `@vitest/coverage-v8` | 5.1.0 | Coverage on `npm test -- --coverage`, held to the floors in `vitest.config.ts` (P4.3, §12.2) |
 | `jsdom` | 30.1.2 | DOM environment for renderer tests |
 | `@testing-library/react` / `dom` / `user-event` | 16.3.3 / 10.4.2 / 14.6.7 | Component tests |
 | `playwright` | 1.63.0 | `_electron` smoke test (`e2e/smoke.mjs`) |
@@ -1183,7 +1184,7 @@ Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm 
 
 | Item | Current | Source |
 |---|---|---|
-| Runner | vitest 3.2.7 under Electron's Node; default environment `node`; DOM tests opt in with `// @vitest-environment jsdom`; `restoreMocks`; test and hook timeouts 20 s | `vitest.config.ts` |
+| Runner | vitest 5.1.0 under Electron's Node; default environment `node`; DOM tests opt in with `// @vitest-environment jsdom`; `restoreMocks`; test and hook timeouts 20 s | `vitest.config.ts` |
 | Scope | `tests/**/*.test.ts(x)`: 128 files since P1.2 added `tests/main/comms/test-cert.test.ts` (127 at `8a01ebf`); **1,500 tests passing** at pass 33 (`3b8a07a`), the full check of the merged branches; 1,491 at pass 18 (`17f12eb`), the full check before it; at pass 29 (`957c1db`) two of 1,499 failed, tied to 27 Oct 2026, until P1.2a | `docs/PASSES.md` |
 | Helpers | `createTestDb()` (in-memory, every migration, partner, manager and staff seeded); `createTestIpc(db)` (real registry, `signInAs`, fails an unaudited write); `actorFor(role)` | `tests/helpers/db.ts`, `tests/helpers/ipc.ts` |
 | Contract | Every channel has a handler and vice versa; flags valid; every channel named in a test (P4.7) | `tests/contract.test.ts` |
