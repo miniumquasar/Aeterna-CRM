@@ -92,6 +92,18 @@ describe('First focus', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Value' }))
   })
 
+  it('stays on a read-only note that heads the dialog, and does not move to a field marked below it', () => {
+    render(
+      <GlassModal open onClose={() => undefined} title="Edit contact">
+        <div data-read-only-note>
+          <GlassButton>See the licence</GlassButton>
+        </div>
+        <input aria-label="Name" data-autofocus />
+      </GlassModal>
+    )
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'See the licence' }))
+  })
+
   it('moves to a marked control that arrives after the dialog opened, as the next step does', async () => {
     const user = userEvent.setup()
     function Steps(): JSX.Element {

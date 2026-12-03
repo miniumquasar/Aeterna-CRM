@@ -11,7 +11,9 @@
  *  - Escape and a mouse-down on the backdrop close it (each can be turned off);
  *  - focus goes to `initialFocus`, else an element marked data-autofocus,
  *    else the first control (the close button only if there is nothing else),
- *    else the panel, and returns where it was when the dialog closes;
+ *    else the panel, and returns where it was when the dialog closes; while
+ *    the app is read-only, a read-only note that heads the dialog keeps that
+ *    first focus from a marked field below it (P4.12aa);
  *  - a control marked data-autofocus that arrives later (a next step, or the
  *    content once it has loaded) takes focus when it arrives, as React's
  *    autoFocus did before the accessibility lint refused it (P4.12a).
@@ -107,7 +109,11 @@ export function useDialog({ onClose, initialFocus, closeOnBackdrop, closeOnEscap
     else if (initialFocus?.current) target = initialFocus.current
     const focusable = focusableWithin(root)
     // The dialog's own close button is a last resort: the first field or action is more useful.
-    target ??= root.querySelector<HTMLElement>(MARKED) ?? focusable.find((el) => !el.hasAttribute('data-dialog-close')) ?? focusable[0] ?? root
+    const first = focusable.find((el) => !el.hasAttribute('data-dialog-close'))
+    // A read-only note (components/licence/ReadOnlyNote) heading the dialog keeps the first focus: the form can't be saved,
+    // and the note says why. A field marked below it got none before P4.12 either, as autoFocus lost to the first control.
+    const marked = first?.closest('[data-read-only-note]') ? null : root.querySelector<HTMLElement>(MARKED)
+    target ??= marked ?? first ?? focusable[0] ?? root
     focusElement(target)
     const arrivals = new MutationObserver((records) => {
       if (stack[stack.length - 1] !== id) return
