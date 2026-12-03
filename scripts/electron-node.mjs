@@ -12,8 +12,9 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-/** The electron package's main export is the path to its binary when required from Node. */
-const electronPath = require('electron')
+// The electron package's main export is the path to its binary when required from Node; its
+// types describe the API the app sees inside Electron, so the path is typed as what it is.
+const electronPath = /** @type {string} */ (/** @type {unknown} */ (require('electron')))
 
 const args = process.argv.slice(2)
 if (args.length === 0) {
@@ -26,7 +27,7 @@ const child = spawn(electronPath, args, {
   env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
 })
 
-for (const signal of ['SIGINT', 'SIGTERM']) {
+for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) {
   process.on(signal, () => child.kill(signal))
 }
 

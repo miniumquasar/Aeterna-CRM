@@ -27,12 +27,17 @@ if (unknown.length > 0) {
   process.exit(2)
 }
 
+/** A tool's path inside node_modules. @param {string} path */
 const bin = (path) => resolve(ROOT, 'node_modules', path)
 const TSC = bin('typescript/bin/tsc')
 const ESLINT = bin('eslint/bin/eslint.js')
 const VITEST = ['scripts/electron-node.mjs', 'node_modules/vitest/vitest.mjs']
 
-/** Runs one command and returns its exit status and its output, colours removed. */
+/**
+ * Runs one command and returns its exit status and its output, colours removed.
+ * @param {string[]} args
+ * @returns {{ ok: boolean, lines: string[] }}
+ */
 function run(args) {
   const r = spawnSync(process.execPath, args, {
     cwd: ROOT,
@@ -45,6 +50,7 @@ function run(args) {
   return { ok: r.status === 0, lines: text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').split(/\r?\n/) }
 }
 
+/** Runs git in the repository: its output, trimmed, or null when it fails. @param {...string} args */
 function git(...args) {
   const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
   return r.status === 0 ? r.stdout.trim() : null
@@ -62,7 +68,7 @@ function changedFiles() {
   return { base, files }
 }
 
-/** The failing lines of each tool's output. */
+/** The failing lines of each tool's output. @satisfies {Record<string, (lines: string[]) => string[]>} */
 const cut = {
   typecheck: (lines) => lines.filter((l) => /error TS\d+|^error /.test(l)),
   lint: (lines) => lines.filter((l) => l.trim() !== ''),
@@ -114,6 +120,7 @@ let failed = 0
 for (const check of checks) {
   const started = performance.now()
   let ok = true
+  /** @type {string[]} */
   let output = []
   for (const command of check.commands) {
     const r = run(command)
