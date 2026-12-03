@@ -15,7 +15,8 @@
  */
 import type { ReactNode } from 'react'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
-import { toast, useConfirm } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
+import { useConfirm } from '@renderer/stores/confirm'
 import { useApiMutation } from '@renderer/lib/api'
 import { useFormErrors, type FormErrors } from '../kit/form'
 import { CLIENT_QUERIES } from '../kit/ui'
