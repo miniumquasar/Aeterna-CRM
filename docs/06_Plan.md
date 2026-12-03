@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `bcfe854`; the app's code is as at `f0cd4eb` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/log-leak`, from the integration branch at `f61b56a`; the app's code is as at `1e7c082` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 34 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 1 of 34 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1354 of 1452 done** |
+| **All** | | **1355 of 1452 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 416 (329 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 416 (330 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -7977,7 +7977,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `test/gallery`
   - Commit: `test(design): cover the design gallery`
 
-- [ ] P4.9 Prove logs and crash reports hold no secrets
+- [x] P4.9 Prove logs and crash reports hold no secrets — 1e7c082
   - Why: GAP-TRD-18 (secret-free logging untested)
   - Files: `tests/main/log-leak.test.ts` (new)
   - Depends on: P3.174
@@ -7985,6 +7985,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/main/log-leak.test.ts`, `npm run lint`
   - Branch: `test/log-leak`
   - Commit: `test(system): prove logs and crash reports carry no secrets`
+  - Note: Added tests/main/log-leak.test.ts: in a data folder on disk the real file logger writes logs/app.log, the real StartupRunner logs/startup.log and the real watchMainProcess crash-reports/, while through the real registry people sign in (a wrong password, account.changePassword, a temporary password and auth.completePasswordChange, an invitation accepted, the second factor begun and confirmed), an NI number and a Companies House code are sealed and revealed, the vault is set up, its sheet printed, locked, a wrong passphrase refused, unlocked, a login stored and revealed and the passphrase changed, a backup is made and the recovery sheet printed, start-up (openPracticeDatabase under the runner) finds the wrong key and opens the database with the sheet after another practice's is refused, a licence key is checked mistyped and entered, HMRC is connected, tested and given the licence's block, and the Companies House key is saved, tested and used by the daily check. Each fails too: a damaged password hash (auth.signIn failed, logged with its stack), a damaged sealed secret, a printer that stops (vault.printSheet and recovery.print failed), a backup folder that is a file, a start-up that stops at step 3, HMRC answering 500 and unreachable, Companies House refusing the key and unreachable; every error logged, and the unlock window's refusals, are then written as crash reports. No made-up secret (each password, the database key as hex and as sheet groups, another practice's key, the passphrases as typed and as drawn, the stored login, the NI number and code, the second factor's secret and link, the invitation code, the licence key, HMRC's client secrets, tokens and block, the API key) in any of its shapes, and nothing shaped like an NI number, reaches logs/ or crash-reports/: no leak found. The test can fail: making the registry log a failing call's request failed three of the four tests, a start-up line naming the key, an unlock refusal naming the typed key, and companiesHouse.testKey or licence.activate logging their request each failed theirs; each was restored. 04_TRD.md §9.14 records the test and the retention (app.log and one app.log.1 at 5 MB; startup.log never rotated, filed as P4.9a; the newest 50 crash reports; dumps unbounded, F10), and GAP-TRD-18 is closed for both. Not driven: Microsoft 365's tokens, Resend's key and the assistant. Checks on 1e7c082: npm test -- tests/main/log-leak.test.ts 1 file, 4 tests pass; npm run gate: typecheck pass, lint pass (0 problems), tests related to the 1 changed file pass (4 of 4). The full test and the build wait for the merge.
 
 - [ ] P4.9a Rotate startup.log as app.log is rotated
   - Why: GAP-TRD-18 (P4.9's retention, `04_TRD.md` §9.14: `logs/startup.log` is appended at every start and never rotated or trimmed, `src/main/startup/steps.ts:31-35`, while `app.log` is moved to `app.log.1` past 5 MB when opened, `src/main/app/logger.ts:51`)
