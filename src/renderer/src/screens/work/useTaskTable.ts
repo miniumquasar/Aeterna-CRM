@@ -16,7 +16,7 @@
  *   <TaskTableView {...props} {...actions} />
  */
 import type { TaskRow } from '@shared/contracts/work'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation } from '@renderer/lib/api'
 import { WORK_QUERIES } from './kit'
 
