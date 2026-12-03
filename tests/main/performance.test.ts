@@ -20,7 +20,7 @@ import { TEST_PASSWORD, actorFor } from '../helpers/db'
 import { createTestIpc, type TestIpc } from '../helpers/ipc'
 import { cleanUp, practice, type Practice } from './backup/helpers'
 
-/** The proposed budget (04_TRD.md §6.4), in milliseconds: the owner confirms it (P4.10). */
+/** The budget (04_TRD.md §6.4), in milliseconds, confirmed by the owner on 3 Dec 2026 (P4.10). */
 const BUDGET_MS = 200
 /** Timed calls per read, after one to warm up. */
 const RUNS = 5
