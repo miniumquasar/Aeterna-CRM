@@ -246,6 +246,15 @@ describe('crash reports', () => {
     expect(readdirSync(folder)).toHaveLength(50)
   })
 
+  it('keep each of several reports made in the same millisecond, listed newest first (P4.9b)', () => {
+    const folder = scratch('crash-')
+    const at = new Date(Date.UTC(2026, 9, 1, 9, 30))
+    const files = ['first', 'second', 'third'].map((n) => writeCrashReport('main', new Error(`Made-up ${n} failure`), at, folder))
+    expect(new Set(files).size).toBe(3)
+    expect(readdirSync(folder)).toHaveLength(3)
+    expect(listCrashReports(folder).latest.map((r) => r.summary)).toEqual(['Error: Made-up third failure', 'Error: Made-up second failure', 'Error: Made-up first failure'])
+  })
+
   it('watch the main process’s errors without changing how they are handled', () => {
     const folder = scratch('crash-')
     const handlers = new Map<string, (arg: unknown) => void>()

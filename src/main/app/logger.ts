@@ -46,9 +46,17 @@ function makeLogger(sink: Sink, scope?: string): Logger {
   }
 }
 
+/**
+ * Moves a log over 5 MB to `<name>.1`, replacing the one before, so the next lines start a fresh file. Shared by
+ * `app.log` (here) and `startup.log` (`StartupRunner.attachLog`); a move that fails throws, and the caller decides.
+ */
+export function rotateLog(file: string): void {
+  if (existsSync(file) && statSync(file).size > ROTATE_AT_BYTES) renameSync(file, `${file}.1`)
+}
+
 function prepare(file: string): void {
   mkdirSync(dirname(file), { recursive: true })
-  if (existsSync(file) && statSync(file).size > ROTATE_AT_BYTES) renameSync(file, `${file}.1`)
+  rotateLog(file)
 }
 
 /** A logger appending to `file`, also echoing to the console unless `echo` is false. */
