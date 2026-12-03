@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 6 of 35 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 6 of 36 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1360 of 1453 done** |
+| **All** | | **1360 of 1454 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (335 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 418 (335 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8135,6 +8135,15 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke -- --flows`
   - Branch: `test/e2e-flows`
   - Commit: `test(backup): back up and restore end to end`
+
+- [ ] P4.22a Keep the list of backups after a restore
+  - Why: R-13; found by P4.22's flow on 3 Dec 2026. After a backup is restored, Settings → Backups says Last backup *None yet*, Backups kept *0* and Next automatic backup *Due now*, although the backup just restored, and any made since, are still in the backup folder (screenshot kept from P4.22's run, `restored-notice.png`). The list is the `backups` table (`listBackups`, `src/main/backup/service.ts`), and the database swapped in at start-up (`applyStagedRestore`, `src/main/backup/restore.ts`) is the snapshot each backup takes before its own row is written, so a restore forgets that backup and every later one. Then the backup just restored can't be restored again from the list (only with Restore from a file), automatic backups the list no longer has are never pruned (the newest 14 are kept), the last-backup warnings start again from nothing, and the backup due is made at once. Whether the rows are carried over from the database being replaced (its safety copy) or the list is rebuilt from the backup folder's files is a choice for the task.
+  - Files: `src/main/backup/restore.ts` or `src/main/backup/service.ts`, `tests/main/backup/startup-and-system.test.ts` (or `engine.test.ts`); `docs/04_TRD.md` (the backup section says what a restore keeps of the list)
+  - Depends on: none
+  - Acceptance: after a restore is swapped in, the list of backups holds every backup the list held before the restore whose file is still in the backup folder (the one restored among them, still marked as made by whoever made it), and Last backup and the next automatic backup follow from that list; a test restores a backup made before two others and finds all three listed. Nothing else about a restore changes.
+  - Verify: `node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run tests/main/backup`, `npx electron-vite build`, `npm run smoke -- --flows`, `npm run gate`
+  - Branch: `fix/backup-list-after-restore`
+  - Commit: `fix(backup): keep the list of backups after a restore`
 
 - [ ] P4.23 Run the flows in CI
   - Why: R-13; GAP-TRD-23
