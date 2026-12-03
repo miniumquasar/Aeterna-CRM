@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 129 of 129 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 535 of 535 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 33 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 4 of 33 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1409 of 1454 done** |
+| **All** | | **1413 of 1454 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 142 (142 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (382 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (386 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8055,7 +8055,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `test/coverage-floors`
   - Commit: `test(repo): measure coverage with floors on security-critical code`
 
-- [ ] P4.4 Test the three untested assistant channels
+- [x] P4.4 Test the three untested assistant channels — 5d5326a
   - Why: R-13 (`assistant.cancelPull`, `assistant.conversation`, `assistant.deleteConversation` appear in no test)
   - Files: `tests/main/integrations/assistant.test.ts`
   - Depends on: P3.174
@@ -8063,8 +8063,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/main/integrations`, `npm run lint`
   - Branch: `test/untested-channels`
   - Commit: `test(integrations): cover the untested assistant channels`
+  - Note: tests/main/integrations/assistant.test.ts gains five tests (18 in the file). assistant.conversation through the registry: the owner reads their own (title, owner, client, both messages and the model that wrote the reply), a manager and a partner read it marked as not theirs, and a member of staff is refused another person's (forbidden), one that is gone (not_found), a call that names none (invalid, field id) and, signed out, everything. assistant.deleteConversation: staff are refused another person's and it stays; their own goes with its messages and only it; a manager or partner deletes anyone's; no audit entry is written (audited: false); read-only refuses it and nothing goes. assistant.cancelPull against a stand-in Ollama whose download only a cancel ends: nothing downloading answers cancelled null; staff are refused and the download, its hold on the database and its connection carry on; a partner cancels a manager's download, the last progress event is Cancelled, the hold is let go, the connection is cut, status shows nothing downloading and no audit entry is written. Seen to fail: with the ownership refusal taken out of conversationFor the read and delete tests fail; with deleteConversation deleting nothing the delete test fails; with cancelPull's role check removed, and again with its cancel removed, the download test fails; each restored. assistant.cancelPull was already named in service.test.ts (the hold, P9.25), so seven of R-13's eight were unnamed when this began. Gates on 5d5326a: npm test -- tests/main/integrations 47 files, 1,265 tests pass (7 todo); npm run gate passes (typecheck, lint, 1 related test file).
 
-- [ ] P4.5 Test the two untested register removals
+- [x] P4.5 Test the two untested register removals — 1418f05
   - Why: R-13 (`clients.removeIncomeSource`, `clients.removePayrollYear`)
   - Files: `tests/main/clients/registers.test.ts`
   - Depends on: P4.4
@@ -8072,8 +8073,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/main/clients`, `npm run lint`
   - Branch: `test/untested-channels`
   - Commit: `test(clients): cover the untested register removals`
+  - Note: tests/main/clients/registers.test.ts gains two tests (17 in the file), each through the registry on two clients, one a member of staff's and one nobody's. clients.removePayrollYear: staff are refused on the other client's scheme (forbidden) with the year, the audit log and the listeners untouched; on their own client they need no partner, the year goes and only it, the scheme stays, the audit entry names the client and keeps the line as it was (after null), and listeners hear a payroll change that is not a removal; a year already gone is not_found, no id is invalid (field id), signed out is unauthenticated; a manager and a partner remove on any client, with three audit entries in order. clients.removeIncomeSource: the same refusals; the source goes and only it, the audit entry keeps the row, listeners hear incomeSources with removed true, and a source with no detail is named by its kind alone. The partner-or-not rule is the one the code and 01_PRD §3 hold: a register line is not a record the practice must keep, so no partner is needed. Seen to fail: with the client access check taken out of the shared row reader both tests fail; with the year's delete widened to the scheme, with its audit entry's client dropped, with a partner demanded for a source of income, and with the shared delete removed, the test of that channel fails; each restored. Gates on 1418f05: npm test -- tests/main/clients 3 files, 49 tests pass; npm run gate passes (typecheck, lint, 2 related test files).
 
-- [ ] P4.6 Test `companiesHouse.checkNow`, `email.microsoftSignIn` and `unlock.quit`
+- [x] P4.6 Test `companiesHouse.checkNow`, `email.microsoftSignIn` and `unlock.quit` — 7ab9fe7
   - Why: R-13
   - Files: `tests/main/integrations/handlers.test.ts`, `tests/main/comms/email.test.ts`, `tests/main/backup/startup-and-system.test.ts`
   - Depends on: P4.5
@@ -8081,8 +8083,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/main/integrations tests/main/comms tests/main/backup`, `npm run lint`
   - Branch: `test/untested-channels`
   - Commit: `test(ipc): cover the last three untested channels`
+  - Note: Five tests in the three files named. companiesHouse.checkNow (handlers.test.ts, 12 tests in the file), against the watch the handlers set up and the stand-in Companies House: staff are refused (forbidden); a manager is answered started false with the reason when no key is saved and when no client has a company number; with two companies it starts (total 2), a second ask while it runs starts nothing, and status shows it running; when it finishes each company was asked once with the saved key, the progress events are 0 of 2, 2 of 2 and null, the run, the red flag, the company not found, the client's status (audited as the Companies House check, not the person) and the notice to managers are there; a partner starts one too; signed out is unauthenticated; read-only refuses it with nothing asked of Companies House. email.microsoftSignIn (email.test.ts, 22 tests), with Microsoft played at the app's own addresses so nothing leaves the PC: staff are refused; before both IDs are saved it is invalid (field microsoft365.tenant) and no page opens; a sign-in Microsoft refuses is unavailable and keeps nothing; a manager's sign-in opens Microsoft's page for the tenant, answers the mailbox, seals what Microsoft gave, records the audit entry with no token in it, and the next send uses that token with no refresh; a partner signs in too; signed out is unauthenticated and read-only is read_only with no page opened. The file's stand-in Microsoft now takes the addresses to answer at. unlock.quit (startup-and-system.test.ts, 19 tests): through the registry it is refused as conflict, signed out or as any role and while read-only, with nothing written or emitted; asked of the unlock window, which answers it before the registry exists (Electron played by a stand-in), another sender is refused, any other channel is unavailable, and Quit answers closing true, gives start-up no key, removes the window's answers, closes the window and writes no key file. Seen to fail, each restored: checkNow with its role check removed, with allowWhenReadOnly added, and with the already-running answer removed; the sign-in with its role check removed, the token kept unsealed, a Microsoft refusal answered as a sign-in, and allowWhenReadOnly added; unlock.quit with the registry's handler answering closing true, with public removed, with the window's sender check removed, and with Quit answering but not finishing. Gates on 7ab9fe7: npm test -- tests/main/integrations tests/main/comms tests/main/backup 55 files, 1,381 tests pass (1 skipped, the Windows-only one; 7 todo); npm run gate passes (typecheck, lint, 5 related test files).
 
-- [ ] P4.7 Fail when a channel is named in no test
+- [x] P4.7 Fail when a channel is named in no test — 4d2cc5b
   - Why: R-13 (270 of 278 named at the baseline)
   - Files: `tests/contract.test.ts`
   - Depends on: P4.6
@@ -8090,6 +8093,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/contract.test.ts`, `npm run lint`
   - Branch: `test/untested-channels`
   - Commit: `test(ipc): require every channel to be named in a test`
+  - Note: tests/contract.test.ts gains three tests (8 in the file). The first reads every channel from the channel tables in src/shared/contracts/*.ts (each 'area.verb': { kind: … } entry) and holds that list equal to CHANNELS, with no repeats, so the reader cannot drift from the contract. The second holds the method on made-up sources: a channel counts as named only by a string literal, in single, double or back quotes, that is the name and nothing else, so 'aml.saveAll' does not name aml.save, 'audit.check ' with a space does not name audit.check and a bare work.saveTask names nothing. The third (R-13, the gap analysis's method) fails, listing them, on any channel read from the contracts that no .ts or .tsx file under tests/ other than this one names; it also holds that more than 100 test sources were read. 360 of 360 channels are named today, so no row was filed. 04_TRD §5.2 and §12.2 record the check. Seen to fail, each restored: a made-up aml.madeUp added to the aml contract and table (the naming test lists aml.madeUp; the handler test fails too); backup.openFolder renamed in the two test files that name it (the naming test lists it); back quotes dropped from the literal pattern, and the closing quote no longer required (the method test fails each time); the table reader narrowed to read channels (the reader test fails). Every channel is also named in a second file besides tests/main/access-matrix.test.ts, which classifies 315 of them by name; four are named outside the matrix only in renderer tests (companiesHouse.differing, data.location, import.heldList, import.heldSummary), their services tested directly. Gates on 4d2cc5b: npm test -- tests/contract.test.ts 1 file, 8 tests pass; npm run lint passes; npm run gate passes (typecheck, lint, tests related to the 6 changed files: 6 files, 96 tests).
 
 - [ ] P4.8 Test the design gallery screen
   - Why: R-13 (`screens/system` has no test beyond `slots.test.tsx`)

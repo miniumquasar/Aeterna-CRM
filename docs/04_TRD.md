@@ -458,7 +458,7 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError }
 | `allowWhenReadOnly` | `true` | A write still allowed after the licence lapses |
 | `audited` | `false` | A write whose change deliberately stays out of the audit log |
 
-`tests/contract.test.ts` checks that every channel has a handler and every handler a channel, that `audited` is only ever `false` and only on writes, and that `allowWhenReadOnly` is only ever `true`.
+`tests/contract.test.ts` checks that every channel has a handler and every handler a channel, that `audited` is only ever `false` and only on writes, that `allowWhenReadOnly` is only ever `true`, and (P4.7, R-13) that every channel read from the channel tables in `src/shared/contracts/*.ts` is named, as a string literal that is the name and nothing else, in at least one `.ts` or `.tsx` file under `tests/` other than itself: 360 of 360 on 2 Dec 2026.
 
 Counted from `CHANNELS` on 3 Nov 2026 (running `src/shared/ipc/contract.ts` under `tsx`):
 
@@ -1144,7 +1144,7 @@ Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm 
 | Runner | vitest 3.2.7 under Electron's Node; default environment `node`; DOM tests opt in with `// @vitest-environment jsdom`; `restoreMocks`; test and hook timeouts 20 s | `vitest.config.ts` |
 | Scope | `tests/**/*.test.ts(x)`: 128 files since P1.2 added `tests/main/comms/test-cert.test.ts` (127 at `8a01ebf`); **1,500 tests passing** at pass 33 (`3b8a07a`), the full check of the merged branches; 1,491 at pass 18 (`17f12eb`), the full check before it; at pass 29 (`957c1db`) two of 1,499 failed, tied to 27 Oct 2026, until P1.2a | `docs/PASSES.md` |
 | Helpers | `createTestDb()` (in-memory, every migration, partner, manager and staff seeded); `createTestIpc(db)` (real registry, `signInAs`, fails an unaudited write); `actorFor(role)` | `tests/helpers/db.ts`, `tests/helpers/ipc.ts` |
-| Contract | Every channel has a handler and vice versa; flags valid | `tests/contract.test.ts` |
+| Contract | Every channel has a handler and vice versa; flags valid; every channel named in a test (P4.7) | `tests/contract.test.ts` |
 | Access matrix | Every channel classified *public*, *no client data* or *client-scoped* (public exactly when `auth: 'public'`): a public or no-client-data one by its entry in `ACCESS`, a client-scoped one by the `proveClientScoping()` fixture that proves it (an unassigned member of staff refused or left out, the assigned one, a manager and a partner served; P1.47a), the pending list that held the unproved ones (172 of 279 channels on 3 Nov 2026, P1.42; 10 after P1.47) empty since P1.47d, its baseline 0, so a client-scoped channel no fixture proves fails | `tests/main/access-matrix.test.ts`, `tests/helpers/access.ts` |
 | Slots | Every route, settings section, client-file tab and setup step renders without `console.error` | `tests/renderer/slots.test.tsx` |
 | Network | Integrations are tested against stand-ins (`HttpGet`, `Connect`, `FetchLike`, a local SMTP server with a throwaway certificate); no test calls a real service | `companies-house/http.ts:1-7`, `tests/main/comms/test-cert.ts` |

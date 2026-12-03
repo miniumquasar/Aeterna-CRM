@@ -3,13 +3,21 @@
  * through a whole restore on a second PC, unlocking with the recovery
  * sheet), the schedule, crash reports, the database's health and
  * Windows-style file-lock retries.
+ *
+ * Quit on the unlock page (`unlock.quit`, R-13) has two answers, both here:
+ * the unlock window's own, before the registry exists (the window closes and
+ * start-up is told nothing was unlocked), and the registry's once the
+ * database is open (there is nothing to unlock). Electron is played by a
+ * stand-in for the first; those tests come last, as they load the window's
+ * module afresh.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { recoveryGroups } from '@shared/domain/recovery'
 import { RENDERER_ERRORS_A_MINUTE, RENDERER_ERROR_MAX_BYTES } from '@shared/contracts/system'
+import { INVOKE_CHANNEL } from '@shared/ipc/transport'
 import { recordChange, useAuditKey, verifyAuditChain } from '@main/access/audit'
 import { AUDIT_KEY_FILE, startAuditKey, type AuditKeyOutcome } from '@main/access/audit-key'
 import { createMemoryLogger } from '@main/app/logger'
@@ -370,5 +378,115 @@ describe('atomic writes', () => {
       })
     ).toThrow('gone')
     expect(other).toBe(1)
+  })
+})
+
+describe('Quit on the unlock page', () => {
+  afterEach(() => {
+    vi.doUnmock('electron')
+    vi.resetModules()
+  })
+
+  type Invoke = (event: { sender: unknown }, channel: unknown, req: unknown) => unknown
+
+  /** Electron as the unlock window uses it: one window, the page's calls, and what was taken away again. */
+  function standInElectron() {
+    const invoke = new Map<string, Invoke>()
+    const removed: string[] = []
+    const windows: Array<{ webContents: object; destroyed: boolean; loaded: string[] }> = []
+    const electron = {
+      app: { isPackaged: true, getAppPath: () => '/app' },
+      ipcMain: {
+        handle: (channel: string, fn: Invoke) => void invoke.set(channel, fn),
+        removeHandler: (channel: string) => {
+          removed.push(channel)
+          invoke.delete(channel)
+        }
+      },
+      // The app scheme is taken to be served already, so the window installs no handler of its own.
+      protocol: { isProtocolHandled: () => true, handle: () => undefined, unhandle: () => undefined },
+      BrowserWindow: class {
+        webContents = {}
+        destroyed = false
+        loaded: string[] = []
+        constructor() {
+          windows.push(this)
+        }
+        on(): void {}
+        once(): void {}
+        isDestroyed(): boolean {
+          return this.destroyed
+        }
+        destroy(): void {
+          this.destroyed = true
+        }
+        loadURL(url: string): Promise<void> {
+          this.loaded.push(url)
+          return Promise.resolve()
+        }
+      },
+      net: {},
+      dialog: {},
+      shell: {}
+    }
+    return { electron, invoke, removed, windows }
+  }
+
+  it('closes the unlock window and tells start-up nothing was unlocked, when that window asks', async () => {
+    // A practice whose key file has gone: start-up opens the unlock window instead of the app.
+    const p = practice()
+    p.close()
+    rmSync(p.paths.keyFile)
+    const fake = standInElectron()
+    vi.resetModules()
+    vi.doMock('electron', () => ({ ...fake.electron, default: fake.electron }))
+    const { openUnlockWindow } = await import('@main/backup/unlock-window')
+    let outcome: string | null | undefined
+    const opened = openUnlockWindow({
+      paths: p.paths,
+      log: createMemoryLogger(),
+      now: new Date(),
+      problem: 'missing_key',
+      message: 'The key file is missing.',
+      window: { preloadPath: join(p.paths.root, 'preload.js'), rendererFile: join(p.paths.root, 'renderer', 'index.html'), devServerUrl: null }
+    })
+    void opened.then((key) => (outcome = key))
+    await vi.waitFor(() => expect(fake.windows.map((w) => w.loaded.length)).toEqual([1]))
+    const [win] = fake.windows
+    const ask = (sender: unknown, channel: string): unknown => fake.invoke.get(INVOKE_CHANNEL)?.({ sender }, channel, undefined)
+
+    expect(ask(win.webContents, 'unlock.status')).toEqual({ ok: true, data: { active: true, problem: 'missing_key', dataFolder: p.paths.root } })
+    // Quit from anything but the unlock window is refused, and nothing but unlocking is answered while it waits.
+    expect(ask({}, 'unlock.quit')).toEqual({ ok: false, error: { code: 'forbidden', message: 'That request didn’t come from AETERNA CRM itself, so it was refused.' } })
+    expect(ask(win.webContents, 'auth.status')).toEqual({ ok: false, error: { code: 'unavailable', message: 'AETERNA CRM is waiting for the practice database to be unlocked.' } })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect([outcome, win.destroyed, fake.removed]).toEqual([undefined, false, []])
+
+    // Quit from the window: it says it is closing, start-up gets no key, the window goes and its answers with it.
+    expect(ask(win.webContents, 'unlock.quit')).toEqual({ ok: true, data: { closing: true } })
+    await expect(opened).resolves.toBeNull()
+    expect(fake.removed).toEqual([INVOKE_CHANNEL])
+    expect(ask(win.webContents, 'unlock.quit')).toBeUndefined()
+    await vi.waitFor(() => expect(win.destroyed).toBe(true))
+    // Nothing was unlocked: no key file was written, and the sheet's key still opens the database afterwards.
+    expect(existsSync(p.paths.keyFile)).toBe(false)
+    expect(unlockWithSheet({ database: p.paths.database, keyFile: p.paths.keyFile }, recoveryGroups(KEY).join(' '), 'missing_key').key).toBe(KEY)
+  })
+
+  it('is refused through the registry once the database is open, whoever asks: there is nothing to unlock', async () => {
+    const { db } = createTestDb()
+    const NOTHING = { ok: false, error: { code: 'conflict', message: 'The practice database is open already, so there is nothing to unlock.' } }
+    for (const readOnly of [false, true]) {
+      const ipc = createTestIpc(db, { readOnly })
+      // Signed out it still reaches its own refusal (the channel is public), and read-only doesn't stand in front of it.
+      expect(await ipc.call('unlock.quit', undefined)).toEqual(NOTHING)
+      for (const role of ['staff', 'manager', 'partner'] as const) {
+        ipc.signInAs(role)
+        expect(await ipc.call('unlock.quit', undefined)).toEqual(NOTHING)
+      }
+      // Nothing is written, and the window is told nothing.
+      expect([ipc.auditCount(), ipc.events]).toEqual([0, []])
+    }
+    db.close()
   })
 })

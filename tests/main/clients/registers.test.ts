@@ -4,6 +4,11 @@
  * Assessment and income sources, links read from both sides, other names,
  * and partners, members and trustees with sealed NI numbers. References
  * that fail are kept and flagged. Made-up data only.
+ *
+ * Taking a tax year off a PAYE scheme and a source of income off a file
+ * (R-13): the line goes and only it, the audit entry names the client and
+ * keeps the line as it was, no partner is needed (these are not records the
+ * practice must keep), and a member of staff is refused on another's client.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { openMemoryDatabase } from '@main/db/connection'
@@ -151,6 +156,115 @@ describe('Self Assessment', () => {
     const p = await oneClient('individual')
     await p.ok('staff', 'clients.saveSaRegistration', { clientId: p.id, values: { utr: '12345 67802' } })
     expect((await p.ok('staff', 'clients.get', { id: p.id })).utr).toBe('1234567802')
+  })
+})
+
+describe('taking a line off a register', () => {
+  const NOT_YOURS = { code: 'forbidden', message: 'That client isn’t assigned to you. Ask a manager or a partner if you need to work on it.' }
+
+  /** Alder Ltd, Sam Staff's client, and Birch Ltd, nobody's; what the app tells its listeners is kept. */
+  async function twoClients(type: 'company' | 'individual') {
+    const p = await oneClient(type)
+    const other = (await p.ok('partner', 'clients.quickAdd', { name: 'Birch Ltd', type })).id
+    const events: ClientChange[] = []
+    return { ...p, other, events, listen: () => registerClientChangeListener({ id: 'test.removals', onChange: (_db, change) => void events.push(change) }) }
+  }
+
+  it('removes a PAYE scheme’s tax year for anyone who may work on the client, and records it', async () => {
+    const p = await twoClients('company')
+    const years = (schemeId: number): string[] => p.db.prepare('SELECT tax_year FROM payroll_scheme_years WHERE scheme_id = ? ORDER BY tax_year').pluck().all(schemeId) as string[]
+    const scheme = await p.ok('staff', 'clients.savePayrollScheme', { clientId: p.id, values: { payeReference: '123/AB45678' } })
+    const first = await p.ok('staff', 'clients.savePayrollYear', { schemeId: scheme.id, values: { taxYear: '2025-26', employees: 4, rtiStatus: 'submitting' } })
+    const second = await p.ok('staff', 'clients.savePayrollYear', { schemeId: scheme.id, values: { taxYear: '2026-27', employees: 5 } })
+    const theirScheme = await p.ok('partner', 'clients.savePayrollScheme', { clientId: p.other, values: { payeReference: '456/CD45678' } })
+    const theirs = await p.ok('partner', 'clients.savePayrollYear', { schemeId: theirScheme.id, values: { taxYear: '2025-26' } })
+    p.listen()
+
+    // Client access: a member of staff is refused on a client that isn't theirs, and nothing goes or is recorded.
+    expect(await p.refused('staff', 'clients.removePayrollYear', { id: theirs.id })).toEqual(NOT_YOURS)
+    expect(years(theirScheme.id)).toEqual(['2025-26'])
+    expect(p.audit('clients.removePayrollYear')).toEqual([])
+    expect(p.events).toEqual([])
+
+    // No partner is needed: on their own client a member of staff takes the year off, and only that year.
+    expect(await p.ok('staff', 'clients.removePayrollYear', { id: first.id })).toBeUndefined()
+    expect(years(scheme.id)).toEqual(['2026-27'])
+    expect(years(theirScheme.id)).toEqual(['2025-26'])
+    expect((await p.ok('staff', 'clients.registers', { clientId: p.id })).payroll.map((s) => [s.payeReference, s.years.map((y) => y.taxYear)])).toEqual([['123/AB45678', ['2026-27']]])
+    expect(p.audit('clients.removePayrollYear')).toEqual([
+      {
+        actor_name: 'Sam Staff',
+        summary: 'Removed 2025-26 from PAYE scheme 123/AB45678',
+        client_id: p.id,
+        before: expect.objectContaining({ id: first.id, scheme_id: scheme.id, tax_year: '2025-26', employees: 4, rti_status: 'submitting' }),
+        after: null
+      }
+    ])
+    // The scheme itself stays, so the change isn't announced as a removal.
+    expect(p.events).toEqual([{ kind: 'registers', clientId: p.id, register: 'payroll', id: scheme.id }])
+
+    // Gone is gone, and a call must say which year.
+    expect(await p.refused('staff', 'clients.removePayrollYear', { id: first.id })).toEqual({ code: 'not_found', message: 'That tax year is no longer on the scheme.' })
+    expect(await p.refused('staff', 'clients.removePayrollYear', {} as never)).toEqual({ code: 'invalid', message: 'The tax year wasn’t given.', field: 'id' })
+
+    // A manager and a partner work on every client's file.
+    await p.ok('manager', 'clients.removePayrollYear', { id: theirs.id })
+    await p.ok('partner', 'clients.removePayrollYear', { id: second.id })
+    expect([years(scheme.id), years(theirScheme.id)]).toEqual([[], []])
+    expect(p.audit('clients.removePayrollYear').map((e) => [e.actor_name, e.client_id, e.summary])).toEqual([
+      ['Sam Staff', p.id, 'Removed 2025-26 from PAYE scheme 123/AB45678'],
+      ['Morgan Manager', p.other, 'Removed 2025-26 from PAYE scheme 456/CD45678'],
+      ['Pat Partner', p.id, 'Removed 2026-27 from PAYE scheme 123/AB45678']
+    ])
+    expect(p.db.prepare('SELECT count(*) AS n FROM payroll_schemes').get()).toEqual({ n: 2 })
+    p.ipc.signOut()
+    expect(await p.ipc.call('clients.removePayrollYear', { id: second.id })).toMatchObject({ ok: false, error: { code: 'unauthenticated' } })
+  })
+
+  it('removes a source of income for anyone who may work on the client, and records it', async () => {
+    const p = await twoClients('individual')
+    const sources = (clientId: number): string[] => p.db.prepare('SELECT detail FROM client_income_sources WHERE client_id = ? ORDER BY id').pluck().all(clientId) as string[]
+    const rent = await p.ok('staff', 'clients.saveIncomeSource', { clientId: p.id, values: { kind: 'property', detail: '12 Park Row', notes: 'Let since 2019' } })
+    const trade = await p.ok('staff', 'clients.saveIncomeSource', { clientId: p.id, values: { kind: 'self_employment', detail: 'Plumbing' } })
+    const theirs = await p.ok('partner', 'clients.saveIncomeSource', { clientId: p.other, values: { kind: 'pension' } })
+    p.listen()
+
+    // Client access: a member of staff is refused on a client that isn't theirs, and nothing goes or is recorded.
+    expect(await p.refused('staff', 'clients.removeIncomeSource', { id: theirs.id })).toEqual(NOT_YOURS)
+    expect(sources(p.other)).toEqual([''])
+    expect(p.audit('clients.removeIncomeSource')).toEqual([])
+    expect(p.events).toEqual([])
+
+    // No partner is needed: on their own client a member of staff removes the source, and only that one.
+    expect(await p.ok('staff', 'clients.removeIncomeSource', { id: rent.id })).toBeUndefined()
+    expect(sources(p.id)).toEqual(['Plumbing'])
+    expect((await p.ok('staff', 'clients.registers', { clientId: p.id })).incomeSources.map((i) => [i.id, i.kind])).toEqual([[trade.id, 'self_employment']])
+    expect(p.audit('clients.removeIncomeSource')).toEqual([
+      {
+        actor_name: 'Sam Staff',
+        summary: 'Removed the source of income Property: 12 Park Row',
+        client_id: p.id,
+        before: expect.objectContaining({ id: rent.id, client_id: p.id, kind: 'property', detail: '12 Park Row', active: 1, notes: 'Let since 2019' }),
+        after: null
+      }
+    ])
+    expect(p.events).toEqual([{ kind: 'registers', clientId: p.id, register: 'incomeSources', id: rent.id, removed: true }])
+
+    // Gone is gone, and a call must say which source.
+    expect(await p.refused('staff', 'clients.removeIncomeSource', { id: rent.id })).toEqual({ code: 'not_found', message: 'That source of income is no longer on the client’s file.' })
+    expect(await p.refused('staff', 'clients.removeIncomeSource', {} as never)).toEqual({ code: 'invalid', message: 'The source of income wasn’t given.', field: 'id' })
+
+    // A manager and a partner work on every client's file; a source with no detail is named by its kind alone.
+    await p.ok('manager', 'clients.removeIncomeSource', { id: theirs.id })
+    await p.ok('partner', 'clients.removeIncomeSource', { id: trade.id })
+    expect([sources(p.id), sources(p.other)]).toEqual([[], []])
+    expect(p.audit('clients.removeIncomeSource').map((e) => [e.actor_name, e.client_id, e.summary])).toEqual([
+      ['Sam Staff', p.id, 'Removed the source of income Property: 12 Park Row'],
+      ['Morgan Manager', p.other, 'Removed the source of income Pension'],
+      ['Pat Partner', p.id, 'Removed the source of income Self-employment: Plumbing']
+    ])
+    p.ipc.signOut()
+    expect(await p.ipc.call('clients.removeIncomeSource', { id: trade.id })).toMatchObject({ ok: false, error: { code: 'unauthenticated' } })
   })
 })
 

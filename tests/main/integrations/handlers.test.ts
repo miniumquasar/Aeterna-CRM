@@ -5,14 +5,25 @@
  * view, previewing and applying an update to a client (audited as the
  * person, deadlines following), red flags as risk reasons, and the watch
  * screen's lists of red flags and companies not found.
+ *
+ * *Check now* (`companiesHouse.checkNow`, R-13) is called here as the screen
+ * calls it, against the watch the handlers set up: who may start a check,
+ * what it answers when there is nothing to start, and what a started check
+ * has written by the time it finishes. The check's own rules are in
+ * service.test.ts.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { RISK_POINTS } from '@shared/contracts/analytics'
+import { tapEvents } from '@main/events'
+import { companiesHouseWatch } from '@main/integrations/companies-house'
+import type { HttpResponse } from '@main/integrations/companies-house/http'
 import { companiesHouseRiskReasons } from '@main/integrations/risk-reasons'
+import { saveSettings } from '@main/integrations/companies-house/settings'
 import { recordProblem, recordProfile, watchedCompanies } from '@main/integrations/companies-house/watch'
 import { parseProfile } from '@main/integrations/companies-house/client'
 import { companyNameCase } from '@main/integrations/companies-house/preview'
-import { json, NOW, practice, profileFixture, staff, withKey, type Practice } from './helpers'
+import { addClient } from '../../helpers/db'
+import { json, manager, NOW, practice, profileFixture, staff, withKey, type Practice } from './helpers'
 
 describe('Settings → Companies House', () => {
   it('saves the keys sealed, records the change as a fingerprint, and shows only a hint', async () => {
@@ -237,5 +248,78 @@ describe('the Companies House watch’s lists', () => {
     expect(await p.ok('staff', 'companiesHouse.notFoundList', undefined)).toEqual([])
     p.db.prepare('UPDATE clients SET assigned_to = ? WHERE id = ?').run(staff.id, missing)
     expect((await p.ok('staff', 'companiesHouse.notFoundList', undefined)).map((f) => f.client.id)).toEqual([missing])
+  })
+})
+
+describe('Check now', () => {
+  const KEY = 'a-made-up-rest-key-0123456789'
+  const overdue = (): HttpResponse => json(profileFixture({ accounts: { next_due: '2026-01-31', overdue: true } }))
+
+  it('starts a check for a manager or a partner, says why when there is nothing to start, and refuses staff', async () => {
+    // Alpha's profile is answered when the test says so, so the check can be seen while it runs.
+    let answer: (r: HttpResponse) => void = () => undefined
+    const p = practice({ routes: { '/company/01234567': () => new Promise<HttpResponse>((resolve) => (answer = resolve)) } })
+    const progress: unknown[] = []
+    const stop = tapEvents((event, payload) => {
+      if (event === 'companiesHouse.checkProgressed') progress.push(payload)
+    })
+    try {
+      const NOT_STAFF = { code: 'forbidden', message: 'Only a manager or a partner can start the Companies House check.' }
+      expect(await p.refused('staff', 'companiesHouse.checkNow', undefined)).toEqual(NOT_STAFF)
+      // Nothing to start: the answer says why, and it isn't an error.
+      expect(await p.ok('manager', 'companiesHouse.checkNow', undefined)).toEqual({ started: false, total: 0, reason: 'Add the practice’s Companies House API key in Settings → Companies House first.' })
+      await withKey(p, KEY)
+      expect(await p.ok('manager', 'companiesHouse.checkNow', undefined)).toEqual({ started: false, total: 0, reason: 'No current client has a company number to check.' })
+
+      const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567', assignedToId: staff.id })
+      const missing = await p.client('Missing Ltd', { companyNumber: '09876543' })
+      // Their own client being among the companies changes nothing for a member of staff.
+      expect(await p.refused('staff', 'companiesHouse.checkNow', undefined)).toEqual(NOT_STAFF)
+      expect(p.ch.requests).toEqual([])
+      expect(progress).toEqual([])
+
+      expect(await p.ok('manager', 'companiesHouse.checkNow', undefined)).toEqual({ started: true, total: 2, reason: null })
+      // While it runs a second one isn't started, and anyone can see how far it has got.
+      expect(await p.ok('partner', 'companiesHouse.checkNow', undefined)).toEqual({ started: false, total: 2, reason: 'A check is already running.' })
+      expect(await p.ok('staff', 'companiesHouse.status', undefined)).toMatchObject({ running: { done: 0, total: 2 }, text: 'Checking 0 of 2 companies…', lastRun: null })
+      expect(p.ch.requests).toEqual(['/company/01234567'])
+      answer(overdue())
+      await companiesHouseWatch().settled()
+
+      // What the check asked for and wrote: each company once with the saved key, the register's state, the company not found, and the run.
+      expect(p.ch.requests).toEqual(['/company/01234567', '/company/09876543'])
+      expect(new Set(p.ch.keys)).toEqual(new Set([KEY]))
+      expect(progress).toEqual([{ done: 0, total: 2 }, { done: 2, total: 2 }, null])
+      const status = await p.ok('manager', 'companiesHouse.status', undefined)
+      expect(status).toMatchObject({ running: null, companies: 2, notFound: 1, redFlags: 1, lastRun: { checked: 2, changes: 1, problems: 1, clientsUpdated: 1, notFound: 1, stoppedBecause: null } })
+      expect((await p.ok('manager', 'companiesHouse.flagged', {})).map((f) => [f.client.id, f.redFlags])).toEqual([[alpha, ['Accounts overdue at Companies House']]])
+      expect((await p.ok('manager', 'companiesHouse.notFoundList', undefined)).map((f) => [f.client.id, f.numberAsHeld])).toEqual([[missing, '09876543']])
+      expect((await p.ok('staff', 'companiesHouse.forClient', { clientId: alpha })).state).toMatchObject({ statusLabel: 'Active', accountsOverdue: true })
+      // The client's company status follows the register, recorded as the check's doing and not the person's who started it.
+      expect(p.audit('clients.update').at(-1)).toMatchObject({ actor_name: 'Companies House check', client_id: alpha, summary: 'Company status at Companies House: Active', after: { company_status: 'active' } })
+      expect(p.notifications().filter((n) => n.kind === 'companiesHouse.checkFinished')).toMatchObject([{ audience: 'managers', title: 'Companies House check done: 2 companies, 1 change, 1 red flag' }])
+
+      // A partner starts one too; asked for, it looks at every company again whenever it was last checked.
+      p.ch.routes['/company/01234567'] = overdue()
+      expect(await p.ok('partner', 'companiesHouse.checkNow', undefined)).toEqual({ started: true, total: 2, reason: null })
+      await companiesHouseWatch().settled()
+      expect(p.ch.requests).toHaveLength(4)
+      expect((await p.ok('partner', 'companiesHouse.status', undefined)).lastRun).toMatchObject({ checked: 2, changes: 0, clientsUpdated: 0, notFound: 1 })
+      p.ipc.signOut()
+      expect(await p.ipc.call('companiesHouse.checkNow', undefined)).toMatchObject({ ok: false, error: { code: 'unauthenticated' } })
+    } finally {
+      stop()
+    }
+  })
+
+  it('starts nothing while the app is read-only', async () => {
+    const p = practice({ readOnly: true })
+    // A key and a company are there, so only the read-only gate stands in the way.
+    saveSettings(p.db, manager, { apiKey: KEY }, NOW)
+    p.db.prepare("UPDATE clients SET company_number = '01234567' WHERE id = ?").run(addClient(p.db, { name: 'Alpha Trading Ltd' }))
+    expect(await p.refused('manager', 'companiesHouse.checkNow', undefined)).toMatchObject({ code: 'read_only' })
+    await companiesHouseWatch().settled()
+    expect(p.ch.requests).toEqual([])
+    expect(await p.ok('manager', 'companiesHouse.status', undefined)).toMatchObject({ running: null, lastRun: null, companies: 1 })
   })
 })
