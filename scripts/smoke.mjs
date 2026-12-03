@@ -30,7 +30,7 @@ const withFlows = given.includes('--flows')
 const smokeArgs = given.filter((a) => a !== '--flows')
 const headless = process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY
 
-/** Runs one e2e script (under xvfb-run when there is no display) and gives its exit code. */
+/** Runs one e2e script (under xvfb-run when there is no display) and gives its exit code. @param {string} script @param {string[]} [scriptArgs] */
 function run(script, scriptArgs = []) {
   const [command, args] = headless
     ? ['xvfb-run', ['--auto-servernum', '--server-args=-screen 0 1600x1000x24', process.execPath, script, ...scriptArgs]]

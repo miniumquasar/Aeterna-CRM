@@ -31,7 +31,7 @@ await runFlow('aml-check', async (flow) => {
   const sidebar = page.getByRole('navigation', { name: 'Main' })
   const messages = page.getByRole('list', { name: 'Messages' })
   // The AML screen's row for the client; its name ends with the client's standing.
-  const amlRow = (standing) => main.getByRole('row', { name: `Open the AML tab of ${CLIENT}: ${standing}` })
+  const amlRow = (/** @type {string} */ standing) => main.getByRole('row', { name: `Open the AML tab of ${CLIENT}: ${standing}` })
   // The AML standing card: the innermost section with that heading.
   const standingCard = main.locator('section').filter({ has: page.getByRole('heading', { name: 'AML standing' }) }).last()
   const show = main.getByRole('button', { name: /^Show the ID document number$/i })

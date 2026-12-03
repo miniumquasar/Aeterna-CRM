@@ -58,6 +58,12 @@ import { join } from 'node:path'
 import { tsImport } from 'tsx/esm/api'
 import { closedDataTouches, firstRun, launchApp, root, signIn, signOut, watchedWindow } from './launch.mjs'
 
+/**
+ * The page's window as the preload leaves it (src/preload/index.ts), as far as this run uses it;
+ * a reply has the shape of src/shared/ipc/result.ts.
+ * @typedef {{ aeterna: { invoke: (channel: string, input: unknown) => Promise<{ ok: true, data: unknown } | { ok: false, error: { message: string } }> } }} Bridged
+ */
+
 const shots = join(root, 'test-results', 'smoke')
 rmSync(shots, { recursive: true, force: true })
 mkdirSync(shots, { recursive: true })
@@ -66,7 +72,7 @@ const { ROUTES } = await tsImport('../src/renderer/src/navigation/routes.ts', im
 const { hashToLocation } = await tsImport('../src/renderer/src/stores/router.ts', import.meta.url)
 const { CLIENT_FILE_TABS } = await tsImport('../src/renderer/src/screens/clients/clientFileTabs.ts', import.meta.url)
 const { SETTINGS_SECTIONS } = await tsImport('../src/renderer/src/screens/settings/sections.ts', import.meta.url)
-const routes = ROUTES.filter((r) => !r.devOnly)
+const routes = ROUTES.filter((/** @type {{ devOnly?: boolean }} */ r) => !r.devOnly)
 const SAMPLE_PARAMS = { clientId: 1 }
 
 const dataDir = mkdtempSync(join(tmpdir(), 'aeterna-smoke-'))
@@ -75,10 +81,10 @@ const keepOpen = process.argv.slice(2).includes('keep-open')
 if (keepOpen) writeFileSync(join(dataDir, 'keep-open'), '')
 const walFile = join(dataDir, 'aeterna.db-wal')
 const PARTNER = { firm: 'Smoke Test Practice LLP', name: 'Sam Smoke', username: 'sam.smoke', password: 'a smoke test password' }
-const problems = []
+/** @type {string[]} */ const problems = []
 const visited = []
 
-const step = (text) => console.log(`smoke: ${text}`)
+const step = (/** @type {string} */ text) => console.log(`smoke: ${text}`)
 let app
 try {
   app = await launchApp(dataDir)
@@ -120,10 +126,10 @@ try {
 
   // A made-up client, so the client file and its tabs are drawn with a record rather than only 'not found'.
   step('a made-up client')
-  const added = await page.evaluate(() => window.aeterna.invoke('clients.quickAdd', { name: 'Smoke Test Client Ltd', type: 'company' }))
+  const added = await page.evaluate(() => /** @type {typeof window & Bridged} */ (window).aeterna.invoke('clients.quickAdd', { name: 'Smoke Test Client Ltd', type: 'company' }))
   if (!added.ok) problems.push(`clients.quickAdd failed: ${added.error.message}`)
   // HMRC's own VAT test number, so the client's HMRC tab offers Prepare VAT return… (set before any screen reads the client).
-  const vat = await page.evaluate(() => window.aeterna.invoke('clients.update', { id: 1, values: { vatNumber: 'GB999999973' } }))
+  const vat = await page.evaluate(() => /** @type {typeof window & Bridged} */ (window).aeterna.invoke('clients.update', { id: 1, values: { vatNumber: 'GB999999973' } }))
   if (!vat.ok) problems.push(`clients.update (a VAT number) failed: ${vat.error.message}`)
   // Home read its figures before the client existed and reads them again only when it is opened,
   // so open another screen now: the first route below then opens Home afresh.
@@ -134,7 +140,7 @@ try {
 
   // A screenshot of a settled screen: the pointer off the sidebar (or its hover style shows), and no stat
   // tile still counting up (a counting figure is an aria-hidden .tabular span beside its .sr-only text).
-  const shot = async (name) => {
+  const shot = async (/** @type {string} */ name) => {
     await page.mouse.move(1, 1)
     await page.waitForFunction(() => !document.querySelector('main span.tabular[aria-hidden] + span.sr-only'), undefined, { timeout: 3_000 }).catch(() => {
       problems.push(`${name}: a figure was still counting up after 3 seconds`)
@@ -191,7 +197,7 @@ try {
 
   // ── Every client-file tab and settings section ───────────────────────────
   step('every client-file tab and settings section')
-  const settled = async (what) => {
+  const settled = async (/** @type {string} */ what) => {
     await page.waitForFunction(() => !document.querySelector('main [role="status"]'), undefined, { timeout: 8_000 }).catch(() => {
       problems.push(`${what} was still loading after 8 seconds`)
     })
