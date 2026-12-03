@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 12 of 37 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 12 of 42 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1366 of 1455 done** |
+| **All** | | **1366 of 1460 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 419 (341 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 424 (341 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -255,7 +255,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **4E.** The rest of Part A, then Part B's vault at first run (Part B's data folder, P6.3 to P6.8 with P6.33, is block 9D, in Stage 9, from 24 Nov 2026): `P5.1, P5.1b, P5.1a, P5.3, P5.4, P5.6–P5.9, P5.16–P5.23a, P5.33–P5.37da, P5.24–P5.32a, P5.38–P5.40, P6.21–P6.23`. Then S4.5 to S4.7.
 - **Stage 5.** S5.1 first. The HMRC foundation with its egress hosts first, agent authorisation, VAT, sync and verification with the data readiness counts, and Income Tax read-only: (none left: taken on the HMRC path, OD-65). The second factor, taken only under OD-33 (b), before the weekly regression, so that the sandbox checks every fraud header: (none left: taken on the HMRC path, OD-65). S5.2, then the weekly regression and the HMRC guide, and the scenario matrix's fixtures recorded from the sandbox in place of HMRC's published examples (P8.65's re-cut): `P8.96, P8.65c`. The production application and the paperwork that needs no code: `P8.91, P8.92, P8.94, P8.98`. Then S5.3 and S5.4.
 - **Stage 6.**
-  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170v, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
+  - **6A.** The rest of Phase 3, then Phase 4, ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170v, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25, P4.27, P4.26, P4.28–P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
 
@@ -8094,6 +8094,51 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `test/ts-strict`
   - Commit: `chore(repo): type-check the scripts and the e2e driver`
   - Note: tsconfig.scripts.json (new) extends tsconfig.base.json with allowJs and checkJs, lib ES2023 and the DOM (the e2e driver hands functions to the page), Node's types, its own build-info file under node_modules/.cache, and includes scripts/**/*.mjs and e2e/**/*.mjs (13 files). tsc --noEmit -p tsconfig.scripts.json finds 205 problems in 12 of them on 3 Dec 2026 (scripts/smoke.mjs is clean): 99 in scripts/release/windows-acceptance.mjs, 26 asar-tamper-check.mjs, 20 make-icons.mjs, 18 scripts/gate.mjs, 9 each binary-arch.mjs and e2e/smoke.mjs, 7 each electron-node.mjs and build-win-on-linux.mjs, 4 secret-scan.mjs, 3 fuses.mjs, 2 checksums.mjs, 1 wine-standin.mjs; 141 of them TS7006 (a parameter with no type), the rest untyped variables and index keys, a spawn() overload the options don't match, the electron module's default export (a path in Node, the API in its types), a JSDoc tag read from a comment's @2x, and an unknown catch value. They are filed as P4.16a to P4.16d, three files a row. package.json's typecheck does not run the project yet: the pre-commit hook runs npm run typecheck and would refuse every commit while a finding stands, so P4.16e, the last row, adds it to npm run typecheck and to the gate (scripts/gate.mjs runs the projects itself), as P4.14's cycle check went in as a warning until its last row. 04_TRD §3.1 lists the project and §3.2's GAP-TRD-07 says so. Gates on 9c3aacb: npm run typecheck pass (0 errors; the node and web projects, unchanged); tsc --noEmit -p tsconfig.scripts.json 205 errors (the findings above); npm run lint 0 errors, 70 warnings, in the pre-commit hook; npm run gate with GATE_BASE=test/boundary-lint typecheck pass, lint pass, related tests none.
+
+- [ ] P4.16a Type the gate, the secret scan and the Electron runner
+  - Why: P4.16 (3 Dec 2026): `tsc --noEmit -p tsconfig.scripts.json` checks the JavaScript scripts and the e2e driver from their JSDoc and finds 205 problems in 12 files; they are fixed three files a row, each by a real type or a JSDoc type (never `@ts-nocheck`, `@ts-ignore` or `any`), with the script's behaviour unchanged, and `npm run typecheck` takes the project in P4.16e, once none stands. GAP-TRD-07. This row: `scripts/gate.mjs` (18: untyped parameters of `bin`, `run`, `git` and the `cut` functions, and `output`), `scripts/secret-scan.mjs` (4: `git`'s rest parameter, `out`, `path` and `content`) and `scripts/electron-node.mjs` (7: the `spawn()` call matches no overload, so the child is `never`, and its handlers' parameters).
+  - Files: `scripts/gate.mjs`, `scripts/secret-scan.mjs`, `scripts/electron-node.mjs`
+  - Depends on: P4.16
+  - Acceptance: `tsc --noEmit -p tsconfig.scripts.json` reports nothing in the three files and 29 fewer problems in all (176 left); each runs as before.
+  - Verify: `npx tsc --noEmit -p tsconfig.scripts.json`, `npm test -- tests/repo`, `npm run gate` (the gate and the hook run two of the three)
+  - Branch: `test/ts-strict`
+  - Commit: `fix(repo): type the gate, the secret scan and the Electron runner`
+
+- [ ] P4.16b Type the release checks of the package's archive, binaries and fuses
+  - Why: P4.16 (3 Dec 2026): `tsc --noEmit -p tsconfig.scripts.json` checks the JavaScript scripts and the e2e driver from their JSDoc and finds 205 problems in 12 files; they are fixed three files a row, each by a real type or a JSDoc type (never `@ts-nocheck`, `@ts-ignore` or `any`), with the script's behaviour unchanged, and `npm run typecheck` takes the project in P4.16e, once none stands. GAP-TRD-07. This row: `scripts/release/asar-tamper-check.mjs` (26: untyped parameters, the two timers, the output keys, a `seconds` option the start function's type doesn't name, an unknown catch value), `scripts/release/binary-arch.mjs` (9: untyped buffers and the machine-type tables indexed by a number) and `scripts/release/fuses.mjs` (3: the buffer, the fuse table indexed by a string, the fuses read).
+  - Files: `scripts/release/asar-tamper-check.mjs`, `scripts/release/binary-arch.mjs`, `scripts/release/fuses.mjs`
+  - Depends on: P4.16
+  - Acceptance: `tsc --noEmit -p tsconfig.scripts.json` reports nothing in the three files and 38 fewer problems in all; each runs as before.
+  - Verify: `npx tsc --noEmit -p tsconfig.scripts.json`, `npm test -- tests/main/release`, `npm run gate`
+  - Branch: `test/ts-strict`
+  - Commit: `fix(release): type the archive, binary and fuse checks`
+
+- [ ] P4.16c Type the icon maker, the Windows build on Linux and the checksums
+  - Why: P4.16 (3 Dec 2026): `tsc --noEmit -p tsconfig.scripts.json` checks the JavaScript scripts and the e2e driver from their JSDoc and finds 205 problems in 12 files; they are fixed three files a row, each by a real type or a JSDoc type (never `@ts-nocheck`, `@ts-ignore` or `any`), with the script's behaviour unchanged, and `npm run typecheck` takes the project in P4.16e, once none stands. GAP-TRD-07. This row: `scripts/release/make-icons.mjs` (20: a comment's `@2x` read as a JSDoc tag, untyped parameters, two `spawn()`/`Buffer` calls that match no overload), `scripts/release/build-win-on-linux.mjs` (7: untyped parameters, an options object typed `{}`) and `scripts/release/checksums.mjs` (2: untyped parameters).
+  - Files: `scripts/release/make-icons.mjs`, `scripts/release/build-win-on-linux.mjs`, `scripts/release/checksums.mjs`
+  - Depends on: P4.16
+  - Acceptance: `tsc --noEmit -p tsconfig.scripts.json` reports nothing in the three files and 29 fewer problems in all; each runs as before.
+  - Verify: `npx tsc --noEmit -p tsconfig.scripts.json`, `npm test -- tests/main/release`, `npm run gate`
+  - Branch: `test/ts-strict`
+  - Commit: `fix(release): type the icon maker, the Windows build on Linux and the checksums`
+
+- [ ] P4.16d Type the Windows acceptance run, the Wine stand-in and the e2e driver
+  - Why: P4.16 (3 Dec 2026): `tsc --noEmit -p tsconfig.scripts.json` checks the JavaScript scripts and the e2e driver from their JSDoc and finds 205 problems in 12 files; they are fixed three files a row, each by a real type or a JSDoc type (never `@ts-nocheck`, `@ts-ignore` or `any`), with the script's behaviour unchanged, and `npm run typecheck` takes the project in P4.16e, once none stands. GAP-TRD-07. This row: `scripts/release/windows-acceptance.mjs` (99, most of them untyped parameters; the file is held at 845 lines and 10 lines over 250 characters by `tests/repo/size-ratchet.test.ts`, so its types go where they add no line and no long line), `scripts/release/wine-standin.mjs` (1) and `e2e/smoke.mjs` (9: untyped parameters, the launch environment typed by its first key, the `electron` module's default export, which is a path in Node and the API in its types, and `window.aeterna` in the page).
+  - Files: `scripts/release/windows-acceptance.mjs`, `scripts/release/wine-standin.mjs`, `e2e/smoke.mjs`
+  - Depends on: P4.16
+  - Acceptance: `tsc --noEmit -p tsconfig.scripts.json` reports nothing at all; each file runs as before and `windows-acceptance.mjs` stays within its size and long-line figures.
+  - Verify: `npx tsc --noEmit -p tsconfig.scripts.json`, `npm test -- tests/repo`, `npm run gate`
+  - Branch: `test/ts-strict`
+  - Commit: `fix(repo): type the Windows acceptance run, the Wine stand-in and the e2e driver`
+
+- [ ] P4.16e Run the scripts' type-check in the typecheck and the gate
+  - Why: P4.16 added `tsconfig.scripts.json` but left it out of `npm run typecheck`, because the pre-commit hook runs the typecheck and would refuse every commit while P4.16a to P4.16d's findings stood. This is the last row: with none left, the project joins the typecheck, so a script or the e2e driver that loses its types fails the hook, CI's `checks` job and the merge's full check. GAP-TRD-07
+  - Files: `package.json` (`typecheck` also runs `tsc --noEmit -p tsconfig.scripts.json`), `scripts/gate.mjs` (its typecheck runs the three projects); `docs/04_TRD.md` §3.1, §3.2
+  - Depends on: P4.16d
+  - Acceptance: `npm run typecheck` and `npm run gate` type-check the node, web and scripts projects and pass; an untyped parameter put into a script fails both; 04_TRD §3.1 and §3.2 say so.
+  - Verify: `npm run typecheck`, `npm run lint`, `npm run gate`
+  - Branch: `test/ts-strict`
+  - Commit: `chore(repo): type-check the scripts and the e2e driver in the typecheck`
 
 - [x] P4.17 Hold file size and line length at today's level — ec8a3bf
   - Why: D-11 (no formatter or size rule; 2,792 lines over 160 characters, 327 over 250; 11 files over 800 lines)
