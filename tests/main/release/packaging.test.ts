@@ -196,15 +196,25 @@ describe('the release workflow', () => {
     expect(wf).toMatch(/^permissions:\n {2}contents: read$/m)
   })
 
-  it('audits the shipped dependencies and the whole tree after npm ci, so Electron and the bundled screen libraries (devDependencies) are audited too', () => {
+  it('audits the shipped dependencies and the whole tree by the audit gate after npm ci, so Electron and the bundled screen libraries (devDependencies) are audited too', () => {
     const c = job('checks')
     const ci = c.indexOf('- run: npm ci')
-    const shipped = c.search(/^\s+run: npm audit --omit=dev --audit-level=high$/m)
-    const whole = c.search(/^\s+run: npm audit --audit-level=high$/m)
+    const shipped = c.search(/^\s+run: node scripts\/audit-gate\.mjs --omit=dev$/m)
+    const whole = c.search(/^\s+run: node scripts\/audit-gate\.mjs$/m)
     expect(ci).toBeGreaterThanOrEqual(0)
     expect(shipped).toBeGreaterThan(ci)
     expect(whole).toBeGreaterThan(ci)
-    expect(c).toMatch(/- name: .*Electron, the screen libraries Vite bundles and the build tools.*\n\s+run: npm audit --audit-level=high$/m)
+    expect(c).toMatch(/- name: Fail on a high or critical advisory in a shipped dependency\n\s+run: node scripts\/audit-gate\.mjs --omit=dev$/m)
+    expect(c).toMatch(/- name: .*Electron, the screen libraries Vite bundles and the build tools.*\n\s+run: node scripts\/audit-gate\.mjs$/m)
+    // OD-122 (b): an assessed advisory goes on docs/audit-exceptions.json, and no step is lowered to critical or runs npm audit itself.
+    expect(wf).not.toMatch(/--audit-level[= ]critical/)
+    expect(wf.split('\n').filter((l) => /^\s+run: .*npm audit/.test(l))).toEqual([])
+    const header = wf.slice(0, Math.max(0, wf.indexOf('\nname: Build')))
+    const comment = /((?:^ {6}#.*\n)+) {6}- name: Fail on a high or critical advisory in a shipped dependency\n/m.exec(job('checks'))?.[1] ?? ''
+    for (const text of [header, comment]) {
+      expect(text.replace(/\n\s*#\s*/g, ' ')).toMatch(/An assessed advisory goes on (that list|docs\/audit-exceptions\.json) \(docs\/04_TRD\.md section 2\.7\) instead of lowering a step to critical/)
+      expect(text).toContain('docs/audit-exceptions.json')
+    }
   })
 
   it('builds the installer on a Windows machine for a tag or by hand, checks it, and keeps it as the run’s artifact', () => {

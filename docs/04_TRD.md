@@ -195,9 +195,10 @@ The advisories GAP-TRD-01 names (context isolation, `contextBridge`, protocol-ha
 
 **Decision: accept, with this reason.** npm's only proposed fix is `exceljs` 3.4.0, a semver-major downgrade that would lose current features and carry older advisories of its own. Replacing `exceljs` is not justified by an unreachable advisory. Revisit if `exceljs` releases a version that depends on `uuid` 11.1.1 or later, or if app code ever calls `uuid` v3, v5 or v6 with a buffer. `npm audit --omit=dev` will keep listing the advisory until then; P1.12's audit gate fails only on high or critical, so it does not fail on it.
 
-**What CI audits, and the exception rule (P1.12, P1.12a; F11 of pass 203).** `build.yml`'s `checks` job runs two audits straight after `npm ci`, each failing on a high or critical advisory.
-`npm audit --omit=dev --audit-level=high` (P1.12) reads only `dependencies`, the three packages shipped in `app.asar` (§2.2).
-`npm audit --audit-level=high` (P1.12a) reads the whole tree.
+**What CI audits, and the exception rule (P1.12, P1.12a; F11 of pass 203).** `build.yml`'s `checks` job runs two audits straight after `npm ci`, each failing on a high or critical advisory; since P1.10c (3 Dec 2026) each runs the audit gate below,
+which fails on one not on the list of assessed advisories, in place of `npm audit --audit-level=high`.
+`node scripts/audit-gate.mjs --omit=dev` (P1.12; `npm audit --omit=dev --audit-level=high` until P1.10c) reads only `dependencies`, the three packages shipped in `app.asar` (§2.2).
+`node scripts/audit-gate.mjs` (P1.12a; `npm audit --audit-level=high` until P1.10c) reads the whole tree.
 `--omit=dev` never audits Electron, because Electron is a devDependency (§2.3) even though it is the shipped runtime, and it never audits the screen libraries Vite bundles into `out/renderer` (§2.2) or the build tools.
 So the `--omit=dev` readings above and in P1.6a's note said nothing about Electron; only the whole-tree `npm audit` beside them did.
 Until 2 Dec 2026 an advisory with no fix the project may take was assessed here, as GHSA-jr5w-w6x2-84p9 was above, and lowered only the whole-tree step to `--audit-level=critical` until it was cleared (P1.12's exception rule).
@@ -241,7 +242,10 @@ build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.
 What clears them: a release of `app-builder-lib` and of `node-gyp` that can use `tar` 8; once the tree has it, the gate names each entry as one the list can lose, and the entries go.
 Nothing else is on the list. A new advisory, on `tar` or on anything else, still stops the run: it is fixed by an upgrade, or assessed in this section first and only then added to the list,
 with its id, package, severity, title, date, reason and what clears it. Neither audit step is lowered to `critical` for it (the exception rule above gives way to the list).
-CI runs the gate once P1.10c puts it in `build.yml`'s two audit steps; until then they run `npm audit --audit-level=high`.
+CI runs the gate: P1.10c (3 Dec 2026) put it in `build.yml`'s two audit steps, which ran `npm audit --audit-level=high` until then, under the same names:
+`node scripts/audit-gate.mjs --omit=dev` and `node scripts/audit-gate.mjs`, straight after `npm ci`. The comments above them and the file's header say that an assessed advisory
+goes on `docs/audit-exceptions.json` instead of lowering a step to `critical`; `tests/main/release/packaging.test.ts` checks both steps run the gate after `npm ci`,
+and that no step runs `npm audit` itself, at `--audit-level=critical` or any other level.
 
 Measured on 2 Dec 2026 (23:10 UTC), npm reports nineteen advisories on `tar` 7.5.24, eighteen high and one moderate, not seventeen.
 P1.10a's seventeen was its first run's eighteen (19:50 UTC, on `tar` 7.5.22) less the one 7.5.24 clears; its run after the upgrade (20:13 UTC) already listed two more,
@@ -1237,7 +1241,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | Lockfile consistent with manifest | gap | §2.5 | GAP-TRD-05 |
 | Declared and pinned Node version | gap | §2.6 | GAP-TRD-06 |
 | No known high or critical advisories in shipped code | gap | §2.7 | GAP-TRD-01, -02 |
-| Dependency audit gate in CI | current (CI off until billing returns, OD-18) | `build.yml`'s `checks` job, straight after `npm ci`, runs two steps that fail on a high or critical advisory: `npm audit --omit=dev --audit-level=high`, the shipped `dependencies` (P1.12), and `npm audit --audit-level=high`, the whole tree with Electron, the screen libraries Vite bundles and the build tools (P1.12a); `tests/main/release/packaging.test.ts` holds both; the exception rule is in §2.7 | GAP-TRD-04 (closed for the audit gate) |
+| Dependency audit gate in CI | current (CI off until billing returns, OD-18) | `build.yml`'s `checks` job, straight after `npm ci`, runs two steps that fail on a high or critical advisory not on `docs/audit-exceptions.json`, by the audit gate (P1.10b, P1.10c): `node scripts/audit-gate.mjs --omit=dev`, the shipped `dependencies` (P1.12), and `node scripts/audit-gate.mjs`, the whole tree with Electron, the screen libraries Vite bundles and the build tools (P1.12a); `tests/main/release/packaging.test.ts` holds both; the list and how an advisory joins it are in §2.7 | GAP-TRD-04 (closed for the audit gate) |
 | Automated dependency updates (Dependabot or Renovate) | **target** (absent) | `.github/` holds only `workflows/build.yml` | GAP-TRD-04 |
 | SBOM and third-party licence inventory for the installer | **target** (absent) | no CycloneDX or SPDX step | GAP-TRD-04 |
 | Pre-commit hooks (lint, typecheck, secret scan) | current (local only) | `.githooks/pre-commit` runs `npm run precommit` (`package.json:20`), installed by `prepare` (`:30`); `--no-verify` skips it; the scan misses a sheet saved as a PDF (P1.3a), has no test (P4.1) and doesn't run in CI (P1.4) | GAP-TRD-20 (closed for the hook and the local scan) |
@@ -1270,7 +1274,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-01 | Dependencies | Shipped Electron 41.2.1 has published advisories, including context-isolation and `contextBridge` bypasses fixed in 41.2.2 (`npm audit`, 28 Oct 2026) | Upgrade to a patched Electron, rerun the full check and installer passes, re-verify fuses | High |
 | GAP-TRD-02 | Dependencies | Shipped `nodemailer` 10.0.15 (address parser, fixed in 10.1.4) and `exceljs` 4.4.0 through `uuid` 8.3.2 carry advisories | `nodemailer` upgraded (P1.7); `exceljs`/`uuid` assessed and accepted, not reachable (§2.7, P1.8) | Medium |
 | GAP-TRD-03 | Dependencies | Dev toolchain advisories: `vite` 7.3.6, `vitest` 3.2.7 (`tinypool` critical), `extract-zip` | Upgrade within compatibility | Medium |
-| GAP-TRD-04 | Supply chain | No audit gate, no Dependabot or Renovate, no SBOM. **Audit gate closed** by P1.12 and P1.12a: CI's `checks` job runs `npm audit --omit=dev --audit-level=high` (the shipped `dependencies`) and `npm audit --audit-level=high` (the whole tree, since Electron and the screen libraries Vite bundles are `devDependencies` and `--omit=dev` never reaches them; §2.7). Dependabot added by P1.13 | An SBOM per installer (P4.27) | Medium |
+| GAP-TRD-04 | Supply chain | No audit gate, no Dependabot or Renovate, no SBOM. **Audit gate closed** by P1.12 and P1.12a: CI's `checks` job runs the audit gate, `node scripts/audit-gate.mjs --omit=dev` (the shipped `dependencies`) and `node scripts/audit-gate.mjs` (the whole tree, since Electron and the screen libraries Vite bundles are `devDependencies` and `--omit=dev` never reaches them; §2.7). Dependabot added by P1.13 | An SBOM per installer (P4.27) | Medium |
 | GAP-TRD-05 | Dependencies | `package-lock.json` root lists 7 renderer libraries as `dependencies`; `package.json` has them as `devDependencies` | Regenerate the lockfile | Low |
 | GAP-TRD-06 | Toolchain | `engines` `>=22` looser than tool minimums (22.12, and 22.22.2 for jsdom); tests run on Electron's Node 24.14.1, outside jsdom's range; no `.nvmrc` | True minimum in `engines`, `.nvmrc`, jsdom range resolved | Low |
 | GAP-TRD-07 | TypeScript | No `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`; `.mjs` scripts and e2e not type-checked | Turn on the flags; check JS scripts | Low |
