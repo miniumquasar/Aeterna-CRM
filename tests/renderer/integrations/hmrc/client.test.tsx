@@ -29,7 +29,7 @@ import type {
 } from '@shared/contracts/hmrc'
 import ClientHmrcTab from '@renderer/screens/hmrc/ClientHmrcTab'
 import { CLIENT_FILE_TABS } from '@renderer/screens/clients/clientFileTabs'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { useRouter } from '@renderer/stores/router'
 import { callsTo, client, installBridge, ok, PARTNER, refuse, renderWithApp, type Answer } from '../../clients/kit'
 

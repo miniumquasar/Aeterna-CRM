@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiQuery } from '@renderer/lib/api'
 import { QuickActions } from '@renderer/screens/home/QuickActions'
 import { useRouter } from '@renderer/stores/router'

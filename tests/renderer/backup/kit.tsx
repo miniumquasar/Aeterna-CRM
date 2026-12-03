@@ -11,7 +11,7 @@ import type { BackupOverview, BackupRecord, RecoverySheetStatus } from '@shared/
 import type { Role } from '@shared/domain/roles'
 import type { AeternaBridge } from '@shared/ipc/bridge'
 import type { EventName } from '@shared/ipc/events'
-import { ConfirmHost } from '@renderer/components/ui'
+import { ConfirmHost } from '@renderer/components/layout/ConfirmHost'
 import { ThemeProvider } from '@renderer/theme'
 
 window.matchMedia ??= ((query: string) => ({

@@ -17,7 +17,7 @@ import VaultSection from '@renderer/screens/settings/VaultSection'
 import VaultStep from '@renderer/screens/setup/VaultStep'
 import { referencesSearchProvider } from '@renderer/screens/practice/searchProvider'
 import { useRouter } from '@renderer/stores/router'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 import { licenceStatus } from '../licence/fixtures'
 

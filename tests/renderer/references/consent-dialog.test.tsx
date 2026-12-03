@@ -14,7 +14,7 @@ import userEvent from '@testing-library/user-event'
 import type { CredentialConsent, CredentialConsentInput } from '@shared/contracts/references'
 import { todayInLondon } from '@shared/domain/dates'
 import { CONSENT_METHOD_LABELS, PERMISSION_EXPLAINED } from '@shared/domain/reference-types'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { ConsentDialog } from '@renderer/screens/practice/ConsentDialog'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../clients/kit'
 

@@ -18,7 +18,7 @@ import BillingScreen from '@renderer/screens/work/BillingScreen'
 import { InvoiceDialog } from '@renderer/screens/work/InvoiceDialog'
 import { useBillingState } from '@renderer/screens/work/billingState'
 import { useRouter } from '@renderer/stores/router'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../clients/kit'
 
 const TODAY = '2026-10-27'

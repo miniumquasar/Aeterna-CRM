@@ -17,7 +17,7 @@ import userEvent from '@testing-library/user-event'
 import type { VaultEntry, VaultStatus } from '@shared/contracts/references'
 import { GOVERNMENT_SIGN_IN_NEEDS_PERMISSION, GOVERNMENT_SIGN_IN_SWITCH_OFF } from '@shared/domain/reference-types'
 import { LoginDialog, type LoginDialogProps } from '@renderer/screens/practice/LoginDialog'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const CLIENT = { id: 1, name: 'Alder Bakeries Ltd', hasPermission: true }

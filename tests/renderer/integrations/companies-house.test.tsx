@@ -14,7 +14,7 @@ import type { AeternaBridge } from '@shared/ipc/bridge'
 import ClientCompaniesHouseTab from '@renderer/screens/companies-house/ClientCompaniesHouseTab'
 import { UpdateFromCompaniesHouseDialog } from '@renderer/screens/companies-house/UpdateFromCompaniesHouseDialog'
 import CompaniesHouseSection from '@renderer/screens/settings/CompaniesHouseSection'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { useRouter } from '@renderer/stores/router'
 import { callsTo, client, installBridge, ok, refuse, renderWithApp, type Answer, type FakeBridge } from '../clients/kit'
 

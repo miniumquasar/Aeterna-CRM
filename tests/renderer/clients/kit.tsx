@@ -8,7 +8,7 @@ import { render, type RenderResult } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Client, ClientListItem, ClientListPage } from '@shared/contracts/clients'
 import type { AeternaBridge } from '@shared/ipc/bridge'
-import { ConfirmHost } from '@renderer/components/ui'
+import { ConfirmHost } from '@renderer/components/layout/ConfirmHost'
 import { ThemeProvider } from '@renderer/theme'
 
 window.matchMedia ??= ((query: string) => ({

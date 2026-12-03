@@ -33,7 +33,7 @@ import OnboardingGapsScreen from '@renderer/screens/compliance/OnboardingGapsScr
 import { useDeadlinesState } from '@renderer/screens/compliance/deadlinesState'
 import { complianceSearchProvider } from '@renderer/screens/compliance/searchProvider'
 import { useRouter } from '@renderer/stores/router'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'

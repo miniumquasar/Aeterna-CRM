@@ -12,7 +12,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import type { VaultStatus } from '@shared/contracts/references'
 import { GOVERNMENT_SIGN_IN_NOTICE } from '@shared/domain/reference-types'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import VaultStep from '@renderer/screens/setup/VaultStep'
 import { PARTNER, callsTo, installBridge, ok, refuse, renderWithApp, type Answer, type FakeBridge } from '../clients/kit'
 

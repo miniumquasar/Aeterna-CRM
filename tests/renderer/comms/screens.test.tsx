@@ -16,7 +16,7 @@ import TemplatesTab from '@renderer/screens/comms/TemplatesTab'
 import { useCommsState } from '@renderer/screens/comms/commsState'
 import EmailSection from '@renderer/screens/settings/EmailSection'
 import { useRouter } from '@renderer/stores/router'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'
