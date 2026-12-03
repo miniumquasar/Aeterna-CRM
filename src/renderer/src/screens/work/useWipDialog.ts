@@ -143,8 +143,6 @@ export interface WipFormState {
   /** What the work was. */
   workDescription: string
   changeWorkDescription: (text: string) => void
-  /** The box for what the work was takes the focus once a client is chosen. */
-  focusDescription: boolean
   /** 'none', or the service's key. */
   service: string
   setService: (service: string) => void
@@ -290,7 +288,6 @@ export function useWipForm({ entry, startClient, onClose }: WipFormInput): WipFo
       setDescription(text)
       clear('description')
     },
-    focusDescription: !!client,
     service,
     setService,
     serviceOptions: SERVICE_OPTIONS,
