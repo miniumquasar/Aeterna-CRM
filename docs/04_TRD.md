@@ -821,8 +821,8 @@ It gates `shell.openExternal` for the main window (`window.ts:99-105`). The comm
 | Item | Current | Source |
 |---|---|---|
 | Telemetry or analytics SDK | **None.** No analytics package in `package.json`; no `autoUpdater` or `electron-updater`; `publish: null` | `package.json`, `electron-builder.yml` |
-| Crash dumps | `crashReporter.start({ uploadToServer: false, compress: true })`, dumps to `crash-reports/dumps` | `src/main/system/crash-reports.ts:87-89` |
-| Crash reports | One JSON per uncaught error, unhandled rejection or page crash; newest 50 kept; readable by managers and partners in the app | `crash-reports.ts:1-25`; `src/main/ipc/system.ts:101` |
+| Crash dumps | `crashReporter.start({ uploadToServer: false, compress: true })`, dumps to `crash-reports/dumps` | `src/main/system/crash-reports.ts:98-99` |
+| Crash reports | One JSON per uncaught error, unhandled rejection or page crash, a second in the same millisecond numbered `_2`, `_3` and so on, never written over the first (P4.9b); newest 50 kept; readable by managers and partners in the app | `crash-reports.ts:1-25`, `:58-62`; `src/main/ipc/system.ts:101` |
 | Logs | Plain text, `logs/startup.log` and `logs/app.log`; each rotated to `<name>.1` past 5 MB by the one `rotateLog` (P4.9a); "never log a key, a password, a token or a client's secrets" (convention, held by P4.9's test) | `src/main/app/logger.ts:1-3`, `:21`, `:53-55`; `src/main/startup/steps.ts:35-47` |
 | Retention | See *Retention* below | `logger.ts:53-55`; `crash-reports.ts:28`, `:46-48`; `src/shared/contracts/system.ts:99-101` |
 
@@ -835,7 +835,7 @@ It gates `shell.openExternal` for the main window (`window.ts:99-105`). The comm
 | `logs/app.log` | When the app opens it at over 5 MB it is renamed `app.log.1`, replacing the one before: the current file and at most one earlier (about 5 MB plus one run's lines) | `logger.ts:21`, `:53-59` |
 | `logs/startup.log` | Rotated as `app.log` is, by the same `rotateLog` (P4.9a): when a start attaches it at over 5 MB, before that start's lines, it is renamed `startup.log.1`, replacing the one before, and the start's lines go to a fresh file; at or under 5 MB the start appends to it. A move that fails never stops start-up: that start appends to the old file and says in it why the move failed. Held by `tests/main/startup-log.test.ts` | `src/main/startup/steps.ts:35-47`; `logger.ts:53-55` |
 | `crash-reports/crash-*.json` | The newest 50 (`KEEP`); each report's detail cut to 20,000 characters, a page's to 8 KB, and at most 20 page reports a minute | `crash-reports.ts:28`, `:46-48`; `system.ts:99-101` |
-| `crash-reports/dumps/` | Crashpad's minidumps, no limit (accepted, F10 in §9.17) | `crash-reports.ts:87-89` |
+| `crash-reports/dumps/` | Crashpad's minidumps, no limit (accepted, F10 in §9.17) | `crash-reports.ts:98-99` |
 
 ### 9.15 Secrets and the repository
 
