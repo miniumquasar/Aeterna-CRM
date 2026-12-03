@@ -30,8 +30,9 @@ await runFlow('backup-restore', async (flow) => {
   const main = () => page.locator('main')
   const sidebar = () => page.getByRole('navigation', { name: 'Main' })
   const messages = () => page.getByRole('list', { name: 'Messages' })
-  const clientRow = (name) => main().getByRole('row', { name: `Open ${name}` })
+  const clientRow = (/** @type {string} */ name) => main().getByRole('row', { name: `Open ${name}` })
 
+  /** @param {string} name @param {string} [email] only the earlier client is given one */
   const addClient = async (name, email) => {
     await sidebar().locator('[data-nav="clients"]').click()
     await page.getByTestId('clients-add').click()
