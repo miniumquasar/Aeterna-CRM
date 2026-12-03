@@ -948,7 +948,7 @@ Every interactive component must support the states below. "Current" columns say
 | `licence/ReadOnlyNote` | Calm line above a form while read-only | `what` ("add clients") | `info` tint, Lock icon, button to the Licence screen ("Enter a licence key" for partners and managers, else "See the licence"); renders nothing when writable |
 | `licence/LicenceBanner` | Shell banner: trial, reminder (30 days), grace (3 days), read-only | none | Hidden on the Licence screen and while more than 30 days remain; trial banner hideable for the session (`sessionStorage` `aeterna.licence.trialBannerHidden`) |
 | `licence/LicenceSummary`, `LicenceNotices` | Validity date, days left, holder; current notices | `status`, `firmName`, `compact`; `machineCode` | Uses `ProgressRing`, `GlassBadge` |
-| `licence/KeyEntry` | Paste, check and enter a licence key | `onEntered`, `autoFocus`, `development` | Refusals are sentences under the box; `.ref-figures` text area |
+| `licence/KeyEntry` | Paste, check and enter a licence key | `onEntered`, `firstFocus` (marks the box for the surrounding step's first focus), `development` | Refusals are sentences under the box; `.ref-figures` text area |
 | `licence/KeyHistory` | Keys entered on this PC | `keys`, `canEnterKeys` | `GlassTable` with `Reference` |
 | `licence/useLicence` | `useLicenceStatus()`, `useReadOnly()`, `useCanEnterKeys()` | — | Hooks |
 | `session/PasswordField` | Password box with Show/Hide, Caps Lock note, strength guide | `label`, `value`, `onChange`, `autoComplete` (`current-password`, `new-password`), `hint`, `error`, `strength`, `initiallyShown`, `inputRef` | Strength bar uses danger → warning → info → success |
