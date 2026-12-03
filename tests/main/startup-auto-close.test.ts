@@ -12,14 +12,18 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Channel } from '@shared/ipc/contract'
 import type { Result } from '@shared/ipc/result'
+import { recordChange, useAuditKey, verifyAuditChain } from '@main/access/audit'
+import { networkAuditKeyFile, startAuditKey } from '@main/access/audit-key'
 import { BACKUP_CHECK_FIRST_MS, BACKUP_FAILED_TITLE, BACKUP_OPENING_GAP_MS, CLOSE_AFTER_MS, OPENING_MESSAGES } from '@main/app/auto-close'
 import { LEASE_SETTLE_MS, holdStrictLease, readLeaseLock, type DataLease, type HeldStrictLease, type StrictLeaseHolder } from '@main/app/lease'
 import { createMemoryLogger } from '@main/app/logger'
 import { backupEnvironment } from '@main/backup/environment'
 import { AUTOMATIC_ACTOR, automaticBackupDue, backUp, backupOverview } from '@main/backup/service'
+import { reopenDatabase, type Db } from '@main/db/connection'
+import type { KeyProtector } from '@main/db/key-file'
 import { setSetting } from '@main/db/settings'
 import { clearSessionBindings } from '@main/ipc/context'
 import { dispatch, type RegistryDeps } from '@main/ipc/registry'
@@ -413,6 +417,60 @@ describe('a network folder’s strict lease, let go and taken again (P9.55a; 07 
     expect(h.build.lease).toBeNull()
     await closedAtStart(h)
     expect(readLeaseLock(h.p.paths.root)).toEqual({ state: 'none' })
+  })
+
+  it('with the audit key file, a sign-in after another PC wrote starts this PC’s stretch; refused sign-ins write nothing (P9.55d)', async () => {
+    onTestFinished(() => useAuditKey(null))
+    const p = practice()
+    practices.push(p)
+    const root = p.paths.root
+    // A made-up key store that seals nothing, and step 3's audit key on each PC, in its own PC folder.
+    const store: KeyProtector = { available: () => true, protect: (plain) => Buffer.from(plain), unprotect: (sealed) => sealed.toString() }
+    const startOn = (db: Db, self: StrictLeaseHolder, file: string): void =>
+      void startAuditKey({ db, file, protector: store, now: new Date(), notice: () => {}, line: () => {}, network: { pc: { pcId: self.pcId, pc: self.pc }, newLease: true } })
+    const auditKeyFile = networkAuditKeyFile(scratch('aeterna-pc-'), root)
+    startOn(p.db, HERE, auditKeyFile)
+    const headFile = join(scratch('aeterna-pc-'), 'keys', 'accepted.json')
+    const h = harness({ network: true, practice: p, strict: { lease: await held(root, HERE), self: HERE, headFile, auditKeyFile, onLost: () => {} } })
+    await closedAtStart(h)
+
+    // The other PC takes the folder and writes a stretch of its own; a sign-in here meanwhile is refused.
+    const theirs = await held(root, THERE)
+    const other = reopenDatabase({ file: p.paths.database, key: p.key, journal: 'delete' })
+    startOn(other, THERE, networkAuditKeyFile(scratch('aeterna-pc-'), root))
+    recordChange(other, actorFor('staff'), { action: 'clients.update', entity: 'client', entityId: 1 })
+    const entries = (): unknown => other.prepare('SELECT count(*) AS n FROM audit_log').get()
+    expect(entries()).toEqual({ n: 3 })
+    expect(await signIn(h)).toMatchObject({ ok: false, error: { code: 'unavailable' } })
+    theirs.release()
+    // This PC's app kept its key and stretches while the data was closed (the other PC ran in this process too).
+    const kept = JSON.parse(readFileSync(auditKeyFile, 'utf8'))
+    useAuditKey(Buffer.from(store.unprotect(Buffer.from(kept.wrappedKey, 'base64')), 'hex'), null, false, kept.stretches)
+
+    const signInAfterTheLease = async (): Promise<Result<unknown>> => {
+      const signing = signIn(h)
+      await settle()
+      await advance(LEASE_SETTLE_MS)
+      return signing
+    }
+    // A switch-over that can't be written refuses the opening; older data than this PC has seen (P9.53) is refused too.
+    other.exec("CREATE TRIGGER refuse_switch_over BEFORE INSERT ON audit_log WHEN NEW.action = 'audit.keyed' BEGIN SELECT RAISE(ABORT, 'refused'); END")
+    expect(await signInAfterTheLease()).toEqual({ ok: false, error: { code: 'unavailable', message: OPENING_MESSAGES.other } })
+    other.exec('DROP TRIGGER refuse_switch_over')
+    const accepted = readFileSync(headFile, 'utf8')
+    writeFileSync(headFile, JSON.stringify({ ...JSON.parse(accepted), id: 9, hash: 'f'.repeat(64) }))
+    expect(await signInAfterTheLease()).toEqual({ ok: false, error: { code: 'unavailable', message: OPENING_MESSAGES.older } })
+    writeFileSync(headFile, accepted)
+    expect([entries(), h.build.controller.state, readLeaseLock(root)]).toEqual([{ n: 3 }, 'closed', { state: 'none' }])
+
+    // Taken again: this PC's stretch follows the other PC's, its key file lists it, and the check here is ok.
+    expect(await signInAfterTheLease()).toMatchObject({ ok: true, data: { signedIn: true } })
+    other.close()
+    const switchOvers = h.build.handle.prepare("SELECT id, after_json FROM audit_log WHERE action = 'audit.keyed' ORDER BY id").all() as Array<{ id: number; after_json: string }>
+    expect(switchOvers.map((r) => [r.id, JSON.parse(r.after_json).pcId])).toEqual([[1, HERE.pcId], [2, THERE.pcId], [4, HERE.pcId]])
+    expect(JSON.parse(readFileSync(auditKeyFile, 'utf8'))).toMatchObject({ keyedFromId: 4, stretches: [1, 4] })
+    expect(verifyAuditChain(h.build.handle)).toMatchObject({ ok: true, otherStretches: [{ from: 2, to: 3, pc: THERE.pc }] })
+    expect(lines(h, 'stretch of its audit log keyed from entry 4')).toHaveLength(1)
   })
 })
 

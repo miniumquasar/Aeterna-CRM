@@ -345,9 +345,10 @@ async function start(): Promise<void> {
     // The audit chain's MAC key, sealed by the OS key store, never in the database file (OD-12). A network folder's
     // strict lease (a network root with the switch on): this PC's own key in its PC folder, the root's audit-key.json
     // never read, and a stretch of this PC's own from the new lease step 2 took (07 §58.3).
+    const auditKeyFile = strict ? networkAuditKeyFile(thisPcFolder ?? '', paths.root) : join(paths.root, AUDIT_KEY_FILE)
     startAuditKey({
       db: opened.db,
-      file: strict ? networkAuditKeyFile(thisPcFolder ?? '', paths.root) : join(paths.root, AUDIT_KEY_FILE),
+      file: auditKeyFile,
       protector: osKeyProtector(),
       now: new Date(),
       notice: addStartupNotice,
@@ -371,13 +372,15 @@ async function start(): Promise<void> {
         if (startupFinished) log().child('jobs').info(line)
         else runner.line(line)
       },
-      // A network folder's strict lease, let go once the data has closed and taken again in the same name at sign-in (07 §58.2 item 6).
+      // A network folder's strict lease, let go once the data has closed and taken again in the same name at sign-in (07 §58.2 item 6),
+      // and this PC's audit key file, so that an opening after another PC used the folder starts a stretch of this PC's own (§58.3).
       ...(strict && headFile
         ? {
             network: {
               lease: strict.lease,
               self: { pcId: strict.identity.id, pc: strict.lease.lock.pc, user: strict.lease.lock.user },
               headFile,
+              auditKeyFile,
               onLost: (holder: DataLease | null) => leaseGuard?.gate.lost(holder)
             }
           }

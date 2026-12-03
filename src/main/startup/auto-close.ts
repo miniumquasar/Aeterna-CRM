@@ -43,7 +43,9 @@
  *    take-over, each loss logged as step 2 logs it and handed to `onLost`);
  *    the build's `lease` follows the lease taken last, and the gate passes the
  *    controller's `ready` on, so a call waits for an opening that waits for
- *    the folder.
+ *    the folder. With this PC's audit key file too, an opening whose checks
+ *    have passed starts this PC's own stretch of the audit log first, unless
+ *    the newest is already its own (P9.55d; startNetworkStretchAgain, P9.55c).
  *
  * The controller's gate also words the sign-in screen's line (§53.10): while
  * the data is closed, the copied `auth.status` (and `auth.signOut`, which
@@ -57,7 +59,8 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AuthStatus, PracticeDataStatus } from '@shared/contracts/auth'
 import type { Result } from '@shared/ipc/result'
-import { createAutoClose, networkFolderSteps, type AutoCloseController, type ClosingCopy, type CopiedSource, type FollowedLease } from '../app/auto-close'
+import { startNetworkStretchAgain } from '../access/audit-key'
+import { createAutoClose, networkFolderSteps, OpeningError, type AutoCloseController, type BeforeOpenStep, type ClosingCopy, type CopiedSource, type FollowedLease } from '../app/auto-close'
 import { describeLease, holdStrictLease, type DataLease, type HeldStrictLease, type StrictLeaseHolder } from '../app/lease'
 import type { Logger } from '../app/logger'
 import type { DataPaths } from '../app/paths'
@@ -126,6 +129,11 @@ export interface NetworkFolderBuild {
   self: StrictLeaseHolder
   /** This PC's record of the newest audit entry it has accepted from the folder (acceptedHeadFile, P9.53). */
   headFile: string
+  /**
+   * This PC's audit key file for the folder (networkAuditKeyFile(), the one start-up's step 3 read): with it, an opening
+   * whose checks have passed starts this PC's own stretch of the audit log (P9.55d). Without it none is started.
+   */
+  auditKeyFile?: string
   /** Hears a lease taken again being lost, once per loss, after it is logged (the lease gate's `lost`, P9.50). */
   onLost(holder: DataLease | null): void
 }
@@ -154,6 +162,28 @@ function lostLine(holder: DataLease | null): string {
   return holder
     ? `This PC no longer holds the network folder’s lease: ${describeLease(holder)} has the folder now.`
     : 'This PC no longer holds the network folder’s lease: its lock has gone, can’t be read, or the folder is out of reach.'
+}
+
+/**
+ * The steps' `beforeOpen` with this PC's audit stretch after their check (P9.55d; 07 §58.3): once the reopened file has
+ * passed it (P9.53's accepted entry, after the controller's newest migration), and before anything of the session is
+ * written, startNetworkStretchAgain() starts a stretch of this PC's own unless the newest is already one of its own. A
+ * failure refuses the opening as `other`: the data stays closed and the folder is let go again.
+ */
+function withAuditStretch(step: BeforeOpenStep, file: string, self: StrictLeaseHolder, now: () => Date, log: Logger): BeforeOpenStep {
+  const pc = { pcId: self.pcId, pc: self.pc }
+  return {
+    ...step,
+    check(db) {
+      step.check?.(db)
+      try {
+        startNetworkStretchAgain({ db, file, pc, now: now(), line: (message) => log.info(message) })
+      } catch (err) {
+        log.warn('This PC’s stretch of the audit log couldn’t be started on the network folder taken again, so the practice’s data isn’t opened.', err)
+        throw new OpeningError('other', { cause: err })
+      }
+    }
+  }
 }
 
 /** What the copy remembers of the automatic backup, for the sign-in screen's line. */
@@ -231,6 +261,8 @@ export function buildAutoClose(deps: BuildAutoCloseDeps): AutoCloseBuild | null 
         log: leaseLog
       })
     : null
+  const beforeOpen =
+    steps && network?.auditKeyFile ? withAuditStretch(steps.beforeOpen, network.auditKeyFile, network.self, now, deps.log.child('audit')) : steps?.beforeOpen
 
   const controller = createAutoClose({
     database,
@@ -266,7 +298,7 @@ export function buildAutoClose(deps: BuildAutoCloseDeps): AutoCloseBuild | null 
       notify: (title, body) => backupPlatform().notify(title, body)
     },
     now,
-    ...(steps ? { afterClose: steps.afterClose, beforeOpen: steps.beforeOpen } : {})
+    ...(steps ? { afterClose: steps.afterClose, beforeOpen } : {})
   })
 
   // The copied sign-in status, judged as it is answered: a day spent closed can turn the line to a warning.
