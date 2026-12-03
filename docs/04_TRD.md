@@ -538,7 +538,35 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 
 Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
 
-**GAP-TRD-10 (low).** All work runs on the main process thread. That includes synchronous SQLite (better-sqlite3), synchronous `scryptSync` for passwords (code comment: "about 100 ms", `src/main/auth/passwords.ts:17-18`), and the vault key (N = 2¹⁷, "about half a second", `src/main/references/vault.ts:87-88`). While these run, IPC and window events wait. **Target:** move key derivation to `crypto.scrypt` (async) or a worker, and record a main-thread budget in `06_Plan` (for example, no IPC handler over 200 ms on the 940-client data set in PRD level 6).
+**GAP-TRD-10 (low).** All work runs on the main process thread. That includes synchronous SQLite (better-sqlite3), synchronous `scryptSync` for passwords (code comment: "about 100 ms", `src/main/auth/passwords.ts:17-18`), and the vault key (N = 2¹⁷, "about half a second", `src/main/references/vault.ts:87-88`). While these run, IPC and window events wait. **Target:** move key derivation to `crypto.scrypt` (async) or a worker, and record a main-thread budget in `06_Plan` (for example, no IPC handler over 200 ms on the 940-client data set in PRD level 6). P4.10 proposes 200 ms for every list and summary read and holds the reads to it in a test (§6.4); the figure awaits the owner's confirmation.
+
+### 6.4 Main-thread budget for list and summary reads
+
+**target (proposed, awaiting the owner's confirmation; P4.10, GAP-TRD-10).** Every list and summary read a screen makes finishes within **200 ms** on the main thread. 200 ms is the figure P4.10 proposes for CI hardware. The owner has not confirmed it yet; until they do, it is a proposal, and P4.10 stays open.
+
+`tests/main/performance.test.ts` holds the reads to it. It opens an encrypted practice database on disk and fills it with made-up data: 5,000 clients (the scale of `tests/main/clients/list.test.ts`, spread over the three people, every type and every status) and 20,000 entries of work in progress across them and the year. It signs in as a partner and calls 28 reads through the real IPC registry: `clients.list` (all, and with a search), `home.summary`, `wip.list`, `wip.summary`, `invoices.list`, `receipts.list`, `billing.summary`, `tasks.list`, `tasks.summary`, `deadlines.list`, `deadlines.summary`, `aml.list`, `aml.summary`, `risk.report`, `reports.practice`, `issues.list`, `issues.summary`, `onboarding.gaps`, `import.heldSummary`, `import.heldList`, `comms.summary`, `templates.list`, `notifications.list`, `audit.list`, `people.list`, `security.overview` and `practice.overview`. Each read is called once to warm up, then five times. The median of the five must be within the budget; a read over it fails with its five timings.
+
+**Measured** on 3 December 2026 in the development container, not on CI: 4 CPUs shared with other work, load average 10 to 14, so single calls carry noise. Three runs of the whole test, 15 timed calls per read:
+
+| Read | Median | Worst |
+|---|---|---|
+| `risk.report` | 77.1 ms | 210.9 ms |
+| `home.summary` | 69.5 ms | 127.7 ms |
+| `reports.practice` | 56.1 ms | 106.3 ms |
+| `wip.list` | 46.3 ms | 335.9 ms |
+| `clients.list`, searching | 39.5 ms | 87.4 ms |
+| `onboarding.gaps` | 25.6 ms | 63.1 ms |
+| `aml.list` | 24.7 ms | 39.5 ms |
+| `clients.list` | 18.9 ms | 36.4 ms |
+| `aml.summary` | 6.7 ms | 7.9 ms |
+| `billing.summary` | 5.1 ms | 12.5 ms |
+| `wip.summary` | 5.0 ms | 11.3 ms |
+| `security.overview` | 1.2 ms | 6.0 ms |
+| The other 16 reads | 0.4 ms or less | 23.9 ms (`templates.list`) |
+
+No read's median was over half the budget. The two worst calls over 200 ms, `wip.list` at 335.9 ms and `risk.report` at 210.9 ms, were single calls while the machine was busy. Run on their own afterwards, the worst of five calls was 54.3 ms for `wip.list`, 104.4 ms for `risk.report` and 101.4 ms for `home.summary`.
+
+**What it does not cover.** The test fills only clients and work in progress, as P4.10 asks. Tasks, deadlines, invoices, receipts, data issues, held import rows, messages and the audit log hold little or nothing, so the reads over them are measured at their floor; a larger data set is for the owner to ask for. Sign-in's `scryptSync` (about 100 ms) and the vault key (about half a second) also run on the main thread (above), but they are not list or summary reads and are outside this budget. Writes, imports, backups and exports are outside it too.
 
 ---
 
@@ -1228,7 +1256,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-07 | TypeScript | No `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`; `.mjs` scripts and e2e not type-checked | Turn on the flags; check JS scripts | Low |
 | GAP-TRD-08 | Architecture | Boundaries partly lint-enforced: bare Node built-ins in renderer and shared, preload → main, main-internal layering and cycles not checked | Extend lint rules; add a cycle and layer check | Low |
 | GAP-TRD-09 | IPC | No runtime request schema; validation by hand per handler | Schema per channel in `dispatch()`, or a malformed-input test over all 279 channels | Medium |
-| GAP-TRD-10 | Performance | Synchronous scrypt (sign-in about 100 ms, vault about 0.5 s) and SQLite on the main thread block IPC | Async scrypt or a worker; a main-thread budget in `06_Plan` | Low |
+| GAP-TRD-10 | Performance | Synchronous scrypt (sign-in about 100 ms, vault about 0.5 s) and SQLite on the main thread block IPC | Async scrypt or a worker; a main-thread budget in `06_Plan` (P4.10 proposes 200 ms for list and summary reads and tests it, §6.4; awaiting the owner's confirmation) | Low |
 | GAP-TRD-11 | CSP | `style-src 'unsafe-inline'`; CSP as a meta tag only | Accepted risk (OD-15, §9.8); header with GAP-TRD-12 | Low |
 | GAP-TRD-12 | Electron | Renderer served from `file://`; `grantFileProtocolExtraPrivileges` fuse on | Custom privileged scheme; fuse off | Medium |
 | GAP-TRD-13 | Network | **Closed** by P2.7 (the register and its test, `src/main/app/egress.ts`, `tests/main/egress.test.ts`) and P2.8 to P2.8b (one proxy rule, OD-16, §10.6): Companies House's REST calls and stream, Graph and Resend over `net.fetch`; SMTP through Chromium's `resolveProxy` and a `CONNECT` tunnel | — | Low |
