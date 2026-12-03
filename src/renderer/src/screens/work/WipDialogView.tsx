@@ -36,7 +36,6 @@ export function WipDialogView({
   kindOptions,
   workDescription,
   changeWorkDescription,
-  focusDescription,
   service,
   setService,
   serviceOptions,
@@ -83,7 +82,7 @@ export function WipDialogView({
         </Field>
       </Pair>
       <Field label="What the work was" required error={errors.description ?? null}>
-        <TextInput value={workDescription} onChange={(e) => changeWorkDescription(e.target.value)} maxLength={500} autoFocus={focusDescription} data-testid="wip-description" />
+        <TextInput value={workDescription} onChange={(e) => changeWorkDescription(e.target.value)} maxLength={500} data-testid="wip-description" />
       </Field>
       <Field label="Service" optional hint="Billing by service adds the entries for each service into one line." error={errors.service ?? null}>
         <Select value={service} onChange={setService} options={serviceOptions} />

@@ -8250,7 +8250,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/work/TaskDialogView.tsx:78`, `screens/work/WipDialogView.tsx:86`, `screens/work/BillingSettingsDialogView.tsx:40` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
   - Files: `src/renderer/src/screens/work/TaskDialogView.tsx`, `src/renderer/src/screens/work/WipDialogView.tsx`, `src/renderer/src/screens/work/BillingSettingsDialogView.tsx`
   - Depends on: P4.12a
-  - Acceptance: Each field is marked. 5 warnings left.
+  - Acceptance: The task dialog's title and the billing settings' invoice prefix are marked. The time dialog's description box loses its `autoFocus={focusDescription}`, which never took: the client picker, the date and the kind come first, the form is a fresh dialog once its client has been read, so the dialog's first focus wins (P4.12a), and choosing a client later doesn't remount the box; marking it would move the focus, so the choice is left to the owner, and P4.12ua drops the hook's unused `focusDescription`. Focus stays where it was. 5 warnings left.
   - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `test/a11y`
   - Commit: `fix(work): mark the first field of the task, time and billing settings dialogs`
