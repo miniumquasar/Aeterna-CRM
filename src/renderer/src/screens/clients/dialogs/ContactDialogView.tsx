@@ -37,7 +37,7 @@ export function ContactDialogView({ contact, onClose, v, set, err, asksIdentity,
     >
       <Pair>
         <Field label="Name" error={err('name')}>
-          <TextInput value={v.name} onChange={(e) => set('name', e.target.value)} autoFocus autoComplete="off" />
+          <TextInput value={v.name} onChange={(e) => set('name', e.target.value)} data-autofocus autoComplete="off" />
         </Field>
         <Field label="Role" error={err('role')}>
           <Select value={v.role} onChange={(r) => set('role', r)} options={ROLE_OPTIONS} />
