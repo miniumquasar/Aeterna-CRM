@@ -60,7 +60,7 @@ export function NewPasswordFormView({
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
-          autoFocus
+          firstFocus
           strength={strength}
           error={errors.password}
           testId="new-password"
