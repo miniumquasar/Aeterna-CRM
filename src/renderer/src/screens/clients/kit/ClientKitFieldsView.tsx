@@ -45,16 +45,14 @@ export interface ReferenceFieldProps {
   placeholder?: string
   /** The box the surrounding dialog focuses first (marked data-autofocus; lib/focus.ts). */
   firstFocus?: boolean
-  /** @deprecated Until P4.12n moves the last caller to firstFocus. */
-  autoFocus?: boolean
   optional?: boolean
 }
 
-export function ReferenceField({ label, value, onChange, check, format, shape, error, placeholder, firstFocus, autoFocus, optional = true }: ReferenceFieldProps): JSX.Element {
+export function ReferenceField({ label, value, onChange, check, format, shape, error, placeholder, firstFocus, optional = true }: ReferenceFieldProps): JSX.Element {
   const advice = referenceAdvice(value, check, format)
   return (
     <Field label={label} optional={optional} hint={advice.hint ?? (value.trim() ? undefined : shape)} warning={error ? null : advice.warning} error={error}>
-      <TextInput value={value} onChange={(e) => onChange(e.target.value)} className="ref-figures" placeholder={placeholder} autoComplete="off" spellCheck={false} autoFocus={autoFocus} data-autofocus={firstFocus || undefined} />
+      <TextInput value={value} onChange={(e) => onChange(e.target.value)} className="ref-figures" placeholder={placeholder} autoComplete="off" spellCheck={false} data-autofocus={firstFocus || undefined} />
     </Field>
   )
 }
