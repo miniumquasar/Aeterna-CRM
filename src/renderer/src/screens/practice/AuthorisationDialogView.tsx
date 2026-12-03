@@ -143,7 +143,7 @@ export function AuthorisationDialogView(props: AuthorisationDialogViewProps): JS
             {a ? (
               <p className="flex h-9 items-center text-sm font-medium text-fg">{a.serviceLabel}</p>
             ) : props.serviceOptions.length ? (
-              <Select value={props.serviceKey} onChange={props.chooseService} options={props.serviceOptions} autoFocus />
+              <Select value={props.serviceKey} onChange={props.chooseService} options={props.serviceOptions} data-autofocus />
             ) : (
               <p className="text-[13px] text-fg-muted">Every service already has a record. Open one to change it.</p>
             )}

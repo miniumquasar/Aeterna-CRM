@@ -78,7 +78,7 @@ export function LoginDialogView(props: LoginDialogViewProps): JSX.Element {
         <ReadOnlyNote what="store logins" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Platform" hint="For example NEST, Xero, HMRC Government Gateway" error={errors.platform ?? null} required>
-            <TextInput value={props.platform} autoFocus onChange={(e) => props.setPlatform(e.target.value)} />
+            <TextInput value={props.platform} data-autofocus onChange={(e) => props.setPlatform(e.target.value)} />
           </Field>
           <Field label="User ID or email" error={errors.loginId ?? null} optional>
             <TextInput value={props.loginId} autoComplete="off" onChange={(e) => props.setLoginId(e.target.value)} />

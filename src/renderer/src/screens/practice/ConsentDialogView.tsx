@@ -64,7 +64,7 @@ export function ConsentDialogView({
         <p className="text-[13px] leading-5 text-fg-muted">{PERMISSION_EXPLAINED}</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Given on" required error={errors.givenOn ?? null}>
-            <DateInput value={givenOn} max={today} autoFocus onChange={changeGivenOn} />
+            <DateInput value={givenOn} max={today} data-autofocus onChange={changeGivenOn} />
           </Field>
           <Field label="How" error={errors.method ?? null}>
             <Select value={method} onChange={setMethod} options={methodOptions} />
