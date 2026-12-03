@@ -142,7 +142,7 @@ export function RestoreDialogView({
                   groups={groups}
                   onChange={changeGroups}
                   error={keyError}
-                  autoFocus
+                  firstFocus
                   disabled={restoring}
                   onSubmit={submit}
                   hint={`This backup needs the recovery sheet whose fingerprint is ${s?.keyFingerprint}: it is printed under the key.`}

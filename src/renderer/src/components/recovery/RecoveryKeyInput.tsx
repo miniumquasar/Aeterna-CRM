@@ -31,7 +31,8 @@ export interface RecoveryKeyInputProps {
   /** A line under the label ('This backup needs the sheet with fingerprint 4415-DECD.'). */
   hint?: string
   disabled?: boolean
-  autoFocus?: boolean
+  /** The first box is the one the surrounding dialog or page focuses first (marked data-autofocus; lib/focus.ts). */
+  firstFocus?: boolean
   /** Enter in any box. */
   onSubmit?: () => void
 }
@@ -52,7 +53,7 @@ export function recoveryKeyStatus(groups: readonly string[]): { tone: 'muted' | 
   return { tone: 'muted', message: ok === 0 ? 'The key is 13 groups of 5 characters. The last character of each is a check character.' : `${ok} of 13 groups check out.` }
 }
 
-export function RecoveryKeyInput({ groups, onChange, error, label = 'Key from the recovery sheet', hint, disabled = false, autoFocus = false, onSubmit }: RecoveryKeyInputProps): JSX.Element {
+export function RecoveryKeyInput({ groups, onChange, error, label = 'Key from the recovery sheet', hint, disabled = false, firstFocus = false, onSubmit }: RecoveryKeyInputProps): JSX.Element {
   const id = useId()
   const boxes = useRef<Array<HTMLInputElement | null>>([])
   const focus = (i: number): void => {
@@ -143,7 +144,7 @@ export function RecoveryKeyInput({ groups, onChange, error, label = 'Key from th
                   onFocus={(e) => e.currentTarget.select()}
                   aria-label={`Group ${i + 1} of ${RECOVERY_GROUPS}`}
                   aria-invalid={bad || undefined}
-                  autoFocus={autoFocus && i === 0}
+                  data-autofocus={(firstFocus && i === 0) || undefined}
                   autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="characters"
