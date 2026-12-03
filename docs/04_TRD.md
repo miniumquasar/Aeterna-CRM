@@ -231,12 +231,12 @@ So after P1.10a `npm audit --audit-level=critical` exits 0 on the whole tree, an
 | `strict` | `true` (includes `strictNullChecks`, `noImplicitAny`, `strictFunctionTypes`, `useUnknownInCatchVariables`, and the rest) | current |
 | `noImplicitOverride`, `noFallthroughCasesInSwitch`, `forceConsistentCasingInFileNames`, `isolatedModules` | `true` | current |
 | `esModuleInterop`, `resolveJsonModule`, `skipLibCheck`, `composite`, `noEmit` | `true` | current |
-| `noUncheckedIndexedAccess` | absent | **gap, GAP-TRD-07** |
-| `exactOptionalPropertyTypes` | absent | **gap, GAP-TRD-07** |
-| `noImplicitReturns` | absent | **gap, GAP-TRD-07** |
+| `noImplicitReturns` | `true` since P4.15: tried on its own on 3 Dec 2026, 0 errors in either project | current |
+| `noUncheckedIndexedAccess` | absent. Tried on its own on 3 Dec 2026 (P4.15): 1,696 errors under `tsconfig.node.json` and 247 under `tsconfig.web.json`, 1,897 once `src/shared`'s, which both projects check, are counted once; in 238 files: 549 in 94 source files (410 `src/main`, 94 `src/renderer`, 45 `src/shared`), 1,331 in tests, 17 in `tools/licence-generator` | **gap, GAP-TRD-07**; left off until the owner decides to adopt it, with a task here for the fixes |
+| `exactOptionalPropertyTypes` | absent. Tried on its own on 3 Dec 2026 (P4.15): 139 errors under `tsconfig.node.json` and 197 under `tsconfig.web.json`, 335 counted once; in 199 files: 275 in 163 source files (82 `src/main`, 192 `src/renderer`, 1 `src/shared`), 60 in tests | **gap, GAP-TRD-07**; left off until the owner decides, as above |
 | `noUnusedLocals` / `noUnusedParameters` | absent (ESLint's `@typescript-eslint/no-unused-vars` is an error instead, `eslint.config.mjs`) | current (by lint) |
 
-**GAP-TRD-07.** `strict` is on, but the flags that catch unchecked index access and `undefined` passed to optional properties are off. Also `scripts/*.mjs`, `scripts/release/*.mjs` and `e2e/smoke.mjs` are JavaScript and are not type-checked: `tsconfig.node.json` includes only `scripts/**/*.ts`, and there are none. **Target:** turn on `noUncheckedIndexedAccess` and `noImplicitReturns` (fixing the fallout), evaluate `exactOptionalPropertyTypes`, and check the release scripts with `// @ts-check` plus `checkJs`, or convert them to TypeScript.
+**GAP-TRD-07.** `strict` is on, and `noImplicitReturns` since P4.15, but the flags that catch unchecked index access and `undefined` passed to optional properties are off (their error counts are in the table; each waits for the owner). Also `scripts/*.mjs`, `scripts/release/*.mjs` and `e2e/smoke.mjs` are JavaScript and are not type-checked: `tsconfig.node.json` includes only `scripts/**/*.ts`, and there are none. **Target:** turn on `noUncheckedIndexedAccess` and `noImplicitReturns` (fixing the fallout), evaluate `exactOptionalPropertyTypes`, and check the release scripts with `// @ts-check` plus `checkJs`, or convert them to TypeScript.
 
 ### 3.3 Path aliases
 
@@ -1227,7 +1227,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-04 | Supply chain | No audit gate, no Dependabot or Renovate, no SBOM. **Audit gate closed** by P1.12 and P1.12a: CI's `checks` job runs `npm audit --omit=dev --audit-level=high` (the shipped `dependencies`) and `npm audit --audit-level=high` (the whole tree, since Electron and the screen libraries Vite bundles are `devDependencies` and `--omit=dev` never reaches them; §2.7). Dependabot added by P1.13 | An SBOM per installer (P4.27) | Medium |
 | GAP-TRD-05 | Dependencies | `package-lock.json` root lists 7 renderer libraries as `dependencies`; `package.json` has them as `devDependencies` | Regenerate the lockfile | Low |
 | GAP-TRD-06 | Toolchain | `engines` `>=22` looser than tool minimums (22.12, and 22.22.2 for jsdom); tests run on Electron's Node 24.14.1, outside jsdom's range; no `.nvmrc` | True minimum in `engines`, `.nvmrc`, jsdom range resolved | Low |
-| GAP-TRD-07 | TypeScript | No `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`; `.mjs` scripts and e2e not type-checked | Turn on the flags; check JS scripts | Low |
+| GAP-TRD-07 | TypeScript | No `noUncheckedIndexedAccess` (1,897 errors on 3 Dec 2026) or `exactOptionalPropertyTypes` (335), each waiting for the owner (`noImplicitReturns` on since P4.15); `.mjs` scripts and e2e not type-checked | Turn on the flags the owner adopts; check JS scripts | Low |
 | GAP-TRD-08 | Architecture | Boundaries partly lint-enforced: main-internal layering not checked (bare Node built-ins in renderer and shared, preload → main and cycles in `src/main` lint errors since P4.14 and P4.14b) | Add a layer check | Low |
 | GAP-TRD-09 | IPC | No runtime request schema; validation by hand per handler | Schema per channel in `dispatch()`, or a malformed-input test over all 279 channels | Medium |
 | GAP-TRD-10 | Performance | Synchronous scrypt (sign-in about 100 ms, vault about 0.5 s) and SQLite on the main thread block IPC | Async scrypt or a worker; a main-thread budget in `06_Plan` | Low |
