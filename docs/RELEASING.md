@@ -178,7 +178,7 @@ Unsigned for now, as decided: Windows shows SmartScreen's warning until a certif
 
 Set in `electron-builder.yml` (`nsis:`) and `build/installer.nsh`:
 
-- pages: who it's for (*Only for me* to start with: no administrator), where, then a finish page that can start the app (electron-builder's assisted installer has no welcome page; the uninstaller has one, then the data page);
+- pages: who it's for (*Only for me* to start with: no administrator), where, the progress page, then a finish page that can start the app (electron-builder's assisted installer has no welcome page; the uninstaller has one, then the data page);
 - shortcuts on the desktop and in the Start menu;
 - an upgrade (the new installer run over the old version) shows the existing install's answers, replaces the app in place and keeps the data: the old version's uninstaller runs silently with `--updated`, which skips the data page and never removes data;
 - uninstalling keeps the data unless *Also remove my data* is ticked and confirmed; a silent uninstall (`/S`) keeps it unless `--delete-app-data` is given; the trial's record in the registry always stays;
