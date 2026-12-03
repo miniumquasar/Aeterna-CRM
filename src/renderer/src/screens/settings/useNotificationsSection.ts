@@ -20,7 +20,8 @@
  */
 import type { Channel } from '@shared/ipc/contract'
 import { DEADLINE_DAYS_CHOICES, DEFAULT_NOTIFICATION_SETTINGS, type NotificationSettings, type NotificationSettingsInput } from '@shared/contracts/insights'
-import { toast, type SelectOption } from '@renderer/components/ui'
+import type { SelectOption } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 
