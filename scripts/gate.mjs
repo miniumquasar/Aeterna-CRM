@@ -4,7 +4,8 @@
  * (name, pass or fail, seconds). Only a failing check prints its output, cut to the failing lines.
  *
  *   npm run gate             typecheck, lint (cached) and the tests related to the changed files
- *   npm run gate -- --full   typecheck, lint, the full test run and the app build (a branch's merge)
+ *   npm run gate -- --full   typecheck, lint, the full test run (held to the coverage floors in
+ *                            vitest.config.ts, P4.3a) and the app build (a branch's merge)
  *
  * "Changed" means different from the integration branch: committed on this branch, changed in the
  * working tree, or new and untracked. GATE_BASE names another branch or commit to compare with.
@@ -92,7 +93,7 @@ const checks = [
 ]
 
 if (FULL) {
-  checks.push({ name: 'tests (full)', cut: cut.tests, commands: [[...VITEST, 'run']] })
+  checks.push({ name: 'tests (full, with the coverage floors)', cut: cut.tests, commands: [[...VITEST, 'run', '--coverage']] })
   checks.push({ name: 'build', cut: cut.build, commands: [[bin('electron-vite/bin/electron-vite.js'), 'build']] })
 } else {
   const { base, files } = changedFiles()
