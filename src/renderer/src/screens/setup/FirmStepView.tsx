@@ -8,12 +8,15 @@
  */
 import { ArrowRight, Info } from 'lucide-react'
 import { GlassButton } from '@renderer/components/ui'
+import { focusMarked } from '@renderer/lib/focus'
 import { FirmFields } from '@renderer/screens/auth/firm/FirmFields'
 import type { FirmStepState } from './useFirmStep'
 
 export function FirmStepView(v: FirmStepState): JSX.Element {
+  // Each step replaces the one before it, so its form takes the focus to its marked field.
   return (
     <form
+      ref={focusMarked}
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
@@ -21,7 +24,7 @@ export function FirmStepView(v: FirmStepState): JSX.Element {
       }}
       className="flex flex-col gap-6"
     >
-      <FirmFields fields={v.nameFields} values={v.values} onChange={v.change} touched={v.touched} onBlur={v.blur} serverError={v.serverError} autoFocus="name" testIds={{ name: 'setup-firm-name' }} columns={1} />
+      <FirmFields fields={v.nameFields} values={v.values} onChange={v.change} touched={v.touched} onBlur={v.blur} serverError={v.serverError} firstFocus="name" testIds={{ name: 'setup-firm-name' }} columns={1} />
       <FirmFields fields={v.contactFields} values={v.values} onChange={v.change} touched={v.touched} onBlur={v.blur} serverError={v.serverError} heading="Address and contact, if you have them to hand" />
       <p className="flex items-start gap-2 text-xs text-fg-subtle">
         <Info size={14} aria-hidden className="mt-px shrink-0" />
