@@ -57,7 +57,7 @@ export function ReceiptDialogView(props: ReceiptDialogViewProps): JSX.Element {
           <DateInput value={props.receivedOn} onChange={props.setReceivedOn} max={props.today} />
         </Field>
         <Field label="Amount" required hint={amount !== null && amount < 0 ? `A refund of ${formatAmountText(-amount)}` : 'Below zero for a refund'} error={errors.amountPence ?? null}>
-          <MoneyInput value={amount} onChange={props.setAmount} allowNegative label="The amount received" onValidityChange={props.setAmountProblem} autoFocus={!!client} data-testid="receipt-amount" />
+          <MoneyInput value={amount} onChange={props.setAmount} allowNegative label="The amount received" onValidityChange={props.setAmountProblem} data-testid="receipt-amount" />
         </Field>
       </Pair>
       <Pair>

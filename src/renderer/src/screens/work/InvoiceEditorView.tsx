@@ -113,7 +113,6 @@ function EditorForm(props: InvoiceEditorReady): JSX.Element {
                 placeholder="What the fee is for"
                 maxLength={500}
                 invalid={l.refused || undefined}
-                autoFocus={!!client && i === 0 && !invoice}
               />
               <Select aria-label={`Line ${i + 1}: service`} value={l.service} options={SERVICE_OPTIONS} onChange={(v) => props.setLineService(l.key, v)} />
               <MoneyInput

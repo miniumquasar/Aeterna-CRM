@@ -8240,7 +8240,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/work/InvoiceDialogView.tsx:261,282,304`, `screens/work/InvoiceEditorView.tsx:116`, `screens/work/ReceiptDialogView.tsx:60` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
   - Files: `src/renderer/src/screens/work/InvoiceDialogView.tsx`, `src/renderer/src/screens/work/InvoiceEditorView.tsx`, `src/renderer/src/screens/work/ReceiptDialogView.tsx`
   - Depends on: P4.12a
-  - Acceptance: Each field is marked. 8 warnings left.
+  - Acceptance: The paid-on date, the reason for cancelling and the due date of the invoice dialog's three forms are marked. The first line's description in the invoice editor and the amount in the receipt dialog lose their `autoFocus`, which never took: the client picker (and in the editor the kind and the dates) comes first, and each dialog opens afresh once its data has come, so its first focus wins (P4.12a); marking them would move the focus, so the choice is left to the owner. Focus stays where it was. 8 warnings left.
   - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `test/a11y`
   - Commit: `fix(work): mark the first field of the invoice and receipt dialogs`
