@@ -16,7 +16,7 @@ import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { DeadlineRow } from '@shared/contracts/compliance'
 import { doneWord } from '@shared/domain/deadlines'
 import type { Channel } from '@shared/ipc/contract'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiMutation } from '@renderer/lib/api'
 
 /** Every query a change to a deadline or submission can affect. */
