@@ -270,6 +270,8 @@ function Notices(): JSX.Element {
                 <ScrollText aria-hidden size={14} className="shrink-0 text-fg-subtle" />
                 <span className="font-medium">{n.title}</span>
               </summary>
+              {/* Takes focus so the keyboard can scroll the notice, as axe's scrollable-region-focusable asks of a scrolling region. */}
+              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
               <pre className="hairline max-h-80 overflow-auto whitespace-pre-wrap break-words border-t px-4 py-3 font-mono text-[11px] leading-5 text-fg-muted" tabIndex={0} aria-label={n.title}>
                 {n.text}
               </pre>
