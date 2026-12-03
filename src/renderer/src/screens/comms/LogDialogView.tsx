@@ -109,7 +109,7 @@ export function LogDialogView({
       )}
       {!onlyFollowUp && (
         <Field label={bodyLabel} required error={errors.body ?? null}>
-          <TextArea value={body} rows={5} autoFocus maxLength={COMMS_LIMITS.body} onChange={(e) => changeBody(e.target.value)} data-testid="log-body" />
+          <TextArea value={body} rows={5} maxLength={COMMS_LIMITS.body} onChange={(e) => changeBody(e.target.value)} data-testid="log-body" />
         </Field>
       )}
       <Field label="Follow up on" optional hint="Leave it blank if there’s nothing to follow up." error={errors.followUpOn ?? null}>

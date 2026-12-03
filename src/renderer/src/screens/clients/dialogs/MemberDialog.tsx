@@ -84,7 +84,7 @@ export function MemberDialog({ clientId, kinds, member, onClose }: { clientId: n
     >
       <Pair>
         <Field label="Name" error={err('name')}>
-          <TextInput value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="off" />
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} data-autofocus autoComplete="off" />
         </Field>
         <Field label="Role" error={err('kind')}>
           <Select value={kind} onChange={setKind} options={choices.map((k) => ({ value: k, label: MEMBER_KIND_LABELS[k] }))} />

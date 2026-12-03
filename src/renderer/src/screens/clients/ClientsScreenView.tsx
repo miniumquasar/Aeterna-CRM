@@ -94,7 +94,8 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
         <div className="flex flex-col gap-3" data-print="hide">
           <div className="flex flex-wrap items-center gap-3">
             <Segmented label="Which clients" value={view} onChange={s.setView} options={segments} />
-            <div className="min-w-[16rem] flex-1" onKeyDown={s.fromSearch}>
+            {/* Catches the keys the search box passes on (↓ into the list); the box itself is the control. */}
+            <div className="min-w-[16rem] flex-1" role="presentation" onKeyDown={s.fromSearch}>
               <SearchInput ref={searchBox} value={search} onChange={s.setSearch} label="Search clients" placeholder="Name, other name, code, company number or reference" shortcut="/" />
             </div>
           </div>

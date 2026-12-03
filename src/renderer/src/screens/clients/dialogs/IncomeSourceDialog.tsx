@@ -54,7 +54,7 @@ export function IncomeSourceDialog({ clientId, source, onClose }: { clientId: nu
           }}
           options={options(INCOME_SOURCE_KINDS, INCOME_SOURCE_LABELS)}
           placeholder="Choose…"
-          autoFocus
+          data-autofocus
         />
       </Field>
       <Field label="Which one" optional hint="The property, the trade, the employer" error={form.errors.detail ?? null}>

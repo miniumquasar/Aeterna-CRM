@@ -25,6 +25,8 @@ function TestCell({ b }: { b: BackupRecord }): JSX.Element {
   if (!b.present) {
     return (
       <Tooltip content={`The file isn’t in ${b.folder} just now. If it is on a drive that’s unplugged, plug it back in.`}>
+        {/* Takes focus so the keyboard can show the hint, which Tooltip adds by cloning this element, out of the rule's sight. */}
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
         <span tabIndex={0} className="inline-flex rounded-full outline-none focus-visible:shadow-focus">
           <GlassBadge tone="warning" dot>
             File not found
@@ -36,6 +38,8 @@ function TestCell({ b }: { b: BackupRecord }): JSX.Element {
   if (!b.test) return <GlassBadge dot>Not tested</GlassBadge>
   return (
     <Tooltip content={`${b.test.summary}${b.test.testedBy ? ` Tested by ${b.test.testedBy}.` : ''}`}>
+      {/* Takes focus so the keyboard can show the hint, which Tooltip adds by cloning this element, out of the rule's sight. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <span tabIndex={0} className="inline-flex flex-col items-start gap-0.5 rounded-md outline-none focus-visible:shadow-focus">
         <GlassBadge tone={b.test.ok ? 'success' : 'danger'} dot>
           {b.test.ok ? 'Restores' : 'Has problems'}

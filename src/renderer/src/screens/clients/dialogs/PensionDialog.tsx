@@ -55,7 +55,7 @@ export function PensionDialog({ clientId, pension, onClose }: { clientId: number
     >
       <Pair>
         <Field label="Provider" optional>
-          <TextInput value={provider} onChange={(e) => setProvider(e.target.value)} list="pension-providers" autoFocus autoComplete="off" />
+          <TextInput value={provider} onChange={(e) => setProvider(e.target.value)} list="pension-providers" data-autofocus autoComplete="off" />
           <datalist id="pension-providers">
             {PENSION_PROVIDERS.map((p) => (
               <option key={p} value={p} />

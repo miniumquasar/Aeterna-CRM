@@ -20,7 +20,8 @@ export interface PasswordFieldProps {
   hint?: ReactNode
   error?: string | null
   required?: boolean
-  autoFocus?: boolean
+  /** The box the surrounding dialog or card focuses first (marked data-autofocus; lib/focus.ts). */
+  firstFocus?: boolean
   labelHidden?: boolean
   /** Shows the strength guide, leaving out the person's own username and name. */
   strength?: PasswordContext
@@ -42,7 +43,7 @@ export function PasswordField({
   hint,
   error,
   required,
-  autoFocus,
+  firstFocus,
   labelHidden,
   strength,
   initiallyShown = false,
@@ -71,7 +72,7 @@ export function PasswordField({
         onKeyUp={readCaps}
         onBlur={() => setCapsLock(false)}
         autoComplete={autoComplete}
-        autoFocus={autoFocus}
+        data-autofocus={firstFocus || undefined}
         spellCheck={false}
         autoCapitalize="off"
         aria-describedby={describedBy}

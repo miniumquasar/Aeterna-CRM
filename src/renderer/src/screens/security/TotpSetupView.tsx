@@ -12,6 +12,7 @@
 import { CircleAlert, Copy, ShieldCheck, ShieldOff, Smartphone } from 'lucide-react'
 import { TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_SECONDS } from '@shared/domain/auth'
 import { Field, GlassBadge, GlassButton, Loading, LoadProblem, TextInput } from '@renderer/components/ui'
+import { focusMarked } from '@renderer/lib/focus'
 import { formatDateTime } from '@renderer/lib/format'
 import type { TotpReady, TotpSetupState } from './useTotpSetup'
 
@@ -95,8 +96,10 @@ function Ready(props: TotpReady): JSX.Element {
     )
   }
 
+  // The form replaces the Set up button the person pressed, so it takes the focus to its code box.
   return (
     <form
+      ref={focusMarked}
       noValidate
       className="flex max-w-2xl flex-col gap-4"
       onSubmit={(e) => {
@@ -123,7 +126,7 @@ function Ready(props: TotpReady): JSX.Element {
           onChange={(e) => props.setCode(e.target.value)}
           inputMode="numeric"
           autoComplete="one-time-code"
-          autoFocus
+          data-autofocus
           maxLength={TOTP_DIGITS + 2}
           data-testid="totp-setup-code"
         />

@@ -3,11 +3,14 @@
  * The licence banner (quiet on the trial and hideable, the reminder, a calm
  * read-only, each leading to the Licence screen; nothing on that screen),
  * the desktop reminder's click, and what other domains use while read-only:
- * useReadOnly, WriteButton and ReadOnlyNote.
+ * useReadOnly, WriteButton and ReadOnlyNote, and a dialog's first focus on
+ * its ReadOnlyNote (P4.12aa).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { GlassButton, GlassModal } from '@renderer/components/ui'
 import { LicenceBanner } from '@renderer/components/licence/LicenceBanner'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
@@ -111,5 +114,28 @@ describe('saving while read-only', () => {
     const { container } = renderWithApp(<ReadOnlyNote what="add clients" />)
     await new Promise((r) => setTimeout(r, 20))
     expect(container.textContent).toBe('')
+  })
+
+  it('keeps a dialog’s first focus on its ReadOnlyNote, not on the field marked below it', async () => {
+    installBridge({ 'licence.status': () => ok(readOnly) }, 'manager')
+    function Contact(): JSX.Element {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <ReadOnlyNote what="change contacts" />
+          <GlassButton onClick={() => setOpen(true)}>Open the contact</GlassButton>
+          <GlassModal open={open} onClose={() => setOpen(false)} title="Edit contact">
+            <ReadOnlyNote what="change contacts" />
+            <input aria-label="Name" data-autofocus />
+          </GlassModal>
+        </>
+      )
+    }
+    renderWithApp(<Contact />)
+    // The note on the page has the licence status loaded before the dialog opens, as the banner has in the app.
+    await screen.findByRole('button', { name: 'Enter a licence key' })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open the contact' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit contact' })
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Enter a licence key' }))
   })
 })

@@ -53,7 +53,7 @@ function InviteCodeView({ code, setCode, error, submit, checking, back }: Invite
           <TextInput
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            autoFocus
+            data-autofocus
             autoComplete="one-time-code"
             autoCapitalize="characters"
             spellCheck={false}
@@ -127,7 +127,7 @@ function InviteDetailsView({ preview, errors, submit, creating, back, ...s }: In
           value={s.password}
           onChange={s.setPassword}
           autoComplete="new-password"
-          autoFocus
+          firstFocus
           strength={{ username: s.username, name: s.name }}
           error={errors.password}
           testId="invite-password"

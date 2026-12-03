@@ -141,7 +141,7 @@ export function DocumentDialogView({ clientName, onClose, fileName, setFileName,
   return (
     <CommsFormDialog open onClose={onClose} title="Document" description={clientName} saveLabel="Save" saving={saving} onSave={save} problem={problem} what="change documents" testId="document-save">
       <Field label="File name" required hint="The file is renamed in the documents folder too. Keep its ending (.pdf, .docx…) so it still opens." error={errors.fileName ?? null}>
-        <TextInput value={fileName} onChange={(e) => setFileName(e.target.value)} autoFocus />
+        <TextInput value={fileName} onChange={(e) => setFileName(e.target.value)} data-autofocus />
       </Field>
       <Field label="Category" error={errors.category ?? null}>
         <Select value={category} options={CATEGORY_OPTIONS} onChange={setCategory} />

@@ -31,17 +31,6 @@ const noRenderer = { group: ['@renderer/*', '**/src/renderer/**'], message: 'Mai
 // presenter rule below refuses a call under one of these names.
 const stateOrEffectHook = '/^use(State|Reducer|SyncExternalStore|Effect|LayoutEffect|InsertionEffect)$/'
 
-// jsx-a11y's recommended rules, each lowered to a warning with its options kept
-// and the ones it leaves off left off (P4.11, GAP-UI-11): the renderer's
-// findings are counted in docs/06_Plan.md and cleared by P4.12, which makes
-// them errors.
-const a11yWarnings = Object.fromEntries(
-  Object.entries(jsxA11y.flatConfigs.recommended.rules).map(([rule, setting]) => {
-    const [level, ...options] = Array.isArray(setting) ? setting : [setting]
-    return [rule, level === 'off' || level === 0 ? setting : ['warn', ...options]]
-  })
-)
-
 export default tseslint.config(
   {
     ignores: ['node_modules/**', 'out/**', 'release/**', 'dist/**', 'coverage/**', 'test-results/**', 'recovered-from-claude-chat/**', 'docs/**']
@@ -97,11 +86,13 @@ export default tseslint.config(
       ]
     }
   },
-  // Accessibility (P4.11): warnings until P4.12 clears them.
+  // Accessibility (P4.11, P4.12; GAP-UI-11): jsx-a11y's recommended rules at
+  // their own levels on the renderer, errors with their options kept and the
+  // ones it leaves off left off. A disable names its rules and says why.
   {
     files: ['src/renderer/**/*.{ts,tsx}'],
     plugins: { 'jsx-a11y': jsxA11y },
-    rules: a11yWarnings
+    rules: jsxA11y.flatConfigs.recommended.rules
   },
   // Only lib/api.ts talks to the bridge.
   {

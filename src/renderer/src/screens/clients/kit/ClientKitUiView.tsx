@@ -73,6 +73,8 @@ export function NoteMark({ note }: { note: ReferenceNote }): JSX.Element {
   const label = note.verdict === 'invalid' ? `Doesn’t pass its check: ${note.note}` : `Looks unusual: ${note.note}`
   return (
     <Tooltip content={label} describe={false}>
+      {/* Takes focus so the keyboard can show the hint, which Tooltip adds by cloning this element, out of the rule's sight. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <span tabIndex={0} role="img" aria-label={label} className="inline-flex rounded text-warning outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
         <TriangleAlert size={14} aria-hidden />
       </span>

@@ -154,7 +154,7 @@ export function AmlCheckDialogView({
           <SectionTitle>The check</SectionTitle>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Kind of check" hint={AML_CHECK_KIND_HINTS[kind]} error={errors.kind ?? null}>
-              <Select value={kind} onChange={onKind} options={KIND_OPTIONS} autoFocus={!c && clientFixed} />
+              <Select value={kind} onChange={onKind} options={KIND_OPTIONS} data-autofocus={!c && clientFixed} />
             </Field>
             <Field label="Date checked" required error={errors.checkedOn ?? null}>
               <DateInput value={checkedOn} onChange={onCheckedOn} max={today} />

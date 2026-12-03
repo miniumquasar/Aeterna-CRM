@@ -196,7 +196,7 @@ export function ChangePassphraseDialogView({ current, setCurrent, next, setNext,
         </p>
       ) : (
         <div className="flex flex-col gap-4 pt-1">
-          <PasswordField label="Current passphrase" value={current} onChange={setCurrent} autoComplete="current-password" error={errors.current ?? null} autoFocus />
+          <PasswordField label="Current passphrase" value={current} onChange={setCurrent} autoComplete="current-password" error={errors.current ?? null} firstFocus />
           <PasswordField label="New passphrase" value={next} onChange={setNext} autoComplete="new-password" hint={`At least ${MIN_PASSPHRASE_LENGTH} characters, different from the current one.`} error={errors.passphrase ?? null} strength={{}} />
           <PasswordField label="Type the new passphrase again" value={again} onChange={setAgain} autoComplete="new-password" error={errors.confirm ?? null} />
           <Problem id={problemId} message={problem} />
@@ -229,7 +229,7 @@ export function TypedSheetDialogView({ method, passphrase, setPassphrase, error,
       }
     >
       <div className="pt-1">
-        <PasswordField label="Vault passphrase" value={passphrase} onChange={setPassphrase} autoComplete="current-password" error={error} autoFocus />
+        <PasswordField label="Vault passphrase" value={passphrase} onChange={setPassphrase} autoComplete="current-password" error={error} firstFocus />
       </div>
     </GlassModal>
   )

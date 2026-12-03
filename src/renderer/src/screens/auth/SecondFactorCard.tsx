@@ -44,7 +44,7 @@ export function SecondFactorCard({ person, password, onBack }: { person: SecondF
             onChange={(e) => step.setCode(e.target.value)}
             inputMode="numeric"
             autoComplete="one-time-code"
-            autoFocus
+            data-autofocus
             maxLength={TOTP_DIGITS + 2}
             disabled={!!step.blocked}
             data-testid="sign-in-code"

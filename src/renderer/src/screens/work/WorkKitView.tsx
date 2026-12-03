@@ -200,19 +200,17 @@ export interface MinutesInputViewProps {
   text: string
   /** The text typed can't be read as a time. */
   invalid: boolean
-  autoFocus?: boolean
   onFocus: () => void
   onText: (text: string) => void
   onBlur: () => void
 }
 
 /** Time typed as '1:30', '1h 30m', '90m' or '1.5', held as minutes; tidied to '1h 30m' when you leave it. */
-export function MinutesInputView({ text, invalid, autoFocus, onFocus, onText, onBlur }: MinutesInputViewProps): JSX.Element {
+export function MinutesInputView({ text, invalid, onFocus, onText, onBlur }: MinutesInputViewProps): JSX.Element {
   return (
     <TextInput
       inputMode="text"
       autoComplete="off"
-      autoFocus={autoFocus}
       className="tabular"
       value={text}
       invalid={invalid || undefined}

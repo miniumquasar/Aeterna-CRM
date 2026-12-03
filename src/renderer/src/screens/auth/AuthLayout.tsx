@@ -10,6 +10,7 @@ import { PRODUCT_NAME } from '@shared/product'
 import { BrandMark } from '@renderer/components/layout/BrandMark'
 import { ModeSwitch } from '@renderer/components/layout/ModeSwitch'
 import { GlassPanel } from '@renderer/components/ui'
+import { focusMarked } from '@renderer/lib/focus'
 
 export interface AuthCardProps {
   /** The card's id, for its heading. */
@@ -51,7 +52,8 @@ export function AuthLayout({ children }: { children: ReactNode }): JSX.Element {
 export function AuthCard({ id, eyebrow, title, subtitle, children, links }: AuthCardProps): JSX.Element {
   return (
     <GlassPanel tone="raised" padding="none" as="section" aria-labelledby={id} className="w-full overflow-hidden">
-      <div className="px-8 pb-7 pt-8">
+      {/* Each card replaces the one before it, so it puts focus on its marked field when it mounts. */}
+      <div className="px-8 pb-7 pt-8" ref={focusMarked}>
         <div className="mb-7 flex flex-col items-center text-center">
           <span className="relative flex items-center justify-center" aria-hidden>
             <span className="absolute h-20 w-20 rounded-full bg-accent/25 blur-2xl" />

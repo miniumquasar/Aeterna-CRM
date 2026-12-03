@@ -205,7 +205,7 @@ export function MarkDialogView(s: MarkDialogState): JSX.Element {
         <ReadOnlyNote what="mark gaps" />
         {waive ? (
           <Field label="Why it isn’t needed" required error={s.error}>
-            <TextArea value={s.reason} onChange={(e) => s.setReason(e.target.value)} rows={3} maxLength={500} autoFocus />
+            <TextArea value={s.reason} onChange={(e) => s.setReason(e.target.value)} rows={3} maxLength={500} data-autofocus />
           </Field>
         ) : (
           <>
