@@ -89,7 +89,8 @@ const checks = [
   {
     name: 'typecheck',
     cut: cut.typecheck,
-    commands: [[TSC, '--noEmit', '-p', 'tsconfig.node.json'], [TSC, '--noEmit', '-p', 'tsconfig.web.json']]
+    // The main process and the tests, the renderer, and the JavaScript scripts and e2e driver (P4.16e).
+    commands: [[TSC, '--noEmit', '-p', 'tsconfig.node.json'], [TSC, '--noEmit', '-p', 'tsconfig.web.json'], [TSC, '--noEmit', '-p', 'tsconfig.scripts.json']]
   },
   {
     name: 'lint',

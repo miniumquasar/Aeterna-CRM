@@ -13,7 +13,7 @@
   },
   "scripts": {
     "dev": "electron-vite dev",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.scripts.json",
     "lint": "eslint .",
     "test": "node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run",
     "build": "npm run typecheck && npm run lint && npm test && electron-vite build",
