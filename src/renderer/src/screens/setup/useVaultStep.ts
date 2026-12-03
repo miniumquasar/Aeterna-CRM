@@ -28,7 +28,9 @@
  */
 import { useState } from 'react'
 import type { VaultStatus } from '@shared/contracts/references'
-import { toast, useConfirm, type ConfirmOptions } from '@renderer/components/ui'
+import type { ConfirmOptions } from '@renderer/components/ui'
+import { useConfirm } from '@renderer/stores/confirm'
+import { toast } from '@renderer/stores/toast'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { errorMessage, useApiMutation, type ApiCallError } from '@renderer/lib/api'
 import { formatDateTime, formatRelative } from '@renderer/lib/format'
