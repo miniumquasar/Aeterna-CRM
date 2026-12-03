@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/repo-guards`, from the integration branch at `f61b56a`; the app's code is as at `ec8a3bf` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/coverage-floors`, on `test/repo-guards` (not yet merged into the integration branch, so merging this branch brings P4.1, P4.2, P4.17 and P4.17a in with it), which is from the integration branch at `f61b56a`; the app's code is as at `e172285` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 4 of 35 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 5 of 35 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1358 of 1453 done** |
+| **All** | | **1359 of 1453 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (333 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (334 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -7934,7 +7934,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `test/assistant-scoping-load`
   - Commit: `test(app): keep the assistant.chat scoping test steady under load`
 
-- [ ] P4.3 Measure coverage with floors on the security-critical folders
+- [x] P4.3 Measure coverage with floors on the security-critical folders — e172285
   - Why: R-13; GAP-TRD-24
   - Files: `package.json`, `package-lock.json` (`@vitest/coverage-v8`), `vitest.config.ts`
   - Depends on: P4.2
@@ -7942,6 +7942,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- --coverage`, `npm run typecheck`, `npm run lint`
   - Branch: `test/coverage-floors`
   - Commit: `test(repo): measure coverage with floors on security-critical code`
+  - Note: @vitest/coverage-v8 5.1.0 (exact, beside vitest 5.1.0) measures coverage when a run asks for it: vitest.config.ts has a coverage block (v8; every file under src/, loaded by a test or not, less *.d.ts and the generated schema; a text summary and coverage/coverage-summary.json, coverage/ ignored) with thresholds on src/main/access, src/main/security, src/main/db and src/shared/domain at the 2 Dec whole-suite figures rounded down (access 96/94/100/97, security 95/87/100/100, db 96/85/99/97, domain 96/92/96/98 for statements/branches/functions/lines), recorded in 04_TRD.md §12.2 with GAP-TRD-24 and the §13 row, and R-13 in GAP_ANALYSIS.md. Coverage is off unless asked, so the gate, the hook and a one-file run are not held to the floors. Holding CI to them needs .github/workflows/build.yml, a fourth file, so it is split off as P4.3a. Verify on e172285, 3 Dec, the PC at a load of 12 to 15 on 4 processors: npm test -- --coverage (with --coverage.reportOnFailure so the figures print whatever happens) 279 files, 277 passed and 2 failed, 5,989 tests passed: P4.2a's assistant.chat scoping test (the same Ollama refusal) and tests/main/compliance/deadlines.test.ts 'searches, filters and counts as the old JavaScript did' (timed out at 20 s); deadlines.test.ts then passed twice beside other.test.ts, and other.test.ts passed alone (45 of 45) but failed both times beside deadlines.test.ts, which reproduces P4.2a. Measured: whole tree statements 87.87 %, branches 80.31 %, functions 84.12 %, lines 90.41 %; the four folders exactly as on 2 Dec (access 96.59/94.53/100/97.06, security 95.51/87.50/100/100, db 96.30/85.68/99.04/97.12, domain 96.94/92.34/96.90/98.42), and no floor reported as missed. The floors seen to fail: npm test -- --coverage tests/shared/money.test.ts, its 6 tests passing, exited 1 with all 16 thresholds named as missed. npm audit: critical 0 and --omit=dev high 0; the whole tree lists only tar as high (OD-122). Gates on e172285: npm run gate typecheck pass, lint pass, tests related to 3 changed files (the whole suite, as vitest.config.ts changed) 278 of 279 files, 5,990 tests passed, the one failure P4.2a's test again.
 
 - [ ] P4.4 Test the three untested assistant channels
   - Why: R-13 (`assistant.cancelPull`, `assistant.conversation`, `assistant.deleteConversation` appear in no test)
