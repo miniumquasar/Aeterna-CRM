@@ -1,0 +1,12 @@
+{
+  "//": "The JavaScript scripts and the e2e driver, type-checked from their JSDoc (P4.16, GAP-TRD-07). They run under Node; the e2e driver also hands functions to the page (page.evaluate), so the DOM's types are in too.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.scripts.tsbuildinfo",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["scripts/**/*.mjs", "e2e/**/*.mjs"]
+}

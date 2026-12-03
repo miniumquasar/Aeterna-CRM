@@ -219,9 +219,10 @@ So after P1.10a `npm audit --audit-level=critical` exits 0 on the whole tree, an
 | `tsconfig.base.json` | Shared compiler options and path aliases | — | `tsconfig.base.json` |
 | `tsconfig.node.json` | `src/main`, `src/preload`, `src/shared`, `tools`, `scripts/**/*.ts`, `tests` (except `tests/renderer`), the three config files | `ES2023` / `node` | `tsconfig.node.json` |
 | `tsconfig.web.json` | `src/renderer/src/**`, `src/shared`, `src/preload/index.d.ts`, `tests/renderer` | `ES2023, DOM, DOM.Iterable` / `vite/client`; `jsx: react-jsx` | `tsconfig.web.json` |
-| `tsconfig.json` | Editor and `tsx` entry; references both projects | — | `tsconfig.json` |
+| `tsconfig.scripts.json` | `scripts/**/*.mjs` and `e2e/**/*.mjs`, plain JavaScript checked from its JSDoc (`allowJs`, `checkJs`; P4.16) | `ES2023, DOM, DOM.Iterable` / `node` (the DOM for the functions the e2e driver hands to the page) | `tsconfig.scripts.json` |
+| `tsconfig.json` | Editor and `tsx` entry; references the node and web projects | — | `tsconfig.json` |
 
-`npm run typecheck` runs `tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json` (`package.json:16`).
+`npm run typecheck` runs `tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json` (`package.json:16`). `tsc --noEmit -p tsconfig.scripts.json` is run by hand until its findings are fixed: 205 on 3 Dec 2026, in 12 of the 13 files (P4.16); P4.16a to P4.16d fix them and P4.16e adds it to `npm run typecheck` and `npm run gate`, as the pre-commit hook runs the typecheck and would refuse every commit while one stands.
 
 ### 3.2 Compiler flags (`tsconfig.base.json`)
 
@@ -236,7 +237,7 @@ So after P1.10a `npm audit --audit-level=critical` exits 0 on the whole tree, an
 | `exactOptionalPropertyTypes` | absent. Tried on its own on 3 Dec 2026 (P4.15): 139 errors under `tsconfig.node.json` and 197 under `tsconfig.web.json`, 335 counted once; in 199 files: 275 in 163 source files (82 `src/main`, 192 `src/renderer`, 1 `src/shared`), 60 in tests | **gap, GAP-TRD-07**; left off until the owner decides, as above |
 | `noUnusedLocals` / `noUnusedParameters` | absent (ESLint's `@typescript-eslint/no-unused-vars` is an error instead, `eslint.config.mjs`) | current (by lint) |
 
-**GAP-TRD-07.** `strict` is on, and `noImplicitReturns` since P4.15, but the flags that catch unchecked index access and `undefined` passed to optional properties are off (their error counts are in the table; each waits for the owner). Also `scripts/*.mjs`, `scripts/release/*.mjs` and `e2e/smoke.mjs` are JavaScript and are not type-checked: `tsconfig.node.json` includes only `scripts/**/*.ts`, and there are none. **Target:** turn on `noUncheckedIndexedAccess` and `noImplicitReturns` (fixing the fallout), evaluate `exactOptionalPropertyTypes`, and check the release scripts with `// @ts-check` plus `checkJs`, or convert them to TypeScript.
+**GAP-TRD-07.** `strict` is on, and `noImplicitReturns` since P4.15, but the flags that catch unchecked index access and `undefined` passed to optional properties are off (their error counts are in the table; each waits for the owner). Also `scripts/*.mjs`, `scripts/release/*.mjs` and `e2e/smoke.mjs` are JavaScript, and `tsconfig.node.json` includes only `scripts/**/*.ts`, of which there are none: `tsconfig.scripts.json` (P4.16) checks them with `checkJs`, and joins the typecheck once its 205 findings are fixed (§3.1). **Target:** turn on `noUncheckedIndexedAccess` and `noImplicitReturns` (fixing the fallout), evaluate `exactOptionalPropertyTypes`, and check the release scripts with `// @ts-check` plus `checkJs`, or convert them to TypeScript.
 
 ### 3.3 Path aliases
 
