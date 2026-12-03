@@ -80,8 +80,11 @@ win:
   # signs both, with nothing else to change here.
 
 nsis:
-  # The installer with pages: welcome, who it is for (just me by default, so no
-  # administrator is needed), where, then a finish page that can start the app.
+  # The installer with pages: who it is for (just me by default, so no
+  # administrator is needed), where, the progress page, then a finish page that
+  # can start the app. electron-builder's assisted installer has no welcome page
+  # (build/installer.nsh defines no customWelcomePage); the uninstaller has one,
+  # then the data page.
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
