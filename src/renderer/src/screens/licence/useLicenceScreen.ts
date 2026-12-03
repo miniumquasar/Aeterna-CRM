@@ -26,7 +26,7 @@ import { formatCivilDate } from '@shared/domain/dates'
 import { licenceLabel } from '@shared/domain/licence-keys'
 import { SUPPORT_EMAIL } from '@shared/product'
 import { useCanEnterKeys, useLicenceStatus } from '@renderer/components/licence/useLicence'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { useAuthStatus } from '@renderer/stores/session'
 
