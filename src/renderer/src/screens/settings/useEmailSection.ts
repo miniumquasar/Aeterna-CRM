@@ -27,7 +27,7 @@
 import { useState } from 'react'
 import type { EmailSettings, EmailSettingsInput, SmtpSecurity } from '@shared/contracts/comms'
 import { EMAIL_METHODS, EMAIL_METHOD_DESCRIPTIONS, EMAIL_METHOD_LABELS, type EmailMethod } from '@shared/domain/comms'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMMS_QUERIES } from '@renderer/screens/comms/kit'

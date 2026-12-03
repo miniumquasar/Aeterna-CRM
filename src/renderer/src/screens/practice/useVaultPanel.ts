@@ -22,7 +22,8 @@
  */
 import { useState } from 'react'
 import type { VaultEntry, VaultSecretInfo, VaultStatus } from '@shared/contracts/references'
-import { toast, useConfirm } from '@renderer/components/ui'
+import { useConfirm } from '@renderer/stores/confirm'
+import { toast } from '@renderer/stores/toast'
 import { invoke, useApiMutation } from '@renderer/lib/api'
 import { REFERENCE_QUERIES, VAULT_QUERIES, useVaultChanged } from './kit'
 

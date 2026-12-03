@@ -64,14 +64,14 @@ import {
   TextInput,
   Toggle,
   Tooltip,
-  toast,
-  useConfirm,
   type ButtonSize,
   type ButtonVariant,
   type Column,
   type RowKey,
   type Tone
 } from '@renderer/components/ui'
+import { useConfirm } from '@renderer/stores/confirm'
+import { toast } from '@renderer/stores/toast'
 import {
   ColumnChart,
   FiguresTable,

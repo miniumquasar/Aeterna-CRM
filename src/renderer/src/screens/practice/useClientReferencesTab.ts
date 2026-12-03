@@ -23,7 +23,8 @@
  */
 import { useState } from 'react'
 import type { AgentAuthorisation, ClientIdentifier, ClientReferenceSheet } from '@shared/contracts/references'
-import { toast, useConfirm } from '@renderer/components/ui'
+import { useConfirm } from '@renderer/stores/confirm'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { useRoute } from '@renderer/stores/router'

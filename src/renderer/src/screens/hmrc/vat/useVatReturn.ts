@@ -54,7 +54,7 @@ import type { HmrcConnectionRef, HmrcEnvironmentName, HmrcPaymentStatus, HmrcVat
 import { compareDates, todayInLondon, type CivilDate } from '@shared/domain/dates'
 import { explainHmrcError } from '@shared/domain/hmrc/errors'
 import { VAT_BOXES, VAT_BOX_LABELS, box3For, box5For, checkVatReturnBoxes, vatReturnDirection, type VatBox, type VatReturnBoxes } from '@shared/domain/hmrc/vat-return'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { ReauthCancelled, ensureRecentReauth, withReauth } from '@renderer/components/session/reauth'
 import { ApiCallError, errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { CLIENT_VAT_QUERIES } from './useClientVat'

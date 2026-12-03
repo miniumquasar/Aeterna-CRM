@@ -26,7 +26,7 @@ import { useState } from 'react'
 import { CLIENT_LIMITS } from '@shared/domain/clients'
 import type { HeldAttributeInput, HeldAttribution, HeldRow, HeldRowKind } from '@shared/contracts/import'
 import type { Channel } from '@shared/ipc/contract'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation } from '@renderer/lib/api'
 import { CLIENT_QUERIES, refusedField } from '@renderer/screens/clients/kit/ui'
 

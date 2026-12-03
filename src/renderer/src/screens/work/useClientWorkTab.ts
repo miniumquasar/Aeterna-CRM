@@ -22,7 +22,8 @@
  */
 import { useState } from 'react'
 import type { ClientWork, ReceiptRow, TaskRow, WipEntry } from '@shared/contracts/work'
-import { toast, useConfirm } from '@renderer/components/ui'
+import { useConfirm } from '@renderer/stores/confirm'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { formatAmountText, plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'

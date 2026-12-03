@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/presenter-lint-sweep1`, from the integration branch at `d19f5f4`; the app's code is as at `261c81f` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/presenter-lint`, from the integration branch at `d19f5f4`; the app's code is as at `261c81f` merged with `c948e45` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 129 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 501 of 533 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 517 of 533 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 33 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1373 of 1452 done** |
+| **All** | | **1389 of 1452 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 142 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (348 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (364 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -6611,7 +6611,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(integrations): take toast and confirm from their stores`
   - Note: Only import lines changed, as the entry says: useHmrcReport.ts takes toast from @renderer/stores/toast, and useHmrcSettings.ts and useHmrcShadow.ts take confirmAction from @renderer/stores/confirm and toast from @renderer/stores/toast; each file's import from @renderer/components/ui goes. None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 261c81f: npm test -- tests/renderer/integrations/hmrc passes, 9 files, 175 tests; npm run typecheck and npm run lint pass (the pre-commit hook runs both); GATE_BASE=04e821f npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qp Take toast and confirm from their stores in `useClientVat.ts`, `useVatReturn.ts` and `useQuickActions.ts`
+- [x] P3.170qp Take toast and confirm from their stores in `useClientVat.ts`, `useVatReturn.ts` and `useQuickActions.ts` — 06b463d
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/hmrc/vat/useClientVat.ts`, `src/renderer/src/screens/hmrc/vat/useVatReturn.ts`, `src/renderer/src/screens/home/useQuickActions.ts`
   - Depends on: P3.170qo, OD-121
@@ -6619,8 +6619,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/insights/quick-actions.test.tsx tests/renderer/integrations/hmrc/vat.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(integrations): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useClientVat.ts and useVatReturn.ts take toast from @renderer/stores/toast, and their imports from @renderer/components/ui go; useQuickActions.ts takes toast from @renderer/stores/toast, and type ButtonSize stays on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 06b463d: npm test -- tests/renderer/insights/quick-actions.test.tsx tests/renderer/integrations/hmrc/vat.test.tsx passes, 2 files, 37 tests; GATE_BASE=32ebba8 npm run gate (this task's three files): typecheck pass (npm run typecheck's two tsc runs), lint pass (eslint ., as npm run lint), tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qq Take toast and confirm from their stores in `useAttachHeld.ts`, `useHeldEmails.ts` and `useImportFlow.ts`
+- [x] P3.170qq Take toast and confirm from their stores in `useAttachHeld.ts`, `useHeldEmails.ts` and `useImportFlow.ts` — 490046f
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/import/useAttachHeld.ts`, `src/renderer/src/screens/import/useHeldEmails.ts`, `src/renderer/src/screens/import/useImportFlow.ts`
   - Depends on: P3.170qp, OD-121
@@ -6628,8 +6629,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/import/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(import): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useAttachHeld.ts and useImportFlow.ts take toast from @renderer/stores/toast, and their imports from @renderer/components/ui go; useHeldEmails.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and type RowKey stays on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 490046f: npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/import/screens.test.tsx passes, 2 files, 42 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=a73e7cd npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qr Take toast and confirm from their stores in `useImportKit.ts`, `useLoginsTab.ts` and `usePasswordsPanel.ts`
+- [x] P3.170qr Take toast and confirm from their stores in `useImportKit.ts`, `useLoginsTab.ts` and `usePasswordsPanel.ts` — ed778dd
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/import/useImportKit.ts`, `src/renderer/src/screens/import/useLoginsTab.ts`, `src/renderer/src/screens/import/usePasswordsPanel.ts`
   - Depends on: P3.170qq, OD-121
@@ -6637,8 +6639,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/import/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(import): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useImportKit.ts and usePasswordsPanel.ts take toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and useLoginsTab.ts takes toast from @renderer/stores/toast; the imports from @renderer/components/ui go from all three. None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on ed778dd: npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/import/screens.test.tsx passes, 2 files, 42 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=34909f8 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qs Take toast and confirm from their stores in `useSweep.ts`, `useLicenceScreen.ts` and `useAuthorisationDialog.ts`
+- [x] P3.170qs Take toast and confirm from their stores in `useSweep.ts`, `useLicenceScreen.ts` and `useAuthorisationDialog.ts` — f8f66b3
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/import/useSweep.ts`, `src/renderer/src/screens/licence/useLicenceScreen.ts`, `src/renderer/src/screens/practice/useAuthorisationDialog.ts`
   - Depends on: P3.170qr, OD-121
@@ -6646,8 +6649,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/licence/screens.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(import): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useSweep.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and its import from @renderer/components/ui goes; useLicenceScreen.ts takes toast from @renderer/stores/toast, and its import from @renderer/components/ui goes; useAuthorisationDialog.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and type SelectOption stays on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on f8f66b3: npm test -- tests/renderer/import/corrections.test.tsx tests/renderer/licence/screens.test.tsx tests/renderer/references/screens.test.tsx passes, 3 files, 40 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=c0baea0 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qt Take toast and confirm from their stores in `useClientReferencesTab.ts`, `useConsentDialog.ts` and `useIdentifierDialog.ts`
+- [x] P3.170qt Take toast and confirm from their stores in `useClientReferencesTab.ts`, `useConsentDialog.ts` and `useIdentifierDialog.ts` — 8288495
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/practice/useClientReferencesTab.ts`, `src/renderer/src/screens/practice/useConsentDialog.ts`, `src/renderer/src/screens/practice/useIdentifierDialog.ts`
   - Depends on: P3.170qs, OD-121
@@ -6655,8 +6659,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/references/consent-dialog.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(references): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useClientReferencesTab.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and its import from @renderer/components/ui goes; useConsentDialog.ts takes toast from @renderer/stores/toast, and type SelectOption stays on @renderer/components/ui (as import type); useIdentifierDialog.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and type SegmentedOption and type SelectOption stay on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 8288495: npm test -- tests/renderer/references/consent-dialog.test.tsx tests/renderer/references/screens.test.tsx passes, 2 files, 23 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=a5bc487 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qu Take toast and confirm from their stores in `useLoginDialog.ts`, `usePracticeKit.ts` and `useVaultPanel.ts`
+- [x] P3.170qu Take toast and confirm from their stores in `useLoginDialog.ts`, `usePracticeKit.ts` and `useVaultPanel.ts` — 6f17284
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/practice/useLoginDialog.ts`, `src/renderer/src/screens/practice/usePracticeKit.ts`, `src/renderer/src/screens/practice/useVaultPanel.ts`
   - Depends on: P3.170qt, OD-121
@@ -6664,8 +6669,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/auth/vault-step.test.tsx tests/renderer/references`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(references): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useLoginDialog.ts and useVaultPanel.ts take toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and usePracticeKit.ts takes toast from @renderer/stores/toast; the imports from @renderer/components/ui go from all three. None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 6f17284: npm test -- tests/renderer/auth/vault-step.test.tsx tests/renderer/references passes, 4 files, 38 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=3d44eb5 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qv Take toast and confirm from their stores in `useReportsScreen.ts`, `useRiskScreen.ts` and `useAuditLogTab.ts`
+- [x] P3.170qv Take toast and confirm from their stores in `useReportsScreen.ts`, `useRiskScreen.ts` and `useAuditLogTab.ts` — e505662
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/reports/useReportsScreen.ts`, `src/renderer/src/screens/risk/useRiskScreen.ts`, `src/renderer/src/screens/security/useAuditLogTab.ts`
   - Depends on: P3.170qu, OD-121
@@ -6673,8 +6679,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/aml/screens.test.tsx tests/renderer/analytics/reports-security.test.tsx tests/renderer/analytics/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(insights): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useReportsScreen.ts takes toast from @renderer/stores/toast, and its import from @renderer/components/ui goes; useRiskScreen.ts and useAuditLogTab.ts take toast from @renderer/stores/toast, and type SelectOption stays on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on e505662: npm test -- tests/renderer/aml/screens.test.tsx tests/renderer/analytics/reports-security.test.tsx tests/renderer/analytics/screens.test.tsx passes, 3 files, 54 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=50b0f1d npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qw Take toast and confirm from their stores in `useTotpSetup.ts`, `useAccountSection.ts` and `useAssistantSection.ts`
+- [x] P3.170qw Take toast and confirm from their stores in `useTotpSetup.ts`, `useAccountSection.ts` and `useAssistantSection.ts` — 9b90fc0
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/security/useTotpSetup.ts`, `src/renderer/src/screens/settings/useAccountSection.ts`, `src/renderer/src/screens/settings/useAssistantSection.ts`
   - Depends on: P3.170qv, OD-121
@@ -6682,8 +6689,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/auth/sign-in-history.test.tsx tests/renderer/auth/totp.test.tsx tests/renderer/integrations/assistant.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(auth): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useTotpSetup.ts takes confirmAction from @renderer/stores/confirm and toast from @renderer/stores/toast, and its import from @renderer/components/ui goes; useAccountSection.ts takes toast from @renderer/stores/toast, and its import from @renderer/components/ui goes; useAssistantSection.ts takes toast from @renderer/stores/toast, and type SelectOption stays on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 9b90fc0: npm test -- tests/renderer/auth/sign-in-history.test.tsx tests/renderer/auth/totp.test.tsx tests/renderer/integrations/assistant.test.tsx passes, 3 files, 37 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=c07936a npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qx Take toast and confirm from their stores in `useBackupsSection.ts`, `useCompaniesHouseSection.ts` and `useDataFolderBlock.ts`
+- [x] P3.170qx Take toast and confirm from their stores in `useBackupsSection.ts`, `useCompaniesHouseSection.ts` and `useDataFolderBlock.ts` — b670f4f
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/screens/settings/useCompaniesHouseSection.ts`, `src/renderer/src/screens/settings/useDataFolderBlock.ts`
   - Depends on: P3.170qw, OD-121
@@ -6691,8 +6699,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/backup/screens.test.tsx tests/renderer/integrations/ch-finish-toast.test.tsx tests/renderer/integrations/ch-watch-links.test.tsx tests/renderer/integrations/companies-house.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(settings): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useBackupsSection.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm (keeping its double quotes and semicolons), and its import from @renderer/components/ui goes; useCompaniesHouseSection.ts and useDataFolderBlock.ts take toast from @renderer/stores/toast, and their imports from @renderer/components/ui go. None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on b670f4f: npm test -- tests/renderer/backup/screens.test.tsx tests/renderer/integrations/ch-finish-toast.test.tsx tests/renderer/integrations/ch-watch-links.test.tsx tests/renderer/integrations/companies-house.test.tsx passes, 4 files, 63 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=9164501 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qy Take toast and confirm from their stores in `useEmailSection.ts`, `useFirmSection.ts` and `useNotificationsSection.ts`
+- [x] P3.170qy Take toast and confirm from their stores in `useEmailSection.ts`, `useFirmSection.ts` and `useNotificationsSection.ts` — 87b2ede
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/settings/useEmailSection.ts`, `src/renderer/src/screens/settings/useFirmSection.ts`, `src/renderer/src/screens/settings/useNotificationsSection.ts`
   - Depends on: P3.170qx, OD-121
@@ -6700,8 +6709,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/auth/firm-section.test.tsx tests/renderer/comms/screens.test.tsx tests/renderer/insights/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(settings): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useEmailSection.ts and useFirmSection.ts take toast from @renderer/stores/toast, and their imports from @renderer/components/ui go; useNotificationsSection.ts takes toast from @renderer/stores/toast, and type SelectOption stays on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 87b2ede: npm test -- tests/renderer/auth/firm-section.test.tsx tests/renderer/comms/screens.test.tsx tests/renderer/insights/screens.test.tsx passes, 3 files, 30 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=62e54a3 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170qz Take toast and confirm from their stores in `usePeopleSection.ts`, `useVaultSection.ts` and `useLicenceStep.ts`
+- [x] P3.170qz Take toast and confirm from their stores in `usePeopleSection.ts`, `useVaultSection.ts` and `useLicenceStep.ts` — 9ce45eb
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/settings/usePeopleSection.ts`, `src/renderer/src/screens/settings/useVaultSection.ts`, `src/renderer/src/screens/setup/useLicenceStep.ts`
   - Depends on: P3.170qy, OD-121
@@ -6709,8 +6719,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/auth/people.test.tsx tests/renderer/auth/totp.test.tsx tests/renderer/licence/screens.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(settings): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: usePeopleSection.ts and useVaultSection.ts take toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and useLicenceStep.ts takes toast from @renderer/stores/toast; the imports from @renderer/components/ui go from all three. None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 9ce45eb: npm test -- tests/renderer/auth/people.test.tsx tests/renderer/auth/totp.test.tsx tests/renderer/licence/screens.test.tsx tests/renderer/references/screens.test.tsx passes, 4 files, 35 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=1ef9f35 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170r Take toast and confirm from their stores in `useNetworkFolder.ts`, `useVaultStep.ts` and `DesignGallery.tsx`
+- [x] P3.170r Take toast and confirm from their stores in `useNetworkFolder.ts`, `useVaultStep.ts` and `DesignGallery.tsx` — e2bff03
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/setup/useNetworkFolder.ts`, `src/renderer/src/screens/setup/useVaultStep.ts`, `src/renderer/src/screens/system/DesignGallery.tsx`
   - Depends on: P3.170qz, OD-121
@@ -6718,8 +6729,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/auth/data-place.test.tsx tests/renderer/auth/first-run.test.tsx tests/renderer/auth/vault-step.test.tsx tests/renderer/references/screens.test.tsx`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(auth): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useNetworkFolder.ts takes useConfirm from @renderer/stores/confirm, and its import from @renderer/components/ui goes; useVaultStep.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and type ConfirmOptions stays on @renderer/components/ui (as import type); DesignGallery.tsx takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm (two lines after its import from the index), and its primitives and types stay on @renderer/components/ui. None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on e2bff03: npm test -- tests/renderer/auth/data-place.test.tsx tests/renderer/auth/first-run.test.tsx tests/renderer/auth/vault-step.test.tsx tests/renderer/references/screens.test.tsx passes, 4 files, 54 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=073fcbd npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass; npx electron-vite build passes; npm run smoke passes (54 route visits, 12 client-file tabs, 13 settings sections). The full npm test is the branch's Full check.
 
-- [ ] P3.170ra Take toast and confirm from their stores in `useBillingSettingsDialog.ts`, `useClientWorkTab.ts` and `useInvoiceDialog.ts`
+- [x] P3.170ra Take toast and confirm from their stores in `useBillingSettingsDialog.ts`, `useClientWorkTab.ts` and `useInvoiceDialog.ts` — 95e78d2
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/work/useBillingSettingsDialog.ts`, `src/renderer/src/screens/work/useClientWorkTab.ts`, `src/renderer/src/screens/work/useInvoiceDialog.ts`
   - Depends on: P3.170r, OD-121
@@ -6727,8 +6739,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/work`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(work): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useBillingSettingsDialog.ts takes toast from @renderer/stores/toast, and useClientWorkTab.ts and useInvoiceDialog.ts take toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm; the imports from @renderer/components/ui go from all three. None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 95e78d2: npm test -- tests/renderer/work passes, 6 files, 45 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=0f28379 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170rb Take toast and confirm from their stores in `useInvoiceEditor.ts`, `useReceiptDialog.ts` and `useTaskDialog.ts`
+- [x] P3.170rb Take toast and confirm from their stores in `useInvoiceEditor.ts`, `useReceiptDialog.ts` and `useTaskDialog.ts` — 5deee73
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/work/useInvoiceEditor.ts`, `src/renderer/src/screens/work/useReceiptDialog.ts`, `src/renderer/src/screens/work/useTaskDialog.ts`
   - Depends on: P3.170ra, OD-121
@@ -6736,8 +6749,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/insights tests/renderer/work/invoice-editor.test.tsx tests/renderer/work/screens.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(work): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useInvoiceEditor.ts and useReceiptDialog.ts take toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and type SelectOption stays on @renderer/components/ui (as import type); useTaskDialog.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and type SegmentedOption and type SelectOption stay on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on 5deee73: npm test -- tests/renderer/insights tests/renderer/work/invoice-editor.test.tsx tests/renderer/work/screens.test.tsx passes, 5 files, 51 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=3c0fc52 npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170rc Take toast and confirm from their stores in `useTaskTable.ts`, `useTasksScreen.ts` and `useWipDialog.ts`
+- [x] P3.170rc Take toast and confirm from their stores in `useTaskTable.ts`, `useTasksScreen.ts` and `useWipDialog.ts` — f19447a
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/work/useTaskTable.ts`, `src/renderer/src/screens/work/useTasksScreen.ts`, `src/renderer/src/screens/work/useWipDialog.ts`
   - Depends on: P3.170rb, OD-121
@@ -6745,8 +6759,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/insights/kit.test.ts tests/renderer/insights/screens.test.tsx tests/renderer/work/screens.test.tsx tests/renderer/work/wip-dialog.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(work): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useTaskTable.ts takes toast from @renderer/stores/toast, and its import from @renderer/components/ui goes; useTasksScreen.ts takes toast from @renderer/stores/toast, and dialogOpen, type RowKey and type SelectOption stay on @renderer/components/ui; useWipDialog.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and type SegmentedOption and type SelectOption stay on @renderer/components/ui (as import type). None of the three takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. Gates on f19447a: npm test -- tests/renderer/insights/kit.test.ts tests/renderer/insights/screens.test.tsx tests/renderer/work/screens.test.tsx tests/renderer/work/wip-dialog.test.tsx passes, 4 files, 40 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=7048ecc npm run gate (this task's three files): typecheck pass, lint pass, tests (related to 3 changed files) pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170rd Take toast and confirm from their stores in `useWipScreen.ts` and `ThemeProvider.tsx`
+- [x] P3.170rd Take toast and confirm from their stores in `useWipScreen.ts` and `ThemeProvider.tsx` — c948e45
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `src/renderer/src/screens/work/useWipScreen.ts`, `src/renderer/src/theme/ThemeProvider.tsx`
   - Depends on: P3.170rc, OD-121
@@ -6754,6 +6769,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/work/screens.test.tsx tests/renderer/design`, `npm run typecheck`, `npm run lint`, `npm run smoke`
   - Branch: `refactor/presenter-lint`
   - Commit: `refactor(work): take toast and confirm from their stores`
+  - Note: Only import lines changed, as the entry says: useWipScreen.ts takes toast from @renderer/stores/toast and useConfirm from @renderer/stores/confirm, and type RowKey stays on @renderer/components/ui (as import type); ThemeProvider.tsx takes toast from ../stores/toast, and its import from ../components/ui/Toast goes. Neither takes toast, confirmAction, useConfirm, Toaster or ConfirmHost from the index or ui/Toast. This row was built on refactor/presenter-lint-sweep2, beside the rows P3.170qa to P3.170qo built on their own branch, so on this branch alone 45 source files outside components/ui still take the five through the index: exactly the 45 files those 15 rows name. Once both branches are merged into refactor/presenter-lint, none does. Gates on c948e45: npm test -- tests/renderer/work/screens.test.tsx tests/renderer/design passes, 3 files, 65 tests; npm run typecheck and npm run lint pass (the pre-commit hook); GATE_BASE=d0e126d npm run gate (this task's two files): typecheck pass, lint pass, tests (related to 2 changed files) pass; npx electron-vite build passes; npm run smoke passes (54 route visits, 12 client-file tabs, 13 settings sections). The full npm test is the branch's Full check.
 
 - [ ] P3.170s Take toast, confirm and their hosts from their own modules in `aml/screens.test.tsx`, `auth/data-place.test.tsx` and `auth/firm-section.test.tsx`
   - Why: R-06; GAP-UI-15; OD-121 (a); the first of the sweep's test rows (P3.170q says why): a test or kit takes `Toaster` and `ConfirmHost` from `components/layout/` and `toast` and `confirmAction` from their stores, as `App.tsx` and the hooks do by now; `vi.spyOn(toast, …)` keeps working because the index re-exports the store's own `toast` object
