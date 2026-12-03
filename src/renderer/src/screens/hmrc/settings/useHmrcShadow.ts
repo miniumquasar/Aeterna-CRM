@@ -19,7 +19,8 @@
 import { useState } from 'react'
 import type { HmrcClientRef, HmrcFeedMode, HmrcHeldChangeInfo, HmrcHeldChanges, HmrcRejectedChangeInfo, HmrcShadowResultInfo, HmrcSignOffScope, HmrcSyncStatus } from '@shared/contracts/hmrc'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
-import { confirmAction, toast } from '@renderer/components/ui'
+import { confirmAction } from '@renderer/stores/confirm'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 
