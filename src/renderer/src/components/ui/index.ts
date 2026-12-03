@@ -12,9 +12,7 @@ export { GlassModal, type GlassModalProps, type ModalSize } from './GlassModal'
 export { useConfirm, confirmAction, type ConfirmOptions } from './Confirm'
 // The pending question's host is a container (P3.170p); handed on here until its callers take it from components/layout.
 export { ConfirmHost } from '../layout/ConfirmHost'
-export { toast, type ToastOptions, type ToastTone } from './Toast'
-// The toasts' host is a container (P3.170o); handed on here until its callers take it from components/layout.
-export { Toaster } from '../layout/Toaster'
+export type { ToastOptions, ToastTone } from './Toast'
 export { GlassTable, type GlassTableProps, type Column, type SortState, type SortDirection, type RowKey } from './GlassTable'
 export { Field, useFieldControl, type FieldProps } from './Field'
 export { FieldPair, FormProblem, Fact, type FieldPairProps, type FormProblemProps, type FactProps } from './FormParts'

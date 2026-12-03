@@ -6,28 +6,14 @@
  *
  * The store lives here, outside the design system (GAP-UI-15, P3.50), so
  * `components/ui/Toast.tsx` only draws what it is given. At most five are
- * kept; the oldest goes first.
+ * kept; the oldest goes first. The toast's types are ToastStack's prop types,
+ * defined in `components/ui/Toast.tsx` and handed on from here, so their
+ * importers take them from the store as before (P3.170t).
  */
 import { create } from 'zustand'
+import type { ToastItem, ToastOptions, ToastTone } from '../components/ui/Toast'
 
-export type ToastTone = 'success' | 'info' | 'warning' | 'error'
-
-/**
- * @prop description A second line.
- * @prop durationMs  How long it shows; 0 keeps it until dismissed. Defaults to 5,000 (errors 9,000).
- * @prop action      One button, e.g. { label: 'Undo', onClick }.
- */
-export interface ToastOptions {
-  description?: string
-  durationMs?: number
-  action?: { label: string; onClick: () => void }
-}
-
-export interface ToastItem extends ToastOptions {
-  id: number
-  tone: ToastTone
-  message: string
-}
+export type { ToastItem, ToastOptions, ToastTone }
 
 const useToastStore = create<{ items: ToastItem[]; add(t: ToastItem): void; remove(id: number): void }>((set) => ({
   items: [],

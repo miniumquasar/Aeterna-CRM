@@ -9,17 +9,33 @@
  * as a live region, so screen readers hear each message. The toasts come
  * from stores/toast.ts; Toaster (components/layout/Toaster.tsx) reads them
  * and ToastStack draws them from props. A card's pause and timer live in
- * useToastCard (lib/design/toastCard.ts).
+ * useToastCard (lib/design/toastCard.ts). The toast's types are ToastStack's
+ * prop types, so they live here; stores/toast.ts takes them with
+ * `import type` and hands them on (P3.170t).
  */
 import { createPortal } from 'react-dom'
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { cx } from '../../lib/cx'
 import { useToastCard } from '../../lib/design/toastCard'
-import type { ToastItem, ToastTone } from '../../stores/toast'
 
-// The store and the `toast` API live in stores/toast.ts (P3.50); re-exported
-// so existing `import { toast } from '…/ui'` calls keep working.
-export { toast, type ToastOptions, type ToastTone } from '../../stores/toast'
+export type ToastTone = 'success' | 'info' | 'warning' | 'error'
+
+/**
+ * @prop description A second line.
+ * @prop durationMs  How long it shows; 0 keeps it until dismissed. Defaults to 5,000 (errors 9,000).
+ * @prop action      One button, e.g. { label: 'Undo', onClick }.
+ */
+export interface ToastOptions {
+  description?: string
+  durationMs?: number
+  action?: { label: string; onClick: () => void }
+}
+
+export interface ToastItem extends ToastOptions {
+  id: number
+  tone: ToastTone
+  message: string
+}
 
 const ICON: Record<ToastTone, LucideIcon> = { success: CircleCheck, info: Info, warning: TriangleAlert, error: CircleAlert }
 const ICON_TONE: Record<ToastTone, string> = { success: 'bg-success-soft text-success', info: 'bg-info-soft text-info', warning: 'bg-warning-soft text-warning', error: 'bg-danger-soft text-danger' }
