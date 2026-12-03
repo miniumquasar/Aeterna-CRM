@@ -36,28 +36,58 @@ export const DEFAULT_EXCEPTIONS = 'docs/audit-exceptions.json'
 /** npm's severities, lowest first; high and critical fail the gate. */
 export const SEVERITIES = ['info', 'low', 'moderate', 'high', 'critical']
 const FAILING = new Set(['high', 'critical'])
-const rank = (severity) => SEVERITIES.indexOf(severity)
+const rank = (/** @type {string} */ severity) => SEVERITIES.indexOf(severity)
+/** Whether `s` is one of npm's severities. @type {(s: unknown) => s is string} */
+const isSeverity = (s) => SEVERITIES.includes(/** @type {string} */ (s))
 const GHSA = /^GHSA(-[a-z0-9]{4}){3}$/
 const GHSA_IN_URL = /\/advisories\/(GHSA(?:-[a-z0-9]{4}){3})\/?$/
 
 /** A fault: the gate can't decide, so it exits 2 rather than pass. */
 export class Fault extends Error {}
 
+/**
+ * An advisory as the gate reads it from a report, once per package and id.
+ * @typedef {{ package: string, id: string, severity: string, title: string }} Advisory
+ */
+/**
+ * An entry of the list: the fields the gate reads (the others are for the people who assess it).
+ * @typedef {{ id: string, package: string, severity: string, title?: string }} Exception
+ */
+/**
+ * A failing advisory: `listed` when the list holds it but the run is of the shipped dependencies,
+ * `listedAs` with the list's severity when npm now rates it higher.
+ * @typedef {Advisory & { listed?: true, listedAs?: string }} Failing
+ */
+/**
+ * For each vulnerable package: the highest rank of its own advisories, and the packages its strings name.
+ * @typedef {{ rank: number, names: string[] }} Reach
+ */
+
+/** Whether `v` is a plain object, whose fields JSON gave and are read with care. @type {(v: unknown) => v is Record<string, unknown>} */
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** The GHSA id in an advisory's url (https://github.com/advisories/GHSA-…), or null. */
+/**
+ * The GHSA id in an advisory's url (https://github.com/advisories/GHSA-…), or null.
+ * @param {unknown} url
+ * @returns {string | null}
+ */
 export function ghsaId(url) {
   const m = typeof url === 'string' ? GHSA_IN_URL.exec(url) : null
   return m ? m[1] : null
 }
 
-/** The list of assessed advisories, from the text of docs/audit-exceptions.json. Throws a Fault. */
+/**
+ * The list of assessed advisories, from the text of docs/audit-exceptions.json. Throws a Fault.
+ * @param {string} text
+ * @returns {Exception[]}
+ */
 export function parseExceptions(text) {
   let json
   try {
     json = JSON.parse(text)
   } catch (e) {
-    throw new Fault(`the list is not JSON (${e.message})`)
+    // JSON.parse throws a SyntaxError.
+    throw new Fault(`the list is not JSON (${/** @type {Error} */ (e).message})`)
   }
   const entries = isObject(json) ? json.advisories : undefined
   if (!Array.isArray(entries)) throw new Fault('the list has no "advisories" array')
@@ -65,7 +95,7 @@ export function parseExceptions(text) {
     const ok = isObject(entry) && typeof entry.id === 'string' && GHSA.test(entry.id) && typeof entry.package === 'string' && entry.package !== ''
     if (!ok) throw new Fault(`the list's entry ${i + 1} has no GHSA id and package (${JSON.stringify(entry)})`)
     // The severity it was assessed at: npm re-rating it higher takes it off the list until it is assessed again.
-    if (!SEVERITIES.includes(entry.severity)) throw new Fault(`the list's entry ${i + 1} (${entry.id}) has no known severity (${JSON.stringify(entry.severity)})`)
+    if (!isSeverity(entry.severity)) throw new Fault(`the list's entry ${i + 1} (${entry.id}) has no known severity (${JSON.stringify(entry.severity)})`)
   })
   return entries
 }
@@ -79,6 +109,8 @@ export function parseExceptions(text) {
  * an advisory at least as severe; one that doesn't (an empty `via`, or strings that only lead to each
  * other) is a report this script can't trust. Throws a Fault on an error report or a shape this
  * script doesn't know.
+ * @param {unknown} report
+ * @returns {Advisory[]}
  */
 export function readAdvisories(report) {
   if (!isObject(report)) throw new Fault('npm audit printed no JSON object')
@@ -91,13 +123,15 @@ export function readAdvisories(report) {
     throw new Fault('npm audit printed a report this script does not know (expected auditReportVersion 2 and a "vulnerabilities" object)')
   }
   const vulnerabilities = report.vulnerabilities
+  /** @type {Map<string, Advisory>} */
   const advisories = new Map()
-  /** For each vulnerable package: the highest rank of its own advisories, and the packages its strings name. */
+  /** @type {Map<string, Reach>} */
   const own = new Map()
   for (const name of Object.keys(vulnerabilities)) {
     const vulnerability = vulnerabilities[name]
     if (!isObject(vulnerability) || !Array.isArray(vulnerability.via)) throw new Fault(`the report's entry for ${name} has no "via" list`)
-    if (!SEVERITIES.includes(vulnerability.severity)) throw new Fault(`the report's entry for ${name} has no known severity (${JSON.stringify(vulnerability.severity)})`)
+    if (!isSeverity(vulnerability.severity)) throw new Fault(`the report's entry for ${name} has no known severity (${JSON.stringify(vulnerability.severity)})`)
+    /** @type {Reach} */
     const entry = { rank: -1, names: [] }
     own.set(name, entry)
     for (const via of vulnerability.via) {
@@ -106,7 +140,7 @@ export function readAdvisories(report) {
         entry.names.push(via)
         continue
       }
-      if (!isObject(via) || !SEVERITIES.includes(via.severity)) throw new Fault(`the report's entry for ${name} holds an advisory of no known severity (${JSON.stringify(via)})`)
+      if (!isObject(via) || !isSeverity(via.severity)) throw new Fault(`the report's entry for ${name} holds an advisory of no known severity (${JSON.stringify(via)})`)
       const pkg = typeof via.name === 'string' && via.name !== '' ? via.name : name
       const id = ghsaId(via.url) ?? `no GHSA id (${via.url ?? via.source ?? 'no url'})`
       const title = typeof via.title === 'string' ? via.title.trim() : ''
@@ -116,13 +150,15 @@ export function readAdvisories(report) {
       entry.rank = Math.max(entry.rank, rank(via.severity))
     }
   }
-  for (const [name, vulnerability] of Object.entries(vulnerabilities)) {
+  // The loop above has checked that every entry is an object with a known severity.
+  for (const [name, vulnerability] of Object.entries(/** @type {Record<string, { severity: string }>} */ (vulnerabilities))) {
     if (!FAILING.has(vulnerability.severity)) continue
     let reached = -1
     const seen = new Set([name])
     const next = [name]
     while (next.length > 0) {
-      const { rank: r, names } = own.get(next.pop())
+      // Every name pushed is a key of the report, and own holds every key.
+      const { rank: r, names } = /** @type {Reach} */ (own.get(/** @type {string} */ (next.pop())))
       reached = Math.max(reached, r)
       for (const n of names.filter((n) => !seen.has(n))) {
         seen.add(n)
@@ -146,11 +182,17 @@ export function readAdvisories(report) {
  * report of the shipped dependencies alone) nothing is excepted, since the list holds advisories
  * assessed as not shipped: a listed one npm reports there is failing, marked `listed: true`, if
  * high or critical, and ignored if not. Throws a Fault.
+ * @param {unknown} report
+ * @param {Exception[]} exceptions
+ * @param {{ omitDev?: boolean }} [options]
  */
 export function decide(report, exceptions, { omitDev = false } = {}) {
   const listed = new Map(exceptions.map((e) => [`${e.package}\0${e.id}`, e]))
+  /** @type {Failing[]} */
   const failing = []
+  /** @type {Advisory[]} */
   const excepted = []
+  /** @type {Advisory[]} */
   const ignored = []
   const seen = new Set()
   for (const advisory of readAdvisories(report)) {
@@ -167,7 +209,10 @@ export function decide(report, exceptions, { omitDev = false } = {}) {
   return { failing, excepted, unreported, ignored }
 }
 
-/** Reads the command line: --omit=dev and --exceptions <file>. Throws a Fault on anything else. */
+/**
+ * Reads the command line: --omit=dev and --exceptions <file>. Throws a Fault on anything else.
+ * @param {string[]} argv
+ */
 export function parseArgs(argv) {
   const options = { omitDev: false, exceptions: DEFAULT_EXCEPTIONS }
   for (let i = 0; i < argv.length; i += 1) {
@@ -180,16 +225,22 @@ export function parseArgs(argv) {
   return options
 }
 
-const line = (a) => `  ${a.package}  ${a.severity}  ${a.id}  ${a.title}`
+const line = (/** @type {Advisory | Exception} */ a) => `  ${a.package}  ${a.severity}  ${a.id}  ${a.title}`
 
 /**
  * npm's arguments for each run. Each names its scope, since npm leaves out the dev dependencies by
  * itself under NODE_ENV=production or an omit setting in its config (an --include beats an --omit).
+ * @param {boolean} omitDev
  */
 export function auditArgs(omitDev) {
   return ['audit', '--json', ...(omitDev ? ['--omit=dev'] : ['--include=dev']), '--include=optional', '--include=peer']
 }
 
+/**
+ * Runs npm audit and returns its report as parsed JSON, for decide() to read. Throws a Fault.
+ * @param {boolean} omitDev
+ * @returns {unknown}
+ */
 function runAudit(omitDev) {
   const args = auditArgs(omitDev)
   // npm is npm.cmd on Windows, which only a shell can start; the arguments are fixed.
@@ -225,7 +276,8 @@ function main() {
     try {
       text = readFileSync(resolve(ROOT, options.exceptions), 'utf8')
     } catch (e) {
-      throw new Fault(`the list ${options.exceptions} could not be read (${e.message})`)
+      // readFileSync throws an Error (ENOENT, EACCES, EISDIR …).
+      throw new Fault(`the list ${options.exceptions} could not be read (${/** @type {Error} */ (e).message})`)
     }
     const exceptions = parseExceptions(text)
     const { failing, excepted, unreported, ignored } = decide(runAudit(options.omitDev), exceptions, { omitDev: options.omitDev })
