@@ -875,9 +875,19 @@ It gates `shell.openExternal` for the main window (`window.ts:99-105`). The comm
 | Telemetry or analytics SDK | **None.** No analytics package in `package.json`; no `autoUpdater` or `electron-updater`; `publish: null` | `package.json`, `electron-builder.yml` |
 | Crash dumps | `crashReporter.start({ uploadToServer: false, compress: true })`, dumps to `crash-reports/dumps` | `src/main/system/crash-reports.ts:87-89` |
 | Crash reports | One JSON per uncaught error, unhandled rejection or page crash; newest 50 kept; readable by managers and partners in the app | `crash-reports.ts:1-25`; `src/main/ipc/system.ts:101` |
-| Logs | Plain text, `logs/startup.log` and `logs/app.log`; rotated to `<name>.1` at 5 MB; "never log a key, a password, a token or a client's secrets" (convention) | `src/main/app/logger.ts:1-3`, `:21`, `:51` |
+| Logs | Plain text, `logs/startup.log` and `logs/app.log`; `app.log` rotated to `app.log.1` at 5 MB, `startup.log` never (P4.9a); "never log a key, a password, a token or a client's secrets" (convention, held by P4.9's test) | `src/main/app/logger.ts:1-3`, `:21`, `:51`; `src/main/startup/steps.ts:31` |
+| Retention | See *Retention* below | `logger.ts:51`; `crash-reports.ts:28`, `:46-48`; `src/shared/contracts/system.ts:99-101` |
 
-**GAP-TRD-18.** Logs and crash reports are unencrypted in the data folder. They hold error stacks and messages (`describe()` serialises `detail`, `logger.ts:23-30`), and secret-free logging is a convention without a test. **Target:** a test that runs representative failures and asserts that no `*_enc` plaintext, key, password or NI-number shape appears in `app.log`; and a documented retention for `app.log.1` and crash reports.
+**GAP-TRD-18 (the leak test and the retention closed by P4.9).** Logs and crash reports are unencrypted in the data folder (in this PC's own folder for a network root, P6.5a). They hold error stacks and messages (`describe()` serialises `detail`, `logger.ts:23-30`), so nothing may put a secret in either. `tests/main/log-leak.test.ts` holds that: in a data folder on disk, the real file logger writes `logs/app.log`, the real start-up runner `logs/startup.log` and the real watcher of the main process `crash-reports/`, while, through the real registry, people sign in (a wrong password, a temporary one, an invitation, the second factor), sealed values (an NI number, a Companies House code) are revealed, the vault is set up, its sheet printed, unlocked and a login shown, a backup is made and the recovery sheet printed, start-up opens the database with the recovery sheet after another practice's is refused, a licence key is entered, HMRC is connected and tested with the practice's secret and tokens and the licence's HMRC block entered, and the Companies House key is tested and used by the daily check. Each also fails: a damaged password hash, a damaged sealed secret, a printer that stops, a backup folder that can't be written, a start-up that can't open the database, HMRC answering with a server error or unreachable, Companies House refusing the key or unreachable. Every error the app logs is then written as a crash report too, as if nothing had caught it. The test fails if any of its made-up secrets (each password, the database key as hex and as the sheet's groups, another practice's key, the vault passphrases as typed and as drawn on the sheet, the stored login, the sealed values, the second factor's secret, the invitation code, the licence key, HMRC's client secrets, tokens and block, the Companies House key), as typed, bare, in either case, JSON-escaped, URL-encoded or in base64, or anything shaped like an NI number, reaches `logs/` or `crash-reports/`. Not driven: Microsoft 365's tokens, Resend's key and the assistant, which take their own stand-ins. Encrypting the logs stays out of scope while they hold no secret.
+
+**Retention.** Nothing in `logs/` or `crash-reports/` leaves the PC: nothing uploads them, and support reads them only when someone sends them.
+
+| File | Kept | Source |
+|---|---|---|
+| `logs/app.log` | When the app opens it at over 5 MB it is renamed `app.log.1`, replacing the one before: the current file and at most one earlier (about 5 MB plus one run's lines) | `logger.ts:21`, `:51` |
+| `logs/startup.log` | Every start appends its lines; never rotated or trimmed, so it grows by a few lines a start. **Gap:** rotate it as `app.log` is (P4.9a) | `src/main/startup/steps.ts:31-35` |
+| `crash-reports/crash-*.json` | The newest 50 (`KEEP`); each report's detail cut to 20,000 characters, a page's to 8 KB, and at most 20 page reports a minute | `crash-reports.ts:28`, `:46-48`; `system.ts:99-101` |
+| `crash-reports/dumps/` | Crashpad's minidumps, no limit (accepted, F10 in §9.17) | `crash-reports.ts:87-89` |
 
 ### 9.15 Secrets and the repository
 
@@ -1259,7 +1269,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | Encryption at rest | current | §9.2 to §9.6 | PRD GAP-14 |
 | Tamper-evident audit log | current, with a gap | §9.7 | GAP-TRD-15 |
 | No telemetry; crash reports local | current | §9.14 | — |
-| Secret-free logs, tested | gap | §9.14 | GAP-TRD-18 |
+| Secret-free logs, tested | current: `tests/main/log-leak.test.ts` (P4.9); `startup.log` not rotated (P4.9a) | §9.14 | GAP-TRD-18 (closed for the test and the retention) |
 | Second factor for privileged roles | **partly current**: optional TOTP for anyone (§8.2); not required for any role; SSO and passkeys absent | `src/main/auth/totp.ts` | PRD GAP-06 |
 | Request timeouts on every outbound call | current | §10.1 (30 s for Microsoft 365 and Resend, P2.6) | GAP-TRD-14 (closed) |
 | Single egress register; consistent proxy support | current: the register (P2.7) and one proxy rule (OD-16; P2.8 to P2.8b) | §10.1, §10.6 | GAP-TRD-13 (closed) |
@@ -1288,7 +1298,7 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-15 | Audit | Hash chain unkeyed; recomputable by anyone holding the key file | HMAC with a key not beside the database, or an external anchor of the head | Medium |
 | GAP-TRD-16 | Encryption | Database key in plain JSON beside the database | See PRD GAP-14 (DPAPI or OS keychain). **Closed by P1.20 and P1.20a (OD-11):** the key file is wrapped with `safeStorage` (§9.3) | Medium |
 | GAP-TRD-17 | Configuration | **Closed** by P1.19 (`1e3fcac`): an installed copy ignores `AETERNA_DATA_DIR` and logs a warning (§11). The tamper check, which had relied on the variable, asks the start-up probe instead (P1.19a, P1.19b) | — | Low |
-| GAP-TRD-18 | Logging | Logs and crash reports unencrypted; secret-free logging untested | Leak test over logs; documented retention | Low |
+| GAP-TRD-18 | Logging | Logs and crash reports unencrypted; secret-free logging untested. **Closed** by P4.9: the leak test (`tests/main/log-leak.test.ts`) and the retention (§9.14) | `startup.log` rotated as `app.log` is (P4.9a) | Low |
 | GAP-TRD-19 | Assistant | **Closed** by P3.21a and P3.21b (OD-17 (b), §10.4): the program on the Ollama loopback endpoint, which has no authentication, is verified as Ollama before anything is sent | — | Low |
 | GAP-TRD-20 | Process | **Closed** for the hook and the local scan by P1.3 (`037f1ed`; §9.15). Still open: the scan misses a sheet saved as a PDF, has no test and doesn't run in CI | Refuse PDFs (P1.3a); test the scan (P4.1); run it in `checks` (P1.4) | Low |
 | GAP-TRD-21 | CI | No green run after `ad83b0d`: `b054534` failed 3 SMTP tests (the certificate serial fixture, fixed by P1.2, `85f3998`), later runs not started (account billing); `push` only on `main`; actions pinned by tag; no CodeQL, and no secret scan in CI | Restore billing; green on the release commit; triggers; SHA pins; CodeQL (P1.15); the secret scan in CI (P1.4) | High (release) |
