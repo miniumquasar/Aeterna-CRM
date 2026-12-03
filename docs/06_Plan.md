@@ -8190,7 +8190,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/comms/ClientDocumentsTabView.tsx:144`, `screens/comms/LogDialogView.tsx:112`, `screens/comms/TemplatesTabView.tsx:155` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
   - Files: `src/renderer/src/screens/comms/ClientDocumentsTabView.tsx`, `src/renderer/src/screens/comms/LogDialogView.tsx`, `src/renderer/src/screens/comms/TemplatesTabView.tsx`
   - Depends on: P4.12a
-  - Acceptance: Each field is marked. 23 warnings left.
+  - Acceptance: The document and template dialogs mark their name box. The log dialog's body loses its `autoFocus`, which never took: the channel (or, when it is fixed, the direction or the date) comes first, and the dialog's first focus wins (P4.12a); marking the body would move the focus, so the choice is left to the owner. Focus stays where it was. 23 warnings left.
   - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `test/a11y`
   - Commit: `fix(comms): mark the first field of the document, log and template dialogs`
