@@ -52,7 +52,7 @@ export function InviteFormView(v: InviteFormViewProps): JSX.Element {
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field label="Their name" hint="As the practice should show it." error={v.errors.name} required>
-          <TextInput value={v.name} onChange={(e) => v.setName(e.target.value)} autoFocus autoComplete="off" data-testid="invite-name" />
+          <TextInput value={v.name} onChange={(e) => v.setName(e.target.value)} data-autofocus autoComplete="off" data-testid="invite-name" />
         </Field>
         <Field label="Email" optional hint="To send them the code from your mail app." error={v.errors.email}>
           <TextInput type="email" value={v.email} onChange={(e) => v.setEmail(e.target.value)} autoComplete="off" spellCheck={false} />

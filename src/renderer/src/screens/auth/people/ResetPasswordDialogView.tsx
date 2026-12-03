@@ -77,7 +77,7 @@ export function ResetPasswordFormView(v: ResetPasswordFormState): JSX.Element {
         value={v.password}
         onChange={v.setPassword}
         autoComplete="new-password"
-        autoFocus
+        firstFocus
         initiallyShown
         error={v.error}
         testId="temporary-password"
