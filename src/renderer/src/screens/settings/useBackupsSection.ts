@@ -31,7 +31,8 @@ import {
   ReauthCancelled,
   withReauth,
 } from "@renderer/components/session/reauth";
-import { toast, useConfirm } from "@renderer/components/ui";
+import { useConfirm } from "@renderer/stores/confirm";
+import { toast } from "@renderer/stores/toast";
 import {
   errorMessage,
   useApiEvent,
