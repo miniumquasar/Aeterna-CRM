@@ -12,7 +12,7 @@ import { normaliseAppearance, resolveMode, type AppearancePrefs } from '@shared/
 import { paletteFor } from '@shared/theme/palettes'
 import { useApiEvent, useApiMutation, useApiQuery } from '../lib/api'
 import { useMediaQuery } from '../lib/hooks'
-import { toast } from '../components/ui/Toast'
+import { toast } from '../stores/toast'
 import { applyTheme, morph } from './apply'
 import { ThemeContext, type ThemeContextValue } from './context'
 import { cacheAppearance, fallbackAppearance, readCachedAppearance } from './storage'

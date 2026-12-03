@@ -24,7 +24,7 @@ import type { ClientSearchResult, ClientType, PersonRef } from '@shared/contract
 import { codeProblem, emailProblem, phoneProblem, typeFromName } from '@shared/domain/clients'
 import type { ClientStatus } from '@shared/domain/client-status'
 import { roleAtLeast } from '@shared/domain/roles'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { useDebounced } from '@renderer/lib/hooks'
 import { navigate } from '@renderer/stores/router'

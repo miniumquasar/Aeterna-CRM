@@ -22,7 +22,7 @@
 import { useMemo, useState } from 'react'
 import { MAX_IMPORT_ROWS, type ClientType, type ImportField, type ImportPreview, type PersonRef } from '@shared/contracts/clients'
 import { roleAtLeast } from '@shared/domain/roles'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'

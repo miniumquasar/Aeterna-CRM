@@ -22,7 +22,7 @@ import IssuesScreen from '@renderer/screens/data/IssuesScreen'
 import AuditLogTab, { prettyValue, shortValue } from '@renderer/screens/security/AuditLogTab'
 import { screeningWords } from '@renderer/screens/aml/kit'
 import { useRouter } from '@renderer/stores/router'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'

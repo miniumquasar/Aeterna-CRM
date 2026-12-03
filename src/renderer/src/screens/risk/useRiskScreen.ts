@@ -22,7 +22,8 @@
  */
 import { useMemo, useState } from 'react'
 import type { ClientRisk, RiskBand, RiskReport, RiskTarget } from '@shared/contracts/analytics'
-import { toast, type SelectOption } from '@renderer/components/ui'
+import type { SelectOption } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { formatCount, plural } from '@renderer/lib/format'
 import { useDebounced } from '@renderer/lib/hooks'

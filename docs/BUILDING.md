@@ -116,8 +116,9 @@ the foundation settled while it was being built.
   `text-fg`, `text-fg-muted`, `text-fg-subtle`, `bg-accent`, `text-accent-text`, `text-accent-fg`,
   `success`, `warning`, `danger`, `info`, `line`, `chart-1`…`chart-8`). Tailwind's default palette
   is replaced, so `bg-red-500` does not exist. Opacity modifiers use the default scale or an
-  arbitrary value like `/[0.12]`. Confirm destructive actions with `useConfirm()`; messages with
-  `toast.success()` / `toast.error()`.
+  arbitrary value like `/[0.12]`. Confirm destructive actions with `useConfirm()` from
+  `stores/confirm`; messages with `toast.success()` / `toast.error()` from `stores/toast` (app-wide
+  stores, not part of the design system's index; OD-121 (a)).
 - Lint: react-hooks v7 recommended rules are errors — no synchronous setState in an effect body,
   no reading `ref.current` during render, no reassigning variables inside JSX map callbacks. The
   renderer cannot import electron, `@main/*` or `node:*`. Shared code imports neither process.

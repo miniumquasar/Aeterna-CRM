@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConfirmDialog } from '@renderer/components/ui/Confirm'
-import { ConfirmHost, Fact, FieldPair, FormProblem, GlassButton, GlassModal, GlassTable, SEALED_MASK, SealedValue, Segmented, confirmAction, type Column } from '@renderer/components/ui'
+import { Fact, FieldPair, FormProblem, GlassButton, GlassModal, GlassTable, SEALED_MASK, SealedValue, Segmented, type Column } from '@renderer/components/ui'
+import { ConfirmHost } from '@renderer/components/layout/ConfirmHost'
+import { confirmAction } from '@renderer/stores/confirm'
 
 afterEach(() => cleanup())
 

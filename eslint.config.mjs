@@ -91,12 +91,14 @@ export default tseslint.config(
   // keys, a tooltip's open state, a toast's timer) live in its hook under
   // lib/design/, which it calls as its own container, as the owner decided
   // (OD-120 (a)). The rules flag only what these files call or import
-  // themselves, and they read names as written. The import rule names lib/api
-  // and the stores by their alias paths, so a relative path to either passes;
-  // five such imports stand in components/ui until OD-121 is decided and
-  // P3.170v widens the patterns (docs/06_Plan.md). The syntax rule names
-  // React's state and effect hooks (P3.170w) where they are called under
-  // their own names. tests/tools/presenter-rule.test.ts tries both on text.
+  // themselves, and they read names as written. The import rule names lib/api,
+  // the stores and the *State modules by any path, alias or relative, with or
+  // without a file suffix, and the query libraries with their subpaths
+  // (OD-121 (a), P3.170v). It reads every import and export … from, but not
+  // a dynamic import(), which no-restricted-imports does not check. The
+  // syntax rule names React's state and effect hooks (P3.170w) where they are
+  // called under their own names. tests/tools/presenter-rule.test.ts tries
+  // both on text.
   // Errors since P3.170 (R-06); the rules run under their own names so the
   // renderer's rules above keep their own paths, patterns and selector in
   // these files.
@@ -108,13 +110,19 @@ export default tseslint.config(
         'error',
         {
           paths: [
-            { name: '@renderer/lib/api', message: 'A presenter takes data as props; the screen hook calls lib/api.ts.' },
             { name: 'zustand', message: 'A presenter holds no store; the screen hook owns it.' },
-            { name: '@tanstack/react-query', message: 'A presenter takes data as props; the screen hook runs the queries.' }
+            { name: '@tanstack/react-query', message: 'A presenter takes data as props; the screen hook runs the queries.' },
+            { name: '@tanstack/query-core', message: 'A presenter takes data as props; the screen hook runs the queries.' }
           ],
+          // Patterns, so a relative path and a file suffix are caught as well as
+          // the alias (P3.170v); lib/api is not kept as a path too, which would
+          // report an alias import twice.
           patterns: [
-            { group: ['@renderer/stores/*'], message: 'A presenter holds no store; the container or screen hook reads it.' },
-            { group: ['**/*State', '!**/EmptyState'], message: 'A screen store lives beside its hook and is never imported by a presenter.' }
+            { group: ['**/lib/api', '**/lib/api.*'], message: 'A presenter takes data as props; the screen hook calls lib/api.ts.' },
+            { group: ['zustand/*'], message: 'A presenter holds no store; the screen hook owns it.' },
+            { group: ['@tanstack/react-query/*', '@tanstack/query-core/*'], message: 'A presenter takes data as props; the screen hook runs the queries.' },
+            { group: ['**/stores', '**/stores/**'], message: 'A presenter holds no store; the container or screen hook reads it.' },
+            { group: ['**/*State', '**/*State.*', '!**/EmptyState', '!**/EmptyState.*'], message: 'A screen store lives beside its hook and is never imported by a presenter.' }
           ]
         }
       ],

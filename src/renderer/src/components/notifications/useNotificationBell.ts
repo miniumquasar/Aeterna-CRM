@@ -30,7 +30,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { AppNotification } from '@shared/contracts/insights'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiEvent, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'

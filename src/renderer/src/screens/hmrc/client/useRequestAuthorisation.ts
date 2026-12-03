@@ -30,7 +30,7 @@ import {
 import { HMRC_AUTHORISATION_TEMPLATE } from '@shared/domain/comms'
 import type { CivilDate } from '@shared/domain/dates'
 import { checkNino, checkVatNumber } from '@shared/domain/references'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { ApiCallError, call, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { CLIENT_HMRC_QUERIES, HMRC_AGENT_TYPE_LABELS, HMRC_SERVICE_LABELS, type HmrcRequestTarget } from './useClientHmrc'
 

@@ -25,7 +25,7 @@ import {
 } from '@shared/contracts/hmrc'
 import HmrcSection from '@renderer/screens/settings/HmrcSection'
 import { SETTINGS_SECTIONS } from '@renderer/screens/settings/sections'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 const settings: HmrcSettingsInfo = {

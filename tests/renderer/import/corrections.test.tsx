@@ -44,7 +44,7 @@ import HeldEmailsTab from '@renderer/screens/import/HeldEmailsTab'
 import HistoryTab from '@renderer/screens/import/HistoryTab'
 import LoginsTab from '@renderer/screens/import/LoginsTab'
 import { SweepDialog } from '@renderer/screens/import/SweepDialog'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 afterEach(() => cleanup())

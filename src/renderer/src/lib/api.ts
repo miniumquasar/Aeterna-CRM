@@ -15,23 +15,12 @@ import { useMutation, useQuery, useQueryClient, type UseMutationResult, type Use
 import type { BridgeInfo } from '@shared/ipc/bridge'
 import type { Channel, Req, Res } from '@shared/ipc/contract'
 import type { ApiEvents, EventName } from '@shared/ipc/events'
-import { fail, type ApiError, type ErrorCode, type Result } from '@shared/ipc/result'
+import { fail, type Result } from '@shared/ipc/result'
 import { demoInfo, demoInvoke, demoOn } from '../demo/backend'
+import { ApiCallError, errorMessage } from './errors'
 
-/** A refused call, as react-query sees it. */
-export class ApiCallError extends Error {
-  readonly code: ErrorCode
-  readonly field?: string
-  readonly channel: Channel
-
-  constructor(error: ApiError, channel: Channel) {
-    super(error.message)
-    this.name = 'ApiCallError'
-    this.code = error.code
-    this.channel = channel
-    if (error.field !== undefined) this.field = error.field
-  }
-}
+/** A refused call and its sentence live in `errors.ts`; handed on here for their importers. */
+export { ApiCallError, errorMessage }
 
 /** True inside the desktop app; false in the browser preview. */
 export function bridgeAvailable(): boolean {
@@ -108,10 +97,4 @@ export function useApiEvent<E extends EventName>(event: E, listener: (payload: A
 export function appInfo(): BridgeInfo {
   const bridge = typeof window !== 'undefined' ? window.aeterna : undefined
   return bridge?.info ?? demoInfo
-}
-
-/** A sentence for any error: the contract's message, or a general one. */
-export function errorMessage(error: unknown): string {
-  if (error instanceof ApiCallError) return error.message
-  return 'Something went wrong. Try again, and if it keeps happening, restart AETERNA CRM.'
 }

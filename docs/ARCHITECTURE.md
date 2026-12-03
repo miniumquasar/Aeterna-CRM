@@ -360,8 +360,7 @@ Screens use these and nothing else for surfaces and controls, so the theme reach
 `GlassPanel` / `GlassCard` (surfaces, with `tone`, `padding`, `interactive`), `GlassButton`
 (`variant: primary | secondary | ghost | danger`, `size`, `icon`, `loading`), `GlassBadge`
 (`tone: neutral | accent | success | warning | danger | info`), `GlassModal` / `Dialog`
-(focus trap, Escape, labelled, nested-safe), `useConfirm()` (never `window.confirm`),
-`toast` (success, info, warning, error), `GlassTable` (sortable columns, row click, sticky
+(focus trap, Escape, labelled, nested-safe), `GlassTable` (sortable columns, row click, sticky
 header, keyboard row navigation, empty state), `Field`, `TextInput`, `TextArea`, `Select`,
 `DateInput`, `MoneyInput`, `Checkbox`, `Toggle`, `Segmented`, `Tabs`, `SearchInput`,
 `PageHeader` (title, subtitle, actions), `StatTile`, `EmptyState`, `Loading`, `LoadProblem`
@@ -369,6 +368,12 @@ header, keyboard row navigation, empty state), `Field`, `TextInput`, `TextArea`,
 `Amount` (money: tabular, small £, negatives in brackets), `Reference` (slashed zero) and
 `Skeleton`. `theme/` adds `ThemeScope` (a subtree in another palette), `useReducedMotion()` and
 `useFullEffects()`.
+
+Asking before going ahead and short messages are app-wide stores, not part of `components/ui`'s
+index: `useConfirm()` and `confirmAction()` come from `stores/confirm` (never `window.confirm`),
+and `toast` (success, info, warning, error) from `stores/toast`. `components/layout/ConfirmHost`
+and `Toaster`, mounted once in `App`, read them and draw them with `ConfirmDialog` and
+`ToastStack` from `components/ui` (OD-121 (a)).
 
 Every interactive element has a visible focus ring and an accessible name. Respect
 `prefers-reduced-motion` and the app's own "Reduce motion" setting.

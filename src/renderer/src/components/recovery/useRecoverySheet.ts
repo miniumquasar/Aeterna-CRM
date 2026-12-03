@@ -10,7 +10,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '../../lib/api'
 import { ReauthCancelled, withReauth } from '../session/reauth'
-import { toast } from '../ui'
+import { toast } from '@renderer/stores/toast'
 
 export function useRecoverySheet(options: { enabled?: boolean } = {}) {
   const queryClient = useQueryClient()

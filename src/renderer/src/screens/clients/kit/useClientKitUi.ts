@@ -18,7 +18,7 @@
 import { useState } from 'react'
 import type { RevealResult } from '@shared/contracts/clients'
 import type { Channel } from '@shared/ipc/contract'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useReadOnly } from '@renderer/components/licence/useLicence'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { ApiCallError, useApiMutation } from '@renderer/lib/api'

@@ -13,7 +13,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { inUseChoiceHash, inUseHash, type InUseView } from '@shared/in-use'
 import { InUse } from '@renderer/components/in-use/InUse'
-import { ConfirmHost } from '@renderer/components/ui'
+import { ConfirmHost } from '@renderer/components/layout/ConfirmHost'
 import { formatDateTime } from '@renderer/lib/format'
 
 const since = '2026-11-30T09:12:00.000Z'

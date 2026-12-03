@@ -6,25 +6,13 @@
  *
  * The store lives here, outside the design system (GAP-UI-15, P3.51), so
  * `components/ui/Confirm.tsx` only draws the question it is given. Questions
- * are asked one at a time, in the order they came.
+ * are asked one at a time, in the order they came. The question's type,
+ * ConfirmOptions, is ConfirmDialog's prop type, defined in
+ * `components/ui/Confirm.tsx` (P3.170u).
  */
-import { useCallback, type ReactNode } from 'react'
+import { useCallback } from 'react'
 import { create } from 'zustand'
-
-/**
- * @prop title         The question, short: 'Remove this contact?'
- * @prop body          What happens, naming what goes.
- * @prop confirmLabel  The button that goes ahead, named for what it does: 'Remove contact'.
- * @prop cancelLabel   Defaults to 'Cancel'.
- * @prop tone          'danger' for something that removes or can't be undone.
- */
-export interface ConfirmOptions {
-  title: string
-  body?: ReactNode
-  confirmLabel: string
-  cancelLabel?: string
-  tone?: 'default' | 'danger'
-}
+import type { ConfirmOptions } from '../components/ui/Confirm'
 
 export interface PendingConfirm {
   id: number
