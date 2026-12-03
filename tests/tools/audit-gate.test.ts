@@ -148,6 +148,81 @@ describe('the decision', () => {
     const { failing } = decide(report(vulnerability('unpacker', 'high', [odd])), [listed('unpacker', 'GHSA-aa11-bb22-cc33')])
     expect(failing).toEqual([expect.objectContaining({ package: 'unpacker', id: 'no GHSA id (https://www.npmjs.com/advisories/1234)' })])
   })
+
+  it('reads no GHSA id from a url with more after it, so a listed id is not excepted there', () => {
+    expect(ghsaId('https://github.com/advisories/GHSA-aa11-bb22-cc334')).toBeNull()
+    expect(ghsaId('https://github.com/advisories/GHSA-aa11-bb22-cc33/more')).toBeNull()
+    expect(ghsaId('https://github.com/advisories/GHSA-aa11-bb22-cc33/')).toBe('GHSA-aa11-bb22-cc33')
+    const odd = { ...advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high'), url: 'https://github.com/advisories/GHSA-aa11-bb22-cc33x' }
+    const { failing, excepted } = decide(report(vulnerability('unpacker', 'high', [odd])), [listed('unpacker', 'GHSA-aa11-bb22-cc33')])
+    expect(failing).toEqual([expect.objectContaining({ package: 'unpacker', id: 'no GHSA id (https://github.com/advisories/GHSA-aa11-bb22-cc33x)' })])
+    expect(excepted).toEqual([])
+  })
+
+  it('fails on a listed advisory npm now rates above the severity it was listed at, and excepts one rated at or below it', () => {
+    const r = report(
+      vulnerability('unpacker', 'critical', [
+        advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high'),
+        advisory('unpacker', 'GHSA-gg77-hh88-jj99', 'critical'),
+        advisory('unpacker', 'GHSA-kk11-mm22-nn33', 'moderate'),
+        advisory('unpacker', 'GHSA-pp44-qq55-rr66', 'moderate')
+      ])
+    )
+    const list = [
+      listed('unpacker', 'GHSA-aa11-bb22-cc33', 'moderate'),
+      listed('unpacker', 'GHSA-gg77-hh88-jj99', 'high'),
+      listed('unpacker', 'GHSA-kk11-mm22-nn33', 'high'),
+      listed('unpacker', 'GHSA-pp44-qq55-rr66', 'low')
+    ]
+    const { failing, excepted, ignored } = decide(r, list)
+    expect(failing).toEqual([
+      expect.objectContaining({ id: 'GHSA-aa11-bb22-cc33', severity: 'high', listedAs: 'moderate' }),
+      expect.objectContaining({ id: 'GHSA-gg77-hh88-jj99', severity: 'critical', listedAs: 'high' })
+    ])
+    expect(ids(excepted)).toEqual(['GHSA-kk11-mm22-nn33'])
+    expect(ids(ignored)).toEqual(['GHSA-pp44-qq55-rr66'])
+    const shipped = decide(r, list, { omitDev: true })
+    expect(ids(shipped.failing)).toEqual(['GHSA-aa11-bb22-cc33', 'GHSA-gg77-hh88-jj99'])
+    expect(shipped.failing.every((a: { listed?: boolean }) => a.listed === true)).toBe(true)
+  })
+
+  it('counts an advisory npm prints twice at the higher severity, in either order', () => {
+    for (const [first, second] of [
+      ['high', 'moderate'],
+      ['moderate', 'high']
+    ] as const) {
+      const r = report(vulnerability('unpacker', 'high', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', first), advisory('unpacker', 'GHSA-aa11-bb22-cc33', second)]))
+      expect(readAdvisories(r)).toEqual([expect.objectContaining({ id: 'GHSA-aa11-bb22-cc33', severity: 'high' })])
+      expect(decide(r, []).failing).toEqual([expect.objectContaining({ id: 'GHSA-aa11-bb22-cc33', severity: 'high' })])
+      expect(decide(r, [listed('unpacker', 'GHSA-aa11-bb22-cc33', 'moderate')]).failing).toEqual([expect.objectContaining({ listedAs: 'moderate' })])
+    }
+  })
+
+  it('keeps one id on two packages apart, listed on one, in either order', () => {
+    const on = (pkg: string): Record<string, unknown> => vulnerability(pkg, 'high', [advisory(pkg, 'GHSA-aa11-bb22-cc33', 'high')])
+    for (const r of [report(on('packer'), on('unpacker')), report(on('unpacker'), on('packer'))]) {
+      const { failing, excepted } = decide(r, [listed('unpacker', 'GHSA-aa11-bb22-cc33')])
+      expect(failing).toEqual([expect.objectContaining({ package: 'packer', id: 'GHSA-aa11-bb22-cc33' })])
+      expect(excepted).toEqual([expect.objectContaining({ package: 'unpacker', id: 'GHSA-aa11-bb22-cc33' })])
+    }
+  })
+
+  it('judges an advisory under the package it names, and under its entry when it names none', () => {
+    const named = report(vulnerability('builder', 'high', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high')]))
+    expect(decide(named, [listed('builder', 'GHSA-aa11-bb22-cc33')]).failing).toEqual([expect.objectContaining({ package: 'unpacker' })])
+    const { name: _name, ...nameless } = advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high')
+    const r = report(vulnerability('unpacker', 'high', [nameless]))
+    expect(decide(r, [listed('unpacker', 'GHSA-aa11-bb22-cc33')])).toEqual(expect.objectContaining({ failing: [], excepted: [expect.objectContaining({ package: 'unpacker' })] }))
+  })
+
+  it('reads every advisory in a via that mixes strings and advisories, wherever the strings stand', () => {
+    const r = report(
+      vulnerability('unpacker', 'critical', ['globber', advisory('unpacker', 'GHSA-gg77-hh88-jj99', 'high'), 'ider', advisory('unpacker', 'GHSA-dd44-ee55-ff66', 'critical')]),
+      vulnerability('globber', 'moderate', [advisory('globber', 'GHSA-kk11-mm22-nn33', 'moderate')]),
+      vulnerability('ider', 'low', [advisory('ider', 'GHSA-pp44-qq55-rr66', 'low')])
+    )
+    expect(ids(decide(r, []).failing)).toEqual(['GHSA-gg77-hh88-jj99', 'GHSA-dd44-ee55-ff66'])
+  })
 })
 
 describe('the shipped dependencies (--omit=dev)', () => {
@@ -200,6 +275,40 @@ describe('a fault never passes', () => {
     expect(() => decide(report(vulnerability('unpacker', 'high', [unknown])), [])).toThrow(/no known severity/)
   })
 
+  it('is a high or critical vulnerability that reaches no advisory of its severity, or of no known severity itself', () => {
+    const cycle = report(vulnerability('builder', 'high', ['installer']), vulnerability('installer', 'critical', ['builder']))
+    expect(() => decide(cycle, [])).toThrow(/entry for builder is high, but its "via" reaches no advisory/)
+    expect(() => decide(report(vulnerability('unpacker', 'critical', [])), [])).toThrow(/entry for unpacker is critical, but its "via" reaches no advisory/)
+    const low = report(vulnerability('builder', 'high', ['globber']), vulnerability('globber', 'moderate', [advisory('globber', 'GHSA-kk11-mm22-nn33', 'moderate')]))
+    expect(() => decide(low, [])).toThrow(/entry for builder is high, but its "via" reaches only moderate ones/)
+    const short = report(vulnerability('unpacker', 'critical', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high')]))
+    expect(() => decide(short, [listed('unpacker', 'GHSA-aa11-bb22-cc33')])).toThrow(/entry for unpacker is critical, but its "via" reaches only high ones/)
+    expect(() => decide(report(vulnerability('globber', 'moderate', [])), [])).not.toThrow()
+    const deep = report(
+      vulnerability('installer', 'critical', ['builder']),
+      vulnerability('builder', 'critical', ['installer', 'unpacker']),
+      vulnerability('unpacker', 'critical', [advisory('unpacker', 'GHSA-dd44-ee55-ff66', 'critical')])
+    )
+    expect(ids(decide(deep, []).failing)).toEqual(['GHSA-dd44-ee55-ff66'])
+    const unknown = { ...vulnerability('unpacker', 'high', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high')]), severity: 'severe' }
+    expect(() => decide(report(unknown), [])).toThrow(/entry for unpacker has no known severity/)
+  })
+
+  it('is a report whose vulnerabilities are not an object keyed by package, or a string naming no entry of its own', () => {
+    expect(() => decide({ auditReportVersion: 2, vulnerabilities: [] }, [])).toThrow(/does not know/)
+    for (const scalar of ['a report', 2, true]) expect(() => decide(scalar, [])).toThrow(/printed no JSON object/)
+    for (const name of ['__proto__', 'constructor', 'toString']) {
+      expect(() => decide(report(vulnerability('builder', 'high', [name])), [])).toThrow(new RegExp(`names ${name}, which the report does not list`))
+    }
+  })
+
+  it('is a list entry without a known severity, which a re-rating is judged against', () => {
+    const list = (...advisories: unknown[]): string => JSON.stringify({ about: 'made up', advisories })
+    const { severity: _severity, ...noSeverity } = listed('unpacker', 'GHSA-aa11-bb22-cc33')
+    expect(() => parseExceptions(list(noSeverity))).toThrow(/entry 1 \(GHSA-aa11-bb22-cc33\) has no known severity/)
+    expect(() => parseExceptions(list(listed('unpacker', 'GHSA-aa11-bb22-cc33'), { ...noSeverity, severity: 'severe' }))).toThrow(/entry 2 .* has no known severity/)
+  })
+
   it('is a list entry without an id or a package, or a list that is not one', () => {
     const list = (...advisories: unknown[]): string => JSON.stringify({ about: 'made up', advisories })
     expect(parseExceptions(list(listed('unpacker', 'GHSA-aa11-bb22-cc33')))).toEqual([listed('unpacker', 'GHSA-aa11-bb22-cc33')])
@@ -245,10 +354,11 @@ describe('the command', () => {
 
   /**
    * A folder holding a stand-in npm that prints `whole` for `npm audit --json`, `omit` for
-   * `npm audit --json --omit=dev`, and exits 1 as npm audit does when it finds anything. It writes
-   * the arguments of each call it gets, one line each, to args.log beside it.
+   * `npm audit --json --omit=dev`, and exits 1 as npm audit does when it finds anything (or ends as
+   * `end` says, in sh and in cmd). It writes the arguments of each call it gets, one line each, to
+   * args.log beside it.
    */
-  function standIn(whole: unknown, omit: unknown = whole): string {
+  function standIn(whole: unknown, omit: unknown = whole, end = { sh: 'exit 1', cmd: 'exit /b 1' }): string {
     const dir = mkdtempSync(join(tmpdir(), 'audit-gate-'))
     made.push(dir)
     writeFileSync(join(dir, 'whole.json'), JSON.stringify(whole, null, 2))
@@ -257,7 +367,7 @@ describe('the command', () => {
       '#!/bin/sh',
       'printf \'%s\\n\' "$*" >> "$(dirname "$0")/args.log"',
       'case " $* " in *" --omit=dev "*) cat "$(dirname "$0")/omit.json" ;; *) cat "$(dirname "$0")/whole.json" ;; esac',
-      'exit 1',
+      end.sh,
       ''
     ].join('\n')
     writeFileSync(join(dir, 'npm'), sh)
@@ -267,7 +377,7 @@ describe('the command', () => {
       'echo %*>>"%~dp0args.log"',
       'echo %*| findstr /c:"--omit=dev" >nul',
       'if errorlevel 1 (type "%~dp0whole.json") else (type "%~dp0omit.json")',
-      'exit /b 1',
+      end.cmd,
       ''
     ].join('\r\n')
     writeFileSync(join(dir, 'npm.cmd'), cmd)
@@ -389,5 +499,55 @@ describe('the command', () => {
     const fault = gate(standIn(report()), ['--audit-level=low'], false, linked)
     expect(fault.out).toMatch(/can't decide, so it fails: unknown argument --audit-level=low/)
     expect(fault.status).toBe(2)
+  }, 30_000)
+
+  it('exits 2 when npm is killed or exits with a status it never gives for a finished audit, even after printing a whole report', () => {
+    const list = listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'))
+    expect(gate(standIn(report(), report(), { sh: 'exit 0', cmd: 'exit /b 0' }), ['--exceptions', list]).status).toBe(0)
+    const crashed = gate(standIn(report(), report(), { sh: 'exit 134', cmd: 'exit /b 134' }), ['--exceptions', list])
+    expect(crashed.out).toMatch(/can't decide, so it fails: npm audit exited 134, which it never does for a finished audit; it printed \{/)
+    expect(crashed.out).not.toMatch(/no high or critical advisory outside the list/)
+    expect(crashed.status).toBe(2)
+    // Nothing printed is named as such whatever the status (cmd gives 9009 when npm.cmd can't be found).
+    const empty = standIn(report(), report(), { sh: 'exit 3', cmd: 'exit /b 3' })
+    writeFileSync(join(empty, 'whole.json'), '')
+    const silent = gate(empty, ['--exceptions', list])
+    expect(silent.out).toMatch(/can't decide, so it fails: npm audit printed no report \(exit 3\)/)
+    expect(silent.status).toBe(2)
+    if (process.platform !== 'win32') {
+      const killed = gate(standIn(report(), report(), { sh: 'kill -9 $$', cmd: 'exit /b 1' }), ['--exceptions', list])
+      expect(killed.out).toMatch(/can't decide, so it fails: npm audit was stopped by SIGKILL before it finished/)
+      expect(killed.status).toBe(2)
+    }
+  }, 30_000)
+
+  it('exits 2 when npm prints a report cut off part way, or text that is not JSON', () => {
+    const list = listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'))
+    const whole = JSON.stringify(report(vulnerability('spawner', 'critical', [advisory('spawner', 'GHSA-dd44-ee55-ff66', 'critical')])))
+    for (const text of [whole.slice(0, whole.indexOf('"via"')), whole.slice(0, -1), 'npm error code ECONNRESET\nnpm error network aborted']) {
+      const bin = standIn(report())
+      writeFileSync(join(bin, 'whole.json'), text)
+      const { status, out } = gate(bin, ['--exceptions', list])
+      expect(out).toMatch(/can't decide, so it fails: npm audit printed something that is not JSON \(exit 1\)/)
+      expect(status).toBe(2)
+    }
+  }, 30_000)
+
+  it('exits 1 on a listed advisory npm rates higher than the list, naming the severity it was listed at', () => {
+    const list = listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'), listed('unpacker', 'GHSA-gg77-hh88-jj99', 'moderate'))
+    const raised = report(vulnerability('unpacker', 'high', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high'), advisory('unpacker', 'GHSA-gg77-hh88-jj99', 'high')]))
+    const { status, out } = gate(standIn(raised), ['--exceptions', list])
+    expect(out).toMatch(/1 listed advisory is rated higher by npm than on the list, so excepted no longer:\n {2}unpacker {2}high {2}GHSA-gg77-hh88-jj99 .*\(listed as moderate\)/)
+    expect(out).not.toMatch(/not on the list:/)
+    expect(status).toBe(1)
+  }, 30_000)
+
+  it('exits 2, never 1, on an error the gate did not expect', () => {
+    // An advisory whose url is an object with no way to be text throws a TypeError, not a fault of its own, as the gate names it.
+    const odd = { ...advisory('spawner', 'GHSA-dd44-ee55-ff66', 'critical'), url: { toString: 1 } }
+    expect(() => decide(report(vulnerability('spawner', 'critical', [odd])), [])).toThrow(TypeError)
+    const { status, out } = gate(standIn(report(vulnerability('spawner', 'critical', [odd]))), ['--exceptions', listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'))])
+    expect(out).toMatch(/can't decide, so it fails: an error it did not expect \(TypeError: Cannot convert object to primitive value/)
+    expect(status).toBe(2)
   }, 30_000)
 })

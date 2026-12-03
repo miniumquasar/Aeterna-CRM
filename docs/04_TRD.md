@@ -217,8 +217,14 @@ So after P1.10a `npm audit --audit-level=critical` exits 0 on the whole tree, an
 It reads every advisory npm reports (each object in a vulnerability's `via`; a string there names another vulnerable package, whose own advisories are read in turn),
 and exits 1 when any high or critical advisory is not on `docs/audit-exceptions.json` for the package npm reports it on, printing its package, severity, GHSA id and title.
 Moderate and low advisories never fail it. It prints the listed advisories npm reports as excepted, and a listed advisory npm no longer reports as one the list can lose.
-It never passes on a fault: when `npm audit` can't run, prints no JSON, reports an error (no network, no lockfile) or a report of a shape it doesn't know,
-or the list can't be read or holds an entry without a GHSA id and a package, it exits 2 and says why. The level is fixed at `high`; npm's own exit status is not read, since it is 1 whenever npm finds anything.
+It never passes on a fault: when `npm audit` can't run, is stopped by a signal or exits with a status other than 0 and 1, prints no JSON, reports an error (no network, no lockfile)
+or a report of a shape it doesn't know, or the list can't be read or holds an entry without a GHSA id, a package and a known severity, it exits 2 and says why;
+an error the script did not expect exits 2 as well, never 1. The level is fixed at `high`. npm audit exits 0 when it finds nothing and 1 when it finds anything, so the report decides between those two;
+any other status, or a signal, means npm was killed, crashed or failed on an error of its own (it exits with the error's number), perhaps after printing a whole report, and is a fault.
+npm rates a vulnerability at the highest severity of its advisories and of the packages its `via` strings name, so a high or critical vulnerability whose `via` reaches no advisory that severe
+(an empty `via`, or strings that only lead to each other) is a report the gate can't trust, and a fault.
+An advisory npm prints twice counts at the higher severity. Each entry on the list holds the severity it was assessed at: a listed advisory npm re-rates above it is excepted no longer,
+and fails, named with the severity it was listed at, if it is now high or critical, until it is assessed again and the list given its new severity.
 `--exceptions <file>` tries another list.
 The list holds advisories assessed as outside the shipped dependencies, so the `--omit=dev` run excepts none of them: a listed high or critical advisory npm reports among the shipped dependencies fails there,
 named as assessed as not shipped, as the shipped-dependency step never had an exception. Each run names its scope to npm (`--include=dev`, `--include=optional` and `--include=peer` on the whole tree;
