@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/boundary-lint`, on `test/a11y` (not yet merged into the integration branch, so merging this branch brings P4.11 in with it, through `test/coverage-floors`, which that branch is on, P4.3 and P4.3a, and through `test/repo-guards`, which that one is on, P4.1, P4.2, P4.17 and P4.17a), which is from the integration branch at `f61b56a`; the app's code is as at `fad0632` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/ts-strict`, on `test/boundary-lint` (not yet merged into the integration branch, so merging this branch brings P4.14, P4.14a and P4.14b in with it; through `test/a11y`, which that branch is on, P4.11; through `test/coverage-floors`, which that one is on, P4.3 and P4.3a; and through `test/repo-guards`, which that one is on, P4.1, P4.2, P4.17 and P4.17a), which is from the integration branch at `f61b56a`; the app's code is as at `2314978` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 10 of 37 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 11 of 37 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1364 of 1455 done** |
+| **All** | | **1365 of 1455 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 419 (339 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 419 (340 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8075,7 +8075,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `refactor(assistant): break the import cycle between ollama.ts and verify.ts`
   - Note: ollamaPlaces (where Ollama is installed on each kind of computer, and on the PATH) moved unchanged from src/main/integrations/assistant/ollama.ts to verify.ts, beside isOllamaProgram, which checks a program against those places; verify.ts no longer imports ollama.ts, and ollama.ts, which already imported verifyOllama and defaultProbe from verify.ts, takes ollamaPlaces from there for its own status check and passes it on (export { ollamaPlaces }), so its importers and tests/main/integrations/ollama.test.ts are unchanged; its node:path import, used only by the moved function, went with it. eslint.config.mjs makes aeterna/no-import-cycle an error, with the block's comment saying why; 04_TRD §3.5, §4.6 (the cycle row and GAP-TRD-08) and the GAP-TRD-08 summary row say so. The only cycle row, so the last. Seen to fail: with an import of OLLAMA_MISSING from ./ollama put back in verify.ts in the working copy, npx eslint src/main/integrations/assistant gave 2 errors (ollama.ts:25 and verify.ts:23, each naming the chain) and exit 1; restored from a copy, exit 0. tests/tools/import-cycles.test.ts already accepts either level, so it was not changed. Gates on fad0632: npm run lint 0 errors, 70 warnings (the jsx-a11y ones; 0 from the cycle rule); npm run typecheck pass; npm test -- tests/main/integrations/ollama.test.ts tests/main/integrations/ollama-verify.test.ts tests/tools/import-cycles.test.ts tests/repo/size-ratchet.test.ts 4 files, 84 pass; the pre-commit hook's related tests 99 files, 2018 pass, 1 skipped, 7 todo; npm run gate with GATE_BASE=test/a11y typecheck pass, lint pass, related tests (6 changed files) pass.
 
-- [ ] P4.15 Turn on the stricter TypeScript flags that already pass
+- [x] P4.15 Turn on the stricter TypeScript flags that already pass — 2314978
   - Why: GAP-TRD-07 (no `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`)
   - Files: `tsconfig.base.json`
   - Depends on: P3.174
@@ -8083,6 +8083,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm run typecheck`, `npm run lint`, `npx electron-vite build`
   - Branch: `test/ts-strict`
   - Commit: `chore(repo): turn on the stricter TypeScript flags that already pass`
+  - Note: Each flag tried on its own with tsc --noEmit on both projects (the flag on the command line, its own build-info file) on 3 Dec 2026: noImplicitReturns 0 errors under tsconfig.node.json and 0 under tsconfig.web.json, so tsconfig.base.json turns it on; noUncheckedIndexedAccess 1,696 and 247 (1,897 once src/shared, which both projects check, is counted once; 238 files: 549 errors in 94 source files, 410 in src/main, 94 in src/renderer, 45 in src/shared; 1,331 in tests; 17 in tools/licence-generator); exactOptionalPropertyTypes 139 and 197 (335 counted once; 199 files: 275 in 163 source files, 82 in src/main, 192 in src/renderer, 1 in src/shared; 60 in tests). Those two stay off: 04_TRD §3.2 records both counts, the GAP-TRD-07 paragraph and summary row say so, and a task is filed here for each one the owner chooses to adopt. Seen to bite: a function in src/shared/ipc/result.ts with a path that returns nothing gave TS7030 at once; restored from a copy. Gates on 2314978: npm run typecheck pass (0 errors); npm run lint 0 errors, 70 warnings (the jsx-a11y ones), in the pre-commit hook; npx electron-vite build pass; npm run gate with GATE_BASE=test/boundary-lint typecheck pass, lint pass, related tests none (no source file changed).
 
 - [ ] P4.16 Type-check the scripts and the e2e driver
   - Why: GAP-TRD-07 (`.mjs` scripts and e2e not type-checked)
