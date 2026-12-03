@@ -4,6 +4,7 @@
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
+import jsxA11y from 'eslint-plugin-jsx-a11y'
 import globals from 'globals'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
 
@@ -15,6 +16,17 @@ const noRecovered = {
 // React's hooks that hold state or run effects, as an esquery regex: the
 // presenter rule below refuses a call under one of these names.
 const stateOrEffectHook = '/^use(State|Reducer|SyncExternalStore|Effect|LayoutEffect|InsertionEffect)$/'
+
+// jsx-a11y's recommended rules, each lowered to a warning with its options kept
+// and the ones it leaves off left off (P4.11, GAP-UI-11): the renderer's
+// findings are counted in docs/06_Plan.md and cleared by P4.12, which makes
+// them errors.
+const a11yWarnings = Object.fromEntries(
+  Object.entries(jsxA11y.flatConfigs.recommended.rules).map(([rule, setting]) => {
+    const [level, ...options] = Array.isArray(setting) ? setting : [setting]
+    return [rule, level === 'off' || level === 0 ? setting : ['warn', ...options]]
+  })
+)
 
 export default tseslint.config(
   {
@@ -69,6 +81,12 @@ export default tseslint.config(
         }
       ]
     }
+  },
+  // Accessibility (P4.11): warnings until P4.12 clears them.
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    plugins: { 'jsx-a11y': jsxA11y },
+    rules: a11yWarnings
   },
   // Only lib/api.ts talks to the bridge.
   {
