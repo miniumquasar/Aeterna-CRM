@@ -222,8 +222,9 @@ try {
   await page.getByRole('tab', { name: 'Overview', selected: true }).waitFor()
   await settled('the client file’s Overview tab')
   await stripStill()
+  // The chevron is drawn from the strip's scroll listener, a frame after the strip moved (useTabs()), so wait for it.
   const more = page.getByRole('button', { name: 'Show more tabs' })
-  if (await more.count()) {
+  if (await more.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
     await more.click()
     await page.getByRole('button', { name: 'Show earlier tabs' }).waitFor()
     await stripStill()
