@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/e2e-flows`, from the integration branch at `f61b56a`; the app's code is as at `9852132` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/e2e-flows`, from the integration branch at `f61b56a`; the app's code is as at `69dc3de` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 5 of 35 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 6 of 35 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1359 of 1453 done** |
+| **All** | | **1360 of 1453 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (334 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (335 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8117,7 +8117,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(compliance): file and reopen a deadline end to end`
   - Note: Added e2e/flows/deadline-filed.mjs: through the screens, Clients → Add a client (a company, Add and open), its Deadlines tab → Add a deadline (Annual accounts, the period ended 240 days ago, due in 30 days, with why; the message), then Deadlines: the accounts in the open list, Mark filed on the row (the date filed already today in London, a reference; the message), the row gone from the open list; Filed and not needed: the row there with its status Filed; Reopen (the message), the row gone from the filed ones; Open: the row back with Mark filed. 14 things seen, 4 screenshots in test-results/flows/deadline-filed/. Dates are worked out from today in London, so it runs on any day. The flow can fail: with reopening made to leave the status as it was in a copy of out/main/index.js it stopped at 'reopen the accounts' (restored after). Five runs in a row passed (14, 13, 15, 16, 14 s). Gates: npx electron-vite build passed; the first npm run smoke -- --flows had the flows passing 2 of 2 but the smoke test failing at its known unsteady step (Show more tabs), filed and fixed as P4.18a; on 9852132 npm run smoke -- --flows passed (54 route visits, 12 client-file tabs, 13 settings sections; flows 2 of 2, deadline-filed in 13 s); npm run gate passed (typecheck 23.9 s, lint 1.6 s, related tests 109.6 s).
 
-- [ ] P4.21 E2E: record an AML check
+- [x] P4.21 E2E: record an AML check — 69dc3de
   - Why: R-13
   - Files: `e2e/flows/aml-check.mjs` (new)
   - Depends on: P4.18
@@ -8125,6 +8125,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke -- --flows`
   - Branch: `test/e2e-flows`
   - Commit: `test(aml): record an AML check end to end`
+  - Note: Added e2e/flows/aml-check.mjs: through the screens, Clients → Add a client (Add and open); AML: the client's row says no check yet, and opens the client's AML tab ('No check recorded yet'); Record customer due diligence with a passport, a made-up number, seen in person, screened clear, verified (the message); the standing card then says In date with the document number as dots and the number nowhere on the screen; Show the ID document number shows it at once, the partner having given their password at setup moments before (the P1.57 rule, OD-7: a manager or partner with a password given in the last 5 minutes), and Hide puts the dots back; AML: the row now says in date; Security → Audit log: 'Looked at the ID document number on the customer due diligence of Cedar Lodge Ltd' recorded, without the number. 15 things seen, 5 screenshots in test-results/flows/aml-check/. The password question after 5 minutes isn't reached (a flow can't wait that long, and nothing in the app ends a proof early but signing out, after which signing in gives a new one); tests/renderer/aml/screens.test.tsx and tests/main/aml/checks.test.ts hold it. The flow can fail: with aml.reveal returning an empty value in a copy of out/main/index.js it stopped at 'show the number', and with the audit line's wording changed at 'find the look in the audit log' (restored after each). Five runs in a row passed (14, 18, 16, 18, 17 s). Gates on 69dc3de: npx electron-vite build passed; npm run smoke -- --flows passed (54 route visits, 12 client-file tabs, 13 settings sections; flows 3 of 3, aml-check in 15 s); npm run gate passed (typecheck 24.2 s, lint 1.2 s, tests related to the 8 changed files 97.8 s).
 
 - [ ] P4.22 E2E: back up and restore
   - Why: R-13; `02_AppFlow.md` §13.3
