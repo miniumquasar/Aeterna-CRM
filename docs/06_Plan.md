@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 129 of 129 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 535 of 535 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 9 of 35 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 16 of 38 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 68 of 69 done |
-| **All** | | **1420 of 1457 done** |
+| **All** | | **1427 of 1460 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 142 (142 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 419 (391 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 422 (398 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8207,7 +8207,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `test/repo-guards`
   - Commit: `test(repo): hold file size and line length at their current level`
 
-- [ ] P4.18 Add an e2e flow runner
+- [x] P4.18 Add an e2e flow runner — cd9fa42
   - Why: R-13 (e2e drives no business flow: the first run to every route is `e2e/smoke.mjs:92-195`, `:66-126` at `8a01ebf`); GAP-TRD-24
   - Files: `e2e/launch.mjs` (new; launch and sign-in helpers taken from `e2e/smoke.mjs`), `e2e/smoke.mjs`, `scripts/smoke.mjs` (`--flows` runs `e2e/flows/*.mjs` after the smoke test)
   - Depends on: P3.174
@@ -8215,8 +8215,19 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke`, `npm run smoke -- --flows`
   - Branch: `test/e2e-flows`
   - Commit: `test(release): add an e2e flow runner beside the smoke test`
+  - Note: Added e2e/launch.mjs (the launch, first-run wizard, sign-in and sign-out, logs/app.log check and runFlow(), the flow runner, taken out of e2e/smoke.mjs, which now imports them) and --flows in scripts/smoke.mjs: after the smoke test each e2e/flows/*.mjs runs in name order as its own run of the app on a new data folder, whatever the smoke test or the other flows did, and a line for each goes to test-results/flows/report.json; the exit code is the smoke test's when it failed, otherwise 1 when a flow failed. TRD §12.3 and ARCHITECTURE.md describe it. The earlier run's change to src/renderer/src/lib/api.ts and its test were put back: P4.18's Files line doesn't name them (the defect they answer is filed separately when a flow meets it). Gates on cd9fa42: npx electron-vite build passed; npm run smoke passed as before (54 route visits, 12 client-file tabs, 13 settings sections, the same 71 screenshots and report); npm run smoke -- --flows run with two throwaway flows in e2e/flows/ (removed again, not committed): the smoke test passed, the failing one stopped at its step with failure.png, app.log and its report kept, the passing one (which also started the app again on the same folder and met the sign-in page) ran after it, report.json held both and the run exited 1; npm run gate passed (typecheck 48.8 s, lint 119.4 s, tests related to the 3 changed files 17.9 s).
 
-- [ ] P4.19 E2E: issue an invoice and record its receipt
+- [x] P4.18a Wait for Show more tabs in the smoke test — 9852132
+  - Why: R-13; the smoke test's one unsteady step, seen again on 3 Dec 2026 in P4.20's `npm run smoke -- --flows` (once in about ten runs before, and nobody had found why): it failed with "the client file’s tab strip had no Show more tabs to press", yet `client-file-tabs.png`, taken straight after the check, shows the strip back at Overview with the Show more tabs chevron at its right end. `e2e/smoke.mjs` asks `await more.count()`, which looks once and doesn't wait. The chevrons come from `useTabs()` (`src/renderer/src/lib/design/tabs.ts`): choosing Overview sets the strip's `scrollLeft` back to 0 at once, and the edges are measured in the strip's `scroll` listener, which runs at the next frame; `stripStill()` sees `scrollLeft` already still, so on a busy machine the check runs before the frame that draws the chevron. The app is right; the test asks too early.
+  - Files: `e2e/smoke.mjs`
+  - Depends on: P4.18
+  - Acceptance: the smoke test waits (up to 5 seconds) for Show more tabs before it records the problem, instead of looking once; nothing else in the smoke test changes (the same visits, screenshots and report). With the chevron taken away (in a copy of the built renderer) it still records the problem.
+  - Verify: `npx electron-vite build`, `npm run smoke -- --flows`, `npm run gate`
+  - Branch: `test/e2e-flows`
+  - Commit: `test(release): wait for Show more tabs in the smoke test`
+  - Note: e2e/smoke.mjs now waits up to 5 seconds for Show more tabs (more.waitFor, then true or false) where it looked once with more.count(); nothing else in the smoke test changed. Found on 3 Dec 2026 in P4.20's first npm run smoke -- --flows: the smoke test failed with 'the client file’s tab strip had no Show more tabs to press' while client-file-tabs.png, taken straight after, showed the strip at Overview with the chevron at its right end (useTabs() measures the edges in the strip's scroll listener, a frame after the strip moved; stripStill() had already seen scrollLeft still). That run's screenshots and log are kept outside the repository. The check can still fail: with 'Show more tabs' renamed in a copy of out/renderer/assets/Tabs-*.js, npm run smoke recorded the same problem (restored after; xvfb-run then exited 5 on 'problem while cleaning up temporary directory'). Gates on 9852132: npx electron-vite build passed; npm run smoke -- --flows passed (54 route visits, 12 client-file tabs, 13 settings sections, 71 screenshots; flows 2 of 2); npm run gate passed (typecheck 23.9 s, lint 1.6 s, tests related to the 7 changed files 109.6 s).
+
+- [x] P4.19 E2E: issue an invoice and record its receipt — fe9eecc
   - Why: R-13
   - Files: `e2e/flows/invoice-to-receipt.mjs` (new)
   - Depends on: P4.18
@@ -8224,8 +8235,19 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke -- --flows`
   - Branch: `test/e2e-flows`
   - Commit: `test(work): drive an invoice through to its receipt end to end`
+  - Note: Finished the earlier run's e2e/flows/invoice-to-receipt.mjs: through the screens, Clients → Add a client (Add and open; the message and the client file), the Work tab's Record work (a £1,200 fixed fee, seen in the unbilled work), Bill unbilled (the draft at £1,440.00), Save and issue… (the question, the message with its number, a Receipt on the Work tab), Billing's Owed tile at £1,440.00, Receipt on the invoice (£1,440.00 still owed and filled in; the message), then Billing's Owed tile back at £0.00 and the receipt on its Receipts tab: 21 things seen, 5 screenshots in test-results/flows/invoice-to-receipt/. Two locators of the earlier run were wrong and were fixed against the screen: the Owed tile's name has spaces between its parts, and a client row (role row, 'Open <name>') opens the file, not a button. The flow can fail: with owedPence swapped for invoicedPence in a copy of out/main/index.js it stopped at 'Billing's Owed figure back at £0.00' (restored after). Its first five runs found a real defect, filed and fixed as P4.19a (run 2 stopped at 'a message that Alder Fields Ltd was added'; runs 1, 3, 4 and 5 passed); after P4.19a, five runs in a row passed (17, 17, 19, 21, 22 s). Gates on 9306f0a: npx electron-vite build passed; npm run smoke -- --flows passed (smoke as before: 54 route visits, 12 client-file tabs, 13 settings sections; flows 1 of 1); npm run gate passed (typecheck 38.5 s, lint 1.7 s, related tests 109.3 s).
 
-- [ ] P4.20 E2E: mark a deadline filed and reopen it
+- [x] P4.19a Keep Add a client the same dialog when the first client fills the list — 9306f0a
+  - Why: R-13; found by P4.19's flow on 3 Dec 2026 (the second of its first five runs). On a practice with no clients yet, Add and open added the client but left the dialog open and empty, with no message and no client file: `clients.quickAdd`'s mutation waits for the list to refresh (`useApiMutation`, `src/renderer/src/lib/api.ts`) before its own follow-up (the message, closing, opening the file, `useQuickAddDialog.ts`); the refreshed list turns `ClientsScreenView`'s empty-state branch into the list branch, which renders the dialog slot at another place, so React puts a new dialog there and the old one's follow-up never runs. Whether the follow-up runs first is a race (it did in four runs in five). Nothing tells the person the client was added, so they may add it again.
+  - Files: `src/renderer/src/screens/clients/ClientsScreenView.tsx`, `tests/renderer/clients/screens.test.tsx`
+  - Depends on: none
+  - Acceptance: the dialog slot is the same element in every branch of the view (keyed), so a dialog open over the empty screen stays mounted, with what was typed, when the list appears behind it. A test opens Add a client on the empty screen, types a name, refreshes the list to one client, and finds the name still typed (it fails without the key: the field comes back empty). No change to the dialog, its hook or `api.ts`.
+  - Verify: `node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run tests/renderer/clients/screens.test.tsx`, `npx electron-vite build`, `npm run smoke -- --flows`, `npm run gate`
+  - Branch: `test/e2e-flows`
+  - Commit: `fix(clients): keep Add a client the same dialog when the first client fills the list`
+  - Note: Keyed the dialog slot in ClientsScreenView (one Fragment key="dialogs" used in the load-problem, empty and list branches), so Add a client stays the same dialog when the first client turns the empty screen into the list; nothing else changed (the dialog, its hook and api.ts as they were). Found by P4.19's flow: in the second of its first five runs the client was added but the dialog stayed open and empty, with no message and no client file (failure.png showed the list with the one client behind an empty Add a client dialog still offering CL0001). The new test in tests/renderer/clients/screens.test.tsx (types a name in the dialog over the empty screen, refreshes the list to one client, finds the name still typed) failed before the fix (expected '' to be 'Alder Fields Ltd') and passes after. Gates on 9306f0a: the screens test 24 of 24; npx electron-vite build passed; P4.19's flow then passed five runs in five (17, 17, 19, 21, 22 s); npm run smoke -- --flows passed (smoke: 54 route visits, 12 client-file tabs, 13 settings sections; flows 1 of 1); npm run gate passed on its second run (typecheck 38.5 s, lint 1.7 s, tests related to the 6 changed files 109.3 s, 839 tests in 60 files); its first run had one timing failure, slots.test.tsx 'route forecast draws its screen with an h1' at a load average of 15.6 on 4 processors, which passed on its own (69 of 69).
+
+- [x] P4.20 E2E: mark a deadline filed and reopen it — 897c4ad
   - Why: R-13
   - Files: `e2e/flows/deadline-filed.mjs` (new)
   - Depends on: P4.18
@@ -8233,8 +8255,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke -- --flows`
   - Branch: `test/e2e-flows`
   - Commit: `test(compliance): file and reopen a deadline end to end`
+  - Note: Added e2e/flows/deadline-filed.mjs: through the screens, Clients → Add a client (a company, Add and open), its Deadlines tab → Add a deadline (Annual accounts, the period ended 240 days ago, due in 30 days, with why; the message), then Deadlines: the accounts in the open list, Mark filed on the row (the date filed already today in London, a reference; the message), the row gone from the open list; Filed and not needed: the row there with its status Filed; Reopen (the message), the row gone from the filed ones; Open: the row back with Mark filed. 14 things seen, 4 screenshots in test-results/flows/deadline-filed/. Dates are worked out from today in London, so it runs on any day. The flow can fail: with reopening made to leave the status as it was in a copy of out/main/index.js it stopped at 'reopen the accounts' (restored after). Five runs in a row passed (14, 13, 15, 16, 14 s). Gates: npx electron-vite build passed; the first npm run smoke -- --flows had the flows passing 2 of 2 but the smoke test failing at its known unsteady step (Show more tabs), filed and fixed as P4.18a; on 9852132 npm run smoke -- --flows passed (54 route visits, 12 client-file tabs, 13 settings sections; flows 2 of 2, deadline-filed in 13 s); npm run gate passed (typecheck 23.9 s, lint 1.6 s, related tests 109.6 s).
 
-- [ ] P4.21 E2E: record an AML check
+- [x] P4.21 E2E: record an AML check — 69dc3de
   - Why: R-13
   - Files: `e2e/flows/aml-check.mjs` (new)
   - Depends on: P4.18
@@ -8242,8 +8265,9 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke -- --flows`
   - Branch: `test/e2e-flows`
   - Commit: `test(aml): record an AML check end to end`
+  - Note: Added e2e/flows/aml-check.mjs: through the screens, Clients → Add a client (Add and open); AML: the client's row says no check yet, and opens the client's AML tab ('No check recorded yet'); Record customer due diligence with a passport, a made-up number, seen in person, screened clear, verified (the message); the standing card then says In date with the document number as dots and the number nowhere on the screen; Show the ID document number shows it at once, the partner having given their password at setup moments before (the P1.57 rule, OD-7: a manager or partner with a password given in the last 5 minutes), and Hide puts the dots back; AML: the row now says in date; Security → Audit log: 'Looked at the ID document number on the customer due diligence of Cedar Lodge Ltd' recorded, without the number. 15 things seen, 5 screenshots in test-results/flows/aml-check/. The password question after 5 minutes isn't reached (a flow can't wait that long, and nothing in the app ends a proof early but signing out, after which signing in gives a new one); tests/renderer/aml/screens.test.tsx and tests/main/aml/checks.test.ts hold it. The flow can fail: with aml.reveal returning an empty value in a copy of out/main/index.js it stopped at 'show the number', and with the audit line's wording changed at 'find the look in the audit log' (restored after each). Five runs in a row passed (14, 18, 16, 18, 17 s). Gates on 69dc3de: npx electron-vite build passed; npm run smoke -- --flows passed (54 route visits, 12 client-file tabs, 13 settings sections; flows 3 of 3, aml-check in 15 s); npm run gate passed (typecheck 24.2 s, lint 1.2 s, tests related to the 8 changed files 97.8 s).
 
-- [ ] P4.22 E2E: back up and restore
+- [x] P4.22 E2E: back up and restore — 4aed526
   - Why: R-13; `02_AppFlow.md` §13.3
   - Files: `e2e/flows/backup-restore.mjs` (new)
   - Depends on: P4.18
@@ -8251,6 +8275,16 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke -- --flows`
   - Branch: `test/e2e-flows`
   - Commit: `test(backup): back up and restore end to end`
+  - Note: Added e2e/flows/backup-restore.mjs: through the screens, Clients → Add a client (Elm Street Ltd, with an email address); Settings → Backups → Back up now (the message; the list has it, backed up by the partner, holding 1 client); a second client added (the list says Current · 2); Settings → Backups → Restore on that backup and Prepare the restore (no password question: the partner gave it at setup moments before; the message 'The restore is ready', the banner 'A restore is waiting…' with Restart now); then the app closed and started again on the same data folder, as a person would quit and open it (Restart now relaunches through app.relaunch(), a copy Playwright can't drive, so it is seen but not pressed); sign in; the notice 'Restored the backup made …' (with the safety copy's name); Clients: Elm Street Ltd still CL0001, Hazel Grove Ltd gone, Current · 1; Edit → Contact shows the email address kept; Cancel. 22 things seen, 5 screenshots in test-results/flows/backup-restore/. The flow can fail: with applyPendingRestore made to return at once in a copy of out/main/index.js it stopped at 'start the app again, and sign in' (restored after). Five runs in a row passed (20, 18, 24, 23, 20 s). Found on the way and filed open as P4.22a: after the restore Settings → Backups lists no backups (Last backup None yet, Backups kept 0), though the files are still there. Gates on 7ba2e2a (code as at 4aed526): npx electron-vite build passed; npm run smoke -- --flows passed (54 route visits, 12 client-file tabs, 13 settings sections; flows 4 of 4, backup-restore in 29 s); npm run gate passed (typecheck 37.0 s, lint 1.4 s, tests related to the 9 changed files 107.6 s).
+
+- [ ] P4.22a Keep the list of backups after a restore
+  - Why: R-13; found by P4.22's flow on 3 Dec 2026. After a backup is restored, Settings → Backups says Last backup *None yet*, Backups kept *0* and Next automatic backup *Due now*, although the backup just restored, and any made since, are still in the backup folder (screenshot kept from P4.22's run, `restored-notice.png`). The list is the `backups` table (`listBackups`, `src/main/backup/service.ts`), and the database swapped in at start-up (`applyStagedRestore`, `src/main/backup/restore.ts`) is the snapshot each backup takes before its own row is written, so a restore forgets that backup and every later one. Then the backup just restored can't be restored again from the list (only with Restore from a file), automatic backups the list no longer has are never pruned (the newest 14 are kept), the last-backup warnings start again from nothing, and the backup due is made at once. Whether the rows are carried over from the database being replaced (its safety copy) or the list is rebuilt from the backup folder's files is a choice for the task.
+  - Files: `src/main/backup/restore.ts` or `src/main/backup/service.ts`, `tests/main/backup/startup-and-system.test.ts` (or `engine.test.ts`); `docs/04_TRD.md` (the backup section says what a restore keeps of the list)
+  - Depends on: none
+  - Acceptance: after a restore is swapped in, the list of backups holds every backup the list held before the restore whose file is still in the backup folder (the one restored among them, still marked as made by whoever made it), and Last backup and the next automatic backup follow from that list; a test restores a backup made before two others and finds all three listed. Nothing else about a restore changes.
+  - Verify: `node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run tests/main/backup`, `npx electron-vite build`, `npm run smoke -- --flows`, `npm run gate`
+  - Branch: `fix/backup-list-after-restore`
+  - Commit: `fix(backup): keep the list of backups after a restore`
 
 - [ ] P4.23 Run the flows in CI
   - Why: R-13; GAP-TRD-23

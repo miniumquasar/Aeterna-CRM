@@ -7,7 +7,7 @@
  * Separation; 03_UI_Spec §7.1): everything it shows and does comes from
  * useClientsScreen(). Owned by the clients domain.
  */
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, ClipboardList, ClipboardPaste, FileSpreadsheet, SearchX, UserPlus, Users, X } from 'lucide-react'
 import type { ClientListItem } from '@shared/contracts/clients'
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, CLIENT_VIEW_LABELS, isNoLongerStatus } from '@shared/domain/client-status'
@@ -148,12 +148,17 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
     </PageHeader>
   )
 
+  // Keyed, so the dialog open over the screen stays the same one when the screen changes shape under it: the first
+  // client added turns the empty screen into the list before Add and open closes the dialog and opens their file, and a
+  // dialog put back new there would lose what was typed and that last step (P4.19a).
+  const dialogSlot = <Fragment key="dialogs">{dialogs}</Fragment>
+
   if (s.problem) {
     return (
       <>
         {header}
         <LoadProblem title="The client list couldn’t be loaded" error={s.problem.error} onRetry={s.problem.retry} retrying={s.problem.retrying} />
-        {dialogs}
+        {dialogSlot}
       </>
     )
   }
@@ -163,7 +168,7 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
       <>
         {header}
         <NoClientsYet canImport={s.canImport} partner={s.partner} staff={s.staff} onAdd={s.startAdding} onPaste={s.startPasting} onImport={s.openImport} />
-        {dialogs}
+        {dialogSlot}
       </>
     )
   }
@@ -280,7 +285,7 @@ export function ClientsScreenView({ searchBox, tableArea, dialogs, ...s }: Clien
           <Kbd>/</Kbd> search · <Kbd keys={['↑', '↓']} /> move · <Kbd>Enter</Kbd> open · <Kbd>Space</Kbd> tick · <Kbd>N</Kbd> add a client
         </p>
       )}
-      {dialogs}
+      {dialogSlot}
     </>
   )
 }

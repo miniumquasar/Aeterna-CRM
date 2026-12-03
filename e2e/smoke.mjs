@@ -52,17 +52,12 @@
  * open after the sign-out, so the run checks that aeterna.db-wal is still
  * there 5 seconds on instead, and everything else as above.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { _electron as electron } from 'playwright'
+import { join } from 'node:path'
 import { tsImport } from 'tsx/esm/api'
+import { closedDataTouches, firstRun, launchApp, root, signIn, signOut, watchedWindow } from './launch.mjs'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const require = createRequire(import.meta.url)
-const electronPath = require('electron')
 const shots = join(root, 'test-results', 'smoke')
 rmSync(shots, { recursive: true, force: true })
 mkdirSync(shots, { recursive: true })
@@ -79,81 +74,27 @@ const dataDir = mkdtempSync(join(tmpdir(), 'aeterna-smoke-'))
 const keepOpen = process.argv.slice(2).includes('keep-open')
 if (keepOpen) writeFileSync(join(dataDir, 'keep-open'), '')
 const walFile = join(dataDir, 'aeterna.db-wal')
-const appLog = join(dataDir, 'logs', 'app.log')
-const OPENED_WITH_NOBODY = 'opened with nobody signed in'
+const PARTNER = { firm: 'Smoke Test Practice LLP', name: 'Sam Smoke', username: 'sam.smoke', password: 'a smoke test password' }
 const problems = []
 const visited = []
-const env = { ...process.env, AETERNA_DATA_DIR: dataDir }
-delete env.ELECTRON_RENDERER_URL
-delete env.ELECTRON_RUN_AS_NODE
-
-const args = []
-if (process.platform === 'linux' && process.getuid?.() === 0) args.push('--no-sandbox')
-args.push('--disable-dev-shm-usage', '.')
 
 const step = (text) => console.log(`smoke: ${text}`)
 let app
 try {
-  app = await electron.launch({ executablePath: electronPath, args, cwd: root, env, timeout: 60_000 })
-  app.process().stdout?.on('data', (d) => process.env.SMOKE_VERBOSE && process.stdout.write(`[main] ${d}`))
-  app.process().stderr?.on('data', (d) => process.env.SMOKE_VERBOSE && process.stderr.write(`[main] ${d}`))
-  const page = await app.firstWindow()
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') problems.push(`console error: ${msg.text()}`)
-  })
-  page.on('pageerror', (err) => problems.push(`page error: ${err.message}`))
-  page.setDefaultTimeout(20_000)
+  app = await launchApp(dataDir)
+  const page = await watchedWindow(app, problems)
 
   // ── 1. First run ────────────────────────────────────────────────────────
+  // The wizard's steps are firstRun()'s (e2e/launch.mjs), which the flows share; a picture is kept of each screen it names.
   step('first-run wizard')
-  // The splash covers the window for under a second at each start.
-  await page.getByTestId('splash').waitFor({ state: 'detached' }).catch(() => undefined)
-  // With the firstRunChoice switch on (src/shared/several-pcs.ts) the wizard first asks whether the
-  // practice already uses the app (07 §41): answer "Start a new practice". With it off, Firm details comes first.
-  const newPractice = page.getByTestId('first-run-new')
-  const thisPc = page.getByTestId('data-place-this-pc')
-  const firmName = page.getByTestId('setup-firm-name')
-  await newPractice.or(thisPc).or(firmName).first().waitFor()
-  if (await newPractice.isVisible()) {
-    await page.mouse.move(1, 1)
-    await page.screenshot({ path: join(shots, 'setup-first-run.png') })
-    await newPractice.click()
-  }
-  // With the networkFolders switch on (off until P9.59) a new practice is then asked where its data will
-  // live (07 §56.1, question 2): answer "On this PC". With it off, Firm details comes next.
-  await thisPc.or(firmName).first().waitFor()
-  if (await thisPc.isVisible()) {
-    await page.mouse.move(1, 1)
-    await page.screenshot({ path: join(shots, 'setup-data-place.png') })
-    await thisPc.click()
-  }
-  await firmName.fill('Smoke Test Practice LLP')
-  // The pointer off the form, so no field shows its hover border.
-  await page.mouse.move(1, 1)
-  await page.screenshot({ path: join(shots, 'setup-firm.png') })
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByTestId('setup-partner-name').fill('Sam Smoke')
-  await page.getByTestId('setup-partner-username').fill('sam.smoke')
-  await page.getByTestId('setup-partner-password').fill('a smoke test password')
-  await page.getByTestId('setup-partner-confirm').fill('a smoke test password')
-  await page.getByRole('button', { name: 'Create partner account' }).click()
-  for (const title of ['Recovery sheet', 'Vault passphrase', 'Trial or licence', 'Import']) {
-    await page.locator('#setup-step-title', { hasText: title }).waitFor()
-    await page.getByRole('button', { name: 'Skip for now' }).click()
-  }
-  await page.locator('#setup-step-title', { hasText: 'Ready' }).waitFor()
-  await page.screenshot({ path: join(shots, 'setup-done.png') })
-  await page.getByTestId('setup-finish').click()
-  await page.getByTestId('title-bar').waitFor()
-  await page.getByTestId('firm-name').filter({ hasText: 'Smoke Test Practice LLP' }).waitFor()
+  await firstRun(page, PARTNER, (name) => page.screenshot({ path: join(shots, `${name}.png`) }))
 
   // ── 2. Sign out, sign in ─────────────────────────────────────────────────
   step('sign out and sign in')
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await page.getByTestId('sign-in-username').waitFor()
+  await signOut(page)
   // Three seconds after the last sign-out the practice's data closes: checkpointed and closed, the .db file alone (07 §53.6).
   // With keep-open it stays open, as before, and its -wal file with it.
-  const firmOnSignIn = page.locator('#sign-in-title', { hasText: 'Smoke Test Practice LLP' })
+  const firmOnSignIn = page.locator('#sign-in-title', { hasText: PARTNER.firm })
   if (keepOpen) {
     await page.waitForTimeout(5_000)
     if (!existsSync(walFile)) problems.push('with keep-open, aeterna.db-wal was gone 5 seconds after signing out: the data closed')
@@ -170,14 +111,12 @@ try {
   await page.getByRole('button', { name: 'Back to the sign-in page' }).click()
   await page.getByTestId('sign-in-username').waitFor()
   await firmOnSignIn.waitFor({ timeout: 5_000 }).catch(() => problems.push('the sign-in page didn’t show the firm’s name after the invitation page'))
-  await page.getByTestId('sign-in-username').fill('sam.smoke')
+  await page.getByTestId('sign-in-username').fill(PARTNER.username)
   await page.getByTestId('sign-in-password').fill('not the password')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByRole('alert').filter({ hasText: 'don’t match' }).waitFor()
   await page.screenshot({ path: join(shots, 'sign-in.png') })
-  await page.getByTestId('sign-in-password').fill('a smoke test password')
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByTestId('title-bar').waitFor()
+  await signIn(page, PARTNER)
 
   // A made-up client, so the client file and its tabs are drawn with a record rather than only 'not found'.
   step('a made-up client')
@@ -283,8 +222,9 @@ try {
   await page.getByRole('tab', { name: 'Overview', selected: true }).waitFor()
   await settled('the client file’s Overview tab')
   await stripStill()
+  // The chevron is drawn from the strip's scroll listener, a frame after the strip moved (useTabs()), so wait for it.
   const more = page.getByRole('button', { name: 'Show more tabs' })
-  if (await more.count()) {
+  if (await more.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
     await more.click()
     await page.getByRole('button', { name: 'Show earlier tabs' }).waitFor()
     await stripStill()
@@ -403,14 +343,7 @@ try {
 } finally {
   await app?.close().catch(() => undefined)
   // Nothing this design didn't foresee touched the closed database (07 §53.11).
-  try {
-    const touched = readFileSync(appLog, 'utf8')
-      .split('\n')
-      .filter((line) => line.includes(OPENED_WITH_NOBODY))
-    for (const line of touched) problems.push(`logs/app.log: ${line.trim()}`)
-  } catch (err) {
-    problems.push(`logs/app.log couldn’t be read: ${err instanceof Error ? err.message : String(err)}`)
-  }
+  problems.push(...closedDataTouches(dataDir))
   rmSync(dataDir, { recursive: true, force: true })
 }
 

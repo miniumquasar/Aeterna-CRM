@@ -67,6 +67,7 @@ from the renderer; the renderer never imports from `@main`.
 | `npm test` | vitest, run under Electron's own Node so the one native SQLite build serves tests and app (`scripts/electron-node.mjs`) |
 | `npm run build` | typecheck, lint, test, then `electron-vite build` |
 | `npm run smoke` | Playwright launches `out/` under xvfb, sets up and signs in, visits every route, tab and section and the steps `e2e/smoke.mjs`'s header lists; fails on a renderer error, a screen still loading after 8 s, a figure still counting after 3 s, a failed made-up client, no *Show more tabs*, Settings not shown from the top, or a run that stops (TRD §12.3) |
+| `npm run smoke -- --flows` | the smoke test, then each flow in `e2e/flows/*.mjs` as its own run of the app on a new data folder: one piece of work driven through the real screens (`runFlow()`, `e2e/launch.mjs`); pictures and reports in `test-results/flows/` (TRD §12.3) |
 | `npm run dist:win` | build, then electron-builder NSIS x64 |
 | `npm run licence -- <cmd>` | vendor key tool |
 
