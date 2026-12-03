@@ -14,12 +14,14 @@ the foundation settled while it was being built.
   tests related to the files that differ from the integration branch (`vitest related`; set
   `GATE_BASE` to compare with another branch). It prints one line for each check (pass or fail,
   the name, the seconds), and a failing check prints only its failing lines. `npm run gate -- --full`
-  is a branch's check at its merge: typecheck, lint, the full `npm test` and the `electron-vite`
-  build. The exit code is 1 when a check fails. Type-checking is incremental; its build-info files
+  is a branch's check at its merge: typecheck, lint, the full `npm test` with `--coverage`, held to
+  the floors in `vitest.config.ts` (TRD §12.2; P4.3a), and the `electron-vite` build. The exit code is 1 when a check fails. Type-checking is incremental; its build-info files
   and the lint cache live under `node_modules/.cache/`, which git ignores. `npm run build` and
   `npm run precommit` are unchanged.
 - For the smoke test: `npx electron-vite build`, then `npm run smoke` (xvfb is used when there
-  is no display). Never run `playwright install`.
+  is no display); `npm run smoke -- --flows` runs it and then the end-to-end flows in
+  `e2e/flows/` (P4.18, TRD §12.3), as CI's `checks` job does (P4.23). Never run
+  `playwright install`.
 
 ## Handlers and contracts
 
@@ -122,6 +124,11 @@ the foundation settled while it was being built.
 - Lint: react-hooks v7 recommended rules are errors — no synchronous setState in an effect body,
   no reading `ref.current` during render, no reassigning variables inside JSX map callbacks. The
   renderer cannot import electron, `@main/*` or `node:*`. Shared code imports neither process.
+  jsx-a11y's recommended rules are errors on the renderer (P4.12): React's `autoFocus` is
+  refused, so a surface marks its first control `data-autofocus` (`lib/focus.ts`). The renderer
+  and shared code can't import a Node built-in by its bare name (`fs` as well as `node:fs`), the
+  preload imports neither main nor the renderer (P4.14), and an import cycle in `src/main` is an
+  error (`tools/lint/import-cycles.mjs`; P4.14, P4.14b).
 - Smoke expectations: every route renders an h1 (`PageHeader`) inside `main` and settles any
   `role=status` Loading within 8 seconds, with zero `console.error`; a stat tile stops counting
   within 3 seconds; the made-up client is saved; the client file's tab strip offers *Show more

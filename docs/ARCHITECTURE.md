@@ -62,7 +62,7 @@ from the renderer; the renderer never imports from `@main`.
 | Script | Does |
 | --- | --- |
 | `npm run dev` | electron-vite dev |
-| `npm run typecheck` | `tsc --noEmit` for `tsconfig.node.json` (main, preload, shared, tools, tests, scripts) and `tsconfig.web.json` (renderer, shared, and `tests/renderer`, which need the DOM) |
+| `npm run typecheck` | `tsc --noEmit` for `tsconfig.node.json` (main, preload, shared, tools, tests and the config files), `tsconfig.web.json` (renderer, shared, and `tests/renderer`, which need the DOM) and `tsconfig.scripts.json` (`scripts/**/*.mjs` and `e2e/**/*.mjs`, checked from their JSDoc; P4.16, P4.16e) |
 | `npm run lint` | ESLint, 0 errors required |
 | `npm test` | vitest, run under Electron's own Node so the one native SQLite build serves tests and app (`scripts/electron-node.mjs`) |
 | `npm run build` | typecheck, lint, test, then `electron-vite build` |
@@ -71,7 +71,7 @@ from the renderer; the renderer never imports from `@main`.
 | `npm run dist:win` | build, then electron-builder NSIS x64 |
 | `npm run licence -- <cmd>` | vendor key tool |
 
-`postinstall` runs `electron-builder install-app-deps` so the native module matches Electron, and `prepare` points git's `core.hooksPath` at `.githooks/`, whose `pre-commit` runs `npm run precommit`: the secret scan (`scripts/secret-scan.mjs`), typecheck and lint. Outside a git checkout `prepare` does nothing, and says nothing.
+`postinstall` runs `electron-builder install-app-deps` so the native module matches Electron, and `prepare` points git's `core.hooksPath` at `.githooks/`, whose `pre-commit` runs `npm run precommit`: the secret scan (`scripts/secret-scan.mjs`), typecheck and lint; then the tests related to the staged source files (`npm run precommit:tests`, `vitest related`; P4.2), and a failing one refuses the commit. Outside a git checkout `prepare` does nothing, and says nothing.
 
 ## The IPC contract
 

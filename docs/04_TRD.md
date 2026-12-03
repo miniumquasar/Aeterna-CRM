@@ -117,7 +117,7 @@ The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-
 | `@vitest/coverage-v8` | 5.1.0 | Coverage on `npm test -- --coverage`, held to the floors in `vitest.config.ts` (P4.3, §12.2) |
 | `jsdom` | 30.1.2 | DOM environment for renderer tests |
 | `@testing-library/react` / `dom` / `user-event` | 16.3.3 / 10.4.2 / 14.6.7 | Component tests |
-| `playwright` | 1.63.0 | `_electron` smoke test (`e2e/smoke.mjs`) |
+| `playwright` | 1.63.0 | `_electron` smoke test (`e2e/smoke.mjs`) and the end-to-end flows (`e2e/launch.mjs`, `e2e/flows/`; P4.18, §12.3) |
 | `electron-builder` | 26.17.0 | Packaging (NSIS; dmg configured) |
 | `eslint` / `@eslint/js` | 9.39.5 / 9.39.5 | Lint |
 | `typescript-eslint` | 8.71.1 | TS lint rules |
@@ -1161,7 +1161,7 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 | Script | Runs | In CI? |
 |---|---|---|
 | `dev` | `electron-vite dev` | — |
-| `typecheck` | `tsc --noEmit` on both projects | yes (both jobs) |
+| `typecheck` | `tsc --noEmit` on the three projects, `tsconfig.node.json`, `tsconfig.web.json` and `tsconfig.scripts.json` (P4.16e, §3.1) | yes (both jobs) |
 | `lint` | `eslint .` | yes |
 | `test` | `node scripts/electron-node.mjs node_modules/vitest/vitest.mjs run` | yes: `checks` runs `npm test -- --coverage`, held to the floors of §12.2 (P4.3a, `.github/workflows/build.yml:78`); the Windows job runs plain `npm test` |
 | `build` | `typecheck && lint && test && electron-vite build` | Windows job runs the parts separately |
