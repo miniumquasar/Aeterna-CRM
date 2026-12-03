@@ -100,7 +100,7 @@ export function SubmissionDialogView({
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Kind of return" error={errors.kind ?? null}>
-            <Select value={kind} onChange={onKind} options={KIND_OPTIONS} autoFocus={focusKind} />
+            <Select value={kind} onChange={onKind} options={KIND_OPTIONS} data-autofocus={focusKind} />
           </Field>
           {byTaxYear ? (
             <Field label="Tax year" required={periodRequired} hint={taxYearHint ?? 'Like 2025-26'} error={errors.taxYear ?? null}>
