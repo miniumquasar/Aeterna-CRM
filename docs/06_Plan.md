@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/e2e-flows`, from the integration branch at `f61b56a`; the app's code is as at `9306f0a` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/e2e-flows`, from the integration branch at `f61b56a`; the app's code is as at `9852132` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 3 of 35 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 4 of 35 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1357 of 1453 done** |
+| **All** | | **1358 of 1453 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (332 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (333 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8077,7 +8077,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(release): add an e2e flow runner beside the smoke test`
   - Note: Added e2e/launch.mjs (the launch, first-run wizard, sign-in and sign-out, logs/app.log check and runFlow(), the flow runner, taken out of e2e/smoke.mjs, which now imports them) and --flows in scripts/smoke.mjs: after the smoke test each e2e/flows/*.mjs runs in name order as its own run of the app on a new data folder, whatever the smoke test or the other flows did, and a line for each goes to test-results/flows/report.json; the exit code is the smoke test's when it failed, otherwise 1 when a flow failed. TRD §12.3 and ARCHITECTURE.md describe it. The earlier run's change to src/renderer/src/lib/api.ts and its test were put back: P4.18's Files line doesn't name them (the defect they answer is filed separately when a flow meets it). Gates on cd9fa42: npx electron-vite build passed; npm run smoke passed as before (54 route visits, 12 client-file tabs, 13 settings sections, the same 71 screenshots and report); npm run smoke -- --flows run with two throwaway flows in e2e/flows/ (removed again, not committed): the smoke test passed, the failing one stopped at its step with failure.png, app.log and its report kept, the passing one (which also started the app again on the same folder and met the sign-in page) ran after it, report.json held both and the run exited 1; npm run gate passed (typecheck 48.8 s, lint 119.4 s, tests related to the 3 changed files 17.9 s).
 
-- [ ] P4.18a Wait for Show more tabs in the smoke test
+- [x] P4.18a Wait for Show more tabs in the smoke test — 9852132
   - Why: R-13; the smoke test's one unsteady step, seen again on 3 Dec 2026 in P4.20's `npm run smoke -- --flows` (once in about ten runs before, and nobody had found why): it failed with "the client file’s tab strip had no Show more tabs to press", yet `client-file-tabs.png`, taken straight after the check, shows the strip back at Overview with the Show more tabs chevron at its right end. `e2e/smoke.mjs` asks `await more.count()`, which looks once and doesn't wait. The chevrons come from `useTabs()` (`src/renderer/src/lib/design/tabs.ts`): choosing Overview sets the strip's `scrollLeft` back to 0 at once, and the edges are measured in the strip's `scroll` listener, which runs at the next frame; `stripStill()` sees `scrollLeft` already still, so on a busy machine the check runs before the frame that draws the chevron. The app is right; the test asks too early.
   - Files: `e2e/smoke.mjs`
   - Depends on: P4.18
@@ -8085,6 +8085,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke -- --flows`, `npm run gate`
   - Branch: `test/e2e-flows`
   - Commit: `test(release): wait for Show more tabs in the smoke test`
+  - Note: e2e/smoke.mjs now waits up to 5 seconds for Show more tabs (more.waitFor, then true or false) where it looked once with more.count(); nothing else in the smoke test changed. Found on 3 Dec 2026 in P4.20's first npm run smoke -- --flows: the smoke test failed with 'the client file’s tab strip had no Show more tabs to press' while client-file-tabs.png, taken straight after, showed the strip at Overview with the chevron at its right end (useTabs() measures the edges in the strip's scroll listener, a frame after the strip moved; stripStill() had already seen scrollLeft still). That run's screenshots and log are kept outside the repository. The check can still fail: with 'Show more tabs' renamed in a copy of out/renderer/assets/Tabs-*.js, npm run smoke recorded the same problem (restored after; xvfb-run then exited 5 on 'problem while cleaning up temporary directory'). Gates on 9852132: npx electron-vite build passed; npm run smoke -- --flows passed (54 route visits, 12 client-file tabs, 13 settings sections, 71 screenshots; flows 2 of 2); npm run gate passed (typecheck 23.9 s, lint 1.6 s, tests related to the 7 changed files 109.6 s).
 
 - [x] P4.19 E2E: issue an invoice and record its receipt — fe9eecc
   - Why: R-13
