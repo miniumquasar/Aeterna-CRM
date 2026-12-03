@@ -7,11 +7,25 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import globals from 'globals'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
+import { builtinModules } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import importCycles from './tools/lint/import-cycles.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
 
 const noRecovered = {
   group: ['**/recovered-from-claude-chat/**'],
   message: 'Port from recovered-from-claude-chat/; never import from it.'
 }
+
+// Node's built-in modules by their bare names (`fs`, `path`, `fs/promises`,
+// …), refused by exact name for code that runs in the browser (P4.14,
+// GAP-TRD-08); a `node:` name is refused by the `node:*` pattern beside it.
+const bareBuiltins = (message) => builtinModules.filter((name) => !name.startsWith('node:')).map((name) => ({ name, message }))
+const noNodeApis = (message) => ({ group: ['node:*'], message })
+
+const noRenderer = { group: ['@renderer/*', '**/src/renderer/**'], message: 'Main and preload never import from the renderer.' }
 
 // React's hooks that hold state or run effects, as an esquery regex: the
 // presenter rule below refuses a call under one of these names.
@@ -71,12 +85,13 @@ export default tseslint.config(
         {
           paths: [
             { name: 'electron', message: 'The renderer reaches the main process only through lib/api.ts.' },
-            { name: 'better-sqlite3-multiple-ciphers', message: 'The renderer never touches the database.' }
+            { name: 'better-sqlite3-multiple-ciphers', message: 'The renderer never touches the database.' },
+            ...bareBuiltins('The renderer has no Node APIs.')
           ],
           patterns: [
             noRecovered,
             { group: ['@main/*', '**/src/main/**'], message: 'The renderer never imports from the main process.' },
-            { group: ['node:*'], message: 'The renderer has no Node APIs.' }
+            noNodeApis('The renderer has no Node APIs.')
           ]
         }
       ]
@@ -145,13 +160,27 @@ export default tseslint.config(
       ]
     }
   },
-  // Main and preload never import the renderer; shared code imports neither side.
+  // Main and preload never import the renderer, and the preload never imports
+  // main (P4.14): it takes only electron and @shared. Shared code imports
+  // neither side.
   {
-    files: ['src/main/**', 'src/preload/**'],
+    files: ['src/main/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [noRecovered, noRenderer] }]
+    }
+  },
+  {
+    files: ['src/preload/**'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [noRecovered, { group: ['@renderer/*', '**/src/renderer/**'], message: 'Main and preload never import from the renderer.' }] }
+        {
+          patterns: [
+            noRecovered,
+            noRenderer,
+            { group: ['@main/*', '**/src/main/**'], message: 'The preload takes only electron and @shared; it never imports from the main process.' }
+          ]
+        }
       ]
     }
   },
@@ -161,10 +190,14 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: [{ name: 'electron', message: 'Shared code runs in both processes; keep Electron out of it.' }],
+          paths: [
+            { name: 'electron', message: 'Shared code runs in both processes; keep Electron out of it.' },
+            ...bareBuiltins('Shared code is built into the renderer too; keep Node APIs out of it.')
+          ],
           patterns: [
             noRecovered,
-            { group: ['@main/*', '@renderer/*', '**/src/main/**', '**/src/renderer/**'], message: 'Shared code imports neither process.' }
+            { group: ['@main/*', '@renderer/*', '**/src/main/**', '**/src/renderer/**'], message: 'Shared code imports neither process.' },
+            noNodeApis('Shared code is built into the renderer too; keep Node APIs out of it.')
           ]
         }
       ]
@@ -212,6 +245,19 @@ export default tseslint.config(
           message: 'Contracts take only types from src/shared/domain (import type), so they cannot pass its rules on (docs/04_TRD.md §4.5).'
         }
       ]
+    }
+  },
+  // No import cycles in the main process (P4.14, GAP-TRD-08): an import whose
+  // module leads back to the file by imports that run is reported, the chain
+  // named. A rule of our own (tools/lint/import-cycles.mjs), with modules
+  // resolved by TypeScript under tsconfig.node.json, rather than a plugin.
+  // A warning while one cycle stands (ollama.ts and verify.ts in
+  // src/main/integrations/assistant); P4.14b breaks it and makes this an error.
+  {
+    files: ['src/main/**/*.{ts,tsx,mts,cts}'],
+    plugins: { aeterna: importCycles },
+    rules: {
+      'aeterna/no-import-cycle': ['warn', { root: join(HERE, 'src', 'main'), tsconfig: join(HERE, 'tsconfig.node.json') }]
     }
   },
   // Only the preload uses ipcRenderer.
