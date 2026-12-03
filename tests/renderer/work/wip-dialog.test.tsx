@@ -16,7 +16,7 @@ import type { ReactElement } from 'react'
 import type { WipEntry } from '@shared/contracts/work'
 import { todayInLondon } from '@shared/domain/dates'
 import { WipDialog } from '@renderer/screens/work/WipDialog'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { formatDate } from '@renderer/lib/format'
 import { callsTo, installBridge, ok, renderWithApp } from '../clients/kit'
 
