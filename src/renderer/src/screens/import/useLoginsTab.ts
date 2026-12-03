@@ -39,7 +39,7 @@
 import { useState } from 'react'
 import { HELD_REVEAL_ACTIONS, type HeldLoginValue, type HeldRow, type ImportFileToken } from '@shared/contracts/import'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { call, errorMessage, useApiQuery } from '@renderer/lib/api'
 
 /** The workbook chosen on the tab, for its passwords only. */
