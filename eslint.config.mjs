@@ -248,16 +248,16 @@ export default tseslint.config(
     }
   },
   // No import cycles in the main process (P4.14, GAP-TRD-08): an import whose
-  // module leads back to the file by imports that run is reported, the chain
+  // module leads back to the file by imports that run is refused, the chain
   // named. A rule of our own (tools/lint/import-cycles.mjs), with modules
   // resolved by TypeScript under tsconfig.node.json, rather than a plugin.
-  // A warning while one cycle stands (ollama.ts and verify.ts in
-  // src/main/integrations/assistant); P4.14b breaks it and makes this an error.
+  // An error since P4.14b broke the one cycle P4.14 found (ollama.ts and
+  // verify.ts in src/main/integrations/assistant).
   {
     files: ['src/main/**/*.{ts,tsx,mts,cts}'],
     plugins: { aeterna: importCycles },
     rules: {
-      'aeterna/no-import-cycle': ['warn', { root: join(HERE, 'src', 'main'), tsconfig: join(HERE, 'tsconfig.node.json') }]
+      'aeterna/no-import-cycle': ['error', { root: join(HERE, 'src', 'main'), tsconfig: join(HERE, 'tsconfig.node.json') }]
     }
   },
   // Only the preload uses ipcRenderer.
