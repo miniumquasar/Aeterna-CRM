@@ -16,7 +16,7 @@ import type { HmrcClientIdentity, HmrcClientSuggestions, HmrcSuggestionInfo } fr
 import { IdentityView } from '@renderer/screens/hmrc/client/IdentityView'
 import { SuggestionsView } from '@renderer/screens/hmrc/client/SuggestionsView'
 import { useHmrcIdentity } from '@renderer/screens/hmrc/client/useHmrcIdentity'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from '../../clients/kit'
 
 const STAGGER: HmrcSuggestionInfo = {
