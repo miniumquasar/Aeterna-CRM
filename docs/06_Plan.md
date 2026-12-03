@@ -759,6 +759,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
     `npm run typecheck`, `npm run lint` and `npm run gate` pass (typecheck 7.1s, lint 1.2s, related tests 3.5s). Left as minor: a listed advisory npm
     re-rates is excepted at its new severity; two advisories with one package and id collapse to the last; npm's exit status and a signal are not read;
     four mutations of the decision survive the tests.
+  - Note (3 December 2026): the skeptics' remaining findings repaired (59e6e2f). A signal, or an exit status other than 0 and 1, is a fault (exit 2)
+    even after a whole report (npm audit exits 1 whenever it finds anything; any other status is npm killed, crashed or failing on its own error);
+    no output at all is still named as no report, whatever the status (cmd's 9009 when `npm.cmd` can't be found). A high or critical vulnerability
+    whose `via` reaches no advisory that severe is a fault; an error not of the script's own kinds exits 2, not 1; a listed advisory npm re-rates above
+    the list's severity fails, named with the severity it was listed at (each entry must hold a known severity); an advisory printed twice counts at the
+    higher severity; output that is not JSON, or cut off part way, is tried. `npm test -- tests/tools/audit-gate.test.ts` 36 of 36 pass; eight of the
+    thirteen new cases fail on 352c8a7's script (the other five cover behaviour it already had). Of fourteen mutations of the decision and the exit
+    check, twelve fail the tests; the two left change nothing that can happen (`>=` for a repeat at the same severity changes only which title is kept;
+    `status > 1` for "not 0 or 1", as Node gives no negative status, and null only with a signal, checked first). `npm run typecheck` and `npm run lint` pass.
 
 - [ ] P1.10c Run the audit gate in the Build workflow
   - Why: OD-122 (b); P1.10b's script, which `build.yml`'s two audit steps run in place of `npm audit --audit-level=high`, so GitHub's `Build` run passes them with the seventeen assessed `tar` advisories and still fails on any other high or critical one
