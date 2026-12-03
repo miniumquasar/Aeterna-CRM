@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 131 of 131 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 535 of 535 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 68 of 77 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 68 of 78 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 68 of 69 done |
-| **All** | | **1481 of 1501 done** |
+| **All** | | **1481 of 1502 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 144 (144 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 461 (450 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 462 (450 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8178,6 +8178,15 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `fix/startup-log-rotation`
   - Commit: `fix(system): keep two crash reports made in the same millisecond`
   - Note: writeCrashReport (src/main/system/crash-reports.ts) now writes a report whose name is already taken in the folder under the next free one, <name>_2.json, _3 and so on, never over it; _ sorts after ., so the names still sort in the order the reports were made (to the ninth in one millisecond), and the pruning to the newest 50 and listCrashReports' newest first are unchanged. The cause of the flake: a report is named by its millisecond, kind and process, and log-leak.test.ts writes each error it raised as an uncaught error and an unhandled rejection in one go, so the refused recovery sheet's report could be written over by the next error's in the same millisecond. P4.9a's Verify failed 4 times in 33 runs before (each time the UnlockRefused report missing) and 0 in 20, twice, after. A test in tests/main/backup/startup-and-system.test.ts writes three reports in one millisecond and finds three files listed newest first; without the change it fails (1 file, not 3), and with the number put before the dot (-2) it fails on the order; each restored. 04_TRD.md §9.14's Crash reports row says so, and its source lines for the crash dumps are corrected (:98-99; they were already off before). Checks on b2eabb4: npm test -- tests/main/backup/startup-and-system.test.ts tests/main/log-leak.test.ts tests/main/startup-log.test.ts 3 files, 29 tests pass; npm run typecheck pass; npm run gate passed (typecheck 5.5 s, lint 1.7 s, tests related to the 6 changed files 189.1 s). The full test and the build wait for the merge.
+
+- [ ] P4.9c Keep start-up going when app.log can't be moved aside
+  - Why: GAP-TRD-18; found when `fix/startup-log-rotation` was merged on `chore/merge-phase-4` (3 Dec 2026). P4.9a made a failed move of `startup.log` harmless (`StartupRunner.attachLog`, `src/main/startup/steps.ts:35-47`: caught, the old file appended to, a line saying why), but `createFileLogger` (`src/main/app/logger.ts:63-64`) calls `prepare`, which calls `rotateLog` with no catch, and start-up makes the app's logger inside step 2 (`src/main/index.ts:261`). So an `app.log` over 5 MB whose move to `app.log.1` is refused (on Windows, an `app.log.1` held open by another program) ends start-up with the error window, over a log, which `logger.ts` says must never stop the app.
+  - Files: `src/main/app/logger.ts`, `tests/main/startup-log.test.ts`; `docs/04_TRD.md` §9.14
+  - Depends on: P4.9a
+  - Acceptance: when `rotateLog` throws for `app.log`, `createFileLogger` catches it, appends to `app.log` as it is, and the first line it writes is a warning saying that the app log could not be moved to `app.log.1`, so it was appended to, and why (the error's message), as `attachLog` does for `startup.log`; a log that is moved, or needs no move, is handled as before. A test makes the move fail (`app.log.1` a folder that is not empty) and makes the logger inside a start-up step, as step 2 does: the step finishes, the old log is kept, the first new line is the warning and the next is the logger's own; with the catch taken out it fails. `04_TRD.md` §9.14's retention row for `app.log` says so.
+  - Verify: `npm test -- tests/main/startup-log.test.ts tests/main/log-leak.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `chore/merge-phase-4`
+  - Commit: `fix(app): keep start-up going when app.log can't be moved aside`
 
 - [x] P4.10 Measure handlers against a main-thread budget — 282ee29, fc1a6b8
   - Why: GAP-TRD-10 (asks for a main-thread budget in 06_Plan; SQLite and scrypt run on the main thread)
