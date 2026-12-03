@@ -61,7 +61,7 @@ export const OPENED_UNSIGNED = /opened with nobody signed in/i
 
 // ── Pure helpers ────────────────────────────────────────────────────────────
 
-/** Where a per-user (or per-machine) NSIS install of the app puts its program, most likely first. */
+/** Where a per-user (or per-machine) NSIS install of the app puts its program, most likely first. @param {NodeJS.ProcessEnv} env */
 export function installCandidates(env) {
   const out = []
   if (env.LOCALAPPDATA) {
@@ -72,10 +72,10 @@ export function installCandidates(env) {
   return out
 }
 
-/** The entries of `reg query <Uninstall key> /s` output: one object per key, with its values. */
+/** The entries of `reg query <Uninstall key> /s` output: one object per key, with its values. @param {string} text */
 export function parseUninstallEntries(text) {
-  const entries = []
-  let current = null
+  const entries = /** @type {Record<string, string>[]} */ ([])
+  let current = /** @type {Record<string, string> | null} */ (null)
   for (const raw of String(text).split(/\r?\n/)) {
     if (/^HKEY_/i.test(raw.trim())) {
       current = { key: raw.trim() }
@@ -88,19 +88,19 @@ export function parseUninstallEntries(text) {
   return entries
 }
 
-/** The app's own entry: the one whose DisplayName starts with the product's name. */
+/** The app's own entry: the one whose DisplayName starts with the product's name. @param {Record<string, string>[]} entries */
 export function appUninstallEntry(entries) {
   return entries.find((e) => typeof e.DisplayName === 'string' && e.DisplayName.startsWith(PRODUCT)) ?? null
 }
 
-/** The program file: from the uninstall entry's InstallLocation first, else the first candidate that exists. */
+/** The program file: from the uninstall entry's InstallLocation first, else the first candidate that exists. @param {string[]} candidates @param {(path: string) => boolean} exists @param {Record<string, string> | null} [entry] */
 export function findInstalledExe(candidates, exists, entry = null) {
   const located = entry?.InstallLocation ? join(entry.InstallLocation.replace(/^"|"$/g, ''), EXE_NAME) : null
   for (const p of [located, ...candidates]) if (p && exists(p)) return p
   return null
 }
 
-/** The uninstaller's path from an UninstallString such as `"C:\…\Uninstall AETERNA CRM.exe" /currentuser`. */
+/** The uninstaller's path from an UninstallString such as `"C:\…\Uninstall AETERNA CRM.exe" /currentuser`. @param {string | undefined} uninstallString */
 export function uninstallerFrom(uninstallString) {
   if (!uninstallString) return null
   const quoted = /^"([^"]+)"/.exec(uninstallString.trim())
@@ -109,7 +109,7 @@ export function uninstallerFrom(uninstallString) {
   return bare ? bare[1] : null
 }
 
-/** Defender's state from `Get-MpComputerStatus | ConvertTo-Json`: PASS only with real-time protection on. */
+/** Defender's state from `Get-MpComputerStatus | ConvertTo-Json`: PASS only with real-time protection on. @param {string} jsonText */
 export function judgeDefender(jsonText) {
   let s
   try {
@@ -121,11 +121,11 @@ export function judgeDefender(jsonText) {
   return s.RealTimeProtectionEnabled === true ? { status: PASS, reason: `Defender is on (${facts}).` } : { status: FAIL, reason: `Real-time protection is off (${facts}).` }
 }
 
-/** The two switches as written in src/shared/several-pcs.ts, or null when they can't be read. */
+/** The two switches as written in src/shared/several-pcs.ts, or null when they can't be read. @param {string} text */
 export function parseSeveralPcsSwitches(text) {
   const block = /SEVERAL_PCS\s*:\s*SeveralPcsSwitches\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\)/.exec(String(text))?.[1]
   if (!block) return null
-  const read = (name) => {
+  const read = (/** @type {string} */ name) => {
     const v = new RegExp(`\\b${name}\\s*:\\s*(true|false)\\b`).exec(block)?.[1]
     return v === undefined ? null : v === 'true'
   }
@@ -134,18 +134,18 @@ export function parseSeveralPcsSwitches(text) {
   return syncFolderGuard === null || firstRunChoice === null ? null : { syncFolderGuard, firstRunChoice }
 }
 
-/** True when start-up builds the closing controller: src/main/index.ts imports startup/auto-close (P9.32). */
+/** True when start-up builds the closing controller: src/main/index.ts imports startup/auto-close (P9.32). @param {string} indexTs */
 export function controllerInSource(indexTs) {
   return /from\s+['"]\.\/startup\/auto-close['"]/.test(String(indexTs))
 }
 
-/** True when the packaged archive holds the controller's builder (its log line), i.e. start-up imports it. */
+/** True when the packaged archive holds the controller's builder (its log line), i.e. start-up imports it. @param {Buffer | null} asar */
 export function controllerInBuild(asar) {
   return Buffer.isBuffer(asar) && asar.includes(Buffer.from(CONTROLLER_MARKER, 'utf8'))
 }
 
 /** Which optional sets apply, and why. `inBuild` is null when the archive couldn't be read. */
-export function applicability({ switches, inSource, inBuild }) {
+export function applicability(/** @type {{ switches: ReturnType<typeof parseSeveralPcsSwitches>, inSource: boolean, inBuild: boolean | null }} */ { switches, inSource, inBuild }) {
   const p932 = (() => {
     const has = inBuild ?? inSource
     const where = inBuild === null ? `src/main/index.ts ${inSource ? 'imports' : 'does not import'} startup/auto-close (the archive couldn't be read)` : `the packaged app.asar ${inBuild ? 'holds' : 'does not hold'} the closing controller; src/main/index.ts ${inSource ? 'imports' : 'does not import'} startup/auto-close`
@@ -159,14 +159,14 @@ export function applicability({ switches, inSource, inBuild }) {
   return { p932, p910 }
 }
 
-/** 'HH:MM' this PC's local time, `minutes` from `now`; null when that would cross midnight (the slot would be tomorrow's). */
+/** 'HH:MM' this PC's local time, `minutes` from `now`; null when that would cross midnight (the slot would be tomorrow's). @param {Date} now @param {number} minutes */
 export function backupTimeAhead(now, minutes) {
   const t = new Date(now.getTime() + minutes * 60_000)
   if (t.getDate() !== now.getDate()) return null
   return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
 }
 
-/** What differs between two folder snapshots ({ relPath: { size, sha256 } }): added, removed and changed files. */
+/** What differs between two folder snapshots ({ relPath: { size, sha256 } }): added, removed and changed files. @typedef {Record<string, { size: number, sha256: string }>} Snapshot @param {Snapshot} before @param {Snapshot} after */
 export function compareSnapshots(before, after) {
   const diffs = []
   for (const k of Object.keys(before)) {
@@ -177,29 +177,29 @@ export function compareSnapshots(before, after) {
   return diffs.sort()
 }
 
-/** The result of the UI Automation script (JSON), or a not-found result for anything unreadable. */
+/** The UI Automation script's JSON, or not found for anything unreadable. @typedef {{ found: false } | { found: true, title: string, buttons: string[], texts: string[], clicked: string | null }} Dialog @param {string} text @returns {Dialog} */
 export function parseDialog(text) {
   try {
     const v = JSON.parse(String(text).trim().split(/\r?\n/).filter(Boolean).pop() ?? '')
     if (!v || typeof v !== 'object' || v.found !== true) return { found: false }
-    const list = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]).map(String)
+    const list = (/** @type {unknown} */ x) => (Array.isArray(x) ? x : x == null ? [] : [x]).map(String)
     return { found: true, title: String(v.title ?? ''), buttons: list(v.buttons), texts: list(v.texts), clicked: v.clicked == null ? null : String(v.clicked) }
   } catch {
     return { found: false }
   }
 }
 
-/** True when a guard stop offers exactly its two choices (07 §40.3): Use this PC's own folder, and Quit. */
+/** True when a guard stop offers exactly its two choices (07 §40.3): Use this PC's own folder, and Quit. @param {string[]} buttons */
 export function hasGuardChoices(buttons) {
   const names = buttons.map((b) => b.replace(/[’']/g, "'"))
   return names.some((b) => b.startsWith("Use this PC's own folder")) && names.includes('Quit')
 }
 
-const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
+const cell = (/** @type {unknown} */ s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
 
-/** The markdown report. `results` are { id, group, title, status, reason }. */
+/** The markdown report. @typedef {{ group: string, title: string, status: string, reason: string }} Result @param {Record<string, string>} meta @param {Result[]} results */
 export function formatReport(meta, results) {
-  const count = (s) => results.filter((r) => r.status === s).length
+  const count = (/** @type {string} */ s) => results.filter((r) => r.status === s).length
   const lines = [
     `# A11's single-PC checks on Windows (P9.9a)`,
     '',
@@ -217,7 +217,7 @@ export function formatReport(meta, results) {
   return lines.join('\n')
 }
 
-/** 1 when any applicable check failed, else 0. */
+/** 1 when any applicable check failed, else 0. @param {Result[]} results */
 export function exitCodeFor(results) {
   return results.some((r) => r.status === FAIL) ? 1 : 0
 }
@@ -234,11 +234,11 @@ const PASSWORD = 'an acceptance test password'
 const UNINSTALL_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
 const SHAREPOINT_KEY = 'HKCU\\Software\\SyncEngines\\Providers\\OneDrive\\AeternaAcceptanceTest'
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const say = (text) => console.log(`acceptance: ${text}`)
-const firstLine = (err) => (err instanceof Error ? err.message : String(err)).split('\n')[0]
+const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms))
+const say = (/** @type {string} */ text) => console.log(`acceptance: ${text}`)
+const firstLine = (/** @type {unknown} */ err) => (err instanceof Error ? err.message : String(err)).split('\n')[0]
 
-/** Waits until `test()` is truthy, up to `ms`; returns its last value. */
+/** Waits until `test()` is truthy, up to `ms`; returns its last value. @template T @param {() => T | Promise<T>} test @param {number} ms @param {number} [every] @returns {Promise<T>} */
 async function until(test, ms, every = 500) {
   const end = Date.now() + ms
   for (;;) {
@@ -248,7 +248,7 @@ async function until(test, ms, every = 500) {
   }
 }
 
-function powershell(script, args = []) {
+function powershell(/** @type {string} */ script, /** @type {string[]} */ args = []) {
   const file = join(tmpdir(), `aeterna-acceptance-${process.pid}-${Math.random().toString(36).slice(2)}.ps1`)
   writeFileSync(file, `\uFEFF${script}`, 'utf8')
   try {
@@ -307,14 +307,14 @@ if ($Click) {
 @{ found = $true; title = $found.Current.Name; buttons = $names; texts = $texts; clicked = $clicked } | ConvertTo-Json -Compress
 `
 
-function dialog(click, shot, timeoutSec = 60) {
+function dialog(/** @type {string} */ click, /** @type {string} */ shot, timeoutSec = 60) {
   const r = powershell(DIALOG_PS1, ['-Click', click, '-TimeoutSec', String(timeoutSec), '-Shot', shot ? join(OUT, shot) : ''])
   const d = parseDialog(r.out)
   if (!d.found && r.err.trim()) say(`UI Automation: ${r.err.trim().slice(0, 500)}`)
   return d
 }
 
-function reg(args) {
+function reg(/** @type {string[]} */ args) {
   return spawnSync('reg.exe', args, { encoding: 'utf8', windowsHide: true })
 }
 
@@ -333,9 +333,9 @@ async function quitAll() {
   return 'forced'
 }
 
-function snapshot(dir) {
-  const out = {}
-  const walk = (d) => {
+function snapshot(/** @type {string} */ dir) {
+  const out = /** @type {Snapshot} */ ({})
+  const walk = (/** @type {string} */ d) => {
     for (const name of readdirSync(d)) {
       const p = join(d, name)
       const st = statSync(p)
@@ -348,24 +348,24 @@ function snapshot(dir) {
 }
 
 /** The newest installer in release/, unless one is named. */
-function findInstaller(named) {
+function findInstaller(/** @type {string | undefined} */ named) {
   if (named) return resolve(named)
   const dir = join(ROOT, 'release')
   const found = existsSync(dir) ? readdirSync(dir).filter((f) => /setup.*\.exe$/i.test(f) && !/blockmap/i.test(f)) : []
   if (!found.length) throw new Error('No installer in release/ (build it with npx electron-builder --win --publish never)')
-  return join(dir, found.sort().pop())
+  return join(dir, /** @type {string} */ (found.sort().pop())) // found is not empty
 }
 
 // ── The app, over CDP ───────────────────────────────────────────────────────
 
 class App {
-  constructor(exe, env, label) {
+  constructor(/** @type {string} */ exe, /** @type {Record<string, string>} */ env, /** @type {string} */ label) {
     this.exe = exe
     this.env = env
     this.label = label
-    this.browser = null
-    this.page = null
-    this.problems = []
+    this.browser = /** @type {import('playwright').Browser | null} */ (null)
+    this.page = /** @type {import('playwright').Page | null} */ (null)
+    this.problems = /** @type {string[]} */ ([])
   }
 
   /** Starts the program (unless `attachOnly`, for a copy the app relaunched itself) and connects to its window. */
@@ -391,7 +391,7 @@ class App {
     if (!ok) throw new Error(`the app's remote debugging port ${PORT} never answered`)
     const { chromium } = await import('playwright')
     this.browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 60_000 })
-    this.page = await until(() => this.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith('aeterna://')) ?? null, 60_000)
+    this.page = await until(() => /** @type {import('playwright').Browser} */ (this.browser).contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith('aeterna://')) ?? null, 60_000)
     if (!this.page) throw new Error(`no window of the app's own page (pages: ${this.browser.contexts().flatMap((c) => c.pages()).map((p) => p.url()).join(', ') || 'none'})`)
     this.page.setDefaultTimeout(30_000)
     this.page.on('pageerror', (err) => this.problems.push(`page error: ${err.message}`))
@@ -399,7 +399,7 @@ class App {
     return this.page
   }
 
-  async shot(name) {
+  async shot(/** @type {string} */ name) {
     try {
       await this.page?.mouse.move(1, 1)
       await this.page?.screenshot({ path: join(OUT, `${name}.png`) })
@@ -408,9 +408,9 @@ class App {
     }
   }
 
-  async invoke(channel, input) {
-    // Runs inside the page, where the preload put window.aeterna.
-    return this.page.evaluate(([c, i]) => globalThis.aeterna.invoke(c, i), [channel, input])
+  async invoke(/** @type {string} */ channel, /** @type {unknown} */ input) {
+    /** Runs inside the page, where the preload put window.aeterna. @typedef {{ aeterna: { invoke: (channel: string, input: unknown) => Promise<{ ok: true, data: Record<string, unknown> } | { ok: false, error: { message: string } }> } }} Bridged */
+    return /** @type {import('playwright').Page} */ (this.page).evaluate(([c, i]) => /** @type {typeof globalThis & Bridged} */ (globalThis).aeterna.invoke(c, i), /** @type {[string, unknown]} */ ([channel, input]))
   }
 
   async quit() {
@@ -421,7 +421,7 @@ class App {
   }
 }
 
-async function firstRun(page) {
+async function firstRun(/** @type {import('playwright').Page} */ page) {
   const newPractice = page.getByTestId('first-run-new')
   await newPractice.or(page.getByTestId('setup-firm-name')).first().waitFor({ timeout: 60_000 })
   if (await newPractice.isVisible()) await newPractice.click()
@@ -442,12 +442,12 @@ async function firstRun(page) {
   await page.getByTestId('firm-name').filter({ hasText: FIRM }).waitFor()
 }
 
-async function signOut(page) {
+async function signOut(/** @type {import('playwright').Page} */ page) {
   await page.getByRole('button', { name: 'Sign out', exact: true }).first().click()
   await page.getByTestId('sign-in-username').waitFor()
 }
 
-async function signIn(page) {
+async function signIn(/** @type {import('playwright').Page} */ page) {
   await page.getByTestId('sign-in-username').waitFor()
   await page.getByTestId('sign-in-username').fill(USER)
   await page.getByTestId('sign-in-password').fill(PASSWORD)
@@ -466,16 +466,16 @@ async function main() {
   rmSync(OUT, { recursive: true, force: true })
   mkdirSync(OUT, { recursive: true })
 
-  const results = []
-  const record = (group, title, status, reason) => {
+  const results = /** @type {Result[]} */ ([])
+  /** @type {Recorder} */ const record = (group, title, status, reason) => {
     results.push({ group, title, status, reason })
     say(`${status}: ${title} — ${reason}`)
   }
-  const appData = process.env.APPDATA
+  const appData = /** @type {string} */ (process.env.APPDATA) // set for every Windows account
   const dataDir = join(appData, PRODUCT)
   const wal = join(dataDir, 'aeterna.db-wal')
   const installer = findInstaller(args.find((a) => !a.startsWith('--')))
-  const meta = {
+  /** @type {Record<string, string>} */ const meta = {
     Run: process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : 'by hand',
     Branch: process.env.GITHUB_REF_NAME ?? '(unknown)',
     Commit: process.env.GITHUB_SHA ?? '(unknown)',
@@ -666,10 +666,10 @@ async function main() {
   return finish(meta, results, dataDir)
 }
 
-/** Sets the daily backup a few minutes ahead, signs out, and waits for a backup to appear while signed out (07 §53.7). */
-async function backupWhileSignedOut(app, dataDir, record) {
+/** Sets the daily backup a few minutes ahead, signs out, and waits for a backup to appear while signed out (07 §53.7). @typedef {(group: string, title: string, status: string, reason: string) => void} Recorder */
+async function backupWhileSignedOut(/** @type {App} */ app, /** @type {string} */ dataDir, /** @type {Recorder} */ record) {
   const title = 'A backup is made while signed out'
-  const page = app.page
+  const page = /** @type {import('playwright').Page} */ (app.page) // open and signed in: main() has just restarted it
   const folder = join(dataDir, 'backups')
   const files = () => (existsSync(folder) ? readdirSync(folder).filter((f) => statSync(join(folder, f)).isFile()) : [])
   try {
@@ -701,21 +701,21 @@ async function backupWhileSignedOut(app, dataDir, record) {
 }
 
 /** P9.10's checks, against a simulated OneDrive. The base practice is moved aside first and put back after. */
-async function syncFolderChecks(exe, dataDir, titles, record) {
+async function syncFolderChecks(/** @type {string} */ exe, /** @type {string} */ dataDir, /** @type {string[]} */ titles, /** @type {Recorder} */ record) {
   const home = homedir()
   const oneDrive = join(home, 'OneDrive')
   const env = { OneDrive: oneDrive }
   const pointer = join(dataDir, 'data-location.json')
   const aside = `${dataDir}.acceptance-base`
   const setAsidePointer = () => (existsSync(dataDir) ? readdirSync(dataDir).find((f) => f.startsWith('data-location.json.set-aside')) : undefined)
-  const writePointer = (root) => {
+  const writePointer = (/** @type {string} */ root) => {
     mkdirSync(dataDir, { recursive: true })
     writeFileSync(pointer, JSON.stringify({ version: 1, root }, null, 2))
   }
   const clearStandard = () => {
     if (existsSync(dataDir)) spawnSync('cmd.exe', ['/c', 'rmdir', '/s', '/q', dataDir], { windowsHide: true })
   }
-  const launch = (label) => {
+  const launch = (/** @type {string} */ label) => {
     const child = spawn(exe, [`--remote-debugging-port=${PORT}`], { env: { ...process.env, ...env }, stdio: 'ignore' })
     child.unref()
     return label
@@ -822,7 +822,7 @@ async function syncFolderChecks(exe, dataDir, titles, record) {
   }
 }
 
-function finish(meta, results, dataDir) {
+/** @param {Record<string, string>} meta @param {Result[]} results @param {string} [dataDir] */ function finish(meta, results, dataDir) {
   if (dataDir) {
     for (const name of ['startup.log', 'app.log']) {
       const from = join(dataDir, 'logs', name)
