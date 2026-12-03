@@ -48,7 +48,7 @@ export function WaiveDialogView({ count, pending, onClose, dialog }: WaiveDialog
       }
     >
       <Field label="Why it isn’t a problem" required error={dialog.error}>
-        <TextArea value={dialog.reason} onChange={(e) => dialog.setReason(e.target.value)} rows={3} maxLength={500} autoFocus placeholder="HMRC confirmed the reference by letter." />
+        <TextArea value={dialog.reason} onChange={(e) => dialog.setReason(e.target.value)} rows={3} maxLength={500} data-autofocus placeholder="HMRC confirmed the reference by letter." />
       </Field>
     </GlassModal>
   )
