@@ -45,19 +45,32 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright'
 
+/**
+ * Playwright's types for the running app, its window and what a step looks for on it.
+ * @typedef {import('playwright').ElectronApplication} ElectronApplication
+ * @typedef {import('playwright').Page} Page
+ * @typedef {import('playwright').Locator} Locator
+ */
+
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
-const electronPath = require('electron')
+// The electron package's main export is its binary's path when required from Node; its types
+// describe the API inside Electron, so the path is typed as what it is.
+const electronPath = /** @type {string} */ (/** @type {unknown} */ (require('electron')))
 const OPENED_WITH_NOBODY = 'opened with nobody signed in'
 
 /** The made-up practice every flow starts with, and its first partner. */
 export const PRACTICE = { firm: 'Flow Test Practice LLP', name: 'Fay Flow', username: 'fay.flow', password: 'a flow test password' }
 
-const firstLine = (err) => (err instanceof Error ? err.message.split('\n')[0] : String(err))
+const firstLine = (/** @type {unknown} */ err) => (err instanceof Error ? err.message.split('\n')[0] : String(err))
 
-/** Starts the built app on a data folder, as `electron .` from the repository root (a run from source, not an installed copy). */
+/**
+ * Starts the built app on a data folder, as `electron .` from the repository root (a run from source, not an installed copy).
+ * @param {string} dataDir
+ */
 export async function launchApp(dataDir) {
-  const env = { ...process.env, AETERNA_DATA_DIR: dataDir }
+  // Playwright takes string values; each variable process.env holds is one (an unset one is absent).
+  const env = /** @type {Record<string, string>} */ ({ ...process.env, AETERNA_DATA_DIR: dataDir })
   delete env.ELECTRON_RENDERER_URL
   delete env.ELECTRON_RUN_AS_NODE
   const args = []
@@ -69,7 +82,11 @@ export async function launchApp(dataDir) {
   return app
 }
 
-/** The app's window, with every console error and uncaught page error added to `problems`. */
+/**
+ * The app's window, with every console error and uncaught page error added to `problems`.
+ * @param {ElectronApplication} app
+ * @param {string[]} problems
+ */
 export async function watchedWindow(app, problems) {
   const page = await app.firstWindow()
   page.on('console', (msg) => {
@@ -86,6 +103,9 @@ export async function watchedWindow(app, problems) {
  * practice's data will live (the networkFolders switch, off until P9.59; 07 §56.1, question 2), the firm's name and
  * the first partner, then the remaining steps skipped and setup finished. It leaves that partner signed in.
  * `shot(name)` is called at each screen the smoke test keeps a picture of.
+ * @param {Page} page
+ * @param {{ firm: string, name: string, username: string, password: string }} partner
+ * @param {(name: string) => Promise<unknown>} [shot]
  */
 export async function firstRun(page, { firm, name, username, password }, shot = async () => undefined) {
   // The splash covers the window for under a second at each start.
@@ -126,13 +146,17 @@ export async function firstRun(page, { firm, name, username, password }, shot = 
   await page.getByTestId('firm-name').filter({ hasText: firm }).waitFor()
 }
 
-/** Signs out from the title bar; the sign-in page is showing when it returns. */
+/** Signs out from the title bar; the sign-in page is showing when it returns. @param {Page} page */
 export async function signOut(page) {
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByTestId('sign-in-username').waitFor()
 }
 
-/** Signs in on the sign-in page; the app's title bar is showing when it returns. */
+/**
+ * Signs in on the sign-in page; the app's title bar is showing when it returns.
+ * @param {Page} page
+ * @param {{ username: string, password: string }} person
+ */
 export async function signIn(page, { username, password }) {
   await page.getByTestId('sign-in-username').fill(username)
   await page.getByTestId('sign-in-password').fill(password)
@@ -144,6 +168,7 @@ export async function signIn(page, { username, password }) {
  * What logs/app.log says went wrong with the closed data, as problems: a line for each time the data was
  * "opened with nobody signed in" (something this design didn't foresee touched the closed database, 07 §53.11),
  * or one saying the log couldn't be read.
+ * @param {string} dataDir
  */
 export function closedDataTouches(dataDir) {
   try {
@@ -156,39 +181,63 @@ export function closedDataTouches(dataDir) {
   }
 }
 
-/** Runs one flow (see the top of this file). When it failed, the process ends here with exit code 1. */
+/**
+ * What a flow is given (see the top of this file). The app has been started and its window opened before the
+ * flow begins, so its `app` and `page` are there from the first line.
+ * @typedef {object} Flow
+ * @property {string} name
+ * @property {string} dataDir
+ * @property {typeof PRACTICE} practice
+ * @property {ElectronApplication} app
+ * @property {Page} page
+ * @property {(text: string) => void} step
+ * @property {(what: string, locator: Locator) => Promise<void>} sees
+ * @property {(what: string, locator: Locator) => Promise<void>} seesNot
+ * @property {(shot: string) => Promise<void>} shot
+ * @property {() => Promise<Page>} launch
+ */
+
+/**
+ * Runs one flow (see the top of this file). When it failed, the process ends here with exit code 1.
+ * @param {string} name
+ * @param {(flow: Flow) => Promise<void>} body
+ */
 export async function runFlow(name, body) {
   const results = join(root, 'test-results', 'flows', name)
   rmSync(results, { recursive: true, force: true })
   mkdirSync(results, { recursive: true })
   const dataDir = mkdtempSync(join(tmpdir(), 'aeterna-flow-'))
   const started = Date.now()
-  const problems = []
-  const steps = []
-  const saw = []
-  const screenshots = []
-  const say = (text) => console.log(`flow ${name}: ${text}`)
+  /** @type {string[]} */ const problems = []
+  /** @type {string[]} */ const steps = []
+  /** @type {string[]} */ const saw = []
+  /** @type {string[]} */ const screenshots = []
+  const say = (/** @type {string} */ text) => console.log(`flow ${name}: ${text}`)
 
   const flow = {
     name,
     dataDir,
     practice: PRACTICE,
-    /** The running app (Playwright's ElectronApplication) and its window; both change when launch() is called. */
+    /**
+     * The running app (Playwright's ElectronApplication) and its window; both change when launch() is called.
+     * @type {ElectronApplication | null}
+     */
     app: null,
+    /** @type {Page | null} */
     page: null,
-    /** Says what the flow is doing now; a flow that stops is reported at its last step. */
+    /** Says what the flow is doing now; a flow that stops is reported at its last step. @param {string} text */
     step(text) {
       steps.push(text)
       say(text)
     },
-    /** Waits until the screen shows `locator`, then records `what` (what the user sees) in the report. */
+    /** Waits until the screen shows `locator`, then records `what` (what the user sees) in the report. @param {string} what @param {Locator} locator */
     async sees(what, locator) {
       await locator.first().waitFor().catch((err) => {
         throw new Error(`the screen didn’t show this: ${what} (${firstLine(err)})`)
       })
       saw.push(what)
     },
-    /** Waits until the screen no longer shows `locator`, then records `what` in the report. */
+    /** Waits until the screen no longer shows `locator`, then records `what` in the report. @param {string} what @param {Locator} locator */
     async seesNot(what, locator) {
       await locator.first().waitFor({ state: 'hidden' }).catch((err) => {
         throw new Error(`the screen still showed what should have gone: ${what} (${firstLine(err)})`)
@@ -198,16 +247,21 @@ export async function runFlow(name, body) {
     /**
      * A screenshot of a settled screen, kept as <shot>.png: the pointer off the sidebar (or its hover style shows),
      * and no stat tile still counting up (a counting figure is an aria-hidden .tabular span beside its .sr-only text).
+     * The flow calls it, so the window is open (launch() opened it before the flow began).
+     * @param {string} shot
      */
     async shot(shot) {
-      await flow.page.mouse.move(1, 1)
-      await flow.page.waitForFunction(() => !document.querySelector('main span.tabular[aria-hidden] + span.sr-only'), undefined, { timeout: 3_000 }).catch(() => {
+      await /** @type {Page} */ (flow.page).mouse.move(1, 1)
+      await /** @type {Page} */ (flow.page).waitForFunction(() => !document.querySelector('main span.tabular[aria-hidden] + span.sr-only'), undefined, { timeout: 3_000 }).catch(() => {
         problems.push(`${shot}: a figure was still counting up after 3 seconds`)
       })
-      await flow.page.screenshot({ path: join(results, `${shot}.png`) })
+      await /** @type {Page} */ (flow.page).screenshot({ path: join(results, `${shot}.png`) })
       screenshots.push(`${shot}.png`)
     },
-    /** Starts the app on the flow's data folder, closing the copy that is running first if there is one, and gives its window. */
+    /**
+     * Starts the app on the flow's data folder, closing the copy that is running first if there is one, and gives its window.
+     * @returns {Promise<Page>}
+     */
     async launch() {
       await flow.app?.close().catch(() => undefined)
       flow.app = await launchApp(dataDir)
@@ -219,8 +273,9 @@ export async function runFlow(name, body) {
   try {
     flow.step('start a new practice')
     await flow.launch()
-    await firstRun(flow.page, PRACTICE)
-    await body(flow)
+    // launch() has just opened the app and its window, so the flow is given them as set (Flow).
+    await firstRun(/** @type {Page} */ (flow.page), PRACTICE)
+    await body(/** @type {Flow} */ (flow))
   } catch (err) {
     problems.push(`the flow stopped at “${steps.at(-1)}”: ${firstLine(err)}`)
     // What the screen held when it stopped; the window may already be gone.
