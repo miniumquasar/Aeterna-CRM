@@ -44,12 +44,20 @@ const MODULE = 'better-sqlite3-multiple-ciphers'
 const MODULE_NODE = join('build', 'Release', 'better_sqlite3.node')
 const flags = new Set(process.argv.slice(2))
 
+/** @param {string} text */
 const say = (text) => console.log(`\n▶ ${text}`)
+/** @param {string} text @returns {never} */
 const fail = (text) => {
   console.error(`\n✖ ${text}`)
   process.exit(1)
 }
 
+/**
+ * Runs a command in the repository, showing it first; stops the build when it fails.
+ * @param {string} command
+ * @param {string[]} args
+ * @param {import('node:child_process').SpawnSyncOptions} [opts]
+ */
 function run(command, args, opts = {}) {
   const shown = [command, ...args].join(' ')
   console.log(`$ ${shown}`)
@@ -58,7 +66,7 @@ function run(command, args, opts = {}) {
   if (r.status !== 0) fail(`${shown} ended with exit code ${r.status}`)
 }
 
-/** Copies a tree with hard links (instant, no space), falling back to symlinks per entry if the disk refuses. */
+/** Copies a tree with hard links (instant, no space), falling back to symlinks per entry if the disk refuses. @param {string} from @param {string} to */
 function linkTree(from, to) {
   mkdirSync(to, { recursive: true })
   for (const entry of readdirSync(from, { withFileTypes: true })) {
