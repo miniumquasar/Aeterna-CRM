@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/a11y`, on `test/coverage-floors` (not yet merged into the integration branch, so merging this branch brings P4.3 and P4.3a in with it, and through `test/repo-guards`, which that branch is on, P4.1, P4.2, P4.17 and P4.17a), which is from the integration branch at `f61b56a`; the app's code is as at `418e421` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `test/a11y`, on `test/coverage-floors` (not yet merged into the integration branch, so merging this branch brings P4.3 and P4.3a in with it, and through `test/repo-guards`, which that branch is on, P4.1, P4.2, P4.17 and P4.17a), which is from the integration branch at `f61b56a`; the app's code is as at `d29fb3a` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 9 of 59 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 10 of 59 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1363 of 1477 done** |
+| **All** | | **1364 of 1477 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 441 (338 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 441 (339 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8056,7 +8056,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `fix(design): clear the dialog, search box and command palette findings`
   - Note: Dialog.tsx's backdrop is role="presentation" (it only catches a mouse-down on itself; Escape and the close button are the keyboard's way out, as jsx-a11y advises for an element that catches events) and its header names the arrival rule; SearchInput loses the autoFocus prop no caller passed (03_UI_Spec.md's SearchInput row with it); CommandPalette.tsx's result option keeps its click under one eslint-disable-next-line for click-events-have-key-events and interactive-supports-focus, with the reason above it: the search box drives the listbox with aria-activedescendant and takes ArrowUp, ArrowDown and Enter, so an option needs no focus or keys of its own (disable 1 of P4.12's list). Nothing looks or behaves differently. 66 warnings left (4 cleared). Gates on 418e421: the pre-commit hook typecheck and lint pass (0 errors, 66 warnings) and the tests related to the 3 files, 70 files and 939 tests, pass; npm run gate (GATE_BASE 418e421~1) typecheck pass, lint pass, related tests pass; npx electron-vite build pass; npm run smoke passed (54 route visits, 12 client-file tabs, 13 settings sections).
 
-- [ ] P4.12c Put the sign-in card's first focus on the field it marks
+- [x] P4.12c Put the sign-in card's first focus on the field it marks — d29fb3a
   - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/auth/SignInScreenView.tsx:116,128` (`no-autofocus` on the username, or on the password when the username is remembered); `components/session/PasswordField.tsx:74` passes `autoFocus` on. The sign-in cards replace one another (sign in, second factor, new password, invitation), each in an `AuthCard` of its own.
   - Files: `src/renderer/src/screens/auth/AuthLayout.tsx`, `src/renderer/src/components/session/PasswordField.tsx`, `src/renderer/src/screens/auth/SignInScreenView.tsx`
   - Depends on: P4.12a
@@ -8064,6 +8064,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
   - Branch: `test/a11y`
   - Commit: `fix(auth): put the sign-in card's first focus on the field it marks`
+  - Note: AuthCard's body (screens/auth/AuthLayout.tsx) takes focusMarked as its ref, so each sign-in card puts focus on its marked field when it mounts; PasswordField gains firstFocus (data-autofocus on its box), its autoFocus kept and marked deprecated until P4.12f moves the last callers; the sign-in card marks the username with data-autofocus={!s.username} (false is no mark) and gives the password firstFocus={!!s.username}. Focus lands where it did. tests/renderer/auth/sign-in.test.tsx's 'says why after an idle sign-out' already holds the remembered-username case (the password has focus); it was seen to fail with the card's ref taken out and pass restored. 64 warnings left (2 cleared). Gates on d29fb3a: the pre-commit hook typecheck and lint pass (0 errors, 64 warnings) and the tests related to the 3 files, 63 files and 861 tests, pass; npm run gate (GATE_BASE d29fb3a~1) typecheck pass, lint pass, related tests pass; npx electron-vite build pass; npm run smoke passed (54 route visits, 12 client-file tabs, 13 settings sections).
 
 - [ ] P4.12d Mark the first field of the invitation, new-password and second-factor cards
   - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/auth/InviteFlowView.tsx:56,130`, `screens/auth/NewPasswordFormView.tsx:63`, `screens/auth/SecondFactorCard.tsx:47` (`no-autofocus`); each is an `AuthCard` (P4.12c).
