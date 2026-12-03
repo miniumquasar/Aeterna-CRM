@@ -6,7 +6,8 @@
  * app-wide queue of questions and answers the one on show, so it lives here
  * rather than in components/ui, whose ConfirmDialog only draws what it is
  * given (03_UI_Spec §7.1; OD-121 (a), P3.170p). ConfirmDialog comes from
- * ui/Confirm, not the index, because the index hands this host on.
+ * ui/Confirm because the design system's index hands out neither it nor this
+ * host (P3.170u).
  */
 import { answerConfirm, usePendingConfirm } from '../../stores/confirm'
 import { ConfirmDialog } from '../ui/Confirm'
