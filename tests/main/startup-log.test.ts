@@ -5,7 +5,8 @@
  * replacing the one before, before it writes the start's lines; a log at or
  * under 5 MB is appended to; a move that fails never stops start-up. The
  * threshold and the move are app.log's own (`rotateLog`, `src/main/app/logger.ts`),
- * so the last block holds the two logs to the same size.
+ * so the last block holds the two logs to the same size, and a failed move of
+ * app.log stops start-up no more than one of startup.log does (P4.9c).
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -123,5 +124,24 @@ describe('app.log and startup.log share the threshold and the move', () => {
     expect(existsSync(`${log}.1`)).toBe(moved)
     expect(readFileSync(app, 'utf8').startsWith('app\n')).toBe(!moved)
     expect(readFileSync(log, 'utf8').startsWith('startup\n')).toBe(!moved)
+  })
+
+  it('makes start-up’s app logger when app.log cannot be moved, appending to it and saying why first (P4.9c)', async () => {
+    const app = join(dir, 'logs', 'app.log')
+    const before = oldLog(app, FIVE_MB + 1, 'app')
+    mkdirSync(`${app}.1`)
+    writeFileSync(join(`${app}.1`, 'keep'), 'not a log')
+
+    // As step 2 makes it (src/main/index.ts): a move that throws here would end start-up with the error window.
+    const runner = new StartupRunner(2, () => undefined)
+    const logger = await runner.run(2, 'Data folder', () => createFileLogger(app, { echo: false }))
+    logger.info('opened')
+
+    const kept = readFileSync(app, 'utf8')
+    expect(kept.startsWith(before)).toBe(true)
+    const [first, second] = kept.slice(before.length).split('\n')
+    expect(first).toMatch(/^\S+ WARN the app log could not be moved to .*app\.log\.1, so it was appended to: \S/)
+    expect(second).toMatch(/^\S+ INFO opened$/)
+    expect(statSync(`${app}.1`).isDirectory()).toBe(true)
   })
 })

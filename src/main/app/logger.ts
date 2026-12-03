@@ -54,16 +54,25 @@ export function rotateLog(file: string): void {
   if (existsSync(file) && statSync(file).size > ROTATE_AT_BYTES) renameSync(file, `${file}.1`)
 }
 
-function prepare(file: string): void {
+/** Makes the log's folder and moves a big log aside; gives why a move failed, or null. A move that fails never throws (P4.9c). */
+function prepare(file: string): string | null {
   mkdirSync(dirname(file), { recursive: true })
-  rotateLog(file)
+  try {
+    rotateLog(file)
+    return null
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err)
+  }
 }
 
-/** A logger appending to `file`, also echoing to the console unless `echo` is false. */
+/**
+ * A logger appending to `file`, also echoing to the console unless `echo` is false. When a log over 5 MB can't be
+ * moved aside, it is appended to as it is, and the first line written says why, as `startup.log` does.
+ */
 export function createFileLogger(file: string, options: { echo?: boolean } = {}): Logger {
-  prepare(file)
+  const notMoved = prepare(file)
   const echo = options.echo ?? true
-  return makeLogger((line, level) => {
+  const logger = makeLogger((line, level) => {
     try {
       appendFileSync(file, `${line}\n`)
     } catch {
@@ -71,6 +80,8 @@ export function createFileLogger(file: string, options: { echo?: boolean } = {})
     }
     if (echo) (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)(line)
   })
+  if (notMoved !== null) logger.warn(`the app log could not be moved to ${file}.1, so it was appended to: ${notMoved}`)
+  return logger
 }
 
 /** A logger for the console only (before the data folder exists, and in tests). */
