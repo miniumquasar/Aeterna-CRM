@@ -113,7 +113,7 @@ function SignInCardView({ firmName, usernameRef, passwordRef, ...s }: SignInCard
             ref={usernameRef}
             value={s.username}
             onChange={(e) => s.setUsername(e.target.value)}
-            autoFocus={!s.username}
+            data-autofocus={!s.username}
             autoComplete="username"
             autoCapitalize="off"
             spellCheck={false}
@@ -125,7 +125,7 @@ function SignInCardView({ firmName, usernameRef, passwordRef, ...s }: SignInCard
           value={s.password}
           onChange={s.setPassword}
           autoComplete="current-password"
-          autoFocus={!!s.username}
+          firstFocus={!!s.username}
           inputRef={passwordRef}
           error={s.passwordError}
           testId="sign-in-password"
