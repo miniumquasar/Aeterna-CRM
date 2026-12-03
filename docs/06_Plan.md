@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/presenter-lint-sweep3`, from the integration branch at `d19f5f4`; the app's code is as at `af584fc` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `refactor/presenter-lint-sweep3`, from the integration branch at `d19f5f4`; the app's code is as at `b5fdaeb` · **Last recorded pass:** 313, on `bcfe854` (the full check of `chore/build-tool-advisories`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -38,14 +38,14 @@
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 129 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
-| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 492 of 533 done |
+| 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 493 of 533 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 0 of 33 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1364 of 1452 done** |
+| **All** | | **1365 of 1452 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 142 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (339 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 415 (340 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -6800,7 +6800,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(compliance): take toast, confirm and their hosts from their own modules`
   - Note: Only import lines changed, as the entry says: compliance/submission-dialog.test.tsx, import/corrections.test.tsx and import/screens.test.tsx take Toaster from @renderer/components/layout/Toaster, and each file's import from @renderer/components/ui goes. Gates on af584fc: npm test -- the three files passes, 3 files, 45 tests, none skipped; GATE_BASE=0e7a83e npm run gate (this task's three files): typecheck pass (npm run typecheck's two tsc runs), lint pass (eslint . with its cache), tests (related to 3 changed files) pass; the pre-commit hook's secret scan, typecheck and lint pass. The full npm test and the build are the branch's Full check.
 
-- [ ] P3.170sf Take toast, confirm and their hosts from their own modules in `in-use/in-use.test.tsx`, `insights/quick-actions.test.tsx` and `integrations/ch-finish-toast.test.tsx`
+- [x] P3.170sf Take toast, confirm and their hosts from their own modules in `in-use/in-use.test.tsx`, `insights/quick-actions.test.tsx` and `integrations/ch-finish-toast.test.tsx` — b5fdaeb
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
   - Files: `tests/renderer/in-use/in-use.test.tsx`, `tests/renderer/insights/quick-actions.test.tsx`, `tests/renderer/integrations/ch-finish-toast.test.tsx`
   - Depends on: P3.170se, OD-121
@@ -6808,6 +6808,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/in-use/in-use.test.tsx tests/renderer/insights/quick-actions.test.tsx tests/renderer/integrations/ch-finish-toast.test.tsx`, `npm run typecheck`, `npm run lint`
   - Branch: `refactor/presenter-lint`
   - Commit: `test(in-use): take toast, confirm and their hosts from their own modules`
+  - Note: Only import lines changed, as the entry says: in-use/in-use.test.tsx takes ConfirmHost from @renderer/components/layout/ConfirmHost, insights/quick-actions.test.tsx takes toast from @renderer/stores/toast (its vi.spyOn(toast, …) spies the same object), and integrations/ch-finish-toast.test.tsx takes Toaster from @renderer/components/layout/Toaster; each file's import from @renderer/components/ui goes. Gates on b5fdaeb: npm test -- the three files passes, 3 files, 19 tests, none skipped; GATE_BASE=12cfca5 npm run gate (this task's three files): typecheck pass (npm run typecheck's two tsc runs), lint pass (eslint . with its cache), tests (related to 3 changed files) pass; the pre-commit hook's secret scan, typecheck and lint pass. The full npm test and the build are the branch's Full check.
 
 - [ ] P3.170sg Take toast, confirm and their hosts from their own modules in `integrations/companies-house.test.tsx`, `integrations/hmrc/client.test.tsx` and `integrations/hmrc/diagnostics.test.tsx`
   - Why: R-06; GAP-UI-15; OD-121 (a); a row of the sweep P3.170q to P3.170sl (P3.170q says why)
