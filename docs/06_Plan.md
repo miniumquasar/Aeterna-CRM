@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 129 of 129 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 535 of 535 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 4 of 33 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 5 of 33 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1413 of 1454 done** |
+| **All** | | **1414 of 1454 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 142 (142 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (386 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 417 (387 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8095,7 +8095,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(ipc): require every channel to be named in a test`
   - Note: tests/contract.test.ts gains three tests (8 in the file). The first reads every channel from the channel tables in src/shared/contracts/*.ts (each 'area.verb': { kind: … } entry) and holds that list equal to CHANNELS, with no repeats, so the reader cannot drift from the contract. The second holds the method on made-up sources: a channel counts as named only by a string literal, in single, double or back quotes, that is the name and nothing else, so 'aml.saveAll' does not name aml.save, 'audit.check ' with a space does not name audit.check and a bare work.saveTask names nothing. The third (R-13, the gap analysis's method) fails, listing them, on any channel read from the contracts that no .ts or .tsx file under tests/ other than this one names; it also holds that more than 100 test sources were read. 360 of 360 channels are named today, so no row was filed. 04_TRD §5.2 and §12.2 record the check. Seen to fail, each restored: a made-up aml.madeUp added to the aml contract and table (the naming test lists aml.madeUp; the handler test fails too); backup.openFolder renamed in the two test files that name it (the naming test lists it); back quotes dropped from the literal pattern, and the closing quote no longer required (the method test fails each time); the table reader narrowed to read channels (the reader test fails). Every channel is also named in a second file besides tests/main/access-matrix.test.ts, which classifies 315 of them by name; four are named outside the matrix only in renderer tests (companiesHouse.differing, data.location, import.heldList, import.heldSummary), their services tested directly. Gates on 4d2cc5b: npm test -- tests/contract.test.ts 1 file, 8 tests pass; npm run lint passes; npm run gate passes (typecheck, lint, tests related to the 6 changed files: 6 files, 96 tests).
 
-- [ ] P4.8 Test the design gallery screen
+- [x] P4.8 Test the design gallery screen — 4da879e
   - Why: R-13 (`screens/system` has no test beyond `slots.test.tsx`)
   - Files: `tests/renderer/design/gallery.test.tsx` (new)
   - Depends on: P3.174
@@ -8103,6 +8103,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/renderer/design`, `npm run lint`
   - Branch: `test/gallery`
   - Commit: `test(design): cover the design gallery`
+  - Note: Added tests/renderer/design/gallery.test.tsx: the gallery draws its sixteen sections, in order, in Day and in Night (the saved mode reaches the screen and <html>), with no console error or warning; the three side-by-side sections draw both halves, the chart kit draws its charts and their tables in both, every colour theme is offered in both modes, and drawing reads only appearance.get. A second test holds the route dev-only: no role lists or opens it in a build for a practice, it opens in development, and it is the only devOnly route. The test can fail: setting devOnly to false, adding a console.error to the gallery and removing its Tokens card each failed it once in the working copy, then were restored. Checks on 4da879e: npm test -- tests/renderer/design 3 files, 54 tests pass; npm run gate: typecheck pass, lint pass (0 problems), tests related to the 1 changed file pass (3 of 3). The full test and the build wait for the merge.
 
 - [ ] P4.9 Prove logs and crash reports hold no secrets
   - Why: GAP-TRD-18 (secret-free logging untested)
