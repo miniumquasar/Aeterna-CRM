@@ -31,7 +31,7 @@ export function ClientFilter({ value, onChange, label = 'Client' }: { value: { i
 }
 
 /** Time typed as '1:30', '1h 30m', '90m' or '1.5', held as minutes; tidied to '1h 30m' when you leave it. */
-export function MinutesInput({ value, onChange, onValidityChange, autoFocus }: { value: number | null; onChange: (minutes: number | null) => void; onValidityChange?: (error: string | null) => void; autoFocus?: boolean }): JSX.Element {
+export function MinutesInput({ value, onChange, onValidityChange }: { value: number | null; onChange: (minutes: number | null) => void; onValidityChange?: (error: string | null) => void }): JSX.Element {
   const minutes = useMinutesInput(value, onChange, onValidityChange)
-  return <MinutesInputView autoFocus={autoFocus} {...minutes} />
+  return <MinutesInputView {...minutes} />
 }

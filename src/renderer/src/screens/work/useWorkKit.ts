@@ -143,7 +143,7 @@ export function useClientFilter(value: ChosenClient | null, onChange: (client: C
 
 // ── Time ────────────────────────────────────────────────────────────────────
 
-/** What the time box's view draws, beyond autoFocus. */
+/** What the time box's view draws. */
 export interface MinutesInputState {
   text: string
   invalid: boolean
