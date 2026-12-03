@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 127 of 128 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 482 of 533 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 7 of 36 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 7 of 59 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 87 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 66 of 68 done |
-| **All** | | **1361 of 1454 done** |
+| **All** | | **1361 of 1477 done** |
 | Build order | The owner's actions A1–A16 and the stage steps S2.1–S7.3 (*Build order*) | 1 of 40 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 141 (140 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (280 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 418 (336 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 441 (336 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8032,6 +8032,213 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Files: rolling — the files lint names, three per row (P4.12a…), and `eslint.config.mjs` in the last row
   - Depends on: P4.11
   - Acceptance: zero jsx-a11y warnings; the rules are errors.
+  - Verify: `npm run lint`, `npm test -- tests/renderer`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(design): clear the accessibility lint findings`
+
+- [ ] P4.12a Let a dialog or a card put first focus where it marks
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note). 62 of the 70 are `no-autofocus`. 43 of those sit in dialogs, where React's `autoFocus` (focus at mount) loses to `useDialog`'s first focus (an effect that runs after it and takes `[data-autofocus]`, else the first control): seen in a jsdom probe, a second input marked `autoFocus` under a parent that focuses the first in an effect ends unfocused. So a marked field that is not a dialog's first control never gets the focus it asks for (`IdentifierDialogView.tsx:107` when editing, `DeadlineEditorView.tsx:97` for a date-only deadline), and one that arrives after the dialog opened (a later step, or the content once loaded) gets it only from React. 11 more sit on cards and steps that replace what the person was using (the sign-in cards, the setup steps, the unlock page, the second-factor set-up form), and 8 pass the prop on from a shared field.
+  - Files: `src/renderer/src/lib/focus.ts`, `src/renderer/src/lib/design/dialog.ts`, `tests/renderer/ui.test.tsx`; `docs/03_UI_Spec.md` (the `Dialog` row, and how first focus is chosen)
+  - Depends on: P4.11
+  - Acceptance: `lib/focus.ts` exports `MARKED` (`[data-autofocus]`, except `="false"`) and `focusMarked`, a ref for a card, step or form that opens for one task: when it mounts, focus goes to its marked control. `useDialog` takes its first focus from `MARKED`, and while it is the top dialog focuses a marked control that arrives after it opened. Tests (each seen to fail once with the part it guards taken out): a marked control that is not the first takes the first focus; one marked `false` does not; a marked control added after opening takes focus; `focusMarked` focuses the marked control on mount and nothing when none is marked. The warning count is unchanged; nothing marks a control yet beyond today's three.
+  - Verify: `npm test -- tests/renderer/ui.test.tsx`, `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(design): let a dialog or a card put first focus where it marks`
+
+- [ ] P4.12b Clear the dialog backdrop, search box and command palette findings
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `components/ui/Dialog.tsx:72` (`no-static-element-interactions`: the backdrop's mouse-down closes the dialog; Escape and the close button are the keyboard's way), `components/ui/SearchInput.tsx:44` (`no-autofocus`: an `autoFocus` prop no caller passes) and `components/layout/CommandPalette.tsx:131` (`click-events-have-key-events`, `interactive-supports-focus`: a result is an `option` of a listbox the search box drives with `aria-activedescendant`, so the box takes the keys and the options take no focus).
+  - Files: `src/renderer/src/components/ui/Dialog.tsx`, `src/renderer/src/components/ui/SearchInput.tsx`, `src/renderer/src/components/layout/CommandPalette.tsx`; `docs/03_UI_Spec.md` (the `SearchInput` row)
+  - Depends on: P4.12a
+  - Acceptance: The backdrop is `role="presentation"` (it only catches mouse-downs on itself, jsx-a11y's advice for an element that catches events); `SearchInput` loses the unused prop; the palette's option keeps its click under a one-line `eslint-disable-next-line` that names the two rules and why they are wrong there. 66 warnings left; nothing looks or behaves differently.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(design): clear the dialog, search box and command palette findings`
+
+- [ ] P4.12c Put the sign-in card's first focus on the field it marks
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/auth/SignInScreenView.tsx:116,128` (`no-autofocus` on the username, or on the password when the username is remembered); `components/session/PasswordField.tsx:74` passes `autoFocus` on. The sign-in cards replace one another (sign in, second factor, new password, invitation), each in an `AuthCard` of its own.
+  - Files: `src/renderer/src/screens/auth/AuthLayout.tsx`, `src/renderer/src/components/session/PasswordField.tsx`, `src/renderer/src/screens/auth/SignInScreenView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: `AuthCard`'s body takes `focusMarked` as its ref; `PasswordField` gains `firstFocus`, which marks its input (its `autoFocus` stays until P4.12f moves the last callers); the sign-in card marks the username, or the password when the username is remembered. Focus lands where it did. 64 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(auth): put the sign-in card's first focus on the field it marks`
+
+- [ ] P4.12d Mark the first field of the invitation, new-password and second-factor cards
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/auth/InviteFlowView.tsx:56,130`, `screens/auth/NewPasswordFormView.tsx:63`, `screens/auth/SecondFactorCard.tsx:47` (`no-autofocus`); each is an `AuthCard` (P4.12c).
+  - Files: `src/renderer/src/screens/auth/InviteFlowView.tsx`, `src/renderer/src/screens/auth/NewPasswordFormView.tsx`, `src/renderer/src/screens/auth/SecondFactorCard.tsx`
+  - Depends on: P4.12c
+  - Acceptance: Each card marks its field (`data-autofocus`, or `firstFocus` on `PasswordField`) and its `AuthCard` focuses it; focus lands where it did. 60 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(auth): mark the first field of the invitation, new-password and second-factor cards`
+
+- [ ] P4.12e Mark the first field of the people dialogs and the second-factor set-up
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/auth/people/InviteDialogView.tsx:55`, `screens/auth/people/ResetPasswordDialogView.tsx:80` (dialogs; the second on `PasswordField`) and `screens/security/TotpSetupView.tsx:126`, whose form replaces the "Set up" button the person pressed.
+  - Files: `src/renderer/src/screens/auth/people/InviteDialogView.tsx`, `src/renderer/src/screens/auth/people/ResetPasswordDialogView.tsx`, `src/renderer/src/screens/security/TotpSetupView.tsx`
+  - Depends on: P4.12c
+  - Acceptance: The dialogs' fields are marked (`firstFocus` on the reset dialog's `PasswordField`); the set-up form takes `focusMarked` and marks its code box. 57 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(auth): mark the first field of the people dialogs and the second-factor set-up`
+
+- [ ] P4.12f Mark the password fields of the reauthorisation and vault dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `components/session/ReauthDialogView.tsx:37`, `screens/settings/VaultSectionView.tsx:199,232` (`no-autofocus` on `PasswordField`, its last callers after P4.12c–P4.12e) and `components/session/PasswordField.tsx:74`, which passes it on; the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/components/session/ReauthDialogView.tsx`, `src/renderer/src/screens/settings/VaultSectionView.tsx`, `src/renderer/src/components/session/PasswordField.tsx`
+  - Depends on: P4.12d, P4.12e
+  - Acceptance: The three fields use `firstFocus`; `PasswordField` drops `autoFocus`. 53 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(design): mark the password fields of the reauthorisation and vault dialogs`
+
+- [ ] P4.12g Mark the recovery key's first box
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `components/recovery/RecoveryKeyInput.tsx:146` (passes `autoFocus` to the first box), `components/recovery/UnlockAppView.tsx:118` (the unlock page) and `components/recovery/RestoreDialogView.tsx:145` (a step of the restore dialog).
+  - Files: `src/renderer/src/components/recovery/RecoveryKeyInput.tsx`, `src/renderer/src/components/recovery/UnlockAppView.tsx`, `src/renderer/src/components/recovery/RestoreDialogView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: `RecoveryKeyInput`'s `autoFocus` becomes `firstFocus`, which marks the first group's box; the unlock page's form takes `focusMarked`; in the restore dialog the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later. 50 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(recovery): mark the recovery key's first box`
+
+- [ ] P4.12h Mark the licence key box in the setup step
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `components/licence/KeyEntryView.tsx:49` (passes `autoFocus` on from `useKeyEntry.ts`) and `screens/setup/LicenceStepView.tsx:113`, where the box appears when the person chooses a licence key.
+  - Files: `src/renderer/src/components/licence/KeyEntryView.tsx`, `src/renderer/src/components/licence/useKeyEntry.ts`, `src/renderer/src/screens/setup/LicenceStepView.tsx`; `docs/03_UI_Spec.md` (the `licence/KeyEntry` row)
+  - Depends on: P4.12a
+  - Acceptance: `KeyEntry`'s `autoFocus` becomes `firstFocus`, which marks its box; the block the step shows for a licence key takes `focusMarked`. 48 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(licence): mark the licence key box in the setup step`
+
+- [ ] P4.12i Mark the first field of the firm and partner setup steps
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/auth/firm/FirmFields.tsx:101` (passes `autoFocus` on), `screens/setup/FirmStepView.tsx:24`, `screens/setup/PartnerStepView.tsx:37`; a step replaces the one before it when the person goes on.
+  - Files: `src/renderer/src/screens/auth/firm/FirmFields.tsx`, `src/renderer/src/screens/setup/FirmStepView.tsx`, `src/renderer/src/screens/setup/PartnerStepView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: `FirmFields`'s `autoFocus` becomes `firstFocus`; each step's form takes `focusMarked`. 45 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(setup): mark the first field of the firm and partner steps`
+
+- [ ] P4.12j Clear the clients list's findings
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/clients/ClientsScreenView.tsx:97` (`no-static-element-interactions`: a wrapper that only catches the search box's keys), `screens/clients/PasteImportDialogView.tsx:143`, `screens/clients/QuickAddDialogView.tsx:70` (`no-autofocus` in dialogs).
+  - Files: `src/renderer/src/screens/clients/ClientsScreenView.tsx`, `src/renderer/src/screens/clients/PasteImportDialogView.tsx`, `src/renderer/src/screens/clients/QuickAddDialogView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: The wrapper is `role="presentation"`; the two dialogs mark their field. 42 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(clients): clear the clients list's accessibility findings`
+
+- [ ] P4.12k Mark the first field of the contact, income-source and member dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/clients/dialogs/ContactDialogView.tsx:40`, `IncomeSourceDialog.tsx:57`, `MemberDialog.tsx:87` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/clients/dialogs/ContactDialogView.tsx`, `src/renderer/src/screens/clients/dialogs/IncomeSourceDialog.tsx`, `src/renderer/src/screens/clients/dialogs/MemberDialog.tsx`
+  - Depends on: P4.12a
+  - Acceptance: Each field is marked `data-autofocus`. 39 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(clients): mark the first field of the contact, income-source and member dialogs`
+
+- [ ] P4.12l Mark the reference box when a sealed reference is changed, and the identifier and Self Assessment dialogs' fields
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/clients/kit/ClientKitFieldsView.tsx:54` (`ReferenceField` passes `autoFocus` on; its callers that set it are `:117`, `IdentifierDialogView.tsx:107`, `SaDialog.tsx:75` and `PayrollDialogs.tsx:90`) and `:117` (the box that replaces a sealed reference when the person presses "Change", inside the client dialog), `screens/practice/IdentifierDialogView.tsx:99,107` (the second is the value box when editing, which today never gets focus, P4.12a) and `screens/clients/dialogs/SaDialog.tsx:75`.
+  - Files: `src/renderer/src/screens/clients/kit/ClientKitFieldsView.tsx`, `src/renderer/src/screens/practice/IdentifierDialogView.tsx`, `src/renderer/src/screens/clients/dialogs/SaDialog.tsx`
+  - Depends on: P4.12a
+  - Acceptance: `ReferenceField` gains `firstFocus`, which marks its box (its `autoFocus` stays until P4.12n moves the last caller); the changed sealed reference's box, the identifier dialog's category (or its value when editing) and the Self Assessment UTR are marked. 35 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(clients): mark the reference box when a sealed reference is changed`
+
+- [ ] P4.12m Mark the first field of the other-name, payroll and pension dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/clients/dialogs/OtherNameDialog.tsx:54`, `PayrollDialogs.tsx:90,176`, `PensionDialog.tsx:58` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/clients/dialogs/OtherNameDialog.tsx`, `src/renderer/src/screens/clients/dialogs/PayrollDialogs.tsx`, `src/renderer/src/screens/clients/dialogs/PensionDialog.tsx`
+  - Depends on: P4.12l
+  - Acceptance: Each field is marked (`data-autofocus`, or `firstFocus` on the payroll dialog's `ReferenceField`). 31 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(clients): mark the first field of the other-name, payroll and pension dialogs`
+
+- [ ] P4.12n Mark the service dialog's first field, keep the reference note's focus stop, and drop `ReferenceField`'s autoFocus
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/clients/dialogs/ServiceDialogView.tsx:32` (`no-autofocus` in a dialog), `screens/clients/kit/ClientKitFieldsView.tsx:54` (`ReferenceField`'s own `autoFocus`, unused after P4.12l and P4.12m) and `screens/clients/kit/ClientKitUiView.tsx:76` (`no-noninteractive-tabindex`: `NoteMark` takes focus so the keyboard can show its hint, which `Tooltip` adds by cloning the element, out of the rule's sight).
+  - Files: `src/renderer/src/screens/clients/dialogs/ServiceDialogView.tsx`, `src/renderer/src/screens/clients/kit/ClientKitUiView.tsx`, `src/renderer/src/screens/clients/kit/ClientKitFieldsView.tsx`
+  - Depends on: P4.12l, P4.12m
+  - Acceptance: The service field is marked; `ReferenceField` drops `autoFocus`; `NoteMark`'s `tabIndex` stays under a one-line `eslint-disable-next-line` with the reason. 28 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(clients): mark the service dialog's first field and drop ReferenceField's autoFocus`
+
+- [ ] P4.12o Mark the first field of the AML dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/aml/AmlCheckDialogView.tsx:157`, `screens/aml/IssuesTableView.tsx:51` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/aml/AmlCheckDialogView.tsx`, `src/renderer/src/screens/aml/IssuesTableView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: Each field is marked. 26 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(aml): mark the first field of the AML dialogs`
+
+- [ ] P4.12p Mark the first field of the document, log and template dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/comms/ClientDocumentsTabView.tsx:144`, `screens/comms/LogDialogView.tsx:112`, `screens/comms/TemplatesTabView.tsx:155` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/comms/ClientDocumentsTabView.tsx`, `src/renderer/src/screens/comms/LogDialogView.tsx`, `src/renderer/src/screens/comms/TemplatesTabView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: Each field is marked. 23 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(comms): mark the first field of the document, log and template dialogs`
+
+- [ ] P4.12q Mark the first field of the deadline, submission and onboarding-gap dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/compliance/DeadlineDialogView.tsx:225,286`, `screens/compliance/SubmissionDialogView.tsx:103`, `screens/compliance/OnboardingGapsScreenView.tsx:208` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/compliance/DeadlineDialogView.tsx`, `src/renderer/src/screens/compliance/SubmissionDialogView.tsx`, `src/renderer/src/screens/compliance/OnboardingGapsScreenView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: Each field is marked. 19 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(compliance): mark the first field of the deadline, submission and onboarding-gap dialogs`
+
+- [ ] P4.12r Mark the first field of the manual deadline and period dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/compliance/manual/DeadlineEditorView.tsx:71,97` (the date of a date-only deadline, which today never gets focus, P4.12a) and `screens/compliance/periods/ChangePeriodView.tsx:272` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/compliance/manual/DeadlineEditorView.tsx`, `src/renderer/src/screens/compliance/periods/ChangePeriodView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: Each field is marked. 16 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(compliance): mark the first field of the manual deadline and period dialogs`
+
+- [ ] P4.12s Mark the first field of the authorisation, consent and login dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/practice/AuthorisationDialogView.tsx:146`, `screens/practice/ConsentDialogView.tsx:67`, `screens/practice/LoginDialogView.tsx:81` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/practice/AuthorisationDialogView.tsx`, `src/renderer/src/screens/practice/ConsentDialogView.tsx`, `src/renderer/src/screens/practice/LoginDialogView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: Each field is marked. 13 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(practice): mark the first field of the authorisation, consent and login dialogs`
+
+- [ ] P4.12t Mark the first field of the invoice and receipt dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/work/InvoiceDialogView.tsx:261,282,304`, `screens/work/InvoiceEditorView.tsx:116`, `screens/work/ReceiptDialogView.tsx:60` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/work/InvoiceDialogView.tsx`, `src/renderer/src/screens/work/InvoiceEditorView.tsx`, `src/renderer/src/screens/work/ReceiptDialogView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: Each field is marked. 8 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(work): mark the first field of the invoice and receipt dialogs`
+
+- [ ] P4.12u Mark the first field of the task, time and billing settings dialogs
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/work/TaskDialogView.tsx:78`, `screens/work/WipDialogView.tsx:86`, `screens/work/BillingSettingsDialogView.tsx:40` (`no-autofocus`); the dialog's own first focus (P4.12a) puts focus there when the dialog opens, or when the field arrives later.
+  - Files: `src/renderer/src/screens/work/TaskDialogView.tsx`, `src/renderer/src/screens/work/WipDialogView.tsx`, `src/renderer/src/screens/work/BillingSettingsDialogView.tsx`
+  - Depends on: P4.12a
+  - Acceptance: Each field is marked. 5 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(work): mark the first field of the task, time and billing settings dialogs`
+
+- [ ] P4.12v Drop the time box's unused autoFocus
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): `screens/work/WorkKitView.tsx:215` and `screens/work/kit.tsx:36` pass an `autoFocus` that no caller of `MinutesInput` sets; `useWorkKit.ts:146` names it.
+  - Files: `src/renderer/src/screens/work/WorkKitView.tsx`, `src/renderer/src/screens/work/kit.tsx`, `src/renderer/src/screens/work/useWorkKit.ts`
+  - Depends on: P4.12a
+  - Acceptance: The prop goes from `MinutesInput` and `MinutesInputView`, and the comment with it. 3 warnings left.
+  - Verify: the tests related to its files (the pre-commit hook and `npm run gate`), `npm run typecheck`, `npm run lint`, `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `refactor(work): drop the time box's unused autoFocus`
+
+- [ ] P4.12w Make the accessibility rules errors
+  - Why: GAP-UI-11; P4.12's rows (rule 10), from `npx eslint src/renderer -f json` on 3 Dec 2026 (70 jsx-a11y warnings in 58 files, P4.11's note): the last three, `no-noninteractive-tabindex` at `components/system/backups/BackupTable.tsx:28,39` (a badge that takes focus so the keyboard can show its `Tooltip` hint, added by cloning, out of the rule's sight) and `screens/about/AboutScreenView.tsx:273` (a scrolling notice that takes focus so the keyboard can scroll it, as axe's `scrollable-region-focusable` asks).
+  - Files: `src/renderer/src/components/system/backups/BackupTable.tsx`, `src/renderer/src/screens/about/AboutScreenView.tsx`, `eslint.config.mjs`; `docs/04_TRD.md` §3.5, `docs/03_UI_Spec.md` (GAP-UI-11)
+  - Depends on: P4.12a–P4.12v
+  - Acceptance: The three focus stops stay under a one-line `eslint-disable-next-line` each with the reason; `eslint.config.mjs` takes jsx-a11y's recommended set at its own levels (errors) on `src/renderer/**`; `npx eslint src/renderer` reports no jsx-a11y finding, and a snippet with `autoFocus` fails the lint. P4.12 is ticked with this row.
   - Verify: `npm run lint`, `npm test -- tests/renderer`, `npx electron-vite build`, `npm run smoke`
   - Branch: `test/a11y`
   - Commit: `fix(design): clear the accessibility lint findings`
