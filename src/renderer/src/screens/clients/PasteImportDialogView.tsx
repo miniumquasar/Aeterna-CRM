@@ -140,7 +140,7 @@ export function PasteImportDialogView({
       {step === 'paste' && (
         <div className="flex flex-col gap-3 pt-1">
           <Field label="The rows" hint="Headings on the first row help (Client name, Type, Email, Company number…), but aren’t needed. A name with a comma in it stays whole.">
-            <TextArea value={text} onChange={(e) => onText(e.target.value)} rows={10} className="font-mono text-[13px]" autoFocus data-testid="paste-text" spellCheck={false} />
+            <TextArea value={text} onChange={(e) => onText(e.target.value)} rows={10} className="font-mono text-[13px]" data-autofocus data-testid="paste-text" spellCheck={false} />
           </Field>
           {pasted.rows > 0 && (
             <p className="text-[13px] text-fg-muted">
