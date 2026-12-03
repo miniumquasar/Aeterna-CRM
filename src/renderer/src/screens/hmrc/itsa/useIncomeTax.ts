@@ -51,7 +51,8 @@ import type {
   HmrcItsaStatusName,
   HmrcItsaYearToDateInfo
 } from '@shared/contracts/hmrc'
-import { toast, type Tone } from '@renderer/components/ui'
+import type { Tone } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 

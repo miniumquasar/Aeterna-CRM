@@ -22,7 +22,7 @@
 import { useState } from 'react'
 import type { ChUpdateFieldId, ChUpdatePreview } from '@shared/contracts/integrations'
 import type { Channel } from '@shared/ipc/contract'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { COMPANIES_HOUSE_QUERIES } from './kit'
 
