@@ -23,7 +23,7 @@ const CLIENT = 'Alder Fields Ltd'
 const FEE = '1,200'
 const TOTAL = '£1,440.00'
 
-/** A pattern for text that starts with `words`, in order, with or without space between them. */
+/** A pattern for text that starts with `words`, in order, with or without space between them. @param {...string} words */
 const startsWith = (...words) => new RegExp(`^${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*')}`)
 
 await runFlow('invoice-to-receipt', async (flow) => {
@@ -33,8 +33,8 @@ await runFlow('invoice-to-receipt', async (flow) => {
   const question = page.getByRole('alertdialog')
   const billing = page.locator('main[data-route="billing"]')
   // Billing's Owed tile is a button that opens the invoices: its name is "Owed", the amount, then its line.
-  const owed = (amount) => billing.getByRole('button', { name: startsWith('Owed', amount) })
-  const receiptFor = (number) => page.getByRole('button', { name: `Record a receipt for ${number}` })
+  const owed = (/** @type {string} */ amount) => billing.getByRole('button', { name: startsWith('Owed', amount) })
+  const receiptFor = (/** @type {string} */ number) => page.getByRole('button', { name: `Record a receipt for ${number}` })
 
   const openWorkTab = async () => {
     await sidebar.locator('[data-nav="clients"]').click()
@@ -82,7 +82,8 @@ await runFlow('invoice-to-receipt', async (flow) => {
   await question.getByRole('button', { name: 'Issue', exact: true }).click()
   const issuedMessage = messages.getByText(/^Invoice \S+ issued$/)
   await flow.sees('a message that the invoice was issued, with its number', issuedMessage)
-  const number = (await issuedMessage.first().textContent()).replace(/^Invoice (\S+) issued$/, '$1')
+  // The message has its text: flow.sees() has just found it by that text (Playwright's type allows null).
+  const number = /** @type {string} */ (await issuedMessage.first().textContent()).replace(/^Invoice (\S+) issued$/, '$1')
   await page.getByRole('dialog').locator('[data-dialog-close]').click()
   await flow.seesNot('the invoice closed', page.getByRole('dialog'))
   await flow.sees(`${number} on the Work tab with a Receipt to record`, receiptFor(number))

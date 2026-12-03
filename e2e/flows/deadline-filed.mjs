@@ -23,7 +23,7 @@ const REFERENCE = 'CH-FLOW-0001'
 
 /** Today in London, as the app counts it (and as a date field takes it: yyyy-mm-dd). */
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date())
-/** A date `days` from today (before it when negative). */
+/** A date `days` from today (before it when negative). @param {number} days */
 const fromToday = (days) => new Date(Date.parse(`${today}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 await runFlow('deadline-filed', async (flow) => {
@@ -34,7 +34,7 @@ await runFlow('deadline-filed', async (flow) => {
   const openList = deadlines.getByRole('table', { name: 'Open deadlines' })
   const doneList = deadlines.getByRole('table', { name: 'Filed and not needed' })
   // A deadline's row opens it; its name starts "Open", the kind and the client, then the due date and its status.
-  const row = (table) => table.getByRole('row', { name: new RegExp(`^Open ${KIND} for ${CLIENT},`) })
+  const row = (/** @type {import('playwright').Locator} */ table) => table.getByRole('row', { name: new RegExp(`^Open ${KIND} for ${CLIENT},`) })
   const markFiled = page.getByRole('button', { name: `Mark ${KIND} for ${CLIENT} filed` })
   const reopen = page.getByRole('button', { name: `Reopen ${KIND} for ${CLIENT}` })
 
