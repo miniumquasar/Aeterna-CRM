@@ -1175,14 +1175,14 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 | `dist:win` | `build`, `electron-builder --win --publish never`, `release:checksums` | — (CI calls electron-builder directly) |
 | `dist:win:linux` | `scripts/release/build-win-on-linux.mjs` (unsigned test installer from Linux) | — |
 | `dist:unpack` | `electron-vite build && electron-builder --dir --publish never` | — |
-| `release:checksums` | `scripts/release/checksums.mjs release` → `SHA256SUMS.txt` | the Windows job calls the script directly, not the npm script (and that job has never run, §12.6) |
-| `release:tamper-check` | `scripts/release/asar-tamper-check.mjs` | the Windows job calls the script directly with `release/win-unpacked` (never run, §12.6) |
+| `release:checksums` | `scripts/release/checksums.mjs release` → `SHA256SUMS.txt` | the Windows job calls the script directly, not the npm script (it first ran in run 45028269469, P1.5, §12.6) |
+| `release:tamper-check` | `scripts/release/asar-tamper-check.mjs` | the Windows job calls the script directly with `release/win-unpacked` (it first ran, and passed, in run 45028269469, P1.5, §12.6) |
 | `icons` | `scripts/release/make-icons.mjs` | — |
 | `licence` | `tsx tools/licence-generator/cli.ts` | — |
 | `postinstall` | `electron-builder install-app-deps` (rebuilds the native module for Electron's ABI) | yes (via `npm ci`) |
 | `prepare` | `git config core.hooksPath .githooks`, a failure ignored, so `npm install` turns the hook on only in a git checkout (§9.15) | yes (via `npm ci`, where it only sets the runner's hooks path) |
 
-Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. Each run is a pass recorded in `docs/PASSES.md`. The pre-commit hook enforces the secret scan, typecheck and lint on each commit, then runs the tests related to the staged source files (P4.2, §9.15); nothing runs the whole suite, the build or smoke before a commit, and CI has had no green run since `ad83b0d` (§12.6). The Full check at a branch's merge, `npm run gate -- --full`, runs the whole suite with `--coverage`, so it is held to the floors of §12.2 as `checks` is (P4.3a, `scripts/gate.mjs:103`).
+Verification gates for any code change (`CLAUDE.md`): `npm run typecheck`, `npm run lint`, `npm test`, `npx electron-vite build`, and `npm run smoke` when a screen changed. Each run is a pass recorded in `docs/PASSES.md`. The pre-commit hook enforces the secret scan, typecheck and lint on each commit, then runs the tests related to the staged source files (P4.2, §9.15); nothing runs the whole suite, the build or smoke before a commit; CI runs them on every push, and its first green run after `ad83b0d` was 45028269469 on 22 Nov 2026 (P1.5, pass 245; §12.6). The Full check at a branch's merge, `npm run gate -- --full`, runs the whole suite with `--coverage`, so it is held to the floors of §12.2 as `checks` is (P4.3a, `scripts/gate.mjs:103`).
 
 ### 12.2 Unit and integration tests
 
@@ -1258,24 +1258,24 @@ Permissions are `contents: read`. Actions are pinned by full commit SHA, with th
 | 40562798306 | `b054534` | **failure**: `npm test` (3 of 1,412 tests). The failing tests are in `tests/main/comms/email.test.ts` (SMTP send tests timed out at 20 s), and three unhandled errors were `ERR_OSSL_ASN1_INVALID_INTEGER` while loading the test certificate. |
 | 40565445516 … 40584974985 | `ce879d8`, `7f91a11`, `62dc673`, `dc609f9`, `5571469` | **failure in 3–5 s: "The job was not started because recent account payments have failed or your spending limit needs to be increased."** |
 
-The `windows` job has **never run** on this repository: no tag has been pushed and no manual run made. The second remote, `aeterna` (`miniumquasar/aeterna-crm`), has runs on a `main` whose commits are not in this history, so they are not evidence for this code. From 3 November 2026 the project uses one repository, this one, which GitHub has named `miniumquasar/Aeterna-CRM` since 8 November 2026 (it was `aterna-crm`, then `Aterna-CRM`). The other repository's `main` (the earlier build 5.0.0) is kept here as the branch `archive/earlier-build-5.0.0`, with its own unrelated history and never merged. The owner deleted that repository on 8 November 2026, so its run history above can no longer be read (`docs/HANDOVER.md`).
+On 28 Oct 2026 the `windows` job had **never run** on this repository: no tag had been pushed and no manual run made. It first ran in run 45028269469, started by hand with the installers on 22 Nov 2026 (P1.5, pass 245): green, with the full `npm test`, the tamper check, and the installer and its checksums kept as the run's download. The second remote, `aeterna` (`miniumquasar/aeterna-crm`), has runs on a `main` whose commits are not in this history, so they are not evidence for this code. From 3 November 2026 the project uses one repository, this one, which GitHub has named `miniumquasar/Aeterna-CRM` since 8 November 2026 (it was `aterna-crm`, then `Aterna-CRM`). The other repository's `main` (the earlier build 5.0.0) is kept here as the branch `archive/earlier-build-5.0.0`, with its own unrelated history and never merged. The owner deleted that repository on 8 November 2026, so its run history above can no longer be read (`docs/HANDOVER.md`).
 
 The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the new test fails on the old fixture with `INVALID_INTEGER`): at `8a01ebf` the certificate serial was 8 random bytes with only the top bit cleared (`tests/main/comms/test-cert.ts:38-39` at that commit). When the first byte was `0x00` and the second below `0x80`, the DER `INTEGER` was non-minimal, and Electron's BoringSSL, which `npm test` runs under (`scripts/electron-node.mjs`), rejected it as `INVALID_INTEGER` (`ERR_OSSL_ASN1_INVALID_INTEGER` above). That was 1 certificate in 256 (1/128 × 1/2), and `email.test.ts` makes one per run (`tests/main/comms/email.test.ts:13`), so about 1 run in 256. The first byte is now `0x01`–`0x7f` (`test-cert.ts:41-42`), and `tests/main/comms/test-cert.test.ts` builds 2,000 certificates and parses each.
 
-**GAP-TRD-21 (high for release).**
-- CI has not produced a green run on any commit after `ad83b0d`: one test failure (the certificate fixture, since fixed by P1.2), then no runs at all because of account billing.
-- `push` triggers only on `main`, which holds only `Initial commit` (`git log origin/main`), while the work is on `claude/aeterna-crm-build`.
-- There is no static analysis (CodeQL or similar), and CI runs no secret scan: the scan runs only in the local pre-commit hook (§9.15).
+**GAP-TRD-21 (high for release; open only for item 2 below, the release commit).** As found on 28 Oct 2026:
+- CI had not produced a green run on any commit after `ad83b0d`: one test failure (the certificate fixture, since fixed by P1.2), then no runs at all because of account billing.
+- `push` triggered only on `main`, which held only `Initial commit` (`git log origin/main`), while the work was on `claude/aeterna-crm-build`.
+- There was no static analysis (CodeQL or similar), and CI ran no secret scan: the scan ran only in the local pre-commit hook (§9.15).
 
 **Required:**
-1. Restore GitHub Actions billing.
-2. Make `checks` green on the release commit.
+1. Restore GitHub Actions billing: **done** (OD-18, 22 Nov 2026); CI's first green run after `ad83b0d` is 45028269469, both jobs (P1.5, pass 245).
+2. Make `checks` green on the release commit (P4.32).
 3. Diagnose and fix the certificate fixture (generate a minimal positive serial): **done** in P1.2 (`85f3998`, pass 21).
-4. Merge to `main`, or add the release branch to the triggers.
-5. Pin actions by SHA.
-6. Add CodeQL (JavaScript/TypeScript) (P1.15), and run the secret scan in CI (P1.4).
+4. Merge to `main`, or add the release branch to the triggers: **done** in P1.4, `push` runs on every branch.
+5. Pin actions by SHA: **done** in P1.12.
+6. Add CodeQL (JavaScript/TypeScript) (P1.15), and run the secret scan in CI (P1.4): **done**, `.github/workflows/codeql.yml` (P1.15) and the scan with `--all` in `checks` (P1.4).
 
-**GAP-TRD-22 (high for release).** No installer has been built on the Windows runner. The only installers (passes 17 and 19) come from the Linux cross-build, which `docs/RELEASING.md` §2 says to "use … to try the installer; publish the Windows machine's". **Required:** a tagged or manual run of the `windows` job, with its artifact's SHA-256 recorded as an installer pass, before publishing.
+**GAP-TRD-22 (high for release).** On 28 Oct 2026 no installer had been built on the Windows runner. Since then the `windows` job has built one and kept it as its run's download (run 45028269469, P1.5, pass 245), and the Windows acceptance workflow builds one on `windows-latest` and installs it (P9.9a; pass 265), but none is yet recorded with its SHA-256 for publishing (P4.29). The installers the passes record as made for release (passes 17, 19 and 246) come from the Linux cross-build, which `docs/RELEASING.md` §2 says to "use … to try the installer; publish the Windows machine's". **Required:** a tagged or manual run of the `windows` job, with its artifact's SHA-256 recorded as an installer pass, before publishing.
 
 ---
 
@@ -1339,8 +1339,8 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | GAP-TRD-18 | Logging | Logs and crash reports unencrypted; secret-free logging untested. **Closed** by P4.9: the leak test (`tests/main/log-leak.test.ts`) and the retention (§9.14); `startup.log` rotated as `app.log` is by P4.9a (`tests/main/startup-log.test.ts`) | — | Low |
 | GAP-TRD-19 | Assistant | **Closed** by P3.21a and P3.21b (OD-17 (b), §10.4): the program on the Ollama loopback endpoint, which has no authentication, is verified as Ollama before anything is sent | — | Low |
 | GAP-TRD-20 | Process | **Closed** by P1.3 (`037f1ed`, the hook and the local scan), P1.3a (`ccbc36b`, PDFs refused), P1.4 (`9d92e38`, the scan with `--all` in `checks`) and P4.1 (`55965f5`, `tests/repo/secret-scan.test.ts`); since P4.2 (`0850353`) the hook also runs the related tests (§9.15). What is left is §9.15's gaps: `--no-verify`, a checkout without `.githooks/`, a failed `prepare` | — | Low |
-| GAP-TRD-21 | CI | No green run after `ad83b0d`: `b054534` failed 3 SMTP tests (the certificate serial fixture, fixed by P1.2, `85f3998`), later runs not started (account billing); `push` only on `main`; actions pinned by tag; no CodeQL, and no secret scan in CI | Restore billing; green on the release commit; triggers; SHA pins; CodeQL (P1.15); the secret scan in CI (P1.4) | High (release) |
-| GAP-TRD-22 | Release | Windows CI job never run; installers only from the Linux cross-build | Build, check and record a Windows-runner installer before publishing | High (release) |
+| GAP-TRD-21 | CI | No green run after `ad83b0d`: `b054534` failed 3 SMTP tests (the certificate serial fixture, fixed by P1.2, `85f3998`), later runs not started (account billing); `push` only on `main`; actions pinned by tag; no CodeQL, and no secret scan in CI. Since: billing restored (OD-18) and green again in run 45028269469 (P1.5); every branch (P1.4); SHA pins (P1.12); CodeQL (P1.15); the scan in CI (P1.4). Open for the release commit (P4.32) | Restore billing; green on the release commit; triggers; SHA pins; CodeQL (P1.15); the secret scan in CI (P1.4) | High (release) |
+| GAP-TRD-22 | Release | Windows CI job never run; installers only from the Linux cross-build. Since: the job has run green and built one (run 45028269469, P1.5), none yet recorded for publishing (P4.29) | Build, check and record a Windows-runner installer before publishing | High (release) |
 | GAP-TRD-23 | Testing | The smoke test and the e2e flows run in CI (`checks`, P1.14, P4.23), but only against the unpackaged app (`--no-sandbox` as root) | Packaged-app smoke on Windows in CI, sandbox on | Medium |
 | GAP-TRD-24 | Testing | **Closed** by P4.3: `@vitest/coverage-v8` measures coverage on `npm test -- --coverage`, with floors on `src/main/access`, `src/main/security`, `src/main/db` and `src/shared/domain` (§12.2); the `checks` job and the merge's Full check are held to them (P4.3a) | — | Low |
 | GAP-TRD-25 | Release | Unsigned installer and app; plain checksums; no provenance; macOS not built (PRD GAP-12) | Code signing when a certificate exists; signed checksums or attestation | High (public release) |
