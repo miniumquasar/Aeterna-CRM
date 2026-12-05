@@ -17,8 +17,9 @@
 #     scan, typecheck, lint, tests, the app build, and the smoke test and the
 #     end-to-end flows (e2e/flows/), under xvfb on Linux;
 #   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
-#     Run workflow): the same, then the installer, its checks and its
-#     checksums, kept as the run's download ("artifact") for 30 days.
+#     Run workflow): the same, then the installer, its checks, the smoke test
+#     of the packaged app with the sandbox on, and its checksums, kept as the
+#     run's download ("artifact") for 30 days.
 #
 # Signing is ready but off. It switches on by itself when these repository
 # secrets exist (Settings → Secrets and variables → Actions):
@@ -135,6 +136,20 @@ jobs:
           node scripts/release/binary-arch.mjs "release/win-unpacked/AETERNA CRM.exe" x64
           node scripts/release/binary-arch.mjs release/win-unpacked/resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node x64
           node scripts/release/fuses.mjs "release/win-unpacked/AETERNA CRM.exe"
+      # The packaged program as a practice starts it, with Chromium's sandbox on. e2e/launch.mjs starts the program
+      # AETERNA_SMOKE_EXE names and drives it over its remote debugging port (its fuses turn the Node inspector off).
+      - name: Smoke test the packaged app, with the sandbox on
+        env:
+          AETERNA_SMOKE_EXE: release/win-unpacked/AETERNA CRM.exe
+        run: npm run smoke
+      - name: Keep the packaged app's smoke test screenshots and logs when it fails
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: smoke-test-results-packaged
+          path: test-results/smoke/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Check the packaged app refuses an edited archive
         run: node scripts/release/asar-tamper-check.mjs release/win-unpacked
       - name: Write the checksums

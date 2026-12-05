@@ -37,19 +37,38 @@
  *
  * Run them all after the smoke test with npm run smoke -- --flows, which also
  * gathers their reports into test-results/flows/report.json (scripts/smoke.mjs).
+ *
+ * With AETERNA_SMOKE_EXE naming a packaged app's program (P4.25; the Windows
+ * installer job sets it to release/win-unpacked/AETERNA CRM.exe), that program
+ * is started instead, as a practice starts it: with the sandbox on (never
+ * --no-sandbox), and driven over Chromium's remote debugging port, since its
+ * fuses turn off the Node inspector Playwright's own Electron launch needs. A
+ * packaged copy ignores AETERNA_DATA_DIR, so it is pointed at the data folder
+ * the way a practice that moved its data is: data-location.json in its own
+ * folder under the OS's application-data folder, taken away when it closes. A
+ * PC whose own folder already holds a pointer or a practice is never touched:
+ * the run stops instead.
  */
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { createServer } from 'node:net'
+import { homedir, tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { _electron as electron } from 'playwright'
+import { chromium, _electron as electron } from 'playwright'
+import { tsImport } from 'tsx/esm/api'
 
 /**
- * Playwright's types for the running app, its window and what a step looks for on it.
- * @typedef {import('playwright').ElectronApplication} ElectronApplication
+ * Playwright's types for the app's window and what a step looks for on it.
  * @typedef {import('playwright').Page} Page
  * @typedef {import('playwright').Locator} Locator
+ */
+
+/**
+ * What the smoke test and the flows use of a running app, whether Playwright launched Electron on out/ or a packaged
+ * program was started: its first window, and closing it.
+ * @typedef {{ firstWindow: () => Promise<Page>, close: () => Promise<void> }} RunningApp
  */
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -58,6 +77,8 @@ const require = createRequire(import.meta.url)
 // describe the API inside Electron, so the path is typed as what it is.
 const electronPath = /** @type {string} */ (/** @type {unknown} */ (require('electron')))
 const OPENED_WITH_NOBODY = 'opened with nobody signed in'
+/** The packaged app's program to start instead (see the top of this file); a relative path is from the repository root. */
+export const smokeExe = process.env.AETERNA_SMOKE_EXE?.trim() ? resolve(root, process.env.AETERNA_SMOKE_EXE.trim()) : null
 
 /** The made-up practice every flow starts with, and its first partner. */
 export const PRACTICE = { firm: 'Flow Test Practice LLP', name: 'Fay Flow', username: 'fay.flow', password: 'a flow test password' }
@@ -65,10 +86,13 @@ export const PRACTICE = { firm: 'Flow Test Practice LLP', name: 'Fay Flow', user
 const firstLine = (/** @type {unknown} */ err) => (err instanceof Error ? err.message.split('\n')[0] : String(err))
 
 /**
- * Starts the built app on a data folder, as `electron .` from the repository root (a run from source, not an installed copy).
+ * Starts the built app on a data folder, as `electron .` from the repository root (a run from source, not an installed
+ * copy), or the packaged program AETERNA_SMOKE_EXE names (launchPackaged).
  * @param {string} dataDir
+ * @returns {Promise<RunningApp>}
  */
 export async function launchApp(dataDir) {
+  if (smokeExe) return launchPackaged(smokeExe, dataDir)
   // Playwright takes string values; each variable process.env holds is one (an unset one is absent).
   const env = /** @type {Record<string, string>} */ ({ ...process.env, AETERNA_DATA_DIR: dataDir })
   delete env.ELECTRON_RENDERER_URL
@@ -82,9 +106,116 @@ export async function launchApp(dataDir) {
   return app
 }
 
+/** The OS's application-data folder, as Electron's app.getPath('appData') gives it. */
+function appDataFolder() {
+  if (process.platform === 'win32') return process.env.APPDATA || join(homedir(), 'AppData', 'Roaming')
+  if (process.platform === 'darwin') return join(homedir(), 'Library', 'Application Support')
+  return process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
+}
+
+/** Waits until `test` gives something other than null or false, or `ms` pass; gives what it gave last. @template T @param {() => Promise<T> | T} test @param {number} ms */
+async function until(test, ms) {
+  const end = Date.now() + ms
+  for (;;) {
+    const got = await test()
+    if ((got !== null && got !== false) || Date.now() > end) return got
+    await new Promise((done) => setTimeout(done, 250))
+  }
+}
+
+/** A port nothing on this machine is listening on now. @returns {Promise<number>} */
+function freePort() {
+  return new Promise((done, fail) => {
+    const server = createServer()
+    server.on('error', fail)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      server.close(() => (address && typeof address === 'object' ? done(address.port) : fail(new Error('no port was given'))))
+    })
+  })
+}
+
+/**
+ * Starts a packaged app's program on a data folder (see the top of this file) and connects to it over its remote
+ * debugging port. Closing it closes its window as a person would (on Windows, taskkill without /F), waits for the
+ * program to end (forcing it after 30 seconds), then takes the pointer away.
+ * @param {string} exe
+ * @param {string} dataDir
+ * @returns {Promise<RunningApp>}
+ */
+async function launchPackaged(exe, dataDir) {
+  if (!existsSync(exe)) throw new Error(`AETERNA_SMOKE_EXE names ${exe}, which isn’t there. Package the app first (npx electron-builder --win --dir).`)
+  /** @type {{ dataLocationFile: (appData: string) => string, DATABASE_FILE: string }} */
+  const paths = await tsImport('../src/main/app/paths.ts', import.meta.url)
+  const pointer = paths.dataLocationFile(appDataFolder())
+  const ownPractice = join(dirname(pointer), paths.DATABASE_FILE)
+  for (const held of [pointer, ownPractice]) {
+    if (existsSync(held)) throw new Error(`This PC’s own AETERNA CRM folder holds ${held}, so the packaged app would open a practice that isn’t the run’s: the run stops and changes nothing.`)
+  }
+  mkdirSync(dirname(pointer), { recursive: true })
+  writeFileSync(pointer, `${JSON.stringify({ version: 1, root: dataDir })}\n`)
+
+  const port = await freePort()
+  const env = { ...process.env }
+  delete env.AETERNA_DATA_DIR
+  delete env.ELECTRON_RENDERER_URL
+  delete env.ELECTRON_RUN_AS_NODE
+  const child = spawn(exe, [`--remote-debugging-port=${port}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+  let output = ''
+  child.stdout.on('data', (d) => {
+    output += d
+    if (process.env.SMOKE_VERBOSE) process.stdout.write(`[main] ${d}`)
+  })
+  child.stderr.on('data', (d) => {
+    output += d
+    if (process.env.SMOKE_VERBOSE) process.stderr.write(`[main] ${d}`)
+  })
+  let gone = false
+  child.once('exit', () => (gone = true))
+  child.once('error', (err) => {
+    output += `\n${err.message}`
+    gone = true
+  })
+
+  const answering = await until(async () => {
+    if (gone) return true
+    return fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.ok, () => false)
+  }, 60_000)
+  if (gone || !answering) {
+    child.kill()
+    rmSync(pointer, { force: true })
+    const why = gone ? `ended (exit code ${child.exitCode})` : 'didn’t answer on its remote debugging port within 60 seconds'
+    throw new Error(`${exe} ${why}; it printed: ${output.trim().slice(-2000) || 'nothing'}`)
+  }
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 60_000 })
+  /** The app's own page (aeterna://app/), not a tool's. */
+  const ownPage = () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith('aeterna://')) ?? null
+
+  return {
+    async firstWindow() {
+      const page = await until(ownPage, 60_000)
+      if (!page) throw new Error(`no window of the app’s own page in 60 seconds (pages: ${browser.contexts().flatMap((c) => c.pages()).map((p) => p.url()).join(', ') || 'none'})`)
+      return page
+    },
+    async close() {
+      await browser.close().catch(() => undefined)
+      if (!gone) {
+        if (process.platform === 'win32') spawnSync('taskkill.exe', ['/PID', String(child.pid)], { windowsHide: true })
+        else child.kill('SIGTERM')
+        if (!(await until(() => gone, 30_000))) {
+          if (process.platform === 'win32') spawnSync('taskkill.exe', ['/F', '/T', '/PID', String(child.pid)], { windowsHide: true })
+          else child.kill('SIGKILL')
+          await until(() => gone, 15_000)
+        }
+      }
+      rmSync(pointer, { force: true })
+    }
+  }
+}
+
 /**
  * The app's window, with every console error and uncaught page error added to `problems`.
- * @param {ElectronApplication} app
+ * @param {RunningApp} app
  * @param {string[]} problems
  */
 export async function watchedWindow(app, problems) {
@@ -188,7 +319,7 @@ export function closedDataTouches(dataDir) {
  * @property {string} name
  * @property {string} dataDir
  * @property {typeof PRACTICE} practice
- * @property {ElectronApplication} app
+ * @property {RunningApp} app
  * @property {Page} page
  * @property {(text: string) => void} step
  * @property {(what: string, locator: Locator) => Promise<void>} sees
@@ -219,8 +350,8 @@ export async function runFlow(name, body) {
     dataDir,
     practice: PRACTICE,
     /**
-     * The running app (Playwright's ElectronApplication) and its window; both change when launch() is called.
-     * @type {ElectronApplication | null}
+     * The running app (launchApp's) and its window; both change when launch() is called.
+     * @type {RunningApp | null}
      */
     app: null,
     /** @type {Page | null} */

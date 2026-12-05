@@ -22,8 +22,10 @@ the foundation settled while it was being built.
 - For the smoke test: `npx electron-vite build`, then `npm run smoke` (xvfb is used when there
   is no display); `npm run smoke -- --flows` runs it and then the end-to-end flows in
   `e2e/flows/` (P4.18, TRD §12.3), as CI's `checks` job does on Linux and on Windows (P4.23,
-  P4.24). Never run
-  `playwright install`.
+  P4.24). `AETERNA_SMOKE_EXE=<packaged program> npm run smoke` smoke tests a packaged build
+  instead, as CI's `windows` job does with `release/win-unpacked/AETERNA CRM.exe` (P4.25, TRD
+  §12.3); it stops, changing nothing, on a machine whose own AETERNA CRM folder holds a practice.
+  Never run `playwright install`.
 
 ## Handlers and contracts
 

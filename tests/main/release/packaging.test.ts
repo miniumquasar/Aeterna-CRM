@@ -224,13 +224,13 @@ describe('the release workflow', () => {
     expect(build).toBeGreaterThanOrEqual(0)
     expect(xvfb).toBeGreaterThan(build)
     expect(smoke).toBeGreaterThan(xvfb)
-    expect(wf.split('\n').filter((l) => /^\s+run: .*npm run smoke/.test(l))).toEqual(['        run: npm run smoke -- --flows'])
+    expect(wf.split('\n').filter((l) => /^\s+run: .*npm run smoke/.test(l))).toEqual(['        run: npm run smoke -- --flows', '        run: npm run smoke'])
     const header = wf.slice(0, Math.max(0, wf.indexOf('\nname: Build'))).replace(/\n#\s*/g, ' ')
     expect(header).toContain('the smoke test and the end-to-end flows (e2e/flows/), under xvfb on Linux')
     expect(c).toContain('name: smoke-test-results-${{ matrix.os }}\n')
   })
 
-  it('builds the installer on a Windows machine for a tag or by hand, checks it, and keeps it as the run’s artifact', () => {
+  it('builds the installer on a Windows machine for a tag or by hand, checks it, smoke tests the packaged app, and keeps it as the run’s artifact', () => {
     const w = job('windows')
     expect(w).toContain('runs-on: windows-latest')
     expect(w).toMatch(/needs: \[checks\]/)
@@ -240,6 +240,10 @@ describe('the release workflow', () => {
     expect(w).toContain('node scripts/release/binary-arch.mjs "release/win-unpacked/AETERNA CRM.exe" x64')
     expect(w).toContain('node scripts/release/binary-arch.mjs release/win-unpacked/resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node x64')
     expect(w).toContain('node scripts/release/fuses.mjs "release/win-unpacked/AETERNA CRM.exe"')
+    // P4.25: the packaged program, smoke tested after packaging with the sandbox on (e2e/launch.mjs starts what AETERNA_SMOKE_EXE names).
+    const packagedSmoke = '\n      - name: Smoke test the packaged app, with the sandbox on\n        env:\n          AETERNA_SMOKE_EXE: release/win-unpacked/AETERNA CRM.exe\n        run: npm run smoke\n'
+    expect(w.indexOf(packagedSmoke)).toBeGreaterThan(w.indexOf('--win --publish never'))
+    expect(wf).not.toContain('--no-sandbox')
     expect(w).toContain('node scripts/release/asar-tamper-check.mjs release/win-unpacked')
     expect(w).toContain('node scripts/release/checksums.mjs release')
     expect(w).toContain('uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2')
