@@ -37,17 +37,24 @@ export function TitleBarView({ holder, openAssistant, onOpenPalette }: TitleBarV
         )}
       </div>
       <div className="flex min-w-0 flex-1 justify-center px-4">
-        <button
-          type="button"
-          onClick={onOpenPalette}
-          className="glass-sunken group inline-flex h-[30px] w-full max-w-[26rem] items-center gap-2 rounded-[10px] px-3 text-[13px] text-fg-muted transition-colors hover:text-fg"
-          aria-label="Go to a client or a screen"
-          aria-keyshortcuts="Control+K"
-        >
-          <Search size={14} aria-hidden className="text-fg-subtle group-hover:text-fg-muted" />
-          <span className="flex-1 truncate text-left">Go to…</span>
-          <Kbd keys={['Ctrl', 'K']} />
-        </button>
+        <div className="no-drag relative w-full max-w-[26rem]">
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            className="glass-sunken group inline-flex h-[30px] w-full items-center gap-2 rounded-[10px] pl-3 pr-[4.75rem] text-[13px] text-fg-muted transition-colors hover:text-fg"
+            aria-label="Go to a client or a screen"
+            aria-keyshortcuts="Control+K"
+          >
+            <Search size={14} aria-hidden className="text-fg-subtle group-hover:text-fg-muted" />
+            <span className="flex-1 truncate text-left">Go to…</span>
+          </button>
+          {/* The shortcut's hint, drawn over the button's right end rather than inside it: text inside a button is read as
+              part of its label, which its name ("Go to a client or a screen") must contain (WCAG 2.5.3, P4.13b), and the
+              shortcut reaches assistive technology through aria-keyshortcuts. A click on it falls through to the button. */}
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 right-[13px] flex items-center">
+            <Kbd keys={['Ctrl', 'K']} />
+          </span>
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-1 pr-3">
         <Tooltip content="Assistant" describe={false}>

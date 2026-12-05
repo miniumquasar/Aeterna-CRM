@@ -531,7 +531,7 @@ Measurable in a local-first app with no telemetry. "Source" says where the numbe
 | M-04 | Every audited write records an audit entry | `createTestIpc` fails the test; in production a warning line in `logs/app.log` (`registry.ts`) | 0 | Current in tests; **Target** in production (no count is surfaced to anyone) |
 | M-05 | Lint warnings | `npm run lint` | 0 (passes 14, 16, 18) | Current |
 | M-06 | Installer integrity | SHA-256 in `SHA256SUMS.txt` and `docs/PASSES.md`; fuses and asar tamper check (`scripts/release/`) | Recorded for every release | Current |
-| M-07 | Automated accessibility violations | None measured (GAP-03) | 0 serious (proposed) | **Target** |
+| M-07 | Automated accessibility violations | `npm run smoke`: an axe scan of every route in Day and Night, WCAG 2.0, 2.1 and 2.2 at A and AA, failing on serious or critical (P4.13; `test-results/smoke/axe.json`); none measured before (GAP-03) | 0 serious (proposed); 0 serious or critical on 54 route scans on 5 Dec 2026 (P4.13a, P4.13b) | Current |
 | M-08 | Start-up time and largest lists on a modest PC with 940 clients | Per-step durations in `logs/startup.log` (`src/main/startup/steps.ts`); release plan Level 6 | Proposed: start-up under 10 s, lists under 1 s | **Target** (no measurement recorded) |
 | M-09 | Client search at scale | `tests/main/clients/list.test.ts:105`: search across 5,000 clients | < 1,500 ms | Current |
 
