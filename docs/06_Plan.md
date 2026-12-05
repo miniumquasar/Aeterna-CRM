@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 131 of 131 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 535 of 535 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 72 of 80 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 72 of 81 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 88 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 69 of 70 done |
-| **All** | | **1487 of 1505 done** |
+| **All** | | **1487 of 1506 done** |
 | Build order | The owner's actions A1–A17 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 41 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 144 (144 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (281 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 464 (454 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 465 (454 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8487,6 +8487,15 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `test/a11y`
   - Commit: `fix(design): space the sidebar's group headings to the target-size rule`
   - Note: The five group headings' fold buttons in components/layout/Sidebar.tsx are their 16px line alone (pt-1 and pb-0 gone), each h2 keeps 4px below it (pb-1, to its rows) and each group after the first 4px above (mt-1 first:mt-0, in place of mb-0.5 last:mb-0's 2px), so a 24px circle on a heading's centre touches no row: axe's safe clickable space is 24px, not 20 (WCAG 2.2 2.5.8 by spacing). The list's ends go from 6px to 4px (pt-1, pb-1), still room for the whole 4px focus ring. Measured from outside the repository on the built app at 1360 x 860: before, content 654px in a 659px scroller (5px slack), headings 20px tall with 0px to their rows; after, content 658px in 659 (no scrolling), headings 16px with 4px clear of the row above and of their own rows. Read before and after in Day (day-home) and Night (night-settings): the headings sit 2px higher with 4px under them, the footer and the last row unmoved, no scrollbar. 03_UI_Spec §6.1's Sidebar row says so. The guard is P4.13's scan: the smoke run on 82aac7c's build failed with target-size (serious, 5 nodes) on all 54 route scans, and on b6b8c29's build it reports none (label-content-name-mismatch, P4.13b's, left on 54). Gates on b6b8c29: npm run typecheck pass; npm run lint pass (0 problems); the pre-commit hook's related tests, 3 files and 101 tests, pass (tests/renderer/design/shell.test.tsx among them); npx electron-vite build pass; npm run smoke ran (54 route visits, 54 scans) and failed only on label-content-name-mismatch, P4.13b's.
+
+- [ ] P4.13b Keep the Go to… button's shortcut hint out of its name
+  - Why: PRD GAP-03 (metric M-07: 0 serious); GAP-UI-11; P4.13's scan (rule 10), from the smoke run on `82aac7c` (5 Dec 2026), and still on `b6b8c29`: `label-content-name-mismatch` (WCAG 2.1, 2.5.3 Label in Name; serious) on all 54 route scans, 1 node each, the title bar's Go to… button (`components/layout/TitleBarView.tsx`). Its name is its `aria-label`, "Go to a client or a screen", but the `Ctrl K` hint (`<Kbd>`) is drawn inside it, so the text axe sees on it is "Go to… Ctrl K", whose words don't all appear, in order, in the name. The hint isn't part of the label: the button's `aria-keyshortcuts="Control+K"` already gives the shortcut to assistive technology.
+  - Files: `src/renderer/src/components/layout/TitleBarView.tsx`; `docs/03_UI_Spec.md` (§6.1's Title bar content row)
+  - Depends on: P4.12
+  - Acceptance: The `Ctrl K` hint is drawn over the button's right end by a sibling marked `aria-hidden` that takes no pointer events, not inside the button, so the button's visible text is "Go to…", which its name begins with; the button keeps its name, `aria-keyshortcuts`, size and look, and a click on the hint still opens Go to… (the window isn't dragged from it). `npm run smoke` reports no `label-content-name-mismatch` on any route in either mode; the title bar in the screenshots is read before and after in Day and Night.
+  - Verify: `npm run typecheck`, `npm run lint`, the tests related to its files (`tests/renderer/design/shell.test.tsx`), `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(design): keep the Go to… button's shortcut hint out of its name`
 
 - [x] P4.14 Check bare Node built-ins, preload imports and cycles in lint — 1edd086
   - Why: GAP-TRD-08 (bare built-ins in renderer and shared, preload → main, main-internal layering and cycles unchecked)
