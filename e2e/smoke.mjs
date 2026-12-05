@@ -22,7 +22,9 @@
  *   6. every client-file tab, then Show more tabs pressed on the tab strip,
  *      and every settings section, with Settings → HMRC's What HMRC would
  *      change, its report with the coverage tile, Diagnostics, API log and
- *      Sandbox tools each scrolled into view for a screenshot;
+ *      Sandbox tools each scrolled into view for a screenshot (a packaged
+ *      program, AETERNA_SMOKE_EXE in e2e/launch.mjs, draws no Sandbox tools,
+ *      07 §26.5, so there the check is that it draws none);
  *   7. the client's HMRC tab, where Prepare VAT return… opens the VAT return
  *      dialog (a dialog isn't visited by itself, unlike a section or tab) and
  *      it closes again;
@@ -35,7 +37,8 @@
  * tab or section still Loading (a role=status in main) 8 seconds after it
  * opens; a figure still counting up 3 seconds after a screenshot is asked
  * for; the made-up client or its VAT number not saved; the client file's tab
- * strip with no Show more tabs to press; a view of Settings → HMRC not drawn;
+ * strip with no Show more tabs to press; a view of Settings → HMRC not drawn,
+ * or Sandbox tools drawn by a packaged program;
  * the VAT return dialog not reached, or unable to read the VAT periods; a
  * Companies House watch tab not reached; Settings → Appearance not shown from
  * the top (no main panel scroller found); the data not closed 15 seconds
@@ -56,7 +59,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { tsImport } from 'tsx/esm/api'
-import { closedDataTouches, firstRun, launchApp, root, signIn, signOut, watchedWindow } from './launch.mjs'
+import { closedDataTouches, firstRun, launchApp, root, signIn, signOut, smokeExe, watchedWindow } from './launch.mjs'
 
 /**
  * The page's window as the preload leaves it (src/preload/index.ts), as far as this run uses it;
@@ -247,7 +250,8 @@ try {
   }
 
   // ── Settings → HMRC shows Sync, Coverage, Diagnostics, API log and Sandbox tools ─
-  // The smoke user is a partner on the sandbox in a copy run from source, so the tools are drawn (07 §26.5).
+  // The smoke user is a partner on the sandbox in a copy run from source, so the tools are drawn (07 §26.5);
+  // a packaged program draws none (an installed copy, 07 §26.5), so there the check is that they aren't drawn.
   // Sync's What HMRC would change (shadow mode, P8.63d) and Coverage's report with its tile (P8.64a) come first (07 §30.1).
   step('Settings → HMRC: What HMRC would change, the report, Diagnostics, API log and Sandbox tools')
   await page.locator('[data-section="hmrc"]').click()
@@ -258,7 +262,7 @@ try {
     ['hmrc-report', 'settings-hmrc-report'],
     ['hmrc-diagnostics', 'settings-hmrc-diagnostics'],
     ['hmrc-api-log', 'settings-hmrc-api-log'],
-    ['hmrc-sandbox-tools', 'settings-hmrc-sandbox-tools']
+    ...(smokeExe ? [] : [['hmrc-sandbox-tools', 'settings-hmrc-sandbox-tools']])
   ]) {
     const view = page.getByTestId(testId)
     try {
@@ -271,6 +275,8 @@ try {
       problems.push(`Settings → HMRC didn’t draw its ${label}`)
     }
   }
+  // The section has settled, so the HMRC settings the tools wait for have been read.
+  if (smokeExe && (await page.getByTestId('hmrc-sandbox-tools').count())) problems.push('Settings → HMRC drew its Sandbox tools in a packaged program, which draws none')
 
   // ── Client file → HMRC: Prepare VAT return… opens the VAT return dialog ─
   step('Client file → HMRC: the VAT return dialog')
