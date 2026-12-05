@@ -36,9 +36,10 @@
  * tab or section still Loading (a role=status in main) 8 seconds after it
  * opens; a figure still counting up 3 seconds after a screenshot is asked
  * for; a route's axe scan, in either mode, finding a violation of impact
- * serious or critical (PRD GAP-03, metric M-07: 0 serious), one line for each
- * such route, with every scan's violations and incomplete results (what axe
- * couldn't decide, such as contrast over glass) in axe.json; the made-up
+ * serious or critical (PRD GAP-03, metric M-07: 0 serious), or leaving any
+ * result undecided but colour contrast (P4.13d), one line for each such route,
+ * with every scan's violations and incomplete results (what axe couldn't
+ * decide, such as contrast over glass) in axe.json; the made-up
  * client or its VAT number not saved; the client file's tab
  * strip with no Show more tabs to press; a view of Settings → HMRC not drawn;
  * the VAT return dialog not reached, or unable to read the VAT periods; a
@@ -92,7 +93,10 @@ const visited = []
 /** The accessibility scan (P4.13): WCAG 2.0, 2.1 and 2.2 at A and AA (PRD GAP-03), failing on these impacts (M-07). */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 const FAILING_IMPACTS = ['serious', 'critical']
-/** Each scan, as axe.json keeps it. @type {{ name: string, url: string, violations: unknown[], incomplete: unknown[] }[]} */
+/** The one rule axe may leave undecided (P4.13d): contrast over glass, held by docs/design/validate.py and tests (03_UI_Spec §2.9). */
+const UNDECIDED_ALLOWED = ['color-contrast']
+/** @typedef {{ id: string, impact?: string | null, help: string, helpUrl: string, nodes: { target: unknown, html: string, summary?: string }[] }} Brief */
+/** Each scan, as axe.json keeps it. @type {{ name: string, url: string, violations: Brief[], incomplete: Brief[] }[]} */
 const scans = []
 
 const step = (/** @type {string} */ text) => console.log(`smoke: ${text}`)
@@ -173,6 +177,9 @@ try {
     scans.push({ name, url: results.url, violations: results.violations.map(brief), incomplete: results.incomplete.map(brief) })
     const failing = results.violations.filter((v) => FAILING_IMPACTS.includes(v.impact ?? ''))
     if (failing.length) problems.push(`${name}: axe found ${failing.map((v) => `${v.id} (${v.impact}, ${v.nodes.length})`).join(', ')}; see axe.json`)
+    // What axe can't decide, target size among them, would otherwise pass unseen: only contrast is allowed to (P4.13d).
+    const undecided = results.incomplete.filter((r) => !UNDECIDED_ALLOWED.includes(r.id))
+    if (undecided.length) problems.push(`${name}: axe couldn’t decide ${undecided.map((r) => `${r.id} (${r.impact}, ${r.nodes.length})`).join(', ')}; see axe.json`)
   }
 
   // ── 3. Every route, Day and Night ────────────────────────────────────────
@@ -381,7 +388,7 @@ try {
   rmSync(dataDir, { recursive: true, force: true })
 }
 
-writeFileSync(join(shots, 'axe.json'), JSON.stringify({ tags: WCAG_TAGS, failingImpacts: FAILING_IMPACTS, scans }, null, 2))
+writeFileSync(join(shots, 'axe.json'), JSON.stringify({ tags: WCAG_TAGS, failingImpacts: FAILING_IMPACTS, undecidedAllowed: UNDECIDED_ALLOWED, scans }, null, 2))
 writeFileSync(join(shots, 'report.json'), JSON.stringify({ keepOpen, visited, problems }, null, 2))
 if (problems.length) {
   console.error(`smoke: FAILED with ${problems.length} problem(s):`)
@@ -389,7 +396,14 @@ if (problems.length) {
   process.exit(1)
 }
 const routeVisits = visited.filter((v) => v.startsWith('day:') || v.startsWith('night:')).length
+// The scans' nodes by rule, so a green run (in CI, where axe.json is kept only on a failure) still shows what axe found and left.
+const byRule = (/** @type {'violations' | 'incomplete'} */ kind) => {
+  /** @type {Map<string, number>} */ const nodes = new Map()
+  for (const s of scans) for (const r of s[kind]) nodes.set(r.id, (nodes.get(r.id) ?? 0) + r.nodes.length)
+  return [...nodes].map(([id, n]) => `${id} ${n}`).join(', ') || 'none'
+}
 console.log(
-  `smoke: passed${keepOpen ? ' with keep-open' : ''} — ${routeVisits} route visits (${routes.length} routes × Day and Night), ${scans.length} axe scans, ` +
+  `smoke: passed${keepOpen ? ' with keep-open' : ''} — ${routeVisits} route visits (${routes.length} routes × Day and Night), ${scans.length} axe scans ` +
+    `(nodes with a violation: ${byRule('violations')}; undecided: ${byRule('incomplete')}), ` +
     `${CLIENT_FILE_TABS.length} client-file tabs and ${SETTINGS_SECTIONS.length} settings sections; screenshots and axe.json in test-results/smoke/`
 )
