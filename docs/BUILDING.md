@@ -21,7 +21,8 @@ the foundation settled while it was being built.
   `npm run precommit` are unchanged.
 - For the smoke test: `npx electron-vite build`, then `npm run smoke` (xvfb is used when there
   is no display); `npm run smoke -- --flows` runs it and then the end-to-end flows in
-  `e2e/flows/` (P4.18, TRD §12.3), as CI's `checks` job does (P4.23). Never run
+  `e2e/flows/` (P4.18, TRD §12.3), as CI's `checks` job does on Linux and on Windows (P4.23,
+  P4.24). Never run
   `playwright install`.
 
 ## Handlers and contracts

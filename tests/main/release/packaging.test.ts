@@ -188,8 +188,9 @@ describe('the release workflow', () => {
   const wf = read('.github/workflows/build.yml')
   const job = (name: string): string => new RegExp(`^  ${name}:\\n((?:    .*\\n|\\n)+)`, 'm').exec(wf)?.[1] ?? ''
 
-  it('checks every push and pull request: typecheck, lint and tests, held to the coverage floors (P4.3a)', () => {
+  it('checks every push and pull request on Linux and Windows, each leg to the end, with bash on both: typecheck, lint and tests, held to the coverage floors (P4.3a, P4.24)', () => {
     expect(wf).toMatch(/^on:\n {2}push:\n {4}branches: \['\*\*'\]\n {4}tags: \['v\*'\]\n {2}pull_request:\n {2}workflow_dispatch:/m)
+    expect(job('checks')).toMatch(/^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}os: \[ubuntu-latest, windows-latest\]\n {4}runs-on: \$\{\{ matrix\.os \}\}\n(?: {4}.*\n)*? {4}defaults:\n {6}run:\n {8}shell: bash\n/m)
     for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test -- --coverage']) expect(job('checks')).toContain(`- run: ${step}\n`)
     expect(wf).toMatch(/^permissions:\n {2}contents: read$/m)
   })
@@ -215,17 +216,18 @@ describe('the release workflow', () => {
     }
   })
 
-  it('smoke tests the built app and then the end-to-end flows, after installing xvfb, and says so in the header (P4.23)', () => {
+  it('smoke tests the built app and then the end-to-end flows, after installing xvfb on Linux, and says so in the header (P4.23, P4.24)', () => {
     const c = job('checks')
     const build = c.indexOf('- run: npx electron-vite build\n')
-    const xvfb = c.search(/^\s+run: command -v xvfb-run \|\| \(sudo apt-get update && sudo apt-get install -y xvfb\)$/m)
+    const xvfb = c.search(/^\s+if: \$\{\{ runner\.os == 'Linux' \}\}\n\s+run: command -v xvfb-run \|\| \(sudo apt-get update && sudo apt-get install -y xvfb\)$/m)
     const smoke = c.search(/^\s+run: npm run smoke -- --flows$/m)
     expect(build).toBeGreaterThanOrEqual(0)
     expect(xvfb).toBeGreaterThan(build)
     expect(smoke).toBeGreaterThan(xvfb)
     expect(wf.split('\n').filter((l) => /^\s+run: .*npm run smoke/.test(l))).toEqual(['        run: npm run smoke -- --flows'])
     const header = wf.slice(0, Math.max(0, wf.indexOf('\nname: Build'))).replace(/\n#\s*/g, ' ')
-    expect(header).toContain('the smoke test and the end-to-end flows (e2e/flows/) on Linux')
+    expect(header).toContain('the smoke test and the end-to-end flows (e2e/flows/), under xvfb on Linux')
+    expect(c).toContain('name: smoke-test-results-${{ matrix.os }}\n')
   })
 
   it('builds the installer on a Windows machine for a tag or by hand, checks it, and keeps it as the run’s artifact', () => {

@@ -26,14 +26,14 @@ git push origin v1.0.1
 
 The *Build* workflow (`.github/workflows/build.yml`), about 15 minutes:
 
-1. checks on Linux: the two dependency audits, of the shipped dependencies and of the whole tree, by the audit gate (`node scripts/audit-gate.mjs --omit=dev`
+1. the checks, on Linux and on Windows, each running to the end whatever the other does: the two dependency audits, of the shipped dependencies and of the whole tree, by the audit gate (`node scripts/audit-gate.mjs --omit=dev`
    and `node scripts/audit-gate.mjs`), which fail on a high or critical advisory not on `docs/audit-exceptions.json` (an assessed advisory goes on that list,
    `04_TRD.md` §2.7, and no step is lowered to `critical`); then the secret scan, typecheck, lint, every test, held to the coverage floors (`npm test -- --coverage`,
-   `04_TRD.md` §12.2), the app build, and the smoke test and the end-to-end flows (`npm run smoke -- --flows`, `04_TRD.md` §12.3);
+   `04_TRD.md` §12.2), the app build, and the smoke test and the end-to-end flows (`npm run smoke -- --flows`, `04_TRD.md` §12.3; under xvfb on Linux);
 2. on a Windows machine: the checks again, the production build, the installer (`npx electron-builder --win`), then the checks on the result — the app and its database module are x64 builds, the fuses are set, and the packaged app refuses an edited archive (`scripts/release/asar-tamper-check.mjs`);
 3. `SHA256SUMS.txt`, and the installer kept as the run's download (Actions → the run → *Artifacts* → `AETERNA-CRM-windows-x64`) for 30 days.
 
-Every push, to any branch, and every pull request runs the checks only. A run started by hand (Actions → Build → *Run workflow*) builds the installer too.
+Every push, to any branch, and every pull request runs the checks only, on both. A run started by hand (Actions → Build → *Run workflow*) builds the installer too.
 
 **On a Windows PC:** Node.js 22 and the Visual Studio Build Tools (C++), then `npm ci` and `npm run dist:win`. The installer and `SHA256SUMS.txt` land in `release/`.
 
