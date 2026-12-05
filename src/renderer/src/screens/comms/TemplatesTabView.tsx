@@ -152,7 +152,7 @@ function TemplateFieldsView({ bodyRef, ...s }: TemplateDialogState): JSX.Element
     <>
       <Pair>
         <Field label="Name" required error={errors.name ?? null}>
-          <TextInput value={s.name} maxLength={COMMS_LIMITS.templateName} readOnly={readOnly} autoFocus={!readOnly} onChange={(e) => s.changeName(e.target.value)} data-testid="template-name" />
+          <TextInput value={s.name} maxLength={COMMS_LIMITS.templateName} readOnly={readOnly} data-autofocus={!readOnly} onChange={(e) => s.changeName(e.target.value)} data-testid="template-name" />
         </Field>
         <Field label="Key" hint={template ? 'Fixed once made: it names the template in records.' : 'Letters, digits and underscores; made from the name.'} error={errors.key ?? null}>
           <TextInput value={s.key} readOnly={readOnly || !!template} className="ref-figures" onChange={(e) => s.changeKey(e.target.value)} />

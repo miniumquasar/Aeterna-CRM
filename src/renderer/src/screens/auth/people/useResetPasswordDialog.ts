@@ -23,7 +23,7 @@ import type { Person } from '@shared/contracts/auth'
 import { passwordProblem } from '@shared/domain/auth'
 import type { Channel } from '@shared/ipc/contract'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiMutation } from '@renderer/lib/api'
 import { copyText, suggestTemporaryPassword } from './people-ui'
 

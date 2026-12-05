@@ -15,7 +15,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import type { StopPreview, StopPreviewInput, StopResult, StopRow, UndoStopResult } from '@shared/contracts/compliance'
 import type { CivilDate } from '@shared/domain/dates'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { StopDeadlinesView } from '@renderer/screens/compliance/stop/StopDeadlinesView'
 import { useStopDeadlines } from '@renderer/screens/compliance/stop/useStopDeadlines'
 import { useActor } from '@renderer/stores/session'

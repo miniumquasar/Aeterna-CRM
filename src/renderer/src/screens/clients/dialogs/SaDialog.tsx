@@ -72,7 +72,7 @@ export function SaDialog({ clientId, sa, onClose }: { clientId: number; sa: SaRe
           format={formatUtr}
           shape="10 digits"
           error={form.errors.utr ?? null}
-          autoFocus
+          firstFocus
         />
         <Field label="Where it stands">
           <Select value={status} onChange={setStatus} options={options(SA_STATUSES, SA_STATUS_LABELS)} />

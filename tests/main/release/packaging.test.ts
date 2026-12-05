@@ -36,8 +36,6 @@ import {
 // @ts-expect-error — a plain .mjs script
 import { writeChecksums } from '../../../scripts/release/checksums.mjs'
 // @ts-expect-error — a plain .mjs script
-import { archsOf, describeBinary } from '../../../scripts/release/binary-arch.mjs'
-// @ts-expect-error — a plain .mjs script
 import { EXPECTED, FUSE_NAMES, SENTINEL, fuseProblems, readFuses } from '../../../scripts/release/fuses.mjs'
 // @ts-expect-error — a plain .mjs script
 import { ICNS_TYPES, ICO_SIZES, bmpFile, icnsFile, icoFile } from '../../../scripts/release/make-icons.mjs'
@@ -190,21 +188,44 @@ describe('the release workflow', () => {
   const wf = read('.github/workflows/build.yml')
   const job = (name: string): string => new RegExp(`^  ${name}:\\n((?:    .*\\n|\\n)+)`, 'm').exec(wf)?.[1] ?? ''
 
-  it('checks every push and pull request: typecheck, lint and tests', () => {
+  it('checks every push and pull request: typecheck, lint and tests, held to the coverage floors (P4.3a)', () => {
     expect(wf).toMatch(/^on:\n {2}push:\n {4}branches: \['\*\*'\]\n {4}tags: \['v\*'\]\n {2}pull_request:\n {2}workflow_dispatch:/m)
-    for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test']) expect(job('checks')).toContain(`- run: ${step}`)
+    for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test -- --coverage']) expect(job('checks')).toContain(`- run: ${step}\n`)
     expect(wf).toMatch(/^permissions:\n {2}contents: read$/m)
   })
 
-  it('audits the shipped dependencies and the whole tree after npm ci, so Electron and the bundled screen libraries (devDependencies) are audited too', () => {
+  it('audits the shipped dependencies and the whole tree by the audit gate after npm ci, so Electron and the bundled screen libraries (devDependencies) are audited too', () => {
     const c = job('checks')
     const ci = c.indexOf('- run: npm ci')
-    const shipped = c.search(/^\s+run: npm audit --omit=dev --audit-level=high$/m)
-    const whole = c.search(/^\s+run: npm audit --audit-level=high$/m)
+    const shipped = c.search(/^\s+run: node scripts\/audit-gate\.mjs --omit=dev$/m)
+    const whole = c.search(/^\s+run: node scripts\/audit-gate\.mjs$/m)
     expect(ci).toBeGreaterThanOrEqual(0)
     expect(shipped).toBeGreaterThan(ci)
     expect(whole).toBeGreaterThan(ci)
-    expect(c).toMatch(/- name: .*Electron, the screen libraries Vite bundles and the build tools.*\n\s+run: npm audit --audit-level=high$/m)
+    expect(c).toMatch(/- name: Fail on a high or critical advisory in a shipped dependency\n\s+run: node scripts\/audit-gate\.mjs --omit=dev$/m)
+    expect(c).toMatch(/- name: .*Electron, the screen libraries Vite bundles and the build tools.*\n\s+run: node scripts\/audit-gate\.mjs$/m)
+    // OD-122 (b): an assessed advisory goes on docs/audit-exceptions.json, and no step is lowered to critical or runs npm audit itself.
+    expect(wf).not.toMatch(/--audit-level[= ]critical/)
+    expect(wf.split('\n').filter((l) => /^\s+run: .*npm audit/.test(l))).toEqual([])
+    const header = wf.slice(0, Math.max(0, wf.indexOf('\nname: Build')))
+    const comment = /((?:^ {6}#.*\n)+) {6}- name: Fail on a high or critical advisory in a shipped dependency\n/m.exec(job('checks'))?.[1] ?? ''
+    for (const text of [header, comment]) {
+      expect(text.replace(/\n\s*#\s*/g, ' ')).toMatch(/An assessed advisory goes on (that list|docs\/audit-exceptions\.json) \(docs\/04_TRD\.md section 2\.7\) instead of lowering a step to critical/)
+      expect(text).toContain('docs/audit-exceptions.json')
+    }
+  })
+
+  it('smoke tests the built app and then the end-to-end flows, after installing xvfb, and says so in the header (P4.23)', () => {
+    const c = job('checks')
+    const build = c.indexOf('- run: npx electron-vite build\n')
+    const xvfb = c.search(/^\s+run: command -v xvfb-run \|\| \(sudo apt-get update && sudo apt-get install -y xvfb\)$/m)
+    const smoke = c.search(/^\s+run: npm run smoke -- --flows$/m)
+    expect(build).toBeGreaterThanOrEqual(0)
+    expect(xvfb).toBeGreaterThan(build)
+    expect(smoke).toBeGreaterThan(xvfb)
+    expect(wf.split('\n').filter((l) => /^\s+run: .*npm run smoke/.test(l))).toEqual(['        run: npm run smoke -- --flows'])
+    const header = wf.slice(0, Math.max(0, wf.indexOf('\nname: Build'))).replace(/\n#\s*/g, ' ')
+    expect(header).toContain('the smoke test and the end-to-end flows (e2e/flows/) on Linux')
   })
 
   it('builds the installer on a Windows machine for a tag or by hand, checks it, and keeps it as the run’s artifact', () => {
@@ -304,45 +325,6 @@ describe('the icons', () => {
     expect([bmp.readInt32LE(18), bmp.readInt32LE(22), bmp.readUInt16LE(28)]).toEqual([2, 2, 24])
     // Bottom-up rows, 4-byte padded: the last source row comes first.
     expect([...bmp.subarray(54, 60)]).toEqual([7, 8, 9, 10, 11, 12])
-  })
-})
-
-describe('reading which processor a program is for', () => {
-  const pe = (machine: number): Buffer => {
-    const b = Buffer.alloc(256)
-    b.write('MZ', 0, 'latin1')
-    b.writeUInt32LE(0x80, 0x3c)
-    b.writeUInt32LE(0x00004550, 0x80)
-    b.writeUInt16LE(machine, 0x84)
-    return b
-  }
-  it('reads a Windows program or module', () => {
-    expect(archsOf(pe(0x8664))).toEqual(['x64'])
-    expect(archsOf(pe(0xaa64))).toEqual(['arm64'])
-    expect(describeBinary(pe(0x8664))).toEqual({ format: 'pe', archs: ['x64'] })
-  })
-  it('reads a Mac program, and one holding both', () => {
-    const thin = Buffer.alloc(32)
-    thin.writeUInt32LE(0xfeedfacf, 0)
-    thin.writeUInt32LE(0x0100000c, 4)
-    expect(archsOf(thin)).toEqual(['arm64'])
-    const fat = Buffer.alloc(64)
-    fat.writeUInt32BE(0xcafebabe, 0)
-    fat.writeUInt32BE(2, 4)
-    fat.writeUInt32BE(0x01000007, 8)
-    fat.writeUInt32BE(0x0100000c, 28)
-    expect(archsOf(fat)).toEqual(['x64', 'arm64'])
-  })
-  it('reads a Linux module, so a Linux-hosted build can prove it did not pack the Linux one', () => {
-    const elf = Buffer.alloc(64)
-    elf.writeUInt32BE(0x7f454c46, 0)
-    elf[5] = 1
-    elf.writeUInt16LE(0x3e, 18)
-    expect(describeBinary(elf)).toEqual({ format: 'elf', archs: ['x64'] })
-    expect(describeBinary(readFileSync(join(ROOT, 'node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node')))?.format).toBe(process.platform === 'win32' ? 'pe' : process.platform === 'darwin' ? 'macho' : 'elf')
-  })
-  it('says when a file is neither', () => {
-    expect(archsOf(Buffer.from('not a program at all'))).toBeNull()
   })
 })
 

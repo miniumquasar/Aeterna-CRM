@@ -61,6 +61,11 @@
  * database older than the switch-over belong to a local root: on a network
  * folder an older file is refused before this step (P9.53). Without
  * `network`, everything above is as it was.
+ *
+ * A network folder is also let go at the last sign-out and taken again at
+ * the next sign-in, without a restart (P9.55). That is a new lease too: once
+ * the reopened database has passed its checks, startNetworkStretchAgain()
+ * applies the same rule with the key start-up gave the audit log (P9.55c).
  */
 import { randomBytes } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
@@ -330,6 +335,54 @@ function startNetworkAuditKey(deps: AuditKeyStartup, store: KeyProtector | null,
   writeContents(deps.file, { ...contents, keyedFromId: switchOver, stretches: [...stretches, switchOver] })
   deps.line(`audit key: this PC’s stretch of the network folder’s audit log keyed from entry ${switchOver}`)
   return { state: 'keyed', created, keyedFromId: switchOver }
+}
+
+/** What the network folder taken again at a sign-in needs to start this PC's stretch (07 §58.3, P9.55c). */
+export interface NetworkStretchAgain {
+  /** The reopened database, checked and not yet attached: nothing of the new session has been written to it. */
+  db: Db
+  /** This PC's key file for the folder (networkAuditKeyFile()), the one start-up's step 3 keyed the log from. */
+  file: string
+  /** This PC's identity id and computer name, as the lease taken again names them. */
+  pc: StretchPc
+  now: Date
+  line: (message: string) => void
+}
+
+/**
+ * The rule startNetworkAuditKey() applies at a new lease, for the network
+ * folder taken again at a sign-in after this PC let it go (P9.55): unless the
+ * newest switch-over in the log is already one of this PC's own (the
+ * stretches its key file records), it starts a stretch of its own, naming the
+ * PC, and adds it to the file and to the list the audit log holds. Another PC
+ * may have written to the folder meanwhile, and this PC's next entry must not
+ * fall in that PC's stretch. The key is the one start-up gave the audit log,
+ * kept while the data was closed, so nothing is unsealed again. With no key
+ * there (no key store on this PC, or a file it couldn't open at start-up),
+ * nothing is written. Returns the new switch-over's id, or null when none was
+ * started. A failure to write the switch-over throws and leaves the log and
+ * the file as they were; once it is written, a file that can't be read or
+ * replaced is left as it is, and the stretch stands for this run.
+ */
+export function startNetworkStretchAgain(deps: NetworkStretchAgain): number | null {
+  const contents = existsSync(deps.file) ? readContents(deps.file) : null
+  const stretches = [...new Set(contents?.stretches ?? [])].sort((a, b) => a - b)
+  const newest = newestSwitchOver(deps.db)
+  if (newest !== null && stretches.includes(newest)) return null
+  const switchOver = startNewKeyedStretch(deps.db, deps.now, deps.pc)
+  if (switchOver === null) {
+    deps.line('audit key: the network folder is taken again, and the audit log has no key on this PC; no stretch started')
+    return null
+  }
+  try {
+    if (!contents) throw new Error(`This PC’s audit key file (${deps.file}) can’t be read.`)
+    writeContents(deps.file, { ...contents, keyedFromId: switchOver, stretches: [...stretches, switchOver] })
+    deps.line(`audit key: the network folder is taken again; this PC’s stretch of its audit log keyed from entry ${switchOver}`)
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err)
+    deps.line(`audit key: the network folder is taken again; this PC’s stretch keyed from entry ${switchOver}, but its key file wasn’t updated (${why})`)
+  }
+  return switchOver
 }
 
 /** Loads (or, on first run, makes) the audit MAC key, gives it to the audit log, and keys the chain. */

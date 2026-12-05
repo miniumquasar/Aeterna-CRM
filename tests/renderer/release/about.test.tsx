@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AboutScreen from '@renderer/screens/about/AboutScreen'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { installBridge, licenceStatus, ok, renderWithApp } from '../licence/kit'
 
 afterEach(() => {

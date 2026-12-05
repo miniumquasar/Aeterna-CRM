@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const require = createRequire(join(root, 'package.json'))
 
-/** Where electron-builder expects the uninstaller: beside the installer, named after it (NsisTarget.buildInstaller). */
+/** Where electron-builder expects the uninstaller: beside the installer, named after it (NsisTarget.buildInstaller). @param {string} installerPath */
 export function uninstallerPathFor(installerPath) {
   return join(dirname(installerPath), `${basename(installerPath, 'exe')}__uninstaller.exe`)
 }

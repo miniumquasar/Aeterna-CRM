@@ -11,7 +11,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CLIENT_DEADLINE_GROUPS, CLIENT_DEADLINE_GROUP_LABELS, type ClientDeadlineGroup, type ClientDeadlines, type DeadlineRow, type HmrcSubmission } from '@shared/contracts/compliance'
 import { SubmissionDialog } from '@renderer/screens/compliance/SubmissionDialog'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'

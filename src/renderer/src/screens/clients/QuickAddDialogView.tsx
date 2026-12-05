@@ -67,7 +67,7 @@ export function QuickAddDialogView({
       }
     >
       <Field label="Client name" error={error('name')} warning={twin ? `Already a client: ${twin.name} (${twin.code}).` : null}>
-        <TextInput value={name} onChange={(e) => onName(e.target.value)} autoFocus data-testid="quick-add-name" autoComplete="off" />
+        <TextInput value={name} onChange={(e) => onName(e.target.value)} data-autofocus data-testid="quick-add-name" autoComplete="off" />
       </Field>
       {twin && (
         <div className="-mt-2">

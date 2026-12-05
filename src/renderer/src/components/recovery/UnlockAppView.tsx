@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { CircleCheck, KeyRound, LifeBuoy, LogOut } from 'lucide-react'
 import type { UnlockProblem } from '@shared/contracts/backup'
 import { PRODUCT_NAME, SUPPORT_EMAIL, SUPPORT_PHONE } from '@shared/product'
+import { focusMarked } from '../../lib/focus'
 import { BrandMark } from '../layout/BrandMark'
 import { EmptyState, GlassButton, GlassPanel, Loading, LoadProblem, Reference } from '../ui'
 import { RecoveryKeyInput } from './RecoveryKeyInput'
@@ -105,7 +106,9 @@ export function UnlockAppView(state: UnlockAppViewProps): JSX.Element {
         </div>
       </div>
       <GlassPanel tone="raised" padding="lg">
+        {/* The page opens for this one task, so its form puts focus on the key's first box. */}
         <form
+          ref={focusMarked}
           noValidate
           onSubmit={(e) => {
             e.preventDefault()
@@ -115,7 +118,7 @@ export function UnlockAppView(state: UnlockAppViewProps): JSX.Element {
           <p className="mb-4 text-[13px] leading-5 text-fg-muted">
             Type the key from the recovery sheet a partner printed or saved. Nothing is changed until the key is known to open the database.
           </p>
-          <RecoveryKeyInput groups={groups} onChange={onGroups} error={error} autoFocus disabled={unlocking} onSubmit={submit} />
+          <RecoveryKeyInput groups={groups} onChange={onGroups} error={error} firstFocus disabled={unlocking} onSubmit={submit} />
           <div className="hairline mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
             <GlassButton variant="ghost" icon={LogOut} onClick={quit} disabled={unlocking} loading={quitting}>
               Close {PRODUCT_NAME}

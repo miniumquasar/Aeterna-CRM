@@ -258,7 +258,7 @@ function MarkPaidForm({ invoice: d, today, markPaid: f, closeSub }: ReadyProps):
       onSave={f.save}
     >
       <Field label="Paid on" required hint="It counts as settled from then on, whatever the receipts say. Recording a receipt instead keeps the money in the figures." error={f.error}>
-        <DateInput value={f.paidOn} onChange={f.setPaidOn} max={today} autoFocus />
+        <DateInput value={f.paidOn} onChange={f.setPaidOn} max={today} data-autofocus />
       </Field>
     </WorkFormDialog>
   )
@@ -279,7 +279,7 @@ function CancelForm({ invoice: d, kindLabel, cancel: f, closeSub }: ReadyProps):
       onSave={f.save}
     >
       <Field label="Why it is cancelled" required hint="It keeps its number and drops out of what is owed. Work in progress billed on it is unbilled again." error={f.error}>
-        <TextArea value={f.reason} onChange={(e) => f.setReason(e.target.value)} rows={3} maxLength={500} autoFocus />
+        <TextArea value={f.reason} onChange={(e) => f.setReason(e.target.value)} rows={3} maxLength={500} data-autofocus />
       </Field>
     </WorkFormDialog>
   )
@@ -301,7 +301,7 @@ function EditDetailsForm({ invoice: d, details: f, closeSub }: ReadyProps): JSX.
       <Pair>
         {d.kind === 'invoice' && (
           <Field label="Due" error={f.errors.dueDate ?? null}>
-            <DateInput value={f.dueDate} onChange={f.setDueDate} min={d.invoiceDate ?? undefined} autoFocus />
+            <DateInput value={f.dueDate} onChange={f.setDueDate} min={d.invoiceDate ?? undefined} data-autofocus />
           </Field>
         )}
         <Field label="Client’s reference" optional error={f.errors.reference ?? null}>

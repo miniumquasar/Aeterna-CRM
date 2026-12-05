@@ -20,7 +20,6 @@ import { realpathSync } from 'node:fs'
 import { request } from 'node:http'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
-import { ollamaPlaces } from './ollama'
 
 /** Each command, and the version request, has this long. */
 export const VERIFY_TIMEOUT_MS = 3000
@@ -126,6 +125,25 @@ async function programOf(pid: number, probe: VerifyProbe): Promise<string | null
   } catch {
     return null
   }
+}
+
+/** Where Ollama is usually installed on each kind of computer, and anywhere on the PATH. */
+export function ollamaPlaces(platform: string, env: NodeJS.ProcessEnv, home: string): string[] {
+  // The rules of the computer asked about, not of the one running this: a
+  // Windows place keeps its backslashes and a Mac one its slashes on any host.
+  const p = platform === 'win32' ? win32 : posix
+  const exe = platform === 'win32' ? 'ollama.exe' : 'ollama'
+  const known =
+    platform === 'win32'
+      ? [env.LOCALAPPDATA ? p.join(env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe') : null, env.ProgramFiles ? p.join(env.ProgramFiles, 'Ollama', 'ollama.exe') : null]
+      : platform === 'darwin'
+        ? ['/Applications/Ollama.app', p.join(home, 'Applications', 'Ollama.app'), '/usr/local/bin/ollama', '/opt/homebrew/bin/ollama']
+        : ['/usr/local/bin/ollama', '/usr/bin/ollama', '/snap/bin/ollama', p.join(home, '.local', 'bin', 'ollama')]
+  const onPath = (env.PATH ?? env.Path ?? '')
+    .split(p.delimiter)
+    .filter(Boolean)
+    .map((dir) => p.join(dir, exe))
+  return [...new Set([...known.filter((place): place is string => !!place), ...onPath])]
 }
 
 /** Whether a program file is Ollama in one of the places Ollama is installed (on a Mac, anywhere inside Ollama.app). */

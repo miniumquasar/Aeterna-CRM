@@ -30,7 +30,7 @@ import type { Channel } from '@shared/ipc/contract'
 import type { LicenceActivation, LicenceKeyPreview } from '@shared/contracts/licence'
 import { formatCivilDate } from '@shared/domain/dates'
 import { keyShape, keyShapeProblem } from '@shared/domain/licence-keys'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, type ApiCallError } from '@renderer/lib/api'
 import { useReducedMotion } from '@renderer/theme'
 
@@ -40,7 +40,8 @@ export const LICENCE_QUERIES: readonly Channel[] = ['licence.status', 'licence.k
 export interface KeyEntryProps {
   /** Called once a key is entered (the setup wizard moves on). */
   onEntered?: (result: LicenceActivation) => void
-  autoFocus?: boolean
+  /** The key box is the one the surrounding step focuses first (marked data-autofocus; lib/focus.ts). */
+  firstFocus?: boolean
   /** A copy run from source (the status says so): a footnote says it accepts development keys too. */
   development?: boolean
   className?: string
@@ -53,7 +54,7 @@ export interface KeyEntryState {
   enterRef: RefObject<HTMLButtonElement>
   /** The id of the live region the checked key is shown in. */
   previewId: string
-  autoFocus: boolean
+  firstFocus: boolean
   /** Whether to say that this copy also accepts development keys. */
   development: boolean
   className?: string
@@ -88,7 +89,7 @@ export interface KeyEntryState {
 
 const NO_KEY_ON_CLIPBOARD = 'There’s no licence key on the clipboard. Copy the whole key from Bitopi’s email, then choose Paste key again.'
 
-export function useKeyEntry({ onEntered, autoFocus = false, development = false, className }: KeyEntryProps): KeyEntryState {
+export function useKeyEntry({ onEntered, firstFocus = false, development = false, className }: KeyEntryProps): KeyEntryState {
   const [text, setText] = useState('')
   const [showShape, setShowShape] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -167,7 +168,7 @@ export function useKeyEntry({ onEntered, autoFocus = false, development = false,
     boxRef,
     enterRef,
     previewId,
-    autoFocus,
+    firstFocus,
     development,
     className,
     text,

@@ -34,7 +34,7 @@ export function ReauthDialogView({ action, password, onPasswordChange, error, bu
       }
     >
       <div className="flex flex-col gap-3 pt-1">
-        <PasswordField label="Your password" value={password} onChange={onPasswordChange} autoComplete="current-password" autoFocus error={error} testId="reauth-password" />
+        <PasswordField label="Your password" value={password} onChange={onPasswordChange} autoComplete="current-password" firstFocus error={error} testId="reauth-password" />
         <p className="text-xs text-fg-subtle">You won’t be asked again for the next five minutes.</p>
       </div>
     </GlassModal>

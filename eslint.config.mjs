@@ -4,13 +4,28 @@
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
+import jsxA11y from 'eslint-plugin-jsx-a11y'
 import globals from 'globals'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
+import { builtinModules } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import importCycles from './tools/lint/import-cycles.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
 
 const noRecovered = {
   group: ['**/recovered-from-claude-chat/**'],
   message: 'Port from recovered-from-claude-chat/; never import from it.'
 }
+
+// Node's built-in modules by their bare names (`fs`, `path`, `fs/promises`,
+// …), refused by exact name for code that runs in the browser (P4.14,
+// GAP-TRD-08); a `node:` name is refused by the `node:*` pattern beside it.
+const bareBuiltins = (message) => builtinModules.filter((name) => !name.startsWith('node:')).map((name) => ({ name, message }))
+const noNodeApis = (message) => ({ group: ['node:*'], message })
+
+const noRenderer = { group: ['@renderer/*', '**/src/renderer/**'], message: 'Main and preload never import from the renderer.' }
 
 // React's hooks that hold state or run effects, as an esquery regex: the
 // presenter rule below refuses a call under one of these names.
@@ -59,16 +74,25 @@ export default tseslint.config(
         {
           paths: [
             { name: 'electron', message: 'The renderer reaches the main process only through lib/api.ts.' },
-            { name: 'better-sqlite3-multiple-ciphers', message: 'The renderer never touches the database.' }
+            { name: 'better-sqlite3-multiple-ciphers', message: 'The renderer never touches the database.' },
+            ...bareBuiltins('The renderer has no Node APIs.')
           ],
           patterns: [
             noRecovered,
             { group: ['@main/*', '**/src/main/**'], message: 'The renderer never imports from the main process.' },
-            { group: ['node:*'], message: 'The renderer has no Node APIs.' }
+            noNodeApis('The renderer has no Node APIs.')
           ]
         }
       ]
     }
+  },
+  // Accessibility (P4.11, P4.12; GAP-UI-11): jsx-a11y's recommended rules at
+  // their own levels on the renderer, errors with their options kept and the
+  // ones it leaves off left off. A disable names its rules and says why.
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    plugins: { 'jsx-a11y': jsxA11y },
+    rules: jsxA11y.flatConfigs.recommended.rules
   },
   // Only lib/api.ts talks to the bridge.
   {
@@ -91,12 +115,14 @@ export default tseslint.config(
   // keys, a tooltip's open state, a toast's timer) live in its hook under
   // lib/design/, which it calls as its own container, as the owner decided
   // (OD-120 (a)). The rules flag only what these files call or import
-  // themselves, and they read names as written. The import rule names lib/api
-  // and the stores by their alias paths, so a relative path to either passes;
-  // five such imports stand in components/ui until OD-121 is decided and
-  // P3.170v widens the patterns (docs/06_Plan.md). The syntax rule names
-  // React's state and effect hooks (P3.170w) where they are called under
-  // their own names. tests/tools/presenter-rule.test.ts tries both on text.
+  // themselves, and they read names as written. The import rule names lib/api,
+  // the stores and the *State modules by any path, alias or relative, with or
+  // without a file suffix, and the query libraries with their subpaths
+  // (OD-121 (a), P3.170v). It reads every import and export … from, but not
+  // a dynamic import(), which no-restricted-imports does not check. The
+  // syntax rule names React's state and effect hooks (P3.170w) where they are
+  // called under their own names. tests/tools/presenter-rule.test.ts tries
+  // both on text.
   // Errors since P3.170 (R-06); the rules run under their own names so the
   // renderer's rules above keep their own paths, patterns and selector in
   // these files.
@@ -108,13 +134,19 @@ export default tseslint.config(
         'error',
         {
           paths: [
-            { name: '@renderer/lib/api', message: 'A presenter takes data as props; the screen hook calls lib/api.ts.' },
             { name: 'zustand', message: 'A presenter holds no store; the screen hook owns it.' },
-            { name: '@tanstack/react-query', message: 'A presenter takes data as props; the screen hook runs the queries.' }
+            { name: '@tanstack/react-query', message: 'A presenter takes data as props; the screen hook runs the queries.' },
+            { name: '@tanstack/query-core', message: 'A presenter takes data as props; the screen hook runs the queries.' }
           ],
+          // Patterns, so a relative path and a file suffix are caught as well as
+          // the alias (P3.170v); lib/api is not kept as a path too, which would
+          // report an alias import twice.
           patterns: [
-            { group: ['@renderer/stores/*'], message: 'A presenter holds no store; the container or screen hook reads it.' },
-            { group: ['**/*State', '!**/EmptyState'], message: 'A screen store lives beside its hook and is never imported by a presenter.' }
+            { group: ['**/lib/api', '**/lib/api.*'], message: 'A presenter takes data as props; the screen hook calls lib/api.ts.' },
+            { group: ['zustand/*'], message: 'A presenter holds no store; the screen hook owns it.' },
+            { group: ['@tanstack/react-query/*', '@tanstack/query-core/*'], message: 'A presenter takes data as props; the screen hook runs the queries.' },
+            { group: ['**/stores', '**/stores/**'], message: 'A presenter holds no store; the container or screen hook reads it.' },
+            { group: ['**/*State', '**/*State.*', '!**/EmptyState', '!**/EmptyState.*'], message: 'A screen store lives beside its hook and is never imported by a presenter.' }
           ]
         }
       ],
@@ -127,13 +159,27 @@ export default tseslint.config(
       ]
     }
   },
-  // Main and preload never import the renderer; shared code imports neither side.
+  // Main and preload never import the renderer, and the preload never imports
+  // main (P4.14): it takes only electron and @shared. Shared code imports
+  // neither side.
   {
-    files: ['src/main/**', 'src/preload/**'],
+    files: ['src/main/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [noRecovered, noRenderer] }]
+    }
+  },
+  {
+    files: ['src/preload/**'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [noRecovered, { group: ['@renderer/*', '**/src/renderer/**'], message: 'Main and preload never import from the renderer.' }] }
+        {
+          patterns: [
+            noRecovered,
+            noRenderer,
+            { group: ['@main/*', '**/src/main/**'], message: 'The preload takes only electron and @shared; it never imports from the main process.' }
+          ]
+        }
       ]
     }
   },
@@ -143,10 +189,14 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: [{ name: 'electron', message: 'Shared code runs in both processes; keep Electron out of it.' }],
+          paths: [
+            { name: 'electron', message: 'Shared code runs in both processes; keep Electron out of it.' },
+            ...bareBuiltins('Shared code is built into the renderer too; keep Node APIs out of it.')
+          ],
           patterns: [
             noRecovered,
-            { group: ['@main/*', '@renderer/*', '**/src/main/**', '**/src/renderer/**'], message: 'Shared code imports neither process.' }
+            { group: ['@main/*', '@renderer/*', '**/src/main/**', '**/src/renderer/**'], message: 'Shared code imports neither process.' },
+            noNodeApis('Shared code is built into the renderer too; keep Node APIs out of it.')
           ]
         }
       ]
@@ -194,6 +244,19 @@ export default tseslint.config(
           message: 'Contracts take only types from src/shared/domain (import type), so they cannot pass its rules on (docs/04_TRD.md §4.5).'
         }
       ]
+    }
+  },
+  // No import cycles in the main process (P4.14, GAP-TRD-08): an import whose
+  // module leads back to the file by imports that run is refused, the chain
+  // named. A rule of our own (tools/lint/import-cycles.mjs), with modules
+  // resolved by TypeScript under tsconfig.node.json, rather than a plugin.
+  // An error since P4.14b broke the one cycle P4.14 found (ollama.ts and
+  // verify.ts in src/main/integrations/assistant).
+  {
+    files: ['src/main/**/*.{ts,tsx,mts,cts}'],
+    plugins: { aeterna: importCycles },
+    rules: {
+      'aeterna/no-import-cycle': ['error', { root: join(HERE, 'src', 'main'), tsconfig: join(HERE, 'tsconfig.node.json') }]
     }
   },
   // Only the preload uses ipcRenderer.

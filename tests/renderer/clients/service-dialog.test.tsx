@@ -16,7 +16,7 @@ import userEvent from '@testing-library/user-event'
 import type { ClientService, SaveServiceInput } from '@shared/contracts/clients'
 import { serviceLabel } from '@shared/domain/clients'
 import { parsePounds } from '@shared/domain/money'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { ServiceDialog } from '@renderer/screens/clients/dialogs/ServiceDialog'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type Answer } from './kit'
 

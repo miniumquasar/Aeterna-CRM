@@ -62,15 +62,16 @@ from the renderer; the renderer never imports from `@main`.
 | Script | Does |
 | --- | --- |
 | `npm run dev` | electron-vite dev |
-| `npm run typecheck` | `tsc --noEmit` for `tsconfig.node.json` (main, preload, shared, tools, tests, scripts) and `tsconfig.web.json` (renderer, shared, and `tests/renderer`, which need the DOM) |
+| `npm run typecheck` | `tsc --noEmit` for `tsconfig.node.json` (main, preload, shared, tools, tests and the config files), `tsconfig.web.json` (renderer, shared, and `tests/renderer`, which need the DOM) and `tsconfig.scripts.json` (`scripts/**/*.mjs` and `e2e/**/*.mjs`, checked from their JSDoc; P4.16, P4.16e) |
 | `npm run lint` | ESLint, 0 errors required |
 | `npm test` | vitest, run under Electron's own Node so the one native SQLite build serves tests and app (`scripts/electron-node.mjs`) |
 | `npm run build` | typecheck, lint, test, then `electron-vite build` |
 | `npm run smoke` | Playwright launches `out/` under xvfb, sets up and signs in, visits every route, tab and section and the steps `e2e/smoke.mjs`'s header lists; fails on a renderer error, a screen still loading after 8 s, a figure still counting after 3 s, a failed made-up client, no *Show more tabs*, Settings not shown from the top, or a run that stops (TRD §12.3) |
+| `npm run smoke -- --flows` | the smoke test, then each flow in `e2e/flows/*.mjs` as its own run of the app on a new data folder: one piece of work driven through the real screens (`runFlow()`, `e2e/launch.mjs`); pictures and reports in `test-results/flows/` (TRD §12.3) |
 | `npm run dist:win` | build, then electron-builder NSIS x64 |
 | `npm run licence -- <cmd>` | vendor key tool |
 
-`postinstall` runs `electron-builder install-app-deps` so the native module matches Electron, and `prepare` points git's `core.hooksPath` at `.githooks/`, whose `pre-commit` runs `npm run precommit`: the secret scan (`scripts/secret-scan.mjs`), typecheck and lint. Outside a git checkout `prepare` does nothing, and says nothing.
+`postinstall` runs `electron-builder install-app-deps` so the native module matches Electron, and `prepare` points git's `core.hooksPath` at `.githooks/`, whose `pre-commit` runs `npm run precommit`: the secret scan (`scripts/secret-scan.mjs`), typecheck and lint; then the tests related to the staged source files (`npm run precommit:tests`, `vitest related`; P4.2), and a failing one refuses the commit. Outside a git checkout `prepare` does nothing, and says nothing.
 
 ## The IPC contract
 
@@ -360,8 +361,7 @@ Screens use these and nothing else for surfaces and controls, so the theme reach
 `GlassPanel` / `GlassCard` (surfaces, with `tone`, `padding`, `interactive`), `GlassButton`
 (`variant: primary | secondary | ghost | danger`, `size`, `icon`, `loading`), `GlassBadge`
 (`tone: neutral | accent | success | warning | danger | info`), `GlassModal` / `Dialog`
-(focus trap, Escape, labelled, nested-safe), `useConfirm()` (never `window.confirm`),
-`toast` (success, info, warning, error), `GlassTable` (sortable columns, row click, sticky
+(focus trap, Escape, labelled, nested-safe), `GlassTable` (sortable columns, row click, sticky
 header, keyboard row navigation, empty state), `Field`, `TextInput`, `TextArea`, `Select`,
 `DateInput`, `MoneyInput`, `Checkbox`, `Toggle`, `Segmented`, `Tabs`, `SearchInput`,
 `PageHeader` (title, subtitle, actions), `StatTile`, `EmptyState`, `Loading`, `LoadProblem`
@@ -369,6 +369,12 @@ header, keyboard row navigation, empty state), `Field`, `TextInput`, `TextArea`,
 `Amount` (money: tabular, small £, negatives in brackets), `Reference` (slashed zero) and
 `Skeleton`. `theme/` adds `ThemeScope` (a subtree in another palette), `useReducedMotion()` and
 `useFullEffects()`.
+
+Asking before going ahead and short messages are app-wide stores, not part of `components/ui`'s
+index: `useConfirm()` and `confirmAction()` come from `stores/confirm` (never `window.confirm`),
+and `toast` (success, info, warning, error) from `stores/toast`. `components/layout/ConfirmHost`
+and `Toaster`, mounted once in `App`, read them and draw them with `ConfirmDialog` and
+`ToastStack` from `components/ui` (OD-121 (a)).
 
 Every interactive element has a visible focus ring and an accessible name. Respect
 `prefers-reduced-motion` and the app's own "Reduce motion" setting.

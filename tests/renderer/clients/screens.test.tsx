@@ -129,6 +129,22 @@ describe('quick add', () => {
     expect(await screen.findByText('Enter the client’s name.')).toBeTruthy()
     expect(callsTo(bridge, 'clients.quickAdd')).toEqual([])
   })
+
+  it('stays the same dialog when the first client turns the empty screen into the list behind it', async () => {
+    // Adding the first client refreshes the list before Add and open closes the dialog and opens the file (P4.19a): a
+    // dialog put back new there loses what was typed, and with it the message, the closing and the client file.
+    let rows: ReturnType<typeof listItem>[] = []
+    installBridge({ 'clients.list': () => ok(page(rows)), 'clients.nextCode': () => ok({ code: 'CL0001' }) })
+    const user = userEvent.setup()
+    const { client: queries } = renderWithApp(<ClientsScreen params={{}} />)
+    expect(await screen.findByRole('heading', { name: 'No clients yet' })).toBeTruthy()
+    await user.click(screen.getByTestId('clients-add'))
+    await user.type(screen.getByTestId('quick-add-name'), 'Alder Fields Ltd')
+    rows = [listItem({ name: 'Alder Fields Ltd' })]
+    await queries.invalidateQueries({ queryKey: ['clients.list'] })
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'No clients yet', hidden: true })).toBeNull())
+    expect((screen.getByTestId('quick-add-name') as HTMLInputElement).value).toBe('Alder Fields Ltd')
+  })
 })
 
 describe('the edit dialog', () => {

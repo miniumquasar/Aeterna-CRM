@@ -11,7 +11,8 @@
  */
 import { forwardRef } from 'react'
 import { navigate } from '../../stores/router'
-import { GlassButton, Tooltip, toast, type GlassButtonProps } from '../ui'
+import { GlassButton, Tooltip, type GlassButtonProps } from '../ui'
+import { toast } from '@renderer/stores/toast'
 import { cx } from '../../lib/cx'
 import { useReadOnly } from './useLicence'
 

@@ -20,7 +20,7 @@ export function KeyEntryView({
   boxRef,
   enterRef,
   previewId,
-  autoFocus,
+  firstFocus,
   development,
   className,
   text,
@@ -46,7 +46,7 @@ export function KeyEntryView({
           ref={boxRef}
           value={text}
           rows={4}
-          autoFocus={autoFocus}
+          data-autofocus={firstFocus || undefined}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="characters"

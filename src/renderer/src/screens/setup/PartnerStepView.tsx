@@ -10,11 +10,14 @@ import { ArrowLeft, UserRoundCheck } from 'lucide-react'
 import { MIN_PASSWORD_LENGTH } from '@shared/domain/auth'
 import { PasswordField } from '@renderer/components/session/PasswordField'
 import { Field, GlassButton, TextInput } from '@renderer/components/ui'
+import { focusMarked } from '@renderer/lib/focus'
 import type { PartnerStepState } from './usePartnerStep'
 
 export function PartnerStepView(v: PartnerStepState): JSX.Element {
+  // Each step replaces the one before it, so its form takes the focus to its marked field.
   return (
     <form
+      ref={focusMarked}
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
@@ -34,7 +37,7 @@ export function PartnerStepView(v: PartnerStepState): JSX.Element {
       </p>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field label="Your name" hint="As the practice should show it." error={v.errors.name} required>
-          <TextInput value={v.name} onChange={(e) => v.change('name', e.target.value)} autoFocus autoComplete="name" data-testid="setup-partner-name" />
+          <TextInput value={v.name} onChange={(e) => v.change('name', e.target.value)} data-autofocus autoComplete="name" data-testid="setup-partner-name" />
         </Field>
         <Field label="Username" hint="What you will type to sign in." error={v.errors.username} required>
           <TextInput

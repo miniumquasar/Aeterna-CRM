@@ -1,5 +1,5 @@
 import { CircleAlert, RefreshCw } from 'lucide-react'
-import { errorMessage } from '../../lib/api'
+import { errorMessage } from '../../lib/errors'
 import { cx } from '../../lib/cx'
 import { GlassButton } from './GlassButton'
 

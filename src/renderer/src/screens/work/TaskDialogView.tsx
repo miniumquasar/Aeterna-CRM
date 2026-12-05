@@ -75,7 +75,7 @@ export function TaskDialogView({
       }
     >
       <Field label="What needs doing" required error={errors.title ?? null}>
-        <TextInput value={taskTitle} onChange={(e) => changeTaskTitle(e.target.value)} maxLength={300} autoFocus data-testid="task-title" />
+        <TextInput value={taskTitle} onChange={(e) => changeTaskTitle(e.target.value)} maxLength={300} data-autofocus data-testid="task-title" />
       </Field>
       <ClientPicker label="Client (optional)" value={client} onChange={chooseClient} error={errors.clientId ?? null} />
       {showDeadline && (

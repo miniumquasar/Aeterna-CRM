@@ -13,7 +13,7 @@ import type { ChSettings, ChWatchStatus } from '@shared/contracts/integrations'
 import type { AeternaBridge } from '@shared/ipc/bridge'
 import CompaniesHouseSection from '@renderer/screens/settings/CompaniesHouseSection'
 import TodayTab from '@renderer/screens/activity/TodayTab'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { installBridge, ok, renderWithApp } from '../clients/kit'
 
 const FINISHED_TEXT = 'Checked 42 client companies; 3 changes found; 1 client status updated; 1 not found.'

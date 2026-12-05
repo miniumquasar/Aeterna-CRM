@@ -28,7 +28,7 @@
  */
 import { useState } from 'react'
 import type { ClientDeadlineGroup, ClientDeadlines, DeadlinePlanNote, DeadlineRow } from '@shared/contracts/compliance'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { navigate, useRoute } from '@renderer/stores/router'
 import type { DeadlineDialogMode } from './useDeadlineDialog'

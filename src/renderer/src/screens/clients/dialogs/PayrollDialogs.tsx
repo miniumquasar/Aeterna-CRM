@@ -87,7 +87,7 @@ export function PayrollSchemeDialog({ clientId, scheme, contacts, onClose }: { c
           check={checkPayeReference}
           shape="A 3-digit office number, a slash, then letters and digits: 123/AB45678"
           error={missing ?? form.errors.payeReference ?? null}
-          autoFocus
+          firstFocus
         />
         <ReferenceField
           label="Accounts Office reference"
@@ -173,7 +173,7 @@ export function PayrollYearDialog({ scheme, year, onClose }: { scheme: PayrollSc
     >
       <Pair>
         <Field label="Tax year" hint="From 6 April, like 2025-26" error={err('taxYear')}>
-          <TextInput value={taxYear} onChange={(e) => setTaxYear(e.target.value)} className="tabular" autoFocus autoComplete="off" />
+          <TextInput value={taxYear} onChange={(e) => setTaxYear(e.target.value)} className="tabular" data-autofocus autoComplete="off" />
         </Field>
         <Field label="RTI submissions" optional>
           <Select value={rti} onChange={setRti} options={options(RTI_STATUSES, RTI_STATUS_LABELS)} placeholder="Not set" />

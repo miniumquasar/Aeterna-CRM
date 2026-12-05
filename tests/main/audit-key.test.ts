@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AUDIT_KEY_AFTER_RESTORE, AUDIT_KEY_FILE, auditKeyAfterRestorePath, networkAuditKeyFile, startAuditKey, type AuditKeyStartup } from '@main/access/audit-key'
+import { AUDIT_KEY_AFTER_RESTORE, AUDIT_KEY_FILE, auditKeyAfterRestorePath, networkAuditKeyFile, startAuditKey, startNetworkStretchAgain, type AuditKeyStartup } from '@main/access/audit-key'
 import { AUDIT_HEAD_KEY, AUDIT_KEYED_ACTION, entryHash, recordChange, useAuditKey, verifyAuditChain, type StretchPc } from '@main/access/audit'
 import { dataPathsFor, dataRootDigest, type RootProbe } from '@main/app/paths'
 import { applyPendingRestore, restoreMarkerPath, type RestorePaths } from '@main/backup/restore'
@@ -589,5 +589,138 @@ describe('a network folder’s audit key, kept on each PC (07 §58.3, OD-108)', 
     // And one in B's stretch is found on B.
     edit(db, 13)
     expect(checkOn('B')).toMatchObject({ ok: false, firstBadId: 13, reason: 'changed' })
+  })
+
+  // ── The folder taken again at a sign-in, without a restart (P9.55c) ──────
+  // Both PCs run in this one process, so `keptOn` gives the audit log back the key and stretches a PC's app kept running.
+
+  function keptOn(on: OnPcs, pc: Pc): void {
+    const contents = JSON.parse(readFileSync(on[pc].file, 'utf8'))
+    useAuditKey(Buffer.from(on[pc].store.unprotect(Buffer.from(contents.wrappedKey, 'base64')), 'hex'), null, false, contents.stretches)
+  }
+
+  /** `pc` has taken the folder again, and the reopened database has passed its checks. */
+  const takeAgainOn = (db: Db, on: OnPcs, pc: Pc, lines: string[] = []): number | null =>
+    startNetworkStretchAgain({ db, file: on[pc].file, pc: PCS[pc], now: NOW, line: (message) => lines.push(message) })
+
+  /** A starts and writes, lets the folder go; B starts and writes; A, still running, has its key back to take the folder again. */
+  function bWroteMeanwhile(): { db: Db; on: OnPcs } {
+    const { db } = createTestDb()
+    const on = twoPcs(tempDir())
+    write(db, 2)
+    startOn(db, on, 'A')
+    write(db, 2)
+    startOn(db, on, 'B')
+    write(db, 2)
+    keptOn(on, 'A')
+    return { db, on }
+  }
+
+  it('starts a stretch of this PC’s own when it takes the folder again after another PC wrote to it, each PC’s check then ok', () => {
+    const { db, on } = bWroteMeanwhile()
+    const lines: string[] = []
+    expect(takeAgainOn(db, on, 'A', lines)).toBe(9)
+    write(db, 1)
+    expect(lines).toEqual(['audit key: the network folder is taken again; this PC’s stretch of its audit log keyed from entry 9'])
+    expect(switchOvers(db)).toEqual([3, 6, 9])
+    expect(JSON.parse(rows(db)[8].after_json as string)).toEqual(PCS.A)
+    expect(JSON.parse(readFileSync(on.A.file, 'utf8'))).toMatchObject({ keyedFromId: 9, stretches: [3, 9] })
+    expect(stretchesIn(on.B.file)).toEqual([6])
+    // On A, A's entry 10 is checked in a stretch of A's own, and B's is reported.
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 10, otherStretches: [{ from: 6, to: 8, pc: 'PC-B' }] })
+    // On B, both of A's stretches are reported, and nothing reads changed.
+    startOn(db, on, 'B', false)
+    const onB = verifyAuditChain(db)
+    expect(onB).toEqual({ ok: true, entries: 10, otherStretches: [{ from: 3, to: 5, pc: 'PC-A' }, { from: 9, to: 10, pc: 'PC-A' }] })
+    // And a change in A's new stretch is found on A.
+    edit(db, 10)
+    keptOn(on, 'A')
+    expect(verifyAuditChain(db)).toMatchObject({ ok: false, firstBadId: 10, reason: 'changed' })
+  })
+
+  it('starts one each time it takes the folder back, and keeps its key file’s stretches in order, each once', () => {
+    const { db, on } = bWroteMeanwhile()
+    expect(takeAgainOn(db, on, 'A')).toBe(9)
+    write(db, 1)
+    // B, still running, takes the folder back and writes.
+    keptOn(on, 'B')
+    expect(takeAgainOn(db, on, 'B')).toBe(11)
+    write(db, 2)
+    // A's file lists its two stretches out of order and one twice, as a copy edited by hand might.
+    keptOn(on, 'A')
+    writeFileSync(on.A.file, JSON.stringify({ ...JSON.parse(readFileSync(on.A.file, 'utf8')), stretches: [9, 3, 3] }))
+    expect(takeAgainOn(db, on, 'A')).toBe(14)
+    write(db, 1)
+    expect(switchOvers(db)).toEqual([3, 6, 9, 11, 14])
+    expect(JSON.parse(readFileSync(on.A.file, 'utf8'))).toMatchObject({ keyedFromId: 14, stretches: [3, 9, 14] })
+    expect(stretchesIn(on.B.file)).toEqual([6, 11])
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 15, otherStretches: [{ from: 6, to: 8, pc: 'PC-B' }, { from: 11, to: 13, pc: 'PC-B' }] })
+    startOn(db, on, 'B', false)
+    expect(verifyAuditChain(db)).toEqual({
+      ok: true,
+      entries: 15,
+      otherStretches: [
+        { from: 3, to: 5, pc: 'PC-A' },
+        { from: 9, to: 10, pc: 'PC-A' },
+        { from: 14, to: 15, pc: 'PC-A' }
+      ]
+    })
+  })
+
+  it('starts none, and writes nothing, when it takes the folder again and the newest stretch is still its own', () => {
+    const { db } = createTestDb()
+    const on = twoPcs(tempDir())
+    startOn(db, on, 'A')
+    write(db, 2)
+    const before = readFileSync(on.A.file, 'utf8')
+    const lines: string[] = []
+    expect(takeAgainOn(db, on, 'A', lines)).toBeNull()
+    expect([rows(db).length, readFileSync(on.A.file, 'utf8'), lines]).toEqual([3, before, []])
+    write(db, 1)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 4 })
+  })
+
+  it('writes nothing when the audit log has no key on this PC: no key store, or a key file it couldn’t open at start-up', () => {
+    const { db } = createTestDb()
+    const on = twoPcs(tempDir())
+    startOn(db, on, 'B')
+    write(db, 1)
+    const deps: AuditKeyStartup = { db, file: on.A.file, protector: null, now: NOW, notice: () => {}, line: () => {}, network: { pc: PCS.A, newLease: true } }
+    expect(startAuditKey(deps)).toEqual({ state: 'no_key_store' })
+    const lines: string[] = []
+    expect(takeAgainOn(db, on, 'A', lines)).toBeNull()
+    expect([existsSync(on.A.file), rows(db).length]).toEqual([false, 2])
+    expect(lines).toEqual(['audit key: the network folder is taken again, and the audit log has no key on this PC; no stretch started'])
+    // A key file A's account can't unseal.
+    mkdirSync(dirname(on.A.file), { recursive: true })
+    const locked = JSON.stringify({ version: 1, wrappedKey: 'bm90IHNlYWxlZA==', createdAt: NOW.toISOString(), keyedFromId: null, stretches: [] })
+    writeFileSync(on.A.file, locked)
+    expect(startAuditKey({ ...deps, protector: on.A.store })).toEqual({ state: 'locked' })
+    expect(takeAgainOn(db, on, 'A')).toBeNull()
+    expect([readFileSync(on.A.file, 'utf8'), rows(db).length]).toEqual([locked, 2])
+  })
+
+  it('throws, leaving the log and the key file as they were, when the switch-over can’t be written; a later try starts it', () => {
+    const { db, on } = bWroteMeanwhile()
+    const before = [rows(db), readFileSync(on.A.file, 'utf8')]
+    db.pragma('query_only = ON')
+    expect(() => takeAgainOn(db, on, 'A')).toThrow()
+    db.pragma('query_only = OFF')
+    expect([rows(db), readFileSync(on.A.file, 'utf8')]).toEqual(before)
+    expect(takeAgainOn(db, on, 'A')).toBe(9)
+    expect(stretchesIn(on.A.file)).toEqual([3, 9])
+    write(db, 1)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 10, otherStretches: [{ from: 6, to: 8, pc: 'PC-B' }] })
+  })
+
+  it('still starts the stretch when this PC’s key file has since been damaged, and leaves the file alone', () => {
+    const { db, on } = bWroteMeanwhile()
+    writeFileSync(on.A.file, '{ not json')
+    const lines: string[] = []
+    expect(takeAgainOn(db, on, 'A', lines)).toBe(9)
+    expect(readFileSync(on.A.file, 'utf8')).toBe('{ not json')
+    expect(lines).toEqual([`audit key: the network folder is taken again; this PC’s stretch keyed from entry 9, but its key file wasn’t updated (This PC’s audit key file (${on.A.file}) can’t be read.)`])
+    write(db, 1)
+    expect(verifyAuditChain(db)).toEqual({ ok: true, entries: 10, otherStretches: [{ from: 6, to: 8, pc: 'PC-B' }] })
   })
 })

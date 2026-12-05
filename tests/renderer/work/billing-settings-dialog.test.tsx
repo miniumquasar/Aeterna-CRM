@@ -17,7 +17,7 @@ import userEvent from '@testing-library/user-event'
 import type { BillingSettings } from '@shared/contracts/work'
 import { prefixProblem } from '@shared/domain/work'
 import { BillingSettingsDialog } from '@renderer/screens/work/BillingSettingsDialog'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const settings: BillingSettings = {

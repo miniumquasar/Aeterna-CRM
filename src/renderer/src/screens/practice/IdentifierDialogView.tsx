@@ -96,7 +96,7 @@ export function IdentifierDialogView({
         {!editing && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Group">
-              <Select value={category} onChange={chooseCategory} options={categoryOptions} autoFocus />
+              <Select value={category} onChange={chooseCategory} options={categoryOptions} data-autofocus />
             </Field>
             <Field label="Kind of reference" error={errors.kind ?? null} hint={kindHint}>
               <Select value={kindKey} onChange={chooseKind} options={kindOptions} />
@@ -104,7 +104,7 @@ export function IdentifierDialogView({
           </div>
         )}
         {valueBox && (
-          <ReferenceField label={valueBox.label} value={value} onChange={changeValue} check={valueBox.check} shape={valueBox.shape} error={errors.value ?? null} optional={false} autoFocus={editing} />
+          <ReferenceField label={valueBox.label} value={value} onChange={changeValue} check={valueBox.check} shape={valueBox.shape} error={errors.value ?? null} optional={false} firstFocus={editing} />
         )}
         {(contextLabel || issuerLabel) && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

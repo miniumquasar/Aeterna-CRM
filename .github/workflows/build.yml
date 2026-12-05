@@ -6,11 +6,14 @@
 #
 # Runs:
 #   - every push to any branch, and every pull request: two dependency audits
-#     that fail on a high or critical advisory, one of the shipped dependencies
-#     (npm audit --omit=dev) and one of the whole tree (npm audit), which adds
-#     the devDependencies: Electron, the screen libraries Vite bundles and the
-#     build tools; then the secret scan, typecheck, lint, tests, the app build
-#     and the smoke test on Linux;
+#     by the audit gate (scripts/audit-gate.mjs) that fail on a high or critical
+#     advisory not on docs/audit-exceptions.json, one of the shipped
+#     dependencies (npm audit --omit=dev) and one of the whole tree (npm audit),
+#     which adds the devDependencies: Electron, the screen libraries Vite bundles
+#     and the build tools. An assessed advisory goes on that list
+#     (docs/04_TRD.md section 2.7) instead of lowering a step to critical. Then
+#     the secret scan, typecheck, lint, tests, the app build, and the smoke test
+#     and the end-to-end flows (e2e/flows/) on Linux;
 #   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
 #     Run workflow): the same, then the installer, its checks and its
 #     checksums, kept as the run's download ("artifact") for 30 days.
@@ -57,29 +60,37 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Fail on a high or critical advisory in a shipped dependency
-        run: npm audit --omit=dev --audit-level=high
+      # The audit gate runs npm audit and fails on any high or critical
+      # advisory not on docs/audit-exceptions.json; a fault fails it too.
       # --omit=dev never reaches Electron, the screen libraries or the build
-      # tools. An assessed exception (docs/04_TRD.md section 2.7) lowers only
-      # this step to critical, until it is cleared.
+      # tools, so the second step audits the whole tree. An assessed advisory
+      # goes on docs/audit-exceptions.json (docs/04_TRD.md section 2.7) instead
+      # of lowering a step to critical.
+      - name: Fail on a high or critical advisory in a shipped dependency
+        run: node scripts/audit-gate.mjs --omit=dev
       - name: Fail on a high or critical advisory in the whole tree (Electron, the screen libraries Vite bundles and the build tools)
-        run: npm audit --audit-level=high
+        run: node scripts/audit-gate.mjs
       - name: Scan every tracked file for secrets
         run: node scripts/secret-scan.mjs --all
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
+      # --coverage holds the run to the floors in vitest.config.ts (docs/04_TRD.md section 12.2).
+      - run: npm test -- --coverage
       - run: npx electron-vite build
       - name: Install xvfb for the smoke test
         run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
-      - name: Smoke test the built app (under xvfb-run, scripts/smoke.mjs)
-        run: npm run smoke
-      - name: Keep the smoke test's screenshots and logs when it fails
+      # Each flow in e2e/flows/ runs after the smoke test, whether or not it
+      # passed, on a fresh data folder; either failing fails the step.
+      - name: Smoke test the built app, then the end-to-end flows (under xvfb-run, scripts/smoke.mjs)
+        run: npm run smoke -- --flows
+      - name: Keep the smoke test's and the flows' screenshots and logs when they fail
         if: ${{ failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: smoke-test-results
-          path: test-results/smoke/
+          path: |
+            test-results/smoke/
+            test-results/flows/
           if-no-files-found: ignore
           retention-days: 14
 

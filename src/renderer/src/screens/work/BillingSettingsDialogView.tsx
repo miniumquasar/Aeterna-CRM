@@ -37,7 +37,7 @@ export function BillingSettingsDialogView(props: BillingSettingsDialogViewProps)
     <WorkFormDialog open onClose={props.onClose} title="Invoice numbering" description="Numbers are given when an invoice is issued, and never reused." saveLabel="Save" saving={props.saving} onSave={props.save} problem={props.problem} what="change the billing settings">
       <Pair>
         <Field label="Invoice prefix" required hint={props.nextInvoiceName !== null ? `The next invoice will be ${props.nextInvoiceName}` : 'Like INV-'} error={errors.invoicePrefix ?? null}>
-          <TextInput value={props.invoicePrefix} onChange={(e) => props.setInvoicePrefix(e.target.value)} className="ref-figures" maxLength={12} autoFocus />
+          <TextInput value={props.invoicePrefix} onChange={(e) => props.setInvoicePrefix(e.target.value)} className="ref-figures" maxLength={12} data-autofocus />
         </Field>
         <Field label="Next invoice number" required hint={props.highestInvoiceNumber ? `Highest used so far: ${formatCount(props.highestInvoiceNumber)}` : 'None issued yet'} error={errors.nextInvoiceNumber ?? null}>
           <TextInput value={props.nextInvoice} onChange={(e) => props.setNextInvoice(e.target.value)} inputMode="numeric" className="tabular" />

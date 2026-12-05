@@ -33,7 +33,7 @@
 import { useState } from 'react'
 import type { BillingSettings, VatRate } from '@shared/contracts/work'
 import { invoiceNumber, prefixProblem } from '@shared/domain/work'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { formatCount } from '@renderer/lib/format'
 import { refusedField } from '@renderer/screens/clients/kit/ui'

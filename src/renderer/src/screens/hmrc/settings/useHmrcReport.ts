@@ -21,7 +21,7 @@ import type { HmrcClientRef, HmrcCoverageLineInfo, HmrcSyncCounts, HmrcSyncCover
 import { DEADLINE_KIND_INFO, type DeadlineKind } from '@shared/domain/deadlines'
 import { useState } from 'react'
 import { roleAtLeast } from '@shared/domain/roles'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'

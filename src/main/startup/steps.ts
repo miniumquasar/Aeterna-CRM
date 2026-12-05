@@ -5,6 +5,7 @@
  */
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { rotateLog } from '../app/logger'
 
 export class StartupFailure extends Error {
   readonly step: number
@@ -27,12 +28,22 @@ export class StartupRunner {
     private readonly echo: (line: string) => void = (line) => console.log(line)
   ) {}
 
-  /** Where the log goes from now on; lines written so far are added first. */
+  /**
+   * Where the log goes from now on; lines written so far are added first. A log over 5 MB is first moved to
+   * `<name>.1`, as `app.log` is (`rotateLog`); a move that fails is noted in the log and start-up carries on.
+   */
   attachLog(file: string): void {
     mkdirSync(dirname(file), { recursive: true })
+    let notMoved: string | null = null
+    try {
+      rotateLog(file)
+    } catch (err) {
+      notMoved = err instanceof Error ? err.message : String(err)
+    }
     this.file = file
     this.write(`── start ${new Date().toISOString()} ──`)
     for (const line of this.pending.splice(0)) this.write(line)
+    if (notMoved !== null) this.line(`the start-up log could not be moved to ${file}.1, so it was appended to: ${notMoved}`)
   }
 
   get logFile(): string | null {

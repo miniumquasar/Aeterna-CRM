@@ -269,7 +269,7 @@ function PreviewStep(s: ChangePeriodState): JSX.Element | null {
       {s.canSave && (
         <>
           <Field label="Why" required hint="Kept with the period, so the rest of the practice knows where it came from." error={s.errors.reason ?? null}>
-            <TextArea value={s.reason} onChange={(e) => s.setReason(e.target.value)} rows={2} maxLength={PERIOD_LIMITS.reason} autoFocus />
+            <TextArea value={s.reason} onChange={(e) => s.setReason(e.target.value)} rows={2} maxLength={PERIOD_LIMITS.reason} data-autofocus />
           </Field>
           <Field label="Evidence" optional hint="For example: the AA01 filed on Companies House, or the board minute." error={s.errors.evidence ?? null}>
             <TextArea value={s.evidence} onChange={(e) => s.setEvidence(e.target.value)} rows={2} maxLength={PERIOD_LIMITS.evidence} />

@@ -102,6 +102,13 @@ beforeAll(async () => {
       res.end(JSON.stringify({ response: ask ? `{"tool": "get_client", "args": {"client": "${lookUp}"}}` : 'Made-up answer.' }))
     })
   })
+  // Like Ollama, whose server sets no idle timeout, the stand-in keeps an idle connection open until the app
+  // closes it (P4.2a). With Node's default it closed one after 6 seconds idle, by a timer in this process,
+  // while the app keeps it for the next question and drops it after 4 by a timer of its own. The tests
+  // between two questions hold the event loop without a break, for over 6 seconds on a busy PC, so neither
+  // timer ran: the next question went out on the kept connection, the stand-in's overdue timer closed it
+  // before reading the question, and the assistant was refused as not running.
+  ollama.keepAliveTimeout = 0
   await new Promise<void>((r) => ollama!.listen(0, '127.0.0.1', () => r()))
   setOllamaAddress('127.0.0.1', (ollama.address() as AddressInfo).port)
 })

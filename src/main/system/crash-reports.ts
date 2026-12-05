@@ -17,7 +17,7 @@
  * the detail, and this copy's version. The newest 50 are kept. Keep the two
  * signatures: src/main/index.ts calls them.
  */
-import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { CrashReportSummary, CrashReports } from '@shared/contracts/system'
 import type { Logger } from '../app/logger'
@@ -55,7 +55,11 @@ export function writeCrashReport(kind: 'main' | 'page', detail: unknown, now: Da
     mkdirSync(into, { recursive: true })
     const r = runtimeInfo()
     const { summary, detail: text } = describe(detail)
-    const name = `crash-${now.toISOString().replace(/[:.]/g, '-')}-${kind}-${process.pid}.json`
+    // A report made in the same millisecond as one already there is numbered, never written over it; `_` sorts after
+    // `.`, so the names sort in the order the reports were made, to the ninth in one millisecond (the pruning below, listCrashReports).
+    const base = `crash-${now.toISOString().replace(/[:.]/g, '-')}-${kind}-${process.pid}`
+    let name = `${base}.json`
+    for (let n = 2; existsSync(join(into, name)); n++) name = `${base}_${n}.json`
     writeFileAtomic(join(into, name), JSON.stringify({ at: now.toISOString(), kind, summary, detail: text, version: r.version, platform: r.platform, arch: r.arch, electron: r.electron }, null, 2), { mode: 0o600 })
     const reports = readdirSync(into)
       .filter((n) => /^crash-.*\.json$/.test(n))

@@ -29,7 +29,9 @@ import { SERVICE_KINDS } from '@shared/domain/clients'
 import type { CivilDate } from '@shared/domain/dates'
 import { timeValue } from '@shared/domain/money'
 import { WIP_KINDS, WIP_KIND_LABELS, formatMinutes, type InvoiceStanding, type WipKind } from '@shared/domain/work'
-import { toast, useConfirm, type SegmentedOption, type SelectOption } from '@renderer/components/ui'
+import type { SegmentedOption, SelectOption } from '@renderer/components/ui'
+import { useConfirm } from '@renderer/stores/confirm'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { formatAmountText, formatDate } from '@renderer/lib/format'
 import { useActor } from '@renderer/stores/session'
@@ -143,8 +145,6 @@ export interface WipFormState {
   /** What the work was. */
   workDescription: string
   changeWorkDescription: (text: string) => void
-  /** The box for what the work was takes the focus once a client is chosen. */
-  focusDescription: boolean
   /** 'none', or the service's key. */
   service: string
   setService: (service: string) => void
@@ -290,7 +290,6 @@ export function useWipForm({ entry, startClient, onClose }: WipFormInput): WipFo
       setDescription(text)
       clear('description')
     },
-    focusDescription: !!client,
     service,
     setService,
     serviceOptions: SERVICE_OPTIONS,

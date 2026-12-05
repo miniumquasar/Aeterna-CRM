@@ -22,7 +22,8 @@
  */
 import { useState } from 'react'
 import { MODEL_NAME, type AiPullProgress, type AiStatus } from '@shared/contracts/integrations'
-import { toast, type SelectOption } from '@renderer/components/ui'
+import type { SelectOption } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 import { aiStateText, ASSISTANT_QUERIES, useAiStatus } from '@renderer/screens/assistant/kit'

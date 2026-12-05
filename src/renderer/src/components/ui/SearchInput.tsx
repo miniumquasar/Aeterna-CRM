@@ -24,12 +24,11 @@ export interface SearchInputProps {
   onSubmit?: (value: string) => void
   shortcut?: string
   size?: 'sm' | 'md'
-  autoFocus?: boolean
   className?: string
 }
 
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(function SearchInput(
-  { value, onChange, label, placeholder, onSubmit, shortcut, size = 'md', autoFocus, className },
+  { value, onChange, label, placeholder, onSubmit, shortcut, size = 'md', className },
   ref
 ) {
   return (
@@ -41,7 +40,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
       placeholder={placeholder}
       value={value}
       size={size}
-      autoFocus={autoFocus}
       className={className}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {

@@ -68,7 +68,7 @@ function EditorModal(s: DeadlineEditorState): JSX.Element {
           <>
             {s.mode === 'add' && (
               <Field label="Kind" required error={s.errors.kind ?? null}>
-                <Select value={s.kind} onChange={s.setKind} options={KIND_OPTIONS} autoFocus />
+                <Select value={s.kind} onChange={s.setKind} options={KIND_OPTIONS} data-autofocus />
               </Field>
             )}
             {s.kind === 'other' && (
@@ -94,7 +94,7 @@ function EditorModal(s: DeadlineEditorState): JSX.Element {
           </>
         )}
         <Field label={s.dateOnly ? 'New due date' : 'Due date'} required error={s.errors.dueDate ?? null} warning={s.errors.dueDate ? null : s.dueWarning}>
-          <DateInput value={s.dueDate} onChange={s.setDueDate} autoFocus={s.dateOnly} />
+          <DateInput value={s.dueDate} onChange={s.setDueDate} data-autofocus={s.dateOnly} />
         </Field>
         <Field
           label={s.dateOnly ? 'Why the date is different' : 'Why'}

@@ -52,7 +52,7 @@ import type {
 } from '@shared/contracts/hmrc'
 import type { DeadlineRow } from '@shared/contracts/compliance'
 import { vatPenaltiesSummary, vatPrompts } from '@shared/domain/hmrc/hints'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { navigate } from '@renderer/stores/router'
 import type { PenaltiesViewProps } from './PenaltiesView'

@@ -24,7 +24,7 @@ import { useState } from 'react'
 import type { DataFolderKind } from '@shared/contracts/system'
 import { roleAtLeast } from '@shared/domain/roles'
 import { useReadOnly } from '@renderer/components/licence/useLicence'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { useActor } from '@renderer/stores/session'
 

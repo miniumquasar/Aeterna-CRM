@@ -14,6 +14,7 @@ import { formatCivilDate } from '@shared/domain/dates'
 import { KeyEntry } from '@renderer/components/licence/KeyEntry'
 import { PRICE } from '@renderer/components/licence/words'
 import { GlassButton, GlassPanel, Loading, LoadProblem, RadioCards } from '@renderer/components/ui'
+import { focusMarked } from '@renderer/lib/focus'
 import type { LicenceStepState } from './useLicenceStep'
 
 function Footer({ back, isFirst, children }: Pick<LicenceStepState, 'back' | 'isFirst'> & { children: ReactNode }): JSX.Element {
@@ -109,8 +110,9 @@ export function LicenceStepView(v: LicenceStepState): JSX.Element {
       )}
       <RadioCards label="Trial or licence key" value={v.choice} onChange={v.choose} options={options} columns={2} choiceAttribute="data-licence-choice" />
       {v.choice === 'key' && s.configured && (
-        <div className="mt-5">
-          <KeyEntry autoFocus development={s.development} onEntered={() => v.next()} />
+        // The key box appears when the person chooses a licence key, so the block takes the focus to it.
+        <div className="mt-5" ref={focusMarked}>
+          <KeyEntry firstFocus development={s.development} onEntered={() => v.next()} />
         </div>
       )}
       {v.choice === 'trial' && !v.trialUsed && (

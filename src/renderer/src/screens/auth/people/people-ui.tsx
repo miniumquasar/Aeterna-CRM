@@ -6,7 +6,8 @@
 import { CircleUserRound, KeyRound, LockKeyhole, ShieldOff } from 'lucide-react'
 import type { Person } from '@shared/contracts/auth'
 import { ROLE_LABELS, type Role } from '@shared/domain/roles'
-import { GlassBadge, toast, type BadgeTone } from '@renderer/components/ui'
+import { GlassBadge, type BadgeTone } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 
 const ROLE_TONE: Record<Role, BadgeTone> = { partner: 'accent', manager: 'info', staff: 'neutral' }
 

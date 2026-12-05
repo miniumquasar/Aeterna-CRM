@@ -24,7 +24,7 @@ import type { LicenceStatus } from '@shared/contracts/licence'
 import { formatCivilDate } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
 import { useLicenceStatus } from '@renderer/components/licence/useLicence'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { useApiMutation, type ApiCallError } from '@renderer/lib/api'
 import type { SetupStepProps } from './steps'
 

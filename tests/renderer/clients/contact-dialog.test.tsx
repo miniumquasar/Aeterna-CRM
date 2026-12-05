@@ -18,7 +18,7 @@ import userEvent from '@testing-library/user-event'
 import type { ClientContact } from '@shared/contracts/clients'
 import { emailProblem, phoneProblem } from '@shared/domain/clients'
 import { ContactDialog } from '@renderer/screens/clients/dialogs/ContactDialog'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from './kit'
 
 const NAME_SENTENCE = 'Enter the contact’s name.'

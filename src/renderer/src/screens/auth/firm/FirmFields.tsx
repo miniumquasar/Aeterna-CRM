@@ -67,14 +67,15 @@ export interface FirmFieldsProps {
   /** A refusal from saving, on its field. */
   serverError?: { field: FirmField; message: string } | null
   required?: readonly FirmField[]
-  autoFocus?: FirmField
+  /** The field the surrounding step focuses first (marked data-autofocus; lib/focus.ts). */
+  firstFocus?: FirmField
   testIds?: Partial<Record<FirmField, string>>
   /** Two columns on wide screens. */
   columns?: 1 | 2
   heading?: ReactNode
 }
 
-export function FirmFields({ fields, values, onChange, touched, onBlur, serverError, required = ['name'], autoFocus, testIds = {}, columns = 2, heading }: FirmFieldsProps): JSX.Element {
+export function FirmFields({ fields, values, onChange, touched, onBlur, serverError, required = ['name'], firstFocus, testIds = {}, columns = 2, heading }: FirmFieldsProps): JSX.Element {
   return (
     <fieldset className="min-w-0">
       {heading && <legend className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-fg-subtle">{heading}</legend>}
@@ -98,7 +99,7 @@ export function FirmFields({ fields, values, onChange, touched, onBlur, serverEr
                 value={values[f]}
                 onChange={(e) => onChange(f, e.target.value)}
                 onBlur={() => onBlur(f)}
-                autoFocus={autoFocus === f}
+                data-autofocus={firstFocus === f || undefined}
                 autoComplete={AUTOCOMPLETE[f] ?? 'off'}
                 spellCheck={f === 'name' || f === 'tradingName' ? undefined : false}
                 type={f === 'email' ? 'email' : f === 'phone' ? 'tel' : 'text'}

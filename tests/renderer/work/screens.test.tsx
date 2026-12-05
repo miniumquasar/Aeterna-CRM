@@ -20,7 +20,7 @@ import { workSearchProvider } from '@renderer/screens/work/searchProvider'
 import { useTasksState } from '@renderer/screens/work/tasksState'
 import { useWipState } from '@renderer/screens/work/wipState'
 import { useRouter } from '@renderer/stores/router'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 
 const TODAY = '2026-10-27'

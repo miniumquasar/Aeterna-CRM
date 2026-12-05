@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConfirmDialog } from '@renderer/components/ui/Confirm'
-import { ConfirmHost, Fact, FieldPair, FormProblem, GlassButton, GlassModal, GlassTable, SEALED_MASK, SealedValue, Segmented, confirmAction, type Column } from '@renderer/components/ui'
+import { Fact, FieldPair, FormProblem, GlassButton, GlassModal, GlassTable, SEALED_MASK, SealedValue, Segmented, type Column } from '@renderer/components/ui'
+import { ConfirmHost } from '@renderer/components/layout/ConfirmHost'
+import { confirmAction } from '@renderer/stores/confirm'
+import { focusMarked } from '@renderer/lib/focus'
 
 afterEach(() => cleanup())
 
@@ -76,6 +79,64 @@ describe('GlassModal', () => {
     expect(screen.getByRole('dialog', { name: 'Outer' })).toBeTruthy()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+// P4.12a: jsx-a11y refuses autoFocus, so a surface puts its first focus on the control marked data-autofocus.
+describe('First focus', () => {
+  it('goes to the control a dialog marks, even when it is not the first, and not to one marked false', () => {
+    render(
+      <GlassModal open onClose={() => undefined} title="Edit reference">
+        <input aria-label="Category" data-autofocus={false} />
+        <input aria-label="Value" data-autofocus />
+      </GlassModal>
+    )
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Value' }))
+  })
+
+  it('stays on a read-only note that heads the dialog, and does not move to a field marked below it', () => {
+    render(
+      <GlassModal open onClose={() => undefined} title="Edit contact">
+        <div data-read-only-note>
+          <GlassButton>See the licence</GlassButton>
+        </div>
+        <input aria-label="Name" data-autofocus />
+      </GlassModal>
+    )
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'See the licence' }))
+  })
+
+  it('moves to a marked control that arrives after the dialog opened, as the next step does', async () => {
+    const user = userEvent.setup()
+    function Steps(): JSX.Element {
+      const [step, setStep] = useState(1)
+      return (
+        <GlassModal open onClose={() => undefined} title="Restore">
+          {step === 1 ? <GlassButton onClick={() => setStep(2)}>Next</GlassButton> : <input aria-label="Key" data-autofocus />}
+        </GlassModal>
+      )
+    }
+    render(<Steps />)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Key' })))
+  })
+
+  it('goes to the marked control of a card that mounts with focusMarked as its ref, and nowhere when none is marked', () => {
+    const { unmount } = render(
+      <form ref={focusMarked}>
+        <input aria-label="Username" />
+        <input aria-label="Password" data-autofocus />
+      </form>
+    )
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Password' }))
+    unmount()
+    render(
+      <form ref={focusMarked}>
+        <input aria-label="Username" />
+      </form>
+    )
+    expect(document.activeElement).toBe(document.body)
   })
 })
 

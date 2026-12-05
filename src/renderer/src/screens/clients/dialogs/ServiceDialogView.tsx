@@ -29,7 +29,7 @@ export function ServiceDialogView(s: ServiceDialogState): JSX.Element {
       problem={s.problem}
     >
       <Field label="Service" error={s.errors.service}>
-        <Select value={s.serviceKey} placeholder="Choose a service…" options={s.serviceOptions} onChange={s.chooseService} autoFocus />
+        <Select value={s.serviceKey} placeholder="Choose a service…" options={s.serviceOptions} onChange={s.chooseService} data-autofocus />
       </Field>
       <Pair>
         <Field label="Fee" optional hint={s.yearlyPence !== null ? `${formatAmountText(s.yearlyPence)} over a year` : undefined} error={s.errors.feePence}>

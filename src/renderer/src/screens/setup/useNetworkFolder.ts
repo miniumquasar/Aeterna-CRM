@@ -35,7 +35,7 @@
 import { useState } from 'react'
 import type { NetworkFolderChoice, NetworkFolderPurpose } from '@shared/contracts/system'
 import { PRODUCT_NAME } from '@shared/product'
-import { useConfirm } from '@renderer/components/ui'
+import { useConfirm } from '@renderer/stores/confirm'
 import { errorMessage, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 
 export interface NetworkFolderRestart {

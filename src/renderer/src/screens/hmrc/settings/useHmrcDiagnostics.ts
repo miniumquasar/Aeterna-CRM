@@ -17,7 +17,7 @@
 import { useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import type { HmrcApiLogEntryInfo, HmrcApiLogPage, HmrcApiLogQuery, HmrcConnectionTest, HmrcDiagnostics, HmrcEnvironmentName, HmrcHeadersTest } from '@shared/contracts/hmrc'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { call, errorMessage, useApiEvent, useApiMutation, useApiQuery } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 

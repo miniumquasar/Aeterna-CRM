@@ -44,24 +44,49 @@ import { pathToFileURL } from 'node:url'
 // Under Electron's own Node (as the tests run), fs treats .asar files as folders; read them as plain files.
 process.noAsar = true
 
-/** Byte offset of a file inside an asar archive, and its size. */
+/**
+ * @typedef {{ files?: Record<string, AsarNode>, offset?: string, size?: number, unpacked?: boolean }} AsarNode
+ *   An entry of the archive's index: a folder's files, or a file's place and size.
+ * @typedef {import('node:child_process').SpawnOptionsWithStdioTuple<import('node:child_process').StdioNull, import('node:child_process').StdioPipe, import('node:child_process').StdioPipe>} StartOptions
+ * @typedef {(command: string, args: readonly string[], options: StartOptions) => import('node:child_process').ChildProcessByStdio<null, import('node:stream').Readable, import('node:stream').Readable>} Start
+ *   How a copy is started: spawn, or a stand-in in the tests.
+ * @typedef {{ answered: boolean, startedUp: boolean, ran: boolean, timedOut: boolean, code: number | null, signal: NodeJS.Signals | null, error: Error | null, integrityMessage: string | null, log: string }} Launch
+ *   What one launch showed.
+ * @typedef {{ result: 'pass' | 'fail' | 'not applicable' | 'unexpected', message: string, showLog?: boolean }} Verdict
+ */
+
+/**
+ * Byte offset of a file inside an asar archive, and its size.
+ * @param {Buffer} asar
+ * @param {string} [filePath]
+ * @returns {{ start: number, size: number }}
+ */
 export function locateInAsar(asar, filePath = 'out/main/index.js') {
   const headerSize = asar.readUInt32LE(4) // pickle: [4][header pickle size][payload size][string length][json]
   const jsonLength = asar.readUInt32LE(12)
+  /** @type {AsarNode} */
   const header = JSON.parse(asar.subarray(16, 16 + jsonLength).toString('utf8'))
+  /** @type {AsarNode | undefined} */
   let node = header
   for (const part of filePath.split('/')) {
     node = node.files?.[part]
     if (!node) throw new Error(`${filePath} is not in the archive`)
   }
   if (node.unpacked) throw new Error(`${filePath} is unpacked, not in the archive`)
-  return { start: 8 + headerSize + Number(node.offset), size: node.size }
+  return { start: 8 + headerSize + Number(node.offset), size: Number(node.size) }
 }
 
-/** The archive's index entry for a file (unpacked files included), or null. */
+/**
+ * The archive's index entry for a file (unpacked files included), or null.
+ * @param {Buffer} asar
+ * @param {string} filePath
+ * @returns {AsarNode | null}
+ */
 export function asarEntry(asar, filePath) {
   const jsonLength = asar.readUInt32LE(12)
+  /** @type {AsarNode} */
   const header = JSON.parse(asar.subarray(16, 16 + jsonLength).toString('utf8'))
+  /** @type {AsarNode | undefined} */
   let node = header
   for (const part of filePath.split('/')) {
     node = node.files?.[part]
@@ -70,7 +95,7 @@ export function asarEntry(asar, filePath) {
   return node
 }
 
-/** Changes "AETERNA CRM" to "AETERNB CRM" once inside out/main/index.js: same length, harmless to the code. */
+/** Changes "AETERNA CRM" to "AETERNB CRM" once inside out/main/index.js: same length, harmless to the code. @param {string} asarPath @returns {number} */
 export function tamper(asarPath) {
   const asar = readFileSync(asarPath)
   const { start, size } = locateInAsar(asar)
@@ -83,6 +108,7 @@ export function tamper(asarPath) {
 
 /** The switch a packaged copy answers before start-up step 1, and its answer. The same as in src/main/app/startup-probe.ts; a test holds them equal. */
 export const PROBE_SWITCH = '--aeterna-startup-probe'
+/** The line a probed app writes. @param {string} token */
 export const probeLine = (token) => `aeterna-startup-probe: ${token}`
 
 /** How a probed app ends: 0 when it answered, 2 when the switch's value was not a token. A refusal by Electron ends neither way. */
@@ -91,7 +117,7 @@ export const PROBE_EXIT_CODES = [0, 2]
 /** A line the app writes when start-up begins (src/main/startup/steps.ts). A probed app stops before it. */
 export const STARTED_UP = /\bstep \d+\/\d+ [^\n]*: started/
 
-/** True when the output holds one of the app's own start-up step lines, which only its code prints. */
+/** True when the output holds one of the app's own start-up step lines, which only its code prints. @param {string} output */
 export function codeRan(output) {
   return STARTED_UP.test(output)
 }
@@ -99,12 +125,13 @@ export function codeRan(output) {
 /** What Electron prints when it refuses an archive: a file doesn't match the archive's index, or the index doesn't match the one built into the app. */
 export const INTEGRITY_MESSAGE = /ASAR Integrity Violation|Integrity check failed for asar archive/i
 
-/** True when the archive's main bundle holds the code that answers the probe. */
+/** True when the archive's main bundle holds the code that answers the probe. @param {Buffer} asar */
 export function holdsProbe(asar) {
   const { start, size } = locateInAsar(asar)
   return asar.subarray(start, start + size).includes(PROBE_SWITCH)
 }
 
+/** The app's program and its archive in an unpacked build. @param {string} dir @returns {{ exe: string, asar: string }} */
 function findApp(dir) {
   if (process.platform === 'darwin') {
     const app = readdirSync(dir).find((f) => f.endsWith('.app'))
@@ -129,6 +156,9 @@ function findApp(dir) {
  * start-up instead. It sets no data folder and waits for no file. Chromium's
  * own profile goes to a temporary folder, removed afterwards. `integrityMessage`
  * is Electron's refusal as it printed it, or null.
+ * @param {string} exe
+ * @param {{ seconds?: number, start?: Start }} [options]
+ * @returns {Promise<Launch>}
  */
 export function launch(exe, { seconds = 45, start = spawn } = {}) {
   return new Promise((done) => {
@@ -143,8 +173,11 @@ export function launch(exe, { seconds = 45, start = spawn } = {}) {
     let startedUp = false
     let timedOut = false
     let finished = false
-    let timer = null
-    let grace = null
+    /** @type {NodeJS.Timeout | undefined} */
+    let timer
+    /** @type {NodeJS.Timeout | undefined} */
+    let grace
+    /** @type {(code: number | null, signal: NodeJS.Signals | null, error?: Error) => void} */
     const finish = (code, signal, error) => {
       if (finished) return
       finished = true
@@ -158,14 +191,16 @@ export function launch(exe, { seconds = 45, start = spawn } = {}) {
       const answered = Object.values(streams).some((text) => text.split(/\r?\n/).includes(answer))
       done({ answered, startedUp, ran: answered || startedUp, timedOut, code, signal, error: error ?? null, integrityMessage: INTEGRITY_MESSAGE.exec(log)?.[0] ?? null, log })
     }
+    /** @type {ReturnType<Start>} */
     let child
     try {
       child = start(exe, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
     } catch (err) {
-      finish(null, null, err)
+      finish(null, null, /** @type {Error} */ (err)) // spawn throws only Errors
       return
     }
     const stop = () => child.kill('SIGKILL')
+    /** @type {(name: 'stdout' | 'stderr') => (data: Buffer | string) => void} */
     const read = (name) => (data) => {
       streams[name] += data
       log += data
@@ -191,7 +226,7 @@ export function launch(exe, { seconds = 45, start = spawn } = {}) {
   })
 }
 
-/** Why the untouched build's launch is no control, or null when it is one: the app answered, and did nothing else. */
+/** Why the untouched build's launch is no control, or null when it is one: the app answered, and did nothing else. @param {Launch} control */
 export function controlProblem(control) {
   if (control.error) return `Control failed: the app could not be started (${control.error.message})`
   if (control.startedUp) return 'Control failed: the untouched app began start-up when it was probed. It was stopped at once'
@@ -202,6 +237,9 @@ export function controlProblem(control) {
 /**
  * What an edited copy's launch means on this platform. On Windows and macOS it passes only when its
  * code did not run and it ended by itself, as a refused app does. A launch that proves nothing fails.
+ * @param {string} platform
+ * @param {Launch} edited
+ * @returns {Verdict}
  */
 export function editedVerdict(platform, edited) {
   if (edited.error) {
@@ -221,7 +259,7 @@ export function editedVerdict(platform, edited) {
   if (edited.timedOut) {
     return { result: 'fail', message: 'FAIL: the edited copy neither answered nor ended by itself, so nothing was proved. It was stopped.', showLog: true }
   }
-  if (PROBE_EXIT_CODES.includes(edited.code)) {
+  if (edited.code !== null && PROBE_EXIT_CODES.includes(edited.code)) {
     return { result: 'fail', message: `FAIL: the edited copy ended as a probed app does (exit ${edited.code}), though no answer was read. Its code may have run, so nothing was proved.`, showLog: true }
   }
   if (edited.integrityMessage) return { result: 'pass', message: `PASS: the edited app refused to start ("${edited.integrityMessage}").` }
@@ -236,6 +274,9 @@ export function editedVerdict(platform, edited) {
  * The whole check on one unpacked build. Returns the exit code: 0 for a pass (on Linux, for
  * "not applicable"), 1 when the edited copy ran or nothing was proved. Throws when the build has
  * no probe or the control fails.
+ * @param {string} dir
+ * @param {{ start?: Start, platform?: string, seconds?: number, say?: (text: string) => void }} [options]
+ * @returns {Promise<number>}
  */
 export async function check(dir, { start = spawn, platform = process.platform, seconds, say = console.log } = {}) {
   const built = findApp(dir)
@@ -270,7 +311,7 @@ export async function check(dir, { start = spawn, platform = process.platform, s
       rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     } catch (err) {
       // The result stands: a file of the copy was still held. The copy is in the temporary folder.
-      say(`The temporary copy could not be removed (${err.message}): ${work}`)
+      say(`The temporary copy could not be removed (${/** @type {Error} */ (err).message}): ${work}`)
     }
   }
 }

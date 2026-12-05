@@ -22,7 +22,7 @@ import ImportStep from '@renderer/screens/setup/ImportStep'
 import ImportSection from '@renderer/screens/settings/ImportSection'
 import DataExplorer, { pageAsTsv } from '@renderer/screens/data/DataExplorer'
 import { useRouter } from '@renderer/stores/router'
-import { Toaster } from '@renderer/components/ui'
+import { Toaster } from '@renderer/components/layout/Toaster'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from '../clients/kit'
 import { licenceStatus } from '../licence/fixtures'
 

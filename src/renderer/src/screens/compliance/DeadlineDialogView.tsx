@@ -222,7 +222,7 @@ function MarkFiledView({ deadline: d, file: f, today, word, back, backLabel }: D
         <ReadOnlyNote what={`mark deadlines ${word}`} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={word === 'paid' ? 'Paid on' : 'Filed on'} required error={f.errors.doneOn ?? null}>
-            <DateInput value={f.doneOn} onChange={f.setDoneOn} max={today} autoFocus />
+            <DateInput value={f.doneOn} onChange={f.setDoneOn} max={today} data-autofocus />
           </Field>
           {f.madeUpTo && (
             <Field label="Made up to" required hint="The confirmation date used; the next statement runs a year from it." error={f.errors.madeUpTo ?? null}>
@@ -283,7 +283,7 @@ function NotNeededView({ deadline: d, notNeeded: n, back, backLabel }: DeadlineD
       <div className="flex flex-col gap-4 pt-1">
         <ReadOnlyNote what="mark deadlines not needed" />
         <Field label="Why it isn’t needed" required hint="For example: dormant this year, deregistered, filed by another agent." error={n.error}>
-          <TextArea value={n.reason} onChange={(e) => n.setReason(e.target.value)} rows={3} maxLength={500} autoFocus />
+          <TextArea value={n.reason} onChange={(e) => n.setReason(e.target.value)} rows={3} maxLength={500} data-autofocus />
         </Field>
         <p className="text-[13px] leading-5 text-fg-muted">It leaves the open list, and can be reopened at any time.</p>
       </div>

@@ -1,0 +1,178 @@
+{
+  "about": "The advisories assessed in docs/04_TRD.md section 2.7, which scripts/audit-gate.mjs excepts by GHSA id and package (OD-122 (b)). An advisory not listed here still fails the audit at high or critical; add one only with its assessment.",
+  "advisories": [
+    {
+      "id": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-mhqm-9wj8-w7r4",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-jmj2-9c5q-vw73",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-hqgx-p3r3-2cfg",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-gvrf-jx37-rjv5",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-6wwr-g865-f46r",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Nested symlink target can escape node-tar extraction root",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-4pf9-5fpx-xmr6",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-3wwj-8j6r-q339",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-98v3-7xjr-fg83",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-rgjp-p5j7-w36x",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-qv2w-fc3h-pm27",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-p96f-8xj2-g85p",
+      "package": "tar",
+      "severity": "moderate",
+      "title": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-mpg7-vg3p-wc3m",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-ffhw-4r4q-5cwv",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-7c32-79xj-j3jp",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-72fp-85cc-g945",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd",
+      "assessed": "2026-12-02",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install."
+    },
+    {
+      "id": "GHSA-xm6h-2993-3ch9",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
+      "assessed": "2026-12-03",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install.",
+      "note": "Added by the owner on 3 Dec 2026 (OD-122): P1.10a counted seventeen tar advisories, but npm already reported this one after its upgrade to tar 7.5.24, so the list missed it."
+    },
+    {
+      "id": "GHSA-9hmx-4f52-v64x",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+      "assessed": "2026-12-03",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install.",
+      "note": "Added by the owner on 3 Dec 2026 (OD-122): P1.10a counted seventeen tar advisories, but npm already reported this one after its upgrade to tar 7.5.24, so the list missed it."
+    }
+  ]
+}

@@ -4,7 +4,8 @@
  * (name, pass or fail, seconds). Only a failing check prints its output, cut to the failing lines.
  *
  *   npm run gate             typecheck, lint (cached) and the tests related to the changed files
- *   npm run gate -- --full   typecheck, lint, the full test run and the app build (a branch's merge)
+ *   npm run gate -- --full   typecheck, lint, the full test run (held to the coverage floors in
+ *                            vitest.config.ts, P4.3a) and the app build (a branch's merge)
  *
  * "Changed" means different from the integration branch: committed on this branch, changed in the
  * working tree, or new and untracked. GATE_BASE names another branch or commit to compare with.
@@ -26,12 +27,17 @@ if (unknown.length > 0) {
   process.exit(2)
 }
 
+/** A tool's path inside node_modules. @param {string} path */
 const bin = (path) => resolve(ROOT, 'node_modules', path)
 const TSC = bin('typescript/bin/tsc')
 const ESLINT = bin('eslint/bin/eslint.js')
 const VITEST = ['scripts/electron-node.mjs', 'node_modules/vitest/vitest.mjs']
 
-/** Runs one command and returns its exit status and its output, colours removed. */
+/**
+ * Runs one command and returns its exit status and its output, colours removed.
+ * @param {string[]} args
+ * @returns {{ ok: boolean, lines: string[] }}
+ */
 function run(args) {
   const r = spawnSync(process.execPath, args, {
     cwd: ROOT,
@@ -44,6 +50,7 @@ function run(args) {
   return { ok: r.status === 0, lines: text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').split(/\r?\n/) }
 }
 
+/** Runs git in the repository: its output, trimmed, or null when it fails. @param {...string} args */
 function git(...args) {
   const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
   return r.status === 0 ? r.stdout.trim() : null
@@ -61,7 +68,7 @@ function changedFiles() {
   return { base, files }
 }
 
-/** The failing lines of each tool's output. */
+/** The failing lines of each tool's output. @satisfies {Record<string, (lines: string[]) => string[]>} */
 const cut = {
   typecheck: (lines) => lines.filter((l) => /error TS\d+|^error /.test(l)),
   lint: (lines) => lines.filter((l) => l.trim() !== ''),
@@ -82,7 +89,8 @@ const checks = [
   {
     name: 'typecheck',
     cut: cut.typecheck,
-    commands: [[TSC, '--noEmit', '-p', 'tsconfig.node.json'], [TSC, '--noEmit', '-p', 'tsconfig.web.json']]
+    // The main process and the tests, the renderer, and the JavaScript scripts and e2e driver (P4.16e).
+    commands: [[TSC, '--noEmit', '-p', 'tsconfig.node.json'], [TSC, '--noEmit', '-p', 'tsconfig.web.json'], [TSC, '--noEmit', '-p', 'tsconfig.scripts.json']]
   },
   {
     name: 'lint',
@@ -92,7 +100,7 @@ const checks = [
 ]
 
 if (FULL) {
-  checks.push({ name: 'tests (full)', cut: cut.tests, commands: [[...VITEST, 'run']] })
+  checks.push({ name: 'tests (full, with the coverage floors)', cut: cut.tests, commands: [[...VITEST, 'run', '--coverage']] })
   checks.push({ name: 'build', cut: cut.build, commands: [[bin('electron-vite/bin/electron-vite.js'), 'build']] })
 } else {
   const { base, files } = changedFiles()
@@ -113,6 +121,7 @@ let failed = 0
 for (const check of checks) {
   const started = performance.now()
   let ok = true
+  /** @type {string[]} */
   let output = []
   for (const command of check.commands) {
     const r = run(command)

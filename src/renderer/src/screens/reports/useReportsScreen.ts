@@ -24,7 +24,7 @@
  */
 import { RISK_POINTS, type PracticeReport } from '@shared/contracts/analytics'
 import { heatFill, type ColumnDatum, type StackedSeries } from '@renderer/components/charts'
-import { toast } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
 import { errorMessage, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { formatDate } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'

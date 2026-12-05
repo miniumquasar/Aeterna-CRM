@@ -17,7 +17,8 @@
 import { useState } from 'react'
 import type { Communication } from '@shared/contracts/comms'
 import type { CivilDate } from '@shared/domain/dates'
-import { toast, useConfirm } from '@renderer/components/ui'
+import { toast } from '@renderer/stores/toast'
+import { useConfirm } from '@renderer/stores/confirm'
 import { useApiMutation } from '@renderer/lib/api'
 import { COMMS_QUERIES, itemTitle, kindWords } from './kit'
 

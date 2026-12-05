@@ -51,7 +51,7 @@ export function OtherNameDialog({ clientId, name, onClose }: { clientId: number;
             setMissing(null)
             form.clear('name')
           }}
-          autoFocus
+          data-autofocus
           autoComplete="off"
         />
       </Field>

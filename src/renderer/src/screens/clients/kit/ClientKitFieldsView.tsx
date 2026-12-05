@@ -43,15 +43,16 @@ export interface ReferenceFieldProps {
   shape?: string
   error?: string | null
   placeholder?: string
-  autoFocus?: boolean
+  /** The box the surrounding dialog focuses first (marked data-autofocus; lib/focus.ts). */
+  firstFocus?: boolean
   optional?: boolean
 }
 
-export function ReferenceField({ label, value, onChange, check, format, shape, error, placeholder, autoFocus, optional = true }: ReferenceFieldProps): JSX.Element {
+export function ReferenceField({ label, value, onChange, check, format, shape, error, placeholder, firstFocus, optional = true }: ReferenceFieldProps): JSX.Element {
   const advice = referenceAdvice(value, check, format)
   return (
     <Field label={label} optional={optional} hint={advice.hint ?? (value.trim() ? undefined : shape)} warning={error ? null : advice.warning} error={error}>
-      <TextInput value={value} onChange={(e) => onChange(e.target.value)} className="ref-figures" placeholder={placeholder} autoComplete="off" spellCheck={false} autoFocus={autoFocus} />
+      <TextInput value={value} onChange={(e) => onChange(e.target.value)} className="ref-figures" placeholder={placeholder} autoComplete="off" spellCheck={false} data-autofocus={firstFocus || undefined} />
     </Field>
   )
 }
@@ -114,7 +115,7 @@ export function SealedField({
   return (
     <div className="flex items-end gap-2">
       <div className="min-w-0 flex-1">
-        <ReferenceField label={label} value={value ?? ''} onChange={(v) => onChange(v)} check={check} shape={shape} error={error} autoFocus={held} />
+        <ReferenceField label={label} value={value ?? ''} onChange={(v) => onChange(v)} check={check} shape={shape} error={error} firstFocus={held} />
       </div>
       {held && (
         <GlassButton size="sm" variant="ghost" className="mb-0.5" onClick={() => onChange(undefined)}>
