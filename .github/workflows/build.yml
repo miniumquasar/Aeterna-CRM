@@ -18,8 +18,9 @@
 #     end-to-end flows (e2e/flows/), under xvfb on Linux;
 #   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
 #     Run workflow): the same, then the installer, its checks, the smoke test
-#     of the packaged app with the sandbox on, and its checksums, kept as the
-#     run's download ("artifact") for 30 days.
+#     of the packaged app with the sandbox on, its checksums and its SBOM (the
+#     packages it ships, CycloneDX), kept as the run's download ("artifact")
+#     for 30 days.
 #
 # Signing is ready but off. It switches on by itself when these repository
 # secrets exist (Settings → Secrets and variables → Actions):
@@ -154,13 +155,18 @@ jobs:
         run: node scripts/release/asar-tamper-check.mjs release/win-unpacked
       - name: Write the checksums
         run: node scripts/release/checksums.mjs release
-      - name: Keep the installer and its checksums as this run's download
+      # Every package the installer ships (app.asar's, Electron, and what Vite bundles), from npm's own records.
+      # SHA256SUMS.txt stays one line per installer, the file a firm checks before installing (docs/RELEASING.md).
+      - name: Write the SBOM, the packages the installer ships (CycloneDX)
+        run: node scripts/release/sbom.mjs release/win-unpacked release
+      - name: Keep the installer, its checksums and its SBOM as this run's download
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: AETERNA-CRM-windows-x64
           path: |
             release/*.exe
             release/SHA256SUMS.txt
+            release/*.cdx.json
           if-no-files-found: error
           retention-days: 30
 

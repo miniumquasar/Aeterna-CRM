@@ -31,7 +31,7 @@ The *Build* workflow (`.github/workflows/build.yml`), about 15 minutes:
    `04_TRD.md` §2.7, and no step is lowered to `critical`); then the secret scan, typecheck, lint, every test, held to the coverage floors (`npm test -- --coverage`,
    `04_TRD.md` §12.2), the app build, and the smoke test and the end-to-end flows (`npm run smoke -- --flows`, `04_TRD.md` §12.3; under xvfb on Linux);
 2. on a Windows machine: the checks again, the production build, the installer (`npx electron-builder --win`), then the checks on the result — the app and its database module are x64 builds, the fuses are set, the smoke test passes on the packaged app with Chromium's sandbox on (`AETERNA_SMOKE_EXE`, `04_TRD.md` §12.3), and the packaged app refuses an edited archive (`scripts/release/asar-tamper-check.mjs`);
-3. `SHA256SUMS.txt`, and the installer kept as the run's download (Actions → the run → *Artifacts* → `AETERNA-CRM-windows-x64`) for 30 days.
+3. `SHA256SUMS.txt`, then the SBOM, `AETERNA CRM <version> SBOM.cdx.json` (CycloneDX: every package the installer ships, each with its version, licence and hash as npm records them; `scripts/release/sbom.mjs`, `04_TRD.md` §12.5), and the three kept as one download of the run (Actions → the run → *Artifacts* → `AETERNA-CRM-windows-x64`) for 30 days.
 
 Every push, to any branch, and every pull request runs the checks only, on both. A run started by hand (Actions → Build → *Run workflow*) builds the installer too.
 
@@ -159,7 +159,7 @@ Afterwards, uninstall with *Also remove my data* ticked in every account used, d
 
 ## 4. Publishing
 
-1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1).
+1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.
 2. Keep earlier installers available for a while, in case a firm needs to go back. Going back to an earlier version over a database a newer version has changed isn't supported: restore the backup made before the upgrade instead.
 3. Tell firms on a licence: the email can say *Make a backup, close AETERNA CRM, run the new installer; your data stays*.
 
