@@ -15,8 +15,9 @@ the foundation settled while it was being built.
   `GATE_BASE` to compare with another branch). It prints one line for each check (pass or fail,
   the name, the seconds), and a failing check prints only its failing lines. `npm run gate -- --full`
   is a branch's check at its merge: typecheck, lint, the full `npm test` with `--coverage`, held to
-  the floors in `vitest.config.ts` (TRD §12.2; P4.3a), and the `electron-vite` build. The exit code is 1 when a check fails. Type-checking is incremental; its build-info files
-  and the lint cache live under `node_modules/.cache/`, which git ignores. `npm run build` and
+  the floors in `vitest.config.ts` (TRD §12.2; P4.3a), and the `electron-vite` build. The exit
+  code is 1 when a check fails. Type-checking is incremental; its build-info files and the lint
+  cache live under `node_modules/.cache/`, which git ignores. `npm run build` and
   `npm run precommit` are unchanged.
 - For the smoke test: `npx electron-vite build`, then `npm run smoke` (xvfb is used when there
   is no display); `npm run smoke -- --flows` runs it and then the end-to-end flows in
