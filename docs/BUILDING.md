@@ -133,8 +133,9 @@ the foundation settled while it was being built.
 - Smoke expectations: every route renders an h1 (`PageHeader`) inside `main` and settles any
   `role=status` Loading within 8 seconds, with zero `console.error`; a stat tile stops counting
   within 3 seconds; the made-up client is saved; the client file's tab strip offers *Show more
-  tabs*; Settings can be shown from the top; and the run doesn't stop (`e2e/smoke.mjs`'s header,
-  TRD §12.3). `clientFile` is visited with
+  tabs*; Settings can be shown from the top; no route's axe scan, in Day or Night, finds a
+  violation of impact serious or critical (P4.13; every scan's results in
+  `test-results/smoke/axe.json`); and the run doesn't stop (`e2e/smoke.mjs`'s header, TRD §12.3). `clientFile` is visited with
   `clientId=1`, which may not exist: a missing client shows a not-found state without logging.
 
 ## Domain-specific hooks
