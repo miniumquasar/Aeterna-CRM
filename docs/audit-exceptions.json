@@ -173,6 +173,16 @@
       "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
       "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install.",
       "note": "Added by the owner on 3 Dec 2026 (OD-122): P1.10a counted seventeen tar advisories, but npm already reported this one after its upgrade to tar 7.5.24, so the list missed it."
+    },
+    {
+      "id": "GHSA-9239-v992-p74f",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+      "assessed": "2026-12-05",
+      "why": "Reached only by app-builder-lib and node-gyp, build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none is shipped; it needs an archive made to attack.",
+      "clears": "A release of app-builder-lib and of node-gyp that can use tar 8 (26.18.0 and 13.1.0 both ask for ^7.5.7); an override to tar 8.0.5 breaks node-gyp install.",
+      "note": "Added by the owner on 5 Dec 2026 (OD-122): published after the list was made, it stopped GitHub's Build run 47570046480 at the whole-tree audit step; fixed only in tar 8.0.0, of the same kind as the nineteen and reached the same way."
     }
   ]
 }
