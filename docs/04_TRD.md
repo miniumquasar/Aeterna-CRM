@@ -1166,7 +1166,7 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 
 ## 12. Build, test and release toolchain
 
-### 12.1 npm scripts (`package.json:14-33`)
+### 12.1 npm scripts (`package.json:14-34`)
 
 | Script | Runs | In CI? |
 |---|---|---|
@@ -1178,6 +1178,7 @@ From `grep` of `process.env` and `env.` across `src`, `scripts`, `tools` and `e2
 | `precommit` | `node scripts/secret-scan.mjs && npm run typecheck && npm run lint`, run by `.githooks/pre-commit` (§9.15) | not as one script: `checks` runs the scan with `--all` (P1.4), typecheck and lint |
 | `precommit:tests` | `node scripts/electron-node.mjs node_modules/vitest/vitest.mjs related --run --passWithNoTests`, given the staged source files by `.githooks/pre-commit` after `precommit` (P4.2, §9.15) | no (`checks` runs the whole `npm test`) |
 | `smoke` | `node scripts/smoke.mjs` → `e2e/smoke.mjs`; with `-- --flows`, then each of `e2e/flows/*.mjs` (P4.18, §12.3) | yes: after the app build, `checks` installs xvfb and runs `npm run smoke -- --flows` (P1.14, P4.23; `.github/workflows/build.yml:80-85`, held by `tests/main/release/packaging.test.ts:218-229`); the Windows job doesn't |
+| `budget` | `node scripts/release/bundle-budget.mjs`: the entry chunk and Home's first chunk of the built renderer held to their budgets (P4.28, §12.7) | no (P4.28a adds it to `checks`, after the app build) |
 | `dist:win` | `build`, `electron-builder --win --publish never`, `release:checksums` | — (CI calls electron-builder directly) |
 | `dist:win:linux` | `scripts/release/build-win-on-linux.mjs` (unsigned test installer from Linux) | — |
 | `dist:unpack` | `electron-vite build && electron-builder --dir --publish never` | — |
@@ -1241,6 +1242,7 @@ Last installer: pass 19 (`17f12eb`), `release/AETERNA CRM Setup 1.0.0.exe`, 93,7
 | `fuses.mjs` | Reads the fuse wire bytes after the sentinel and compares them with `EXPECTED` |
 | `asar-tamper-check.mjs` | Edits a copy of `app.asar` and proves the packaged app refuses to start, telling whether a copy's code ran by the start-up probe (§6.1, §9.9) |
 | `checksums.mjs` | Writes `SHA256SUMS.txt` |
+| `bundle-budget.mjs` | Fails when the built renderer's entry chunk or Home's first chunk is over its budget (`npm run budget`, P4.28, §12.7) |
 | `build-win-on-linux.mjs`, `wine-standin.mjs` | Cross-build an unsigned Windows installer on Linux |
 | `make-icons.mjs` | Renders `build/icon.svg` to every icon format |
 
@@ -1286,6 +1288,24 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 ---
 
 **Owner decision OD-18 (`06_Plan.md`): deferred on 2 Nov 2026, decided on 22 Nov 2026: billing restored.** Until then checks ran locally on each branch, and P1.5 and P8.96 waited for it; GitHub Actions runs again since run 45010623799 (pass 240).
+
+### 12.7 Renderer bundle budget (`scripts/release/bundle-budget.mjs`)
+
+R-14 (P4.28). `npm run budget` reads the built renderer that `npx electron-vite build` leaves in `out/renderer` and fails when either of two chunks is larger than its budget:
+
+- **the entry chunk**, the one module script the built `index.html` loads (`<script type="module" src>`), which every screen waits for;
+- **Home's first chunk**, the one the router's lazy import names for the route `home` (`src/renderer/src/navigation/routes.ts`), read from the entry chunk's code: the `import("./…js")` that follows that route's `id: "home"` and its `screen:`, before any other `id:`. It is the chunk Home's screen code is in; the chunks it imports in turn are not counted with it, and the chart kit, with recharts, loads only when Home's chart is drawn (P3.43).
+
+Both are found by reading the built files, never by a file name guessed from the source, so a new hash or a renamed chunk is followed. Sizes are bytes on disk, as built, not gzipped: the app loads its files from disk, not over a network. A budget is the size measured on the integration branch's tip, rounded up to the next 50 kB, where a kB is 1,024 bytes (a step of 51,200 bytes).
+
+| Chunk | Measured on 5 Dec 2026 (`5ce1041`) | Budget |
+|---|---|---|
+| The entry chunk (`assets/index-0glPs6BN.js`) | 753,203 bytes (735.5 kB) | 768,000 bytes (750 kB) |
+| Home's first chunk (`assets/HomeScreen-dxvfwHFN.js`) | 36,223 bytes (35.4 kB) | 51,200 bytes (50 kB) |
+
+Measured with `npx electron-vite build` and the script on the integration branch's tip `5ce1041` (5 Dec 2026). The plan asks for the sizes "measured after P3.43–P3.47"; that tip holds P3.43 to P3.47 (Home's chart drawn by the shared kit and loaded lazily, the kit moved to `components/charts`) and everything merged since, so these are the sizes after them, not at them. For comparison, R-14 measured the entry chunk at 678,469 bytes on 27 Oct 2026, with Home pulling the 817,693-byte recharts chunk at once; the chunk holding the chart kit and recharts is now `assets/index-3B_VfN0Y.js`, 837,649 bytes, and Home imports it only lazily.
+
+Exit status: 0 when both are within their budgets, each printed with its size and budget; 1 when one is over, naming the chunk, its size, its budget and by how much; 2 on a fault, with the reason: no built renderer (no `index.html`), not exactly one module script in it, a script that is not a file of the build, a chunk missing, or no lazy import for the route `home` in the entry chunk, or more than one. A fault never passes. To raise a budget, measure again and change `BUDGETS` in the script and this table together, with the reason; `tests/tools/bundle-budget.test.ts` tries the script on made-up built folders and holds its budgets to the figures here.
 
 ## 13. Production-readiness checklist
 

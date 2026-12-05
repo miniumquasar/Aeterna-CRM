@@ -21,6 +21,7 @@
     "precommit": "node scripts/secret-scan.mjs && npm run typecheck && npm run lint",
     "precommit:tests": "node scripts/electron-node.mjs node_modules/vitest/vitest.mjs related --run --passWithNoTests",
     "smoke": "node scripts/smoke.mjs",
+    "budget": "node scripts/release/bundle-budget.mjs",
     "dist:win": "npm run build && electron-builder --win --publish never && npm run release:checksums",
     "dist:win:linux": "node scripts/release/build-win-on-linux.mjs",
     "dist:unpack": "electron-vite build && electron-builder --dir --publish never",
