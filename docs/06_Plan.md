@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 131 of 131 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 131 of 132 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 535 of 535 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 71 of 80 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 69 of 70 done |
-| **All** | | **1486 of 1505 done** |
+| **All** | | **1486 of 1506 done** |
 | Build order | The owner's actions A1–A17 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 41 done |
 
 ---
@@ -230,7 +230,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (74 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 421 (421 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 94 (93 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 144 (144 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 145 (144 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (281 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 464 (453 done) | Stage 5 done | S6.5 |
@@ -777,6 +777,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
     `Audit gate: 1 high or critical advisory is not on the list:`, `tar  high  GHSA-9hmx-4f52-v64x  node-tar: Decompression within the ratio limit …`,
     `Upgrade past each one, or assess it in docs/04_TRD.md §2.7 and add it to the list; never lower the audit level.`
     `npm test -- tests/tools/audit-gate.test.ts` 36 of 36 pass; `npm run gate` passes (typecheck 33.2s, lint 2.3s, tests related to 2 changed files 8.1s).
+
+- [ ] P1.10ba Unlink the audit gate test's junction before removing its folder, so the repository's scripts are never deleted
+  - Why: GAP-TRD-22; found by P4.24 on 5 Dec 2026. On the Windows leg of `Build` run 47573158487 the case "decides when run through a symlinked folder (a junction on Windows)" passed, then the block's `afterEach` removed its temporary folder with `rmSync(dir, { recursive: true, force: true })`, and on Windows (the tests run under Electron 42's Node, 24.19) that removal went through the junction the case had made to the repository's `scripts/` folder and deleted what it held. The next four cases of `the command` failed with "Cannot find module '…\scripts\audit-gate.mjs'", and test files that ran after it failed for the same missing files: `tests/repo/secret-scan.test.ts`, `tests/main/release/binary-arch.test.ts` and `tests/main/release/windows-acceptance.test.ts` could not load their scripts, and `tests/repo/size-ratchet.test.ts` found `scripts/release/windows-acceptance.mjs` gone. On Linux a recursive removal takes a symbolic link away without following it, so the Linux leg passed.
+  - Files: `tests/tools/audit-gate.test.ts`
+  - Depends on: P1.10b
+  - Acceptance: the link the case makes is listed, and the block's `afterEach` removes each listed link by itself (`unlinkSync`) before it removes any folder, so not even a failing case removes through it; nothing else in the test changes.
+  - Verify: `npm test -- tests/tools/audit-gate.test.ts`, `npm run typecheck`, `npm run lint`; the Windows leg of a pushed `Build` run passes `tests/tools/audit-gate.test.ts` and the four files above
+  - Branch: `ci/windows-checks`
+  - Commit: `test(audit): unlink the junction before removing its folder, which on Windows emptied scripts/`
 
 - [x] P1.10c Run the audit gate in the Build workflow — 5a30db2
   - Why: OD-122 (b); P1.10b's script, which `build.yml`'s two audit steps run in place of `npm audit --audit-level=high`, so GitHub's `Build` run passes them with the nineteen assessed `tar` advisories (P1.10b's list: the seventeen P1.10a counted, and two its count missed, which the owner added on 3 Dec 2026, OD-122) and still fails on any other high or critical one
