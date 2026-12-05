@@ -220,7 +220,7 @@ No release of `app-builder-lib` (26.18.0) or `node-gyp` (13.1.0) asks for `tar` 
 So after P1.10a `npm audit --audit-level=critical` exits 0 on the whole tree, and `npm audit --audit-level=high` exits 1 on `tar` alone (15 packages: the 14 moderate of 17 Nov, and `tar`).
 The whole-tree step of `build.yml` stays at `high` and fails there until P1.10b and P1.10c build what the owner chose on 2 Dec 2026 (OD-122 (b)):
 both steps stay at `high`, and a script fails on any high or critical advisory whose id is not on a list of assessed advisories kept beside this section,
-which holds the seventeen `tar` ones (nineteen since 3 Dec 2026, below), so a new advisory, on `tar` or on anything else, still stops the run.
+which holds the seventeen `tar` ones (nineteen since 3 Dec 2026 and twenty since 5 Dec 2026, below), so a new advisory, on `tar` or on anything else, still stops the run.
 
 **The assessed advisories and the audit gate (P1.10b, OD-122 (b), 2 Dec 2026).**
 `node scripts/audit-gate.mjs` runs `npm audit --json` on the whole tree, and `node scripts/audit-gate.mjs --omit=dev` on the shipped dependencies alone.
@@ -241,8 +241,8 @@ named as assessed as not shipped, as the shipped-dependency step never had an ex
 `--omit=dev` with the last two on the shipped dependencies), so `NODE_ENV=production` or an `omit` setting in npm's config can't shrink the whole-tree run to the shipped dependencies.
 The script runs by any path to it, a symlinked folder or file included: it compares real paths to tell a run from an import (repaired on 2 Dec 2026, after two reviews ran it through a symlink and saw it exit 0 without a word).
 
-What is excepted: the nineteen `tar` advisories npm reports on `tar` 7.5.24 (eighteen high and one moderate, GHSA-p96f-8xj2-g85p): the seventeen P1.10a counted,
-and the two its count missed, which the owner added on 3 Dec 2026 (below). Each is listed by its GHSA id with the package `tar`,
+What is excepted: the twenty `tar` advisories npm reports on `tar` 7.5.24 (nineteen high and one moderate, GHSA-p96f-8xj2-g85p): the seventeen P1.10a counted,
+the two its count missed, which the owner added on 3 Dec 2026, and one published after the list was made, which he added on 5 Dec 2026 (below). Each is listed by its GHSA id with the package `tar`,
 its severity and title, the date it was assessed, why and what clears it. Why: `tar` 7.5.24 is reached only by `app-builder-lib` and `node-gyp`,
 build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none of it is shipped, and each advisory needs an archive made to attack.
 What clears them: a release of `app-builder-lib` and of `node-gyp` that can use `tar` 8; once the tree has it, the gate names each entry as one the list can lose, and the entries go.
@@ -260,6 +260,12 @@ GHSA-9hmx-4f52-v64x (decompression within the ratio limit buffered without backp
 They are of the same kind as the seventeen (memory exhausted by an archive made to attack) and reached the same way. Asked whether they should go on the list too,
 the owner answered on 3 Dec 2026 "Yes, add both (Recommended)" (OD-122), with the same assessment: both are on the list, assessed on that date, with the seventeen's reason
 and what clears them, and a note that he added them after P1.10a's miscount. With the nineteen listed, `node scripts/audit-gate.mjs` and `node scripts/audit-gate.mjs --omit=dev` both exit 0.
+
+On 5 Dec 2026 GitHub's `Build` run 47570046480, on the merge of `chore/merge-phase-4` (pass 314), stopped at the whole-tree audit step on a twentieth `tar` advisory,
+published after the list was made: GHSA-9239-v992-p74f (denial of service by memory allocated without bound, getting past `maxDecompressionRatio`), high, fixed only in `tar` 8.0.0.
+It is of the same kind as the nineteen and reached the same way; `app-builder-lib` 26.18.0 and `node-gyp` 13.1.0, the newest that day, still ask for `tar` ^7.5.7.
+Asked whether it should go on the list, the owner answered on 5 Dec 2026 "Yes, add it (Recommended)" (OD-122), with the same assessment: it is on the list, assessed on that date,
+with the nineteen's reason and what clears it, and a note that he added it after the run it stopped. With the twenty listed, both commands exit 0 again.
 
 - **GAP-TRD-01 (high; closed by P1.6 and P1.6a).** The Electron shipped on 28 Oct 2026, 41.2.1, predated fixes for advisories that bear directly on this app's isolation model, `contextIsolation` and `contextBridge` (§9.8). **Required:** move to a patched Electron 41.x release (or later), rerun the full check and installer passes, and re-verify the fuses. Done: P1.6 moved it to 41.10.7, which fixes them, and P1.6a to 42.11.18, at which `npm audit` lists no Electron advisory (above); the Full check and Installer passes 245 and 246 (22 Nov 2026) ran on 42.11.18, the second with the fuses set. OD-99 keeps it at 42 (above).
 - **GAP-TRD-02 (medium; closed by P1.7 and P1.8, 11 Nov 2026).** Shipped `nodemailer` 10.0.15 and `exceljs` (through `uuid`) carried advisories on 28 Oct 2026. `nodemailer` is upgraded to 10.2.1 (P1.7), which clears them. For `exceljs`, see the assessment above: the vulnerable path is not reachable, and the decision is to accept.
