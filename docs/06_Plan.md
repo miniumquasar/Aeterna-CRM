@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 131 of 131 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 535 of 535 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 71 of 79 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 71 of 80 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 88 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 69 of 70 done |
-| **All** | | **1486 of 1504 done** |
+| **All** | | **1486 of 1505 done** |
 | Build order | The owner's actions A1–A17 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 41 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 144 (144 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 282 (281 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 463 (453 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 464 (453 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8477,6 +8477,15 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npx electron-vite build`, `npm run smoke`
   - Branch: `test/a11y`
   - Commit: `test(design): scan every route for accessibility in the smoke test`
+
+- [ ] P4.13a Space the sidebar's group headings to the target-size rule
+  - Why: PRD GAP-03 (metric M-07: 0 serious); GAP-UI-11; P4.13's scan (rule 10), from the smoke run on `82aac7c` (5 Dec 2026): `target-size` (WCAG 2.2, 2.5.8; serious) on all 54 route scans, 5 nodes each (270 in all), the five group headings' fold buttons in `components/layout/Sidebar.tsx` (`h2 > button[aria-controls]`). Each is 218 × 20px (4px above the text, the 16px line, none below) and sits on its first row with no gap, so axe found a safe clickable space of 20px, not 24: neither 24 × 24 nor a 24px circle on its centre clear of the rows. The list's slack at 1360 × 860 was 5px (content 654px in a 659px scroller, measured from outside the repository), so 24px-tall headings (12px more, less 4px from the list's ends) don't fit without the list scrolling, which 03_UI_Spec §6.1 rules out.
+  - Files: `src/renderer/src/components/layout/Sidebar.tsx`; `docs/03_UI_Spec.md` (§6.1's Sidebar row)
+  - Depends on: P4.12
+  - Acceptance: Each heading's button is its 16px line, with 4px clear of any row above it (between groups) and below it (to its own rows), so a 24px circle on its centre touches no other target (2.5.8's spacing exception); the list's ends are 4px, still room for a whole 4px focus ring; sixteen entries and the footer still fit a 1360 × 860 window without the list scrolling. `npm run smoke` reports no `target-size` violation on any route in either mode; the screenshots of the sidebar in Day and Night are read before and after.
+  - Verify: `npm run typecheck`, `npm run lint`, the tests related to its files (`tests/renderer/design/shell.test.tsx`), `npx electron-vite build`, `npm run smoke`
+  - Branch: `test/a11y`
+  - Commit: `fix(design): space the sidebar's group headings to the target-size rule`
 
 - [x] P4.14 Check bare Node built-ins, preload imports and cycles in lint — 1edd086
   - Why: GAP-TRD-08 (bare built-ins in renderer and shared, preload → main, main-internal layering and cycles unchecked)
