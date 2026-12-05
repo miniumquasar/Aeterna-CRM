@@ -228,6 +228,16 @@ describe('the release workflow', () => {
     expect(header).toContain('the smoke test and the end-to-end flows (e2e/flows/) on Linux')
   })
 
+  it('holds the renderer bundle to its budget as the step straight after each app build of the checks job, so before xvfb and the smoke test (P4.28a)', () => {
+    const c = job('checks')
+    const steps = c.split(/\n(?= {6}- )/)
+    const builds = steps.flatMap((s, i) => (/^ {6}- run: npx electron-vite build$/m.test(s) ? [i] : []))
+    expect(builds.length).toBeGreaterThan(0)
+    for (const i of builds) expect(steps[i + 1] ?? '').toMatch(/^ {6}- (?:name: [^\n]+\n {8})?run: npm run budget(?:\n|$)/)
+    expect(c.search(/^\s+run: npm run budget$/m)).toBeLessThan(c.search(/^\s+run: command -v xvfb-run/m))
+    expect(wf.slice(0, Math.max(0, wf.indexOf('\nname: Build'))).replace(/\n#\s*/g, ' ')).toContain('the app build and its size budget (scripts/release/bundle-budget.mjs)')
+  })
+
   it('builds the installer on a Windows machine for a tag or by hand, checks it, and keeps it as the run’s artifact', () => {
     const w = job('windows')
     expect(w).toContain('runs-on: windows-latest')

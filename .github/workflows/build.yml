@@ -12,8 +12,9 @@
 #     which adds the devDependencies: Electron, the screen libraries Vite bundles
 #     and the build tools. An assessed advisory goes on that list
 #     (docs/04_TRD.md section 2.7) instead of lowering a step to critical. Then
-#     the secret scan, typecheck, lint, tests, the app build, and the smoke test
-#     and the end-to-end flows (e2e/flows/) on Linux;
+#     the secret scan, typecheck, lint, tests, the app build and its size budget
+#     (scripts/release/bundle-budget.mjs), and the smoke test and the end-to-end
+#     flows (e2e/flows/) on Linux;
 #   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
 #     Run workflow): the same, then the installer, its checks and its
 #     checksums, kept as the run's download ("artifact") for 30 days.
@@ -77,6 +78,10 @@ jobs:
       # --coverage holds the run to the floors in vitest.config.ts (docs/04_TRD.md section 12.2).
       - run: npm test -- --coverage
       - run: npx electron-vite build
+      # Straight after the build: the entry chunk and the chunk Home loads first,
+      # held to their budgets in bytes as built (docs/04_TRD.md section 12.7).
+      - name: Hold the renderer's entry chunk and Home's first chunk to their budgets
+        run: npm run budget
       - name: Install xvfb for the smoke test
         run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
       # Each flow in e2e/flows/ runs after the smoke test, whether or not it
