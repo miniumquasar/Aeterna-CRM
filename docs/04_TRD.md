@@ -49,7 +49,7 @@ AETERNA CRM is an offline, local-first Electron desktop app for small UK account
 ### 1.2 Process model
 
 ```
-┌──────────────────────── Electron main process (Node 24.14.1) ────────────────────────┐
+┌──────────────────────── Electron main process (Node 24.19.0) ────────────────────────┐
 │ src/main: start-up · SQLite (SQLCipher) · IPC registry · access policy · audit ·     │
 │ background jobs · licence · backup · email · Companies House · Ollama client         │
 └───────────▲──────────────────────────────────────────────────────────────▲───────────┘
@@ -58,7 +58,7 @@ AETERNA CRM is an offline, local-first Electron desktop app for small UK account
 │ src/preload/index.ts: contextBridge → window.aeterna { invoke, on, info }            │
 └───────────▲──────────────────────────────────────────────────────────────────────────┘
             │ window.aeterna (only through src/renderer/src/lib/api.ts)
-┌───────────┴──── renderer (Chromium 146, sandboxed, contextIsolation, no Node) ───────┐
+┌───────────┴──── renderer (Chromium 148, sandboxed, contextIsolation, no Node) ───────┐
 │ src/renderer/src: React 18 app, loaded from file://…/out/renderer/index.html         │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -71,17 +71,19 @@ The two raw Electron channels are `aeterna:invoke` and `aeterna:event` (`src/sha
 
 ### 2.1 Runtime platform (measured)
 
-Measured on 28 Oct 2026 by running the bundled binary (`ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron`) and querying the native module:
+Measured on 5 Dec 2026 by running the bundled binary (`ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron`) and querying the native module:
 
 | Component | Version | How established |
 |---|---|---|
-| Electron | **41.2.1** | `package.json`, `package-lock.json`, `node_modules/electron/dist/version` |
-| Chromium | 146.0.7680.188 | `process.versions.chrome` under the bundled Electron |
-| Node.js inside Electron | **24.14.1** | `process.versions.node` |
-| V8 | 14.6.202.33-electron.0 | `process.versions.v8` |
-| `NODE_MODULE_VERSION` (ABI) | 145 | `process.versions.modules` |
+| Electron | **42.11.18** | `package.json`, `package-lock.json`, `node_modules/electron/dist/version` |
+| Chromium | 148.0.7778.280 | `process.versions.chrome` under the bundled Electron |
+| Node.js inside Electron | **24.19.0** | `process.versions.node` |
+| V8 | 14.8.178.38-electron.0 | `process.versions.v8` |
+| `NODE_MODULE_VERSION` (ABI) | 146 | `process.versions.modules` |
 | SQLite | 3.53.2 | `SELECT sqlite_version()` |
 | SQLite3 Multiple Ciphers | 2.3.5 | `SELECT sqlite3mc_version()`; `node_modules/better-sqlite3-multiple-ciphers/deps/update-sqlite3mc.sh:25` (`SQLITE3MC_VERSION="v2.3.5"`) |
+
+The first measurement, on 28 Oct 2026, read Electron 41.2.1 (Chromium 146.0.7680.188, Node 24.14.1, V8 14.6.202.33-electron.0, ABI 145) with the same SQLite and SQLite3 Multiple Ciphers. P1.6 moved Electron to 41.10.7 and P1.6a to 42.11.18 (11 Nov 2026), where OD-99 keeps it (§2.7).
 
 ### 2.2 Runtime dependencies (`dependencies`, shipped in `app.asar`)
 
@@ -91,7 +93,7 @@ Every version in `package.json` is an exact pin (no `^` or `~`). The resolved ve
 |---|---|---|---|---|
 | `better-sqlite3-multiple-ciphers` | 12.11.1 | 12.11.1 | Native SQLite with SQLCipher-compatible encryption (main only) | node `20.x … 26.x` |
 | `exceljs` | 4.4.0 | 4.4.0 | Reading the master workbook for import (`src/main/import/`) | node `>=8.3.0` |
-| `nodemailer` | 10.0.15 | 10.0.15 | SMTP sending (`src/main/email/transports.ts`) | node `>=20.0.0` |
+| `nodemailer` | 10.2.1 | 10.2.1 | SMTP sending (`src/main/email/transports.ts`); 10.0.15 until P1.7 (§2.7) | node `>=20.0.0` |
 
 The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-level packages when the two scope folders `@fast-csv` and `@types` are expanded; 197 `package.json` files including nested copies; listed with `@electron/asar` from a `npm run dist:win:linux` build on 2 Dec 2026), and its `package.json` lists exactly these three dependencies. From pass 19 until P4.26 the figures were 193, 194 and 217: `prebuild-install` and the 19 packages only it needs were packed too, and are now left out (§12.4, GAP-TRD-26). React and the other renderer libraries are bundled into `out/renderer` by Vite, so they are deliberately `devDependencies` (moved in commit `738cbcd`).
 
@@ -148,7 +150,7 @@ The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-
 |---|---|
 | Every direct dependency pinned exactly | **current** (`package.json`) |
 | Lockfile committed and used by CI (`npm ci`) | **current** (`.github/workflows/build.yml`) |
-| Lockfile root agrees with `package.json` | **gap, GAP-TRD-05.** The root entry of `package-lock.json` still lists `@tanstack/react-query`, `framer-motion`, `lucide-react`, `react`, `react-dom`, `recharts` and `zustand` under `dependencies`, while `package.json` has them under `devDependencies`. They were moved in `738cbcd`, but the lockfile was last changed in `382d8bb`. `npm ci` accepted it on CI (run 40561008563, which ran after `738cbcd`). **Required:** regenerate with `npm install --package-lock-only` and commit, so that `--omit=dev` installs and electron-builder's module collection see the same tree. |
+| Lockfile root agrees with `package.json` | **current: GAP-TRD-05 closed by P1.6** (`6bde50d`, 11 Nov 2026), which regenerated the lockfile: its root entry lists the same `dependencies` and `devDependencies` as `package.json` (read on 5 Dec 2026). The gap as found on 28 Oct 2026: the root entry of `package-lock.json` still listed `@tanstack/react-query`, `framer-motion`, `lucide-react`, `react`, `react-dom`, `recharts` and `zustand` under `dependencies`, while `package.json` has them under `devDependencies`. They were moved in `738cbcd`, but the lockfile had last been changed in `382d8bb`. `npm ci` accepted it on CI (run 40561008563, which ran after `738cbcd`). **Required:** regenerate with `npm install --package-lock-only` and commit, so that `--omit=dev` installs and electron-builder's module collection see the same tree. |
 
 ### 2.6 Node.js version expectations
 
@@ -156,12 +158,12 @@ The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-
 |---|---|---|
 | `package.json` `engines` | `node >=22.22.2` (P1.11) | `package.json:11-13` |
 | `.nvmrc` | `22.22.2` | `.nvmrc` |
-| CI | `actions/setup-node@v4`, `node-version-file: .nvmrc` (all three jobs) | `.github/workflows/build.yml` |
+| CI | `actions/setup-node` v4.4.0, pinned by commit SHA (P1.12), with `node-version-file: .nvmrc` (all three jobs) | `.github/workflows/build.yml` |
 | Release guide | Node.js 22 and Visual Studio Build Tools (C++) on a Windows build PC | `docs/RELEASING.md` §2 |
-| Tests | Run under **Electron's Node** (24.18.0 with Electron 41.10.7) (`ELECTRON_RUN_AS_NODE=1`), so one native SQLite build serves app and tests | `scripts/electron-node.mjs`, `package.json` `test` |
+| Tests | Run under **Electron's Node** (24.19.0 with Electron 42.11.18, since P1.6a; 24.18.0 with 41.10.7 before) (`ELECTRON_RUN_AS_NODE=1`), so one native SQLite build serves app and tests | `scripts/electron-node.mjs`, `package.json` `test` |
 | Tool minimums from the lock | `electron-vite`, `vite`, `@vitejs/plugin-react`: `^20.19.0 \|\| >=22.12.0`; `@electron/rebuild`: `>=22.12.0`; `jsdom`: `^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0` | `package-lock.json` |
 
-**GAP-TRD-06.** The declared `>=22` is looser than the tools need: on the 22 line, `@electron/rebuild` needs 22.12.0 and `jsdom` 22.22.2. The DOM tests also run under Electron's Node 24.14.1, which is outside jsdom's declared `^24.15.0`. They pass today (pass 18: 1,491 tests), but nothing guarantees that. There is no `.nvmrc` or `.node-version`, and no `engine-strict`. **Resolved by P1.11:** `engines.node` is `>=22.22.2`, `.nvmrc` names 22.22.2 and CI reads it. jsdom's range and Electron's Node: since the upgrade to Electron 41.10.7 the tests run under Node 24.18.0, inside jsdom's `^24.15.0`, so no exception is needed and jsdom is not pinned for this. An Electron upgrade that brings a Node outside jsdom's declared range must re-check this and either move jsdom or record an exception here. Developers on Node 22 below 22.22.2 (no `engine-strict`) get an `EBADENGINE` warning from npm, not a failure.
+**GAP-TRD-06 (closed by P1.11).** As found on 28 Oct 2026: the declared `>=22` was looser than the tools need: on the 22 line, `@electron/rebuild` needs 22.12.0 and `jsdom` 22.22.2. The DOM tests also ran under Electron's Node 24.14.1, which is outside jsdom's declared `^24.15.0`. They passed then (pass 18: 1,491 tests), but nothing guaranteed that. There was no `.nvmrc` or `.node-version`, and no `engine-strict`. **Resolved by P1.11:** `engines.node` is `>=22.22.2`, `.nvmrc` names 22.22.2 and CI reads it. jsdom's range and Electron's Node: since the upgrade to Electron 41.10.7 the tests run under Node 24.18.0, and since P1.6a's 42.11.18 under 24.19.0, both inside jsdom's `^24.15.0`, so no exception is needed and jsdom is not pinned for this. An Electron upgrade that brings a Node outside jsdom's declared range must re-check this and either move jsdom or record an exception here. Developers on Node 22 below 22.22.2 (no `engine-strict`) get an `EBADENGINE` warning from npm, not a failure.
 
 ### 2.7 Known advisories (point-in-time)
 
@@ -175,6 +177,8 @@ The packaged `app.asar` has 173 entries directly under `node_modules/` (174 top-
 | `vite` 7.3.6 (dev) | high | `launch-editor` advisories; GHSA-rq7h-c2jc-7f22 | 7.3.7 |
 | `vitest` 3.2.7 (dev), `tinypool`, `@vitest/mocker` | critical | GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr (`tinypool`); GHSA-82fw-gwwq-j7x9 | 5.0.5 (semver-major) |
 | `extract-zip` (dev, under `electron`'s installer) | high | GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3 | through `electron` 41.10.7 |
+
+Every row of that table has since been cleared or assessed: `electron` by P1.6 and P1.6a (below; 42.11.18, no Electron advisory), `nodemailer` by P1.7 (10.2.1), `exceljs` through `uuid` assessed and accepted by P1.8 (below), `vite` by P1.9 (7.3.8), `vitest`, `tinypool` and `@vitest/mocker` by P1.10 (vitest 5.1.0), and `extract-zip` left the tree with P1.6's lockfile. What `npm audit` lists later is measured further down (17 Nov and 2 Dec 2026).
 
 **Re-measured by P1.6 on 11 Nov 2026.** `electron` is pinned to 41.10.7, the newest 41.x (`npm view electron dist-tags`: `41-x-y` is 41.10.7). `npm audit` then lists, for `electron`, one high advisory and seven moderate or low ones, all fixed only in the 42 line:
 
@@ -257,9 +261,9 @@ They are of the same kind as the seventeen (memory exhausted by an archive made 
 the owner answered on 3 Dec 2026 "Yes, add both (Recommended)" (OD-122), with the same assessment: both are on the list, assessed on that date, with the seventeen's reason
 and what clears them, and a note that he added them after P1.10a's miscount. With the nineteen listed, `node scripts/audit-gate.mjs` and `node scripts/audit-gate.mjs --omit=dev` both exit 0.
 
-- **GAP-TRD-01 (high).** The shipped Electron 41.2.1 predates fixes for advisories that bear directly on this app's isolation model, `contextIsolation` and `contextBridge` (§9.8). **Required:** move to a patched Electron 41.x release (or later), rerun the full check and installer passes, and re-verify the fuses.
-- **GAP-TRD-02 (medium; `exceljs` half assessed by P1.8, 11 Nov 2026).** Shipped `nodemailer` and `exceljs` (through `uuid`) carry advisories. `nodemailer` is upgraded (P1.7). For `exceljs`, see the assessment below: the vulnerable path is not reachable, and the decision is to accept.
-- **GAP-TRD-03 (medium; developer machines and CI only).** `vite`, `vitest`, `tinypool` and `extract-zip` carry advisories. **Required:** upgrade within the toolchain's compatibility (vitest 5 is semver-major).
+- **GAP-TRD-01 (high; closed by P1.6 and P1.6a).** The Electron shipped on 28 Oct 2026, 41.2.1, predated fixes for advisories that bear directly on this app's isolation model, `contextIsolation` and `contextBridge` (§9.8). **Required:** move to a patched Electron 41.x release (or later), rerun the full check and installer passes, and re-verify the fuses. Done: P1.6 moved it to 41.10.7, which fixes them, and P1.6a to 42.11.18, at which `npm audit` lists no Electron advisory (above); the Full check and Installer passes 245 and 246 (22 Nov 2026) ran on 42.11.18, the second with the fuses set. OD-99 keeps it at 42 (above).
+- **GAP-TRD-02 (medium; closed by P1.7 and P1.8, 11 Nov 2026).** Shipped `nodemailer` 10.0.15 and `exceljs` (through `uuid`) carried advisories on 28 Oct 2026. `nodemailer` is upgraded to 10.2.1 (P1.7), which clears them. For `exceljs`, see the assessment above: the vulnerable path is not reachable, and the decision is to accept.
+- **GAP-TRD-03 (medium; developer machines and CI only; closed by P1.6, P1.9 and P1.10).** On 28 Oct 2026 `vite`, `vitest`, `tinypool` and `extract-zip` carried advisories. **Required:** upgrade within the toolchain's compatibility (vitest 5 is semver-major). Done: P1.9 moved `vite` to 7.3.8 and P1.10 `vitest` to 5.1.0 (with `tinypool` and `@vitest/mocker`), and `extract-zip` left the tree with P1.6's lockfile; `npm audit` lists none of them.
 
 ---
 
@@ -818,7 +822,7 @@ The audit log never records these values. Fields named like secrets are dropped,
 | Crashed page | Reloaded at most 3 times a minute, then a static error page | `window.ts:85-93`, `:155-176` | current |
 | Other windows | Print window: `javascript: false`, sandboxed, no devtools (`backup/platform.ts:66`). Start-up error window: sandboxed, no devtools (`startup/error-window.ts:57`). Unlock window: same preload, sandboxed, `contextIsolation` (`backup/unlock-window.ts:21-40`). Generated HTML pages carry `default-src 'none'; style-src 'unsafe-inline'` (`error-window.ts:24`, `recovery-sheet.ts:65`, `vault-sheet.ts:52`, `practice-report.ts:143`). | | current |
 | TLS certificate errors | No `certificate-error` handler and no `setCertificateVerifyProc`, so Chromium's default (reject) applies to `net.fetch` (Microsoft 365, Resend and Companies House's REST calls and stream); Node's `https` is left only for reaching an HTTPS proxy for SMTP's tunnel (§10.6), with Node's default verification; SMTP sets `tls.minVersion: 'TLSv1.2'` (`transports.ts:210`), with its TLS end to end with the mail server even through a proxy's tunnel (§10.6) | grep of `src/main` | current |
-| Patched Electron | 41.2.1 has open advisories on context isolation and `contextBridge` | §2.7 | **gap, GAP-TRD-01** |
+| Patched Electron | 42.11.18: `npm audit` lists no Electron advisory (P1.6a; P1.6 had moved 41.2.1, with its open advisories on context isolation and `contextBridge`, to 41.10.7); out of Electron's support window, kept at 42 by OD-99 | §2.1, §2.7 | current, GAP-TRD-01 (closed) |
 
 **Content-Security-Policy** (meta tag, `src/renderer/index.html:5-8`), shipped as:
 
@@ -1282,11 +1286,11 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 | Standard | Status | Evidence | GAP |
 |---|---|---|---|
 | Exact dependency pins and committed lockfile | current | `package.json`, `package-lock.json` | — |
-| Lockfile consistent with manifest | gap | §2.5 | GAP-TRD-05 |
-| Declared and pinned Node version | gap | §2.6 | GAP-TRD-06 |
-| No known high or critical advisories in shipped code | gap | §2.7 | GAP-TRD-01, -02 |
+| Lockfile consistent with manifest | current: the lockfile's root lists what `package.json` does (P1.6) | §2.5 | GAP-TRD-05 (closed) |
+| Declared and pinned Node version | current: `engines` `>=22.22.2`, `.nvmrc` 22.22.2, read by every CI job (P1.11) | §2.6 | GAP-TRD-06 (closed) |
+| No known high or critical advisories in shipped code | current: `node scripts/audit-gate.mjs --omit=dev` passes and `npm audit` lists no Electron advisory (P1.6a, P1.7; read on 5 Dec 2026); the two moderate `exceljs`/`uuid` advisories are assessed and accepted (P1.8) | §2.7 | GAP-TRD-01, -02 (closed) |
 | Dependency audit gate in CI | current: both steps pass in `Build` run 47030514738, on `5a30db2` (P1.10c) | `build.yml`'s `checks` job, straight after `npm ci`, runs two steps that fail on a high or critical advisory not on `docs/audit-exceptions.json`, by the audit gate (P1.10b, P1.10c): `node scripts/audit-gate.mjs --omit=dev`, the shipped `dependencies` (P1.12), and `node scripts/audit-gate.mjs`, the whole tree with Electron, the screen libraries Vite bundles and the build tools (P1.12a); `tests/main/release/packaging.test.ts` holds both; the list and how an advisory joins it are in §2.7 | GAP-TRD-04 (closed for the audit gate) |
-| Automated dependency updates (Dependabot or Renovate) | **target** (absent) | `.github/` holds only `workflows/build.yml` | GAP-TRD-04 |
+| Automated dependency updates (Dependabot or Renovate) | current (P1.13) | `.github/dependabot.yml`: weekly npm and GitHub Actions updates, Electron's majors in a group of their own | GAP-TRD-04 |
 | SBOM and third-party licence inventory for the installer | **target** (absent) | no CycloneDX or SPDX step | GAP-TRD-04 |
 | Pre-commit hooks (secret scan, typecheck, lint, related tests) | current (the hook is local; the scan also runs in `checks`) | `.githooks/pre-commit` runs `npm run precommit` (`package.json:21`), then the tests related to the staged source files (`precommit:tests`, `:22`; P4.2), installed by `prepare` (`:32`); `--no-verify` skips it; the scan refuses PDFs (P1.3a), has a test (`tests/repo/secret-scan.test.ts`, P4.1) and runs with `--all` in `checks` (P1.4, `.github/workflows/build.yml:74`) | GAP-TRD-20 (closed) |
 | CI green on the release commit | gap | §12.6 | GAP-TRD-21 |
@@ -1315,12 +1319,12 @@ The cause of the `b054534` failure, confirmed by P1.2 (`85f3998`; pass 21: the n
 
 | ID | Area | Gap | Required | Severity |
 |---|---|---|---|---|
-| GAP-TRD-01 | Dependencies | Shipped Electron 41.2.1 has published advisories, including context-isolation and `contextBridge` bypasses fixed in 41.2.2 (`npm audit`, 28 Oct 2026) | Upgrade to a patched Electron, rerun the full check and installer passes, re-verify fuses | High |
-| GAP-TRD-02 | Dependencies | Shipped `nodemailer` 10.0.15 (address parser, fixed in 10.1.4) and `exceljs` 4.4.0 through `uuid` 8.3.2 carry advisories | `nodemailer` upgraded (P1.7); `exceljs`/`uuid` assessed and accepted, not reachable (§2.7, P1.8) | Medium |
-| GAP-TRD-03 | Dependencies | Dev toolchain advisories: `vite` 7.3.6, `vitest` 3.2.7 (`tinypool` critical), `extract-zip` | Upgrade within compatibility | Medium |
+| GAP-TRD-01 | Dependencies | Shipped Electron 41.2.1 has published advisories, including context-isolation and `contextBridge` bypasses fixed in 41.2.2 (`npm audit`, 28 Oct 2026). **Closed** by P1.6 (41.10.7) and P1.6a (42.11.18, no Electron advisory), with the Full check and Installer passes 245 and 246 on 42.11.18 (§2.7) | Upgrade to a patched Electron, rerun the full check and installer passes, re-verify fuses | High |
+| GAP-TRD-02 | Dependencies | Shipped `nodemailer` 10.0.15 (address parser, fixed in 10.1.4) and `exceljs` 4.4.0 through `uuid` 8.3.2 carry advisories. **Closed** by P1.7 (`nodemailer` 10.2.1) and P1.8 (accepted) | `nodemailer` upgraded (P1.7); `exceljs`/`uuid` assessed and accepted, not reachable (§2.7, P1.8) | Medium |
+| GAP-TRD-03 | Dependencies | Dev toolchain advisories: `vite` 7.3.6, `vitest` 3.2.7 (`tinypool` critical), `extract-zip`. **Closed** by P1.9 (`vite` 7.3.8), P1.10 (`vitest` 5.1.0) and P1.6 (`extract-zip` gone from the tree) | Upgrade within compatibility | Medium |
 | GAP-TRD-04 | Supply chain | No audit gate, no Dependabot or Renovate, no SBOM. **Audit gate closed** by P1.12 and P1.12a: CI's `checks` job runs the audit gate, `node scripts/audit-gate.mjs --omit=dev` (the shipped `dependencies`) and `node scripts/audit-gate.mjs` (the whole tree, since Electron and the screen libraries Vite bundles are `devDependencies` and `--omit=dev` never reaches them; §2.7). Dependabot added by P1.13 | An SBOM per installer (P4.27) | Medium |
-| GAP-TRD-05 | Dependencies | `package-lock.json` root lists 7 renderer libraries as `dependencies`; `package.json` has them as `devDependencies` | Regenerate the lockfile | Low |
-| GAP-TRD-06 | Toolchain | `engines` `>=22` looser than tool minimums (22.12, and 22.22.2 for jsdom); tests run on Electron's Node 24.14.1, outside jsdom's range; no `.nvmrc` | True minimum in `engines`, `.nvmrc`, jsdom range resolved | Low |
+| GAP-TRD-05 | Dependencies | `package-lock.json` root lists 7 renderer libraries as `dependencies`; `package.json` has them as `devDependencies`. **Closed** by P1.6, which regenerated the lockfile (§2.5) | Regenerate the lockfile | Low |
+| GAP-TRD-06 | Toolchain | `engines` `>=22` looser than tool minimums (22.12, and 22.22.2 for jsdom); tests run on Electron's Node 24.14.1, outside jsdom's range; no `.nvmrc`. **Closed** by P1.11 (`>=22.22.2`, `.nvmrc`); the tests run on Node 24.19.0 since P1.6a, inside jsdom's range (§2.6) | True minimum in `engines`, `.nvmrc`, jsdom range resolved | Low |
 | GAP-TRD-07 | TypeScript | No `noUncheckedIndexedAccess` (1,897 errors on 3 Dec 2026) or `exactOptionalPropertyTypes` (335), each waiting for the owner (`noImplicitReturns` on since P4.15; the `.mjs` scripts and the e2e driver type-checked in `npm run typecheck` since P4.16e) | Turn on the flags the owner adopts | Low |
 | GAP-TRD-08 | Architecture | Boundaries partly lint-enforced: main-internal layering not checked (bare Node built-ins in renderer and shared, preload → main and cycles in `src/main` lint errors since P4.14 and P4.14b) | Add a layer check | Low |
 | GAP-TRD-09 | IPC | No runtime request schema; validation by hand per handler | Schema per channel in `dispatch()`, or a malformed-input test over all 279 channels | Medium |
