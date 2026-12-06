@@ -10,11 +10,14 @@
  *
  * The sheet warning is joined at run time, as the scan itself does, because the scan refuses any
  * file but the two templates that holds it; written out here, this test could not be committed.
+ * P1.3b's made-up secrets (a PEM private key, an Ed25519 private key in base64, GitHub tokens) are
+ * built at run time for the same reason, and none of them is a working key or token.
  *
  * The scan is run as a command, so nothing here imports it. Its text is imported instead, so that
  * a change to the script is related to this test (the gate and the hook run related tests).
  */
 import { spawnSync } from 'node:child_process'
+import { generateKeyPairSync } from 'node:crypto'
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -36,6 +39,25 @@ const SEALED_KEY = JSON.stringify({ format: 'aeterna-licence-signing-key', versi
 const PLAIN_KEY = JSON.stringify({ format: 'aeterna-licence-development-key', keyId: 15, publicKey: 'made-up', privateKeyPkcs8: 'made-up' })
 const SHEET_TEXT = `<h1>Recovery sheet</h1>\n<p>${SHEET_WARNING}, apart from the computer and its backups.</p>\n`
 
+/** A PEM block with `label`, holding made-up bytes; the label decides whether it is a private key. */
+const pem = (label: string): string => [`-----BEGIN ${label}-----`, 'bWFkZS11cCwgbm90IGEga2V5', `-----END ${label}-----`, ''].join('\n')
+/** The DER header every Ed25519 private key in PKCS #8 starts with, in base64, as the scan builds it. */
+const ED25519_PRIVATE_HEADER = Buffer.from('302e020100300506032b6570', 'hex').toString('base64')
+/** A made-up Ed25519 private key in base64: the header, then made-up bytes in place of the key. */
+const ED25519_PRIVATE = `${ED25519_PRIVATE_HEADER}BCIEIG1hZGUtdXAsIG5vdCBhIGtleSwgbWFkZS11cCEh`
+/** A made-up Ed25519 public key in base64 (SPKI's header): public, so the scan lets it through. */
+const ED25519_PUBLIC = `${Buffer.from('302a300506032b6570032100', 'hex').toString('base64')}bWFkZS11cCwgbm90IGEga2V5LCBtYWRlLXVwISE=`
+/** A made-up GitHub token: `prefix`, an underscore and `length` letters and digits. */
+const token = (prefix: string, length = 36): string => `${prefix}_${'Ma4dE0uPn0Tr3aL'.repeat(6).slice(0, length)}`
+const SPREADSHEET = 'a spreadsheet (the master workbook is never committed)'
+const CSV = 'a CSV file (an export of client data is never committed)'
+const DATABASE = 'a database file (the practice’s data is never committed)'
+const ENV_FILE = 'an environment file (.env files hold keys and passwords)'
+const KEY_FILE = 'a key or certificate file'
+const PEM_KEY = 'a private key (a PEM private key block)'
+const ED25519_KEY = 'an Ed25519 private key (only the development key’s folder may hold one)'
+const GITHUB_TOKEN = 'a GitHub token'
+
 interface Case {
   readonly name: string
   readonly path: string
@@ -43,7 +65,7 @@ interface Case {
   readonly reason: string
 }
 
-/** Every kind P1.3 and P1.3a refuse, each with the reason the scan gives. */
+/** Every kind P1.3, P1.3a and P1.3b refuse, each with the reason the scan gives. */
 const REFUSED: readonly Case[] = [
   { name: 'the database key file', path: 'database-key.json', content: '{"key":"made-up"}', reason: 'the database key file' },
   { name: 'the database key file in a folder', path: 'data/practice/database-key.json', content: 'not even JSON', reason: 'the database key file' },
@@ -58,17 +80,69 @@ const REFUSED: readonly Case[] = [
   { name: 'the development key under another path', path: 'tools/licence-generator/development-signing-key.json', content: PLAIN_KEY, reason: 'a private signing key' },
   { name: 'a sheet saved as a web page', path: 'notes/recovery.html', content: SHEET_TEXT, reason: 'a printed recovery or vault sheet' },
   { name: 'a sheet pasted into a text file', path: 'vault-sheet.txt', content: `Vault passphrase sheet\n${SHEET_WARNING}.\n`, reason: 'a printed recovery or vault sheet' },
-  { name: 'a sheet template under another path', path: 'src/main/security/copy-of-recovery-sheet.ts', content: `export const html = '${SHEET_WARNING}'\n`, reason: 'a printed recovery or vault sheet' }
+  { name: 'a sheet template under another path', path: 'src/main/security/copy-of-recovery-sheet.ts', content: `export const html = '${SHEET_WARNING}'\n`, reason: 'a printed recovery or vault sheet' },
+  // P1.3b: other spreadsheets and exports of client data.
+  { name: 'a spreadsheet in the old Excel format', path: 'exports/Clients.xls', content: 'made-up', reason: SPREADSHEET },
+  { name: 'an OpenDocument spreadsheet, in capitals', path: 'exports/FEES.ODS', content: 'made-up', reason: SPREADSHEET },
+  { name: 'a Numbers spreadsheet', path: 'exports/deadlines.numbers', content: 'made-up', reason: SPREADSHEET },
+  { name: 'a file in a Numbers package', path: 'Budget.numbers/Index.zip', content: 'made-up', reason: SPREADSHEET },
+  { name: 'a CSV export', path: 'exports/audit-log.csv', content: 'id,when,who\n1,2026-12-06,made-up\n', reason: CSV },
+  { name: 'a CSV export, in capitals', path: 'CLIENTS.CSV', content: 'name\nmade-up\n', reason: CSV },
+  // Databases and their journals.
+  { name: 'a database', path: 'aeterna.db', content: 'made-up', reason: DATABASE },
+  { name: 'a database’s write-ahead log', path: 'data/aeterna.db-wal', content: 'made-up', reason: DATABASE },
+  { name: 'a database’s shared memory file', path: 'data/aeterna.db-shm', content: 'made-up', reason: DATABASE },
+  { name: 'a database’s journal', path: 'data/aeterna.db-journal', content: 'made-up', reason: DATABASE },
+  { name: 'a SQLite file', path: 'backup/practice.sqlite', content: 'made-up', reason: DATABASE },
+  { name: 'a SQLite 3 file, in capitals', path: 'backup/PRACTICE.SQLITE3', content: 'made-up', reason: DATABASE },
+  // Environment files, an example among them: none is committed, so none is excepted.
+  { name: 'a .env file', path: '.env', content: 'API_KEY=made-up\n', reason: ENV_FILE },
+  { name: 'a .env file for one environment', path: 'config/.env.production', content: 'API_KEY=made-up\n', reason: ENV_FILE },
+  { name: 'a .env file in capitals', path: 'config/.ENV.LOCAL', content: 'API_KEY=made-up\n', reason: ENV_FILE },
+  { name: 'a .env example', path: '.env.example', content: 'API_KEY=\n', reason: ENV_FILE },
+  // Key and certificate files, whatever they hold.
+  { name: 'a PKCS #12 certificate (Windows code signing)', path: 'signing/codesign.pfx', content: 'made-up', reason: KEY_FILE },
+  { name: 'a PKCS #12 certificate under its other name', path: 'signing/apple.p12', content: 'made-up', reason: KEY_FILE },
+  { name: 'a PEM file', path: 'tls/server.pem', content: pem('CERTIFICATE'), reason: KEY_FILE },
+  { name: 'a key file, in capitals', path: 'tls/server.KEY', content: 'made-up', reason: KEY_FILE },
+  // A PEM private key in any file.
+  { name: 'a PKCS #8 private key in a text file', path: 'notes/key.txt', content: pem('PRIVATE KEY'), reason: PEM_KEY },
+  { name: 'an RSA private key in source', path: 'src/main/fixture.ts', content: `export const key = \`${pem('RSA PRIVATE KEY')}\`\n`, reason: PEM_KEY },
+  { name: 'an EC private key', path: 'notes/ec.txt', content: pem('EC PRIVATE KEY'), reason: PEM_KEY },
+  { name: 'an encrypted private key', path: 'notes/encrypted.txt', content: pem('ENCRYPTED PRIVATE KEY'), reason: PEM_KEY },
+  { name: 'an OpenSSH private key, no extension', path: 'deploy/id_ed25519', content: pem('OPENSSH PRIVATE KEY'), reason: PEM_KEY },
+  { name: 'a PGP private key', path: 'notes/signing.asc', content: pem('PGP PRIVATE KEY BLOCK'), reason: PEM_KEY },
+  // An Ed25519 private key in base64, outside the development key's folder.
+  { name: 'an Ed25519 private key in a text file', path: 'notes/ed25519.txt', content: `private key: ${ED25519_PRIVATE}\n`, reason: ED25519_KEY },
+  { name: 'an Ed25519 private key in source', path: 'src/main/licence/fixture.ts', content: `export const KEY = '${ED25519_PRIVATE}'\n`, reason: ED25519_KEY },
+  { name: 'an Ed25519 private key beside the development folder', path: 'tools/licence-generator/dev-key-copy.txt', content: ED25519_PRIVATE, reason: ED25519_KEY },
+  // GitHub tokens of every kind.
+  { name: 'a personal access token in a workflow', path: '.github/workflows/release.yml', content: `env:\n  GH_TOKEN: ${token('ghp')}\n`, reason: GITHUB_TOKEN },
+  { name: 'an OAuth token', path: 'scripts/publish.mjs', content: `const auth = '${token('gho')}'\n`, reason: GITHUB_TOKEN },
+  { name: 'a user-to-server token', path: 'notes/ghu.txt', content: token('ghu'), reason: GITHUB_TOKEN },
+  { name: 'a server-to-server token', path: 'notes/ghs.txt', content: `Bearer ${token('ghs')}`, reason: GITHUB_TOKEN },
+  { name: 'a refresh token', path: 'notes/ghr.txt', content: `refresh=${token('ghr')}`, reason: GITHUB_TOKEN },
+  { name: 'a fine-grained token in the documents', path: 'docs/notes.md', content: `Token: ${token('github_pat', 82)}\n`, reason: GITHUB_TOKEN }
 ]
 
-/** What must pass: the one deliberate exception, the two templates, and ordinary files. */
+/** What must pass: the one deliberate exception, the two templates, ordinary files, and what is close to a secret but isn't one. */
 const ALLOWED: readonly Omit<Case, 'reason'>[] = [
   { name: 'the development key at its own path', path: DEVELOPMENT_KEY, content: PLAIN_KEY },
   { name: 'the recovery sheet template', path: SHEET_TEMPLATES[0], content: `export const html = '${SHEET_WARNING}'\n` },
   { name: 'the vault sheet template', path: SHEET_TEMPLATES[1], content: `export const html = '${SHEET_WARNING}'\n` },
   { name: 'an ordinary JSON file', path: 'package.json', content: '{"name":"made-up","format":"something-else"}' },
   { name: 'a JSON file that does not parse', path: 'broken.json', content: '{ not JSON' },
-  { name: 'a source file that names the key file', path: 'src/main/app/paths.ts', content: "export const KEY_FILE = 'database-key.json'\n" }
+  { name: 'a source file that names the key file', path: 'src/main/app/paths.ts', content: "export const KEY_FILE = 'database-key.json'\n" },
+  // P1.3b: close to a refused kind, but no secret.
+  { name: 'an Ed25519 private key in the development key’s folder', path: 'tools/licence-generator/dev/notes.txt', content: ED25519_PRIVATE },
+  { name: 'an Ed25519 public key', path: 'src/main/licence/fixture-public.ts', content: `export const PUBLIC = '${ED25519_PUBLIC}'\n` },
+  { name: 'a certificate', path: 'tls/ca.crt', content: pem('CERTIFICATE') },
+  { name: 'a public key in PEM', path: 'keys/public.txt', content: pem('PUBLIC KEY') },
+  { name: 'the prefixes of GitHub’s tokens alone', path: 'docs/tokens.md', content: 'Tokens start ghp_, gho_, ghu_, ghs_, ghr_ or github_pat_.\n' },
+  { name: 'a token one character short', path: 'notes/short.txt', content: token('ghp', 35) },
+  { name: 'a word that ends like a token’s prefix', path: 'notes/sighs.txt', content: token('sighs') },
+  { name: 'a source file named env', path: 'src/main/app/env.ts', content: 'export const ENV = process.env\n' },
+  { name: 'a source file that names the refused kinds', path: 'src/main/import/kinds.ts', content: "export const KINDS = ['.xlsx', '.csv', 'aeterna.db', '.env', '.pfx']\n" }
 ]
 
 const made: string[] = []
@@ -216,5 +290,36 @@ describe('the secret scan and this repository', () => {
     const moved = scan(repositoryWith([{ path: 'keys/development-signing-key.json', content: key }]))
     expect(moved.stderr).toContain('  keys/development-signing-key.json: a private signing key')
     expect(moved.status).toBe(1)
+  })
+
+  it('looks for the header every Ed25519 private key starts with, and does not hold it itself', () => {
+    const generated = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'der' })
+    expect(generated.toString('base64').startsWith(ED25519_PRIVATE_HEADER)).toBe(true)
+    expect(generated.toString('base64url').startsWith(ED25519_PRIVATE_HEADER)).toBe(true)
+    const { privateKeyPkcs8 } = JSON.parse(readFileSync(join(ROOT, DEVELOPMENT_KEY), 'utf8')) as { privateKeyPkcs8: string }
+    expect(privateKeyPkcs8.startsWith(ED25519_PRIVATE_HEADER)).toBe(true)
+    expect(scanSource).not.toContain(ED25519_PRIVATE_HEADER)
+    // Taken out of its folder, the development key's private key is refused like any other.
+    const loose = scan(repositoryWith([{ path: 'notes/development-key.txt', content: privateKeyPkcs8 }]))
+    expect(loose.stderr).toContain(`  notes/development-key.txt: ${ED25519_KEY}`)
+    expect(loose.status).toBe(1)
+  })
+
+  it('allows the SMTP tests’ certificate maker, which makes its key at run time', () => {
+    // The P1.2 fixture is code, not a key file: `git ls-files` lists no certificate or key file to except.
+    const path = 'tests/main/comms/test-cert.ts'
+    const r = scan(repositoryWith([{ path, content: readFileSync(join(ROOT, path), 'utf8') }]))
+    expect(r.stderr).toBe('')
+    expect(r.status).toBe(0)
+  })
+
+  it('passes on every file this repository tracks, this test among them', () => {
+    // Git's own variables are dropped (see cleanEnv); HOME is kept, so this checkout's owner settings still apply.
+    const env: NodeJS.ProcessEnv = {}
+    for (const [key, value] of Object.entries(process.env)) if (!key.startsWith('GIT_')) env[key] = value
+    const r = spawnSync(process.execPath, [SCAN, '--all'], { cwd: ROOT, encoding: 'utf8', env: { ...env, ELECTRON_RUN_AS_NODE: '1' } })
+    expect(r.stderr).toBe('')
+    expect(r.stdout).toMatch(/^Secret scan: \d+ tracked file\(s\), nothing refused\.\n$/)
+    expect(r.status).toBe(0)
   })
 })
