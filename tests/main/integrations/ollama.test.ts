@@ -262,6 +262,27 @@ describe('only a verified Ollama is asked anything (GAP-TRD-19)', () => {
     expect(await pullModel('llama3.1:8b', () => undefined).done).toMatchObject({ status: 'Failed', error: OLLAMA_MISSING })
   })
 
+  it('lists no models, and starts no check of the program, when nothing answers on the address (P4.25c)', async () => {
+    // On Windows the check starts PowerShell, and Settings → Assistant waits for this list.
+    setOllamaAddress('127.0.0.1', await closedPort())
+    let checks = 0
+    setOllamaVerifier(async () => {
+      checks += 1
+      return { ok: false, reason: 'No program could be found listening on the assistant’s address.' }
+    })
+    expect(await listModels()).toEqual({ ok: false, error: OLLAMA_MISSING })
+    expect(checks).toBe(0)
+    // Something answering is still checked before its models are asked for.
+    const asked = await recording()
+    setOllamaVerifier(async () => {
+      checks += 1
+      return { ok: true, pid: 7, path: '/usr/local/bin/ollama' }
+    })
+    expect(await listModels()).toEqual({ ok: true, models: ['llama3.1:8b'] })
+    expect(checks).toBe(1)
+    expect(asked).toEqual(['/api/version', '/api/tags'])
+  })
+
   it('a download cancelled before the check finishes asks nothing', async () => {
     const asked = await recording()
     setOllamaVerifier(async () => ({ ok: true, pid: 1, path: '/usr/local/bin/ollama' }))
@@ -281,7 +302,8 @@ describe('only a verified Ollama is asked anything (GAP-TRD-19)', () => {
     expect(await generate('llama3.1:8b', 'q')).toBe('the context was read')
     expect((await listModels()).ok).toBe(true)
     expect(known).toEqual([undefined, { pid: 4242, path: '/usr/local/bin/ollama' }])
-    expect(asked).toEqual(['/api/generate', '/api/tags'])
+    // The model list asks the version first (P4.25c), which carries no practice data.
+    expect(asked).toEqual(['/api/generate', '/api/version', '/api/tags'])
     await recording()
     await listModels()
     expect(known.at(-1)).toBeUndefined()
