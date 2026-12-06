@@ -46,8 +46,10 @@
  * packaged copy ignores AETERNA_DATA_DIR, so it is pointed at the data folder
  * the way a practice that moved its data is: data-location.json in its own
  * folder under the OS's application-data folder, taken away when it closes. A
- * PC whose own folder already holds a pointer or a practice is never touched:
- * the run stops instead.
+ * program that doesn't answer, or can't be connected to, is ended at once and
+ * the pointer taken away. It prints the program it started and its arguments.
+ * A PC whose own folder already holds a pointer or a practice is never
+ * touched: the run stops instead.
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -160,7 +162,10 @@ async function launchPackaged(exe, dataDir) {
   delete env.AETERNA_DATA_DIR
   delete env.ELECTRON_RENDERER_URL
   delete env.ELECTRON_RUN_AS_NODE
-  const child = spawn(exe, [`--remote-debugging-port=${port}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+  // The port alone, so Chromium's sandbox stays on, as when a practice starts the program.
+  const args = [`--remote-debugging-port=${port}`]
+  const child = spawn(exe, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
+  console.log(`launch: the packaged program ${exe}, started with ${args.join(' ')} alone (the sandbox on)`)
   let output = ''
   child.stdout.on('data', (d) => {
     output += d
@@ -177,17 +182,30 @@ async function launchPackaged(exe, dataDir) {
     gone = true
   })
 
+  /** When the run can't go on: ends the program at once (on Windows with the processes it started) and takes the pointer away. */
+  const abandon = async () => {
+    if (!gone) {
+      if (process.platform === 'win32') spawnSync('taskkill.exe', ['/F', '/T', '/PID', String(child.pid)], { windowsHide: true })
+      else child.kill('SIGKILL')
+      await until(() => gone, 15_000)
+    }
+    rmSync(pointer, { force: true })
+  }
+
   const answering = await until(async () => {
     if (gone) return true
     return fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.ok, () => false)
   }, 60_000)
   if (gone || !answering) {
-    child.kill()
-    rmSync(pointer, { force: true })
     const why = gone ? `ended (exit code ${child.exitCode})` : 'didn’t answer on its remote debugging port within 60 seconds'
+    await abandon()
     throw new Error(`${exe} ${why}; it printed: ${output.trim().slice(-2000) || 'nothing'}`)
   }
-  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 60_000 })
+  // Not connected, the run has no app to close (e2e/smoke.mjs closes what launchApp() gave), so it is ended here.
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 60_000 }).catch(async (/** @type {unknown} */ err) => {
+    await abandon()
+    throw err
+  })
   /** The app's own page (aeterna://app/), not a tool's. */
   const ownPage = () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith('aeterna://')) ?? null
 

@@ -250,6 +250,16 @@ describe('the release workflow', () => {
     expect(w).toContain('release/SHA256SUMS.txt')
   })
 
+  it('drives the program AETERNA_SMOKE_EXE names with its remote debugging port alone, and says which (P4.25, P4.25b)', () => {
+    const launch = read('e2e/launch.mjs')
+    const packaged = /^async function launchPackaged\(exe, dataDir\) \{\n[\s\S]*?^\}$/m.exec(launch)?.[0] ?? ''
+    expect(launch).toContain('export const smokeExe = process.env.AETERNA_SMOKE_EXE?.trim() ? resolve(root, process.env.AETERNA_SMOKE_EXE.trim()) : null\n')
+    expect(launch).toMatch(/^export async function launchApp\(dataDir\) \{\n {2}if \(smokeExe\) return launchPackaged\(smokeExe, dataDir\)\n/m)
+    const said = "\n  console.log(`launch: the packaged program ${exe}, started with ${args.join(' ')} alone (the sandbox on)`)\n"
+    const spawned = [packaged.match(/^ {2}const args = .*$/m)?.[0], packaged.match(/\bspawn\(.*\)/g), packaged.includes(said)]
+    expect(spawned).toEqual(['  const args = [`--remote-debugging-port=${port}`]', ["spawn(exe, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })"], true])
+  })
+
   it('has the macOS job present and switched off', () => {
     const m = job('mac')
     expect(m).toContain('if: ${{ false }}')
