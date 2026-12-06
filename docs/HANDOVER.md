@@ -8,7 +8,7 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 - **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `ebfed83` (P4.25c), merged in `b88e383`; the last record before this file's merge is `7f4a845`.
   At this writing two branches from the audit of 6 December wait to be combined and merged: `docs/audit-gaps-6-dec` (documents only: this file's corrections, OD-125 to OD-129, P4.32a, P1.8a, passes 322 to 326)
   and `fix/sbom-guard-ollama-refusals` (P4.27j, P4.27ja and P4.25d). Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **Last pass:** 325, the audit of 6 December at `5420433`, a review; passes 322 to 324 are the day's three earlier reviews, recorded by it (`docs/PASSES.md`).
+- **Last pass:** 326, the review of `docs/audit-gaps-6-dec` at `ec54cad`. Before it, 325, the audit of 6 December at `5420433`, a review, which recorded the day's three earlier reviews, passes 322 to 324 (`docs/PASSES.md`).
   The last *Full check* is pass 321, of `fix/windows-smoke-settings`'s merge (`b88e383`).
   It ran `npm run gate -- --full`: typecheck, lint, the full `npm test` with coverage (294 files; 6,273 passed, 1 skipped and 7 todo of 6,281; every coverage floor held), the app build and the bundle budget (the entry chunk 753,521 of 768,000 bytes).
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
