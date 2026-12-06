@@ -15,7 +15,7 @@
  * a change to the script is related to this test (the gate and the hook run related tests).
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -73,7 +73,11 @@ const ALLOWED: readonly Omit<Case, 'reason'>[] = [
 
 const made: string[] = []
 afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+  for (const dir of made.splice(0)) {
+    // Git writes its objects read-only, and Windows deletes no read-only file (EPERM), so each is made writable first.
+    for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) if (entry.isFile()) chmodSync(join(entry.parentPath, entry.name), 0o666)
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 /**

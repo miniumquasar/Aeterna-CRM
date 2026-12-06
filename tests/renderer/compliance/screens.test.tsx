@@ -313,6 +313,40 @@ describe('the Deadlines screen', () => {
     renderWithApp(<DeadlinesScreen params={{}} />)
     expect(await screen.findByRole('heading', { name: 'No open deadlines' })).toBeTruthy()
   })
+
+  it('keeps the dialog open through the list emptying under it, so filing the last open deadline still says so and closes (P3.113b)', async () => {
+    // As on Windows (P4.24): the list and the summary come back empty while the deadline is still being read again, so
+    // the screen turns to "No open deadlines" under the dialog; drawn afresh there, the dialog lost its save's message and close.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`))
+    const filedVat: DeadlineRow = { ...vat, status: 'filed', doneOn: TODAY, urgency: null }
+    const none = { facets: { ...list([]).facets, due: { overdue: 0, week: 0, month: 0, quarter: 0, later: 0, all: 0 } } }
+    let filed = false
+    let readAgain = (): void => undefined
+    const reread = new Promise<void>((done) => (readAgain = done))
+    installBridge({
+      'deadlines.list': (req) => (filed ? ok(list([], none)) : byWindow([], [vat])(req)),
+      'deadlines.summary': () => ok(filed ? { ...summary, overdue: 0, dueIn30Days: 0, next: null } : summary),
+      'deadlines.get': () => (filed ? reread.then(() => ok(filedVat)) : ok(vat)),
+      'deadlines.markFiled': () => {
+        filed = true
+        return ok({ deadline: filedVat, note: null })
+      }
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <DeadlinesScreen params={{}} />
+        <Toaster />
+      </>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Mark VAT return for Alder Bakeries Ltd filed' }))
+    await user.click(within(screen.getByRole('dialog')).getByTestId('deadline-save-filed'))
+    expect(await screen.findByText('No open deadlines')).toBeTruthy()
+    readAgain()
+    expect(await screen.findByText('VAT return marked filed')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
 })
 
 describe('the HMRC log', () => {

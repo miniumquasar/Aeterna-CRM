@@ -97,6 +97,9 @@ export function DeadlinesScreenView({ searchBox, ...s }: DeadlinesScreenState): 
     </PageHeader>
   )
 
+  // Every return below draws the header, one body, then the dialog, so the dialog keeps its place when the screen
+  // changes state under it: filing the last open deadline turns the list to "No open deadlines" while the save is
+  // finishing, and a dialog drawn afresh there loses the save's message and close (seen on Windows, P3.113b).
   const dialog = (
     <>
       {s.open && <DeadlineDialog deadline={s.open.deadline} mode={s.open.mode} onClose={s.closeDeadline} showClientLink />}
@@ -176,48 +179,50 @@ export function DeadlinesScreenView({ searchBox, ...s }: DeadlinesScreenState): 
   return (
     <>
       {header}
-      {s.overdueRows.length > 0 && (
-        <GlassCard title="Overdue" headingLevel={2} subtitle={`${plural(s.overdueTotal, 'deadline')} past the due date, most overdue first`} padding="sm" className="mb-4">
-          <DeadlineTable caption="Overdue deadlines" rows={s.overdueRows} today={s.overdueToday} onOpen={s.openDeadline} />
-          {s.overdueTotal > s.overdueRows.length && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
-              <span>
-                Showing the first {formatCount(s.overdueRows.length)} of {plural(s.overdueTotal, 'overdue deadline')}.
-              </span>
-              <GlassButton size="sm" variant="ghost" onClick={() => s.setDue('overdue')}>
-                Show them all
-              </GlassButton>
-            </div>
-          )}
-        </GlassCard>
-      )}
-      <DeadlineTable
-        caption={view === 'open' ? (s.overdueRows.length > 0 ? `Due in the ${DUE_WINDOW_LABELS[due].toLowerCase()}` : 'Open deadlines') : 'Filed and not needed'}
-        rows={s.rows}
-        today={s.today}
-        onOpen={s.openDeadline}
-        loading={s.loading}
-        empty={empty}
-        keepOrder={view === 'done'}
-      />
-      {s.total > s.rows.length && (
-        <p className="mt-3 text-[13px] text-fg-muted">
-          Showing the first {formatCount(s.rows.length)} of {plural(s.total, 'deadline')}. Narrow the list with the search or the chips.
-        </p>
-      )}
-      {dueLater > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
-          <span>{formatCount(dueLater)} more due later.</span>
-          <GlassButton size="sm" variant="ghost" aria-label={`Show the ${plural(dueLater, 'deadline')} due later`} onClick={() => s.setDue('later')}>
-            Show
-          </GlassButton>
-        </div>
-      )}
-      {s.rows.length > 0 && (
-        <p className="mt-4 hidden flex-wrap items-center gap-2 text-xs text-fg-muted lg:flex" data-print="hide">
-          <Kbd>/</Kbd> search · <Kbd keys={['↑', '↓']} /> move · <Kbd>Enter</Kbd> open a deadline
-        </p>
-      )}
+      <>
+        {s.overdueRows.length > 0 && (
+          <GlassCard title="Overdue" headingLevel={2} subtitle={`${plural(s.overdueTotal, 'deadline')} past the due date, most overdue first`} padding="sm" className="mb-4">
+            <DeadlineTable caption="Overdue deadlines" rows={s.overdueRows} today={s.overdueToday} onOpen={s.openDeadline} />
+            {s.overdueTotal > s.overdueRows.length && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
+                <span>
+                  Showing the first {formatCount(s.overdueRows.length)} of {plural(s.overdueTotal, 'overdue deadline')}.
+                </span>
+                <GlassButton size="sm" variant="ghost" onClick={() => s.setDue('overdue')}>
+                  Show them all
+                </GlassButton>
+              </div>
+            )}
+          </GlassCard>
+        )}
+        <DeadlineTable
+          caption={view === 'open' ? (s.overdueRows.length > 0 ? `Due in the ${DUE_WINDOW_LABELS[due].toLowerCase()}` : 'Open deadlines') : 'Filed and not needed'}
+          rows={s.rows}
+          today={s.today}
+          onOpen={s.openDeadline}
+          loading={s.loading}
+          empty={empty}
+          keepOrder={view === 'done'}
+        />
+        {s.total > s.rows.length && (
+          <p className="mt-3 text-[13px] text-fg-muted">
+            Showing the first {formatCount(s.rows.length)} of {plural(s.total, 'deadline')}. Narrow the list with the search or the chips.
+          </p>
+        )}
+        {dueLater > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
+            <span>{formatCount(dueLater)} more due later.</span>
+            <GlassButton size="sm" variant="ghost" aria-label={`Show the ${plural(dueLater, 'deadline')} due later`} onClick={() => s.setDue('later')}>
+              Show
+            </GlassButton>
+          </div>
+        )}
+        {s.rows.length > 0 && (
+          <p className="mt-4 hidden flex-wrap items-center gap-2 text-xs text-fg-muted lg:flex" data-print="hide">
+            <Kbd>/</Kbd> search · <Kbd keys={['↑', '↓']} /> move · <Kbd>Enter</Kbd> open a deadline
+          </p>
+        )}
+      </>
       {dialog}
     </>
   )
