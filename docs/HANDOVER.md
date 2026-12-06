@@ -238,8 +238,6 @@ They are the owner's to remove if he wants; none was removed. `/home/user/wt-leg
   Run `xvfb-run -a node tests/renderer/clients/screenshots.mjs` against a build and look at `test-results/clients/night-member-dialog.png`.
 - **`scripts/release/sbom.mjs`** (line 239) still runs only when `import.meta.url` equals `argv[1]` as typed: the fault P4.27h and P4.28i fixed in the notices command and the gate. No task is filed.
 - **`generate()` and `pullModel()`** in `src/main/integrations/assistant/ollama.ts` still start the program check before they word their refusal when nothing answers. P4.25c changed `listModels` only; neither runs in the smoke test.
-- **GHSA-c6wh-w8c3-cv3g**, a moderate advisory in the shipped `glob` 7.2.3 (under `exceljs`, through `archiver-utils` and `rimraf`), is assessed nowhere (`GAP_ANALYSIS.md` R-02, 6 December 2026).
-  The audit gate passes, as only a high or critical advisory off the list fails it. No task is filed; assessing it as P1.8 assessed `uuid`'s is a documents-only change to `04_TRD.md` §2.7.
 - **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
   `chore/electron-44-trial` and `chore/electron-45-trial` are pass 204's trials; `fix/ollama-verify`'s work came in as `fix/ollama-verify-2` (pass 273); `wip/database-gate-p9.21` is a safety copy, not for merging.
   `fix/windows-smoke-settings` is merged and could be deleted.
