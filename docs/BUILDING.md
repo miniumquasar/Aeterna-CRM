@@ -25,6 +25,8 @@ the foundation settled while it was being built.
   P4.24). `AETERNA_SMOKE_EXE=<packaged program> npm run smoke` smoke tests a packaged build
   instead, as CI's `windows` job does with `release/win-unpacked/AETERNA CRM.exe` (P4.25, TRD
   §12.3); it stops, changing nothing, on a machine whose own AETERNA CRM folder holds a practice.
+  On Linux run it as a user that isn't root: the packaged program is started with Chromium's
+  sandbox on, never `--no-sandbox`, and Chromium won't start so as root.
   Never run `playwright install`.
 
 ## Handlers and contracts
