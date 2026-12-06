@@ -113,6 +113,13 @@ describe('finding the chunks in the built files', () => {
     expect(homeImports('[{id:"tasks",screen:s(()=>import("./t.js"))},{id:"home",title:"Home"},{id:"x",screen:s(()=>import("./x.js"))}]')).toEqual([])
   })
 
+  it('reads Home’s import inside Home’s own route, in any order of its properties, past strings and comments (P4.28b)', () => {
+    expect(homeImports('[{screen:s(()=>import("./HomeScreen-a.js")),id:"home"},{screen:s(()=>import("./TasksScreen-b.js")),id:"tasks"}]')).toEqual(['./HomeScreen-a.js'])
+    expect(homeImports('[{title:"Home",id:"home"},{screen:s(()=>import("./TasksScreen-b.js")),id:"tasks"}]')).toEqual([])
+    const odd = '[{ // Home\'s route, the first\n id: "home", description: "a } b, { c", /* the screen, it\'s lazy */ screen: s(() => import("./h-2.js")) }, { id: "tasks", screen: s(() => import("./t.js")) }]'
+    expect(homeImports(odd)).toEqual(['./h-2.js'])
+  })
+
   it('reads index.html’s module scripts in any attribute order and quoting, and leaves out the others', () => {
     const html = '<script src="./a.js" type="module"></script><script type=module src=./b.js></script><script src="./c.js"></script><script type="module">inline()</script>'
     expect(moduleScripts(html)).toEqual(['./a.js', './b.js'])
@@ -182,6 +189,11 @@ describe('a fault never passes', () => {
     expect(fault(built({ 'index.html': page('./assets/e.js'), 'assets/e.js': twice, 'assets/h1.js': 'a', 'assets/h2.js': 'b' }))).toMatch(
       /names more than one chunk for the route "home" \(\.\/h1\.js, \.\/h2\.js\)/
     )
+  })
+
+  it('is a Home route with no screen of its own, though the next route’s comes before that route’s id (P4.28b)', () => {
+    const routes = 'const R=[{title:"Home",id:"home"},{screen:s(()=>import("./t-9.js")),id:"tasks"}];'
+    expect(fault(built({ 'index.html': page('./assets/e.js'), 'assets/e.js': routes, 'assets/t-9.js': 'x' }))).toMatch(/holds no lazy import for the route "home"/)
   })
 
   it('is Home’s chunk missing', () => {

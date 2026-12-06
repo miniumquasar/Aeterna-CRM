@@ -10,9 +10,9 @@
  * Both chunks are found by reading the built files, never by a file name guessed from the source:
  *  - the entry chunk is the one module script the built index.html loads (<script type="module" src>);
  *  - Home's first chunk is the one the router's lazy import names for the route whose id is "home":
- *    in the entry chunk, the import("./…js") that follows that route's `id: "home"` and its `screen:`,
- *    before any other `id:`. It is the chunk the screen's code is in; the chunks it imports in turn
- *    are not counted with it.
+ *    in the entry chunk, the object that has `id: "home"` as its own property, read from its `{` to
+ *    its matching `}`, and in it the import("./…js") in the value of its own `screen:` (P4.28b). It
+ *    is the chunk the screen's code is in; the chunks it imports in turn are not counted with it.
  * Sizes are bytes on disk, as built (not gzipped). A budget is the size measured on the integration
  * branch's tip, rounded up to the next 50 kB, where a kB is 1,024 bytes (docs/04_TRD.md §12.7).
  *
@@ -129,16 +129,109 @@ export function moduleScripts(html) {
   return found
 }
 
+const QUOTES = '"\'`'
+
 /**
- * The chunk the route "home" loads lazily, as the entry chunk's code names it: each `id: "home"` (any
- * quote, spaced or not) followed by `screen:` and then `import("…js")`, with no other `id:` between.
- * Returns every distinct chunk so named, in the order found.
+ * Where the string that opens at `start` (its quote) closes, or -1. A backslash escapes the next character.
+ * @param {string} code
+ * @param {number} start
+ */
+function stringEnd(code, start) {
+  for (let i = start + 1; i < code.length; i++) {
+    if (code[i] === '\\') i++
+    else if (code[i] === code[start]) return i
+  }
+  return -1
+}
+
+/**
+ * Where the comment that opens at `start` (`//` or `/*`) ends, at its last character, or -1.
+ * @param {string} code
+ * @param {number} start
+ */
+function commentEnd(code, start) {
+  if (code[start + 1] === '/') return code.indexOf('\n', start)
+  const end = code.indexOf('*/', start + 2)
+  return end < 0 ? -1 : end + 1
+}
+
+/**
+ * The own property of an object literal: its key (null for a spread, a method or a shorthand), where
+ * the property starts, and the text of its value.
+ * @typedef {{ key: string | null, at: number, value: string }} Property
+ */
+
+/**
+ * The object literal whose `{` is at `open`, read forwards with strings and comments skipped: where it
+ * closes and its own properties, those at its own depth. Null when it is not closed by a `}`.
+ * @param {string} code
+ * @param {number} open
+ * @returns {{ close: number, props: Property[] } | null}
+ */
+function objectAt(code, open) {
+  /** @type {Property[]} */
+  const props = []
+  let start = open + 1
+  const property = (/** @type {number} */ end) => {
+    const text = code.slice(start, end)
+    const lead = /^(?:\s+|\/\/[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/.exec(text)?.[0] ?? ''
+    const body = text.slice(lead.length)
+    if (body.trim() === '') return
+    const key = /^(?:([A-Za-z_$][\w$]*)|(["'])([^"'\\]*)\2)\s*:/.exec(body)
+    props.push({ key: key ? (key[1] ?? key[3]) : null, at: start + lead.length, value: key ? body.slice(key[0].length) : body })
+  }
+  let depth = 0
+  for (let i = open + 1; i < code.length; i++) {
+    const c = code[i]
+    if (QUOTES.includes(c)) i = stringEnd(code, i)
+    else if (c === '/' && (code[i + 1] === '/' || code[i + 1] === '*')) i = commentEnd(code, i)
+    else if ('([{'.includes(c)) depth++
+    else if (')]}'.includes(c) && depth > 0) depth--
+    else if (')]}'.includes(c) || (c === ',' && depth === 0)) {
+      if (c !== ',' && c !== '}') return null
+      property(i)
+      if (c === '}') return { close: i, props }
+      start = i + 1
+    }
+    if (i < 0) return null
+  }
+  return null
+}
+
+/**
+ * The object literal that has the property starting at `at` as one of its own: the nearest `{` before
+ * it whose object, read forwards, holds a property starting there. Null when there is none.
+ * @param {string} code
+ * @param {number} at
+ */
+function ownerOf(code, at) {
+  for (let open = code.lastIndexOf('{', at), tries = 0; open >= 0 && tries < 64; open = open > 0 ? code.lastIndexOf('{', open - 1) : -1, tries++) {
+    const object = objectAt(code, open)
+    if (object && object.close > at && object.props.some((p) => p.at === at)) return object
+  }
+  return null
+}
+
+/**
+ * The chunk the route "home" loads lazily, as the entry chunk's code names it. For each `id: "home"`
+ * (any quote, spaced or not), the object that has it as its own property is read from its `{` to its
+ * matching `}`, and the chunk is the `import("…js")` in the value of that object's own `screen:`,
+ * whatever order the properties come in. An object with an id "home" and no screen of its own is a
+ * place to go, not a route, and is passed over. Returns every distinct chunk so named, in the order found.
  * @param {string} code
  * @returns {string[]}
  */
 export function homeImports(code) {
-  const route = /\bid\s*:\s*(["'`])home\1(?:(?!\bid\s*:)[\s\S])*?\bscreen\s*:(?:(?!\bid\s*:)[\s\S])*?\bimport\s*\(\s*(["'`])([^"'`\s]+?\.m?js)\2\s*\)/g
-  return [...new Set([...code.matchAll(route)].map((m) => m[3]))]
+  /** @type {string[]} */
+  const found = []
+  for (const id of code.matchAll(/\bid\s*:\s*(["'`])home\1/g)) {
+    const object = ownerOf(code, id.index)
+    if (!object?.props.some((p) => p.key === 'id' && p.at === id.index)) continue
+    for (const p of object.props) {
+      if (p.key === 'screen') for (const m of p.value.matchAll(/\bimport\s*\(\s*(["'`])([^"'`\s]+?\.m?js)\1\s*\)/g)) found.push(m[2])
+    }
+  }
+  return [...new Set(found)]
 }
 
 /**
@@ -163,7 +256,7 @@ export function measure(dir) {
   const entryBytes = sizeOf(entryPath, `the entry chunk ${entryFile}, which index.html names,`)
   const named = homeImports(readText(entryPath, `the entry chunk ${entryFile}`))
   if (named.length === 0) {
-    throw new Fault(`the entry chunk ${entryFile} holds no lazy import for the route "home" (an id: "home", then screen:, then import("…js"), before another id:)`)
+    throw new Fault(`the entry chunk ${entryFile} holds no lazy import for the route "home" (an object with its own id: "home" and a screen: whose value is an import("…js"))`)
   }
   if (named.length > 1) throw new Fault(`the entry chunk ${entryFile} names more than one chunk for the route "home" (${named.join(', ')}), so which Home loads first is not clear`)
   const homePath = inBuild(root, dirname(entryPath), named[0], `the chunk the route "home" imports`)
