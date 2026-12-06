@@ -192,6 +192,7 @@ describe('the release workflow', () => {
     expect(wf).toMatch(/^on:\n {2}push:\n {4}branches: \['\*\*'\]\n {4}tags: \['v\*'\]\n {2}pull_request:\n {2}workflow_dispatch:/m)
     expect(job('checks')).toMatch(/^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}os: \[ubuntu-latest, windows-latest\]\n {4}runs-on: \$\{\{ matrix\.os \}\}\n(?: {4}.*\n)*? {4}defaults:\n {6}run:\n {8}shell: bash\n/m)
     for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test -- --coverage']) expect(job('checks')).toContain(`- run: ${step}\n`)
+    expect(job('checks')).toContain("\n    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 30 }}\n")
     expect(wf).toMatch(/^permissions:\n {2}contents: read$/m)
   })
 
