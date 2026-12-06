@@ -226,6 +226,15 @@ describe('a package that can’t be given a notice', () => {
 })
 
 describe('electron-builder’s afterPack hook', () => {
+  it('is the script, named in electron-builder.yml and, by its full path, by the Linux cross-build, whose staging copy has no scripts/ (P4.27d)', async () => {
+    expect(readFileSync(join(ROOT, 'electron-builder.yml'), 'utf8')).toMatch(/^afterPack: \.\/scripts\/release\/notices\.mjs$/m)
+    expect(typeof afterPack).toBe('function')
+    const cross = readFileSync(join(ROOT, 'scripts', 'release', 'build-win-on-linux.mjs'), 'utf8')
+    expect(cross).toContain("    `-c.afterPack=${join(root, 'scripts', 'release', 'notices.mjs')}`,\n")
+    expect(cross.indexOf('-c.afterPack=')).toBeGreaterThan(cross.indexOf("'electron-builder', '--win'"))
+  })
+
+
   const context = (appOutDir: string, electronPlatformName: string): object => ({ appOutDir, electronPlatformName, packager: { appInfo: { productFilename: 'AETERNA CRM' } } })
 
   it('writes the notices into the app’s folder on Windows and Linux, beside Electron’s two files', async () => {
