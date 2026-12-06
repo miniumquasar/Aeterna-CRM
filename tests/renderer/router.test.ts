@@ -37,6 +37,18 @@ describe('the router', () => {
     expect(hashToLocation('')).toBeNull()
   })
 
+  it('reads the parameters without writing a property the address names (P1.15a)', () => {
+    const found = hashToLocation('#/clientFile?__proto__=x&constructor=y&prototype=z&clientId=42')
+    expect(found).toEqual({ id: 'clientFile', params: { clientId: 42 } })
+    const params = found?.params ?? {}
+    expect(Object.getPrototypeOf(params)).toBe(Object.prototype)
+    for (const name of ['__proto__', 'constructor', 'prototype']) expect(Object.hasOwn(params, name), name).toBe(false)
+    expect(params.constructor).toBe(Object)
+    // A name given twice keeps its last value, and its first place, as before.
+    expect(hashToLocation('#/clientFile?tab=aml&clientId=7&tab=hmrc')).toEqual({ id: 'clientFile', params: { tab: 'hmrc', clientId: 7 } })
+    expect(Object.keys(hashToLocation('#/clientFile?tab=aml&clientId=7&tab=hmrc')?.params ?? {})).toEqual(['tab', 'clientId'])
+  })
+
   it('goes back and forward', () => {
     navigate('clients')
     navigate('clientFile', { clientId: 7 })

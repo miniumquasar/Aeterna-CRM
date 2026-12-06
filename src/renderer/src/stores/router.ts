@@ -25,12 +25,22 @@ export function locationToHash(location: RouteLocation): string {
   return `#/${location.id}${query ? `?${query}` : ''}`
 }
 
+/** Names no route's parameter has, which on an object reach its prototype or what every object has. */
+const UNSAFE_PARAMS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
+
+/**
+ * The route the address names, or null. Its parameters are gathered in a Map
+ * and made into an object by Object.fromEntries, so no property is written
+ * under a name the address chooses (P1.15a; CodeQL's remote property injection).
+ */
 export function hashToLocation(hash: string): RouteLocation | null {
   const m = /^#\/([A-Za-z]+)(?:\?(.*))?$/.exec(hash)
   if (!m) return null
-  const params: Record<string, string | number> = {}
-  for (const [k, v] of new URLSearchParams(m[2] ?? '')) params[k] = /^-?\d+$/.test(v) && v.length < 16 ? Number(v) : v
-  return resolveLocation(m[1], params)
+  const params = new Map<string, string | number>()
+  for (const [k, v] of new URLSearchParams(m[2] ?? '')) {
+    if (!UNSAFE_PARAMS.has(k)) params.set(k, /^-?\d+$/.test(v) && v.length < 16 ? Number(v) : v)
+  }
+  return resolveLocation(m[1], Object.fromEntries(params))
 }
 
 /**
