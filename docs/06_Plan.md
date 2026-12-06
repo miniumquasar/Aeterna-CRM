@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 135 of 135 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 135 of 136 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 70 of 71 done |
-| **All** | | **1532 of 1543 done** |
+| **All** | | **1532 of 1544 done** |
 | Build order | The owner's actions A1–A18 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 42 done |
 
 ---
@@ -925,6 +925,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `fix/scan-and-codeql-alerts`
   - Commit: `fix(navigation): read the address's parameters without writing a property it names`
   - Note: Built: `hashToLocation()` (`src/renderer/src/stores/router.ts:36-45`) gathers the address's parameters in a `Map<string, string | number>`, skipping any named in `UNSAFE_PARAMS` (`__proto__`, `constructor`, `prototype`, `:29`), and passes `Object.fromEntries(params)` to `resolveLocation`; numbers are read as before (`/^-?\d+$/`, under 16 characters), and a name given twice keeps its last value in its first place, as plain assignment did. Not a prototype pollution before: the only values written were strings and numbers, which `__proto__`'s setter ignores; the alert's risk was a parameter shadowing what every object has. `tests/renderer/router.test.ts`: 1 new test (18): `#/clientFile?__proto__=x&constructor=y&prototype=z&clientId=42` reads as `{ clientId: 42 }`, with `Object.prototype` as its prototype, none of the three as an own property and `params.constructor` still `Object`; a repeated name keeps its last value in its first place. Seen to fail with the old loop in the working copy (1 of 18: the three names came back as 3 parameters), restored. `02_AppFlow.md` (the router paragraph) says the three names are dropped and the rest gathered in a `Map`. Whether CodeQL agrees is seen only once code scanning runs again (OD-124 (b), A18). Gates on 86db4e4: `npm run typecheck` (node, web, scripts) passes; `eslint --max-warnings 0` on both files, 0 problems; `npm test -- tests/renderer/router.test.ts` 18 passed; the pre-commit hook passed (secret scan, typecheck, lint, related tests: 61 files, 847 passed).
+
+- [ ] P1.15b Open the bundled spelling dictionary once, and measure and copy it through that handle
+  - Why: GAP-TRD-21 (P1.15's CodeQL); the other CodeQL alert in shipped code (`js/file-system-race`, "Potential file system race condition", check run 146248929068 on `e541a92`; the read-only audit of 6 Dec 2026, findings CI-06 and records-04). `installDictionary()` (`src/main/release/spellcheck.ts:57-64`) checks the bundled dictionary with `existsSync` and `statSync` (`:58-59`) and then reads it again by its name (`readFileSync(plan.source)`, `:62`, columns 32-57, the alert's span), so the file copied need not be the file checked. The write is not the race: since it was written it goes through `writeFileAtomic` (a temporary file beside the target, flushed, then renamed over it). Low impact: the source is the app's own file in its install folder (`resources/dictionaries`), and the copy goes into the person's own profile.
+  - Files: `src/main/release/spellcheck.ts`, `tests/main/release/spellcheck.test.ts` (new: `fs` passed through and each call that names a path recorded, as `tests/main/connection-set-aside.test.ts` mocks it)
+  - Depends on: P1.15
+  - Acceptance: `installDictionary()` opens the source once (`openSync`; no file there gives `missing_source`), takes its size with `fstatSync` and, when the profile's copy is missing or of another size, reads it with `readFileSync` on that descriptor and writes it with `writeFileAtomic`; no other `fs` call names the source's path. The profile's copy is read once with `statSync` (missing: none there). The outcomes (`copied`, `present`, `missing_source`) and `installOfflineSpellCheck()` are unchanged, and `tests/main/release/menu-and-spellcheck.test.ts` passes unchanged. The new test fails with the old function. `04_TRD.md` §9.12 and §10.1 keep their line references right.
+  - Verify: `npm test -- tests/main/release/spellcheck.test.ts tests/main/release/menu-and-spellcheck.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/scan-and-codeql-alerts`
+  - Commit: `fix(release): open the bundled spelling dictionary once, and measure and copy it through that handle`
 
 ### 1C. Repository hygiene and documentation
 
