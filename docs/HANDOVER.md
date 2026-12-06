@@ -20,7 +20,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
 - **CI:** at this writing the newest green `Build` run on the integration branch is push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
   push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
-  Each run read with `gh run view` on 6 December. Since 18:20 UTC GitHub has refused every job for billing (A18), first on `91825f8`: push run 47684601008 and pull-request run 47684606089.
+  Each run read with `gh run view` on 6 December.
+  Since 18:19 UTC GitHub has refused every job for billing (A18): first push run 47684560853 on `432415f`, then on the integration branch push run 47684601008 and pull-request run 47684606089 on `91825f8`.
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
 - **Progress:** 1530 of 1541 plan tasks. Phase 1: 133 of 133; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
   The owner's actions and the stage steps (*Build order*): 15 of 42.
@@ -224,6 +225,8 @@ A18's first step, the account's billing, is the most urgent: GitHub runs no CI j
 - **A13:** an Apple Developer ID, before 9G.
 - **A14** and **A15:** a NAS (an x86-64 Synology "Plus", DS224+ class) and a spare Windows PC and a Mac, for P9.59's Installer pass.
 - **A16:** whether licence keys carry a number of PCs and a binding to the practice (OD-109, decided as recommended, which he may overturn), before 9E.
+- **A18:** fix the account's billing first (GitHub starts no job until then); then move the repository to an organisation on a GitHub Team or Enterprise plan, buy Code Security,
+  enable it for the repository and leave CodeQL's default setup off; `.github/workflows/codeql.yml` is the advanced setup (OD-124 (b)). Then tell the developer the organisation's name.
 - **S5.1** and **S5.2:** a fresh sandbox secret, the old one deleted, then the sandbox secrets stored in GitHub (`docs/HMRC.md` §10). The plan put S5.1 before P8.20, which is built, so S5.1 is overdue.
   Keep the secret in a password manager, never in the repository, a document or a chat.
 
@@ -231,15 +234,18 @@ Real HMRC data can flow only after the sandbox credentials (S5.2, before P8.96) 
 
 **GitHub billing and the Actions budget (OD-18).** The owner restored billing on 22 November 2026, but from 22:57 UTC that day GitHub refused every job before it started, first on `fix/screen-states` (45080532369):
 "The job was not started because an Actions budget is preventing further use" (on the integration branch from 23:18 UTC to 19:23 UTC on 23 November, push runs 45082509215 to 45248410417, read with `gh run view`). Runs on other branches were refused the same way on 22, 23, 24 and 30 November (the last, 46381488352);
-no run was started between 30 November 08:24 UTC and 2 December 07:47 UTC, and jobs have started since (46835598883 the first).
+no run was started between 30 November 08:24 UTC and 2 December 07:47 UTC, and jobs started again from 46835598883.
+From about 18:19 UTC on 6 December GitHub has again refused every job before it started, "The job was not started because recent account payments have failed or your spending limit needs to be increased":
+first push run 47684560853 on `432415f`, then 47684601008 and 47684606089 on `91825f8`. Fixing it is A18's first step.
 The budget may need raising for the Windows runs, because Windows minutes count double. In push run 47656725947 the Linux leg took 17.3 minutes and the Windows leg 23.4, about 64 minutes of the budget.
 Pull request #1 runs the same again for each push to the integration branch, and a run started by hand with the installers adds the installer job (26.6 minutes in run 47637620776, about 53 more).
 This session cannot read the account's usage: it is under Settings → Billing and licensing. If GitHub refuses to start a job for billing or a spending limit, the work stops there until the owner raises it.
 
-**CodeQL (OD-124).** `.github/workflows/codeql.yml` runs on every push to the integration branch and every pull request, and every run fails at its upload: "Code scanning is not enabled for this repository".
+**CodeQL (OD-124).** `.github/workflows/codeql.yml` runs on every push to the integration branch and every pull request,
+and every run that started failed at its upload: "Code scanning is not enabled for this repository" (since 18:19 UTC on 6 December, refused for billing before starting).
 On `e09f6e0` that was push run 47677875047 and pull-request run 47677879085. Its weekly schedule has never run, because `main` lacks the workflow. Nothing in the app or the release depends on it.
 The owner decided (b) on 6 December 2026, in his words "I'll buy Code Security": the workflow stays, and he does A18
-(billing, an organisation on a Team or Enterprise plan, Code Security, code scanning with this workflow as the advanced setup and the default setup off).
+(billing, an organisation on a Team or Enterprise plan, Code Security enabled for the repository, and CodeQL's default setup off, so that this workflow is the advanced setup).
 
 **`CLAUDE.md` and `.cursorrules`.** On the integration branch both lack P9.40d's change (`3aeee38`, 24 November 2026), which widens the third exception to block 9D.
 `git diff --stat origin/claude/aeterna-crm-build origin/docs/part-b-records -- CLAUDE.md .cursorrules` shows 2 lines changed in each file. The owner said he would restore them himself; build sessions may not edit either file.
