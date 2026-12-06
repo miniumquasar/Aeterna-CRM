@@ -1,12 +1,15 @@
 /**
- * "Own agent" from the firm's own name (P7.10b, P7.10c; C6.10). The
+ * "Own agent" from the firm's own name (P7.10b, P7.10c, P7.10g; C6.10). The
  * vocabulary names no practice: an agent field is the practice itself when
- * it is one of the words any practice uses for itself, or the name of the
- * firm that imports (Settings → Firm details), compared by name key with or
- * without its legal form. Every firm here is made up.
+ * it is one of the words any practice uses for itself, or the Firm name or
+ * Trading name of the firm that imports (Settings → Firm details), compared
+ * by name key with or without its legal form. Every firm here is made up.
  */
 import { describe, expect, it } from 'vitest'
 import { OWN_PRACTICE_WORDS, filingRoute, filingRouteFor } from '@main/import/adapters/master-workbook.vocab'
+import { previewImport } from '@main/import/pipeline'
+import { createTestDb } from '../../helpers/db'
+import { fixtureFile, NOW, TODAY } from './helpers'
 
 const FIRM = 'Hollin & Marsh Accountants Limited'
 
@@ -71,5 +74,45 @@ describe('own agent with no usable firm name', () => {
       for (const field of ['Ltd', 'Limited', 'LLP', 'PLC', 'Jones Ltd']) expect(route(field), `${firm}: ${field}`).toBe('other_agent')
       expect(route('Own agent'), firm).toBe('own_agent')
     }
+  })
+})
+
+describe('own agent from the firm’s trading name', () => {
+  const LEGAL = 'Northgate Holdings Limited'
+  const route = filingRouteFor(LEGAL, FIRM)
+
+  it('reads the trading name, with or without a legal form, as own agent, and the Firm name still', () => {
+    for (const spelling of ['Hollin & Marsh Accountants Limited', 'Hollin and Marsh Accountants', 'HOLLIN & MARSH ACCOUNTANTS LLP', 'Northgate Holdings Ltd', 'northgate holdings']) {
+      expect(route(spelling), spelling).toBe('own_agent')
+    }
+  })
+
+  it('reads a third name as other agent', () => {
+    for (const other of ['Jones & Co Ltd', 'Northgate Accountants Ltd']) expect(route(other), other).toBe('other_agent')
+  })
+
+  it('takes nothing from a blank trading name', () => {
+    for (const blank of [null, undefined, '', '   ', 'Ltd']) {
+      const firmOnly = filingRouteFor(LEGAL, blank)
+      expect(firmOnly('Northgate Holdings'), String(blank)).toBe('own_agent')
+      expect(firmOnly(FIRM), String(blank)).toBe('other_agent')
+      expect(firmOnly(''), String(blank)).toBe('unknown')
+      expect(firmOnly('Own agent'), String(blank)).toBe('own_agent')
+    }
+  })
+})
+
+describe('own agent from Firm details in an import', () => {
+  /** The fabricated workbook's own-agent route ('Test Practice; Software filing', C0002) as a preview reads it with these Firm details. */
+  async function routes(tradingName: string | null): Promise<string[]> {
+    const { db } = createTestDb({ firmName: 'Northgate Holdings Limited' })
+    db.prepare('UPDATE firm SET trading_name = ? WHERE id = 1').run(tradingName)
+    const { bundle } = await previewImport(db, await fixtureFile(), { today: TODAY }, NOW)
+    return bundle.saRegistrations.find((r) => r.clientKey === 'C0002')!.filingRoutes
+  }
+
+  it('reads a practice recorded only as the trading name as own agent, and as other agent without it', async () => {
+    expect(await routes('Test Practice LLP')).toEqual(['own_agent', 'software'])
+    expect(await routes(null)).toEqual(['other_agent', 'software'])
   })
 })
