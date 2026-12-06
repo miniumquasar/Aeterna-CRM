@@ -13,9 +13,11 @@
  * IPv6 address, where Ollama doesn't listen, and the app would wrongly say
  * it isn't running.
  *
- * The address has no password, so before anything is asked of it the
- * program listening there is verified as Ollama (verify.ts, GAP-TRD-19):
- * otherwise the status is "not_verified" and nothing is sent.
+ * The address has no password, so before anything but its version (which
+ * carries no practice data) is asked of it, the program listening there is
+ * verified as Ollama (verify.ts, GAP-TRD-19): otherwise the status is
+ * "not_verified" and nothing is sent. When nothing answers the version, the
+ * check isn't started: Ollama isn't running (P4.25c, P4.25d).
  */
 import { existsSync } from 'node:fs'
 import { request } from 'node:http'
@@ -122,6 +124,22 @@ function call(method: 'GET' | 'POST', path: string, body: unknown, timeoutMs: nu
     req.on('error', reject)
     req.end(payload)
   })
+}
+
+/**
+ * Whether anything answers on the address, asked before the program check
+ * (P4.25c, P4.25d): the version carries no practice data. When nothing
+ * answers, Ollama isn't running and the check isn't started, which on Windows
+ * starts PowerShell (0.7 to 3.7 seconds on GitHub's machine). Anything that
+ * answers is still checked before it is asked for anything else.
+ */
+async function answers(): Promise<boolean> {
+  try {
+    await call('GET', '/api/version', undefined, 2500)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Whether a downloaded model is the one asked for ("llama3.1" means "llama3.1:latest"). */
@@ -273,12 +291,19 @@ export function pullModel(model: string, onProgress: (p: AiPullProgress) => void
       req.on('error', () => finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Failed', error: OLLAMA_MISSING }))
       req.end(payload)
     }
-    // Nothing is asked of the address until its program is verified as Ollama.
-    void verifyResponder().then((check) => {
-      if (cancelled) finish({ status: 'Cancelled', error: null })
-      else if (!check.ok) void refusalText(check.reason).then((error) => finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Failed', error }))
-      else start()
-    })
+    // Nothing is asked of the address until its program is verified as Ollama, and nothing answering is
+    // refused at once, without the check (P4.25d). A cancel before the version answers, or before the check
+    // finishes, starts nothing more.
+    void (async () => {
+      const up = await answers()
+      if (cancelled) return finish({ status: 'Cancelled', error: null })
+      if (!up) return finish({ status: 'Failed', error: OLLAMA_MISSING })
+      const check = await verifyResponder()
+      if (cancelled) return finish({ status: 'Cancelled', error: null })
+      if (check.ok) return start()
+      const error = await refusalText(check.reason)
+      finish(cancelled ? { status: 'Cancelled', error: null } : { status: 'Failed', error })
+    })()
   })
   return {
     done,
@@ -293,15 +318,10 @@ export function pullModel(model: string, onProgress: (p: AiPullProgress) => void
  * The models downloaded to this computer, for the model choice in Settings.
  * The address is asked for its version first, as ollamaStatus does: when
  * nothing answers, Ollama isn't running, and the program check isn't started
- * (on Windows it starts PowerShell, which took 0.7 to 3.7 seconds on GitHub's
- * machine, and Settings → Assistant waits for this list; P4.25c).
+ * (Settings → Assistant waits for this list; P4.25c).
  */
 export async function listModels(timeoutMs = 5000): Promise<{ ok: true; models: string[] } | { ok: false; error: string }> {
-  try {
-    await call('GET', '/api/version', undefined, 2500)
-  } catch {
-    return { ok: false, error: OLLAMA_MISSING }
-  }
+  if (!(await answers())) return { ok: false, error: OLLAMA_MISSING }
   const check = await verifyResponder()
   if (!check.ok) return { ok: false, error: await refusalText(check.reason) }
   try {
@@ -324,7 +344,9 @@ export class LocalAiError extends Error {
 
 /** One answer from the model. Rejects with a LocalAiError whose message can be shown as it is. */
 export async function generate(model: string, prompt: string, timeoutMs = 90_000): Promise<string> {
-  // The practice's context is in the prompt: it goes only to a verified Ollama.
+  // The practice's context is in the prompt: it goes only to a verified Ollama. Nothing answering is
+  // refused at once, without the check (P4.25d).
+  if (!(await answers())) throw new LocalAiError(OLLAMA_MISSING)
   const check = await verifyResponder()
   if (!check.ok) throw new LocalAiError(await refusalText(check.reason))
   let reply: { status: number; text: string }

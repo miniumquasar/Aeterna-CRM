@@ -78,10 +78,14 @@ publish: null
 
 # The third-party notices a firm reads, THIRD-PARTY-NOTICES.txt: every component
 # the app ships (app.asar's packages, Electron, the libraries Vite bundles), each
-# with its licence's text. Written into the app's folder, beside Electron's own
-# LICENSE.electron.txt and Chromium's LICENSES.chromium.html, after app.asar is
-# built and before the installer is made, so the installer carries it; a shipped
-# package with no licence to give stops the build (docs/04_TRD.md section 12.5).
+# with its licence and the licence's text where it has one. Written into the
+# app's folder, beside Electron's own LICENSE.electron.txt and Chromium's
+# LICENSES.chromium.html, after app.asar is built and before the installer is
+# made, so the installer carries it. A shipped package the script can give no
+# notice for stops the build, as one with no licence id, no licence file and
+# no entry in its settled table (SETTLED) does; docs/04_TRD.md section 12.5
+# lists every case. buffers@0.1.1, which states no licence, ships settled
+# there as NONE (OD-123, open).
 afterPack: ./scripts/release/notices.mjs
 
 # Anti-tamper: electron-builder flips these switches in the packaged binary

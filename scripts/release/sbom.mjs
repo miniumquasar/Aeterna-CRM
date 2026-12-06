@@ -27,9 +27,9 @@
  * "required", whatever npm said of the copy it described ("optional" and development for what only dev tools use).
  */
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
@@ -236,7 +236,22 @@ function main() {
   console.log(`SBOM: ${bom.components.length} packages (${new Set(packed).size} packed in app.asar, Electron, ${new Set(bundled).size} bundled into out/) in ${out}`)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+/**
+ * Whether Node runs this file itself, by any path to it (P4.27j): Node gives import.meta.url as the file's real path,
+ * so both real paths are compared, never the path as typed, as notices.mjs and scripts/gate.mjs do. Through a
+ * symlinked folder or file (a Windows junction, macOS's /tmp) the old comparison wrote nothing and exited 0 without
+ * a word. On a subst drive the real paths match too: realpathSync.native takes both to the drive behind it (P4.27ja).
+ */
+function isMain() {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isMain()) {
   try {
     main()
   } catch (err) {

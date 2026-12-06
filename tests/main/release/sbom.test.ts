@@ -3,8 +3,9 @@
  * ships is read from the packaged app's app.asar, Electron, and the devDependencies the source imports (Vite bundles
  * them into out/); each comes with npm's own record of it, and a shipped package npm has no record of stops the run.
  */
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -175,6 +176,25 @@ describe('the SBOM written from npm’s records', () => {
 
   it('stops, naming them, when npm has no record of a package that ships', () => {
     expect(() => shippedBom(whole, ['zod@3.25.76', 'react@18.2.0', 'electron@42.11.18'], app)).toThrow('npm sbom has no record of 2 package(s) that ship: electron@42.11.18, react@18.2.0')
+  })
+})
+
+describe('the command started through a link (P4.27j)', () => {
+  /** Links into the repository, each taken away by itself first: on Windows a recursive removal goes through a junction and empties what it names. */
+  const links: string[] = []
+  afterEach(() => {
+    for (const link of links.splice(0)) unlinkSync(link)
+  })
+
+  it('runs through a symlinked folder (a junction on Windows) as by its own path, printing its usage line and exiting 2, never exiting 0 without a word', () => {
+    const link = join(tempDir('sbom-link-'), 'release')
+    symlinkSync(join(ROOT, 'scripts', 'release'), link, 'junction')
+    links.push(link)
+    const usage = 'Usage: node scripts/release/sbom.mjs <unpacked app folder> <output folder>\n'
+    for (const script of [join(ROOT, 'scripts', 'release', 'sbom.mjs'), join(link, 'sbom.mjs')]) {
+      const r = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+      expect([script, r.status, `${r.stdout}${r.stderr}`]).toEqual([script, 2, usage])
+    }
   })
 })
 
