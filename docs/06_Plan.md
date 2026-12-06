@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 133 of 133 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 133 of 134 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 70 of 71 done |
-| **All** | | **1530 of 1541 done** |
+| **All** | | **1530 of 1542 done** |
 | Build order | The owner's actions A1–A18 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 42 done |
 
 ---
@@ -499,6 +499,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `chore(repo): refuse saved recovery and vault sheets in the secret scan`
   - Note: confirmed while doing P1.16b: a recovery sheet printed with the app's `printToPDF` options (`src/main/backup/platform.ts:114`) and made-up details holds neither its warning nor its heading, raw or inflated; its words are font glyph codes.
   - Note: The secret scan refuses any *.pdf with the reason 'a PDF (the recovery and vault sheets are saved as PDFs)'; the warning check stays for text copies. Gates on ccbc36b: npm run gate (typecheck, lint, related tests) pass; scan --all passes and a staged PDF is refused.
+
+- [ ] P1.3b Refuse other spreadsheets, CSV exports, databases, `.env` and key files, private keys and GitHub tokens in the secret scan
+  - Why: GAP-TRD-20; `CLAUDE.md` "Secrets and client data" ("treat it as if public"); finding S2 of the read-only audit of 6 Dec 2026. The scan refuses six kinds only (`scripts/secret-scan.mjs:26`, `reasonToRefuse()` at `:39-60`): the database key file, the signing key folder, `.xlsx`/`.xlsm`, any PDF, a signing key in JSON and a printed sheet. It lets through other spreadsheets and CSV exports of client data (`.xls`, `.csv`, `.ods`, `.numbers`), database files (`.gitignore` keeps `*.db` out, but `git add -f` gets past it), `.env` files, key and certificate files (the Windows code-signing certificate is a `.pfx`, `WIN_CSC_LINK`), a PEM private key pasted into any file, an Ed25519 private key in base64 outside the development key, and GitHub tokens.
+  - Files: `scripts/secret-scan.mjs`, `tests/repo/secret-scan.test.ts`
+  - Depends on: P1.3a, P4.1
+  - Acceptance: the scan also refuses, each with its reason: `.xls`, `.ods` and `.numbers` (a file, or a package folder) as spreadsheets; `.csv`; `.db`, `.db-wal`, `.db-shm`, `.db-journal`, `.sqlite` and `.sqlite3`; `.env` and `.env.*`; `.pem`, `.key`, `.p12` and `.pfx`; any file holding a `-----BEGIN … PRIVATE KEY-----` block; any file outside `tools/licence-generator/dev/` holding the base64 DER header that starts every Ed25519 PKCS #8 private key (`MC4CAQAw…`); and any file holding a GitHub token (`ghp_`, `gho_`, `ghu_`, `ghs_` or `ghr_` and 36 letters or digits, or `github_pat_` and at least 22 more). `git ls-files` lists none of these kinds before the change, no `.env.example` and no certificate fixture (the SMTP tests make theirs at run time, `tests/main/comms/test-cert.ts`), so the only exception is the development key's folder. `tests/repo/secret-scan.test.ts` has a refused case for each kind and allowed cases for what is close to one but holds no secret (a public key, a certificate, a token's prefix alone, the development folder, the SMTP tests' certificate maker); none of its made-up secrets is written out in one piece, so it passes its own scan. `node scripts/secret-scan.mjs --all` passes on the tree; `04_TRD.md` §9.15 lists what the scan refuses. No new dependency.
+  - Verify: `npm test -- tests/repo/secret-scan.test.ts`, `node scripts/secret-scan.mjs --all`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/scan-and-codeql-alerts`
+  - Commit: `chore(repo): refuse other spreadsheets, databases, .env and key files, private keys and GitHub tokens in the secret scan`
 
 - [x] P1.4 Run CI on every branch, scan for secrets and build in the checks job — 9d92e38
   - Why: R-01; GAP-TRD-21 (`push` runs only on `main` and tags, `.github/workflows/build.yml`); GAP-TRD-20 (the secret scan runs only in the local hook); `CLAUDE.md` "One Feature = One Branch"
