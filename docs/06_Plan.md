@@ -9134,7 +9134,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: as P4.30
   - Files: `docs/PASSES.md`
   - Depends on: P4.30
-  - Acceptance: an *Installer* row per Windows version with the result of each checklist item; any failure becomes a task here before release.
+  - Acceptance: an *Installer* row per Windows version with the result of each checklist item, run on the installer P4.32's *Installer* row records: the Windows machine's, from a `Build` run started by hand with the installers on the release commit (`RELEASING.md` §2; §3a, *Before you start*), with its SHA-256 from that run's `SHA256SUMS.txt`; any failure becomes a task here before release. Was: an *Installer* row per Windows version with the result of each checklist item; any failure becomes a task here before release.
   - Verify: the checklist itself
   - Branch: integration branch (record only)
   - Commit: `docs(passes): record the real-Windows checklist runs`
@@ -9143,8 +9143,8 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Why: `CLAUDE.md` "Passes"; GAP-TRD-21 (green on the release commit)
   - Files: `docs/PASSES.md`
   - Depends on: every task above
-  - Acceptance: on the release commit: CI green on both operating systems, a *Full check* row (`npm run build`, `npm run smoke -- --flows`, budget, coverage floors) and an *Installer* row.
-  - Verify: `npm run build`, `npm run smoke -- --flows`, `npm run budget`, `npm test -- --coverage`, `npm run dist:win:linux`
+  - Acceptance: on the release commit: CI green on both operating systems, a *Full check* row (`npm run build`, `npm run smoke -- --flows`, budget, coverage floors) and an *Installer* row for the installer P4.31's checklist ran on: the `windows` job's, from a `Build` run started by hand with the installers on the release commit, which its download's `SHA256SUMS.txt` matches (`RELEASING.md` §2 and §4), as P4.29 recorded pass 316's. Was: on the release commit: CI green on both operating systems, a *Full check* row (`npm run build`, `npm run smoke -- --flows`, budget, coverage floors) and an *Installer* row.
+  - Verify: `npm run build`, `npm run smoke -- --flows`, `npm run budget`, `npm test -- --coverage`; the `Build` run started by hand on the release commit (Actions → *Build* → *Run workflow*, *Build the installer* ticked) green in every job, and its download `AETERNA-CRM-windows-x64` fetched with `gh run download` and checked with `sha256sum -c SHA256SUMS.txt`. Was: `npm run build`, `npm run smoke -- --flows`, `npm run budget`, `npm test -- --coverage`, `npm run dist:win:linux`
   - Branch: integration branch (record only)
   - Commit: `docs(passes): record the release-candidate checks`
 
