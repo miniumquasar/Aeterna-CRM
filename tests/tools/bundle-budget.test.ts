@@ -5,7 +5,8 @@
  * (an index.html loading one module script, and an entry chunk whose routes array names each screen's
  * chunk in a lazy import, as Vite writes it, spaced or minified), and run as a command, so its exit
  * status is tried too: 0 passes, 1 is a chunk over its budget, 2 is a fault, and a fault never passes.
- * The chunks get made-up names, so the script is seen to find them by reading the files.
+ * The chunks get made-up names, so the script is seen to find them by reading the files. What
+ * npm run budget runs, and CI's step that runs it after each app build (P4.28a), are held too.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -256,6 +257,17 @@ describe('the command', () => {
   it('is what npm run budget runs, with nothing after it, so CI’s step fails when the script does (P4.28c)', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
     expect(pkg.scripts.budget).toBe('node scripts/release/bundle-budget.mjs')
+  })
+
+  it('runs in CI as the step straight after each app build of the checks job, with nothing on it to switch it off, so before xvfb and the smoke test (P4.28a, P4.28e, P4.28f)', () => {
+    const wf = readFileSync(join(ROOT, '.github', 'workflows', 'build.yml'), 'utf8')
+    const c = /^ {2}checks:\n((?: {4}.*\n|\n)+)/m.exec(wf)?.[1] ?? ''
+    const steps = c.split(/\n(?= {6}- )/)
+    const builds = steps.flatMap((s, i) => (/^ {6}- run: npx electron-vite build$/m.test(s) ? [i] : []))
+    expect(builds.length).toBeGreaterThan(0)
+    for (const i of builds) expect((steps[i + 1] ?? '').replace(/\n *(?:#[^\n]*)?(?=\n|$)/g, '')).toMatch(/^ {6}- (?:name: [^\n]+\n {8})?run: npm run budget$/)
+    expect(c.search(/^\s+run: npm run budget$/m)).toBeLessThan(c.search(/^\s+run: command -v xvfb-run/m))
+    expect(wf.slice(0, Math.max(0, wf.indexOf('\nname: Build'))).replace(/\n#\s*/g, ' ')).toContain('the app build and its size budget (scripts/release/bundle-budget.mjs)')
   })
 
   it('exits 0 with each within its budget, printing each with its size and budget', () => {

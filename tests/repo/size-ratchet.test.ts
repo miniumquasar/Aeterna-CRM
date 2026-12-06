@@ -75,7 +75,7 @@ const LARGE_FILES: Readonly<Record<string, number>> = {
   'tests/main/integrations/hmrc/preview.test.ts': 845,
   'tests/main/integrations/hmrc/sync.test.ts': 1205,
   'tests/main/migrate.test.ts': 1399,
-  'tests/main/release/packaging.test.ts': 857,
+  'tests/main/release/packaging.test.ts': 856,
   'tests/main/schema.test.ts': 1155,
   'tests/main/startup-sync-guard.test.ts': 1176,
   'tests/renderer/import/corrections.test.tsx': 982,
