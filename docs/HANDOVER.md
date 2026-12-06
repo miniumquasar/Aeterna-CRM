@@ -20,10 +20,10 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
 - **CI:** at this writing the newest green `Build` run on the integration branch is push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
   push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
-  Each run read with `gh run view` on 6 December. This branch's merge starts the next push run.
+  Each run read with `gh run view` on 6 December. Since 18:20 UTC GitHub has refused every job for billing (A18), first on `91825f8`: push run 47684601008 and pull-request run 47684606089.
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
 - **Progress:** 1530 of 1541 plan tasks. Phase 1: 133 of 133; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
-  The owner's actions and the stage steps (*Build order*): 15 of 41.
+  The owner's actions and the stage steps (*Build order*): 15 of 42.
 - **Done since 17 November 2026 (passes 240 to 329):**
   - the owner restored GitHub billing on 22 November (OD-18), and since P4.24 every push runs the checks on Linux and on Windows. CI has not been green since without a break (each run read with `gh run view`):
     both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
@@ -57,7 +57,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 | The first practice, when the owner starts one | S4.5 and S4.7 (S4.6 is ticked); S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
 | A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59 | The owner's Installer pass with two PCs on the NAS |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E onward, Phase 10's host (none filed) | His yes, recorded under OD-113 |
-| OD-123 to OD-129 | Nothing waits on them | His answers (*Questions for the owner*) |
+| OD-123 and OD-125 to OD-129 | Nothing waits on them | His answers (*Questions for the owner*) |
+| A18, billing and GitHub Code Security (OD-124 (b)) | Every CI run; a passing CodeQL run | The account's payment fixed; the repository in an organisation with Code Security and code scanning on |
 
 ### The open rows
 
@@ -108,8 +109,6 @@ Each open question, and where it is recorded:
 
 - **OD-123**, whether `buffers@0.1.1` may ship stating no licence: the decision table in `docs/06_Plan.md` (*Owner decisions needed*), with `04_TRD.md` §13 and GAP-TRD-04.
   Nothing waits on it; until he answers, every installer ships it as option (a).
-- **OD-124**, CodeQL on a private repository: the same table, and `04_TRD.md` §12.6 item 6 and GAP-TRD-21.
-  Asked 6 December 2026; the row recommends (c), removing the workflow, or (b) if he will pay for GitHub's scanning, and rules out (a) under CodeQL's licence terms.
 - **OD-125**, whether to turn on `noUncheckedIndexedAccess` (1,897 errors) and `exactOptionalPropertyTypes` (335), the two TypeScript flags P4.15 left off: the same table, with `04_TRD.md` §3.2 and GAP-TRD-07.
   The row recommends (a), both off, until the release candidate (P4.32), then (b), `noUncheckedIndexedAccess`, if he wants the stricter check.
 - **OD-126**, whether the four fields whose `autoFocus` P4.12 removed should take the first focus (the log dialog's body, the invoice editor's first line, the receipt's amount and the time dialog's description; none ever took it).
@@ -208,8 +207,9 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 
 ## What the owner needs to do
 
-**Where the list is.** The owner's actions A1 to A17 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 269 on 6 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
-A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**. A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E.
+**Where the list is.** The owner's actions A1 to A18 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 269 on 6 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
+A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**.
+A18's first step, the account's billing, is the most urgent: GitHub runs no CI job until it is fixed. A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E.
 
 **The open owner actions**
 
@@ -238,6 +238,8 @@ This session cannot read the account's usage: it is under Settings → Billing a
 
 **CodeQL (OD-124).** `.github/workflows/codeql.yml` runs on every push to the integration branch and every pull request, and every run fails at its upload: "Code scanning is not enabled for this repository".
 On `e09f6e0` that was push run 47677875047 and pull-request run 47677879085. Its weekly schedule has never run, because `main` lacks the workflow. Nothing in the app or the release depends on it.
+The owner decided (b) on 6 December 2026, in his words "I'll buy Code Security": the workflow stays, and he does A18
+(billing, an organisation on a Team or Enterprise plan, Code Security, code scanning with this workflow as the advanced setup and the default setup off).
 
 **`CLAUDE.md` and `.cursorrules`.** On the integration branch both lack P9.40d's change (`3aeee38`, 24 November 2026), which widens the third exception to block 9D.
 `git diff --stat origin/claude/aeterna-crm-build origin/docs/part-b-records -- CLAUDE.md .cursorrules` shows 2 lines changed in each file. The owner said he would restore them himself; build sessions may not edit either file.
@@ -245,7 +247,7 @@ On `e09f6e0` that was push run 47677875047 and pull-request run 47677879085. Its
 **Worktrees on this machine.** `/home/user` holds 24 worktrees of `/home/user/aterna-crm` besides its main checkout (`git worktree list`), all on merged branches, with three scratch folders and a clone of `main` in `/home/user/aeterna-crm`.
 They are the owner's to remove if he wants; none was removed. `/home/user/wt-legal` has 155 staged, uncommitted changes on `docs/hmrc-production-readiness`: look before removing it.
 
-**Decisions.** Every decision-table row but OD-123 to OD-129 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
+**Decisions.** Every decision-table row but OD-123 and OD-125 to OD-129 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
 
 ## Loose ends
 
