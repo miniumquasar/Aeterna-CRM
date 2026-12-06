@@ -47,6 +47,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { homedir, release, tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { BUTTONS_PS1 } from './windows-dialog-buttons.mjs'
 
 export const PRODUCT = 'AETERNA CRM'
 export const EXE_NAME = `${PRODUCT}.exe`
@@ -260,7 +261,7 @@ function powershell(/** @type {string} */ script, /** @type {string[]} */ args =
 }
 
 /** Finds the app's native message box (a #32770 window of an AETERNA CRM process), screenshots the screen, and presses a button whose name starts with `click`. */
-const DIALOG_PS1 = String.raw`
+export const DIALOG_PS1 = String.raw`
 param([string]$Click = '', [int]$TimeoutSec = 60, [string]$Shot = '')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
@@ -289,28 +290,16 @@ if ($Shot) {
     $bmp.Save($Shot, [System.Drawing.Imaging.ImageFormat]::Png)
   } catch {}
 }
-$btnCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
 $txtCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
-$buttons = @($found.FindAll($Scope::Descendants, $btnCond))
-$names = @($buttons | ForEach-Object { $_.Current.Name } | Where-Object { $_ -and $_ -ne 'Close' })
 $texts = @($found.FindAll($Scope::Descendants, $txtCond) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
-$clicked = $null
-if ($Click) {
-  foreach ($b in $buttons) {
-    if ($b.Current.Name -and $b.Current.Name.StartsWith($Click)) {
-      $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-      $clicked = $b.Current.Name
-      break
-    }
-  }
-}
-@{ found = $true; title = $found.Current.Name; buttons = $names; texts = $texts; clicked = $clicked } | ConvertTo-Json -Compress
+${BUTTONS_PS1}
+@{ found = $true; title = $title; buttons = $names; texts = $texts; clicked = $clicked } | ConvertTo-Json -Compress
 `
 
 function dialog(/** @type {string} */ click, /** @type {string} */ shot, timeoutSec = 60) {
   const r = powershell(DIALOG_PS1, ['-Click', click, '-TimeoutSec', String(timeoutSec), '-Shot', shot ? join(OUT, shot) : ''])
   const d = parseDialog(r.out)
-  if (!d.found && r.err.trim()) say(`UI Automation: ${r.err.trim().slice(0, 500)}`)
+  if ((!d.found || !d.buttons.length) && r.err.trim()) say(`UI Automation: ${r.err.trim().slice(0, 1500)}`)
   return d
 }
 
@@ -715,8 +704,8 @@ async function syncFolderChecks(/** @type {string} */ exe, /** @type {string} */
   const clearStandard = () => {
     if (existsSync(dataDir)) spawnSync('cmd.exe', ['/c', 'rmdir', '/s', '/q', dataDir], { windowsHide: true })
   }
-  const launch = (/** @type {string} */ label) => {
-    const child = spawn(exe, [`--remote-debugging-port=${PORT}`], { env: { ...process.env, ...env }, stdio: 'ignore' })
+  const launch = (/** @type {string} */ label, debugPort = true) => { // a check that only looks at the stop starts the app as a user does
+    const child = spawn(exe, debugPort ? [`--remote-debugging-port=${PORT}`] : [], { env: { ...process.env, ...env }, stdio: 'ignore' })
     child.unref()
     return label
   }
@@ -760,7 +749,7 @@ async function syncFolderChecks(/** @type {string} */ exe, /** @type {string} */
       rmSync(join(practice, 'data-location.json'), { force: true })
       const before = snapshot(practice)
       writePointer(practice)
-      launch('p910-practice')
+      launch('p910-practice', false)
       const d = dialog('Quit', '08-pointer-onedrive-practice.png')
       if (!d.found) throw new Error('No message box appeared: the app was not stopped.')
       await until(() => appProcesses() === 0, 30_000)
@@ -783,7 +772,7 @@ async function syncFolderChecks(/** @type {string} */ exe, /** @type {string} */
       const made = spawnSync('cmd.exe', ['/c', 'mklink', '/J', dataDir, target], { encoding: 'utf8', windowsHide: true })
       if (made.status !== 0) throw new Error(`mklink /J failed: ${made.stdout}${made.stderr}`)
       const before = snapshot(target)
-      launch('p910-junction')
+      launch('p910-junction', false)
       const d = dialog('Quit', '09-junction-into-onedrive.png')
       if (!d.found) throw new Error('No message box appeared: the app was not stopped.')
       await until(() => appProcesses() === 0, 30_000)
@@ -804,7 +793,7 @@ async function syncFolderChecks(/** @type {string} */ exe, /** @type {string} */
       const added = reg(['add', SHAREPOINT_KEY, '/v', 'MountPoint', '/t', 'REG_SZ', '/d', library, '/f'])
       if (added.status !== 0) throw new Error(`reg add failed: ${added.stderr}`)
       writePointer(join(library, 'AETERNA'))
-      launch('p910-sharepoint')
+      launch('p910-sharepoint', false)
       const d = dialog('Quit', '10-sharepoint-library.png')
       if (!d.found) throw new Error(`No message box appeared: the library at ${library}, registered under ${SHAREPOINT_KEY}, was not recognised.`)
       record('P9.10', titles[3], PASS, `A library registered as a OneDrive sync root (${SHAREPOINT_KEY}, MountPoint ${library}) was recognised: stopped with "${d.texts[0] ?? d.title}"; buttons: ${d.buttons.join(', ')}. (OneDrive and SharePoint simulated.)`)
