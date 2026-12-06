@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `9b04c0d`; the app's code is as at `5cea89a` · **Last recorded pass:** 330, on `cad4eab` (the review of `docs/od-124-code-security`, which records OD-124 (b); the last full check is 327, on `9b04c0d`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `9b04c0d`; the app's code is as at `5cea89a` · **Last recorded pass:** 331, on `e541a92` (the public-exposure audit of 6 Dec 2026, a review; the last full check is 327, on `9b04c0d`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
