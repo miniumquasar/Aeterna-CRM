@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-checks`, from the integration branch at `5ce1041`; the app's code is as at `6b13213` · **Last recorded pass:** 314, on `27bc828` (the full check of `chore/merge-phase-4`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-checks`, from the integration branch at `5ce1041`; the app's code is as at `5798a3a` · **Last recorded pass:** 314, on `27bc828` (the full check of `chore/merge-phase-4`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 132 of 132 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 76 of 85 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 77 of 85 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 88 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 69 of 70 done |
-| **All** | | **1494 of 1513 done** |
+| **All** | | **1495 of 1513 done** |
 | Build order | The owner's actions A1–A17 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 41 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 146 (146 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 283 (282 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 469 (458 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 469 (459 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8788,7 +8788,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `ci(build): run the checks on Windows as well as Linux`
   - Note: not ticked: the lane that built it leaves the tick to the Combine stage, which ticks it on the integration branch's run (its *Verify*). Built on `ci/windows-checks` (fcc289b): `build.yml`'s `checks` job runs on a matrix of `ubuntu-latest` and `windows-latest` with `fail-fast: false` and bash on both, the xvfb install only on Linux, the smoke test and the flows on both, and one failure download per leg; `packaging.test.ts` holds the matrix, the guard and the download's name (58 of 58 pass on 12f5030). The branch's green run: Build run 47582020445 (https://github.com/miniumquasar/Aeterna-CRM/actions/runs/47582020445) on 270b666, both legs green: Linux in 15 minutes, Windows in 28 of its 30 (289 of 289 test files, 6206 tests, the coverage floors held, the smoke test, and the flows 4 of 4). The Windows leg's failures before it were each fixed at its cause in a lettered task: P1.10ba (the audit gate test's clean-up emptied `scripts/` through a junction; run 47573158487), P3.171a (a '/' separator; run 47573158487), P4.1a (git's read-only objects; run 47576534394) and P3.113b (the Deadlines screen drew its dialog afresh when the list emptied; run 47579299835).
 
-- [ ] P4.24a Give the Windows leg of the checks 45 minutes
+- [x] P4.24a Give the Windows leg of the checks 45 minutes — 5798a3a
   - Why: GAP-TRD-22; found by the review of `ci/windows-checks` (6 Dec 2026). The `checks` job has one 30-minute limit for both legs (P4.24), and its Windows leg ran in 28 min 12 s in P4.24's green run 47582020445 (1 min 36 s of it `npm ci` on a cold cache), 27 min 22 s in 47584632797 and 24 min 53 s in 47590010231, where Linux takes 15. Most of it is `npm test -- --coverage`: 1,097 s on Windows in 47590010231 (tests 78 %, import 14 %) against 11 min on Linux, the time spread over the 289 files rather than one slow file or a hang (the slowest, `malformed-input.test.ts`, 57 s), with typecheck and lint at about twice Linux's time as well: the runner is slower, not a test. Nothing has timed out, and no test or test timeout changes; but the suite grows with each task, and a slower runner, or a cold cache, would stop the leg and fail the run, where P4.24's *Acceptance* asks for both legs green on the integration branch.
   - Files: `.github/workflows/build.yml` (`checks`: `timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 30 }}`), `tests/main/release/packaging.test.ts` (the first workflow case holds the line; one line, within the 857 `tests/repo/size-ratchet.test.ts` holds the file at)
   - Depends on: P4.24
@@ -8796,6 +8796,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/main/release/packaging.test.ts tests/repo/size-ratchet.test.ts`, `npm run typecheck`, `npm run lint`; a pushed `Build` run on the commit, both legs green
   - Branch: `ci/windows-checks`
   - Commit: `ci(build): give the Windows leg of the checks 45 minutes`
+  - Note: Built: the checks job's timeout-minutes is ${{ matrix.os == 'windows-latest' && 45 || 30 }}, with a comment giving the reason; the first workflow case in packaging.test.ts holds the line (856 lines, within the 857 size-ratchet.test.ts holds it at, no line over 250 characters added); 04_TRD §12.6 gives the two limits and the durations measured. No test and no test timeout changed. Gates on 5798a3a: typecheck (node, web and scripts projects) passes; eslint on packaging.test.ts, no warnings; packaging.test.ts 59/59, workflow-gates.test.ts 2/2 and size-ratchet.test.ts 6/6; the pre-commit hook passed. Seen to fail with the line put back to timeout-minutes: 30 (the first workflow case failed, 1 of 59), then restored. Verified by the pushed Build run 47595709159 (https://github.com/miniumquasar/Aeterna-CRM/actions/runs/47595709159) on 2be2c8a, both legs green: Windows in 19 min 15 s of its 45 (290 of 290 test files, 6209 tests passed with the 1 skipped and 7 todo as before, the smoke test, and the flows 4 of 4), Linux in 19 min 8 s. Rule 3: ticked while P4.24, which its Depends on names, is not, as P4.25 was (see its note): what it needed of P4.24 was the matrix fcc289b put in build.yml on this branch; P4.24's Verify, the integration branch's run, is the Combine stage's, and if that run fails the checks job this tick is looked at again with P4.24's.
 
 - [x] P4.25 Smoke the packaged app on Windows with the sandbox on — a124b92
   - Why: GAP-TRD-23 (smoke tests the unpackaged app, `--no-sandbox` as root)
