@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `9b04c0d`; the app's code is as at `187a473` · **Last recorded pass:** 330, on `cad4eab` (the review of `docs/od-124-code-security`, which records OD-124 (b); the last full check is 327, on `9b04c0d`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `9b04c0d`; the app's code is as at `86db4e4` · **Last recorded pass:** 330, on `cad4eab` (the review of `docs/od-124-code-security`, which records OD-124 (b); the last full check is 327, on `9b04c0d`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 134 of 135 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 135 of 135 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 70 of 71 done |
-| **All** | | **1531 of 1543 done** |
+| **All** | | **1532 of 1543 done** |
 | Build order | The owner's actions A1–A18 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 42 done |
 
 ---
@@ -916,7 +916,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `ci(security): add CodeQL analysis`
   - Note: Added .github/workflows/codeql.yml: CodeQL javascript-typescript (security-extended) on pull requests, pushes to main and the integration branch and weekly, actions pinned by SHA. Gates on 7b2a7be: npm run gate (typecheck, lint, related tests) passes. The workflow run itself (or the private-repository entitlement message for 04_TRD.md §12) can only be seen on GitHub after the merge; no GitHub API access from this session. Closed: not available, as the *Acceptance* asks (recorded after the final audit of Phase 4, 6 Dec 2026; until then the tick read as if the workflow ran green). No CodeQL run has passed: `gh api 'repos/miniumquasar/Aeterna-CRM/actions/workflows/codeql.yml/runs?status=success' --jq .total_count` gives 0 of 342 runs (11 Nov to 6 Dec 2026). 16 were cancelled, 268 never started (the Actions spending limit or budget, 11 to 23 Nov), and all 58 that started, from 22 Nov, failed at the analyze step's upload, each log saying 'Code scanning is not enabled for this repository' (read with gh run view --log-failed; the latest, run 47612471135, https://github.com/miniumquasar/Aeterna-CRM/actions/runs/47612471135, a pull request's, and the latest push run, 47612466491); the code-scanning API answers 403 with the same words. The weekly run never fired: GitHub runs a scheduled workflow only from the default branch, main, which holds only 'Initial commit', so of the 342 runs 171 were pushes, 171 pull requests and none scheduled. The repository is private and belongs to a personal account; code scanning there needs GitHub Code Security, a paid product sold with a GitHub Team or Enterprise plan, and CodeQL's own terms (github/codeql-cli-binaries LICENSE.md) allow it in CI on a codebase that isn't open source (package.json: UNLICENSED) only under a paid GitHub Advanced Security licence. Recorded in 04_TRD.md §12.6 (GAP-TRD-21, item 6); what becomes of the workflow is OD-124. (6 Dec 2026) The owner decided OD-124 (b): the workflow stays as built, and it passes once he has done A18; the tick stays 'closed: not available' until a run passes.
 
-- [ ] P1.15a Read the address's parameters without writing a property it names
+- [x] P1.15a Read the address's parameters without writing a property it names — 86db4e4
   - Why: GAP-TRD-21 (P1.15's CodeQL); one of two CodeQL alerts in shipped code (`js/remote-property-injection`, "Remote property injection", check run 146248929068 on `e541a92`, the read-only audit of 6 Dec 2026, findings CI-06 and records-04). `hashToLocation()` (`src/renderer/src/stores/router.ts:28-34`) writes each parameter of the address's `#hash` into a plain object, `params[k] = …` (`:32`), with `k` taken from the address: at start (`:64`) and on each `hashchange` (`:113`). A `__proto__` key changes nothing (its setter ignores a string or a number, the only values written), but `constructor`, `prototype` or any other name every object has becomes an own property shadowing it, and no route uses such a name. Low impact: the window loads only the app's own page and has no address bar, so the hash comes from the app or a reload.
   - Files: `src/renderer/src/stores/router.ts`, `tests/renderer/router.test.ts`
   - Depends on: P1.15
@@ -924,6 +924,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/renderer/router.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/scan-and-codeql-alerts`
   - Commit: `fix(navigation): read the address's parameters without writing a property it names`
+  - Note: Built: `hashToLocation()` (`src/renderer/src/stores/router.ts:36-45`) gathers the address's parameters in a `Map<string, string | number>`, skipping any named in `UNSAFE_PARAMS` (`__proto__`, `constructor`, `prototype`, `:29`), and passes `Object.fromEntries(params)` to `resolveLocation`; numbers are read as before (`/^-?\d+$/`, under 16 characters), and a name given twice keeps its last value in its first place, as plain assignment did. Not a prototype pollution before: the only values written were strings and numbers, which `__proto__`'s setter ignores; the alert's risk was a parameter shadowing what every object has. `tests/renderer/router.test.ts`: 1 new test (18): `#/clientFile?__proto__=x&constructor=y&prototype=z&clientId=42` reads as `{ clientId: 42 }`, with `Object.prototype` as its prototype, none of the three as an own property and `params.constructor` still `Object`; a repeated name keeps its last value in its first place. Seen to fail with the old loop in the working copy (1 of 18: the three names came back as 3 parameters), restored. `02_AppFlow.md` (the router paragraph) says the three names are dropped and the rest gathered in a `Map`. Whether CodeQL agrees is seen only once code scanning runs again (OD-124 (b), A18). Gates on 86db4e4: `npm run typecheck` (node, web, scripts) passes; `eslint --max-warnings 0` on both files, 0 problems; `npm test -- tests/renderer/router.test.ts` 18 passed; the pre-commit hook passed (secret scan, typecheck, lint, related tests: 61 files, 847 passed).
 
 ### 1C. Repository hygiene and documentation
 
