@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 90 of 90 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 134 of 134 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 134 of 137 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 70 of 71 done |
-| **All** | | **1534 of 1545 done** |
+| **All** | | **1534 of 1548 done** |
 | Build order | The owner's actions A1–A18 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 42 done |
 
 ---
@@ -234,7 +234,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing but P1.16d (the owner's wording) and P1.16f (OD-59 and OD-60) | 18 (18 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 78 (78 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 81 (78 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 421 (421 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 95 (94 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 147 (147 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -10904,6 +10904,33 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Branch: `fix/practice-name-out`
   - Commit: `docs(prd): describe the practice's workbook without its client counts`
   - Note: PRD §1.1 says many practices keep their records in a master workbook and that the practice's master workbook (14 data sheets keyed by CLIENT_ID) can hold passwords, which the import leaves out, and gathers overdue deadlines, with no counts; M-08 and level 6 set the performance target and the pilot at a practice's full size (1,000 clients); GAP-TRD-10 names the 1,000-client data set. At b164158, git grep -n -i finds the practice's name, its workbook's file name and the owner's name and username nowhere outside recovered-from-claude-chat/ (no PASSES row holds them either). Documents only; the 14 test files that read 01_PRD.md or 04_TRD.md pass (433 tests).
+
+- [ ] P7.10f Pass the firm's trading name to the workbook vocabulary as well
+  - Why: C6.10; DC-15; GAP-19. The review of P7.10b to P7.10e on `fix/practice-name-out` (6 Dec 2026, its finding N1): since P7.10b only Firm details' *Firm name* gives "own agent", but Firm details also hold a *Trading name* (`firm.trading_name`, editable in Settings → Firm details). A practice's own workbook is likely to name it by the name it trades under, while the Firm name, which the licence also names, is often the legal entity; for such a practice every Self_Assessment `FILING_ROUTE` naming it reads "other agent", no SA return is worked out for a client without `SVC_SELF_ASSESSMENT` (DC-15), and the gap shows only later, as `sa_no_route` health findings. Client names are already matched on the name and the trading name (`src/main/integrations/hmrc/preview.ts:724`).
+  - Files: `src/main/import/core/canonical.ts`, `src/main/import/pipeline.ts`, `src/main/import/adapters/master-workbook.vocab.ts`
+  - Depends on: P7.10b, P7.10c
+  - Acceptance: `AdapterContext` gains `firmTradingName`, read from Firm details (`readFirm`) in `pipeline.ts` at both extract sites (the preview and commit, and the logins); `filingRouteFor` takes any number of firm names and gives "own agent" for an agent field that matches any of them by name key, with or without its legal form; a blank name adds nothing; `filingRoute` is unchanged. The adapter's use and the tests come with P7.10g.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/practice-name-out`
+  - Commit: `fix(import): pass the firm's trading name to the workbook vocabulary`
+
+- [ ] P7.10g Read "own agent" from the firm's name or its trading name
+  - Why: P7.10f, split from it under rule 2 (a fourth and fifth code file). The same review's finding N3: 07 §24 item 10 lists four own-practice words where the code holds five, and cites `AdapterContext.firmName` at `canonical.ts:197`, where it no longer is.
+  - Files: `src/main/import/adapters/master-workbook.ts`, `tests/main/import/own-practice.test.ts`
+  - Depends on: P7.10f
+  - Acceptance: the workbook adapter reads agent fields with `filingRouteFor(ctx.firmName, ctx.firmTradingName)`. Tests, with made-up names: the trading name with and without its legal form gives "own agent"; the Firm name still does; a third name gives "other agent"; a blank trading name adds nothing; a preview on a database whose Firm details hold the fabricated workbook's practice only as the trading name reads its own-agent routes as "own agent", and as "other agent" without it. 07 §24 item 10 says "Firm name or Trading name", lists the five words and cites `AdapterContext` where it is.
+  - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/practice-name-out`
+  - Commit: `fix(import): read own agent from the firm's name or its trading name`
+
+- [ ] P7.10h Keep the PRD's reading of the workbook to the release plan's, and 07's opening without the workbook's counts
+  - Why: the same review's findings N2 and N5. P7.10e's last sentence of PRD §1.1 turns the release plan's reading of one workbook into a claim about every workbook kept by hand ("gathers overdue deadlines that no one clears, and holds no person, fee or invoice for any client"), which is not true of many, while still citing the release plan, and loses the fact the citation supports. 07's opening line and §1's table still give the real preview's counts of passwords, login IDs, unattributed email addresses and historic periods, and §9 its count of data issues: the kind of fact about the real workbook that P7.10e took out of the PRD and TRD.
+  - Files: `docs/01_PRD.md` (§1.1), `docs/07_Onboarding_Corrections.md` (the opening, §1, §9) — documents only
+  - Depends on: P7.10e
+  - Acceptance: §1.1's last sentence says that the release plan's own reading of the practice's master workbook found many deadlines long overdue and no person, fee or invoice on any client, with the same citation; 07's opening names what the preview listed under *Not imported, and why* without counts, and "well over a thousand data issues"; §1's table has no count column; §9 speaks of well over a thousand issues; the four counts and the issue count appear nowhere outside `recovered-from-claude-chat/`.
+  - Verify: `git diff --name-only` lists only `docs/**`; `git grep` for the five counts; the tests that read `01_PRD.md` (`grep -rlE '01_PRD|07_Onboarding' tests`) pass
+  - Branch: `fix/practice-name-out`
+  - Commit: `docs(prd): keep the workbook's reading to the release plan's, without counts`
 
 - [x] P7.11 Count a PAYE scheme with employees as running — a21d6d2
   - Why: C6.11; 07 §24 item 3, §23.2; DC-16; GAP-19. A blank RTI status is "unknown", which gives no payroll year end or CIS without `SVC_PAYROLL` (`master-workbook.ts:525`, `:534-546`)
