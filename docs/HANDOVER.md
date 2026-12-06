@@ -10,7 +10,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   and `fix/sbom-guard-ollama-refusals` (P4.27j, P4.27ja and P4.25d), were combined on `chore/merge-audit-gaps` and merged with its *Full check*, pass 327 (`docs/PASSES.md` names the merge commit).
   Then `docs/close-audit-gaps` (documents only: passes 328 and 329 and the corrections of the audit at `e09f6e0`) was merged with `--no-ff` and no *Full check*, as rule 7 allows a documents-only merge.
   Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **Last pass:** 329, the audit of 6 December at `e09f6e0`, a review: the 37 commits since `5420433` read against the code, the plan's counts and order,
+- **Last pass:** 330, the review of `docs/od-124-code-security` (OD-124 (b), A18), whose seven findings were fixed in `f69f74c`.
+  Before it, 329, the audit of 6 December at `e09f6e0`, a review: the 37 commits since `5420433` read against the code, the plan's counts and order,
   passes 322 to 327, this file, `04_TRD.md` and `RELEASING.md`, every run cited (`gh run view`), `npm audit` (read only), `sbom.mjs` through links, and four mutations of `ollama.ts`.
   It raised nine findings, each recorded with where it went (the one left, a comment in `ollama.ts`, is under *Loose ends*),
   and recorded 328, the review of `fix/sbom-guard-ollama-refusals` at `8387e2b`, which ran before 327 and had no row.
@@ -20,10 +21,11 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
 - **CI:** at this writing the newest green `Build` run on the integration branch is push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
   push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
-  Each run read with `gh run view` on 6 December. This branch's merge starts the next push run.
+  Each run read with `gh run view` on 6 December.
+  Since 18:19 UTC GitHub has refused every job for billing (A18): first push run 47684560853 on `432415f`, then on the integration branch push run 47684601008 and pull-request run 47684606089 on `91825f8`.
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
 - **Progress:** 1530 of 1541 plan tasks. Phase 1: 133 of 133; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
-  The owner's actions and the stage steps (*Build order*): 15 of 41.
+  The owner's actions and the stage steps (*Build order*): 15 of 42.
 - **Done since 17 November 2026 (passes 240 to 329):**
   - the owner restored GitHub billing on 22 November (OD-18), and since P4.24 every push runs the checks on Linux and on Windows. CI has not been green since without a break (each run read with `gh run view`):
     both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
@@ -57,7 +59,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 | The first practice, when the owner starts one | S4.5 and S4.7 (S4.6 is ticked); S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
 | A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59 | The owner's Installer pass with two PCs on the NAS |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E onward, Phase 10's host (none filed) | His yes, recorded under OD-113 |
-| OD-123 to OD-129 | Nothing waits on them | His answers (*Questions for the owner*) |
+| OD-123 and OD-125 to OD-129 | Nothing waits on them | His answers (*Questions for the owner*) |
+| A18, billing and GitHub Code Security (OD-124 (b)) | Every CI run; a passing CodeQL run | The account's payment fixed; the repository in an organisation with Code Security and code scanning on |
 
 ### The open rows
 
@@ -108,8 +111,6 @@ Each open question, and where it is recorded:
 
 - **OD-123**, whether `buffers@0.1.1` may ship stating no licence: the decision table in `docs/06_Plan.md` (*Owner decisions needed*), with `04_TRD.md` §13 and GAP-TRD-04.
   Nothing waits on it; until he answers, every installer ships it as option (a).
-- **OD-124**, CodeQL on a private repository: the same table, and `04_TRD.md` §12.6 item 6 and GAP-TRD-21.
-  Asked 6 December 2026; the row recommends (c), removing the workflow, or (b) if he will pay for GitHub's scanning, and rules out (a) under CodeQL's licence terms.
 - **OD-125**, whether to turn on `noUncheckedIndexedAccess` (1,897 errors) and `exactOptionalPropertyTypes` (335), the two TypeScript flags P4.15 left off: the same table, with `04_TRD.md` §3.2 and GAP-TRD-07.
   The row recommends (a), both off, until the release candidate (P4.32), then (b), `noUncheckedIndexedAccess`, if he wants the stricter check.
 - **OD-126**, whether the four fields whose `autoFocus` P4.12 removed should take the first focus (the log dialog's body, the invoice editor's first line, the receipt's amount and the time dialog's description; none ever took it).
@@ -208,8 +209,9 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 
 ## What the owner needs to do
 
-**Where the list is.** The owner's actions A1 to A17 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 269 on 6 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
-A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**. A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E.
+**Where the list is.** The owner's actions A1 to A18 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 269 on 6 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
+A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**.
+A18's first step, the account's billing, is the most urgent: GitHub runs no CI job until it is fixed. A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E.
 
 **The open owner actions**
 
@@ -224,6 +226,8 @@ A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about
 - **A13:** an Apple Developer ID, before 9G.
 - **A14** and **A15:** a NAS (an x86-64 Synology "Plus", DS224+ class) and a spare Windows PC and a Mac, for P9.59's Installer pass.
 - **A16:** whether licence keys carry a number of PCs and a binding to the practice (OD-109, decided as recommended, which he may overturn), before 9E.
+- **A18:** fix the account's billing first (GitHub starts no job until then); then move the repository to an organisation on a GitHub Team or Enterprise plan, buy Code Security,
+  enable it for the repository and leave CodeQL's default setup off; `.github/workflows/codeql.yml` is the advanced setup (OD-124 (b)). Then tell the developer the organisation's name.
 - **S5.1** and **S5.2:** a fresh sandbox secret, the old one deleted, then the sandbox secrets stored in GitHub (`docs/HMRC.md` §10). The plan put S5.1 before P8.20, which is built, so S5.1 is overdue.
   Keep the secret in a password manager, never in the repository, a document or a chat.
 
@@ -231,13 +235,18 @@ Real HMRC data can flow only after the sandbox credentials (S5.2, before P8.96) 
 
 **GitHub billing and the Actions budget (OD-18).** The owner restored billing on 22 November 2026, but from 22:57 UTC that day GitHub refused every job before it started, first on `fix/screen-states` (45080532369):
 "The job was not started because an Actions budget is preventing further use" (on the integration branch from 23:18 UTC to 19:23 UTC on 23 November, push runs 45082509215 to 45248410417, read with `gh run view`). Runs on other branches were refused the same way on 22, 23, 24 and 30 November (the last, 46381488352);
-no run was started between 30 November 08:24 UTC and 2 December 07:47 UTC, and jobs have started since (46835598883 the first).
+no run was started between 30 November 08:24 UTC and 2 December 07:47 UTC, and jobs started again from 46835598883.
+From about 18:19 UTC on 6 December GitHub has again refused every job before it started, "The job was not started because recent account payments have failed or your spending limit needs to be increased":
+first push run 47684560853 on `432415f`, then 47684601008 and 47684606089 on `91825f8`. Fixing it is A18's first step.
 The budget may need raising for the Windows runs, because Windows minutes count double. In push run 47656725947 the Linux leg took 17.3 minutes and the Windows leg 23.4, about 64 minutes of the budget.
 Pull request #1 runs the same again for each push to the integration branch, and a run started by hand with the installers adds the installer job (26.6 minutes in run 47637620776, about 53 more).
 This session cannot read the account's usage: it is under Settings → Billing and licensing. If GitHub refuses to start a job for billing or a spending limit, the work stops there until the owner raises it.
 
-**CodeQL (OD-124).** `.github/workflows/codeql.yml` runs on every push to the integration branch and every pull request, and every run fails at its upload: "Code scanning is not enabled for this repository".
+**CodeQL (OD-124).** `.github/workflows/codeql.yml` runs on every push to the integration branch and every pull request,
+and every run that started failed at its upload: "Code scanning is not enabled for this repository" (since 18:19 UTC on 6 December, refused for billing before starting).
 On `e09f6e0` that was push run 47677875047 and pull-request run 47677879085. Its weekly schedule has never run, because `main` lacks the workflow. Nothing in the app or the release depends on it.
+The owner decided (b) on 6 December 2026, in his words "I'll buy Code Security": the workflow stays, and he does A18
+(billing, an organisation on a Team or Enterprise plan, Code Security enabled for the repository, and CodeQL's default setup off, so that this workflow is the advanced setup).
 
 **`CLAUDE.md` and `.cursorrules`.** On the integration branch both lack P9.40d's change (`3aeee38`, 24 November 2026), which widens the third exception to block 9D.
 `git diff --stat origin/claude/aeterna-crm-build origin/docs/part-b-records -- CLAUDE.md .cursorrules` shows 2 lines changed in each file. The owner said he would restore them himself; build sessions may not edit either file.
@@ -245,7 +254,7 @@ On `e09f6e0` that was push run 47677875047 and pull-request run 47677879085. Its
 **Worktrees on this machine.** `/home/user` holds 24 worktrees of `/home/user/aterna-crm` besides its main checkout (`git worktree list`), all on merged branches, with three scratch folders and a clone of `main` in `/home/user/aeterna-crm`.
 They are the owner's to remove if he wants; none was removed. `/home/user/wt-legal` has 155 staged, uncommitted changes on `docs/hmrc-production-readiness`: look before removing it.
 
-**Decisions.** Every decision-table row but OD-123 to OD-129 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
+**Decisions.** Every decision-table row but OD-123 and OD-125 to OD-129 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
 
 ## Loose ends
 
