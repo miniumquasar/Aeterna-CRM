@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 132 of 133 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 133 of 133 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 105 of 107 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 70 of 71 done |
-| **All** | | **1526 of 1538 done** |
+| **All** | | **1527 of 1538 done** |
 | Build order | The owner's actions A1–A17 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 41 done |
 
 ---
@@ -237,7 +237,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 74 (74 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 421 (421 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 95 (94 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 147 (146 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 147 (147 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 284 (284 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 491 (487 done) | Stage 5 done | S6.5 |
@@ -713,7 +713,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `docs(trd): record the exceljs uuid exposure and decision`
   - Note: Recorded in docs/04_TRD.md section 2.7 that exceljs reaches uuid only through v4 without a buffer, so the v3/v5/v6 advisory is not reachable; decision is to accept, GAP-TRD-02 updated. Documents only; gates not run.
 
-- [ ] P1.8a Record whether the shipped `glob` advisory under `exceljs` is reachable
+- [x] P1.8a Record whether the shipped `glob` advisory under `exceljs` is reachable — 7699a65
   - Why: GAP-TRD-02 and R-02; raised by the audit of 6 Dec 2026 at `5420433` (pass 325, its finding 9, with no task) and filed by the review of `docs/audit-gaps-6-dec` (6 Dec 2026). `npm audit --omit=dev` (npm 10.9.9, 6 Dec 2026) lists GHSA-c6wh-w8c3-cv3g, moderate, *Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces* (`glob` `<=14.0.5`), on `glob` 7.2.3, shipped under `exceljs` 4.4.0 through `archiver` → `archiver-utils` and through `unzipper` 0.10.14 → `fstream` → `rimraf`; `node scripts/audit-gate.mjs --omit=dev` prints `Moderate or low and not excepted, so never failing the gate: 2.`, where P1.10b's note (3 Dec 2026) has 1. §2.7 assesses `uuid`'s advisory (P1.8) but not this one, and `04_TRD.md` §13's advisories row still says the shipped tree's moderate advisories are the assessed `exceljs`/`uuid` ones.
   - Files: `docs/04_TRD.md` (§2.7, GAP-TRD-02 and its register row, §13's advisories row), `docs/GAP_ANALYSIS.md` (R-02), `docs/HANDOVER.md` (its loose end) — documents only
   - Depends on: P1.8
@@ -721,6 +721,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `git diff --name-only` lists only `docs/**`; `npm audit --omit=dev --json` (read only) lists the advisory on the packages §2.7 names; `npm test -- tests/tools/bundle-budget.test.ts tests/main/egress.test.ts` (the tests that read `04_TRD.md`) pass
   - Branch: `docs/audit-gaps-6-dec`
   - Commit: `docs(trd): record the exceljs glob exposure and decision`
+  - Note: Built: docs/04_TRD.md section 2.7 assesses GHSA-c6wh-w8c3-cv3g on the shipped glob 7.2.3, as P1.8 assessed uuid's: glob is called only by archiver-utils' file.expand (archiver-utils 2.1.0 under archiver 5.3.2, 3.0.4 under zip-stream), which nothing shipped calls (archiver globs with readdir-glob), and by rimraf 2.6.3 with its own options and no ignore, reached only through fstream's Writer from unzipper 0.10.14's Extract, which exceljs never calls; the app reads workbooks only with Workbook.xlsx.load in src/main/import/core/xlsx.ts (jszip), and no src file imports glob, rimraf, fstream, archiver or unzipper. Decision: accept; npm's only fix is exceljs 3.4.0 again. GAP-TRD-02 and its register row, section 13's advisories row (which named only uuid's) and GAP_ANALYSIS R-02 (its paraphrase of the advisory corrected: the root or cwd path holding a brace) name it as assessed; the handover's loose end is gone. Verify: git diff --name-only 7699a65~1 7699a65 lists docs/04_TRD.md, docs/GAP_ANALYSIS.md and docs/HANDOVER.md only; npm audit --omit=dev --json (npm 10.9.9, read only) lists the advisory on glob, archiver-utils, archiver, rimraf, zip-stream and exceljs, 7 moderate packages with uuid, and node scripts/audit-gate.mjs --omit=dev exits 0 with 2 moderate not excepted; npm test -- tests/tools/bundle-budget.test.ts tests/main/egress.test.ts 2 files, 35 of 35 passed. Documents only: no code file changed, so no test was written; the pre-commit hook's secret scan passed.
 
 - [x] P1.9 Upgrade vite within 7.x — 651a168
   - Why: GAP-TRD-03 (`vite` 7.3.6; npm's proposed fix 7.3.7)
