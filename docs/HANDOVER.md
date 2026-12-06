@@ -10,7 +10,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   and `fix/sbom-guard-ollama-refusals` (P4.27j, P4.27ja and P4.25d), were combined on `chore/merge-audit-gaps` and merged with its *Full check*, pass 327 (`docs/PASSES.md` names the merge commit).
   Then `docs/close-audit-gaps` (documents only: passes 328 and 329 and the corrections of the audit at `e09f6e0`) was merged with `--no-ff` and no *Full check*, as rule 7 allows a documents-only merge.
   Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **Last pass:** 329, the audit of 6 December at `e09f6e0`, a review: the 37 commits since `5420433` read against the code, the plan's counts and order,
+- **Last pass:** 330, the review of `docs/od-124-code-security` (OD-124 (b), A18), whose seven findings were fixed in `f69f74c`.
+  Before it, 329, the audit of 6 December at `e09f6e0`, a review: the 37 commits since `5420433` read against the code, the plan's counts and order,
   passes 322 to 327, this file, `04_TRD.md` and `RELEASING.md`, every run cited (`gh run view`), `npm audit` (read only), `sbom.mjs` through links, and four mutations of `ollama.ts`.
   It raised nine findings, each recorded with where it went (the one left, a comment in `ollama.ts`, is under *Loose ends*),
   and recorded 328, the review of `fix/sbom-guard-ollama-refusals` at `8387e2b`, which ran before 327 and had no row.
