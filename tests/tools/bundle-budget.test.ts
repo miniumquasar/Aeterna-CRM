@@ -259,13 +259,15 @@ describe('the command', () => {
     expect(pkg.scripts.budget).toBe('node scripts/release/bundle-budget.mjs')
   })
 
-  it('runs in CI as the step straight after each app build of the checks job, with nothing on it to switch it off, so before xvfb and the smoke test (P4.28a, P4.28e, P4.28f)', () => {
+  it('runs in CI as the step straight after each app build of the checks job, with nothing on it to switch it off, so before xvfb and the smoke test, named for all three budgets (P4.28a, P4.28e, P4.28f, P4.28h)', () => {
     const wf = readFileSync(join(ROOT, '.github', 'workflows', 'build.yml'), 'utf8')
     const c = /^ {2}checks:\n((?: {4}.*\n|\n)+)/m.exec(wf)?.[1] ?? ''
     const steps = c.split(/\n(?= {6}- )/)
     const builds = steps.flatMap((s, i) => (/^ {6}- run: npx electron-vite build$/m.test(s) ? [i] : []))
     expect(builds.length).toBeGreaterThan(0)
     for (const i of builds) expect((steps[i + 1] ?? '').replace(/\n *(?:#[^\n]*)?(?=\n|$)/g, '')).toMatch(/^ {6}- (?:name: [^\n]+\n {8})?run: npm run budget$/)
+    // Its name says what it holds: all three budgets (P4.28h).
+    for (const i of builds) expect(/^ {6}- name: (.+)$/m.exec(steps[i + 1] ?? '')?.[1]).toBe("Hold the renderer's entry chunk, Home's first chunk and Home's first load to their budgets")
     expect(c.search(/^\s+run: npm run budget$/m)).toBeLessThan(c.search(/^\s+run: command -v xvfb-run/m))
     expect(wf.slice(0, Math.max(0, wf.indexOf('\nname: Build'))).replace(/\n#\s*/g, ' ')).toContain('the app build and its size budget (scripts/release/bundle-budget.mjs)')
   })
