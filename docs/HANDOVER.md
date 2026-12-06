@@ -5,19 +5,20 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 
 ## Where the build stands (6 December 2026)
 
-- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `ebfed83` (P4.25c), merged in `b88e383`; the last record before this file's merge is `7f4a845`.
-  At this writing two branches from the audit of 6 December wait to be combined and merged: `docs/audit-gaps-6-dec` (documents only: this file's corrections, OD-125 to OD-129, P4.32a, P1.8a, passes 322 to 326)
-  and `fix/sbom-guard-ollama-refusals` (P4.27j, P4.27ja and P4.25d). Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **Last pass:** 326, the review of `docs/audit-gaps-6-dec` at `ec54cad`. Before it, 325, the audit of 6 December at `5420433`, a review, which recorded the day's three earlier reviews, passes 322 to 324 (`docs/PASSES.md`).
-  The last *Full check* is pass 321, of `fix/windows-smoke-settings`'s merge (`b88e383`).
-  It ran `npm run gate -- --full`: typecheck, lint, the full `npm test` with coverage (294 files; 6,273 passed, 1 skipped and 7 todo of 6,281; every coverage floor held), the app build and the bundle budget (the entry chunk 753,521 of 768,000 bytes).
+- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `5cea89a` (P4.27ja).
+  The audit of 6 December's two branches, `docs/audit-gaps-6-dec` (documents only: this file's corrections, OD-125 to OD-129, P4.32a, P1.8a, passes 322 to 326)
+  and `fix/sbom-guard-ollama-refusals` (P4.27j, P4.27ja and P4.25d), were combined on `chore/merge-audit-gaps` and merged with its *Full check*, pass 327 (`docs/PASSES.md` names the merge commit).
+  Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
+- **Last pass:** 327, the *Full check* of `chore/merge-audit-gaps`'s merge. Before it, 326, the review of `docs/audit-gaps-6-dec` at `ec54cad`,
+  and 325, the audit of 6 December at `5420433`, a review, which recorded the day's three earlier reviews, passes 322 to 324.
+  Pass 327 ran `npm run gate -- --full`: typecheck, lint, the full `npm test` with coverage (294 files; 6,275 passed, 1 skipped, 7 todo of 6,283; every coverage floor held), the build and the bundle budget (the entry chunk 753,521 of 768,000 bytes).
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
 - **CI:** the newest green `Build` run on the integration branch is push run 47660665687, on `5420433` (6 December 2026, 14:24 UTC); push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC).
   Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job. Each run read with `gh run view` on 6 December.
-- **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before P4.25c's fix.
-- **Progress:** 1527 of 1538 plan tasks. Phase 1: 133 of 133; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 105 of 107; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
+- **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
+- **Progress:** 1530 of 1541 plan tasks. Phase 1: 133 of 133; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
   The owner's actions and the stage steps (*Build order*): 15 of 41.
-- **Done since 17 November 2026 (passes 240 to 325):**
+- **Done since 17 November 2026 (passes 240 to 327):**
   - the owner restored GitHub billing on 22 November (OD-18), and since P4.24 every push runs the checks on Linux and on Windows. CI has not been green since without a break (each run read with `gh run view`):
     both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
     from 22:57 UTC on 22 November (45080532369, on `fix/screen-states`) GitHub refused every job for the Actions budget: on the integration branch from 23:18 UTC until 19:23 UTC on 23 November (push runs 45082509215 to 45248410417),
@@ -30,7 +31,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   - the first installers kept as a run's download from GitHub's Windows machine were run 45024906666's (on `ci/windows-tests`, pass 243) and run 45028269469's (pass 245); run 45021790450 (pass 242) built one before them, which failed its tamper check and was not kept;
     the Windows acceptance workflow first built and installed one in runs 45033242091 and 45033963501 (pass 252), and again for pass 265 (45077009661); passes 316, 318 and 320 are the first Windows-built installers recorded with their SHA-256;
   - on 6 December: the final audit of Phase 4's records (OD-124 came from it), and P4.25c, a Windows-only stall in Settings → Assistant, fixed at its cause (pass 321);
-    then the audit at `5420433` (pass 325), which recorded the day's reviews (passes 322 to 324), raised OD-125 to OD-129 and filed P4.32a; the review of its branch (pass 326) filed and built P1.8a, the shipped `glob` advisory assessed and accepted.
+    then the audit at `5420433` (pass 325), which recorded the day's reviews (passes 322 to 324), raised OD-125 to OD-129 and filed P4.32a; the review of its branch (pass 326) filed and built P1.8a, the shipped `glob` advisory assessed and accepted;
+    and the audit's two branches were merged (pass 327): P4.27j, the SBOM command runs whatever path it is started by; P4.27ja, its comments; P4.25d, `generate()` and `pullModel()` refuse at once when nothing answers on Ollama's address.
 - **What is buildable now:** nothing without the owner. `python3 tools/plan-runner/next_runs.py 32` returns an empty batch, and each open task waits on the owner or on an outside answer, as below.
 
 ### What waits, and on whom
@@ -237,9 +239,13 @@ They are the owner's to remove if he wants; none was removed. `/home/user/wt-leg
 
 - **P1.40b:** the member-dialog screenshot was not taken before the stop of 3 November, and no later pass records it.
   Run `xvfb-run -a node tests/renderer/clients/screenshots.mjs` against a build and look at `test-results/clients/night-member-dialog.png`.
-- **`scripts/release/sbom.mjs`** ran only when `import.meta.url` equalled `argv[1]` as typed, the fault P4.27h and P4.28i fixed in the notices command and the gate: P4.27j fixes it on `fix/sbom-guard-ollama-refusals` (an `isMain()` comparing real paths, held by `sbom.test.ts` through a symlinked folder), and P4.27ja corrects its comment and the `afterPack` one there; the branch is to be merged. Left for a task of its own, one `isMain()` shared by the five scripts that have one (audit-gate, bundle-budget, gate, notices, sbom), which changes more than three code files: each one's `catch` returns `false`, so where `realpathSync.native` throws (it is said to on some Windows volumes, such as RAM disks; not seen here) the command would exit 0 without a word, where falling back to `fs.realpathSync` would run it; and `scripts/gate.mjs`'s comment still lists a `subst` drive among the paths its old guard failed on, which P4.27ja's Why shows it didn't.
-- **`generate()` and `pullModel()`** in `src/main/integrations/assistant/ollama.ts` started the program check before they worded their refusal when nothing answered (P4.25c changed `listModels` only): P4.25d makes them ask the version first and refuse at once, on `fix/sbom-guard-ollama-refusals`, which is to be merged.
+- **One `isMain()` for the five scripts that have one** (audit-gate, bundle-budget, gate, notices, sbom):
+  P4.27j gave `scripts/release/sbom.mjs` the real-path `isMain()` P4.27h and P4.28i gave the notices command and the gate (merged, pass 327).
+  Left for a task of its own, one `isMain()` shared by the five, which changes more than three code files: each one's `catch` returns `false`,
+  so where `realpathSync.native` throws (it is said to on some Windows volumes, such as RAM disks; not seen here) the command would exit 0 without a word,
+  where falling back to `fs.realpathSync` would run it;
+  and `scripts/gate.mjs`'s comment still lists a `subst` drive among the paths its old guard failed on, which P4.27ja's Why shows it didn't.
 - **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
   `chore/electron-44-trial` and `chore/electron-45-trial` are pass 204's trials; `fix/ollama-verify`'s work came in as `fix/ollama-verify-2` (pass 273); `wip/database-gate-p9.21` is a safety copy, not for merging.
-  `fix/windows-smoke-settings` is merged and could be deleted.
+  `fix/windows-smoke-settings`, `fix/sbom-guard-ollama-refusals`, `docs/audit-gaps-6-dec` and `chore/merge-audit-gaps` are merged and could be deleted.
 - **The old container:** it held a stash of an interrupted attempt at P7.7d. P7.7d was done again since (`bbc010f`), so the stash is obsolete and is not carried over. The build scripts that lived in the session's scratchpad are now in `tools/plan-runner/`.
