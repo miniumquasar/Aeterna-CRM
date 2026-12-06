@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/merge-audit-gaps`, from the integration branch at `5420433`; the app's code is as at `5cea89a` · **Last recorded pass:** 326, on `ec54cad` (the review of `docs/audit-gaps-6-dec`, a review; the last full check is 321, on `b88e383`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `9b04c0d`; the app's code is as at `5cea89a` · **Last recorded pass:** 327, on `9b04c0d` (the full check of `chore/merge-audit-gaps`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
