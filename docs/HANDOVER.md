@@ -6,22 +6,31 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 ## Where the build stands (6 December 2026)
 
 - **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `ebfed83` (P4.25c), merged in `b88e383`; the last record before this file's merge is `7f4a845`.
-  No branch is in progress. Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **Last pass:** 321, the full check of `fix/windows-smoke-settings`'s merge (`b88e383`; `docs/PASSES.md`).
+  At this writing two branches from the audit of 6 December wait to be combined and merged: `docs/audit-gaps-6-dec` (documents only: this file's corrections, OD-125 to OD-129, P4.32a, P1.8a, passes 322 to 326)
+  and `fix/sbom-guard-ollama-refusals` (P4.27j, P4.27ja and P4.25d). Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
+- **Last pass:** 326, the review of `docs/audit-gaps-6-dec` at `ec54cad`. Before it, 325, the audit of 6 December at `5420433`, a review, which recorded the day's three earlier reviews, passes 322 to 324 (`docs/PASSES.md`).
+  The last *Full check* is pass 321, of `fix/windows-smoke-settings`'s merge (`b88e383`).
   It ran `npm run gate -- --full`: typecheck, lint, the full `npm test` with coverage (294 files; 6,273 passed, 1 skipped and 7 todo of 6,281; every coverage floor held), the app build and the bundle budget (the entry chunk 753,521 of 768,000 bytes).
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
-- **CI:** the newest green `Build` run on the integration branch is push run 47656725947, on `7f4a845` (6 December 2026, 13:44 UTC).
-  Both legs passed, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
+- **CI:** the newest green `Build` run on the integration branch is push run 47660665687, on `5420433` (6 December 2026, 14:24 UTC); push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC).
+  Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job. Each run read with `gh run view` on 6 December.
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before P4.25c's fix.
-- **Progress:** 1525 of 1536 plan tasks. Phase 1: 132 of 132; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 104 of 106; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
+- **Progress:** 1527 of 1538 plan tasks. Phase 1: 133 of 133; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 105 of 107; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
   The owner's actions and the stage steps (*Build order*): 15 of 41.
-- **Done since 17 November 2026 (passes 240 to 321):**
-  - the owner restored GitHub billing on 22 November (OD-18). CI has been green since P1.5 (pass 245), and since P4.24 every push runs the checks on Linux and on Windows;
+- **Done since 17 November 2026 (passes 240 to 325):**
+  - the owner restored GitHub billing on 22 November (OD-18), and since P4.24 every push runs the checks on Linux and on Windows. CI has not been green since without a break (each run read with `gh run view`):
+    both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
+    from 22:57 UTC on 22 November (45080532369, on `fix/screen-states`) GitHub refused every job for the Actions budget: on the integration branch from 23:18 UTC until 19:23 UTC on 23 November (push runs 45082509215 to 45248410417),
+    and on other branches until 30 November (the last, 46381488352, 08:24 UTC); jobs ran again from 2 December (46835598883, 07:47 UTC);
+    the whole-tree audit step failed on 2 December (46958570809, 46959109675, 46963338217, 46990935847) and on 5 December (47570046480), until OD-122 (b) and P1.10b, after which push run 47570671619 (`950b98c`) passed;
+    on 6 December push run 47642347787 (`6484739`) failed at the Windows smoke test, the stall P4.25c fixed; push runs have been green since 47656725947 (`7f4a845`), the newest 47660665687 (`5420433`);
   - Phases 1, 2, 3, 5, 6 and 7 are finished (P2.53, passes 244 to 246, closed Phases 1 and 2), and Phase 4 but for P4.31 and P4.32;
   - Phase 9's blocks 9A and 9B are switched on (P9.10, P9.32), and 9D is built behind its switch (P9.59);
   - the owner ran P9.10's Installer pass on a real Windows 11 PC with OneDrive on 23 November (pass 304), and signed the OD-54 sheet (A17);
-  - the first installers were built on GitHub's Windows machine (passes 316, 318 and 320);
-  - on 6 December: the final audit of Phase 4's records (OD-124 came from it), and P4.25c, a Windows-only stall in Settings → Assistant, fixed at its cause (pass 321).
+  - the first installers kept as a run's download from GitHub's Windows machine were run 45024906666's (on `ci/windows-tests`, pass 243) and run 45028269469's (pass 245); run 45021790450 (pass 242) built one before them, which failed its tamper check and was not kept;
+    the Windows acceptance workflow first built and installed one in runs 45033242091 and 45033963501 (pass 252), and again for pass 265 (45077009661); passes 316, 318 and 320 are the first Windows-built installers recorded with their SHA-256;
+  - on 6 December: the final audit of Phase 4's records (OD-124 came from it), and P4.25c, a Windows-only stall in Settings → Assistant, fixed at its cause (pass 321);
+    then the audit at `5420433` (pass 325), which recorded the day's reviews (passes 322 to 324), raised OD-125 to OD-129 and filed P4.32a; the review of its branch (pass 326) filed and built P1.8a, the shipped `glob` advisory assessed and accepted.
 - **What is buildable now:** nothing without the owner. `python3 tools/plan-runner/next_runs.py 32` returns an empty batch, and each open task waits on the owner or on an outside answer, as below.
 
 ### What waits, and on whom
@@ -33,10 +42,10 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 | A2, then the owner's steps with HMRC | P8.91, then P8.97 | The production application set up, then HMRC's approval for VAT |
 | A6, publishing on bitopi.co.uk | P8.92, then P8.97 | The two pages live; the drafts in `docs/legal/` are ready |
 | A4 (a), SDST's answer | P8.99, then P8.1b | The letter in `docs/hmrc/A4-SDST-LETTER.md` sent and answered |
-| The first practice, when the owner starts one | S4.5 to S4.7; S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
+| The first practice, when the owner starts one | S4.5 and S4.7 (S4.6 is ticked); S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
 | A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59 | The owner's Installer pass with two PCs on the NAS |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E onward, Phase 10's host (none filed) | His yes, recorded under OD-113 |
-| OD-123, OD-124 | Nothing waits on them | His answers (*Questions for the owner*) |
+| OD-123 to OD-129 | Nothing waits on them | His answers (*Questions for the owner*) |
 
 ### The open rows
 
@@ -48,11 +57,13 @@ Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/
     restore, and the app coming back by itself; an edited `app.asar` refused; the database key tied to the Windows account; uninstalling and what it leaves; the licence's record outside the data folder; upgrading from an earlier installer.
   - **What a run needs** (§3a, *Before you start*): an ordinary Windows account and a second one, made-up data only, the vendor's own Companies House live and streaming keys, a printer or *Microsoft Print to PDF*,
     Node.js 22 and a checkout of the release commit, and an earlier installer for item 12.
-  - **Where the installer comes from:** for the run that is recorded, a `Build` run started by hand on the release commit (Actions → *Build* → *Run workflow*, *Build the installer* ticked).
+  - **Where the installer comes from:** for the run that is recorded, the `windows` job's installer from one `Build` run on the release commit: the version tag's (`RELEASING.md` §2, the normal way) or one started by hand (Actions → *Build* → *Run workflow*, *Build the installer* ticked).
+    Two runs on one commit make different files (runs 47646924212 and 47651774205 on `ebfed83`), so the file the checklist runs on, named by its run and SHA-256, is the one P4.32 records and §4 publishes.
     Download its *Artifacts* → `AETERNA-CRM-windows-x64`: the installer, `SHA256SUMS.txt` and the SBOM, kept 30 days (`RELEASING.md` §2).
     For a practice run: pass 320's (run 47637620776), or runs 47646924212 and 47651774205, which built today's code (`ebfed83`, on `fix/windows-smoke-settings`) and are not recorded as passes. All three are kept until 5 January 2027.
 - **P4.32**, the release candidate's checks: waits on P4.31 (it depends on every task above it). Then, on the release commit: CI green on both machines, a *Full check* row and an *Installer* row.
-  Its *Verify* names `npm run dist:win:linux`, but `RELEASING.md` §2 says to publish the Windows machine's installer; no task is filed for that yet.
+  Its *Acceptance* and *Verify* name the installer P4.31's checklist ran on, which `RELEASING.md` §4 publishes: the `windows` job's, from that `Build` run on the release commit (the tag's or one started by hand), with the SHA-256 P4.31's rows give,
+  its download fetched with `gh run download` and checked with `sha256sum -c SHA256SUMS.txt` (P4.32a, which corrected the *Verify*'s `npm run dist:win:linux`).
 - **P8.96**, the weekly sandbox regression: built on 23 November (`.github/workflows/hmrc-sandbox.yml`); without the secrets it skips and passes. Waits on S5.2 and a scheduled run that passes with the secrets.
   GitHub runs a schedule only from the default branch, `main`, which holds only its first commit, so no scheduled run can start until the workflow is on `main` or the owner makes another branch the default.
 - **P8.65c**, the scenario matrix's fixtures recorded from the sandbox: waits on S5.2.
@@ -86,15 +97,16 @@ Each open question, and where it is recorded:
   Nothing waits on it; until he answers, every installer ships it as option (a).
 - **OD-124**, CodeQL on a private repository: the same table, and `04_TRD.md` §12.6 item 6 and GAP-TRD-21.
   Asked 6 December 2026; the row recommends (c), removing the workflow, or (b) if he will pay for GitHub's scanning, and rules out (a) under CodeQL's licence terms.
-- **The two TypeScript flags** (`noUncheckedIndexedAccess`, 1,897 errors; `exactOptionalPropertyTypes`, 335): P4.15's note, `04_TRD.md` §3.2 and GAP-TRD-07 say each waits for the owner. There is no decision-table row.
-- **The four `autoFocus` props removed in P4.12** (the log dialog's body, the invoice editor's first line, the receipt's amount and the time dialog's description; none ever took focus):
-  P4.12p's, P4.12t's and P4.12u's *Acceptance* and notes say "the choice is left to the owner". There is no decision-table row.
-- **A read-only dialog's first focus:** P4.12aa and `03_UI_Spec.md`'s *First focus* row record what was built (the read-only note's button keeps the focus).
-  It is recorded nowhere as a question for the owner, and must be if he is to choose.
-- **Retrying the assistant's request when Ollama's kept connection is reset:** P4.2a's note records the cause (the test's stand-in closed idle connections); P4.2a fixed the stand-in, not `ollama.ts`.
-  Whether the app should retry is recorded nowhere as a question, and must be.
-- **Backups made with another key, after P4.22a:** `04_TRD.md` §9.6 and P4.22b's note say that after another installation's backup is restored, this PC's own backups stay listed under their own key.
-  They still count for *Last backup*, the next automatic backup and the newest 14 kept, because `lastOf` and `tidyAutomatic` (`src/main/backup/service.ts`) don't look at the key. This is recorded nowhere as a question, and must be.
+- **OD-125**, whether to turn on `noUncheckedIndexedAccess` (1,897 errors) and `exactOptionalPropertyTypes` (335), the two TypeScript flags P4.15 left off: the same table, with `04_TRD.md` §3.2 and GAP-TRD-07.
+  The row recommends (a), both off, until the release candidate (P4.32), then (b), `noUncheckedIndexedAccess`, if he wants the stricter check.
+- **OD-126**, whether the four fields whose `autoFocus` P4.12 removed should take the first focus (the log dialog's body, the invoice editor's first line, the receipt's amount and the time dialog's description; none ever took it).
+  The row recommends (a), as built. From P4.12p's, P4.12t's and P4.12u's notes, which left the choice to the owner.
+- **OD-127**, where the first focus goes in a dialog opened while the app is read-only: the row recommends (a), the read-only note's button, as P4.12aa built it and `03_UI_Spec.md`'s *First focus* row records.
+- **OD-128**, whether the assistant asks again when Ollama resets a kept-alive connection (P4.2a's note; P4.2a fixed the test's stand-in, not `ollama.ts`).
+  The row recommends (a), as built; if he wants the case closed, (c), keeping no connection to Ollama, rather than (b), asking again once.
+- **OD-129**, whether backups made with another key still count for *Last backup*, the next automatic backup and the warnings (`lastOf()` and `tidyAutomatic()` in `src/main/backup/service.ts` don't look at the key; P4.22b's note).
+  The row recommends (b): those three count only the current key's backups, and the newest 14 kept still counts every automatic backup.
+- OD-125 to OD-129 were raised by the audit of 6 December 2026 at `5420433` (pass 325). Nothing waits on any of them; until he answers, the app works as built.
 
 ## Where the build stood (11 November 2026)
 
@@ -203,7 +215,9 @@ A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about
 
 Real HMRC data can flow only after the sandbox credentials (S5.2, before P8.96) and HMRC's approval (Stage 6), and only for clients the practice's agent services account is authorised for. Until then, everything is built and tested against fakes and fixtures.
 
-**GitHub billing and the Actions budget (OD-18).** The owner restored billing on 22 November 2026, and jobs start again.
+**GitHub billing and the Actions budget (OD-18).** The owner restored billing on 22 November 2026, but from 22:57 UTC that day GitHub refused every job before it started, first on `fix/screen-states` (45080532369):
+"The job was not started because an Actions budget is preventing further use" (on the integration branch from 23:18 UTC to 19:23 UTC on 23 November, push runs 45082509215 to 45248410417, read with `gh run view`). Runs on other branches were refused the same way on 22, 23, 24 and 30 November (the last, 46381488352);
+no run was started between 30 November 08:24 UTC and 2 December 07:47 UTC, and jobs have started since (46835598883 the first).
 The budget may need raising for the Windows runs, because Windows minutes count double. In push run 47656725947 the Linux leg took 17.3 minutes and the Windows leg 23.4, about 64 minutes of the budget.
 Pull request #1 runs the same again for each push to the integration branch, and a run started by hand with the installers adds the installer job (26.6 minutes in run 47637620776, about 53 more).
 This session cannot read the account's usage: it is under Settings → Billing and licensing. If GitHub refuses to start a job for billing or a spending limit, the work stops there until the owner raises it.
@@ -217,14 +231,12 @@ On `7f4a845` that was push run 47656725906 and pull-request run 47656731000. Its
 **Worktrees on this machine.** `/home/user` holds 24 worktrees of `/home/user/aterna-crm` besides its main checkout (`git worktree list`), all on merged branches, with three scratch folders and a clone of `main` in `/home/user/aeterna-crm`.
 They are the owner's to remove if he wants; none was removed. `/home/user/wt-legal` has 155 staged, uncommitted changes on `docs/hmrc-production-readiness`: look before removing it.
 
-**Decisions.** Every decision-table row but OD-123 and OD-124 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
+**Decisions.** Every decision-table row but OD-123 to OD-129 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
 
 ## Loose ends
 
 - **P1.40b:** the member-dialog screenshot was not taken before the stop of 3 November, and no later pass records it.
   Run `xvfb-run -a node tests/renderer/clients/screenshots.mjs` against a build and look at `test-results/clients/night-member-dialog.png`.
-- **`04_TRD.md` §12.4** names pass 318 as the last installer and pass 316 as the last kept as a run's download; its register row cites P4.29 and pass 316. Pass 320 is newer. A documents-only change.
-- **`GAP_ANALYSIS.md` R-02** still describes Electron 41.2.1's advisories; the app is on 42.11.18 since P1.6 and P1.6a.
 - **`scripts/release/sbom.mjs`** ran only when `import.meta.url` equalled `argv[1]` as typed, the fault P4.27h and P4.28i fixed in the notices command and the gate: P4.27j fixes it on `fix/sbom-guard-ollama-refusals` (an `isMain()` comparing real paths, held by `sbom.test.ts` through a symlinked folder), and P4.27ja corrects its comment and the `afterPack` one there; the branch is to be merged. Left for a task of its own, one `isMain()` shared by the five scripts that have one (audit-gate, bundle-budget, gate, notices, sbom), which changes more than three code files: each one's `catch` returns `false`, so where `realpathSync.native` throws (it is said to on some Windows volumes, such as RAM disks; not seen here) the command would exit 0 without a word, where falling back to `fs.realpathSync` would run it; and `scripts/gate.mjs`'s comment still lists a `subst` drive among the paths its old guard failed on, which P4.27ja's Why shows it didn't.
 - **`generate()` and `pullModel()`** in `src/main/integrations/assistant/ollama.ts` started the program check before they worded their refusal when nothing answered (P4.25c changed `listModels` only): P4.25d makes them ask the version first and refuse at once, on `fix/sbom-guard-ollama-refusals`, which is to be merged.
 - **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
