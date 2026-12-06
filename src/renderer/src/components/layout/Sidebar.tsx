@@ -64,8 +64,10 @@ export function Sidebar({ actor }: SidebarProps): JSX.Element {
       {/* The scrollbar's track starts 12px down, below the panel's 24px top corner, which would cut the thumb, as the
           main panel's does; the list ends at the footer, clear of the bottom corners. The spacing is tight so that
           sixteen entries (OD-67) and the footer fit a 1360 × 860 window without the list scrolling: 32px rows 2px apart,
-          20px group headings set on their rows, 2px between groups, and 6px at each end, room for a whole focus ring. */}
-      <div className="flex-1 overflow-y-auto px-3 pb-1.5 pt-1.5 [&::-webkit-scrollbar-track]:mt-3">
+          16px group headings with 4px clear above (between groups) and below (to their rows), and 4px at each end, room
+          for a whole focus ring. A heading is shorter than 24px, so that 4px is what lets it pass WCAG 2.2's target size
+          (2.5.8) by spacing: a 24px circle on its centre touches no row (P4.13a). */}
+      <div className="flex-1 overflow-y-auto px-3 pb-1 pt-1 [&::-webkit-scrollbar-track]:mt-3">
         {groups.map((group) => (
           <NavSection
             key={group.id}
@@ -106,14 +108,14 @@ function NavSection({ group, activeId, open, onToggle }: { group: NavGroup; acti
   const listId = useId()
   const routes = open ? group.routes : group.routes.filter((r) => r.id === activeId)
   return (
-    <div className="mb-0.5 last:mb-0">
-      <h2>
+    <div className="mt-1 first:mt-0">
+      <h2 className="pb-1">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={listId}
           onClick={onToggle}
-          className="group/heading flex w-full items-center justify-between rounded-lg px-3 pb-0 pt-1 text-[11px] font-semibold uppercase leading-4 tracking-[0.16em] text-fg-muted transition-colors hover:text-fg"
+          className="group/heading flex w-full items-center justify-between rounded-lg px-3 text-[11px] font-semibold uppercase leading-4 tracking-[0.16em] text-fg-muted transition-colors hover:text-fg"
         >
           <span>{group.title}</span>
           <ChevronDown

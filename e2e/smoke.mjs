@@ -16,7 +16,8 @@
  *   4. every route in src/renderer/src/navigation/routes.ts, in Day and in
  *      Night (sidebar routes by clicking the sidebar, the rest by address,
  *      each waiting for the screen the router opens for it, so an old address
- *      it sends on is checked where it goes), plus Go to… (Ctrl+K);
+ *      it sends on is checked where it goes), each scanned with axe for WCAG
+ *      2.0, 2.1 and 2.2 at A and AA (P4.13), plus Go to… (Ctrl+K);
  *   5. the client file's tabs by keyboard: ArrowRight from Overview moves the
  *      focus to Contacts and the address to its tab;
  *   6. every client-file tab, then Show more tabs pressed on the tab strip,
@@ -36,7 +37,12 @@
  * It fails on any of these: a console error or uncaught page error; a screen,
  * tab or section still Loading (a role=status in main) 8 seconds after it
  * opens; a figure still counting up 3 seconds after a screenshot is asked
- * for; the made-up client or its VAT number not saved; the client file's tab
+ * for; a route's axe scan, in either mode, finding a violation of impact
+ * serious or critical (PRD GAP-03, metric M-07: 0 serious), or leaving any
+ * result undecided but colour contrast (P4.13d), one line for each such route,
+ * with every scan's violations and incomplete results (what axe couldn't
+ * decide, such as contrast over glass) in axe.json; the made-up
+ * client or its VAT number not saved; the client file's tab
  * strip with no Show more tabs to press; a view of Settings → HMRC not drawn,
  * or Sandbox tools drawn by a packaged program;
  * the VAT return dialog not reached, or unable to read the VAT periods; a
@@ -45,7 +51,7 @@
  * after signing out, or the firm's name not on the sign-in page while it is
  * closed; a line in logs/app.log saying the data was "opened with nobody
  * signed in" (something touched the closed database); and a run that stops
- * (a step that times out or throws), with failure.png kept. Screenshots and report.json go
+ * (a step that times out or throws), with failure.png kept. Screenshots, axe.json and report.json go
  * to test-results/smoke/. They show settled screens: Home is opened afresh
  * after the made-up client is added, each shot waits until no stat tile is
  * still counting up and moves the pointer off the sidebar first, and the
@@ -58,6 +64,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { AxeBuilder } from '@axe-core/playwright'
 import { tsImport } from 'tsx/esm/api'
 import { closedDataTouches, firstRun, launchApp, root, signIn, signOut, smokeExe, watchedWindow } from './launch.mjs'
 
@@ -86,6 +93,14 @@ const walFile = join(dataDir, 'aeterna.db-wal')
 const PARTNER = { firm: 'Smoke Test Practice LLP', name: 'Sam Smoke', username: 'sam.smoke', password: 'a smoke test password' }
 /** @type {string[]} */ const problems = []
 const visited = []
+/** The accessibility scan (P4.13): WCAG 2.0, 2.1 and 2.2 at A and AA (PRD GAP-03), failing on these impacts (M-07). */
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
+const FAILING_IMPACTS = ['serious', 'critical']
+/** The one rule axe may leave undecided (P4.13d): contrast over glass, held by docs/design/validate.py and tests (03_UI_Spec §2.9). */
+const UNDECIDED_ALLOWED = ['color-contrast']
+/** @typedef {{ id: string, impact?: string | null, help: string, helpUrl: string, nodes: { target: unknown, html: string, summary?: string }[] }} Brief */
+/** Each scan, as axe.json keeps it. @type {{ name: string, url: string, violations: Brief[], incomplete: Brief[] }[]} */
+const scans = []
 
 const step = (/** @type {string} */ text) => console.log(`smoke: ${text}`)
 let app
@@ -151,6 +166,25 @@ try {
     await page.screenshot({ path: join(shots, `${name}.png`) })
   }
 
+  // An axe scan of the settled screen. Legacy mode runs axe.run() in the window itself: the default opens a blank page
+  // for axe.finishRun(), which an Electron app's context can't do. Each result keeps its rule, impact and nodes.
+  const scan = async (/** @type {string} */ name) => {
+    const results = await new AxeBuilder({ page }).setLegacyMode().withTags(WCAG_TAGS).analyze()
+    const brief = (/** @type {import('axe-core').Result} */ r) => ({
+      id: r.id,
+      impact: r.impact,
+      help: r.help,
+      helpUrl: r.helpUrl,
+      nodes: r.nodes.map((n) => ({ target: n.target, html: n.html, summary: n.failureSummary }))
+    })
+    scans.push({ name, url: results.url, violations: results.violations.map(brief), incomplete: results.incomplete.map(brief) })
+    const failing = results.violations.filter((v) => FAILING_IMPACTS.includes(v.impact ?? ''))
+    if (failing.length) problems.push(`${name}: axe found ${failing.map((v) => `${v.id} (${v.impact}, ${v.nodes.length})`).join(', ')}; see axe.json`)
+    // What axe can't decide, target size among them, would otherwise pass unseen: only contrast is allowed to (P4.13d).
+    const undecided = results.incomplete.filter((r) => !UNDECIDED_ALLOWED.includes(r.id))
+    if (undecided.length) problems.push(`${name}: axe couldn’t decide ${undecided.map((r) => `${r.id} (${r.impact}, ${r.nodes.length})`).join(', ')}; see axe.json`)
+  }
+
   // ── 3. Every route, Day and Night ────────────────────────────────────────
   const sidebar = page.getByRole('navigation', { name: 'Main' })
   for (const mode of ['day', 'night']) {
@@ -176,6 +210,7 @@ try {
         problems.push(`${route.id} (${mode}) was still loading after 8 seconds`)
       })
       await shot(`${mode}-${route.id}`)
+      await scan(`${mode}-${route.id}`)
       visited.push(`${mode}:${route.id}`)
     }
   }
@@ -359,6 +394,7 @@ try {
   rmSync(dataDir, { recursive: true, force: true })
 }
 
+writeFileSync(join(shots, 'axe.json'), JSON.stringify({ tags: WCAG_TAGS, failingImpacts: FAILING_IMPACTS, undecidedAllowed: UNDECIDED_ALLOWED, scans }, null, 2))
 writeFileSync(join(shots, 'report.json'), JSON.stringify({ keepOpen, visited, problems }, null, 2))
 if (problems.length) {
   console.error(`smoke: FAILED with ${problems.length} problem(s):`)
@@ -366,7 +402,14 @@ if (problems.length) {
   process.exit(1)
 }
 const routeVisits = visited.filter((v) => v.startsWith('day:') || v.startsWith('night:')).length
+// The scans' nodes by rule, so a green run (in CI, where axe.json is kept only on a failure) still shows what axe found and left.
+const byRule = (/** @type {'violations' | 'incomplete'} */ kind) => {
+  /** @type {Map<string, number>} */ const nodes = new Map()
+  for (const s of scans) for (const r of s[kind]) nodes.set(r.id, (nodes.get(r.id) ?? 0) + r.nodes.length)
+  return [...nodes].map(([id, n]) => `${id} ${n}`).join(', ') || 'none'
+}
 console.log(
-  `smoke: passed${keepOpen ? ' with keep-open' : ''} — ${routeVisits} route visits (${routes.length} routes × Day and Night), ${CLIENT_FILE_TABS.length} client-file tabs and ` +
-    `${SETTINGS_SECTIONS.length} settings sections; screenshots in test-results/smoke/`
+  `smoke: passed${keepOpen ? ' with keep-open' : ''} — ${routeVisits} route visits (${routes.length} routes × Day and Night), ${scans.length} axe scans ` +
+    `(nodes with a violation: ${byRule('violations')}; undecided: ${byRule('incomplete')}), ` +
+    `${CLIENT_FILE_TABS.length} client-file tabs and ${SETTINGS_SECTIONS.length} settings sections; screenshots and axe.json in test-results/smoke/`
 )
