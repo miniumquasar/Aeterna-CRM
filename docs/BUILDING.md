@@ -21,8 +21,13 @@ the foundation settled while it was being built.
   `npm run precommit` are unchanged.
 - For the smoke test: `npx electron-vite build`, then `npm run smoke` (xvfb is used when there
   is no display); `npm run smoke -- --flows` runs it and then the end-to-end flows in
-  `e2e/flows/` (P4.18, TRD §12.3), as CI's `checks` job does (P4.23). Never run
-  `playwright install`.
+  `e2e/flows/` (P4.18, TRD §12.3), as CI's `checks` job does on Linux and on Windows (P4.23,
+  P4.24). `AETERNA_SMOKE_EXE=<packaged program> npm run smoke` smoke tests a packaged build
+  instead, as CI's `windows` job does with `release/win-unpacked/AETERNA CRM.exe` (P4.25, TRD
+  §12.3); it stops, changing nothing, on a machine whose own AETERNA CRM folder holds a practice.
+  On Linux run it as a user that isn't root: the packaged program is started with Chromium's
+  sandbox on, never `--no-sandbox`, and Chromium won't start so as root.
+  Never run `playwright install`.
 
 ## Handlers and contracts
 
@@ -133,8 +138,10 @@ the foundation settled while it was being built.
 - Smoke expectations: every route renders an h1 (`PageHeader`) inside `main` and settles any
   `role=status` Loading within 8 seconds, with zero `console.error`; a stat tile stops counting
   within 3 seconds; the made-up client is saved; the client file's tab strip offers *Show more
-  tabs*; Settings can be shown from the top; and the run doesn't stop (`e2e/smoke.mjs`'s header,
-  TRD §12.3). `clientFile` is visited with
+  tabs*; Settings can be shown from the top; no route's axe scan, in Day or Night, finds a
+  violation of impact serious or critical (P4.13) or leaves anything undecided but colour
+  contrast (P4.13d; every scan's results in `test-results/smoke/axe.json`, and the pass line
+  counts them by rule); and the run doesn't stop (`e2e/smoke.mjs`'s header, TRD §12.3). `clientFile` is visited with
   `clientId=1`, which may not exist: a missing client shows a not-found state without logging.
 
 ## Domain-specific hooks

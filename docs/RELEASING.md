@@ -8,7 +8,7 @@ For the vendor. A release is the Windows installer, `AETERNA CRM Setup <version>
 2. **What's new.** Add the release at the top of `WHATS_NEW` in `src/renderer/src/screens/about/guides.ts`. About and help shows it.
 3. **Released migrations.** Add each migration this release ships for the first time to `tests/fixtures/released-migrations.json`: a new entry at the end of `releases` with the version, and each migration's id, file and SHA-256 (`sha256sum` of the file as committed). Commit it on its own as `chore(db): …`. From then on `tests/main/migration-rules.test.ts` fails if one of them is edited, moved or renamed (`docs/05_Schema.md` §4.3).
 4. **Bank holidays.** Refresh the bank-holiday list from GOV.UK's file; it must reach 31 December of the year after the release. Copy the `england-and-wales` division of `https://www.gov.uk/bank-holidays.json` into `src/shared/domain/bank-holidays.ts` (dates as GOV.UK gives them, substitute days included), move `BANK_HOLIDAYS_LISTED_UNTIL` and the header's "read on" date, and move `MUST_COVER_UNTIL` in `tests/main/integrations/hmrc/bank-holidays.test.ts` to 31 December of the year after the release. The app never fetches the file itself (07 §27.4, P8.41a).
-5. **Checks:** `npm run build` (typecheck, lint, every test, the production build), then `npm run smoke`.
+5. **Checks:** `npm run build` (typecheck, lint, every test, the production build), then `npm run budget` (the renderer's size budget, `04_TRD.md` §12.7) and `npm run smoke`.
 
 Two names must never change, because upgrades and the data folder depend on them:
 
@@ -24,16 +24,16 @@ git tag v1.0.1
 git push origin v1.0.1
 ```
 
-The *Build* workflow (`.github/workflows/build.yml`), about 15 minutes:
+The *Build* workflow (`.github/workflows/build.yml`), about half an hour for the checks (they run on Linux and on Windows at once: about 15 minutes on Linux, 25 to 30 on Windows, which may take 45), and about an hour with the installer, which starts when both have passed (53 minutes in run 47584632797, December 2026):
 
-1. checks on Linux: the two dependency audits, of the shipped dependencies and of the whole tree, by the audit gate (`node scripts/audit-gate.mjs --omit=dev`
+1. the checks, on Linux and on Windows, each running to the end whatever the other does: the two dependency audits, of the shipped dependencies and of the whole tree, by the audit gate (`node scripts/audit-gate.mjs --omit=dev`
    and `node scripts/audit-gate.mjs`), which fail on a high or critical advisory not on `docs/audit-exceptions.json` (an assessed advisory goes on that list,
    `04_TRD.md` §2.7, and no step is lowered to `critical`); then the secret scan, typecheck, lint, every test, held to the coverage floors (`npm test -- --coverage`,
-   `04_TRD.md` §12.2), the app build, and the smoke test and the end-to-end flows (`npm run smoke -- --flows`, `04_TRD.md` §12.3);
-2. on a Windows machine: the checks again, the production build, the installer (`npx electron-builder --win`), then the checks on the result — the app and its database module are x64 builds, the fuses are set, and the packaged app refuses an edited archive (`scripts/release/asar-tamper-check.mjs`);
-3. `SHA256SUMS.txt`, and the installer kept as the run's download (Actions → the run → *Artifacts* → `AETERNA-CRM-windows-x64`) for 30 days.
+   `04_TRD.md` §12.2), the app build and its size budget (`npm run budget`, `04_TRD.md` §12.7), and the smoke test and the end-to-end flows (`npm run smoke -- --flows`, `04_TRD.md` §12.3; under xvfb on Linux);
+2. on a Windows machine: the checks again, the production build, the installer (`npx electron-builder --win`), then the checks on the result — the app and its database module are x64 builds, the fuses are set, the smoke test passes on the packaged app with Chromium's sandbox on (`AETERNA_SMOKE_EXE`, `04_TRD.md` §12.3), and the packaged app refuses an edited archive (`scripts/release/asar-tamper-check.mjs`);
+3. `SHA256SUMS.txt`, then the SBOM, `AETERNA CRM <version> SBOM.cdx.json` (CycloneDX: every package the installer ships, each with its version, licence and hash as npm records them; `scripts/release/sbom.mjs`, `04_TRD.md` §12.5), and the three kept as one download of the run (Actions → the run → *Artifacts* → `AETERNA-CRM-windows-x64`) for 30 days.
 
-Every push, to any branch, and every pull request runs the checks only. A run started by hand (Actions → Build → *Run workflow*) builds the installer too.
+Every push, to any branch, and every pull request runs the checks only, on both. A run started by hand (Actions → Build → *Run workflow*) builds the installer too.
 
 **On a Windows PC:** Node.js 22 and the Visual Studio Build Tools (C++), then `npm ci` and `npm run dist:win`. The installer and `SHA256SUMS.txt` land in `release/`.
 
@@ -159,7 +159,7 @@ Afterwards, uninstall with *Also remove my data* ticked in every account used, d
 
 ## 4. Publishing
 
-1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1).
+1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.
 2. Keep earlier installers available for a while, in case a firm needs to go back. Going back to an earlier version over a database a newer version has changed isn't supported: restore the backup made before the upgrade instead.
 3. Tell firms on a licence: the email can say *Make a backup, close AETERNA CRM, run the new installer; your data stays*.
 

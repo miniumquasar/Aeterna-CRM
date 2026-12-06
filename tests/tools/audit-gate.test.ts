@@ -9,7 +9,7 @@
  * 2 is a fault, and a fault never passes.
  */
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -348,7 +348,10 @@ describe('the list in the repository', () => {
 
 describe('the command', () => {
   const made: string[] = []
+  /** Links into the repository, each taken away by itself first: on Windows a recursive removal goes through a junction and empties what it names. */
+  const links: string[] = []
   afterEach(() => {
+    for (const link of links.splice(0)) unlinkSync(link)
     for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
   })
 
@@ -491,6 +494,7 @@ describe('the command', () => {
     made.push(dir)
     const link = join(dir, 'scripts')
     symlinkSync(join(ROOT, 'scripts'), link, 'junction')
+    links.push(link)
     const linked = join(link, 'audit-gate.mjs')
     const unlisted = report(vulnerability('spawner', 'critical', [advisory('spawner', 'GHSA-dd44-ee55-ff66', 'critical')]))
     const failing = gate(standIn(unlisted), ['--exceptions', listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'))], false, linked)

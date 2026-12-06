@@ -197,7 +197,7 @@ Acceptance criteria:
 - Go to… opens with Ctrl K (⌘K on macOS) and finds clients by name, code, trading name, company number, references, tasks, deadlines and screens (`src/renderer/src/navigation/searchProviders.ts`; `docs/USER-GUIDE.md` §3).
 - Every screen that loads data shows Loading, an empty state with a next step, or a load problem with Try again (`docs/ARCHITECTURE.md`, Copy and UX rules).
 - The design gallery route exists only in development builds (`routes.ts`, `devOnly: true`).
-- **GAP-03.** There is no automated accessibility check (no axe-core in `e2e/`, `scripts/` or `package.json`). **Target:** an automated WCAG 2.2 AA check on every route in Day and Night in the smoke run, failing the build on a serious violation.
+- **GAP-03 (closed).** There was no automated accessibility check (no axe-core in `e2e/`, `scripts/` or `package.json`). **Target:** an automated WCAG 2.2 AA check on every route in Day and Night in the smoke run, failing the build on a serious violation. **Closed by P4.13:** the smoke run scans every route in Day and in Night with axe-core (`@axe-core/playwright`, WCAG 2.0, 2.1 and 2.2 at A and AA) and fails on a serious or critical violation; CI's `checks` job runs it (`docs/04_TRD.md` §12.3). Its first run found two serious violations, both in the app's frame, cleared by P4.13a (the sidebar's group headings, target size) and P4.13b (the Go to… button's name).
 - **GAP-04 (closed).** What's new for 1.0.0 said "five colour themes"; eight ship. Corrected in `src/renderer/src/screens/about/guides.ts` (P1.23), which also added the entry for 5.1.0.
 
 ### 4.2 auth — sign-in, people, firm, setup
@@ -531,7 +531,7 @@ Measurable in a local-first app with no telemetry. "Source" says where the numbe
 | M-04 | Every audited write records an audit entry | `createTestIpc` fails the test; in production a warning line in `logs/app.log` (`registry.ts`) | 0 | Current in tests; **Target** in production (no count is surfaced to anyone) |
 | M-05 | Lint warnings | `npm run lint` | 0 (passes 14, 16, 18) | Current |
 | M-06 | Installer integrity | SHA-256 in `SHA256SUMS.txt` and `docs/PASSES.md`; fuses and asar tamper check (`scripts/release/`) | Recorded for every release | Current |
-| M-07 | Automated accessibility violations | None measured (GAP-03) | 0 serious (proposed) | **Target** |
+| M-07 | Automated accessibility violations | `npm run smoke`: an axe scan of every route in Day and Night, WCAG 2.0, 2.1 and 2.2 at A and AA, failing on serious or critical (P4.13; `test-results/smoke/axe.json`); none measured before (GAP-03) | 0 serious (proposed); 0 serious or critical on 54 route scans on 5 Dec 2026 (P4.13a, P4.13b) | Current |
 | M-08 | Start-up time and largest lists on a modest PC with 940 clients | Per-step durations in `logs/startup.log` (`src/main/startup/steps.ts`); release plan Level 6 | Proposed: start-up under 10 s, lists under 1 s | **Target** (no measurement recorded) |
 | M-09 | Client search at scale | `tests/main/clients/list.test.ts:105`: search across 5,000 clients | < 1,500 ms | Current |
 
@@ -750,7 +750,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-19 | Import | Historic periods without a filing date are left out; "filed" with no date is imported as filed on the due date | Retired: historic periods are imported as history on each client's file (P5.5, `src/main/import/core/project.ts:225-227`; `docs/07_Onboarding_Corrections.md` §6) |
 | KL-20 | Import | Data explorer shows client id, not name | Reported |
 | KL-21 | Import | Only the most recent import can be undone | Verified: `src/main/import/core/engine.ts:585` |
-| KL-22 | Insights | Home's code chunk is about 850 kB because the chart library is bundled there | Reported |
+| KL-22 | Insights | Home's code chunk is about 850 kB because the chart library is bundled there | Retired: since P3.43–P3.47 Home's chart is drawn by the shared kit and loaded only when it is drawn, so Home's own chunk is 36,223 bytes and Home's first load, with every file preloaded with it, 173,856 bytes; the bundle budget holds both (P4.28, P4.28d; `docs/04_TRD.md` §12.7, R-14) |
 | KL-23 | Insights | Desktop notifications only for the person signed in on the main window | Reported; consistent with `notifier.ts` |
 | KL-24 | Analytics | Practice report PDF has no page numbers | Reported |
 | KL-25 | Analytics | A client's own fee can't be set (GAP-07) | Verified: `ClientInput`, `src/shared/contracts/clients.ts:736` |
@@ -775,7 +775,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 |---|---|---|
 | GAP-01 | Vendor legal entity not recorded; EULA and privacy notice are drafts | Confirm entity; record it; solicitor review |
 | GAP-02 | Admin guide and `ROLE_DESCRIPTIONS` said licence and vault are partner matters; code allows managers | One rule in code and documents: done, the words follow the code (OD-5 (a); P1.53) |
-| GAP-03 | No automated accessibility check | WCAG 2.2 AA check in the smoke run |
+| GAP-03 | No automated accessibility check | Closed: the smoke run's axe scan of every route in Day and Night fails on serious or critical (P4.13; P4.13a and P4.13b cleared the two violations it found) |
 | GAP-04 | What's new said five colour themes; eight ship | Closed: `guides.ts` says eight (P1.23) |
 | GAP-05 | Forecast, Reports, Security: manager route, staff-scoped handlers | One rule, tested: done, the handlers refuse staff, the Forecast briefing too (OD-3 (a); P1.51, P1.51a, P1.51b) |
 | GAP-06 | No second factor | Closed: optional TOTP sign-in built (OD-33 (b); P8.95–P8.95d); with P8.95e it also closed GAP-21 |

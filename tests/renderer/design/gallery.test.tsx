@@ -2,12 +2,15 @@
 /**
  * The design gallery (screens/system/DesignGallery.tsx): every section draws
  * in Day and in Night with nothing written to the console, the sections that
- * show both modes side by side draw both halves, and the screen stays a
- * development-only route that no build for a practice lists or opens (R-13).
+ * show both modes side by side draw both halves, axe finds no serious or
+ * critical violation in it in either mode, drawn or with its dialog open
+ * (GAP-UI-11, P4.13c), and the screen stays a development-only route that no
+ * build for a practice lists or opens (R-13).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import axe from 'axe-core'
 import type { AeternaBridge } from '@shared/ipc/bridge'
 import { DEFAULT_APPEARANCE, normaliseAppearance, type AppearancePrefs } from '@shared/theme/appearance'
 import { ROUTES } from '@renderer/navigation/routes'
@@ -91,6 +94,25 @@ function sectionTitles(): string[] {
     .map((h) => h.textContent?.trim() ?? '')
 }
 
+/** The smoke test's tags (e2e/smoke.mjs, P4.13): WCAG 2.0, 2.1 and 2.2 at A and AA. */
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
+
+/**
+ * What an axe scan of the page finds, a line for each rule (P4.13c): a violation of impact serious or
+ * critical, as the smoke test fails on, and anything axe couldn't decide but colour contrast. jsdom lays
+ * nothing out, so contrast is always undecided here (§2.9's validator and tests hold it) and target size
+ * can't be judged; what this scan checks is names, roles, ARIA and structure. It scans the body, as
+ * jsdom's bare page has no lang and no <title>, which the app's index.html gives it.
+ */
+async function axeFindings(): Promise<string[]> {
+  const results = await axe.run(document.body, { runOnly: { type: 'tag', values: WCAG_TAGS } })
+  const nodes = (r: axe.Result): string => r.nodes.map((n) => n.target.join(' ')).join(', ')
+  return [
+    ...results.violations.filter((r) => r.impact === 'serious' || r.impact === 'critical').map((r) => `${r.id} (${r.impact}): ${nodes(r)}`),
+    ...results.incomplete.filter((r) => r.id !== 'color-contrast').map((r) => `${r.id} (undecided): ${nodes(r)}`)
+  ]
+}
+
 function sectionCard(title: string): HTMLElement {
   const heading = screen.getAllByRole('heading', { level: 2, name: title }).find((h) => h.closest('section')?.querySelector('h2') === h)
   const card = heading?.closest('section')
@@ -161,6 +183,31 @@ describe('the design gallery', () => {
     expect(new Set(fake.channels)).toEqual(new Set(['appearance.get']))
     expect(errors).not.toHaveBeenCalled()
     expect(warnings).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['day', 'Day'],
+    ['night', 'Night']
+  ] as const)('passes an axe scan in %s, drawn and with its dialog open', async (mode, label) => {
+    layOutCharts()
+    // jsdom has no canvas: its getContext gives null, as here, but also prints a notice each time axe's contrast rule asks.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+    window.aeterna = bridge(normaliseAppearance({ ...DEFAULT_APPEARANCE, mode }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <ThemeProvider>
+          <DesignGallery />
+        </ThemeProvider>
+      </QueryClientProvider>
+    )
+    await screen.findByText(new RegExp(`^Every component, in .+ · ${label}$`))
+    expect(await axeFindings()).toEqual([])
+
+    // With the dialog open the rest of the page is inert, so the second scan is the dialog's.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit a contact' }))
+    await screen.findByRole('dialog', { name: 'Edit contact' })
+    expect(await axeFindings()).toEqual([])
   })
 
   it('stays a development-only screen: no build for a practice lists it or opens it, for any role', () => {
