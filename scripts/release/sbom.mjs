@@ -239,8 +239,8 @@ function main() {
 /**
  * Whether Node runs this file itself, by any path to it (P4.27j): Node gives import.meta.url as the file's real path,
  * so both real paths are compared, never the path as typed, as notices.mjs and scripts/gate.mjs do. Through a
- * symlinked folder or file (a Windows junction or subst drive, macOS's /tmp) the old comparison wrote nothing and
- * exited 0 without a word.
+ * symlinked folder or file (a Windows junction, macOS's /tmp) the old comparison wrote nothing and exited 0 without
+ * a word. On a subst drive the real paths match too: realpathSync.native takes both to the drive behind it (P4.27ja).
  */
 function isMain() {
   if (!process.argv[1]) return false
