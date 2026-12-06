@@ -7,7 +7,9 @@
  * Since P1.3b, what a slip could also put in the repository: any other
  * spreadsheet or CSV export, a database, a .env file, a key or certificate
  * file, a PEM private key in any file, an Ed25519 private key in base64 outside
- * the development key's folder, and a GitHub token.
+ * the development key's folder, and a GitHub token. Since P1.3c, the app's own
+ * copies of client data: a backup (.aeterna, and .aeterna.partial while it is
+ * written) and a saved import report.
  *
  *   node scripts/secret-scan.mjs          staged files (as staged, from the index)
  *   node scripts/secret-scan.mjs --all    every tracked file (as in the working tree)
@@ -42,6 +44,18 @@ const PEM_PRIVATE_KEY = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/
  * base64url write it. Built from its bytes so this file doesn't hold it and refuse itself.
  */
 const ED25519_PRIVATE_KEY = Buffer.from('302e020100300506032b6570', 'hex').toString('base64')
+/** A backup's name ends so (src/main/backup/store.ts, BACKUP_EXTENSION), and the file it is written to before the rename. */
+const BACKUP_ENDINGS = ['.aeterna', '.aeterna.partial']
+/**
+ * The line under the heading of the import report a partner saves (src/main/import/core/report.ts):
+ * the report names the workbook and quotes its rows. Joined at run time, as SHEET_WARNING is.
+ */
+const IMPORT_REPORT_LINE = ['**Nothing has been written.**', 'This is a dry run.'].join(' ')
+/** The generators that print that line: they hold it but no client's data. */
+const IMPORT_REPORT_GENERATORS = new Set([
+  'src/main/import/core/report.ts',
+  'recovered-from-claude-chat/early-bundles/crm-import/src/main/import/core/report.ts'
+])
 /** GitHub's tokens: personal, OAuth, user-to-server, server-to-server and refresh, then fine-grained. */
 const GITHUB_TOKEN = /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22})/
 
@@ -68,6 +82,7 @@ function reasonToRefuse(path, content) {
   if (ext === '.csv') return 'a CSV file (an export of client data is never committed)'
   if (ext === '.pdf') return 'a PDF (the recovery and vault sheets are saved as PDFs)'
   if (DATABASE.has(ext)) return 'a database file (the practice’s data is never committed)'
+  if (BACKUP_ENDINGS.some((ending) => name.endsWith(ending))) return 'an AETERNA CRM backup (the practice’s data is never committed)'
   if (name === '.env' || name.startsWith('.env.')) return 'an environment file (.env files hold keys and passwords)'
   if (KEY_FILE.has(ext)) return 'a key or certificate file'
   if (p === DEVELOPMENT_KEY) return null
@@ -84,6 +99,7 @@ function reasonToRefuse(path, content) {
     }
   }
   if (!SHEET_TEMPLATES.has(p) && content.includes(SHEET_WARNING)) return 'a printed recovery or vault sheet'
+  if (!IMPORT_REPORT_GENERATORS.has(p) && content.includes(IMPORT_REPORT_LINE)) return 'a saved import report (it quotes rows from the practice’s workbook)'
   // Byte for byte, so a binary file is read as it is and never fails to decode.
   const text = content.toString('latin1')
   if (PEM_PRIVATE_KEY.test(text)) return 'a private key (a PEM private key block)'

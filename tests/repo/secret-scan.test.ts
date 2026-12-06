@@ -11,7 +11,8 @@
  * The sheet warning is joined at run time, as the scan itself does, because the scan refuses any
  * file but the two templates that holds it; written out here, this test could not be committed.
  * P1.3b's made-up secrets (a PEM private key, an Ed25519 private key in base64, GitHub tokens) are
- * built at run time for the same reason, and none of them is a working key or token.
+ * built at run time for the same reason, and none of them is a working key or token. So is
+ * P1.3c's line from the import report, which the scan refuses in any file but its generators.
  *
  * The scan is run as a command, so nothing here imports it. Its text is imported instead, so that
  * a change to the script is related to this test (the gate and the hook run related tests).
@@ -57,6 +58,14 @@ const KEY_FILE = 'a key or certificate file'
 const PEM_KEY = 'a private key (a PEM private key block)'
 const ED25519_KEY = 'an Ed25519 private key (only the development key’s folder may hold one)'
 const GITHUB_TOKEN = 'a GitHub token'
+/** P1.3c: the line under the import report's heading, joined at run time as the scan joins it. */
+const IMPORT_REPORT_LINE = ['**Nothing has been written.**', 'This is a dry run.'].join(' ')
+/** The two generators that print it, the only files the scan lets hold it. */
+const IMPORT_REPORT_GENERATORS = ['src/main/import/core/report.ts', 'recovered-from-claude-chat/early-bundles/crm-import/src/main/import/core/report.ts'] as const
+/** A saved import report as the app writes it, with made-up rows. */
+const REPORT_TEXT = `# Import preview — Made-up LLP master.xlsx\n\n${IMPORT_REPORT_LINE}\n\n| warning | Missing UTR | 1 | Made-up Ltd |\n`
+const BACKUP = 'an AETERNA CRM backup (the practice’s data is never committed)'
+const IMPORT_REPORT = 'a saved import report (it quotes rows from the practice’s workbook)'
 
 interface Case {
   readonly name: string
@@ -69,6 +78,7 @@ interface Case {
 const REFUSED: readonly Case[] = [
   { name: 'the database key file', path: 'database-key.json', content: '{"key":"made-up"}', reason: 'the database key file' },
   { name: 'the database key file in a folder', path: 'data/practice/database-key.json', content: 'not even JSON', reason: 'the database key file' },
+  { name: 'the database key file, in capitals', path: 'backup/DATABASE-KEY.JSON', content: 'made-up', reason: 'the database key file' },
   { name: 'a file in the signing key folder', path: '.aeterna-licensing/signing-key-0.json', content: '{}', reason: 'a file from the licence signing key folder' },
   { name: 'a file in a copy of the signing key folder', path: 'backup/.aeterna-licensing/notes.txt', content: 'made-up', reason: 'a file from the licence signing key folder' },
   { name: 'a workbook', path: 'clients/Master.xlsx', content: 'made-up', reason: 'a spreadsheet (the master workbook is never committed)' },
@@ -122,7 +132,15 @@ const REFUSED: readonly Case[] = [
   { name: 'a user-to-server token', path: 'notes/ghu.txt', content: token('ghu'), reason: GITHUB_TOKEN },
   { name: 'a server-to-server token', path: 'notes/ghs.txt', content: `Bearer ${token('ghs')}`, reason: GITHUB_TOKEN },
   { name: 'a refresh token', path: 'notes/ghr.txt', content: `refresh=${token('ghr')}`, reason: GITHUB_TOKEN },
-  { name: 'a fine-grained token in the documents', path: 'docs/notes.md', content: `Token: ${token('github_pat', 82)}\n`, reason: GITHUB_TOKEN }
+  { name: 'a fine-grained token in the documents', path: 'docs/notes.md', content: `Token: ${token('github_pat', 82)}\n`, reason: GITHUB_TOKEN },
+  // P1.3c: the app's own copies of client data. A backup, whatever it holds, and the file it is written to first.
+  { name: 'a backup', path: 'backups/AETERNA CRM backup - Made-up LLP - 2026-12-06 12.30.aeterna', content: 'made-up', reason: BACKUP },
+  { name: 'a backup being written', path: 'x.aeterna.partial', content: 'made-up', reason: BACKUP },
+  { name: 'a backup, in capitals', path: 'BACKUP.AETERNA', content: 'made-up', reason: BACKUP },
+  // A saved import report, under the name the app suggests or any other, and the generator's line copied elsewhere.
+  { name: 'a saved import report', path: 'notes/Import preview - Made-up LLP - 2026-12-06.md', content: REPORT_TEXT, reason: IMPORT_REPORT },
+  { name: 'an import report pasted into a text file', path: 'notes/report.txt', content: REPORT_TEXT, reason: IMPORT_REPORT },
+  { name: 'the report generator under another path', path: 'src/main/import/core/report-copy.ts', content: `L.push('${IMPORT_REPORT_LINE}', '')\n`, reason: IMPORT_REPORT }
 ]
 
 /** What must pass: the one deliberate exception, the two templates, ordinary files, and what is close to a secret but isn't one. */
@@ -142,7 +160,12 @@ const ALLOWED: readonly Omit<Case, 'reason'>[] = [
   { name: 'a token one character short', path: 'notes/short.txt', content: token('ghp', 35) },
   { name: 'a word that ends like a token’s prefix', path: 'notes/sighs.txt', content: token('sighs') },
   { name: 'a source file named env', path: 'src/main/app/env.ts', content: 'export const ENV = process.env\n' },
-  { name: 'a source file that names the refused kinds', path: 'src/main/import/kinds.ts', content: "export const KINDS = ['.xlsx', '.csv', 'aeterna.db', '.env', '.pfx']\n" }
+  { name: 'a source file that names the refused kinds', path: 'src/main/import/kinds.ts', content: "export const KINDS = ['.xlsx', '.csv', 'aeterna.db', '.env', '.pfx']\n" },
+  // P1.3c: the report's generators at their own paths, and what names a backup or the report but is neither.
+  { name: 'the import report generator', path: IMPORT_REPORT_GENERATORS[0], content: `L.push('${IMPORT_REPORT_LINE}', '')\n` },
+  { name: 'the recovered import report generator', path: IMPORT_REPORT_GENERATORS[1], content: `L.push('${IMPORT_REPORT_LINE}', '')\n` },
+  { name: 'a document that names the backup extension', path: 'docs/backups.md', content: 'A backup is saved as an `.aeterna` file.\n' },
+  { name: 'the import report’s heading alone', path: 'tests/main/import/saved.test.ts', content: "expect(text).toContain('# Import preview — master.xlsx')\n" }
 ]
 
 const made: string[] = []
@@ -303,6 +326,12 @@ describe('the secret scan and this repository', () => {
     const loose = scan(repositoryWith([{ path: 'notes/development-key.txt', content: privateKeyPkcs8 }]))
     expect(loose.stderr).toContain(`  notes/development-key.txt: ${ED25519_KEY}`)
     expect(loose.status).toBe(1)
+  })
+
+  it('finds the line that both import report generators print, and does not hold it in one piece', () => {
+    for (const generator of IMPORT_REPORT_GENERATORS) expect(readFileSync(join(ROOT, generator), 'utf8'), generator).toContain(IMPORT_REPORT_LINE)
+    expect(scanSource).not.toContain(IMPORT_REPORT_LINE)
+    expect(scanSource).toContain("['**Nothing has been written.**', 'This is a dry run.'].join(' ')")
   })
 
   it('allows the SMTP tests’ certificate maker, which makes its key at run time', () => {
