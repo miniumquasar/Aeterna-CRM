@@ -8,23 +8,32 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 - **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `5cea89a` (P4.27ja).
   The audit of 6 December's two branches, `docs/audit-gaps-6-dec` (documents only: this file's corrections, OD-125 to OD-129, P4.32a, P1.8a, passes 322 to 326)
   and `fix/sbom-guard-ollama-refusals` (P4.27j, P4.27ja and P4.25d), were combined on `chore/merge-audit-gaps` and merged with its *Full check*, pass 327 (`docs/PASSES.md` names the merge commit).
+  Then `docs/close-audit-gaps` (documents only: passes 328 and 329 and the corrections of the audit at `e09f6e0`) was merged with `--no-ff` and no *Full check*, as rule 7 allows a documents-only merge.
   Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **Last pass:** 327, the *Full check* of `chore/merge-audit-gaps`'s merge. Before it, 326, the review of `docs/audit-gaps-6-dec` at `ec54cad`,
+- **Last pass:** 329, the audit of 6 December at `e09f6e0`, a review: the 37 commits since `5420433` read against the code, the plan's counts and order,
+  passes 322 to 327, this file, `04_TRD.md` and `RELEASING.md`, every run cited (`gh run view`), `npm audit` (read only), `sbom.mjs` through links, and four mutations of `ollama.ts`.
+  It raised nine findings, each recorded with where it went (the one left, a comment in `ollama.ts`, is under *Loose ends*),
+  and recorded 328, the review of `fix/sbom-guard-ollama-refusals` at `8387e2b`, which ran before 327 and had no row.
+  The last *Full check* is 327, of `chore/merge-audit-gaps`'s merge. Before them, 326, the review of `docs/audit-gaps-6-dec` at `ec54cad`,
   and 325, the audit of 6 December at `5420433`, a review, which recorded the day's three earlier reviews, passes 322 to 324.
   Pass 327 ran `npm run gate -- --full`: typecheck, lint, the full `npm test` with coverage (294 files; 6,275 passed, 1 skipped, 7 todo of 6,283; every coverage floor held), the build and the bundle budget (the entry chunk 753,521 of 768,000 bytes).
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
-- **CI:** the newest green `Build` run on the integration branch is push run 47660665687, on `5420433` (6 December 2026, 14:24 UTC); push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC).
-  Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job. Each run read with `gh run view` on 6 December.
+- **CI:** at this writing the newest green `Build` run on the integration branch is push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
+  push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
+  Each run read with `gh run view` on 6 December. This branch's merge starts the next push run.
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
 - **Progress:** 1530 of 1541 plan tasks. Phase 1: 133 of 133; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
   The owner's actions and the stage steps (*Build order*): 15 of 41.
-- **Done since 17 November 2026 (passes 240 to 327):**
+- **Done since 17 November 2026 (passes 240 to 329):**
   - the owner restored GitHub billing on 22 November (OD-18), and since P4.24 every push runs the checks on Linux and on Windows. CI has not been green since without a break (each run read with `gh run view`):
     both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
     from 22:57 UTC on 22 November (45080532369, on `fix/screen-states`) GitHub refused every job for the Actions budget: on the integration branch from 23:18 UTC until 19:23 UTC on 23 November (push runs 45082509215 to 45248410417),
     and on other branches until 30 November (the last, 46381488352, 08:24 UTC); jobs ran again from 2 December (46835598883, 07:47 UTC);
     the whole-tree audit step failed on 2 December (46958570809, 46959109675, 46963338217, 46990935847) and on 5 December (47570046480), until OD-122 (b) and P1.10b, after which push run 47570671619 (`950b98c`) passed;
-    on 6 December push run 47642347787 (`6484739`) failed at the Windows smoke test, the stall P4.25c fixed; push runs have been green since 47656725947 (`7f4a845`), the newest 47660665687 (`5420433`);
+    on 6 December push run 47642347787 (`6484739`) failed at the Windows smoke test, the stall P4.25c fixed; push runs have been green since 47656725947 (`7f4a845`), the newest 47677875169 (`e09f6e0`);
+    since 22 November four pull-request runs (pull request #1) failed where the push run on the same commit did not, each at a cause since fixed:
+    45067678599 (`d6b90dd`), 45072648981 (`cdeca96`) and 45075165613 (`697e54c`, whose push run was cancelled) on 22 November at the smoke test's *Show more tabs* step, which P4.18a made wait;
+    and 47572461813 (`5ce1041`) on 5 December at the deadline-filed flow, the lost message P3.113b fixed that evening (`270b666`);
   - Phases 1, 2, 3, 5, 6 and 7 are finished (P2.53, passes 244 to 246, closed Phases 1 and 2), and Phase 4 but for P4.31 and P4.32;
   - Phase 9's blocks 9A and 9B are switched on (P9.10, P9.32), and 9D is built behind its switch (P9.59);
   - the owner ran P9.10's Installer pass on a real Windows 11 PC with OneDrive on 23 November (pass 304), and signed the OD-54 sheet (A17);
@@ -32,7 +41,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
     the Windows acceptance workflow first built and installed one in runs 45033242091 and 45033963501 (pass 252), and again for pass 265 (45077009661); passes 316, 318 and 320 are the first Windows-built installers recorded with their SHA-256;
   - on 6 December: the final audit of Phase 4's records (OD-124 came from it), and P4.25c, a Windows-only stall in Settings → Assistant, fixed at its cause (pass 321);
     then the audit at `5420433` (pass 325), which recorded the day's reviews (passes 322 to 324), raised OD-125 to OD-129 and filed P4.32a; the review of its branch (pass 326) filed and built P1.8a, the shipped `glob` advisory assessed and accepted;
-    and the audit's two branches were merged (pass 327): P4.27j, the SBOM command runs whatever path it is started by; P4.27ja, its comments; P4.25d, `generate()` and `pullModel()` refuse at once when nothing answers on Ollama's address.
+    and the audit's two branches were merged (pass 327): P4.27j, the SBOM command runs whatever path it is started by; P4.27ja, its comments; P4.25d, `generate()` and `pullModel()` refuse at once when nothing answers on Ollama's address;
+    then the audit at `e09f6e0` (pass 329), which recorded the review of the code lane (pass 328), dated the corrections made after five ticks and named OD-125 to OD-129 where each is to be recorded.
 - **What is buildable now:** nothing without the owner. `python3 tools/plan-runner/next_runs.py 32` returns an empty batch, and each open task waits on the owner or on an outside answer, as below.
 
 ### What waits, and on whom
@@ -62,7 +72,8 @@ Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/
   - **Where the installer comes from:** for the run that is recorded, the `windows` job's installer from one `Build` run on the release commit: the version tag's (`RELEASING.md` §2, the normal way) or one started by hand (Actions → *Build* → *Run workflow*, *Build the installer* ticked).
     Two runs on one commit make different files (runs 47646924212 and 47651774205 on `ebfed83`), so the file the checklist runs on, named by its run and SHA-256, is the one P4.32 records and §4 publishes.
     Download its *Artifacts* → `AETERNA-CRM-windows-x64`: the installer, `SHA256SUMS.txt` and the SBOM, kept 30 days (`RELEASING.md` §2).
-    For a practice run: pass 320's (run 47637620776), or runs 47646924212 and 47651774205, which built today's code (`ebfed83`, on `fix/windows-smoke-settings`) and are not recorded as passes. All three are kept until 5 January 2027.
+    For a practice run: pass 320's (run 47637620776), or runs 47646924212 and 47651774205, which built `ebfed83`'s code (on `fix/windows-smoke-settings`) and are not recorded as passes.
+    All three are kept until 5 January 2027. None holds P4.25d's change to `ollama.ts` (`bbdf9f5`), so no kept installer holds the current code.
 - **P4.32**, the release candidate's checks: waits on P4.31 (it depends on every task above it). Then, on the release commit: CI green on both machines, a *Full check* row and an *Installer* row.
   Its *Acceptance* and *Verify* name the installer P4.31's checklist ran on, which `RELEASING.md` §4 publishes: the `windows` job's, from that `Build` run on the release commit (the tag's or one started by hand), with the SHA-256 P4.31's rows give,
   its download fetched with `gh run download` and checked with `sha256sum -c SHA256SUMS.txt` (P4.32a, which corrected the *Verify*'s `npm run dist:win:linux`).
@@ -109,6 +120,7 @@ Each open question, and where it is recorded:
 - **OD-129**, whether backups made with another key still count for *Last backup*, the next automatic backup and the warnings (`lastOf()` and `tidyAutomatic()` in `src/main/backup/service.ts` don't look at the key; P4.22b's note).
   The row recommends (b): those three count only the current key's backups, and the newest 14 kept still counts every automatic backup.
 - OD-125 to OD-129 were raised by the audit of 6 December 2026 at `5420433` (pass 325). Nothing waits on any of them; until he answers, the app works as built.
+  Since pass 329 each is named as open in the documents its row gives under *Record in*, and OD-128 and OD-129 cite `04_TRD.md` §10.4 and US-BAK-02 as what asks for them.
 
 ## Where the build stood (11 November 2026)
 
@@ -153,7 +165,7 @@ It was created as `aterna-crm`, renamed `Aterna-CRM`, and renamed `Aeterna-CRM` 
 
 | | This repository (kept) | The other repository (deleted 8 Nov 2026) |
 |---|---|---|
-| The current build | `claude/aeterna-crm-build`: 3,991 commits at `7f4a845`, passes 1 to 321 | An older copy of the same branch, stopped at pass 19 (`5571469`) and already contained in the kept repository |
+| The current build | `claude/aeterna-crm-build`: 4,030 commits at `e09f6e0`, passes 1 to 327 (328 and 329 since) | An older copy of the same branch, stopped at pass 19 (`5571469`) and already contained in the kept repository |
 | Plan, documents, passes | All of them | Out of date |
 | Feature branches | All merged, except the five under *Loose ends* and the archive below | None |
 | The earlier build 5.0.0 | Now the branch `archive/earlier-build-5.0.0` | Its `main`: 5 commits from 25 Oct 2026, with a history of their own |
@@ -174,7 +186,7 @@ Pull request #1, from the integration branch into `main`, has been open since 27
 
 1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean, then pull.
 2. Read `CLAUDE.md`, this file, and lines 1 to 30 of `docs/06_Plan.md` (its rules 1 to 11). Search the plan; don't read it whole: it has over 16,000 lines.
-3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 6 December 2026: 1536 tasks, all in the order).
+3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 6 December 2026: 1541 tasks, all in the order).
 4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`. On 6 December 2026 it is empty (`path left 0`): the HMRC path is built.
 5. A non-empty batch runs with the workflow `tools/plan-runner/build-hmrc-path.workflow`; the arguments are in `tools/plan-runner/README.md`.
 6. In December 2026 the work ran as lanes: each branch in its own `git worktree` beside `/home/user/aterna-crm`, with `node_modules` a symbolic link to that checkout's.
@@ -196,7 +208,7 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 
 ## What the owner needs to do
 
-**Where the list is.** The owner's actions A1 to A17 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 264 on 6 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
+**Where the list is.** The owner's actions A1 to A17 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 269 on 6 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
 A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**. A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E.
 
 **The open owner actions**
@@ -225,7 +237,7 @@ Pull request #1 runs the same again for each push to the integration branch, and
 This session cannot read the account's usage: it is under Settings → Billing and licensing. If GitHub refuses to start a job for billing or a spending limit, the work stops there until the owner raises it.
 
 **CodeQL (OD-124).** `.github/workflows/codeql.yml` runs on every push to the integration branch and every pull request, and every run fails at its upload: "Code scanning is not enabled for this repository".
-On `7f4a845` that was push run 47656725906 and pull-request run 47656731000. Its weekly schedule has never run, because `main` lacks the workflow. Nothing in the app or the release depends on it.
+On `e09f6e0` that was push run 47677875047 and pull-request run 47677879085. Its weekly schedule has never run, because `main` lacks the workflow. Nothing in the app or the release depends on it.
 
 **`CLAUDE.md` and `.cursorrules`.** On the integration branch both lack P9.40d's change (`3aeee38`, 24 November 2026), which widens the third exception to block 9D.
 `git diff --stat origin/claude/aeterna-crm-build origin/docs/part-b-records -- CLAUDE.md .cursorrules` shows 2 lines changed in each file. The owner said he would restore them himself; build sessions may not edit either file.
@@ -245,7 +257,9 @@ They are the owner's to remove if he wants; none was removed. `/home/user/wt-leg
   so where `realpathSync.native` throws (it is said to on some Windows volumes, such as RAM disks; not seen here) the command would exit 0 without a word,
   where falling back to `fs.realpathSync` would run it;
   and `scripts/gate.mjs`'s comment still lists a `subst` drive among the paths its old guard failed on, which P4.27ja's Why shows it didn't.
+- **`ollama.ts`'s comment on `verifyResponder()`** (line 63) still says the program is checked "before anything is asked of it", where since P4.25c and P4.25d its version is asked first,
+  as the file's header and `04_TRD.md` §10.4 say. It is a code file: correct it when `ollama.ts` next changes, or in a lettered task of one file (pass 329; not filed).
 - **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
   `chore/electron-44-trial` and `chore/electron-45-trial` are pass 204's trials; `fix/ollama-verify`'s work came in as `fix/ollama-verify-2` (pass 273); `wip/database-gate-p9.21` is a safety copy, not for merging.
-  `fix/windows-smoke-settings`, `fix/sbom-guard-ollama-refusals`, `docs/audit-gaps-6-dec` and `chore/merge-audit-gaps` are merged and could be deleted.
+  `fix/windows-smoke-settings`, `fix/sbom-guard-ollama-refusals`, `docs/audit-gaps-6-dec`, `chore/merge-audit-gaps` and `docs/close-audit-gaps` are merged and could be deleted.
 - **The old container:** it held a stash of an interrupted attempt at P7.7d. P7.7d was done again since (`bbc010f`), so the stash is obsolete and is not carried over. The build scripts that lived in the session's scratchpad are now in `tools/plan-runner/`.
