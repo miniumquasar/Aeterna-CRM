@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 // @ts-expect-error — a plain .mjs script
 import { shippedPackages } from '../../../scripts/release/sbom.mjs'
 // @ts-expect-error — a plain .mjs script
-import { afterPack, declaredLicence, licenceFiles, NOTICES_FILE, SETTLED, STANDARD, writeNotices } from '../../../scripts/release/notices.mjs'
+import { afterPack, BUILT_IN, compiledModules, declaredLicence, licenceFiles, NOTICES_FILE, SETTLED, SHA2_NOTICE, STANDARD, writeNotices } from '../../../scripts/release/notices.mjs'
 
 const ROOT = resolve(__dirname, '../../..')
 const SCRIPT = join(ROOT, 'scripts', 'release', 'notices.mjs')
@@ -64,7 +64,8 @@ function writeAsar(path: string, all: Record<string, string>): void {
   writeFileSync(path, Buffer.concat([size, header, ...chunks]))
 }
 
-type Pkg = { name: string; version: string; license?: unknown; author?: unknown; files?: Record<string, string>; deps?: Record<string, string> }
+/** `packed` is what the app.asar holds of the package beside its package.json (a compiled module, say). */
+type Pkg = { name: string; version: string; license?: unknown; author?: unknown; files?: Record<string, string>; deps?: Record<string, string>; packed?: Record<string, string> }
 
 const MIT_TEXT = 'MIT License\n\nCopyright (c) 2021 Grace Hopper\n\nPermission is hereby granted, free of charge …'
 
@@ -111,7 +112,8 @@ function made_up(packed: Pkg[] = PACKED): { app: string; asar: string; root: str
   writeAsar(asar, {
     'package.json': JSON.stringify({ name: 'aeterna-crm', version: '5.1.0' }),
     'out/main/index.js': 'console.log(1)',
-    ...Object.fromEntries(packed.map((p) => [`node_modules/${p.name}/package.json`, JSON.stringify({ name: p.name, version: p.version })]))
+    ...Object.fromEntries(packed.map((p) => [`node_modules/${p.name}/package.json`, JSON.stringify({ name: p.name, version: p.version })])),
+    ...Object.fromEntries(packed.flatMap((p) => Object.entries(p.packed ?? {}).map(([f, text]) => [`node_modules/${p.name}/${f}`, text])))
   })
   files(app, { 'LICENSE.electron.txt': 'Copyright (c) Electron contributors', 'LICENSES.chromium.html': '<html>Chromium</html>' })
   return { app, asar, root }
@@ -141,7 +143,7 @@ describe('the components listed', () => {
     const listed = [...text.matchAll(/^ {2,3}\d+\. (\S+) (\S+) \(/gm)].map((x) => `${x[1]}@${x[2]}`)
     expect(listed).toEqual(['buffers@0.1.1', 'chainsaw@0.1.0', 'electron@42.11.18', 'exceljs@4.4.0', 'react@19.2.0', 'saxes@5.0.1', 'scheduler@0.27.0', 'two-texts@1.0.0', 'victory-vendor@36.9.2'])
     expect(listed.slice().sort()).toEqual(ids.slice().sort())
-    expect(text).toContain('every one the installer ships (9)')
+    expect(text).toContain('every package the installer ships (9)')
     expect(text.split(/\n={78}\n/)).toHaveLength(10)
   })
 
@@ -222,6 +224,66 @@ describe('a package that can’t be given a notice', () => {
     expect(() => writeNotices(later.app, later.asar, later.root)).toThrow(/buffers@0\.1\.2 has no licence id in its package\.json, no licence file and no entry in SETTLED/)
     const bsd = made_up([...PACKED, { name: 'bsd-only', version: '1.0.0', license: 'BSD-3-Clause', author: 'A' }])
     expect(() => writeNotices(bsd.app, bsd.asar, bsd.root)).toThrow(/bsd-only@1\.0\.0 ships no licence file, and there is no standard text here for BSD-3-Clause/)
+  })
+})
+
+describe('code another project wrote, built into a package’s compiled module (P4.27g)', () => {
+  const DB = 'better-sqlite3-multiple-ciphers'
+  /** A package packing a compiled module in app.asar, with its own licence file. */
+  const compiled = (name: string, version: string, module: string): Pkg => ({ name, version, license: 'MIT', files: { LICENSE: `Copyright (c) the ${name} authors` }, packed: { [module]: 'compiled' } })
+
+  it('is listed in that package’s entry, each part with its licence and the text the licence asks for, none counted as a package', () => {
+    const m = made_up([...PACKED, compiled(DB, '12.11.1', 'build/Release/better_sqlite3.node')])
+    expect([...(compiledModules(m.asar) as Map<string, string[]>)]).toEqual([[`${DB}@12.11.1`, ['build/Release/better_sqlite3.node']]])
+    const { text, entry } = notices(m)
+    const db = entry(`${DB} 12.11.1`)
+    const { says, parts } = BUILT_IN[`${DB}@12.11.1`] as { says: string; parts: { name: string; licence: string; says: string; text?: string }[] }
+    expect(db).toMatch(new RegExp(`^${DB} 12\\.11\\.1\\nLicence: MIT\\nThe text below is its own LICENSE\\. ${says.replace(/[.()/]/g, '\\$&')}\\n-{78}\\nCopyright \\(c\\) the ${DB} authors\\n`))
+    for (const p of parts) expect(db).toContain(`${'-'.repeat(78)}\nBuilt into it: ${p.name} (${p.licence})\n${p.says}\n${p.text ? `\n${p.text}\n` : ''}`)
+    expect(parts.map((p) => [p.name, p.licence])).toEqual([
+      ['SQLite3 Multiple Ciphers 2.3.5', 'MIT'],
+      ['AEGIS (libaegis)', 'MIT'],
+      ['SHA-2 (sha2.c: SHA-224, SHA-256, SHA-384 and SHA-512)', 'BSD-3-Clause'],
+      ['SQLite 3.53.2', 'public domain'],
+      ['MD5', 'public domain'],
+      ['SHA-1', 'public domain'],
+      ['ChaCha20 and Poly1305', 'public domain'],
+      ['fast-pbkdf2', 'CC0-1.0'],
+      ['Argon2 and BLAKE2b', 'CC0-1.0 OR Apache-2.0']
+    ])
+    expect(db).toContain(STANDARD.MIT('2006-2026 Ulrich Telle'))
+    expect(db).toContain(STANDARD.MIT('2023-2024 Frank Denis'))
+    expect(db).toContain(SHA2_NOTICE)
+    // The Windows job counts the lines that start "Licence: " (P4.27e): still one for each package.
+    expect(text.match(/^Licence: /gm)).toHaveLength(10)
+    expect(text).toContain('every package the installer ships (10)')
+    expect(text).toContain("Where a\npackage's compiled module holds code from other projects, its entry lists that code too")
+    expect(text).toContain('The typefaces AETERNA CRM bundles are font files, not packages: their licences are on its About screen')
+  })
+
+  it('stops the script, naming the package and its module, when the table names nothing for it, or not for that version', () => {
+    const other = made_up([...PACKED, compiled('native-thing', '1.0.0', 'prebuilds/win32-x64/thing.node')])
+    expect(() => writeNotices(other.app, other.asar, other.root)).toThrow(
+      /native-thing@1\.0\.0 ships compiled code \(prebuilds\/win32-x64\/thing\.node\), and BUILT_IN names nothing built into it: read what its native source builds in, and add it/
+    )
+    expect(existsSync(join(other.app, NOTICES_FILE))).toBe(false)
+    const later = made_up([...PACKED, compiled(DB, '12.11.2', 'build/Release/better_sqlite3.node')])
+    expect(() => writeNotices(later.app, later.asar, later.root)).toThrow(/better-sqlite3-multiple-ciphers@12\.11\.2 ships compiled code \(build\/Release\/better_sqlite3\.node\)/)
+  })
+
+  it('is what the installed module’s own source says, for the version installed', () => {
+    const dir = join(ROOT, 'node_modules', DB)
+    expect((JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { version: string }).version).toBe('12.11.1')
+    const source = readFileSync(join(dir, 'deps', 'sqlite3', 'sqlite3.c'), 'utf8').replace(/\r\n?/g, '\n')
+    // Each tried by itself, so a failure names what is missing rather than printing the 13 MB file.
+    const says = (what: string | RegExp): void => expect(typeof what === 'string' ? source.includes(what) : what.test(source), `sqlite3.c says ${String(what)}`).toBe(true)
+    says('#define SQLITE3MC_VERSION_STRING     "SQLite3 Multiple Ciphers 2.3.5"')
+    says('#define SQLITE_VERSION        "3.53.2"')
+    says(/\*\* Copyright: {3}\(c\) 2006-20\d\d Ulrich Telle\n\*\* License: {5}MIT\n/)
+    says(/\*\* Copyright: {3}\(c\) 20\d\d-2026 Ulrich Telle\n/)
+    says('** Copyright:   (c) 2023-2024 Frank Denis\n** SPDX-License-Identifier: MIT\n')
+    says(SHA2_NOTICE.split('\n').map((l: string) => (l === '' ? ' *' : ` * ${l}`)).join('\n'))
+    expect(BUILT_IN[`${DB}@12.11.1`].read).toMatch(/^node_modules\/better-sqlite3-multiple-ciphers: binding\.gyp builds build\/Release\/better_sqlite3\.node/)
   })
 })
 

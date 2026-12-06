@@ -20,11 +20,17 @@
  * package.json gives no licence npm can read is settled in SETTLED below, by name and version, with where its licence
  * was read. A shipped package with no licence id, no licence file and no entry there, or whose licence has no standard
  * text here, stops the script (exit 1), naming it, so a new dependency can't ship without its notice.
+ *
+ * A package's licence file covers its own code, not what its compiled module (a .node file) builds in from other
+ * projects: the database module compiles SQLite3 Multiple Ciphers and the cryptographic code it carries into itself.
+ * BUILT_IN below lists that code, by the package's name and version, each part with its licence and, where the licence
+ * asks for it, its text, read from the package's own native source (P4.27g). A package that packs a .node file in
+ * app.asar with no entry there stops the script too, naming the file.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { shippedPackages } from './sbom.mjs'
+import { asarHeader, packedPackages, packedPlaces, shippedPackages } from './sbom.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
@@ -38,7 +44,9 @@ const LICENCE_FILE = /^(?:licen[cs]e|copying)(?:[.-][\w.-]*)?$/i
 /**
  * @typedef {{ name: string, version: string, license?: unknown, licenses?: unknown, author?: unknown }} Manifest
  * @typedef {{ licence: string, read: string, says: string, standard?: string }} Settled
- * @typedef {{ name: string, version: string, licence: string, says: string, texts: { title: string, text: string }[] }} Notice
+ * @typedef {{ name: string, licence: string, says: string, text?: string }} BuiltPart
+ * @typedef {{ read: string, says: string, parts: BuiltPart[] }} BuiltIn
+ * @typedef {{ name: string, version: string, licence: string, says: string, texts: { title: string, text: string }[], built?: BuiltPart[] }} Notice
  */
 
 /** The standard texts of the licences a package with no licence file may name, given the copyright holder. */
@@ -109,6 +117,88 @@ export const SETTLED = {
   }
 }
 
+/** sha2.c's own notice (Olivier Gay, BSD-3-Clause), as better-sqlite3-multiple-ciphers' deps/sqlite3/sqlite3.c gives it. */
+export const SHA2_NOTICE = [
+  'Copyright (C) 2005, 2007 Olivier Gay <olivier.gay@a3.epfl.ch>',
+  'All rights reserved.',
+  '',
+  'Redistribution and use in source and binary forms, with or without',
+  'modification, are permitted provided that the following conditions',
+  'are met:',
+  '1. Redistributions of source code must retain the above copyright',
+  '   notice, this list of conditions and the following disclaimer.',
+  '2. Redistributions in binary form must reproduce the above copyright',
+  '   notice, this list of conditions and the following disclaimer in the',
+  '   documentation and/or other materials provided with the distribution.',
+  '3. Neither the name of the project nor the names of its contributors',
+  '   may be used to endorse or promote products derived from this software',
+  '   without specific prior written permission.',
+  '',
+  "THIS SOFTWARE IS PROVIDED BY THE PROJECT AND CONTRIBUTORS ``AS IS'' AND",
+  'ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE',
+  'IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE',
+  'ARE DISCLAIMED.  IN NO EVENT SHALL THE PROJECT OR CONTRIBUTORS BE LIABLE',
+  'FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL',
+  'DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS',
+  'OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)',
+  'HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT',
+  'LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY',
+  'OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF',
+  'SUCH DAMAGE.'
+].join('\n')
+
+/**
+ * The code from other projects a package's compiled module builds in, which the package's own licence file doesn't
+ * cover: by name and version, so a new version is read again. `read` is where it was read; `says` is the sentence the
+ * package's entry adds; each part gives its licence, a sentence, and the licence's text where the licence asks for it.
+ * @type {Record<string, BuiltIn>}
+ */
+export const BUILT_IN = {
+  // The database module. Read on 6 Dec 2026.
+  'better-sqlite3-multiple-ciphers@12.11.1': {
+    read:
+      'node_modules/better-sqlite3-multiple-ciphers: binding.gyp builds build/Release/better_sqlite3.node from src/better_sqlite3.cpp (its own code, under its LICENSE) ' +
+      'and deps/sqlite3/sqlite3.c, the SQLite3 Multiple Ciphers 2.3.5 amalgamation of SQLite 3.53.2 (deps/update-sqlite3mc.sh), with deps/defines.gypi. The parts ' +
+      'below are those whose functions nm finds in the module built on Linux; the Windows module packaged from the same source names the same ciphers. ' +
+      "sqlite3.c's CSV, VSV, SHA-3, file, series, UUID, regexp, compression, SQL archive and zipfile extensions (with miniz) and its Tcl interface are not built",
+    says: 'Its compiled module, build/Release/better_sqlite3.node, also holds the code from other projects listed after that, built from its deps/sqlite3/sqlite3.c, each with its licence and, where the licence asks for it, its text.',
+    parts: [
+      {
+        name: 'SQLite3 Multiple Ciphers 2.3.5',
+        licence: 'MIT',
+        says:
+          'By Ulrich Telle: the encryption extension and its ciphers (AES, ChaCha20, SQLCipher, RC4, Ascon and AEGIS), with code adapted from public-domain AES (Rijndael) and Ascon code. ' +
+          'Its files say "License: MIT", with copyright years from 2006 to 2026, and give no licence text, so the text below is the standard MIT text with that copyright line.',
+        text: STANDARD.MIT('2006-2026 Ulrich Telle')
+      },
+      {
+        name: 'AEGIS (libaegis)',
+        licence: 'MIT',
+        says: 'By Frank Denis: the AEGIS ciphers. Its files say "Copyright: (c) 2023-2024 Frank Denis" and "SPDX-License-Identifier: MIT", and give no licence text, so the text below is the standard MIT text with that copyright line.',
+        text: STANDARD.MIT('2023-2024 Frank Denis')
+      },
+      {
+        name: 'SHA-2 (sha2.c: SHA-224, SHA-256, SHA-384 and SHA-512)',
+        licence: 'BSD-3-Clause',
+        says: 'By Olivier Gay. The text below is its own notice, which asks that a copy shipped as a program reproduce it.',
+        text: SHA2_NOTICE
+      },
+      { name: 'SQLite 3.53.2', licence: 'public domain', says: 'Its authors disclaim copyright to it and place it in the public domain, so it asks for no notice.' },
+      { name: 'MD5', licence: 'public domain', says: 'By Alexander Peslyak (Solar Designer), placed in the public domain; where that is void, its notice permits use and redistribution with no conditions.' },
+      { name: 'SHA-1', licence: 'public domain', says: 'By Steve Reid, with changes by James H. Brown and others, each saying it is "100% Public Domain".' },
+      { name: 'ChaCha20 and Poly1305', licence: 'public domain', says: 'Taken from the public-domain implementation in the sqleet project.' },
+      { name: 'fast-pbkdf2', licence: 'CC0-1.0', says: 'By Joseph Birr-Pixton, who dedicated it to the public domain under CC0 1.0, which asks for no notice.' },
+      {
+        name: 'Argon2 and BLAKE2b',
+        licence: 'CC0-1.0 OR Apache-2.0',
+        says:
+          "By Daniel Dinu, Dmitry Khovratovich, Jean-Philippe Aumasson and Samuel Neves, under CC0 1.0 or the Apache License 2.0, at the user's choice: used here under CC0 1.0, " +
+          'which asks for no notice. Its encoding code is by Thomas Pornin, under CC0 1.0.'
+      }
+    ]
+  }
+}
+
 /** The licence a package.json names, as an SPDX expression, or null. @param {Manifest} pkg @returns {string | null} */
 export function declaredLicence(pkg) {
   const one = (/** @type {unknown} */ l) => (typeof l === 'string' ? l.trim() : l && typeof l === 'object' && 'type' in l && typeof l.type === 'string' ? l.type.trim() : '')
@@ -171,12 +261,25 @@ function standardTexts(id, expression, pkg) {
 }
 
 /**
- * One component's notice, from its folder in node_modules. Throws, naming it, when it can't be given one.
+ * One component's notice, from its folder in node_modules, with what BUILT_IN says its compiled module builds in.
+ * Throws, naming it, when it can't be given one.
  * @param {string} id `name@version`
  * @param {string} dir the package's folder
  * @returns {Notice}
  */
 export function noticeOf(id, dir) {
+  const own = ownNotice(id, dir)
+  const built = BUILT_IN[id]
+  return built ? { ...own, says: `${own.says} ${built.says}`, built: built.parts } : own
+}
+
+/**
+ * A component's notice for its own code. Throws, naming it, when it can't be given one.
+ * @param {string} id `name@version`
+ * @param {string} dir the package's folder
+ * @returns {Notice}
+ */
+function ownNotice(id, dir) {
   /** @type {Manifest} */
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   const { name, version } = pkg
@@ -217,6 +320,30 @@ export function packageDirs(root, ids) {
 }
 
 /**
+ * The compiled modules (.node files) each package packed in an app.asar holds, by `name@version`: the files' paths in
+ * the package, packed or unpacked, its own nested node_modules left to the packages there.
+ * @param {string} asarPath
+ * @returns {Map<string, string[]>}
+ */
+export function compiledModules(asarPath) {
+  const header = asarHeader(readFileSync(asarPath))
+  const places = packedPlaces(header)
+  const ids = packedPackages(asarPath) // in the order of packedPlaces(), which it maps
+  /** @type {(node: import('./sbom.mjs').AsarNode | undefined, prefix: string) => string[]} */
+  const nodeFiles = (node, prefix) =>
+    Object.entries(node?.files ?? {}).flatMap(([name, e]) => (name === 'node_modules' ? [] : e.files ? nodeFiles(e, `${prefix}${name}/`) : name.endsWith('.node') ? [`${prefix}${name}`] : []))
+  /** @type {Map<string, string[]>} */ const found = new Map()
+  places.forEach((place, i) => {
+    /** @type {import('./sbom.mjs').AsarNode | undefined} */
+    let node = header
+    for (const part of place.split('/')) node = node?.files?.[part]
+    const files = nodeFiles(node, '')
+    if (files.length > 0) found.set(ids[i], files)
+  })
+  return found
+}
+
+/**
  * The file's text: a heading, what it holds, a list of the components, then each one's notice.
  * @param {Notice[]} notices
  * @param {{ name: string, version: string }} product
@@ -227,13 +354,18 @@ export function noticesText(notices, product) {
     `${product.name} ${product.version}: third-party notices`,
     '',
     `${product.name} is built with the open-source components listed below, each under its own licence. This file lists`,
-    `every one the installer ships (${notices.length}), with its version, its licence and the licence's full text.`,
+    `every package the installer ships (${notices.length}), with its version, its licence and the licence's full text. Where a`,
+    "package's compiled module holds code from other projects, its entry lists that code too, each with its licence and,",
+    "where the licence asks for it, the licence's text.",
     '',
     `Electron's own licence is in ${ELECTRON_FILES[0]}, and the notices for Chromium, which Electron is built on, are`,
     `in ${ELECTRON_FILES[1]}, both in this folder, the folder ${product.name} is installed in.`,
     '',
     'Where a component ships no licence file, the text given is the standard text of the licence its package.json',
     'names, with the copyright line taken from its author field, and its entry says so.',
+    '',
+    `The typefaces ${product.name} bundles are font files, not packages: their licences are on its About screen, under`,
+    'Notices.',
     '',
     `${product.name} itself is licensed to your firm under its end-user licence agreement, not under these licences.`,
     '',
@@ -246,7 +378,9 @@ export function noticesText(notices, product) {
     `${n.name} ${n.version}`,
     `Licence: ${shown(n.licence)}`,
     n.says,
-    ...n.texts.flatMap((t) => [rule('-'), ...(n.texts.length > 1 ? [`${t.title}:`, ''] : []), t.text])
+    ...n.texts.flatMap((t) => [rule('-'), ...(n.texts.length > 1 ? [`${t.title}:`, ''] : []), t.text]),
+    // Not "Licence:", which starts each package's line, and which the Windows job counts (P4.27e).
+    ...(n.built ?? []).flatMap((b) => [rule('-'), `Built into it: ${b.name} (${b.licence})`, b.says, ...(b.text ? ['', b.text] : [])])
   ])
   return `${[...head, ...body].join('\n')}\n`
 }
@@ -265,12 +399,18 @@ export function writeNotices(folder, asarPath, root = ROOT) {
   const { packed, electron, bundled } = shippedPackages(asarPath, root)
   const ids = [...new Set([...packed, electron, ...bundled])].sort(byName)
   const dirs = packageDirs(root, ids)
+  const compiled = compiledModules(asarPath)
   /** @type {string[]} */ const problems = []
   /** @type {Notice[]} */ const notices = []
   for (const id of ids) {
     const dir = dirs.get(id)
     if (!dir) {
       problems.push(`${id} is not installed in ${join(root, 'node_modules')}`)
+      continue
+    }
+    const modules = compiled.get(id)
+    if (modules && !BUILT_IN[id]) {
+      problems.push(`${id} ships compiled code (${modules.join(', ')}), and BUILT_IN names nothing built into it: read what its native source builds in, and add it`)
       continue
     }
     try {
