@@ -908,7 +908,7 @@ It gates `shell.openExternal` for the main window (`window.ts:99-105`). The comm
 
 ### 9.12 Offline spelling checker (`src/main/release/spellcheck.ts`)
 
-`build/dictionaries/en-GB-10-1.bdic` ships as `resources/dictionaries` (`electron-builder.yml` `extraResources`) and is copied into the profile's `Dictionaries` folder. `setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/dictionaries/')` points Chromium's downloader at the local discard port (`:27`, `:94`), and `setSpellCheckerLanguages(['en-GB'])` is called only when the bundled dictionary was installed and Chromium lists `en-GB`; otherwise the language list is left empty (`:99-101`). macOS uses its own checker. `electronLanguages: [en-GB, en-US]` drops Chromium's other locales.
+`build/dictionaries/en-GB-10-1.bdic` ships as `resources/dictionaries` (`electron-builder.yml` `extraResources`) and is copied into the profile's `Dictionaries` folder. `setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/dictionaries/')` points Chromium's downloader at the local discard port (`:27`, `:124`), and `setSpellCheckerLanguages(['en-GB'])` is called only when the bundled dictionary was installed and Chromium lists `en-GB`; otherwise the language list is left empty (`:129-131`). `installDictionary()` opens the bundled file once and measures and reads it through that handle, so what is copied is what was measured, and writes the copy with `writeFileAtomic` (beside the target, then renamed over it); a copy of the same size is left alone (P1.15b). macOS uses its own checker. `electronLanguages: [en-GB, en-US]` drops Chromium's other locales.
 
 ### 9.13 Licence signature (`src/main/licence/`; summary, full policy in PRD §6)
 
