@@ -115,7 +115,7 @@ describe('the adapter', () => {
   })
 
   it('payroll, pensions and Self Assessment into this schema’s registers', async () => {
-    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY })
+    const bundle = await masterWorkbook.extract(await fixtureFile(), { today: TODAY, firmName: 'Test Practice LLP' })
     expect(bundle.payrollSchemes).toHaveLength(2)
     const alder = bundle.payrollSchemes[0]
     expect(alder).toMatchObject({ clientKey: 'C0001', payeRef: '123/AB45678', accountsOfficeRef: '123PA00123456', frequency: 'monthly', status: 'running', payrollContactKey: 'CT-0003' })
