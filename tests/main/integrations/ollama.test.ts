@@ -283,13 +283,57 @@ describe('only a verified Ollama is asked anything (GAP-TRD-19)', () => {
     expect(asked).toEqual(['/api/version', '/api/tags'])
   })
 
-  it('a download cancelled before the check finishes asks nothing', async () => {
-    const asked = await recording()
-    setOllamaVerifier(async () => ({ ok: true, pid: 1, path: '/usr/local/bin/ollama' }))
+  it('a download cancelled before the version answers, or before the check finishes, asks for no download', async () => {
+    // Cancelled at once: the version is already asked (P4.25d), which carries no practice data; no check starts.
+    let asked = await recording()
+    let checks = 0
+    setOllamaVerifier(async () => {
+      checks += 1
+      return { ok: true, pid: 1, path: '/usr/local/bin/ollama' }
+    })
     const pull = pullModel('llama3.1:8b', () => undefined)
     pull.cancel()
     expect(await pull.done).toMatchObject({ status: 'Cancelled', error: null })
-    expect(asked).toEqual([])
+    expect(asked).toEqual(['/api/version'])
+    expect(checks).toBe(0)
+    // Cancelled while the program is being checked: the check passes, and still no download is asked for.
+    asked = await recording()
+    let checking!: () => void
+    const started = new Promise<void>((r) => (checking = r))
+    let pass!: () => void
+    setOllamaVerifier(() => {
+      checking()
+      return new Promise((r) => (pass = () => r({ ok: true, pid: 1, path: '/usr/local/bin/ollama' })))
+    })
+    const during = pullModel('llama3.1:8b', () => undefined)
+    await started
+    during.cancel()
+    pass()
+    expect(await during.done).toMatchObject({ status: 'Cancelled', error: null })
+    expect(asked).toEqual(['/api/version'])
+  })
+
+  it('refuses an answer and a download at once, starting no check of the program, when nothing answers on the address (P4.25d)', async () => {
+    // On Windows the check starts PowerShell (0.7 to 3.7 s on GitHub's machine), to say what a refused connection says.
+    setOllamaAddress('127.0.0.1', await closedPort())
+    let checks = 0
+    setOllamaVerifier(async () => {
+      checks += 1
+      return { ok: false, reason: 'No program could be found listening on the assistant’s address.' }
+    })
+    const err = await generate('llama3.1:8b', 'the practice’s context').catch((e: unknown) => e)
+    expect([err instanceof LocalAiError, (err as Error).message]).toEqual([true, OLLAMA_MISSING])
+    expect(await pullModel('llama3.1:8b', () => undefined).done).toMatchObject({ done: true, status: 'Failed', error: OLLAMA_MISSING })
+    expect(checks).toBe(0)
+    // Something answering is still checked before it is asked for an answer or a download.
+    const asked = await recording()
+    setOllamaVerifier(async () => {
+      asked.push('check')
+      return { ok: true, pid: 7, path: '/usr/local/bin/ollama' }
+    })
+    expect(await generate('llama3.1:8b', 'q')).toBe('the context was read')
+    await pullModel('llama3.1:8b', () => undefined).done
+    expect(asked).toEqual(['/api/version', 'check', '/api/generate', '/api/version', 'check', '/api/pull'])
   })
 
   it('keeps the verified process, passes it as known, and checks again after the address changes', async () => {
@@ -302,8 +346,8 @@ describe('only a verified Ollama is asked anything (GAP-TRD-19)', () => {
     expect(await generate('llama3.1:8b', 'q')).toBe('the context was read')
     expect((await listModels()).ok).toBe(true)
     expect(known).toEqual([undefined, { pid: 4242, path: '/usr/local/bin/ollama' }])
-    // The model list asks the version first (P4.25c), which carries no practice data.
-    expect(asked).toEqual(['/api/generate', '/api/version', '/api/tags'])
+    // An answer and the model list each ask the version first (P4.25c, P4.25d), which carries no practice data.
+    expect(asked).toEqual(['/api/version', '/api/generate', '/api/version', '/api/tags'])
     await recording()
     await listModels()
     expect(known.at(-1)).toBeUndefined()

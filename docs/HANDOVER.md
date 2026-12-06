@@ -226,7 +226,7 @@ They are the owner's to remove if he wants; none was removed. `/home/user/wt-leg
 - **`04_TRD.md` §12.4** names pass 318 as the last installer and pass 316 as the last kept as a run's download; its register row cites P4.29 and pass 316. Pass 320 is newer. A documents-only change.
 - **`GAP_ANALYSIS.md` R-02** still describes Electron 41.2.1's advisories; the app is on 42.11.18 since P1.6 and P1.6a.
 - **`scripts/release/sbom.mjs`** ran only when `import.meta.url` equalled `argv[1]` as typed, the fault P4.27h and P4.28i fixed in the notices command and the gate: P4.27j fixes it on `fix/sbom-guard-ollama-refusals` (an `isMain()` comparing real paths, held by `sbom.test.ts` through a symlinked folder), which is to be merged.
-- **`generate()` and `pullModel()`** in `src/main/integrations/assistant/ollama.ts` still start the program check before they word their refusal when nothing answers. P4.25c changed `listModels` only; neither runs in the smoke test.
+- **`generate()` and `pullModel()`** in `src/main/integrations/assistant/ollama.ts` started the program check before they worded their refusal when nothing answered (P4.25c changed `listModels` only): P4.25d makes them ask the version first and refuse at once, on `fix/sbom-guard-ollama-refusals`, which is to be merged.
 - **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
   `chore/electron-44-trial` and `chore/electron-45-trial` are pass 204's trials; `fix/ollama-verify`'s work came in as `fix/ollama-verify-2` (pass 273); `wip/database-gate-p9.21` is a safety copy, not for merging.
   `fix/windows-smoke-settings` is merged and could be deleted.
