@@ -4,9 +4,11 @@
  * is over budget fails its Full check as CI's checks job does; the plain gate runs neither. A failing budget fails the
  * gate and prints the script's own lines naming the chunk over its budget: tried here with the real script on a
  * made-up built renderer (an index.html loading one entry chunk that names Home's chunk in a lazy import), the way
- * tests/tools/bundle-budget.test.ts makes them, with the entry chunk over its budget.
+ * tests/tools/bundle-budget.test.ts makes them, with the entry chunk over its budget. Run as a command through a
+ * symlinked folder (a junction on Windows), it still runs and still refuses an unknown argument (P4.28i).
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -83,5 +85,32 @@ describe('a bundle over its budget', () => {
     expect(runChecks([{ ...budget, commands: [[...budget.commands[0], built(BUDGETS.entry)]] }], (l: string) => lines.push(l))).toBe(0)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatch(/^pass {2}bundle budget {2}\d+\.\ds$/)
+  })
+})
+
+describe('the gate run as a command', () => {
+  /** Links into the repository, each taken away by itself first: on Windows a recursive removal goes through a junction and empties what it names. */
+  const links: string[] = []
+  const dirs: string[] = []
+  afterEach(() => {
+    for (const link of links.splice(0)) unlinkSync(link)
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  /** Runs scripts/gate.mjs at `script` with `args`, under the same Node, from the repository. */
+  const gate = (script: string, args: string[]): { status: number | null; out: string } => {
+    const r = spawnSync(process.execPath, [script, ...args], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+    return { status: r.status, out: `${r.stdout}${r.stderr}` }
+  }
+
+  it('refuses an unknown argument, exit 2 with its usage line, by its own path and through a symlinked folder (a junction on Windows), never exiting 0 without a word', () => {
+    const usage = 'Usage: npm run gate [-- --full]   (unknown: --bogus)\n'
+    expect(gate(join(ROOT, 'scripts', 'gate.mjs'), ['--bogus'])).toEqual({ status: 2, out: usage })
+    const dir = mkdtempSync(join(tmpdir(), 'gate-link-'))
+    dirs.push(dir)
+    const link = join(dir, 'scripts')
+    symlinkSync(join(ROOT, 'scripts'), link, 'junction')
+    links.push(link)
+    expect(gate(join(link, 'gate.mjs'), ['--bogus'])).toEqual({ status: 2, out: usage })
   })
 })

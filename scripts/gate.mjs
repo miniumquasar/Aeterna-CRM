@@ -15,9 +15,9 @@
  * tests/tools/gate.test.ts holds which checks run, in what order, and what a failing budget prints.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 /** @typedef {{ name: string, cut: (lines: string[]) => string[], commands: string[][] }} Check */
 
@@ -172,4 +172,18 @@ function main() {
   process.exit(runChecks(checksFor(args.includes('--full'))) > 0 ? 1 : 0)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main()
+/**
+ * Whether Node runs this file itself, by any path to it (P4.28i). Node gives import.meta.url as the file's real
+ * path, so a run through a symlinked folder or file (macOS's /tmp, a linked workspace, a Windows junction or subst
+ * drive) is told apart from an import by both real paths, never by the path as typed, as audit-gate.mjs does.
+ */
+function isMain() {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isMain()) main()
