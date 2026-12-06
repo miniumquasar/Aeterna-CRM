@@ -1,0 +1,247 @@
+/**
+ * The release domain: the third-party notices a firm reads (scripts/release/notices.mjs, docs/06_Plan.md P4.27c,
+ * GAP-TRD-04). The script is run on made-up folders: a packaged app's folder (its app.asar, and Electron's licence and
+ * Chromium's notices beside it) and a project (package.json, package-lock.json, node_modules and src/). It lists the
+ * components the SBOM does, each with its own licence file, or the standard text of the licence its package.json names
+ * (marked), or the table's settlement; a package with none of them stops it, naming the package.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+// @ts-expect-error — a plain .mjs script
+import { shippedPackages } from '../../../scripts/release/sbom.mjs'
+// @ts-expect-error — a plain .mjs script
+import { afterPack, declaredLicence, licenceFiles, NOTICES_FILE, SETTLED, STANDARD, writeNotices } from '../../../scripts/release/notices.mjs'
+
+const ROOT = resolve(__dirname, '../../..')
+const SCRIPT = join(ROOT, 'scripts', 'release', 'notices.mjs')
+
+const made: string[] = []
+const tempDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  made.push(dir)
+  return dir
+}
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+/** Writes each file (path → text) under `dir`. */
+function files(dir: string, all: Record<string, string>): void {
+  for (const [path, text] of Object.entries(all)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }
+}
+
+type Node = { files?: Record<string, Node>; offset?: string; size?: number }
+
+/** An app.asar as electron-builder writes one (a pickled JSON index, then the files), as in sbom.test.ts. */
+function writeAsar(path: string, all: Record<string, string>): void {
+  const index: Node = { files: {} }
+  const chunks: Buffer[] = []
+  let offset = 0
+  for (const [file, text] of Object.entries(all)) {
+    const parts = file.split('/')
+    let node = index
+    for (const part of parts.slice(0, -1)) node = (node.files ??= {})[part] ??= { files: {} }
+    const data = Buffer.from(text)
+    ;(node.files ??= {})[parts[parts.length - 1]] = { size: data.length, offset: String(offset) }
+    chunks.push(data)
+    offset += data.length
+  }
+  const json = Buffer.from(JSON.stringify(index))
+  const header = Buffer.alloc(8 + Math.ceil(json.length / 4) * 4)
+  header.writeUInt32LE(header.length - 4, 0)
+  header.writeUInt32LE(json.length, 4)
+  json.copy(header, 8)
+  const size = Buffer.alloc(8)
+  size.writeUInt32LE(4, 0)
+  size.writeUInt32LE(header.length, 4)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, Buffer.concat([size, header, ...chunks]))
+}
+
+type Pkg = { name: string; version: string; license?: unknown; author?: unknown; files?: Record<string, string>; deps?: Record<string, string> }
+
+const MIT_TEXT = 'MIT License\n\nCopyright (c) 2021 Grace Hopper\n\nPermission is hereby granted, free of charge …'
+
+/** The packages the made-up app packs in its app.asar, each installed in the project's node_modules. */
+const PACKED: Pkg[] = [
+  { name: 'exceljs', version: '4.4.0', license: 'MIT', files: { 'License.MD': `${MIT_TEXT}\r\n\r\n` } },
+  { name: 'two-texts', version: '1.0.0', license: '(MIT OR Apache-2.0)', files: { 'LICENSE-MIT': 'The MIT text', 'LICENCE.apache.txt': 'The Apache text', 'licensed.js': 'code' } },
+  { name: 'saxes', version: '5.0.1', license: 'ISC', author: 'Louis-Dominique Dubeau <ldd@lddubeau.com>' },
+  { name: 'victory-vendor', version: '36.9.2', license: 'MIT AND ISC', author: { name: 'Formidable', url: 'https://formidable.com' } },
+  { name: 'buffers', version: '0.1.1', author: 'James Halliday <mail@substack.net> (http://substack.net)' },
+  { name: 'chainsaw', version: '0.1.0', license: 'MIT/X11', author: 'James Halliday <mail@substack.net> (http://substack.net)' }
+]
+/** Electron, and a library the source imports that Vite bundles, with the package it depends on. */
+const DEV: Pkg[] = [
+  { name: 'electron', version: '42.11.18', license: 'MIT', files: { LICENSE: 'Copyright (c) Electron contributors' } },
+  { name: 'react', version: '19.2.0', license: 'MIT', files: { LICENSE: 'Copyright (c) Meta Platforms, Inc. and affiliates.' }, deps: { scheduler: '^0.27.0' } },
+  { name: 'scheduler', version: '0.27.0', license: 'MIT', files: { LICENSE: 'Copyright (c) Meta Platforms, Inc. and affiliates.' } }
+]
+
+/**
+ * A made-up packaged app and its project: the app folder (app.asar packing `packed`, Electron's two files beside it)
+ * and the project (package-lock.json placing every package, node_modules holding each, src/ importing react).
+ */
+function made_up(packed: Pkg[] = PACKED): { app: string; asar: string; root: string } {
+  const root = tempDir('notices-project-')
+  const app = tempDir('notices-app-')
+  const all = [...packed, ...DEV]
+  const lock = {
+    '': { name: 'aeterna-crm', version: '5.1.0', dependencies: Object.fromEntries(packed.map((p) => [p.name, p.version])), devDependencies: { electron: '42.11.18', react: '19.2.0' } },
+    ...Object.fromEntries(all.map((p) => [`node_modules/${p.name}`, { version: p.version, ...(p.deps ? { dependencies: p.deps } : {}) }]))
+  }
+  files(root, {
+    'package.json': JSON.stringify({ name: 'aeterna-crm', productName: 'AETERNA CRM', version: '5.1.0' }),
+    'package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: lock }),
+    'src/renderer/main.tsx': "import { createRoot } from 'react'\n",
+    ...Object.fromEntries(
+      all.flatMap((p) => [
+        [`node_modules/${p.name}/package.json`, JSON.stringify({ name: p.name, version: p.version, license: p.license, author: p.author })],
+        ...Object.entries(p.files ?? {}).map(([f, text]) => [`node_modules/${p.name}/${f}`, text])
+      ])
+    )
+  })
+  const asar = join(app, 'resources', 'app.asar')
+  writeAsar(asar, {
+    'package.json': JSON.stringify({ name: 'aeterna-crm', version: '5.1.0' }),
+    'out/main/index.js': 'console.log(1)',
+    ...Object.fromEntries(packed.map((p) => [`node_modules/${p.name}/package.json`, JSON.stringify({ name: p.name, version: p.version })]))
+  })
+  files(app, { 'LICENSE.electron.txt': 'Copyright (c) Electron contributors', 'LICENSES.chromium.html': '<html>Chromium</html>' })
+  return { app, asar, root }
+}
+
+/** The notices written for a made-up app: the file's text and each component's entry by `name version`. */
+function notices(m = made_up()): { text: string; entry: (id: string) => string } {
+  writeNotices(m.app, m.asar, m.root)
+  const text = readFileSync(join(m.app, NOTICES_FILE), 'utf8')
+  const entries = text.split(/\n={78}\n/).slice(1)
+  return { text, entry: (id) => entries.find((e) => e.startsWith(`${id}\n`)) ?? `(no entry for ${id})` }
+}
+
+/** Runs the script as a command on a made-up app folder and project, under the same Node. */
+function command(m: { app: string; root: string }): { status: number | null; out: string } {
+  const r = spawnSync(process.execPath, [SCRIPT, m.app, m.root], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+  return { status: r.status, out: `${r.stdout}${r.stderr}` }
+}
+
+describe('the components listed', () => {
+  it('are the SBOM’s, from the same function, each once, in order of name, with the count', () => {
+    const m = made_up()
+    const { packed, electron, bundled } = shippedPackages(m.asar, m.root) as { packed: string[]; electron: string; bundled: string[] }
+    const ids = [...new Set([...packed, electron, ...bundled])]
+    expect(ids).toHaveLength(9)
+    const { text } = notices(m)
+    const listed = [...text.matchAll(/^ {2,3}\d+\. (\S+) (\S+) \(/gm)].map((x) => `${x[1]}@${x[2]}`)
+    expect(listed).toEqual(['buffers@0.1.1', 'chainsaw@0.1.0', 'electron@42.11.18', 'exceljs@4.4.0', 'react@19.2.0', 'saxes@5.0.1', 'scheduler@0.27.0', 'two-texts@1.0.0', 'victory-vendor@36.9.2'])
+    expect(listed.slice().sort()).toEqual(ids.slice().sort())
+    expect(text).toContain('every one the installer ships (9)')
+    expect(text.split(/\n={78}\n/)).toHaveLength(10)
+  })
+
+  it('point at Electron’s licence and Chromium’s notices in the same folder rather than repeat them', () => {
+    const { text, entry } = notices()
+    expect(text).toContain("Electron's own licence is in LICENSE.electron.txt, and the notices for Chromium, which Electron is built on, are\nin LICENSES.chromium.html")
+    expect(entry('electron 42.11.18')).toBe(
+      "electron 42.11.18\nLicence: MIT\nElectron's own licence is in LICENSE.electron.txt, and the notices for Chromium, which Electron is built on, are in LICENSES.chromium.html, both in this folder.\n"
+    )
+  })
+
+  it('are not written, and the script stops, when the folder hasn’t Electron’s two files to point at', () => {
+    const m = made_up()
+    rmSync(join(m.app, 'LICENSES.chromium.html'))
+    expect(() => writeNotices(m.app, m.asar, m.root)).toThrow(/has no LICENSES\.chromium\.html, which the notices point at/)
+    expect(existsSync(join(m.app, NOTICES_FILE))).toBe(false)
+  })
+})
+
+describe('each component’s text', () => {
+  it('is its own licence file, whatever its case and extension, every one when it has more than one', () => {
+    const { entry } = notices()
+    expect(entry('exceljs 4.4.0')).toBe(`exceljs 4.4.0\nLicence: MIT\nThe text below is its own License.MD.\n${'-'.repeat(78)}\n${MIT_TEXT}\n`)
+    const two = entry('two-texts 1.0.0')
+    expect(two).toContain('Licence: (MIT OR Apache-2.0)\nThe text below is its own LICENCE.apache.txt and LICENSE-MIT.')
+    expect(two).toContain('LICENCE.apache.txt:\n\nThe Apache text')
+    expect(two).toContain('LICENSE-MIT:\n\nThe MIT text')
+    expect(two).not.toContain('code')
+    expect(licenceFiles(join(ROOT, 'node_modules', 'exceljs'))).toEqual(['LICENSE'])
+  })
+
+  it('is, with no licence file, the standard text of the licence its package.json names, its author the copyright holder, marked as such', () => {
+    const { entry } = notices()
+    const saxes = entry('saxes 5.0.1')
+    expect(saxes).toContain(
+      'Licence: ISC\nThe package ships no licence file: the text below is the standard text of the ISC licence its package.json names, with the copyright line taken from its author field.'
+    )
+    expect(saxes).toContain(STANDARD.ISC('Louis-Dominique Dubeau <ldd@lddubeau.com>'))
+    const victory = entry('victory-vendor 36.9.2')
+    expect(victory).toContain('the standard text of the MIT and ISC licences its package.json names')
+    expect(victory).toContain(`The standard MIT text:\n\n${STANDARD.MIT('Formidable (https://formidable.com)')}`)
+    expect(victory).toContain(`The standard ISC text:\n\n${STANDARD.ISC('Formidable (https://formidable.com)')}`)
+  })
+
+  it('is the table’s for buffers@0.1.1 and chainsaw@0.1.0, which npm records no licence for, each entry saying where it was read', () => {
+    const { entry } = notices()
+    expect(entry('buffers 0.1.1')).toBe(`buffers 0.1.1\nLicence: NONE: none stated\n${SETTLED['buffers@0.1.1'].says}\n`)
+    const chainsaw = entry('chainsaw 0.1.0')
+    expect(chainsaw).toContain(`Licence: MIT\n${SETTLED['chainsaw@0.1.0'].says}`)
+    expect(chainsaw).toContain(STANDARD.MIT('James Halliday <mail@substack.net> (http://substack.net)'))
+    expect(Object.keys(SETTLED)).toEqual(['buffers@0.1.1', 'chainsaw@0.1.0'])
+    expect(SETTLED['buffers@0.1.1'].read).toMatch(/^node_modules\/buffers: package\.json has no "license" or "licenses" field, README\.markdown names no licence/)
+    expect(SETTLED['chainsaw@0.1.0'].read).toMatch(/^node_modules\/chainsaw\/package\.json: "license": "MIT\/X11"/)
+  })
+
+  it('settles what the two packages in node_modules say: buffers names no licence, chainsaw "MIT/X11", neither has a licence file', () => {
+    const read = (name: string): { name: string; version: string } => JSON.parse(readFileSync(join(ROOT, 'node_modules', name, 'package.json'), 'utf8'))
+    expect([read('buffers').version, declaredLicence(read('buffers'))]).toEqual(['0.1.1', null])
+    expect([read('chainsaw').version, declaredLicence(read('chainsaw'))]).toEqual(['0.1.0', 'MIT/X11'])
+    expect([...licenceFiles(join(ROOT, 'node_modules', 'buffers')), ...licenceFiles(join(ROOT, 'node_modules', 'chainsaw'))]).toEqual([])
+    expect(readFileSync(join(ROOT, 'node_modules', 'buffers', 'README.markdown'), 'utf8')).not.toMatch(/licen[cs]e|copyright/i)
+  })
+})
+
+describe('a package that can’t be given a notice', () => {
+  it('stops the script with a non-zero exit, naming it, when it has no licence id, no licence file and no table entry, and nothing is written', () => {
+    const m = made_up([...PACKED, { name: 'nameless', version: '2.0.0', author: 'Someone' }])
+    const r = command(m)
+    expect(r.status).toBe(1)
+    expect(r.out).toContain('notices: no notice for 1 shipped package(s): nameless@2.0.0 has no licence id in its package.json, no licence file and no entry in SETTLED')
+    expect(existsSync(join(m.app, NOTICES_FILE))).toBe(false)
+    const ok = made_up()
+    expect(command(ok)).toEqual({ status: 0, out: `Third-party notices: 9 components in ${join(ok.app, NOTICES_FILE)}\n` })
+  })
+
+  it('stops it too for a version the table doesn’t name, and for a licence with no standard text here', () => {
+    const later = made_up(PACKED.map((p) => (p.name === 'buffers' ? { ...p, version: '0.1.2' } : p)))
+    expect(() => writeNotices(later.app, later.asar, later.root)).toThrow(/buffers@0\.1\.2 has no licence id in its package\.json, no licence file and no entry in SETTLED/)
+    const bsd = made_up([...PACKED, { name: 'bsd-only', version: '1.0.0', license: 'BSD-3-Clause', author: 'A' }])
+    expect(() => writeNotices(bsd.app, bsd.asar, bsd.root)).toThrow(/bsd-only@1\.0\.0 ships no licence file, and there is no standard text here for BSD-3-Clause/)
+  })
+})
+
+describe('electron-builder’s afterPack hook', () => {
+  const context = (appOutDir: string, electronPlatformName: string): object => ({ appOutDir, electronPlatformName, packager: { appInfo: { productFilename: 'AETERNA CRM' } } })
+
+  it('writes the notices into the app’s folder on Windows and Linux, beside Electron’s two files', async () => {
+    const m = made_up()
+    await afterPack(context(m.app, 'win32'), m.root)
+    expect(readFileSync(join(m.app, NOTICES_FILE), 'utf8')).toMatch(/^AETERNA CRM 5\.1\.0: third-party notices\n/)
+  })
+
+  it('writes them into the app’s Contents/Resources on macOS, where electron-builder moves Electron’s two files and app.asar is', async () => {
+    const m = made_up()
+    const resources = join(m.app, 'AETERNA CRM.app', 'Contents', 'Resources')
+    mkdirSync(resources, { recursive: true })
+    for (const f of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) writeFileSync(join(resources, f), readFileSync(join(m.app, f)))
+    writeFileSync(join(resources, 'app.asar'), readFileSync(m.asar))
+    await afterPack(context(m.app, 'darwin'), m.root)
+    expect(existsSync(join(resources, NOTICES_FILE))).toBe(true)
+    expect(existsSync(join(m.app, NOTICES_FILE))).toBe(false)
+  })
+})
