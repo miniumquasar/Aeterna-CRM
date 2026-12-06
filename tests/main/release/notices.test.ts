@@ -6,7 +6,7 @@
  * (marked), or the table's settlement; a package with none of them stops it, naming the package.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -127,9 +127,9 @@ function notices(m = made_up()): { text: string; entry: (id: string) => string }
   return { text, entry: (id) => entries.find((e) => e.startsWith(`${id}\n`)) ?? `(no entry for ${id})` }
 }
 
-/** Runs the script as a command on a made-up app folder and project, under the same Node. */
-function command(m: { app: string; root: string }): { status: number | null; out: string } {
-  const r = spawnSync(process.execPath, [SCRIPT, m.app, m.root], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+/** Runs the script (at `script`, its own path unless given) as a command on a made-up app folder and project, under the same Node. */
+function command(m: { app: string; root: string }, script = SCRIPT): { status: number | null; out: string } {
+  const r = spawnSync(process.execPath, [script, m.app, m.root], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
   return { status: r.status, out: `${r.stdout}${r.stderr}` }
 }
 
@@ -224,6 +224,31 @@ describe('a package that can’t be given a notice', () => {
     expect(() => writeNotices(later.app, later.asar, later.root)).toThrow(/buffers@0\.1\.2 has no licence id in its package\.json, no licence file and no entry in SETTLED/)
     const bsd = made_up([...PACKED, { name: 'bsd-only', version: '1.0.0', license: 'BSD-3-Clause', author: 'A' }])
     expect(() => writeNotices(bsd.app, bsd.asar, bsd.root)).toThrow(/bsd-only@1\.0\.0 ships no licence file, and there is no standard text here for BSD-3-Clause/)
+  })
+})
+
+describe('the command started through a link (P4.27h)', () => {
+  /** Links into the repository, each taken away by itself first: on Windows a recursive removal goes through a junction and empties what it names. */
+  const links: string[] = []
+  const dirs: string[] = []
+  afterEach(() => {
+    for (const link of links.splice(0)) unlinkSync(link)
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('runs through a symlinked folder (a junction on Windows), writing the notices or stopping as by its own path, never exiting 0 without a word', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'notices-link-'))
+    dirs.push(dir)
+    const link = join(dir, 'release')
+    symlinkSync(join(ROOT, 'scripts', 'release'), link, 'junction')
+    links.push(link)
+    const linked = join(link, 'notices.mjs')
+    const ok = made_up()
+    expect(command(ok, linked)).toEqual({ status: 0, out: `Third-party notices: 9 components in ${join(ok.app, NOTICES_FILE)}\n` })
+    const nameless = made_up([...PACKED, { name: 'nameless', version: '2.0.0', author: 'Someone' }])
+    expect(command(nameless, linked)).toMatchObject({ status: 1, out: expect.stringContaining('notices: no notice for 1 shipped package(s): nameless@2.0.0') })
+    const r = spawnSync(process.execPath, [linked], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+    expect([r.status, `${r.stdout}${r.stderr}`]).toEqual([2, 'Usage: node scripts/release/notices.mjs <unpacked app folder> [project folder]\n'])
   })
 })
 

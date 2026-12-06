@@ -27,9 +27,9 @@
  * asks for it, its text, read from the package's own native source (P4.27g). A package that packs a .node file in
  * app.asar with no entry there stops the script too, naming the file.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { asarHeader, packedPackages, packedPlaces, shippedPackages } from './sbom.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
@@ -449,7 +449,20 @@ function main() {
   console.log(`Third-party notices: ${count} components in ${file}`)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+/**
+ * Whether Node runs this file itself, by any path to it (P4.27h): Node gives import.meta.url as the file's real path,
+ * so both real paths are compared, never the path as typed, as audit-gate.mjs does.
+ */
+function isMain() {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isMain()) {
   try {
     main()
   } catch (err) {
