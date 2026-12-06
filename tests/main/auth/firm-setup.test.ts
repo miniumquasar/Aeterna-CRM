@@ -54,20 +54,20 @@ describe('the first-run wizard', () => {
   it('saves the firm before anyone can sign in, then carries on at the partner', async () => {
     const p = practice({ seedUsers: false, firmName: null })
     expect(await p.ipc.ok('setup.status', undefined)).toMatchObject({ firstRun: true, complete: false, firm: null, resumeAt: 'firm' })
-    const status = await p.ipc.ok('setup.saveFirm', { name: 'Dynamic Accountants Ltd', postcode: 'ab1 2cd', email: 'office@example.test' })
-    expect(status).toMatchObject({ resumeAt: 'partner', firm: { name: 'Dynamic Accountants Ltd', postcode: 'AB1 2CD' } })
+    const status = await p.ipc.ok('setup.saveFirm', { name: 'Example Accountants Ltd', postcode: 'ab1 2cd', email: 'office@example.test' })
+    expect(status).toMatchObject({ resumeAt: 'partner', firm: { name: 'Example Accountants Ltd', postcode: 'AB1 2CD' } })
     const entry = p.db.prepare("SELECT actor_kind, summary FROM audit_log WHERE action = 'firm.update'").get()
     expect(entry).toEqual({ actor_kind: 'system', summary: 'Added the firm’s details while setting up' })
     // The partner step needs no firm name now it is saved.
-    const signedIn = await p.ipc.ok('setup.createFirstPartner', { name: 'Arif Rahman', username: 'arif', password: 'a long partner password' })
-    expect(signedIn).toMatchObject({ signedIn: true, setupNeeded: false, firmName: 'Dynamic Accountants Ltd' })
+    const signedIn = await p.ipc.ok('setup.createFirstPartner', { name: 'Pat Partner', username: 'pat', password: 'a long partner password' })
+    expect(signedIn).toMatchObject({ signedIn: true, setupNeeded: false, firmName: 'Example Accountants Ltd' })
     expect(await p.ipc.call('setup.saveFirm', { name: 'Changed' })).toMatchObject({ ok: false, error: { code: 'conflict' } })
     expect(await p.ipc.ok('setup.status', undefined)).toMatchObject({ firstRun: false, resumeAt: 'recovery' })
   })
 
   it('resumes at the step it was showing, and reads other domains’ steps from their probes', async () => {
     const p = practice({ seedUsers: false, firmName: null })
-    await p.ipc.ok('setup.createFirstPartner', { firmName: 'Dynamic Accountants Ltd', name: 'Arif Rahman', username: 'arif', password: 'a long partner password' })
+    await p.ipc.ok('setup.createFirstPartner', { firmName: 'Example Accountants Ltd', name: 'Pat Partner', username: 'pat', password: 'a long partner password' })
     let licensed = false
     registerSetupProbe('licence', () => licensed)
     registerSetupProbe('recovery', () => null)

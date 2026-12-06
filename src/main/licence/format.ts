@@ -5,7 +5,7 @@
  * A key is the signed payload followed by its 64-byte Ed25519 signature,
  * written in Crockford base32 and shown in groups of 8. Crockford base32
  * ignores case and reads O as 0 and I or L as 1, so keys survive being read
- * aloud or retyped. A key for "Dynamic Accountants Ltd" is about 170
+ * aloud or retyped. A key for "Example Accountants Ltd" is about 170
  * characters; it is pasted, not typed.
  *
  * Signed payload (19 bytes + the firm's name)
