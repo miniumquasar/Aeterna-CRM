@@ -16,6 +16,7 @@ import {
   BUDGETS,
   Fault,
   homeImports,
+  homePreloads,
   measure,
   moduleScripts,
   overBudget,
@@ -47,14 +48,19 @@ const page = (...scripts: string[]): string =>
     ''
   ].join('\n')
 
-/** A routes array as Vite writes it unminified: Home's screen behind __vitePreload, between two other routes. */
-const spaced = (home: string): string =>
+/**
+ * A routes array as Vite writes it unminified: Home's screen behind __vitePreload, between two other
+ * routes, with the indices of the files preloaded with it (its own chunk, then `deps`) in the list
+ * __vite__mapDeps keeps, which also lists the Tasks route's files.
+ */
+const spaced = (home: string, deps = ['./Kit-4Rw.js', './Field-p0Q.js']): string =>
   [
+    `const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=${JSON.stringify(['./TasksScreen-Ab12.js', home, './vendor-Q1w2.js', ...deps])})))=>i.map(i=>d[i]);`,
     'const HOME = { id: "home", params: {} };',
     'const ROUTES = [',
     '  { id: "home", title: "Home", group: "work", icon: House, minRole: "staff", screen: screen(() => __vitePreload(() => ' +
-      `import("${home}"), true ? __vite__mapDeps([0,1,2]) : void 0, import.meta.url)), keywords: ["dashboard", "today"] },`,
-    '  { id: "tasks", title: "Tasks", screen: screen(() => __vitePreload(() => import("./TasksScreen-Ab12.js"), void 0, import.meta.url)) },',
+      `import("${home}"), true ? __vite__mapDeps([${[1, ...deps.map((_, i) => i + 3)].join(',')}]) : void 0, import.meta.url)), keywords: ["dashboard", "today"] },`,
+    '  { id: "tasks", title: "Tasks", screen: screen(() => __vitePreload(() => import("./TasksScreen-Ab12.js"), true ? __vite__mapDeps([0,2]) : void 0, import.meta.url)) },',
     '];',
     'const load = () => import("./Settings-Cd34.js");',
     ''
@@ -77,14 +83,20 @@ function built(files: Record<string, string | number>): string {
   return dir
 }
 
-/** A whole build with the entry chunk and Home's chunk at the sizes given, under names nothing could guess. */
-function build(entryBytes: number, homeBytes: number, routes = spaced('./Dz81-k.js')): string {
+/**
+ * A whole build with the entry chunk and Home's chunk at the sizes given, under names nothing could
+ * guess; Home's chunk preloads two files of 2,000 and 3,000 bytes, and `more` adds files.
+ */
+function build(entryBytes: number, homeBytes: number, routes = spaced('./Dz81-k.js'), more: Record<string, number> = {}): string {
   return built({
     'index.html': page('./assets/start-7Hq2.js'),
     'assets/start-7Hq2.js': sized(routes, entryBytes),
     'assets/Dz81-k.js': homeBytes,
+    'assets/Kit-4Rw.js': 2_000,
+    'assets/Field-p0Q.js': 3_000,
     'assets/TasksScreen-Ab12.js': 900_000,
-    'assets/vendor-Q1w2.js': 900_000
+    'assets/vendor-Q1w2.js': 900_000,
+    ...more
   })
 }
 
@@ -95,12 +107,27 @@ function budget(...args: string[]): { status: number | null; out: string } {
 }
 
 describe('finding the chunks in the built files', () => {
-  it('takes the entry chunk from the one module script index.html loads, and Home’s from the router’s lazy import', () => {
+  it('takes the entry chunk from the one module script index.html loads, Home’s from the router’s lazy import, and Home’s first load from its preload list', () => {
     const dir = build(5_000, 1_234)
+    const parts = [
+      { file: 'assets/Dz81-k.js', bytes: 1_234 },
+      { file: 'assets/Kit-4Rw.js', bytes: 2_000 },
+      { file: 'assets/Field-p0Q.js', bytes: 3_000 }
+    ]
     expect(measure(dir)).toEqual([
       { what: 'entry', label: 'the entry chunk', file: 'assets/start-7Hq2.js', bytes: 5_000 },
-      { what: 'home', label: 'Home’s first chunk', file: 'assets/Dz81-k.js', bytes: 1_234 }
+      { what: 'home', label: 'Home’s first chunk', file: 'assets/Dz81-k.js', bytes: 1_234 },
+      { what: 'homeLoad', label: 'Home’s first load', file: 'assets/Dz81-k.js and the 2 files preloaded with it', bytes: 6_234, parts }
     ])
+  })
+
+  it('reads the files preloaded with Home’s chunk from its own __vite__mapDeps list, each once, and none for an import with no list (P4.28d)', () => {
+    expect(homePreloads(spaced('./h.js'))).toEqual(['./h.js', './Kit-4Rw.js', './Field-p0Q.js'])
+    expect(homePreloads(minified('./h.js'))).toEqual([])
+    expect(homePreloads('[{id:"home",screen:s(()=>__vitePreload(()=>import("./h.js"),true?[]:void 0,import.meta.url))}]')).toEqual([])
+    expect(homePreloads('[{id:"home",screen:s(()=>__vitePreload(()=>import("./h.js"),void 0,import.meta.url))}]')).toEqual([])
+    const keep = "const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=['./k.js',\"./h.js\"])))=>i.map(i=>d[i]);"
+    expect(homePreloads(`${keep}[{id:"home",screen:s(()=>__vitePreload(()=>import("./h.js"),__vite__mapDeps([ 1, 0, 1 ]),import.meta.url))}]`)).toEqual(['./h.js', './k.js'])
   })
 
   it('reads the lazy import for the route "home" spaced or minified, past a { id: "home" } that is not a route', () => {
@@ -135,23 +162,25 @@ describe('finding the chunks in the built files', () => {
 describe('the decision', () => {
   it('passes chunks at or under their budgets, and names each one over, with its budget and by how much', () => {
     const chunks = measure(build(1_000, 600))
-    expect(overBudget(chunks, { entry: 1_000, home: 600 })).toEqual([])
-    const over = overBudget(chunks, { entry: 999, home: 600 })
+    expect(overBudget(chunks, { entry: 1_000, home: 600, homeLoad: 5_600 })).toEqual([])
+    const over = overBudget(chunks, { entry: 999, home: 600, homeLoad: 5_600 })
     expect(over).toEqual([{ what: 'entry', label: 'the entry chunk', file: 'assets/start-7Hq2.js', bytes: 1_000, budget: 999, over: 1 }])
-    expect(overBudget(chunks, { entry: 1_000, home: 1 }).map((c: { file: string }) => c.file)).toEqual(['assets/Dz81-k.js'])
+    expect(overBudget(chunks, { entry: 1_000, home: 1, homeLoad: 5_600 }).map((c: { file: string }) => c.file)).toEqual(['assets/Dz81-k.js'])
+    expect(overBudget(chunks, { entry: 1_000, home: 600, homeLoad: 5_599 }).map((c: { file: string; over: number }) => [c.file, c.over])).toEqual([['assets/Dz81-k.js and the 2 files preloaded with it', 1]])
   })
 
   it('holds the budgets 04_TRD.md §12.7 records, each a whole number of 50 KiB steps (a KiB being 1,024 bytes), each in its own row of the table', () => {
     expect(STEP).toBe(51_200)
-    expect(BUDGETS).toEqual({ entry: 768_000, home: 51_200 })
+    expect(BUDGETS).toEqual({ entry: 768_000, home: 51_200, homeLoad: 204_800 })
     for (const b of Object.values(BUDGETS) as number[]) expect(b % STEP).toBe(0)
     const trd = readFileSync(join(ROOT, 'docs', '04_TRD.md'), 'utf8')
     const section = trd.slice(trd.indexOf('### 12.7 '), trd.indexOf('## 13. '))
-    // The row's label and chunk, its size as measured, then its budget in bytes and in KiB (P4.28c).
+    // The row's label and its files, its size as measured, then its budget in bytes and in KiB (P4.28c).
     const row = (label: string, budget: number): RegExp =>
-      new RegExp(`^\\| ${label} \\(\`assets/[^\`|]+\`\\) \\| [\\d,]+ bytes \\([\\d.]+ KiB\\) \\| ${budget.toLocaleString('en-GB')} bytes \\(${budget / 1024} KiB\\) \\|$`, 'm')
+      new RegExp(`^\\| ${label} \\(\`assets/[^|]+\\) \\| [\\d,]+ bytes \\([\\d.]+ KiB\\) \\| ${budget.toLocaleString('en-GB')} bytes \\(${budget / 1024} KiB\\) \\|$`, 'm')
     expect(section).toMatch(row('The entry chunk', BUDGETS.entry))
     expect(section).toMatch(row("Home's first chunk", BUDGETS.home))
+    expect(section).toMatch(row("Home's first load", BUDGETS.homeLoad))
   })
 })
 
@@ -199,6 +228,19 @@ describe('a fault never passes', () => {
     expect(fault(built({ 'index.html': page('./assets/e.js'), 'assets/e.js': routes, 'assets/t-9.js': 'x' }))).toMatch(/holds no lazy import for the route "home"/)
   })
 
+  it('is a preload list for Home it can’t read: another form, an item that is no index, an index the list hasn’t, no list kept, or a file missing (P4.28d)', () => {
+    const home = (deps: string): string => `[{id:"home",screen:s(()=>__vitePreload(()=>import("./h.js"),${deps},import.meta.url))}]`
+    const keep = 'const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./h.js","./k.js"])))=>i.map(i=>d[i]);'
+    expect(() => homePreloads(home('["./h.js","./k.js"]'))).toThrow(Fault)
+    expect(() => homePreloads(home('["./h.js","./k.js"]'))).toThrow(/a preload list the script does not read/)
+    expect(() => homePreloads(keep + home('__vite__mapDeps([0,x])'))).toThrow(/holds x, not an index/)
+    expect(() => homePreloads(keep + home('__vite__mapDeps([0,2])'))).toThrow(/names index 2, and the list __vite__mapDeps keeps has 2 files/)
+    expect(() => homePreloads(home('__vite__mapDeps([0,1])'))).toThrow(/the entry chunk keeps no list for it/)
+    const dir = build(100, 100)
+    rmSync(join(dir, 'assets', 'Field-p0Q.js'))
+    expect(fault(dir)).toMatch(/assets\/Field-p0Q\.js, which the entry chunk preloads with Home’s chunk, is missing/)
+  })
+
   it('is Home’s chunk missing', () => {
     expect(fault(built({ 'index.html': page('./assets/e.js'), 'assets/e.js': minified('./h-3x.js') }))).toMatch(/Home’s first chunk assets\/h-3x\.js, which the entry chunk imports, is missing/)
   })
@@ -216,11 +258,12 @@ describe('the command', () => {
     expect(pkg.scripts.budget).toBe('node scripts/release/bundle-budget.mjs')
   })
 
-  it('exits 0 with both chunks within their budgets, printing each with its size and budget', () => {
+  it('exits 0 with each within its budget, printing each with its size and budget', () => {
     const { status, out } = budget(build(BUDGETS.entry, BUDGETS.home))
     expect(out).toContain('(bytes on disk, as built; 1 KiB = 1,024 bytes)')
     expect(out).toContain('the entry chunk, assets/start-7Hq2.js: 768,000 bytes, budget 768,000 bytes (750 KiB), within')
     expect(out).toContain('Home’s first chunk, assets/Dz81-k.js: 51,200 bytes, budget 51,200 bytes (50 KiB), within')
+    expect(out).toContain('Home’s first load, assets/Dz81-k.js and the 2 files preloaded with it: 56,200 bytes, budget 204,800 bytes (200 KiB), within')
     expect(status).toBe(0)
   })
 
@@ -234,6 +277,17 @@ describe('the command', () => {
   it('exits 1 when Home’s first chunk is over its budget, naming the chunk, its size and its budget', () => {
     const { status, out } = budget(build(100, 60_000))
     expect(out).toContain('Bundle budget: Home’s first chunk, assets/Dz81-k.js, is 60,000 bytes, over its budget of 51,200 bytes (50 KiB) by 8,800 bytes.')
+    expect(status).toBe(1)
+  })
+
+  it('exits 1 when Home’s chunk preloads a large chart chunk, R-14’s regression, naming Home’s first load and its largest files (P4.28d)', () => {
+    const routes = spaced('./Dz81-k.js', ['./Kit-4Rw.js', './Field-p0Q.js', './charts-Zx7.js'])
+    const { status, out } = budget(build(1_000, 1_000, routes, { 'assets/charts-Zx7.js': 837_649 }))
+    expect(out).toContain('Home’s first chunk, assets/Dz81-k.js: 1,000 bytes, budget 51,200 bytes (50 KiB), within')
+    expect(out).toContain(
+      'Bundle budget: Home’s first load, assets/Dz81-k.js and the 3 files preloaded with it, is 843,649 bytes, over its budget of 204,800 bytes (200 KiB) by 638,849 bytes; ' +
+        'its largest files: assets/charts-Zx7.js (837,649 bytes), assets/Field-p0Q.js (3,000 bytes), assets/Kit-4Rw.js (2,000 bytes).'
+    )
     expect(status).toBe(1)
   })
 

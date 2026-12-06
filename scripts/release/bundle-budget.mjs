@@ -1,27 +1,33 @@
 #!/usr/bin/env node
 /**
  * The renderer's size budget (docs/06_Plan.md P4.28, R-14; docs/04_TRD.md §12.7). Reads the built
- * renderer, as `npx electron-vite build` leaves it in out/renderer, and fails when the entry chunk, or
- * the chunk the Home route loads first, is larger than its budget.
+ * renderer, as `npx electron-vite build` leaves it in out/renderer, and fails when the entry chunk, the
+ * chunk the Home route loads first, or Home's first load (that chunk and every file preloaded with it)
+ * is larger than its budget.
  *
  *   node scripts/release/bundle-budget.mjs            the build in out/renderer
  *   node scripts/release/bundle-budget.mjs <folder>   a built renderer folder elsewhere
  *
- * Both chunks are found by reading the built files, never by a file name guessed from the source:
+ * Each is found by reading the built files, never by a file name guessed from the source:
  *  - the entry chunk is the one module script the built index.html loads (<script type="module" src>);
  *  - Home's first chunk is the one the router's lazy import names for the route whose id is "home":
  *    in the entry chunk, the object that has `id: "home"` as its own property, read from its `{` to
  *    its matching `}`, and in it the import("./…js") in the value of its own `screen:` (P4.28b). It
- *    is the chunk the screen's code is in; the chunks it imports in turn are not counted with it.
+ *    is the chunk the screen's code is in; the chunks it imports in turn are not counted with it;
+ *  - Home's first load is that chunk and every file the entry chunk preloads with it (P4.28d): the
+ *    indices in `__vite__mapDeps([…])` in the same `screen:`, looked up in the list the entry chunk's
+ *    `__vite__mapDeps` keeps (`m.f=[…]`), each file counted once. Vite lists there every chunk Home's
+ *    chunk imports at once, so a chart library imported at once is counted here.
  * Sizes are bytes on disk, as built (not gzipped). A budget is the size measured on the integration
  * branch's tip, rounded up to the next 50 KiB, where a KiB is 1,024 bytes (docs/04_TRD.md §12.7; Vite's
  * own build report counts a kB as 1,000 bytes, so it gives the same chunk a larger number).
  *
- * Exits 0 when both chunks are within their budgets, printing each with its size and budget; 1 when
- * one is over, naming the chunk, its size, its budget and by how much; 2 on a fault, saying why: no
- * built renderer (no index.html), not exactly one module script in index.html, a script that is not a
- * file of the build, a chunk missing, no lazy import for the route "home" in the entry chunk or more
- * than one, or an argument it does not take. An error it did not expect is a fault too, and a fault
+ * Exits 0 when each is within its budget, printing each with its size and budget; 1 when one is over,
+ * naming it, its size, its budget and by how much (for Home's first load, its three largest files too);
+ * 2 on a fault, saying why: no built renderer (no index.html), not exactly one module script in
+ * index.html, a script that is not a file of the build, a chunk or a preloaded file missing, no lazy
+ * import for the route "home" in the entry chunk or more than one, a preload list for it the script
+ * can't read, or an argument it does not take. An error it did not expect is a fault too, and a fault
  * never passes. No dependencies; the reading and the decision are exported for
  * tests/tools/bundle-budget.test.ts.
  */
@@ -35,20 +41,22 @@ export const DEFAULT_DIR = 'out/renderer'
 export const STEP = 50 * 1024
 /**
  * The budgets, in bytes on disk: the sizes measured on 5 Dec 2026 on the integration branch's tip
- * (`5ce1041`, after P3.43–P3.47), rounded up to the next 50 KiB (docs/04_TRD.md §12.7). Raise one only
- * with a new measurement and its reason recorded there.
+ * (`5ce1041`, after P3.43–P3.47), and Home's first load on 6 Dec 2026 on the same renderer code (P4.28d),
+ * rounded up to the next 50 KiB (docs/04_TRD.md §12.7). Raise one only with a new measurement and its
+ * reason recorded there.
  */
-export const BUDGETS = Object.freeze({ entry: 768_000, home: 51_200 })
+export const BUDGETS = Object.freeze({ entry: 768_000, home: 51_200, homeLoad: 204_800 })
 
 /** A fault: the budget can't be judged, so the run exits 2 rather than pass. */
 export class Fault extends Error {}
 
 /**
- * A chunk the budget holds: what it is, its path from the renderer folder, and its size in bytes.
- * @typedef {{ what: 'entry' | 'home', label: string, file: string, bytes: number }} Chunk
+ * What the budget holds: what it is, its path from the renderer folder (for Home's first load, Home's
+ * chunk and how many files are preloaded with it), its size in bytes, and for a load each of its files.
+ * @typedef {{ what: 'entry' | 'home' | 'homeLoad', label: string, file: string, bytes: number, parts?: { file: string, bytes: number }[] }} Chunk
  */
 
-const LABELS = { entry: 'the entry chunk', home: 'Home’s first chunk' }
+const LABELS = { entry: 'the entry chunk', home: 'Home’s first chunk', homeLoad: 'Home’s first load' }
 const bytes = (/** @type {number} */ n) => n.toLocaleString('en-GB')
 const kib = (/** @type {number} */ n) => `${bytes(Math.round((n / 1024) * 10) / 10)} KiB`
 const slash = (/** @type {string} */ p) => p.split(sep).join('/')
@@ -223,20 +231,87 @@ function ownerOf(code, at) {
  * @returns {string[]}
  */
 export function homeImports(code) {
-  /** @type {string[]} */
-  const found = []
-  for (const id of code.matchAll(/\bid\s*:\s*(["'`])home\1/g)) {
-    const object = ownerOf(code, id.index)
-    if (!object?.props.some((p) => p.key === 'id' && p.at === id.index)) continue
-    for (const p of object.props) {
-      if (p.key === 'screen') for (const m of p.value.matchAll(/\bimport\s*\(\s*(["'`])([^"'`\s]+?\.m?js)\1\s*\)/g)) found.push(m[2])
-    }
-  }
-  return [...new Set(found)]
+  return [...new Set(homeScreens(code).flatMap((screen) => [...screen.matchAll(/\bimport\s*\(\s*(["'`])([^"'`\s]+?\.m?js)\1\s*\)/g)].map((m) => m[2])))]
 }
 
 /**
- * Finds and measures the entry chunk and Home's first chunk of the built renderer in `dir`. Throws a Fault.
+ * The value of the own `screen:` of each object that has `id: "home"` as its own property, in the
+ * order found (see homeImports).
+ * @param {string} code
+ * @returns {string[]}
+ */
+function homeScreens(code) {
+  /** @type {string[]} */
+  const screens = []
+  for (const id of code.matchAll(/\bid\s*:\s*(["'`])home\1/g)) {
+    const object = ownerOf(code, id.index)
+    if (!object?.props.some((p) => p.key === 'id' && p.at === id.index)) continue
+    for (const p of object.props) if (p.key === 'screen') screens.push(p.value)
+  }
+  return screens
+}
+
+const MAP_DEPS = /\b__vite__mapDeps\s*\(\s*\[([^\]]*)\]\s*\)/g
+
+/**
+ * The files the entry chunk preloads with Home's chunk, as Vite's build names them (P4.28d): the
+ * indices in `__vite__mapDeps([…])` in the Home route's own `screen:`, looked up in the list the entry
+ * chunk's `__vite__mapDeps` keeps (`m.f=["./a.js", …]`), each once, in the order listed. An import with
+ * no list (`void 0`, `[]`, or no preload at all) preloads nothing. Throws a Fault when the screen holds
+ * a list in another form, when an item is not an index, or when the list kept has no such index.
+ * @param {string} code the entry chunk's code
+ * @returns {string[]}
+ */
+export function homePreloads(code) {
+  /** @type {number[]} */
+  const indices = []
+  for (const screen of homeScreens(code)) {
+    for (const m of screen.matchAll(MAP_DEPS)) {
+      for (const item of m[1].trim() === '' ? [] : m[1].split(',').map((t) => t.trim())) {
+        if (!/^\d+$/.test(item)) throw new Fault(`the preload list of Home’s import, __vite__mapDeps([${m[1]}]), holds ${item === '' ? 'an empty item' : item}, not an index`)
+        indices.push(Number(item))
+      }
+    }
+    const other = /\[\s*[^\s\]][^\]]*\]?/.exec(screen.replace(MAP_DEPS, ''))
+    if (other) throw new Fault(`Home’s import has a preload list the script does not read (${other[0].slice(0, 80)}): only __vite__mapDeps([…]), void 0 or [] are read`)
+  }
+  if (indices.length === 0) return []
+  const list = mapDepsList(code)
+  return [
+    ...new Set(
+      indices.map((i) => {
+        if (i >= list.length) throw new Fault(`the preload list of Home’s import names index ${i}, and the list __vite__mapDeps keeps has ${list.length} files`)
+        return list[i]
+      })
+    )
+  ]
+}
+
+/**
+ * The list of files the entry chunk's `__vite__mapDeps` keeps, as Vite writes it
+ * (`const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./a.js", …])))=>i.map(i=>d[i]);`).
+ * Throws a Fault when there is none, or it is not a list of quoted file names.
+ * @param {string} code
+ * @returns {string[]}
+ */
+function mapDepsList(code) {
+  const def = /\b__vite__mapDeps\s*=\s*\([\s\S]{0,200}?\.f\s*=\s*\[/.exec(code)
+  if (!def) throw new Fault('Home’s import is preloaded with __vite__mapDeps([…]), and the entry chunk keeps no list for it (__vite__mapDeps = (…m.f=[…]))')
+  const item = /\s*(?:"([^"\\]*)"|'([^'\\]*)')\s*(,|\])/y
+  item.lastIndex = def.index + def[0].length
+  /** @type {string[]} */
+  const names = []
+  for (;;) {
+    const m = item.exec(code)
+    if (!m) throw new Fault('the list __vite__mapDeps keeps is not a list of quoted file names')
+    names.push(m[1] ?? m[2] ?? '')
+    if (m[3] === ']') return names
+  }
+}
+
+/**
+ * Finds and measures the entry chunk, Home's first chunk and Home's first load of the built renderer in
+ * `dir`. Throws a Fault.
  * @param {string} dir
  * @returns {Chunk[]}
  */
@@ -255,7 +330,8 @@ export function measure(dir) {
   const entryPath = inBuild(root, root, scripts[0], 'the entry chunk index.html names')
   const entryFile = slash(relative(root, entryPath))
   const entryBytes = sizeOf(entryPath, `the entry chunk ${entryFile}, which index.html names,`)
-  const named = homeImports(readText(entryPath, `the entry chunk ${entryFile}`))
+  const code = readText(entryPath, `the entry chunk ${entryFile}`)
+  const named = homeImports(code)
   if (named.length === 0) {
     throw new Fault(`the entry chunk ${entryFile} holds no lazy import for the route "home" (an object with its own id: "home" and a screen: whose value is an import("…js"))`)
   }
@@ -263,16 +339,29 @@ export function measure(dir) {
   const homePath = inBuild(root, dirname(entryPath), named[0], `the chunk the route "home" imports`)
   const homeFile = slash(relative(root, homePath))
   const homeBytes = sizeOf(homePath, `Home’s first chunk ${homeFile}, which the entry chunk imports,`)
+  const loaded = new Set([homePath, ...homePreloads(code).map((n) => inBuild(root, dirname(entryPath), n, 'a file preloaded with Home’s chunk'))])
+  const parts = [...loaded].map((path) => {
+    const file = slash(relative(root, path))
+    return { file, bytes: path === homePath ? homeBytes : sizeOf(path, `${file}, which the entry chunk preloads with Home’s chunk,`) }
+  })
+  const others = parts.length - 1
   return [
     { what: 'entry', label: LABELS.entry, file: entryFile, bytes: entryBytes },
-    { what: 'home', label: LABELS.home, file: homeFile, bytes: homeBytes }
+    { what: 'home', label: LABELS.home, file: homeFile, bytes: homeBytes },
+    {
+      what: 'homeLoad',
+      label: LABELS.homeLoad,
+      file: `${homeFile} and the ${others} file${others === 1 ? '' : 's'} preloaded with it`,
+      bytes: parts.reduce((sum, p) => sum + p.bytes, 0),
+      parts
+    }
   ]
 }
 
 /**
  * The chunks over their budgets, each with its budget and how far over it is.
  * @param {Chunk[]} chunks
- * @param {{ entry: number, home: number }} budgets
+ * @param {{ entry: number, home: number, homeLoad: number }} budgets
  * @returns {(Chunk & { budget: number, over: number })[]}
  */
 export function overBudget(chunks, budgets) {
@@ -294,12 +383,14 @@ function main() {
     }
     if (over.length) {
       for (const c of over) {
-        console.error(`Bundle budget: ${c.label}, ${c.file}, is ${bytes(c.bytes)} bytes, over its budget of ${bytes(c.budget)} bytes (${kib(c.budget)}) by ${bytes(c.over)} byte${c.over === 1 ? '' : 's'}.`)
+        const largest = [...(c.parts ?? [])].sort((a, b) => b.bytes - a.bytes).slice(0, 3)
+        const named = largest.length ? `; its largest files: ${largest.map((p) => `${p.file} (${bytes(p.bytes)} bytes)`).join(', ')}` : ''
+        console.error(`Bundle budget: ${c.label}, ${c.file}, is ${bytes(c.bytes)} bytes, over its budget of ${bytes(c.budget)} bytes (${kib(c.budget)}) by ${bytes(c.over)} byte${c.over === 1 ? '' : 's'}${named}.`)
       }
       console.error('Make it smaller (load more of it lazily), or, if the growth is meant, measure again and raise the budget in scripts/release/bundle-budget.mjs and docs/04_TRD.md §12.7 with the reason.')
       process.exit(1)
     }
-    console.log('Bundle budget: both chunks are within their budgets.')
+    console.log('Bundle budget: each is within its budget.')
   } catch (e) {
     // Any error is a fault: one the script did not expect must not read as a pass or as a chunk over budget.
     const why = e instanceof Fault ? e.message : `an error it did not expect (${e instanceof Error ? (e.stack ?? e.message) : String(e)})`
