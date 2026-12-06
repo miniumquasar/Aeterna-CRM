@@ -1,24 +1,100 @@
 # Handover: where the build stands
 
-This file says where the build stands, which repository to use, how to run the next batch and what the owner has to do. The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's header line gives the current code baseline and last pass.
+This file says where the build stands, which repository to use, how to run the next batch, what the owner has to do and what waits for his answer.
+The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's header line gives the current code baseline and last pass.
 
-## Where the build stands (17 November 2026)
+## Where the build stands (6 December 2026)
 
-- **Branch:** feature branches cut from `claude/aeterna-crm-build`, each merged with a *Full check*. No branch is in progress.
-- **Last check of the app's code:** pass 239 on `8bdddc2`, the full check of `fix/home-chart-caption`'s merge (`docs/PASSES.md`): typecheck, lint, the full `npm test` (4703 passed) and the app build, and the smoke run.
-- **Progress:** 654 of 1027 plan tasks. Phase 1: 109 of 110; Phase 2: 81 of 82; Phase 3: 26 of 221; Phase 4: 0 of 32; Phase 5: 2 of 59; Phase 6: 31 of 44; Phase 7: 54 of 112; Phase 8: 322 of 336; Phase 9: 29 of 31.
-- **Done on 17 November 2026:** P9.40a (the premise review, which raised OD-116 to OD-119), and every open deadline correction of OD-29's and OD-55's set except P7.27, with the lettered tasks split off them (passes 223 to 239).
-- **What is buildable now:** nothing more under the freeze. Everything left waits on one of the items below.
+- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `ebfed83` (P4.25c), merged in `b88e383`; the last record before this file's merge is `7f4a845`.
+  No branch is in progress. Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
+- **Last pass:** 321, the full check of `fix/windows-smoke-settings`'s merge (`b88e383`; `docs/PASSES.md`).
+  It ran `npm run gate -- --full`: typecheck, lint, the full `npm test` with coverage (294 files; 6,273 passed, 1 skipped and 7 todo of 6,281; every coverage floor held), the app build and the bundle budget (the entry chunk 753,521 of 768,000 bytes).
+  Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
+- **CI:** the newest green `Build` run on the integration branch is push run 47656725947, on `7f4a845` (6 December 2026, 13:44 UTC).
+  Both legs passed, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
+- **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before P4.25c's fix.
+- **Progress:** 1525 of 1536 plan tasks. Phase 1: 132 of 132; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 104 of 106; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
+  The owner's actions and the stage steps (*Build order*): 15 of 41.
+- **Done since 17 November 2026 (passes 240 to 321):**
+  - the owner restored GitHub billing on 22 November (OD-18). CI has been green since P1.5 (pass 245), and since P4.24 every push runs the checks on Linux and on Windows;
+  - Phases 1, 2, 3, 5, 6 and 7 are finished (P2.53, passes 244 to 246, closed Phases 1 and 2), and Phase 4 but for P4.31 and P4.32;
+  - Phase 9's blocks 9A and 9B are switched on (P9.10, P9.32), and 9D is built behind its switch (P9.59);
+  - the owner ran P9.10's Installer pass on a real Windows 11 PC with OneDrive on 23 November (pass 304), and signed the OD-54 sheet (A17);
+  - the first installers were built on GitHub's Windows machine (passes 316, 318 and 320);
+  - on 6 December: the final audit of Phase 4's records (OD-124 came from it), and P4.25c, a Windows-only stall in Settings → Assistant, fixed at its cause (pass 321).
+- **What is buildable now:** nothing without the owner. `python3 tools/plan-runner/next_runs.py 32` returns an empty batch, and each open task waits on the owner or on an outside answer, as below.
 
 ### What waits, and on whom
 
 | Waits on | Tasks | What unblocks it |
 |---|---|---|
-| GitHub billing (OD-18) | P1.5, then P2.53, then all of Phases 3 to 5 and the rest of 6 and 7 (the feature freeze) | GitHub Actions starting a job. On 17 Nov 2026 at 12:25 UTC a run (44082990020) was still refused: "recent account payments have failed or your spending limit needs to be increased". Check Settings → Billing and licensing: the payment history and the Actions budget. |
-| A Windows PC (A11) | P9.10 and P9.32 (switching 9A and 9B on), and the hand checks of every release | The owner has no Windows PC at present (17 Nov 2026). The test installer from pass 222 (`AETERNA CRM Setup 5.1.0.exe`, SHA-256 `4491a4bb…7a61d`) is ready; when a PC is available, the session builds the switched-on installer from P9.10 and P9.32 for the A11 test. |
-| OD-54 | P7.27 (first accounts over 12 months) | A qualified person signs off the statutory readings. |
-| OD-116 to OD-119 | Nothing today; they decide whether the order of Stages 2 to 6 changes now that no practice uses the app | The owner's answers (`docs/06_Plan.md`, the decision table). OD-119 first. |
-| HMRC credentials and approval | P8.91 to P8.94, P8.96 to P8.100, P8.1b | S5.2 and Stage 6. |
+| A clean Windows 10 and Windows 11 PC (the owner's) | P4.31, then P4.32 | `RELEASING.md` §3a's twelve items run on each and recorded; then the release candidate's checks |
+| S5.1 and S5.2, the owner's sandbox secrets | P8.96, P8.65c; S5.3, S5.4 | The secrets stored as `docs/HMRC.md` §10 says, and a scheduled run that passes |
+| A2, then the owner's steps with HMRC | P8.91, then P8.97 | The production application set up, then HMRC's approval for VAT |
+| A6, publishing on bitopi.co.uk | P8.92, then P8.97 | The two pages live; the drafts in `docs/legal/` are ready |
+| A4 (a), SDST's answer | P8.99, then P8.1b | The letter in `docs/hmrc/A4-SDST-LETTER.md` sent and answered |
+| The first practice, when the owner starts one | S4.5 to S4.7; S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
+| A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59 | The owner's Installer pass with two PCs on the NAS |
+| The owner's yes under OD-113 | 9C, the cloud gate, 9E onward, Phase 10's host (none filed) | His yes, recorded under OD-113 |
+| OD-123, OD-124 | Nothing waits on them | His answers (*Questions for the owner*) |
+
+### The open rows
+
+Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/06_Plan.md`):
+
+- **P4.31**, the real-Windows checklist: waits on someone with a clean Windows 10 (22H2) and a clean Windows 11 PC or virtual machine, both x64; this machine has neither.
+  It is done when `RELEASING.md` §3a's twelve items have run on each and each version has its own *Installer* row in `docs/PASSES.md` (§3a, *Recording a run*). A failure becomes a task first.
+  - **The twelve items:** a clean install and the unsigned-installer prompt; first-run setup; where the data is; printing and PDF; Companies House against the live service; the assistant with Ollama on the PC;
+    restore, and the app coming back by itself; an edited `app.asar` refused; the database key tied to the Windows account; uninstalling and what it leaves; the licence's record outside the data folder; upgrading from an earlier installer.
+  - **What a run needs** (§3a, *Before you start*): an ordinary Windows account and a second one, made-up data only, the vendor's own Companies House live and streaming keys, a printer or *Microsoft Print to PDF*,
+    Node.js 22 and a checkout of the release commit, and an earlier installer for item 12.
+  - **Where the installer comes from:** for the run that is recorded, a `Build` run started by hand on the release commit (Actions → *Build* → *Run workflow*, *Build the installer* ticked).
+    Download its *Artifacts* → `AETERNA-CRM-windows-x64`: the installer, `SHA256SUMS.txt` and the SBOM, kept 30 days (`RELEASING.md` §2).
+    For a practice run: pass 320's (run 47637620776), or runs 47646924212 and 47651774205, which built today's code (`ebfed83`, on `fix/windows-smoke-settings`) and are not recorded as passes. All three are kept until 5 January 2027.
+- **P4.32**, the release candidate's checks: waits on P4.31 (it depends on every task above it). Then, on the release commit: CI green on both machines, a *Full check* row and an *Installer* row.
+  Its *Verify* names `npm run dist:win:linux`, but `RELEASING.md` §2 says to publish the Windows machine's installer; no task is filed for that yet.
+- **P8.96**, the weekly sandbox regression: built on 23 November (`.github/workflows/hmrc-sandbox.yml`); without the secrets it skips and passes. Waits on S5.2 and a scheduled run that passes with the secrets.
+  GitHub runs a schedule only from the default branch, `main`, which holds only its first commit, so no scheduled run can start until the workflow is on `main` or the owner makes another branch the default.
+- **P8.65c**, the scenario matrix's fixtures recorded from the sandbox: waits on S5.2.
+- **P8.91**, the production application: an owner action. Waits on A2 (A5 is done: it is named Bitopi). Done when the owner records a dated line, with no identifiers, saying it exists and which APIs it is subscribed to.
+- **P8.92**, the privacy policy and terms: the drafts in `docs/legal/` describe the HMRC data (`e540752`), and `docs/legal/PUBLISHING.md` says where each goes. Waits on A6: the owner publishes them and records the URLs.
+- **P8.97**, HMRC's approval for VAT: an owner action. Waits on P8.91, P8.92 and the sandbox testing with fraud headers, which needs the sandbox secret (S5.1). Then SDST is emailed, the two questionnaires sent and HMRC answers.
+- **P8.99**, HMRC's approval for Income Tax: an owner action. Waits on SDST's answer to A4 (a) and on P8.97.
+- **P8.1b**, the Income Tax scope in production: a code task (`feat/hmrc-income-tax-scope`). Waits on P8.99.
+- **P8.100**, the production pilot: waits on P8.97 and on a practice using the app (S6.1 to S6.4). Then shadow mode for at least 14 days and 10 runs, and the pilot at 5, 25 and all clients, each recorded.
+- **P9.59**, the network folder switched on: waits on A14 (an x86-64 Synology "Plus" NAS) and A15 (a spare Windows PC and a Mac).
+  Its branch `feat/network-folders-on` merges only after the owner's Installer pass with two PCs on that NAS.
+
+The open stage steps (*Build order* → *Owner actions and stage steps*):
+
+| Step | Waits on |
+|---|---|
+| S4.5, the first release (rule 5) | The owner starting the first practice. Its hand check also opens a data folder on a network share, whose rules stay off until P9.59 |
+| S4.7, the first import's Data check | S4.5 and the practice's one import (OD-117 (a), OD-118 (a)) |
+| S5.1, a fresh sandbox secret, the old one deleted | The owner. The plan put it before P8.20, which is long built |
+| S5.2, the sandbox secrets in GitHub | S5.1; the owner stores them (`docs/HMRC.md` §10) |
+| S5.3, the manual acceptance script of 07 §29.10 | S5.1, and a spare PC with a new, empty data folder |
+| S5.4, the Stage 5 exit | P8.65c, P8.96's first passing scheduled run, and S5.3 |
+| S6.1 to S6.5, Stage 6 | P4.32 installed at a practice, P8.97, the licence update with the sealed secret, the readiness counts, P8.100 |
+| S7.1 to S7.3, Stage 7 | P8.1b released, a partner's reconnect, and the Income Tax counts, shadow mode and pilot |
+
+## Questions for the owner
+
+Each open question, and where it is recorded:
+
+- **OD-123**, whether `buffers@0.1.1` may ship stating no licence: the decision table in `docs/06_Plan.md` (*Owner decisions needed*), with `04_TRD.md` §13 and GAP-TRD-04.
+  Nothing waits on it; until he answers, every installer ships it as option (a).
+- **OD-124**, CodeQL on a private repository: the same table, and `04_TRD.md` §12.6 item 6 and GAP-TRD-21.
+  Asked 6 December 2026; the row recommends (c), removing the workflow, or (b) if he will pay for GitHub's scanning, and rules out (a) under CodeQL's licence terms.
+- **The two TypeScript flags** (`noUncheckedIndexedAccess`, 1,897 errors; `exactOptionalPropertyTypes`, 335): P4.15's note, `04_TRD.md` §3.2 and GAP-TRD-07 say each waits for the owner. There is no decision-table row.
+- **The four `autoFocus` props removed in P4.12** (the log dialog's body, the invoice editor's first line, the receipt's amount and the time dialog's description; none ever took focus):
+  P4.12p's, P4.12t's and P4.12u's *Acceptance* and notes say "the choice is left to the owner". There is no decision-table row.
+- **A read-only dialog's first focus:** P4.12aa and `03_UI_Spec.md`'s *First focus* row record what was built (the read-only note's button keeps the focus).
+  It is recorded nowhere as a question for the owner, and must be if he is to choose.
+- **Retrying the assistant's request when Ollama's kept connection is reset:** P4.2a's note records the cause (the test's stand-in closed idle connections); P4.2a fixed the stand-in, not `ollama.ts`.
+  Whether the app should retry is recorded nowhere as a question, and must be.
+- **Backups made with another key, after P4.22a:** `04_TRD.md` §9.6 and P4.22b's note say that after another installation's backup is restored, this PC's own backups stay listed under their own key.
+  They still count for *Last backup*, the next automatic backup and the newest 14 kept, because `lastOf` and `tidyAutomatic` (`src/main/backup/service.ts`) don't look at the key. This is recorded nowhere as a question, and must be.
 
 ## Where the build stood (11 November 2026)
 
@@ -42,10 +118,10 @@ This file says where the build stands, which repository to use, how to run the n
 
 ### Continuing on the owner's Mac (from 11 November 2026)
 
-The owner is moving the build from the cloud container (4 CPUs, two build agents at a time) to an Apple M4 Max with 48 GB, where a workflow runs 12 to 14 agents at once. Nothing in the repository changes; GitHub stays the record and the Mac's clone is the second copy.
+History: the plan of 11 November. On 6 December 2026 the build runs in the cloud container (4 processors).
 
 1. On the Mac: `git clone https://github.com/miniumquasar/Aeterna-CRM.git ~/Aeterna-CRM`, `cd ~/Aeterna-CRM`, `git checkout claude/aeterna-crm-build`, `npm install` (it rebuilds the database library for Apple Silicon), then `npm run gate -- --full` once to prove the machine: typecheck, lint, the full tests, the app build and the renderer's size budget must pass.
-2. Start Claude Code in that folder and follow *Starting a batch* below. Use the session's own scratchpad and trailer lines.
+2. Start a session in that folder and follow *Starting a batch* below. Use the session's own scratchpad and trailer lines.
 3. **State at the hand-over:** review pass 142's fixes are all built (passes 143 to 150). The owner ruled on OD-68 to OD-80 on 10 November 2026 (every recommended option, with an addition to OD-78 recorded in its row); their 33 tasks are filed and are what `next_runs.py` gives next, on nine branches from `feat/od-68-vat-drafts` to `docs/od-76-migration-pairs`. If the cloud session has already built some, `next_runs.py` skips them: always `git pull` first, and never run a batch in two places at once.
 4. **Checks (the owner, 10 November 2026):** a task runs `npm run gate` (typecheck, cached lint, related tests); a branch's merge runs `npm run gate -- --full`, and `npm run smoke` when a screen changed. Pass `docsOnly` from `next_runs.py` to the workflow, and `docsModel` if the session offers a smaller model.
 5. **Not in the repository:** two obsolete stashes on the cloud machine (P8.29g and P8.18a work in progress, both since rebuilt) hold nothing that is needed. The HMRC sandbox secret and credentials (S5.1, S5.2) are still the owner's to supply and never go in the repository.
@@ -53,20 +129,25 @@ The owner is moving the build from the cloud container (4 CPUs, two build agents
 
 ### History: the stopping point of 3 November 2026
 
-The build stopped for a week on 3 November 2026 at pass 68 on `f503766` (91 of 731 tasks), after the merge of `chore/week-handover`. Nothing was half done. Since then the HMRC integration, the Companies House watch, the second factor and the pass 142 corrections were built. The step list under *Starting next week* below is still how a batch is run, but read its task table as history: ask `next_runs.py` for the current batch.
+The build stopped for a week on 3 November 2026 at pass 68 on `f503766` (91 of 731 tasks), after the merge of `chore/week-handover`. Nothing was half done.
+Since then the HMRC integration, the Companies House watch, the second factor and the pass 142 corrections were built.
 
 ## One repository: `miniumquasar/Aeterna-CRM`
 
-There were two repositories on GitHub. From 3 November the project uses one: **`miniumquasar/Aeterna-CRM`**. It was created as `aterna-crm`, renamed `Aterna-CRM`, and renamed `Aeterna-CRM` by the owner on 8 November 2026. GitHub redirects both old names for git.
+There were two repositories on GitHub. From 3 November the project uses one: **`miniumquasar/Aeterna-CRM`**.
+It was created as `aterna-crm`, renamed `Aterna-CRM`, and renamed `Aeterna-CRM` by the owner on 8 November 2026. GitHub redirects both old names for git: the clone in `/home/user/aterna-crm` still fetches from `miniumquasar/aterna-crm`.
 
 | | This repository (kept) | The other repository (deleted 8 Nov 2026) |
 |---|---|---|
-| The current build | `claude/aeterna-crm-build`, about 410 commits, passes 1 to 68 | An older copy of the same branch, stopped at pass 19 (`5571469`) and already contained in the kept repository |
+| The current build | `claude/aeterna-crm-build`: 3,991 commits at `7f4a845`, passes 1 to 321 | An older copy of the same branch, stopped at pass 19 (`5571469`) and already contained in the kept repository |
 | Plan, documents, passes | All of them | Out of date |
-| Feature branches | All merged | None |
+| Feature branches | All merged, except the five under *Loose ends* and the archive below | None |
 | The earlier build 5.0.0 | Now the branch `archive/earlier-build-5.0.0` | Its `main`: 5 commits from 25 Oct 2026, with a history of their own |
 
 The kept repository holds all the work. The other one held nothing that isn't now in the kept one: its copy of the integration branch is already in this history. Its `main`, the earlier build 5.0.0 with its Windows and Mac installer set-up, was pushed here on 3 November as `archive/earlier-build-5.0.0`. That branch is for reference only, for example for OD-1 (the version line) or for comparing with the build the practice uses now. It must never be merged, because its history is unrelated. Its CI workflow runs on pushes to `main`, on `v*` tags and on pull requests, so the archive branch starts no CI runs unless someone opens a pull request from it. Don't.
+
+This repository's default branch is `main`, which holds only `Initial commit` (`67c232d`, 20 October 2026).
+Pull request #1, from the integration branch into `main`, has been open since 27 October 2026: each push to the integration branch therefore runs `Build` and CodeQL twice, once for the push and once for the pull request.
 
 ### What happened on 8 November 2026
 
@@ -77,78 +158,76 @@ The kept repository holds all the work. The other one held nothing that isn't no
 
 ## Starting a batch
 
-1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean and `git log -1` shows the merge of `chore/week-handover`.
-2. Read `CLAUDE.md`, this file, and lines 1 to 31 of `docs/06_Plan.md`. Don't read the plan whole, because it is very large.
-3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []`.
-4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`.
-5. Run it with the workflow `tools/plan-runner/build-hmrc-path.workflow`. The arguments are in `tools/plan-runner/README.md`: the clone's path, the scratchpad, the session's two commit trailer lines, and the runs and dependencies from `batch.json`.
-6. After each batch, report a progress bar and make the next batch. If a task comes back "blocked" on an owner decision, ask the owner and record the answer in the plan's decision table.
+1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean, then pull.
+2. Read `CLAUDE.md`, this file, and lines 1 to 30 of `docs/06_Plan.md` (its rules 1 to 11). Search the plan; don't read it whole: it has over 16,000 lines.
+3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 6 December 2026: 1536 tasks, all in the order).
+4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`. On 6 December 2026 it is empty (`path left 0`): the HMRC path is built.
+5. A non-empty batch runs with the workflow `tools/plan-runner/build-hmrc-path.workflow`; the arguments are in `tools/plan-runner/README.md`.
+6. In December 2026 the work ran as lanes: each branch in its own `git worktree` beside `/home/user/aterna-crm`, with `node_modules` a symbolic link to that checkout's.
+   The lanes are merged into one `chore/merge-…` branch, which takes the *Full check* and is merged into the integration branch with `--no-ff`. Never run `npm install` or `npm ci` in a worktree whose `node_modules` is a link.
 
-### The next tasks, in order
+### The next tasks
 
-At the stopping point, `next_runs.py` gives these, one branch per line. A batch of 32 ends partway down this list, and the next batch carries on from there:
+None is buildable now (*What waits, and on whom*). When an answer unblocks a task, build it on the branch its row names, or file a lettered task first (rule 2), and merge with a *Full check* (rule 7).
+An owner action or stage step is ticked in *Owner actions and stage steps* with its date.
 
-| Branch | Tasks |
-|---|---|
-| `test/access-matrix` | P1.46a, P1.47, P1.47a |
-| `fix/role-rules` | P1.51, P1.51a, P1.52, P1.52a, P1.53 |
-| `fix/read-only-policy` | P1.54, P1.55 |
-| `feat/deadline-roll-forward` | P7.29 |
-| `feat/data-folder` | P6.1, P6.2 |
-| `feat/hmrc-egress` | P8.20 |
-| `feat/hmrc-config` | P8.1 |
-| `feat/hmrc-licence-secret` | P8.1a |
-| `feat/hmrc-platform` | P8.2 |
-| `feat/hmrc-oauth` | P8.3, P8.4 |
-| `feat/hmrc-connections` | P8.5, P8.5a, P8.6 |
-| `feat/hmrc-http` | P8.7, P8.7a |
-| `feat/hmrc-fph` | P8.8, P8.9, P8.9a |
-| `feat/hmrc-client` | P8.10, P8.10a, P8.11, P8.11a, P8.12 |
-| `feat/hmrc-contract` | P8.13, P8.13a, P8.14, P8.14a, P8.15 |
-| `feat/hmrc-settings-screen` | P8.16, P8.16a, P8.16b, P8.16c, P8.17, P8.17a |
+### Rules in force
 
-After these, the path carries on in this order:
-
-1. The rest of HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D).
-2. The Companies House watch (6B), with P6.17a: a check at each start and every four hours (OD-66).
-3. 8E to 8G.
-
-None of the 162 tasks left on the path names an open decision, or a task outside the path, in its *Depends on* line. The HMRC tasks that need real credentials or HMRC's approval (P8.91 to P8.94, P8.96 to P8.100 and P8.1b) are not on the path. They wait in Stages 5 to 7.
-
-### Rules in force until the app is built (OD-64, 2 November 2026)
-
-- **Feature freeze:** lifted for HMRC (Phase 8), the Companies House watch (6B) and the tasks they depend on. Also exempt are the deadline corrections OD-29 and OD-55 name (CLAUDE.md lists them). Everything else waits for Phases 1 and 2.
+- **Feature freeze:** `CLAUDE.md` holds new features back until every Phase 1 and Phase 2 task is ticked, which they are. The later blocks of Phase 9 still wait for the owner's yes under OD-113.
 - **File limit:** at most three code files per task, but a prompt may take several tasks in a row, each committed, gated and ticked on its own. A regenerated `schema.generated.ts` doesn't count (OD-60).
-- **Checks:** every task runs the gates and puts the result in its note. A branch's checks are recorded once, as the *Full check* at its merge. From 10 November 2026 a task runs `npm run gate` (typecheck, lint and the tests related to what it changed), and the merge runs `npm run gate -- --full` (with the full `npm test`, the app build and, straight after it, the renderer's size budget, `npm run budget`, since P4.28g); both print one line for each check and only a failing check's failing lines (P1.16h, `docs/BUILDING.md`).
-- **Reviews:** paused. When the app is built, one clean-slate review covers everything since pass 46, and then the five-task review gate applies again.
+- **Checks:** a task runs `npm run gate` (typecheck, lint and the tests related to what it changed).
+  A branch's merge runs `npm run gate -- --full` (with the full `npm test`, the app build and, since P4.28g, the bundle budget) and `npm run smoke -- --flows` when a screen changed.
+  Both print one line for each check and only a failing check's failing lines (P1.16h, `docs/BUILDING.md`). Every push then runs the checks on GitHub, on Linux and on Windows (P4.24).
+- **Reviews:** `CLAUDE.md` and plan rule 9 still pause the five-task review gate until the app is built (OD-64). Pass 142 was the clean-slate review since pass 46.
 
 ## What the owner needs to do
 
-**Before or early next week**
+**Where the list is.** The owner's actions A1 to A17 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 264 on 6 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
+A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**. A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E.
 
-1. **Done on 8 November 2026:** the other repository was deleted instead of archived, after its git data was checked here and its installers were saved offline. Sessions should select only `miniumquasar/Aeterna-CRM`.
-2. **S5.1: make a fresh HMRC sandbox secret and delete the old one** (07 §32, A8). The plan puts this before P8.20, which is in the first batch next week. The code doesn't need the secret, because every test uses fakes. But the old secret should not outlive the code that will read the new one. Keep the secret in a password manager, never in the repository, a document or a chat.
+**The open owner actions**
 
-**HMRC registration (07 §32; the plan's Owner actions A1 to A8)**
-
-- **A1:** one sandbox API call **before about 11 January 2027**, then at least every 6 months. HMRC deletes a sandbox application that makes no call for 6 months.
-- **A2:** prune the sandbox subscriptions, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (about 2 weeks).
+- **A1:** one sandbox API call **before about 11 January 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. No call is recorded yet.
+- **A2:** prune the sandbox subscriptions, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (about 2 weeks). P8.91 waits for it.
 - **A3:** register the four fallback redirect addresses.
-- **A4:** write to SDST with questions (a) to (j). The answer to (a) gates Stage 7.
-- **A5:** choose the production application's name: the organisation's, not "Aeterna-CRM", and without "HMRC".
-- **A6:** publish a product-specific privacy policy and terms on bitopi.co.uk.
-- **A7:** name the responsible individual and have the registration evidence ready. *Left blank on purpose (owner, 23 Nov 2026): remind the owner before P8.92 and P8.91.*
+- **A4:** send the letter to SDST, drafted in `docs/hmrc/A4-SDST-LETTER.md`. The answer to (a) gates Stage 7 (P8.99, P8.1b).
+- **A6:** publish the privacy policy and terms on bitopi.co.uk (`docs/legal/PUBLISHING.md`). P8.92 waits for it.
 - **A8:** keep the research bundle outside the repository.
-- **A9:** count the deadline problems on a copy of the database (07 §23.4), delete the copy, and send the counts without names.
+- **A11:** the two-PC part: two PCs sharing one OneDrive folder, for the cloud gate and 9F. The single-PC part ran for 9B on GitHub's Windows machine (pass 265) and for 9A on a real Windows 11 PC (pass 304, 23 November 2026).
+- **A12:** a solicitor confirms the privacy notice's wording for each way, the position on iCloud Drive, and the business cloud account with a data-processing agreement.
+- **A13:** an Apple Developer ID, before 9G.
+- **A14** and **A15:** a NAS (an x86-64 Synology "Plus", DS224+ class) and a spare Windows PC and a Mac, for P9.59's Installer pass.
+- **A16:** whether licence keys carry a number of PCs and a binding to the practice (OD-109, decided as recommended, which he may overturn), before 9E.
+- **S5.1** and **S5.2:** a fresh sandbox secret, the old one deleted, then the sandbox secrets stored in GitHub (`docs/HMRC.md` §10). The plan put S5.1 before P8.20, which is built, so S5.1 is overdue.
+  Keep the secret in a password manager, never in the repository, a document or a chat.
 
 Real HMRC data can flow only after the sandbox credentials (S5.2, before P8.96) and HMRC's approval (Stage 6), and only for clients the practice's agent services account is authorised for. Until then, everything is built and tested against fakes and fixtures.
 
-**GitHub billing (OD-18, deferred).** GitHub Actions jobs don't start ("recent account payments have failed or your spending limit needs to be increased"), so every check runs locally. P1.5 and P8.96 (the weekly sandbox run) wait for this.
+**GitHub billing and the Actions budget (OD-18).** The owner restored billing on 22 November 2026, and jobs start again.
+The budget may need raising for the Windows runs, because Windows minutes count double. In push run 47656725947 the Linux leg took 17.3 minutes and the Windows leg 23.4, about 64 minutes of the budget.
+Pull request #1 runs the same again for each push to the integration branch, and a run started by hand with the installers adds the installer job (26.6 minutes in run 47637620776, about 53 more).
+This session cannot read the account's usage: it is under Settings → Billing and licensing. If GitHub refuses to start a job for billing or a spending limit, the work stops there until the owner raises it.
 
-**Decisions still open.** OD-54 is no longer open: the owner, a qualified person, signed off `docs/OD-54_SIGN-OFF.md` on 23 November 2026 (A17) with corrections to rows 12 and 14, which unblocked P7.27 and P7.46 to P7.52e and added P7.46b and P7.46c (the date HMRC's notice to file was served, FA 1998 Sch 18 para 14(1)(d)). A7 was decided the same day: the owner is the responsible individual for the HMRC production application. The owner decided OD-2 (a), OD-19 to OD-24, OD-28 (b), OD-56 and OD-115 to OD-119 on 22 November 2026, and OD-14 (b, copyable text) and OD-17 (b, verify the assistant's local program; P3.21a and P3.21b) on 23 November 2026. OD-1 (5.1.0), OD-10 (the folder kept, marked) and OD-11 (the OS key store) were decided on 11 November 2026, and OD-7 (password re-entry and manager or above for every reveal) on 12 November 2026, and OD-8 (services only), OD-12 (audit key in the OS key store, head anchored in backups), OD-13 (encrypt stored documents) and OD-15 (inline styles accepted) on 14 November 2026. On 24 November 2026 the owner said yes to block 9D now ("Yes, build 9D now.", OD-113), ahead of 9C and the cloud gate: its tasks are filed in `docs/06_Plan.md` Phase 9, block 9D (with P6.3 to P6.8 and P6.33 in 6A), P9.40d widens `CLAUDE.md`'s third exception to them, and the `networkFolders` switch stays off until P9.59's Installer pass with two PCs on A14's NAS (A14, A15).
+**CodeQL (OD-124).** `.github/workflows/codeql.yml` runs on every push to the integration branch and every pull request, and every run fails at its upload: "Code scanning is not enabled for this repository".
+On `7f4a845` that was push run 47656725906 and pull-request run 47656731000. Its weekly schedule has never run, because `main` lacks the workflow. Nothing in the app or the release depends on it.
+
+**`CLAUDE.md` and `.cursorrules`.** On the integration branch both lack P9.40d's change (`3aeee38`, 24 November 2026), which widens the third exception to block 9D.
+`git diff --stat origin/claude/aeterna-crm-build origin/docs/part-b-records -- CLAUDE.md .cursorrules` shows 2 lines changed in each file. The owner said he would restore them himself; build sessions may not edit either file.
+
+**Worktrees on this machine.** `/home/user` holds 24 worktrees of `/home/user/aterna-crm` besides its main checkout (`git worktree list`), all on merged branches, with three scratch folders and a clone of `main` in `/home/user/aeterna-crm`.
+They are the owner's to remove if he wants; none was removed. `/home/user/wt-legal` has 155 staged, uncommitted changes on `docs/hmrc-production-readiness`: look before removing it.
+
+**Decisions.** Every decision-table row but OD-123 and OD-124 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
 
 ## Loose ends
 
-- **P1.40b:** the member-dialog screenshot was not taken before the stop. Smoke passed, but the member dialog is not in the smoke run. Run `xvfb-run -a node tests/renderer/clients/screenshots.mjs` against a build and look at `test-results/clients/night-member-dialog.png`.
-- **P1.41**, the last task on `fix/value-rules`, is not on the HMRC path. It comes with the rest of Phase 1.
+- **P1.40b:** the member-dialog screenshot was not taken before the stop of 3 November, and no later pass records it.
+  Run `xvfb-run -a node tests/renderer/clients/screenshots.mjs` against a build and look at `test-results/clients/night-member-dialog.png`.
+- **`04_TRD.md` §12.4** names pass 318 as the last installer and pass 316 as the last kept as a run's download; its register row cites P4.29 and pass 316. Pass 320 is newer. A documents-only change.
+- **`GAP_ANALYSIS.md` R-02** still describes Electron 41.2.1's advisories; the app is on 42.11.18 since P1.6 and P1.6a.
+- **`scripts/release/sbom.mjs`** (line 239) still runs only when `import.meta.url` equals `argv[1]` as typed: the fault P4.27h and P4.28i fixed in the notices command and the gate. No task is filed.
+- **`generate()` and `pullModel()`** in `src/main/integrations/assistant/ollama.ts` still start the program check before they word their refusal when nothing answers. P4.25c changed `listModels` only; neither runs in the smoke test.
+- **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
+  `chore/electron-44-trial` and `chore/electron-45-trial` are pass 204's trials; `fix/ollama-verify`'s work came in as `fix/ollama-verify-2` (pass 273); `wip/database-gate-p9.21` is a safety copy, not for merging.
+  `fix/windows-smoke-settings` is merged and could be deleted.
 - **The old container:** it held a stash of an interrupted attempt at P7.7d. P7.7d was done again since (`bbc010f`), so the stash is obsolete and is not carried over. The build scripts that lived in the session's scratchpad are now in `tools/plan-runner/`.
