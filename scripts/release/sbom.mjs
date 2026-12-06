@@ -20,6 +20,11 @@
  * (version, purl, integrity hash, licence). npm sbom --omit dev can't make the list: its dev selector drops every
  * production package that a dev tool also depends on (119 of the 201 in the production tree on 5 Dec 2026). A
  * shipped package npm has no record of stops the script (exit 1), rather than let it write a short list.
+ *
+ * npm lists a package once for each place it is installed, with a dependency entry for each, so the file keeps one
+ * of each (CycloneDX 1.5 allows no repeat, P4.27a): the record of a copy the app uses where npm has one, not a dev
+ * tool's, and one dependency entry with everything npm's entries for it name. Every package listed ships, so each is
+ * "required", whatever npm said of the copy it described ("optional" and development for what only dev tools use).
  */
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -34,7 +39,7 @@ process.noAsar = true
 /**
  * An asar index entry (its header is one tree of these) and the parts of a CycloneDX file this script reads.
  * @typedef {{ files?: Record<string, AsarNode>, offset?: string, size?: number, unpacked?: boolean }} AsarNode
- * @typedef {{ 'bom-ref': string, name: string, version?: string }} Component
+ * @typedef {{ 'bom-ref': string, name: string, version?: string, scope?: string, properties?: { name: string, value?: string }[] }} Component
  * @typedef {{ ref: string, dependsOn?: string[] }} Dependency
  * @typedef {{ metadata?: { component?: Record<string, unknown> }, components: Component[], dependencies?: Dependency[] }} Bom
  * @typedef {{ version?: string, dependencies?: Record<string, string>, optionalDependencies?: Record<string, string>, devDependencies?: Record<string, string> }} LockEntry
@@ -136,9 +141,16 @@ export function bundledPackages(lock, imported) {
   return [...seen].map((place) => `${place.slice(place.lastIndexOf('node_modules/') + 'node_modules/'.length)}@${lock[place]?.version}`)
 }
 
+/** npm's mark on a record of a copy only dev tools use. */
+const DEVELOPMENT = 'cdx:npm:package:development'
+/** @param {Component} c */
+const devCopy = (c) => (c.properties ?? []).some((p) => p.name === DEVELOPMENT && p.value === 'true')
+/** @param {string} a @param {string} b */
+const byText = (a, b) => a.localeCompare(b)
+
 /**
- * npm's record cut down to the packages that ship, each listed once, with the dependency graph among them. Throws,
- * naming them, when npm has no record of a package that ships.
+ * npm's record cut down to the packages that ship, each listed once and marked required, with one dependency entry
+ * for each and the app (see the top of this file). Throws, naming them, when npm has no record of a package that ships.
  * @param {Bom} whole npm sbom's record of the whole tree
  * @param {string[]} shipped `name@version` of each package that ships
  * @param {Record<string, unknown>} app what the file describes (its metadata.component)
@@ -147,15 +159,31 @@ export function bundledPackages(lock, imported) {
 export function shippedBom(whole, shipped, app) {
   const wanted = new Set(shipped)
   /** @type {Map<string, Component>} */ const kept = new Map()
-  for (const c of whole.components) if (wanted.has(`${c.name}@${c.version}`) && !kept.has(`${c.name}@${c.version}`)) kept.set(`${c.name}@${c.version}`, c)
+  for (const c of whole.components) {
+    const id = `${c.name}@${c.version}`
+    const had = kept.get(id)
+    if (wanted.has(id) && (!had || (devCopy(had) && !devCopy(c)))) kept.set(id, c)
+  }
   const missing = [...wanted].filter((p) => !kept.has(p)).sort()
   if (missing.length) throw new Error(`npm sbom has no record of ${missing.length} package(s) that ship: ${missing.join(', ')}`)
   const refs = new Set([...kept.values()].map((c) => c['bom-ref']))
   const rootRef = String(whole.metadata?.component?.['bom-ref'] ?? '')
-  const components = [...kept.values()].sort((a, b) => a['bom-ref'].localeCompare(b['bom-ref']))
-  const dependencies = (whole.dependencies ?? [])
-    .filter((d) => refs.has(d.ref) || d.ref === rootRef)
-    .map((d) => ({ ref: d.ref, dependsOn: (d.dependsOn ?? []).filter((r) => refs.has(r)) }))
+  const components = [...kept.values()]
+    .map(({ properties, ...c }) => {
+      const props = (properties ?? []).filter((p) => p.name !== DEVELOPMENT)
+      return { ...c, scope: 'required', ...(props.length ? { properties: props } : {}) }
+    })
+    .sort((a, b) => byText(a['bom-ref'], b['bom-ref']))
+  /** @type {Map<string, Set<string>>} */ const links = new Map()
+  for (const d of whole.dependencies ?? []) {
+    if (!refs.has(d.ref) && d.ref !== rootRef) continue
+    const to = links.get(d.ref) ?? new Set()
+    for (const r of d.dependsOn ?? []) if (refs.has(r)) to.add(r)
+    links.set(d.ref, to)
+  }
+  const dependencies = [...links]
+    .sort(([a], [b]) => (a === rootRef ? -1 : b === rootRef ? 1 : byText(a, b)))
+    .map(([ref, to]) => ({ ref, dependsOn: [...to].sort(byText) }))
   return { ...whole, metadata: { ...whole.metadata, component: { ...whole.metadata?.component, ...app } }, components, dependencies }
 }
 
