@@ -194,6 +194,24 @@ function sourceFiles(dir) {
     .map((e) => join(e.parentPath, e.name))
 }
 
+/**
+ * The `name@version` of every component the packaged app ships (see the top of this file): the packages packed in its
+ * app.asar, Electron, and the libraries Vite bundles into out/, as the project's package-lock.json and src/ give them.
+ * The SBOM lists these, and so do the third-party notices (scripts/release/notices.mjs, P4.27c).
+ * @param {string} asarPath the packaged app's app.asar
+ * @param {string} [root] the project folder (package-lock.json and src/), this repository unless given
+ * @returns {{ packed: string[], electron: string, bundled: string[] }}
+ */
+export function shippedPackages(asarPath, root = ROOT) {
+  /** @type {Record<string, LockEntry>} */
+  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages
+  return {
+    packed: packedPackages(asarPath),
+    electron: `electron@${lock['node_modules/electron']?.version}`,
+    bundled: bundledPackages(lock, importedNames(sourceFiles(join(root, 'src')).map((f) => readFileSync(f, 'utf8'))))
+  }
+}
+
 function main() {
   const [appDir, outDir] = process.argv.slice(2)
   if (!appDir || !outDir) {
@@ -210,12 +228,8 @@ function main() {
   if (r.status !== 0) throw new Error(`npm sbom failed (exit ${r.status}): ${(r.stderr ?? '').trim().split('\n').slice(-5).join(' ')}`)
   /** @type {Bom} */
   const whole = JSON.parse(r.stdout)
-  /** @type {Record<string, LockEntry>} */
-  const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')).packages
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  const packed = packedPackages(join(resolve(appDir), 'resources', 'app.asar'))
-  const electron = `electron@${lock['node_modules/electron']?.version}`
-  const bundled = bundledPackages(lock, importedNames(sourceFiles(join(ROOT, 'src')).map((f) => readFileSync(f, 'utf8'))))
+  const { packed, electron, bundled } = shippedPackages(join(resolve(appDir), 'resources', 'app.asar'))
   const bom = shippedBom(whole, [...packed, electron, ...bundled], { type: 'application', name: pkg.productName, version: pkg.version })
   const out = join(resolve(outDir), `${pkg.productName} ${pkg.version} SBOM.cdx.json`)
   writeFileSync(out, `${JSON.stringify(bom, null, 2)}\n`)

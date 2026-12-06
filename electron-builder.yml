@@ -76,6 +76,14 @@ electronLanguages:
 # feed is written.
 publish: null
 
+# The third-party notices a firm reads, THIRD-PARTY-NOTICES.txt: every component
+# the app ships (app.asar's packages, Electron, the libraries Vite bundles), each
+# with its licence's text. Written into the app's folder, beside Electron's own
+# LICENSE.electron.txt and Chromium's LICENSES.chromium.html, after app.asar is
+# built and before the installer is made, so the installer carries it; a shipped
+# package with no licence to give stops the build (docs/04_TRD.md section 12.5).
+afterPack: ./scripts/release/notices.mjs
+
 # Anti-tamper: electron-builder flips these switches in the packaged binary
 # after packing (its own afterPack step), on every platform. On Apple silicon
 # it then re-signs ad hoc, or the app would not launch.

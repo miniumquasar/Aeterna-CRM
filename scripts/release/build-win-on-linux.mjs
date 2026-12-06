@@ -145,6 +145,9 @@ function main() {
     '--config', join(stage, 'electron-builder.yml'),
     '-c.npmRebuild=false',
     '-c.win.signExecutable=false',
+    // The third-party notices (electron-builder.yml's afterPack): electron-builder finds a hook path that starts with
+    // "." from the folder it runs in, and the staging copy holds neither scripts/ nor the src/ the notices read.
+    `-c.afterPack=${join(root, 'scripts', 'release', 'notices.mjs')}`,
     `-c.directories.output=${releaseDir}`
   ], { cwd: stage, env: { ELECTRON_BUILDER_WINE_TOOLSET_DIR: wineDir } })
 

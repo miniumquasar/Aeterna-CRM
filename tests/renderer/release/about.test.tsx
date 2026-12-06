@@ -45,6 +45,9 @@ describe('About and help', () => {
     expect(screen.getByText(/Electron 41\.2\.1/)).toBeTruthy()
     expect(within(screen.getByTestId('about-guides')).getAllByRole('listitem').length).toBeGreaterThan(5)
     expect(within(screen.getByTestId('whats-new')).getByText('This version')).toBeTruthy()
+    expect(screen.getByTestId('about-notices-where').textContent).toContain(
+      'The full list, with each one’s licence, is in THIRD-PARTY-NOTICES.txt in the folder the app is installed in, beside Electron’s licence (LICENSE.electron.txt) and Chromium’s notices (LICENSES.chromium.html).'
+    )
     const notices = screen.getByTestId('about-notices')
     expect(within(notices).getByText(/Inter — SIL Open Font License/)).toBeTruthy()
     expect(within(notices).getByText(/Source Serif 4 — SIL Open Font License/)).toBeTruthy()

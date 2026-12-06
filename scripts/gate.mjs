@@ -5,27 +5,27 @@
  *
  *   npm run gate             typecheck, lint (cached) and the tests related to the changed files
  *   npm run gate -- --full   typecheck, lint, the full test run (held to the coverage floors in
- *                            vitest.config.ts, P4.3a) and the app build (a branch's merge)
+ *                            vitest.config.ts, P4.3a), the app build and, straight after it, the
+ *                            renderer's size budget (npm run budget, P4.28g): a branch's merge
  *
  * "Changed" means different from the integration branch: committed on this branch, changed in the
  * working tree, or new and untracked. GATE_BASE names another branch or commit to compare with.
  * The exit code is 1 when any check fails. Type-checking is incremental (tsconfig.*.json keep their
  * build info under node_modules/.cache) and so is the lint cache, so neither is tracked by git.
+ * tests/tools/gate.test.ts holds which checks run, in what order, and what a failing budget prints.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+/** @typedef {{ name: string, cut: (lines: string[]) => string[], commands: string[][] }} Check */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const INTEGRATION = 'claude/aeterna-crm-build'
 const MAX_LINES = 150
-const FULL = process.argv.slice(2).includes('--full')
-const unknown = process.argv.slice(2).filter((a) => a !== '--full')
-if (unknown.length > 0) {
-  console.error(`Usage: npm run gate [-- --full]   (unknown: ${unknown.join(' ')})`)
-  process.exit(2)
-}
+/** What `npm run budget` runs, as Node's arguments (package.json's `budget` script is `node` and these). */
+export const BUDGET = ['scripts/release/bundle-budget.mjs']
 
 /** A tool's path inside node_modules. @param {string} path */
 const bin = (path) => resolve(ROOT, 'node_modules', path)
@@ -82,27 +82,39 @@ const cut = {
   build: (lines) => {
     const first = lines.findIndex((l) => /error/i.test(l))
     return lines.slice(first === -1 ? -40 : first).filter((l) => l.trim() !== '')
-  }
+  },
+  // The script's own lines for what is over its budget (or why it can't judge), and what to do about it.
+  budget: (lines) => lines.filter((l) => /^Bundle budget: |^Make it smaller/.test(l))
 }
 
-const checks = [
-  {
-    name: 'typecheck',
-    cut: cut.typecheck,
-    // The main process and the tests, the renderer, and the JavaScript scripts and e2e driver (P4.16e).
-    commands: [[TSC, '--noEmit', '-p', 'tsconfig.node.json'], [TSC, '--noEmit', '-p', 'tsconfig.web.json'], [TSC, '--noEmit', '-p', 'tsconfig.scripts.json']]
-  },
-  {
-    name: 'lint',
-    cut: cut.lint,
-    commands: [[ESLINT, '.', '--cache', '--cache-location', 'node_modules/.cache/eslint/']]
+/**
+ * The checks the gate runs, in order: typecheck and lint, then with `full` the whole test run, the app build and the
+ * renderer's size budget, which reads the build in out/renderer, so straight after it (docs/04_TRD.md §12.7, P4.28g);
+ * without, the tests related to the changed files.
+ * @param {boolean} full
+ * @returns {Check[]}
+ */
+export function checksFor(full) {
+  /** @type {Check[]} */
+  const checks = [
+    {
+      name: 'typecheck',
+      cut: cut.typecheck,
+      // The main process and the tests, the renderer, and the JavaScript scripts and e2e driver (P4.16e).
+      commands: [[TSC, '--noEmit', '-p', 'tsconfig.node.json'], [TSC, '--noEmit', '-p', 'tsconfig.web.json'], [TSC, '--noEmit', '-p', 'tsconfig.scripts.json']]
+    },
+    {
+      name: 'lint',
+      cut: cut.lint,
+      commands: [[ESLINT, '.', '--cache', '--cache-location', 'node_modules/.cache/eslint/']]
+    }
+  ]
+  if (full) {
+    checks.push({ name: 'tests (full, with the coverage floors)', cut: cut.tests, commands: [[...VITEST, 'run', '--coverage']] })
+    checks.push({ name: 'build', cut: cut.build, commands: [[bin('electron-vite/bin/electron-vite.js'), 'build']] })
+    checks.push({ name: 'bundle budget', cut: cut.budget, commands: [BUDGET] })
+    return checks
   }
-]
-
-if (FULL) {
-  checks.push({ name: 'tests (full, with the coverage floors)', cut: cut.tests, commands: [[...VITEST, 'run', '--coverage']] })
-  checks.push({ name: 'build', cut: cut.build, commands: [[bin('electron-vite/bin/electron-vite.js'), 'build']] })
-} else {
   const { base, files } = changedFiles()
   if (!base) {
     checks.push({ name: 'tests (full; no integration branch to compare with)', cut: cut.tests, commands: [[...VITEST, 'run']] })
@@ -115,29 +127,63 @@ if (FULL) {
       commands: [[...VITEST, 'related', '--run', '--passWithNoTests', ...files]]
     })
   }
+  return checks
 }
 
-let failed = 0
-for (const check of checks) {
-  const started = performance.now()
-  let ok = true
-  /** @type {string[]} */
-  let output = []
-  for (const command of check.commands) {
-    const r = run(command)
-    if (!r.ok) {
-      ok = false
-      const kept = check.cut(r.lines)
-      output = output.concat(kept.length > 0 ? kept : r.lines.filter((l) => l.trim() !== '').slice(-40))
+/**
+ * Runs each check in turn: one line for each (name, pass or FAIL, seconds), and a failing check's lines under it.
+ * @param {Check[]} checks
+ * @param {(line: string) => void} [print]
+ * @returns {number} how many failed
+ */
+export function runChecks(checks, print = console.log) {
+  let failed = 0
+  for (const check of checks) {
+    const started = performance.now()
+    let ok = true
+    /** @type {string[]} */
+    let output = []
+    for (const command of check.commands) {
+      const r = run(command)
+      if (!r.ok) {
+        ok = false
+        const kept = check.cut(r.lines)
+        output = output.concat(kept.length > 0 ? kept : r.lines.filter((l) => l.trim() !== '').slice(-40))
+      }
+    }
+    const seconds = ((performance.now() - started) / 1000).toFixed(1)
+    print(`${ok ? 'pass' : 'FAIL'}  ${check.name}  ${seconds}s`)
+    if (!ok) {
+      failed++
+      for (const line of output.slice(0, MAX_LINES)) print(`    ${line}`)
+      if (output.length > MAX_LINES) print(`    … ${output.length - MAX_LINES} more lines; run the check itself to see them`)
     }
   }
-  const seconds = ((performance.now() - started) / 1000).toFixed(1)
-  console.log(`${ok ? 'pass' : 'FAIL'}  ${check.name}  ${seconds}s`)
-  if (!ok) {
-    failed++
-    for (const line of output.slice(0, MAX_LINES)) console.log(`    ${line}`)
-    if (output.length > MAX_LINES) console.log(`    … ${output.length - MAX_LINES} more lines; run the check itself to see them`)
+  return failed
+}
+
+function main() {
+  const args = process.argv.slice(2)
+  const unknown = args.filter((a) => a !== '--full')
+  if (unknown.length > 0) {
+    console.error(`Usage: npm run gate [-- --full]   (unknown: ${unknown.join(' ')})`)
+    process.exit(2)
+  }
+  process.exit(runChecks(checksFor(args.includes('--full'))) > 0 ? 1 : 0)
+}
+
+/**
+ * Whether Node runs this file itself, by any path to it (P4.28i). Node gives import.meta.url as the file's real
+ * path, so a run through a symlinked folder or file (macOS's /tmp, a linked workspace, a Windows junction or subst
+ * drive) is told apart from an import by both real paths, never by the path as typed, as audit-gate.mjs does.
+ */
+function isMain() {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(import.meta.url))
+  } catch {
+    return false
   }
 }
 
-process.exit(failed > 0 ? 1 : 0)
+if (isMain()) main()

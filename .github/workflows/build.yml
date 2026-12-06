@@ -92,9 +92,9 @@ jobs:
       # --coverage holds the run to the floors in vitest.config.ts (docs/04_TRD.md section 12.2).
       - run: npm test -- --coverage
       - run: npx electron-vite build
-      # Straight after the build: the entry chunk and the chunk Home loads first,
-      # held to their budgets in bytes as built (docs/04_TRD.md section 12.7).
-      - name: Hold the renderer's entry chunk and Home's first chunk to their budgets
+      # Straight after the build: the entry chunk, Home's first chunk and Home's first load (it and every file
+      # preloaded with it), held to their budgets in bytes as built (docs/04_TRD.md section 12.7).
+      - name: Hold the renderer's entry chunk, Home's first chunk and Home's first load to their budgets
         run: npm run budget
       # Windows has a desktop; scripts/smoke.mjs uses xvfb-run only on Linux with no display.
       - name: Install xvfb for the smoke test (Linux)
@@ -143,6 +143,15 @@ jobs:
           node scripts/release/binary-arch.mjs "release/win-unpacked/AETERNA CRM.exe" x64
           node scripts/release/binary-arch.mjs release/win-unpacked/resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node x64
           node scripts/release/fuses.mjs "release/win-unpacked/AETERNA CRM.exe"
+      # The third-party notices electron-builder.yml's afterPack wrote into the folder the installer is made from, so
+      # into the folder the app is installed in (docs/04_TRD.md section 12.5): there, and not empty.
+      - name: Check the app's folder holds the third-party notices
+        shell: bash
+        run: |
+          notices=release/win-unpacked/THIRD-PARTY-NOTICES.txt
+          test -s "$notices" || { echo "::error::$notices is missing or empty: electron-builder.yml's afterPack did not write it"; exit 1; }
+          head -n 1 "$notices"
+          echo "$(grep -c '^Licence: ' "$notices") components, $(wc -c < "$notices") bytes"
       # The packaged program as a practice starts it, with Chromium's sandbox on. e2e/launch.mjs starts the program
       # AETERNA_SMOKE_EXE names and drives it over its remote debugging port (its fuses turn the Node inspector off).
       - name: Smoke test the packaged app, with the sandbox on
