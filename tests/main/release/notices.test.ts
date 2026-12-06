@@ -234,7 +234,6 @@ describe('electron-builder’s afterPack hook', () => {
     expect(cross.indexOf('-c.afterPack=')).toBeGreaterThan(cross.indexOf("'electron-builder', '--win'"))
   })
 
-
   const context = (appOutDir: string, electronPlatformName: string): object => ({ appOutDir, electronPlatformName, packager: { appInfo: { productFilename: 'AETERNA CRM' } } })
 
   it('writes the notices into the app’s folder on Windows and Linux, beside Electron’s two files', async () => {
@@ -252,5 +251,47 @@ describe('electron-builder’s afterPack hook', () => {
     await afterPack(context(m.app, 'darwin'), m.root)
     expect(existsSync(join(resources, NOTICES_FILE))).toBe(true)
     expect(existsSync(join(m.app, NOTICES_FILE))).toBe(false)
+  })
+})
+
+describe('the Windows job’s check of the notices (P4.27e)', () => {
+  const wf = readFileSync(join(ROOT, '.github', 'workflows', 'build.yml'), 'utf8')
+  const windows = /^ {2}windows:\n((?: {4}.*\n|\n)+)/m.exec(wf)?.[1] ?? ''
+  const STEP = /\n {6}- name: Check the app's folder holds the third-party notices\n {8}shell: bash\n {8}run: \|\n((?: {10}.*\n)+)/.exec(windows)
+  /** GitHub's runner runs a `shell: bash` step with Git for Windows' bash on Windows, and so: -e and pipefail. */
+  const BASH = process.platform === 'win32' ? join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe') : 'bash'
+
+  /** The step's commands run in a made-up checkout whose release/win-unpacked holds `text` as the notices (none for null). */
+  function step(text: string | null): { status: number | null; out: string } {
+    const dir = tempDir('notices-step-')
+    mkdirSync(join(dir, 'release', 'win-unpacked'), { recursive: true })
+    if (text !== null) writeFileSync(join(dir, 'release', 'win-unpacked', NOTICES_FILE), text)
+    const run = spawnSync(BASH, ['--noprofile', '--norc', '-eo', 'pipefail', '-c', (STEP?.[1] ?? 'exit 99').replace(/^ {10}/gm, '')], { cwd: dir, encoding: 'utf8' })
+    return { status: run.status, out: `${run.stdout}${run.stderr}` }
+  }
+
+  it('comes after packaging and the architecture and fuse checks, before the packaged smoke test, with no if:', () => {
+    const at = windows.indexOf(STEP?.[0] ?? '\0')
+    expect(at).toBeGreaterThan(windows.indexOf('\n      - name: Check the app and its database module are for x64, and the fuses are set\n'))
+    expect(windows.indexOf('--win --publish never')).toBeLessThan(at)
+    expect(at).toBeLessThan(windows.indexOf('\n      - name: Smoke test the packaged app, with the sandbox on\n'))
+    expect(STEP?.[0]).not.toMatch(/\bif:/)
+  })
+
+  it('fails the job, saying why, when the file is missing or empty', () => {
+    for (const text of [null, '']) {
+      const run = step(text)
+      expect(run.status).toBe(1)
+      expect(run.out).toBe("::error::release/win-unpacked/THIRD-PARTY-NOTICES.txt is missing or empty: electron-builder.yml's afterPack did not write it\n")
+    }
+  })
+
+  it('passes with the notices the script writes, printing their heading, how many components they list and their size', () => {
+    const m = made_up()
+    const { count } = writeNotices(m.app, m.asar, m.root) as { count: number }
+    const text = readFileSync(join(m.app, NOTICES_FILE), 'utf8')
+    const run = step(text)
+    expect(run.status).toBe(0)
+    expect(run.out).toBe(`AETERNA CRM 5.1.0: third-party notices\n${count} components, ${Buffer.byteLength(text)} bytes\n`)
   })
 })
