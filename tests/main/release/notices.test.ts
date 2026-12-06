@@ -64,8 +64,12 @@ function writeAsar(path: string, all: Record<string, string>): void {
   writeFileSync(path, Buffer.concat([size, header, ...chunks]))
 }
 
-/** `packed` is what the app.asar holds of the package beside its package.json (a compiled module, say). */
-type Pkg = { name: string; version: string; license?: unknown; author?: unknown; files?: Record<string, string>; deps?: Record<string, string>; packed?: Record<string, string> }
+/**
+ * `packed` is what the app.asar holds of the package beside its package.json (a compiled module, say); `at` is where
+ * it is installed, in node_modules and in the archive, `node_modules/<name>` unless given (a second version, nested).
+ */
+type Pkg = { name: string; version: string; license?: unknown; author?: unknown; files?: Record<string, string>; deps?: Record<string, string>; packed?: Record<string, string>; at?: string }
+const at = (p: Pkg): string => p.at ?? `node_modules/${p.name}`
 
 const MIT_TEXT = 'MIT License\n\nCopyright (c) 2021 Grace Hopper\n\nPermission is hereby granted, free of charge …'
 
@@ -95,7 +99,7 @@ function made_up(packed: Pkg[] = PACKED): { app: string; asar: string; root: str
   const all = [...packed, ...DEV]
   const lock = {
     '': { name: 'aeterna-crm', version: '5.1.0', dependencies: Object.fromEntries(packed.map((p) => [p.name, p.version])), devDependencies: { electron: '42.11.18', react: '19.2.0' } },
-    ...Object.fromEntries(all.map((p) => [`node_modules/${p.name}`, { version: p.version, ...(p.deps ? { dependencies: p.deps } : {}) }]))
+    ...Object.fromEntries(all.map((p) => [at(p), { version: p.version, ...(p.deps ? { dependencies: p.deps } : {}) }]))
   }
   files(root, {
     'package.json': JSON.stringify({ name: 'aeterna-crm', productName: 'AETERNA CRM', version: '5.1.0' }),
@@ -103,8 +107,8 @@ function made_up(packed: Pkg[] = PACKED): { app: string; asar: string; root: str
     'src/renderer/main.tsx': "import { createRoot } from 'react'\n",
     ...Object.fromEntries(
       all.flatMap((p) => [
-        [`node_modules/${p.name}/package.json`, JSON.stringify({ name: p.name, version: p.version, license: p.license, author: p.author })],
-        ...Object.entries(p.files ?? {}).map(([f, text]) => [`node_modules/${p.name}/${f}`, text])
+        [`${at(p)}/package.json`, JSON.stringify({ name: p.name, version: p.version, license: p.license, author: p.author })],
+        ...Object.entries(p.files ?? {}).map(([f, text]) => [`${at(p)}/${f}`, text])
       ])
     )
   })
@@ -112,8 +116,8 @@ function made_up(packed: Pkg[] = PACKED): { app: string; asar: string; root: str
   writeAsar(asar, {
     'package.json': JSON.stringify({ name: 'aeterna-crm', version: '5.1.0' }),
     'out/main/index.js': 'console.log(1)',
-    ...Object.fromEntries(packed.map((p) => [`node_modules/${p.name}/package.json`, JSON.stringify({ name: p.name, version: p.version })])),
-    ...Object.fromEntries(packed.flatMap((p) => Object.entries(p.packed ?? {}).map(([f, text]) => [`node_modules/${p.name}/${f}`, text])))
+    ...Object.fromEntries(packed.map((p) => [`${at(p)}/package.json`, JSON.stringify({ name: p.name, version: p.version })])),
+    ...Object.fromEntries(packed.flatMap((p) => Object.entries(p.packed ?? {}).map(([f, text]) => [`${at(p)}/${f}`, text])))
   })
   files(app, { 'LICENSE.electron.txt': 'Copyright (c) Electron contributors', 'LICENSES.chromium.html': '<html>Chromium</html>' })
   return { app, asar, root }
@@ -173,6 +177,18 @@ describe('each component’s text', () => {
     expect(two).toContain('LICENSE-MIT:\n\nThe MIT text')
     expect(two).not.toContain('code')
     expect(licenceFiles(join(ROOT, 'node_modules', 'exceljs'))).toEqual(['LICENSE'])
+  })
+
+  it('is each installed version’s own, where a package is installed twice, one nested, and keeps a licence’s inner line breaks with Windows line ends made Unix (P4.27i)', () => {
+    const twice: Pkg[] = [
+      { name: 'twice', version: '2.0.0', license: 'MIT', files: { LICENSE: 'Copyright (c) 2024 Twice Two' } },
+      { name: 'twice', version: '1.0.0', license: 'ISC', files: { 'LICENSE.txt': 'ISC License\r\n\r\nCopyright (c) 2019 Twice One\r\nThe rest.\r\n' }, at: 'node_modules/exceljs/node_modules/twice' }
+    ]
+    const { text, entry } = notices(made_up([...PACKED, ...twice]))
+    expect(entry('twice 2.0.0')).toBe(`twice 2.0.0\nLicence: MIT\nThe text below is its own LICENSE.\n${'-'.repeat(78)}\nCopyright (c) 2024 Twice Two\n`)
+    expect(entry('twice 1.0.0')).toBe(`twice 1.0.0\nLicence: ISC\nThe text below is its own LICENSE.txt.\n${'-'.repeat(78)}\nISC License\n\nCopyright (c) 2019 Twice One\nThe rest.\n`)
+    expect(text.match(/^ {2,3}\d+\. twice /gm)).toHaveLength(2)
+    expect(text).not.toContain('\r')
   })
 
   it('is, with no licence file, the standard text of the licence its package.json names, its author the copyright holder, marked as such', () => {
