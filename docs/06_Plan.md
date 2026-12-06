@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/practice-name-out`, from the integration branch at `e541a92`; the app's code is as at `5cea89a` · **Last recorded pass:** 330, on `cad4eab` (the review of `docs/od-124-code-security`, which records OD-124 (b); the last full check is 327, on `9b04c0d`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/practice-name-out`, from the integration branch at `e541a92`; the app's code is as at `7937416` · **Last recorded pass:** 330, on `cad4eab` (the review of `docs/od-124-code-security`, which records OD-124 (b); the last full check is 327, on `9b04c0d`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -42,10 +42,10 @@
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 90 of 90 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
-| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 134 done |
+| 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 131 of 134 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 70 of 71 done |
-| **All** | | **1530 of 1545 done** |
+| **All** | | **1531 of 1545 done** |
 | Build order | The owner's actions A1–A18 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 42 done |
 
 ---
@@ -234,7 +234,7 @@ This is the order to take every task in, with the owner's actions and the checks
 |---|---|---|---|---|
 | **0. Now** | Owner actions A1–A8 (**A1 before about 11 Jan 2027**); the decisions, in the order of the table below; the document tasks that need only decisions, and those passes 28 and 34 found, which need nothing but P1.16d (the owner's wording) and P1.16f (OD-59 and OD-60) | 18 (18 done) | Now | Never a gate; runs alongside everything |
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
-| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 78 (74 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
+| **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 78 (75 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 421 (421 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 95 (94 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 147 (147 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
@@ -10865,7 +10865,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Commit: `fix(import): read own agent from the practice's name`
   - Note: The workbook adapter reads Self_Assessment filing routes with the firm's name (by name key: own agent, another name other agent), and an SA_Returns row for the last two tax years (or the current one) switches the SA service on for a current individual or sole trader, with an info finding on SVC_SELF_ASSESSMENT, unless SVC N or SA historic. Gates on 62e788b: npm run gate (typecheck, lint, related tests) passes; the full npm test and electron-vite build run at the branch's merge.
 
-- [ ] P7.10b Take the practice's own name from Firm details only, with or without its legal form
+- [x] P7.10b Take the practice's own name from Firm details only, with or without its legal form — 7937416
   - Why: C6.10; DC-15; GAP-19. The read-only audit of 6 Dec 2026, made while the repository was public for a short while (its finding personal-3), found that `OWN_PRACTICE_WORDS` (`master-workbook.vocab.ts:17`) still lists the name of the practice the app was built for: every buyer's import reads that one firm as "own agent", and the shipped code names it. P7.10 already matches the firm's own name from Firm details by name key, but only in the same legal form ("Smith & Co" is not "Smith and Company Limited").
   - Files: `src/main/import/adapters/master-workbook.vocab.ts`, `tests/fixtures/workbook.ts`, `tests/main/import/workbook.test.ts`
   - Depends on: P7.10, P7.10a
@@ -10873,6 +10873,7 @@ Part C's deadline work in `docs/07_Onboarding_Corrections.md`: the workbook corr
   - Verify: `npm test -- tests/main/import`, `npm run typecheck`, `npm run lint`
   - Branch: `fix/practice-name-out`
   - Commit: `fix(import): take the practice's own name from Firm details only`
+  - Note: OWN_PRACTICE_WORDS now holds only own agent, our agent, us, the practice and practice; filingRouteFor compares an agent field with the firm's name by name key with a trailing Ltd, LLP or plc left out (a firm name that is only a legal form matches nothing). The fabricated workbook's three own-agent routes name the test database's firm, Test Practice LLP, without its LLP, and the register test passes that firm's name to the adapter; 07 §24 item 10 says so. Gates on 7937416: npm run gate (typecheck, lint, the tests related to the 3 changed files) passes; no screen changed, so no smoke; the full npm test and the build run at the branch's merge.
 
 - [ ] P7.10c Test "own agent" from the firm's name in its usual spellings
   - Why: P7.10b, split from it under rule 2 (a fourth code file). `tests/main/import/workbook.test.ts` is held at its length by the size ratchet (P4.17), so the cases go in a file of their own and test the vocabulary directly.
