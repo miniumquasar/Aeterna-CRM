@@ -14,7 +14,8 @@
  *    its matching `}`, and in it the import("./…js") in the value of its own `screen:` (P4.28b). It
  *    is the chunk the screen's code is in; the chunks it imports in turn are not counted with it.
  * Sizes are bytes on disk, as built (not gzipped). A budget is the size measured on the integration
- * branch's tip, rounded up to the next 50 kB, where a kB is 1,024 bytes (docs/04_TRD.md §12.7).
+ * branch's tip, rounded up to the next 50 KiB, where a KiB is 1,024 bytes (docs/04_TRD.md §12.7; Vite's
+ * own build report counts a kB as 1,000 bytes, so it gives the same chunk a larger number).
  *
  * Exits 0 when both chunks are within their budgets, printing each with its size and budget; 1 when
  * one is over, naming the chunk, its size, its budget and by how much; 2 on a fault, saying why: no
@@ -30,11 +31,11 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const DEFAULT_DIR = 'out/renderer'
-/** The step budgets are rounded up to: 50 kB, a kB being 1,024 bytes. */
+/** The step budgets are rounded up to: 50 KiB, 51,200 bytes (a KiB is 1,024 bytes, not the 1,000 of Vite's kB). */
 export const STEP = 50 * 1024
 /**
  * The budgets, in bytes on disk: the sizes measured on 5 Dec 2026 on the integration branch's tip
- * (`5ce1041`, after P3.43–P3.47), rounded up to the next 50 kB (docs/04_TRD.md §12.7). Raise one only
+ * (`5ce1041`, after P3.43–P3.47), rounded up to the next 50 KiB (docs/04_TRD.md §12.7). Raise one only
  * with a new measurement and its reason recorded there.
  */
 export const BUDGETS = Object.freeze({ entry: 768_000, home: 51_200 })
@@ -49,7 +50,7 @@ export class Fault extends Error {}
 
 const LABELS = { entry: 'the entry chunk', home: 'Home’s first chunk' }
 const bytes = (/** @type {number} */ n) => n.toLocaleString('en-GB')
-const kb = (/** @type {number} */ n) => `${bytes(Math.round((n / 1024) * 10) / 10)} kB`
+const kib = (/** @type {number} */ n) => `${bytes(Math.round((n / 1024) * 10) / 10)} KiB`
 const slash = (/** @type {string} */ p) => p.split(sep).join('/')
 
 /**
@@ -285,15 +286,15 @@ function main() {
     // The default is the repository's own build, wherever the script is run from; a folder given is taken from where it is run.
     const chunks = measure(args.length ? resolve(process.cwd(), dir) : join(ROOT, DEFAULT_DIR))
     const over = overBudget(chunks, BUDGETS)
-    console.log(`Bundle budget, ${dir} (bytes on disk, as built; 1 kB = 1,024 bytes):`)
+    console.log(`Bundle budget, ${dir} (bytes on disk, as built; 1 KiB = 1,024 bytes):`)
     for (const c of chunks) {
       const budget = BUDGETS[c.what]
       const verdict = c.bytes > budget ? 'over' : 'within'
-      console.log(`  ${c.label}, ${c.file}: ${bytes(c.bytes)} bytes, budget ${bytes(budget)} bytes (${kb(budget)}), ${verdict}`)
+      console.log(`  ${c.label}, ${c.file}: ${bytes(c.bytes)} bytes, budget ${bytes(budget)} bytes (${kib(budget)}), ${verdict}`)
     }
     if (over.length) {
       for (const c of over) {
-        console.error(`Bundle budget: ${c.label}, ${c.file}, is ${bytes(c.bytes)} bytes, over its budget of ${bytes(c.budget)} bytes (${kb(c.budget)}) by ${bytes(c.over)} byte${c.over === 1 ? '' : 's'}.`)
+        console.error(`Bundle budget: ${c.label}, ${c.file}, is ${bytes(c.bytes)} bytes, over its budget of ${bytes(c.budget)} bytes (${kib(c.budget)}) by ${bytes(c.over)} byte${c.over === 1 ? '' : 's'}.`)
       }
       console.error('Make it smaller (load more of it lazily), or, if the growth is meant, measure again and raise the budget in scripts/release/bundle-budget.mjs and docs/04_TRD.md §12.7 with the reason.')
       process.exit(1)

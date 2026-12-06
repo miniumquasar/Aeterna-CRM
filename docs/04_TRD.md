@@ -1296,12 +1296,12 @@ R-14 (P4.28). `npm run budget` reads the built renderer that `npx electron-vite 
 - **the entry chunk**, the one module script the built `index.html` loads (`<script type="module" src>`), which every screen waits for;
 - **Home's first chunk**, the one the router's lazy import names for the route `home` (`src/renderer/src/navigation/routes.ts`), read from the entry chunk's code: the object that has `id: "home"` as its own property, read from its `{` to its matching `}` with strings and comments skipped, and in it the `import("./…js")` in the value of its own `screen:`, whatever order the properties come in (P4.28b; until then the first import after `id: "home"` and `screen:` before another `id:`, which with `id` written last took the next route's chunk). An object with `id: "home"` and no `screen:` of its own is a place to go, not a route, and is passed over. It is the chunk Home's screen code is in; the chunks it imports in turn are not counted with it, and the chart kit, with recharts, loads only when Home's chart is drawn (P3.43).
 
-Both are found by reading the built files, never by a file name guessed from the source, so a new hash or a renamed chunk is followed. Sizes are bytes on disk, as built, not gzipped: the app loads its files from disk, not over a network. A budget is the size measured on the integration branch's tip, rounded up to the next 50 kB, where a kB is 1,024 bytes (a step of 51,200 bytes).
+Both are found by reading the built files, never by a file name guessed from the source, so a new hash or a renamed chunk is followed. Sizes are bytes on disk, as built, not gzipped: the app loads its files from disk, not over a network. A budget is the size measured on the integration branch's tip, rounded up to the next 50 KiB, where a KiB is 1,024 bytes (a step of 51,200 bytes; P4.28c, until then written kB). Vite's own build report counts a kB as 1,000 bytes, so it gives the entry chunk below as 753.20 kB.
 
 | Chunk | Measured on 5 Dec 2026 (`5ce1041`) | Budget |
 |---|---|---|
-| The entry chunk (`assets/index-0glPs6BN.js`) | 753,203 bytes (735.5 kB) | 768,000 bytes (750 kB) |
-| Home's first chunk (`assets/HomeScreen-dxvfwHFN.js`) | 36,223 bytes (35.4 kB) | 51,200 bytes (50 kB) |
+| The entry chunk (`assets/index-0glPs6BN.js`) | 753,203 bytes (735.5 KiB) | 768,000 bytes (750 KiB) |
+| Home's first chunk (`assets/HomeScreen-dxvfwHFN.js`) | 36,223 bytes (35.4 KiB) | 51,200 bytes (50 KiB) |
 
 Measured with `npx electron-vite build` and the script on the integration branch's tip `5ce1041` (5 Dec 2026). The plan asks for the sizes "measured after P3.43–P3.47"; that tip holds P3.43 to P3.47 (Home's chart drawn by the shared kit and loaded lazily, the kit moved to `components/charts`) and everything merged since, so these are the sizes after them, not at them. For comparison, R-14 measured the entry chunk at 678,469 bytes on 27 Oct 2026, with Home pulling the 817,693-byte recharts chunk at once; the chunk holding the chart kit and recharts is now `assets/index-3B_VfN0Y.js`, 837,649 bytes, and Home imports it only lazily.
 

@@ -141,14 +141,17 @@ describe('the decision', () => {
     expect(overBudget(chunks, { entry: 1_000, home: 1 }).map((c: { file: string }) => c.file)).toEqual(['assets/Dz81-k.js'])
   })
 
-  it('holds the budgets 04_TRD.md §12.7 records, each a whole number of 50 kB steps (a kB being 1,024 bytes)', () => {
+  it('holds the budgets 04_TRD.md §12.7 records, each a whole number of 50 KiB steps (a KiB being 1,024 bytes), each in its own row of the table', () => {
     expect(STEP).toBe(51_200)
     expect(BUDGETS).toEqual({ entry: 768_000, home: 51_200 })
     for (const b of Object.values(BUDGETS) as number[]) expect(b % STEP).toBe(0)
     const trd = readFileSync(join(ROOT, 'docs', '04_TRD.md'), 'utf8')
     const section = trd.slice(trd.indexOf('### 12.7 '), trd.indexOf('## 13. '))
-    expect(section).toContain('768,000 bytes')
-    expect(section).toContain('51,200 bytes')
+    // The row's label and chunk, its size as measured, then its budget in bytes and in KiB (P4.28c).
+    const row = (label: string, budget: number): RegExp =>
+      new RegExp(`^\\| ${label} \\(\`assets/[^\`|]+\`\\) \\| [\\d,]+ bytes \\([\\d.]+ KiB\\) \\| ${budget.toLocaleString('en-GB')} bytes \\(${budget / 1024} KiB\\) \\|$`, 'm')
+    expect(section).toMatch(row('The entry chunk', BUDGETS.entry))
+    expect(section).toMatch(row("Home's first chunk", BUDGETS.home))
   })
 })
 
@@ -208,24 +211,29 @@ describe('a fault never passes', () => {
 })
 
 describe('the command', () => {
+  it('is what npm run budget runs, with nothing after it, so CI’s step fails when the script does (P4.28c)', () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+    expect(pkg.scripts.budget).toBe('node scripts/release/bundle-budget.mjs')
+  })
+
   it('exits 0 with both chunks within their budgets, printing each with its size and budget', () => {
     const { status, out } = budget(build(BUDGETS.entry, BUDGETS.home))
-    expect(out).toContain('(bytes on disk, as built; 1 kB = 1,024 bytes)')
-    expect(out).toContain('the entry chunk, assets/start-7Hq2.js: 768,000 bytes, budget 768,000 bytes (750 kB), within')
-    expect(out).toContain('Home’s first chunk, assets/Dz81-k.js: 51,200 bytes, budget 51,200 bytes (50 kB), within')
+    expect(out).toContain('(bytes on disk, as built; 1 KiB = 1,024 bytes)')
+    expect(out).toContain('the entry chunk, assets/start-7Hq2.js: 768,000 bytes, budget 768,000 bytes (750 KiB), within')
+    expect(out).toContain('Home’s first chunk, assets/Dz81-k.js: 51,200 bytes, budget 51,200 bytes (50 KiB), within')
     expect(status).toBe(0)
   })
 
   it('exits 1 when the entry chunk is over its budget, naming the chunk, its size and its budget', () => {
     const { status, out } = budget(build(BUDGETS.entry + 1, 100))
-    expect(out).toContain('Bundle budget: the entry chunk, assets/start-7Hq2.js, is 768,001 bytes, over its budget of 768,000 bytes (750 kB) by 1 byte.')
+    expect(out).toContain('Bundle budget: the entry chunk, assets/start-7Hq2.js, is 768,001 bytes, over its budget of 768,000 bytes (750 KiB) by 1 byte.')
     expect(out).not.toMatch(/Home’s first chunk, .* over its budget/)
     expect(status).toBe(1)
   })
 
   it('exits 1 when Home’s first chunk is over its budget, naming the chunk, its size and its budget', () => {
     const { status, out } = budget(build(100, 60_000))
-    expect(out).toContain('Bundle budget: Home’s first chunk, assets/Dz81-k.js, is 60,000 bytes, over its budget of 51,200 bytes (50 kB) by 8,800 bytes.')
+    expect(out).toContain('Bundle budget: Home’s first chunk, assets/Dz81-k.js, is 60,000 bytes, over its budget of 51,200 bytes (50 KiB) by 8,800 bytes.')
     expect(status).toBe(1)
   })
 
