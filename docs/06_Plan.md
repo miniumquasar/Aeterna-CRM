@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 132 of 132 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 92 of 95 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 93 of 95 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 88 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 69 of 70 done |
-| **All** | | **1510 of 1523 done** |
+| **All** | | **1511 of 1523 done** |
 | Build order | The owner's actions A1–A17 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 41 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 146 (146 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 283 (282 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 479 (474 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 479 (475 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8980,7 +8980,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `test(build): hold the budget step's workflow case in the budget's own test`
   - Note: P4.28a's case, in P4.28e's form, moved from tests/main/release/packaging.test.ts to tests/tools/bundle-budget.test.ts (lines 262-271, beside P4.28c's case for what npm run budget runs), reading build.yml's checks job itself with the same assertions: the step after each npx electron-vite build is its name and run: npm run budget and nothing else but comments, before the xvfb install, and the header names the app build and its size budget. packaging.test.ts is 856 lines (866 on the combined branch); tests/repo/size-ratchet.test.ts holds it at 856 (857 before, rule 8). No line over 250 characters added; packaging.test.ts keeps its one long line. 04_TRD §12.1's budget row and §12.7 name the new place. Seen to fail, each in the working copy of build.yml and restored from a copy: the budget step taken out, moved after the xvfb install, continue-on-error: true added, if: ${{ false }} added, and the header's 'size budget' changed (1 failed each). Found by running tests/repo/size-ratchet.test.ts on chore/merge-phase-4b after the three merges: 'tests/main/release/packaging.test.ts: 866 lines, more than the 857 it is held at'. Gates on 1e550e5: npm test -- tests/tools/bundle-budget.test.ts tests/main/release/packaging.test.ts tests/repo/size-ratchet.test.ts 3 files, 89 passed; npm run typecheck (node, web, scripts) passes; npm run lint -- --max-warnings 0 passes; the pre-commit hook passed (secret scan, typecheck, lint, related tests: 3 files, 89 passed).
 
-- [ ] P4.29 Build the installer on the Windows runner and record it
+- [x] P4.29 Build the installer on the Windows runner and record it — c511185
   - Why: GAP-TRD-22 (installers so far only from the Linux cross-build)
   - Files: `docs/PASSES.md`
   - Depends on: P4.27
@@ -8988,6 +8988,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `gh run list --workflow Build --limit 3`; download and check `SHA256SUMS.txt`
   - Branch: integration branch (record only)
   - Commit: `docs(passes): record the first Windows-built installer`
+  - Note: Recorded as pass 316 (c511185). The Build workflow dispatched by hand with installers=true on claude/aeterna-crm-build at 117a0fe (run 47606171370, https://github.com/miniumquasar/Aeterna-CRM/actions/runs/47606171370, 6 Dec 2026) is green: both legs of the checks passed, and the Windows installer job ran npm ci, typecheck, lint, npm test (291 files; 6,235 passed, 1 skipped, 7 todo), electron-vite build, electron-builder --win (unsigned: no certificate configured), the x64 and fuse checks, the packaged smoke test with the sandbox on and the edited-archive check. Its download AETERNA-CRM-windows-x64 was fetched with gh run download: AETERNA CRM Setup 5.1.0.exe, 97,516,140 bytes, SHA-256 4efd60091ac1cf2f4f1b828501377464f51a6941d034ebf71b408189677f9181; sha256sum -c SHA256SUMS.txt prints OK for its one line; the SBOM is CycloneDX 1.5 with 225 packages. gh run list --workflow Build --limit 3 lists the run as completed, success. Build order rule 5's Linux stand-in is no longer needed from here.
 
 - [x] P4.30 Write the real-Windows install, upgrade and uninstall checklist — af7d088
   - Why: GAP-TRD-22, GAP-TRD-23; PRD GAP-12, GAP-13; the gap analysis's items that cannot be settled by reading (restore relaunch, asar integrity, install and upgrade, real Companies House and Ollama traffic)
