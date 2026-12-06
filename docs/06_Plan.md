@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 134 of 134 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 134 of 135 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 70 of 71 done |
-| **All** | | **1531 of 1542 done** |
+| **All** | | **1531 of 1543 done** |
 | Build order | The owner's actions A1–A18 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 42 done |
 
 ---
@@ -915,6 +915,15 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Branch: `ci/codeql`
   - Commit: `ci(security): add CodeQL analysis`
   - Note: Added .github/workflows/codeql.yml: CodeQL javascript-typescript (security-extended) on pull requests, pushes to main and the integration branch and weekly, actions pinned by SHA. Gates on 7b2a7be: npm run gate (typecheck, lint, related tests) passes. The workflow run itself (or the private-repository entitlement message for 04_TRD.md §12) can only be seen on GitHub after the merge; no GitHub API access from this session. Closed: not available, as the *Acceptance* asks (recorded after the final audit of Phase 4, 6 Dec 2026; until then the tick read as if the workflow ran green). No CodeQL run has passed: `gh api 'repos/miniumquasar/Aeterna-CRM/actions/workflows/codeql.yml/runs?status=success' --jq .total_count` gives 0 of 342 runs (11 Nov to 6 Dec 2026). 16 were cancelled, 268 never started (the Actions spending limit or budget, 11 to 23 Nov), and all 58 that started, from 22 Nov, failed at the analyze step's upload, each log saying 'Code scanning is not enabled for this repository' (read with gh run view --log-failed; the latest, run 47612471135, https://github.com/miniumquasar/Aeterna-CRM/actions/runs/47612471135, a pull request's, and the latest push run, 47612466491); the code-scanning API answers 403 with the same words. The weekly run never fired: GitHub runs a scheduled workflow only from the default branch, main, which holds only 'Initial commit', so of the 342 runs 171 were pushes, 171 pull requests and none scheduled. The repository is private and belongs to a personal account; code scanning there needs GitHub Code Security, a paid product sold with a GitHub Team or Enterprise plan, and CodeQL's own terms (github/codeql-cli-binaries LICENSE.md) allow it in CI on a codebase that isn't open source (package.json: UNLICENSED) only under a paid GitHub Advanced Security licence. Recorded in 04_TRD.md §12.6 (GAP-TRD-21, item 6); what becomes of the workflow is OD-124. (6 Dec 2026) The owner decided OD-124 (b): the workflow stays as built, and it passes once he has done A18; the tick stays 'closed: not available' until a run passes.
+
+- [ ] P1.15a Read the address's parameters without writing a property it names
+  - Why: GAP-TRD-21 (P1.15's CodeQL); one of two CodeQL alerts in shipped code (`js/remote-property-injection`, "Remote property injection", check run 146248929068 on `e541a92`, the read-only audit of 6 Dec 2026, findings CI-06 and records-04). `hashToLocation()` (`src/renderer/src/stores/router.ts:28-34`) writes each parameter of the address's `#hash` into a plain object, `params[k] = …` (`:32`), with `k` taken from the address: at start (`:64`) and on each `hashchange` (`:113`). A `__proto__` key changes nothing (its setter ignores a string or a number, the only values written), but `constructor`, `prototype` or any other name every object has becomes an own property shadowing it, and no route uses such a name. Low impact: the window loads only the app's own page and has no address bar, so the hash comes from the app or a reload.
+  - Files: `src/renderer/src/stores/router.ts`, `tests/renderer/router.test.ts`
+  - Depends on: P1.15
+  - Acceptance: `hashToLocation()` gathers the parameters in a `Map` and makes `params` with `Object.fromEntries` (no property write named by the address), leaving out `__proto__`, `constructor` and `prototype`; `#/clientFile?__proto__=x&constructor=y&prototype=z&clientId=42` reads as `{ id: 'clientFile', params: { clientId: 42 } }`, `params`' prototype is `Object.prototype` and no object gains a property; numbers, repeated names (the last wins) and the old HMRC & AML addresses read as before. The new test fails with the old loop.
+  - Verify: `npm test -- tests/renderer/router.test.ts`, `npm run typecheck`, `npm run lint`
+  - Branch: `fix/scan-and-codeql-alerts`
+  - Commit: `fix(navigation): read the address's parameters without writing a property it names`
 
 ### 1C. Repository hygiene and documentation
 
