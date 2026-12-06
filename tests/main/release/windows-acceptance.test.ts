@@ -24,9 +24,12 @@ import {
   parseDialog,
   parseSeveralPcsSwitches,
   parseUninstallEntries,
-  uninstallerFrom
+  uninstallerFrom,
+  DIALOG_PS1
   // @ts-expect-error — a plain .mjs script, used here for its helpers
 } from '../../../scripts/release/windows-acceptance.mjs'
+// @ts-expect-error — a plain .mjs module, used here for its PowerShell
+import { BUTTONS_PS1 } from '../../../scripts/release/windows-dialog-buttons.mjs'
 
 const root = resolve(__dirname, '../../..')
 
@@ -140,5 +143,41 @@ describe('the other helpers', () => {
     expect(text).toContain('- Run: here')
     expect(exitCodeFor(results)).toBe(0)
     expect(exitCodeFor([...results, { group: 'base', title: 'x', status: FAIL, reason: 'no' }])).toBe(1)
+  })
+})
+
+describe("the guard's message box (P9.9b)", () => {
+  const script = readFileSync(join(root, 'scripts/release/windows-acceptance.mjs'), 'utf8')
+  const ps = BUTTONS_PS1 as string
+
+  it('reads the title before anything is pressed, and reports that title', () => {
+    expect(DIALOG_PS1).toContain(ps)
+    expect(DIALOG_PS1.indexOf('title = $title;')).toBeGreaterThan(DIALOG_PS1.indexOf(ps))
+    expect(DIALOG_PS1.slice(DIALOG_PS1.indexOf(ps) + ps.length)).not.toMatch(/\$found\.Current\.Name/)
+    const title = ps.indexOf('$title = $found.Current.Name')
+    expect(title).toBeGreaterThan(-1)
+    expect(title).toBeLessThan(ps.indexOf('.Invoke()'))
+    expect(title).toBeLessThan(ps.indexOf('[AeternaDialogButtons]::Press('))
+  })
+
+  it("reads and presses the dialog's Win32 buttons when UI Automation finds none", () => {
+    const win32 = ps.slice(ps.indexOf('if ($names.Count -eq 0) {'))
+    expect(ps.indexOf('if ($names.Count -eq 0) {')).toBeGreaterThan(ps.indexOf('$names = @($buttons'))
+    expect(win32).toMatch(/EnumChildWindows/)
+    expect(win32).toMatch(/Read\(h, true\) == "Button" && IsWindowVisible\(h\)/)
+    expect(win32).toMatch(/Read\(h, false\)\.Replace\("&", ""\)/)
+    expect(win32).toMatch(/BM_CLICK = 0x00F5, TDM_CLICK_BUTTON = 0x0466/)
+    expect(win32).toMatch(/SendMessageTimeout\(button, BM_CLICK,[^\n]*\n {4}for \(int i = 0; i < 20 && IsWindow\(dialog\); i\+\+\) Thread\.Sleep\(250\);/)
+    expect(win32).toMatch(/Thread\.Sleep\(250\);\n {4}if \(IsWindow\(dialog\)\) SendMessageTimeout\(dialog, TDM_CLICK_BUTTON, \(IntPtr\)GetDlgCtrlID\(button\)/)
+    expect(win32).toMatch(/\n'@\n/)
+    expect(win32).toMatch(/if \(\$names\.Count -eq 0\) \{ \[Console\]::Error\.WriteLine\([^\n]*\[AeternaDialogButtons\]::Children\(\$hwnd\)/)
+    expect(ps).toMatch(/foreach \(\$b in \$win32\) \{\n {4}if \(-not \$clicked -and \$b\.Value\.StartsWith\(\$Click\)\) \{\n {6}\$clicked = \$b\.Value\n {6}\[AeternaDialogButtons\]::Press\(\$hwnd, \$b\.Key\)/)
+    expect(script).toMatch(/if \(\(!d\.found \|\| !d\.buttons\.length\) && r\.err\.trim\(\)\) say\(/)
+  })
+
+  it('starts the app as a user does for the checks that only look at the stop', () => {
+    expect(script).toMatch(/spawn\(exe, debugPort \? \[`--remote-debugging-port=\$\{PORT\}`\] : \[\],/)
+    for (const label of ['p910-practice', 'p910-junction', 'p910-sharepoint']) expect(script).toContain(`launch('${label}', false)`)
+    expect(script).toContain("launch('p910-empty')\n")
   })
 })

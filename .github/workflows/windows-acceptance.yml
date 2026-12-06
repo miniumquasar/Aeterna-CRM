@@ -3,8 +3,11 @@
 # installer as build.yml's Windows job does (no signing), installs it
 # silently on the runner (a real Windows Server machine with Defender on) and
 # drives the installed app: scripts/release/windows-acceptance.mjs has the
-# checks. Its report, screenshots and the app's logs are kept as the run's
-# download, also when a check fails.
+# checks. Then the import items of the hand check (docs/06_Plan.md P5.40a):
+# scripts/release/windows-import-check.mjs installs it afresh, imports the
+# made-up workbook tests/fixtures/workbook.ts writes, runs the installer over
+# the app and imports the workbook again. The reports, screenshots and the
+# app's logs are kept as the run's download, also when a check fails.
 #
 # OneDrive is simulated here (its variable, folders and registry keys; no
 # OneDrive client runs). A real OneDrive client and the two-PC part of A11
@@ -52,6 +55,11 @@ jobs:
           Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled, AntivirusEnabled, AMServiceEnabled, AMRunningMode | Format-List
       - name: Install the installer and run the checks
         run: node scripts/release/windows-acceptance.mjs
+      # P5.40's import items of the hand check (docs/RELEASING.md section 3), on the same installer, whether or not
+      # A11's checks passed: a made-up workbook imported, the installer run over the app, the workbook imported again.
+      - name: Import a made-up workbook, run the installer over the app, and import the workbook again
+        if: ${{ !cancelled() }}
+        run: node scripts/release/windows-import-check.mjs
       - name: Keep the report, screenshots and logs
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
