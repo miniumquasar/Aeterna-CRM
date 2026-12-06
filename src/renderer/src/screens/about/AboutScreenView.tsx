@@ -257,10 +257,10 @@ const NOTICES = [
 function Notices(): JSX.Element {
   return (
     <GlassCard title="Notices" subtitle="The open-source components this app ships with, and their licences" eyebrow="Legal" headingLevel={2}>
-      <p className="text-sm leading-6 text-fg-muted">
-        {PRODUCT_NAME} is built on Electron (Chromium and Node.js), React and other open-source components, each under its own licence; Chromium’s and Electron’s notices are in the
-        installed app’s folder (LICENSE and LICENSES.chromium.html). The two typefaces it bundles are licensed as below. The app itself is licensed to your firm under its end-user
-        licence agreement, which comes with the installer.
+      <p className="text-sm leading-6 text-fg-muted" data-testid="about-notices-where">
+        {PRODUCT_NAME} is built on Electron (Chromium and Node.js), React and other open-source components, each under its own licence. The full list, with each one’s licence, is
+        in THIRD-PARTY-NOTICES.txt in the folder the app is installed in, beside Electron’s licence (LICENSE.electron.txt) and Chromium’s notices (LICENSES.chromium.html). The
+        two typefaces it bundles are licensed as below. The app itself is licensed to your firm under its end-user licence agreement, which comes with the installer.
       </p>
       <ul className="mt-4 flex flex-col gap-2" data-testid="about-notices">
         {NOTICES.map((n) => (
