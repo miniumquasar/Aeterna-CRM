@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 132 of 132 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 73 of 81 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 74 of 81 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 88 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 69 of 70 done |
-| **All** | | **1491 of 1509 done** |
+| **All** | | **1492 of 1509 done** |
 | Build order | The owner's actions A1–A17 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 41 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 146 (146 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 283 (282 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 465 (455 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 465 (456 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8798,7 +8798,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Commit: `ci(release): smoke the packaged app on Windows with the sandbox on`
   - Note: Built: the windows job smoke-tests the packaged program after packaging, with AETERNA_SMOKE_EXE set to release/win-unpacked/AETERNA CRM.exe (the name kept, and given in 04_TRD §12), and keeps the screenshots when it fails; e2e/launch.mjs starts that program as a practice starts it, with Chromium's sandbox on (never --no-sandbox), drives it over its remote debugging port (the fuses turn the Node inspector off), and points it at a fresh data folder through data-location.json, which it takes away on closing. Gates on the branch tip: typecheck (node, web and scripts projects) passes; lint passes with no warnings; packaging.test.ts 58/58 (the release tests 92/92 in 6 files). The test was seen to fail with the AETERNA_SMOKE_EXE line taken out of the step, and with --no-sandbox put in the workflow, then restored. Verified by the dispatched run 47584632797 (https://github.com/miniumquasar/Aeterna-CRM/actions/runs/47584632797, installers on, at 270b666): 'Smoke test the packaged app, with the sandbox on' passed (54 route visits, 12 client-file tabs and 13 settings sections), and the edited-archive check after it passed.
 
-- [ ] P4.25a Expect no Sandbox tools when the smoke test drives a packaged app
+- [x] P4.25a Expect no Sandbox tools when the smoke test drives a packaged app — 353ccc7
   - Why: GAP-TRD-23; found by P4.25 on 5 Dec 2026. Run against a packaged build of this branch's code (a scratch Linux build made outside the repository with `electron-builder --linux dir`, started by a user that isn't root, so Chromium's sandbox was on), the smoke test failed on one thing only: "Settings → HMRC didn’t draw its Sandbox tools". An installed copy draws nothing there (`07_Onboarding_Corrections.md` §26.5; its table's *Sandbox tools* row: "A copy run from source only … An installed copy draws nothing here and calls nothing"), so the check, not the app, is wrong for a packaged copy. A fourth code file for P4.25, so split off under rule 2.
   - Files: `e2e/smoke.mjs`
   - Depends on: P4.25
@@ -8806,6 +8806,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: the smoke test against a scratch packaged Linux build passes, and fails with the check put back; `npm run smoke` from source passes; the `workflow_dispatch` run with installers that verifies P4.25 passes the step
   - Branch: `ci/windows-checks`
   - Commit: `test(e2e): expect no Sandbox tools when the smoke test drives a packaged app`
+  - Note: Built: run against a packaged program (AETERNA_SMOKE_EXE), the smoke test checks that Settings → HMRC draws What HMRC would change, the report, Diagnostics and the API log, and draws no Sandbox tools, and fails when it draws them; run from source it checks all five as before; its header and 04_TRD §12.3 say so. Gates: typecheck (node, web and scripts projects) passes; lint passes with no warnings; e2e/smoke.mjs has no unit tests, and the smoke test is its check. Against a scratch Linux build of this branch made outside the repository (electron-builder --linux dir, started by a user that isn't root, so the sandbox was on), the smoke test failed on that one check before the change ('Settings → HMRC didn’t draw its Sandbox tools'), the check this task replaces, and passed after it. npm run smoke from source passed, checking all five. Verified by the dispatched run 47584632797 (https://github.com/miniumquasar/Aeterna-CRM/actions/runs/47584632797, installers on, at 270b666): the packaged smoke step on Windows passed.
 
 - [x] P4.26 Keep `prebuild-install` out of the packaged app — 0f05f98
   - Why: GAP-TRD-26
