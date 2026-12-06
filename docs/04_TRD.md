@@ -1254,6 +1254,8 @@ Last installer: pass 19 (`17f12eb`), `release/AETERNA CRM Setup 1.0.0.exe`, 93,7
 | `windows` (windows-latest, 60 min) | tags `v*` or manual with `installers` | `npm ci`, typecheck, lint, test, `electron-vite build`, `electron-builder --win`, architecture and fuse checks, the smoke test of `release/win-unpacked/AETERNA CRM.exe` with the sandbox on (P4.25, §12.3), tamper check, checksums, the SBOM (P4.27, §12.5), one download of the installer, `SHA256SUMS.txt` and the SBOM kept 30 days |
 | `mac` | `if: ${{ false }}` (off) | — |
 
+Every step can fail the run, and each runs on every leg and every run it belongs to: `tests/main/release/workflow-gates.test.ts` holds that the file has no `continue-on-error` and no command ended with `|| true`, `|| :` or `|| exit 0` (nor `set +e`), and that its only `if:` conditions are the xvfb install on Linux, the two downloads of a failed smoke test's pictures, the `windows` job's (a tag, or a run started by hand with the installers) and the switched-off `mac` job's, each held with the line after it (P4.27b); `packaging.test.ts` and `sbom.test.ts` hold what each step runs.
+
 Permissions are `contents: read`. Actions are pinned by full commit SHA, with the version as a comment (`actions/checkout` v4.3.1, `setup-node` v4.4.0, `upload-artifact` v4.6.2; P1.12); they were pinned by major tag until then.
 
 **Run history** on `miniumquasar/aterna-crm` (origin), read with `gh run list` and `gh run view` on 28 Oct 2026. All runs were `pull_request` events from `claude/aeterna-crm-build`:
