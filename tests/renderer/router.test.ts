@@ -49,6 +49,20 @@ describe('the router', () => {
     expect(Object.keys(hashToLocation('#/clientFile?tab=aml&clientId=7&tab=hmrc')?.params ?? {})).toEqual(['tab', 'clientId'])
   })
 
+  it('drops a parameter named after anything every object inherits (P1.15c)', () => {
+    const found = hashToLocation('#/clientFile?toString=a&hasOwnProperty=b&valueOf=1&clientId=42')
+    expect(found).toEqual({ id: 'clientFile', params: { clientId: 42 } })
+    const params = found?.params ?? {}
+    expect(() => String(params)).not.toThrow()
+    expect(Object.keys(params)).toEqual(['clientId'])
+    // Every name Object.prototype holds, __defineGetter__ and toLocaleString among them, is dropped alike.
+    const inherited = Object.getOwnPropertyNames(Object.prototype)
+    expect(inherited).toContain('propertyIsEnumerable')
+    const every = hashToLocation(`#/clientFile?${inherited.map((name) => `${name}=x`).join('&')}&tab=aml&clientId=7`)
+    expect(every).toEqual({ id: 'clientFile', params: { tab: 'aml', clientId: 7 } })
+    expect(Object.keys(every?.params ?? {})).toEqual(['tab', 'clientId'])
+  })
+
   it('goes back and forward', () => {
     navigate('clients')
     navigate('clientFile', { clientId: 7 })
