@@ -18,7 +18,7 @@
 
 ### 1.1 The problem
 
-Small UK accounting practices hold, for every client, a large and sensitive set of records: Companies House and HMRC references, statutory deadlines, AML due diligence, agent authorisations and government sign-ins, work in progress, invoices, and correspondence. Many keep them in a master Excel workbook. The one this product imports first, the practice's master workbook, has 14 data sheets keyed by `CLIENT_ID` (`src/main/import/adapters/master-workbook.ts:2`), and such a workbook can hold passwords as well (the import leaves them out: `docs/DOMAINS.md`, import). A workbook kept by hand gathers overdue deadlines that no one clears, and holds no person, fee or invoice for any client (`recovered-from-claude-chat/RELEASE_PLAN.md`, "Kept in mind for later").
+Small UK accounting practices hold, for every client, a large and sensitive set of records: Companies House and HMRC references, statutory deadlines, AML due diligence, agent authorisations and government sign-ins, work in progress, invoices, and correspondence. Many keep them in a master Excel workbook. The one this product imports first, the practice's master workbook, has 14 data sheets keyed by `CLIENT_ID` (`src/main/import/adapters/master-workbook.ts:2`), and such a workbook can hold passwords as well (the import leaves them out: `docs/DOMAINS.md`, import). The release plan's own reading of the practice's master workbook found many deadlines long overdue and no person, fee or invoice on any client (`recovered-from-claude-chat/RELEASE_PLAN.md`, "Kept in mind for later").
 
 The practice needs one place that works out deadlines from the statutory rules, shows who is responsible, keeps AML and the audit trail defensible, and keeps the data on the practice's own computer.
 
