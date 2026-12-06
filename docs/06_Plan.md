@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-checks`, from the integration branch at `5ce1041`; the app's code is as at `270b666` · **Last recorded pass:** 314, on `27bc828` (the full check of `chore/merge-phase-4`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/windows-checks`, from the integration branch at `5ce1041`; the app's code is as at `6b13213` · **Last recorded pass:** 314, on `27bc828` (the full check of `chore/merge-phase-4`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -39,13 +39,13 @@
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 132 of 132 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
-| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 75 of 84 done |
+| 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 76 of 84 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 88 of 89 done |
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 51 of 51 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 130 of 130 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 69 of 70 done |
-| **All** | | **1493 of 1512 done** |
+| **All** | | **1494 of 1512 done** |
 | Build order | The owner's actions A1–A17 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 41 done |
 
 ---
@@ -233,7 +233,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **3. Foundation** | Phases 1 and 2, then their own release | 146 (146 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 283 (282 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
-| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 468 (457 done) | Stage 5 done | S6.5 |
+| **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 468 (458 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
 
@@ -8846,7 +8846,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Branch: `ci/windows-checks`
   - Commit: `fix(release): make the SBOM valid CycloneDX 1.5, every shipped package in it required`
 
-- [ ] P4.27b Hold that every step of the release workflow runs where it is meant to and can fail the run
+- [x] P4.27b Hold that every step of the release workflow runs where it is meant to and can fail the run — 6b13213
   - Why: R-13; GAP-TRD-22, GAP-TRD-23; found by the review of `ci/windows-checks` (6 Dec 2026). The workflow's tests hold each step's words, not that the step runs and can fail: with `if: ${{ runner.os == 'Linux' }}` added to the `checks` job's smoke-and-flows step (P4.24 runs it on both legs), and with `continue-on-error: true` added after the packaged smoke step (P4.25), the flows step and the SBOM step (P4.27), `packaging.test.ts` and `sbom.test.ts` still passed 66 of 66; the upload's `if-no-files-found: error` wouldn't miss a lost SBOM either, since the installer and `SHA256SUMS.txt` still match. `packaging.test.ts` is 855 lines since P4.25b, 2 short of the 857 `tests/repo/size-ratchet.test.ts` holds it at, so the case goes in a file of its own.
   - Files: `tests/main/release/workflow-gates.test.ts` (new: `.github/workflows/build.yml` has no `continue-on-error`, and no `|| true`, `|| :`, `|| exit 0` or `set +e` in a step; its only `if:` conditions are, each with the line after it, the xvfb install on Linux, the `checks` job's download of a failed smoke test's pictures, the `windows` job's condition (a tag, or a run started by hand with the installers), its download of a failed packaged smoke test's pictures, and the switched-off Mac job)
   - Depends on: P4.27
@@ -8854,6 +8854,7 @@ The 101 files below are every other `.tsx` under `src/renderer/src/screens` and 
   - Verify: `npm test -- tests/main/release/workflow-gates.test.ts tests/repo/size-ratchet.test.ts`, `npm run typecheck`, `npm run lint`
   - Branch: `ci/windows-checks`
   - Commit: `test(release): hold that every step of the release workflow runs where it is meant to and can fail the run`
+  - Note: Built: tests/main/release/workflow-gates.test.ts (new, 2 tests) holds that .github/workflows/build.yml has no continue-on-error and no command ended with || true, || : or || exit 0 (nor set +e), and that its only if: conditions are, each with the line after it, the xvfb install on Linux, the checks job's failure download, the windows job's condition (a tag, or a run started by hand with the installers), its failure download and the switched-off mac job; 04_TRD §12.6 says so. Gates on 6b13213: typecheck (node, web and scripts projects) passes; eslint on the new file, no warnings; workflow-gates.test.ts 2/2, size-ratchet.test.ts 6/6; the pre-commit hook passed. Seen to fail, each in the working copy and then restored (git checkout -- .github/workflows/build.yml): if: ${{ runner.os == 'Linux' }} added to the smoke-and-flows step, continue-on-error: true after the packaged smoke step, continue-on-error: true after the SBOM step, || true after the SBOM command, and the failure() condition moved from the checks job's download onto the smoke-and-flows step (1 of 2 failed each time).
 
 - [ ] P4.28 Hold the renderer bundle to a size budget
   - Why: R-14
