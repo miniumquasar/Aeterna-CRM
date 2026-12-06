@@ -92,9 +92,9 @@ jobs:
       # --coverage holds the run to the floors in vitest.config.ts (docs/04_TRD.md section 12.2).
       - run: npm test -- --coverage
       - run: npx electron-vite build
-      # Straight after the build: the entry chunk and the chunk Home loads first,
-      # held to their budgets in bytes as built (docs/04_TRD.md section 12.7).
-      - name: Hold the renderer's entry chunk and Home's first chunk to their budgets
+      # Straight after the build: the entry chunk, Home's first chunk and Home's first load (it and every file
+      # preloaded with it), held to their budgets in bytes as built (docs/04_TRD.md section 12.7).
+      - name: Hold the renderer's entry chunk, Home's first chunk and Home's first load to their budgets
         run: npm run budget
       # Windows has a desktop; scripts/smoke.mjs uses xvfb-run only on Linux with no display.
       - name: Install xvfb for the smoke test (Linux)
