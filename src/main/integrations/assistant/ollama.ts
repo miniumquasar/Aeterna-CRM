@@ -289,8 +289,19 @@ export function pullModel(model: string, onProgress: (p: AiPullProgress) => void
   }
 }
 
-/** The models downloaded to this computer, for the model choice in Settings. */
+/**
+ * The models downloaded to this computer, for the model choice in Settings.
+ * The address is asked for its version first, as ollamaStatus does: when
+ * nothing answers, Ollama isn't running, and the program check isn't started
+ * (on Windows it starts PowerShell, which took 0.7 to 3.7 seconds on GitHub's
+ * machine, and Settings → Assistant waits for this list; P4.25c).
+ */
 export async function listModels(timeoutMs = 5000): Promise<{ ok: true; models: string[] } | { ok: false; error: string }> {
+  try {
+    await call('GET', '/api/version', undefined, 2500)
+  } catch {
+    return { ok: false, error: OLLAMA_MISSING }
+  }
   const check = await verifyResponder()
   if (!check.ok) return { ok: false, error: await refusalText(check.reason) }
   try {
