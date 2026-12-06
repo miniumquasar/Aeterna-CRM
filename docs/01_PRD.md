@@ -750,7 +750,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | KL-19 | Import | Historic periods without a filing date are left out; "filed" with no date is imported as filed on the due date | Retired: historic periods are imported as history on each client's file (P5.5, `src/main/import/core/project.ts:225-227`; `docs/07_Onboarding_Corrections.md` §6) |
 | KL-20 | Import | Data explorer shows client id, not name | Reported |
 | KL-21 | Import | Only the most recent import can be undone | Verified: `src/main/import/core/engine.ts:585` |
-| KL-22 | Insights | Home's code chunk is about 850 kB because the chart library is bundled there | Reported |
+| KL-22 | Insights | Home's code chunk is about 850 kB because the chart library is bundled there | Retired: since P3.43–P3.47 Home's chart is drawn by the shared kit and loaded only when it is drawn, so Home's own chunk is 36,223 bytes and Home's first load, with every file preloaded with it, 173,856 bytes; the bundle budget holds both (P4.28, P4.28d; `docs/04_TRD.md` §12.7, R-14) |
 | KL-23 | Insights | Desktop notifications only for the person signed in on the main window | Reported; consistent with `notifier.ts` |
 | KL-24 | Analytics | Practice report PDF has no page numbers | Reported |
 | KL-25 | Analytics | A client's own fee can't be set (GAP-07) | Verified: `ClientInput`, `src/shared/contracts/clients.ts:736` |
