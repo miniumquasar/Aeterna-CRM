@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/local-checks-semgrep`, from the integration branch at `a27e714`; the app's code is as at `a3eea54` · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/local-checks-semgrep`, from the integration branch at `a27e714`; the app's code is as at `1b03973` · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 141 of 150 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 142 of 150 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 137 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 71 of 72 done |
-| **All** | | **1546 of 1568 done** |
+| **All** | | **1547 of 1568 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -239,7 +239,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (81 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 421 (421 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 96 (95 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 159 (153 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 159 (154 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 284 (284 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 499 (492 done) | Stage 5 done | S6.5 |
@@ -1152,7 +1152,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `chore(tools): list the documents-only tasks in a batch`
   - Note: `next_runs.py` prints `docsOnly`, the batch's tasks whose *Files* line names only documents; `runs` and `deps` are unchanged, and the README says to pass it to the workflow. Gates on 7a7a621: `npm run gate` passes (typecheck, lint; no test relates to the Python script), and `next_runs.py 40` listed P8.105a to P8.105i and not this task.
 
-- [ ] P1.16i Run Semgrep CE, pinned, over the app, the scripts and the tools
+- [x] P1.16i Run Semgrep CE, pinned, over the app, the scripts and the tools — 1b03973
   - Why: OD-124, changed by the owner on 6 Dec 2026 (23:13 UTC) to Semgrep: "Semgrep CE runs in the local full check"; GAP-TRD-21 item 6 (no static analysis in the checks). One script holds the command, its version pin and its scope, so the *Full check* (P1.16l) and a person run the same scan.
   - Files: `scripts/semgrep.mjs` (new), `tests/tools/semgrep.test.ts` (new), `package.json` (the `semgrep` script)
   - Depends on: P1.16h, OD-124
@@ -1160,6 +1160,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/tools/semgrep.test.ts`, `npm run typecheck`, `npm run lint`; `npm run semgrep` with Semgrep CE 1.186.0 installed
   - Branch: `ci/local-checks-semgrep`
   - Commit: `chore(tools): run Semgrep CE, pinned, over the app, the scripts and the tools`
+  - Note: Built: `scripts/semgrep.mjs` (`npm run semgrep`, `package.json:25`) runs `semgrep --version` and scans nothing unless it gives 1.186.0 (`VERSION`), then `semgrep scan --config p/javascript --config p/typescript --metrics=off --disable-version-check --timeout 30 --error --json src scripts tools` (`ARGS`, `TARGETS`), and reads the JSON report. One addition to the *Acceptance*'s command: `--timeout 30` (a rule's time on a file; Semgrep's default is 5 s), because the second run, with the machine busy, had two rules time out on `src/main/db/schema.generated.ts`. A finding fails it (exit 1, one line: file and line, rule, severity and the first sentence of the message's first line, as the registry's messages run on for a paragraph), and so does a gap in the scan: a file Semgrep could not parse at all or a rule that timed out on a file. A partly parsed file is listed with its lines and doesn't fail. Not on the PATH, another version (both named), the rules not downloaded from semgrep.dev (a line of its own), no report, a signal or an error of Semgrep's own: exit 2, never a pass, with the install line where Semgrep is missing or another version. `tests/tools/semgrep.test.ts` (10 tests) holds the arguments, the pin, the `semgrep` script, each exit and line with a stand-in for Semgrep, and runs the script with an empty folder as its PATH for the install line. `04_TRD.md` §12.1 has the script's row and the new §12.8 describes the scan and its first results; the `package.json` line numbers in §12.1, §9.15 and `05_Schema.md` moved with the new line. Gates on 1b03973: `npm run gate` (typecheck, lint, the related tests) passes; `npm test -- tests/tools/semgrep.test.ts`: 10 tests pass. `npm run semgrep` with Semgrep CE 1.186.0 (7 Dec 2026, 02:13 UTC, 2 min 10 s): 992 files scanned (src 966, scripts 19, tools 7); exit 1 on 7 findings (the five `gcm-no-tag-length`, for `fix/gcm-tag-length`; the two `react-insecure-request`, for P1.16j), 1 file it could not parse (`src/main/ipc/integrations.ts`, for P1.16k) and 8 parsed in part, as §12.8 lists.
 
 - [ ] P1.16j Mark the two requests to the app's own DevTools address in the Windows release scripts as reviewed
   - Why: P1.16i's first scan (7 Dec 2026, at `a27e714`): `typescript.react.security.react-insecure-request.react-insecure-request` (ERROR) at `scripts/release/windows-acceptance.mjs:375` and `scripts/release/windows-import-check.mjs:339`, each a `fetch` of `http://127.0.0.1:<port>/json/version`: the remote debugging endpoint of the app under test, which the script itself starts on the same machine with that port (P9.9a, P5.40a). It is served only on the loopback address and over plain http, so there is no TLS to use and nothing leaves the machine; the rule is for a web page's requests to other hosts.
