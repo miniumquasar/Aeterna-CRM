@@ -5,7 +5,9 @@
  * gate and prints the script's own lines naming the chunk over its budget: tried here with the real script on a
  * made-up built renderer (an index.html loading one entry chunk that names Home's chunk in a lazy import), the way
  * tests/tools/bundle-budget.test.ts makes them, with the entry chunk over its budget. Run as a command through a
- * symlinked folder (a junction on Windows), it still runs and still refuses an unknown argument (P4.28i).
+ * symlinked folder (a junction on Windows), it still runs and still refuses an unknown argument (P4.28i). P1.16l: the
+ * Full check runs Semgrep's scan (scripts/semgrep.mjs) as its last check, and a failing scan prints the script's lines
+ * for each finding, without the files it parsed in part; the plain gate doesn't run it.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -13,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 // @ts-expect-error — a plain .mjs script
-import { BUDGET, checksFor, runChecks } from '../../scripts/gate.mjs'
+import { BUDGET, checksFor, runChecks, SEMGREP } from '../../scripts/gate.mjs'
 // @ts-expect-error — a plain .mjs script
 import { BUDGETS } from '../../scripts/release/bundle-budget.mjs'
 
@@ -49,18 +51,47 @@ const names = (checks: Check[]): string[] => checks.map((c) => c.name)
 describe('the checks the gate runs', () => {
   it('runs the bundle budget in the Full check as a check of its own, straight after the build it reads, with what npm run budget runs', () => {
     const full = checksFor(true) as Check[]
-    expect(names(full)).toEqual(['typecheck', 'lint', 'tests (full, with the coverage floors)', 'build', 'bundle budget'])
+    expect(names(full)).toEqual(['typecheck', 'lint', 'tests (full, with the coverage floors)', 'build', 'bundle budget', 'semgrep'])
     const budget = full[names(full).indexOf('bundle budget')]
     expect(budget.commands).toEqual([BUDGET])
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
     expect(`node ${(BUDGET as string[]).join(' ')}`).toBe(pkg.scripts.budget)
   })
 
-  it('runs no build and no budget without --full, as before', () => {
+  it('runs Semgrep in the Full check as its last check, with what npm run semgrep runs (P1.16l)', () => {
+    const full = checksFor(true) as Check[]
+    expect(full.at(-1)?.name).toBe('semgrep')
+    expect(full.at(-1)?.commands).toEqual([SEMGREP])
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+    expect(`node ${(SEMGREP as string[]).join(' ')}`).toBe(pkg.scripts.semgrep)
+  })
+
+  it('runs no build, no budget and no Semgrep without --full, as before', () => {
     const plain = names(checksFor(false) as Check[])
     expect(plain.slice(0, 2)).toEqual(['typecheck', 'lint'])
     expect(plain).toHaveLength(3)
     expect(plain[2]).toMatch(/^tests \((?:related|full; no integration branch)/)
+    expect(plain).not.toContain('semgrep')
+  })
+})
+
+describe('a scan that fails', () => {
+  it('fails the gate, printing the script’s lines for each finding and gap, without the files it parsed in part', () => {
+    const semgrep = (checksFor(true) as Check[]).find((c) => c.name === 'semgrep') as Check
+    const out = [
+      'Semgrep CE 1.186.0 (p/javascript, p/typescript): 4 files scanned (src 2, scripts 1, tools 1).',
+      'Semgrep: 1 file parsed in part (not failing):',
+      '  src/b.ts: scanned but for line 46, which Semgrep could not parse',
+      'Semgrep: 1 finding:',
+      '  src/a.ts:101  javascript.node-crypto.security.gcm-no-tag-length.gcm-no-tag-length  ERROR  The call is missing a tag length.',
+      'Semgrep: fix each, or, where a finding is reviewed and wrong for this code, put the reason and `// nosemgrep: <rule>` on the line before it.'
+    ]
+    // A stand-in for the script: Node prints its lines and some noise of its own, and exits 1 as the script does on a finding.
+    const standIn = ['-e', `console.log(${JSON.stringify(['(node) a warning', ...out].join('\n'))}); process.exit(1)`]
+    const lines: string[] = []
+    expect(runChecks([{ ...semgrep, commands: [standIn] }], (l: string) => lines.push(l))).toBe(1)
+    expect(lines[0]).toMatch(/^FAIL {2}semgrep {2}\d+\.\ds$/)
+    expect(lines.slice(1)).toEqual([out[0], out[3], out[4], out[5]].map((l) => `    ${l}`))
   })
 })
 

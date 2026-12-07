@@ -17,7 +17,11 @@ the foundation settled while it was being built.
   is a branch's check at its merge: typecheck, lint, the full `npm test` with `--coverage`, held to
   the floors in `vitest.config.ts` (TRD §12.2; P4.3a), the `electron-vite` build and, straight
   after it, the renderer's size budget (`npm run budget`, TRD §12.7; P4.28g), whose failing lines
-  name the chunk over its budget. The exit code is 1 when a check fails. Type-checking is incremental; its build-info files and the lint
+  name the chunk over its budget, then Semgrep's scan of `src`, `scripts` and `tools`
+  (`npm run semgrep`, TRD §12.8; P1.16l), whose failing lines name each finding. The scan needs
+  Semgrep CE 1.186.0 on the PATH (`python -m pip install semgrep==1.186.0`, or
+  `pipx install semgrep==1.186.0`) and the network, for its rules; without either it refuses, and
+  the Full check fails. The plain gate and the pre-commit hook don't run it. The exit code is 1 when a check fails. Type-checking is incremental; its build-info files and the lint
   cache live under `node_modules/.cache/`, which git ignores. `npm run build` and
   `npm run precommit` are unchanged.
 - For the smoke test: `npx electron-vite build`, then `npm run smoke` (xvfb is used when there
