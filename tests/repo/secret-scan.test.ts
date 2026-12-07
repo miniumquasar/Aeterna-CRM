@@ -74,7 +74,7 @@ interface Case {
   readonly reason: string
 }
 
-/** Every kind P1.3, P1.3a and P1.3b refuse, each with the reason the scan gives. */
+/** Every kind P1.3 to P1.3d refuse, each with the reason the scan gives. */
 const REFUSED: readonly Case[] = [
   { name: 'the database key file', path: 'database-key.json', content: '{"key":"made-up"}', reason: 'the database key file' },
   { name: 'the database key file in a folder', path: 'data/practice/database-key.json', content: 'not even JSON', reason: 'the database key file' },
@@ -140,7 +140,30 @@ const REFUSED: readonly Case[] = [
   // A saved import report, under the name the app suggests or any other, and the generator's line copied elsewhere.
   { name: 'a saved import report', path: 'notes/Import preview - Made-up LLP - 2026-12-06.md', content: REPORT_TEXT, reason: IMPORT_REPORT },
   { name: 'an import report pasted into a text file', path: 'notes/report.txt', content: REPORT_TEXT, reason: IMPORT_REPORT },
-  { name: 'the report generator under another path', path: 'src/main/import/core/report-copy.ts', content: `L.push('${IMPORT_REPORT_LINE}', '')\n`, reason: IMPORT_REPORT }
+  { name: 'the report generator under another path', path: 'src/main/import/core/report-copy.ts', content: `L.push('${IMPORT_REPORT_LINE}', '')\n`, reason: IMPORT_REPORT },
+  // P1.3d: the neighbours of what the scan refused by name. Excel's binary and template workbooks.
+  { name: 'an Excel binary workbook', path: 'clients/Master.xlsb', content: 'made-up', reason: SPREADSHEET },
+  { name: 'an Excel template, in capitals', path: 'templates/FEES.XLTX', content: 'made-up', reason: SPREADSHEET },
+  { name: 'an Excel template with macros', path: 'templates/deadlines.xltm', content: 'made-up', reason: SPREADSHEET },
+  // A TSV export, with the CSV export's reason.
+  { name: 'a TSV export', path: 'exports/clients.tsv', content: 'name\tUTR\nmade-up\t\n', reason: CSV },
+  { name: 'a TSV export, in capitals', path: 'exports/FEES.TSV', content: 'made-up', reason: CSV },
+  // SQLite's other files: a database named .db3, and the journals beside a .sqlite, .sqlite3 or .db3 file.
+  { name: 'a SQLite database named .db3', path: 'backup/practice.db3', content: 'made-up', reason: DATABASE },
+  { name: 'a SQLite file’s write-ahead log', path: 'backup/practice.sqlite-wal', content: 'made-up', reason: DATABASE },
+  { name: 'a SQLite file’s shared memory file, in capitals', path: 'backup/PRACTICE.SQLITE-SHM', content: 'made-up', reason: DATABASE },
+  { name: 'a SQLite file’s journal', path: 'backup/practice.sqlite-journal', content: 'made-up', reason: DATABASE },
+  { name: 'a SQLite 3 file’s write-ahead log', path: 'backup/practice.sqlite3-wal', content: 'made-up', reason: DATABASE },
+  { name: 'a SQLite 3 file’s shared memory file', path: 'backup/practice.sqlite3-shm', content: 'made-up', reason: DATABASE },
+  { name: 'a SQLite 3 file’s journal', path: 'backup/practice.sqlite3-journal', content: 'made-up', reason: DATABASE },
+  { name: 'a .db3 file’s write-ahead log', path: 'backup/practice.db3-wal', content: 'made-up', reason: DATABASE },
+  { name: 'a .db3 file’s shared memory file', path: 'backup/practice.db3-shm', content: 'made-up', reason: DATABASE },
+  { name: 'a .db3 file’s journal, in capitals', path: 'backup/PRACTICE.DB3-JOURNAL', content: 'made-up', reason: DATABASE },
+  // Other key stores, whatever they hold.
+  { name: 'a KeePass vault', path: 'vault/Practice.kdbx', content: 'made-up', reason: KEY_FILE },
+  { name: 'a PuTTY private key', path: 'deploy/server.ppk', content: 'PuTTY-User-Key-File-3: ssh-ed25519\nmade-up\n', reason: KEY_FILE },
+  { name: 'a Java key store', path: 'signing/release.jks', content: 'made-up', reason: KEY_FILE },
+  { name: 'a Java key store under its other name, in capitals', path: 'signing/RELEASE.KEYSTORE', content: 'made-up', reason: KEY_FILE }
 ]
 
 /** What must pass: the one deliberate exception, the two templates, ordinary files, and what is close to a secret but isn't one. */
