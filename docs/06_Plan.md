@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/local-checks-semgrep`, from the integration branch at `a27e714`; the app's code is as at `5417371` · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/local-checks-semgrep`, from the integration branch at `a27e714`; the app's code is as at `08f54a7` · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 143 of 150 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 144 of 150 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 137 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 71 of 72 done |
-| **All** | | **1548 of 1568 done** |
+| **All** | | **1549 of 1568 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -239,7 +239,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (81 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 421 (421 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 96 (95 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 159 (155 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 159 (156 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 284 (284 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 499 (492 done) | Stage 5 done | S6.5 |
@@ -1172,7 +1172,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `chore(release): mark the two requests to the app's own DevTools address as reviewed for Semgrep`
   - Note: Built: on the line before each `fetch` of `http://127.0.0.1:${PORT}/json/version` (`scripts/release/windows-acceptance.mjs:377`, `scripts/release/windows-import-check.mjs:341`), `// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request`, with the reason in a comment line above it (the app's own DevTools address, opened by the script on the same machine: loopback, plain http, no TLS to use); nothing else changes. `windows-acceptance.mjs` is 836 lines, within its ratchet's 845. `04_TRD.md` §12.8 says so. Gates on 5417371: `npm run gate` (typecheck, lint, the related tests) passes; `windows-acceptance`, `windows-import-check` and `size-ratchet` tests: 3 files, 29 tests pass. `npm run semgrep` (7 Dec 2026): 992 files scanned; exit 1 on the five `gcm-no-tag-length` findings alone (`fix/gcm-tag-length` fixes them) and the one file it could not parse, `src/main/ipc/integrations.ts`, which P1.16k renames its way out of; the 8 files parsed in part as before.
 
-- [ ] P1.16k Rename the integrations handlers' `using` helper, which Semgrep can't parse
+- [x] P1.16k Rename the integrations handlers' `using` helper, which Semgrep can't parse — 08f54a7
   - Why: P1.16i's scan (7 Dec 2026, at `a27e714`): Semgrep reports `src/main/ipc/integrations.ts` as a "Syntax error" and scans none of it, every Companies House and assistant handler. Its local `const using = (db: Db): CompaniesHouseWatch => …` (`:177`, called in eleven places) reads to Semgrep's TypeScript parser as the start of a `using` declaration (explicit resource management, TypeScript 5.2); with the name changed, the file parses. TypeScript itself accepts either.
   - Files: `src/main/ipc/integrations.ts`
   - Depends on: P1.16i
@@ -1180,6 +1180,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/integrations tests/main/ipc`, `npm run typecheck`, `npm run lint`; `npm run semgrep`
   - Branch: `ci/local-checks-semgrep`
   - Commit: `refactor(integrations): rename the handlers' using helper, which Semgrep reads as a declaration`
+  - Note: Built: `src/main/ipc/integrations.ts`'s helper is `watchOn(db)` (`:177`), its body and its eleven calls otherwise unchanged. `04_TRD.md` §12.8 says so. Gates on 08f54a7: `npm run gate` (typecheck, lint, the related tests) passes; `npm test -- tests/main/integrations tests/main/ipc`: 47 files, 1269 tests pass (7 todo), unchanged. `npm run semgrep` (7 Dec 2026): 992 files scanned, no file it could not parse; exit 1 on the five `gcm-no-tag-length` findings alone, which `fix/gcm-tag-length` fixes; the 8 files parsed in part as before.
 
 - [ ] P1.16l Run Semgrep in the Full check
   - Why: OD-124's change ("Semgrep CE runs in the local full check"); P1.16i. The *Full check* before every merge is the gate (OD-131).
