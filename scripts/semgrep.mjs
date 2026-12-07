@@ -26,12 +26,14 @@
  * scan, saying why, with no pass: Semgrep is not on the PATH, is another version, gave no report (the
  * rules could not be downloaded from semgrep.dev has a line of its own) or reported an error of its own,
  * git could not list the files to scan, or Semgrep scanned none of them in a folder (or at the root). A
- * file Semgrep parsed but for some lines is listed with those lines and doesn't fail it. An error the
- * script did not expect is a fault too. No dependencies; the reading is exported for
- * tests/tools/semgrep.test.ts, which tries it with stand-ins for Semgrep and git.
+ * file Semgrep parsed but for some lines is listed with those lines and doesn't fail it where each line,
+ * read from the file, re-exports types (`export type * from`, which holds no code to analyse); any other
+ * line it skipped is a gap (P1.16o). An error the script did not expect is a fault too. No dependencies;
+ * the reading is exported for tests/tools/semgrep.test.ts, which tries it with stand-ins for Semgrep, git
+ * and the files.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -60,6 +62,7 @@ export const INSTALL = `Install Semgrep CE ${VERSION}: python -m pip install sem
  * @typedef {{ status: number | null, stdout?: string | null, stderr?: string | null, error?: (Error & { code?: string }) | undefined, signal?: string | null }} Run
  * @typedef {(args: string[]) => Run} Runner
  * @typedef {() => string[] | null} Lister the repository's files, from its root with / between folders; null when git fails
+ * @typedef {(path: string) => string[] | null} Reader a file's lines, by its path from the repository's root; null when it can't be read
  */
 
 /** A path from the repository's root with / between folders, as git lists it. @param {string} path */
@@ -127,12 +130,28 @@ export function where(scanned) {
 const LISTED = 20
 
 /**
+ * A line Semgrep may skip without a gap in the scan (P1.16o): one that re-exports a module's types, `export type * from
+ * '…'` (TypeScript 5.0), which Semgrep 1.186.0's parser can't read and which holds no code to analyse.
+ */
+export const REEXPORT = /^\s*export type \* from /
+
+/** A file's lines, read from the repository's root. @type {Reader} */
+function readLines(path) {
+  try {
+    return readFileSync(resolve(ROOT, path), 'utf8').split(/\r?\n/)
+  } catch {
+    return null
+  }
+}
+
+/**
  * Reads Semgrep's report and decides: 0 nothing found, 1 a finding or a file not scanned, 2 it can't say.
  * @param {Run} r the scan's run
  * @param {string[]} expected the files in scope (inScope), each of which Semgrep must have scanned
+ * @param {Reader} [read] how a partly parsed file's skipped lines are read, to tell a type re-export from code
  * @returns {{ code: 0 | 1 | 2, lines: string[] }}
  */
-export function judge(r, expected) {
+export function judge(r, expected, read = readLines) {
   const out = `${r.stdout ?? ''}`.trim()
   /** @type {Report | null} */
   let report = null
@@ -177,11 +196,35 @@ export function judge(r, expected) {
       const why = `${e.message ?? ''}`.split('\n')[0].trim().replace(/:$/, '').slice(0, 160)
       return /syntax|lexical|parse/i.test(type) ? `  ${e.path}: not scanned, Semgrep could not parse it (${type})` : `  ${e.path}: not scanned in full (${type}: ${why})`
     })
-  const partly = errors.filter(partial).map((e) => {
+  // A file parsed but for some lines (P1.16o): listed, and not failing, only where each line Semgrep skipped, read from
+  // the file, re-exports types; any other line it skipped went unscanned, so it is a gap, named with its line.
+  /** @type {string[]} */
+  const partly = []
+  /** @type {string[]} */
+  const skipped = []
+  for (const e of errors.filter(partial)) {
+    const path = slashed(`${e.path}`)
+    /** @type {{ start?: { line?: number }, end?: { line?: number } }[]} */
     const spans = Array.isArray(e.type) && Array.isArray(e.type[1]) ? e.type[1] : (e.spans ?? [])
-    const lines = [...new Set(spans.map((/** @type {{ start?: { line?: number } }} */ s) => s.start?.line))]
-    return `  ${e.path}: scanned but for line${lines.length === 1 ? '' : 's'} ${lines.join(', ')}, which Semgrep could not parse`
-  })
+    /** @type {Set<number>} */
+    const numbers = new Set()
+    for (const span of spans) {
+      const first = Number(span.start?.line)
+      const last = Math.min(Number(span.end?.line ?? first), first + 1000)
+      for (let n = first; Number.isInteger(n) && n > 0 && n <= last; n += 1) numbers.add(n)
+    }
+    const lines = [...numbers].sort((a, b) => a - b)
+    const text = read(path)
+    if (lines.length === 0) {
+      skipped.push(`  ${path}: not scanned in full, Semgrep could not parse part of it and did not say which lines`)
+    } else if (!text) {
+      skipped.push(`  ${path}:${lines.join(', ')}: not scanned, Semgrep could not parse the line${lines.length === 1 ? '' : 's'}, and the file could not be read to check ${lines.length === 1 ? 'it' : 'them'}`)
+    } else {
+      const code = lines.filter((n) => !REEXPORT.test(text[n - 1] ?? ''))
+      if (code.length === 0) partly.push(`  ${path}: scanned but for line${lines.length === 1 ? '' : 's'} ${lines.join(', ')}, which Semgrep could not parse`)
+      for (const n of code) skipped.push(`  ${path}:${n}: not scanned, Semgrep could not parse the line, which is not an \`export type * from\` re-export`)
+    }
+  }
   const scanned = Array.isArray(report.paths?.scanned) ? report.paths.scanned : []
   const lines = [`Semgrep CE ${report.version ?? VERSION} (${PACKS.join(', ')}): ${scanned.length} files scanned (${where(scanned)}).`]
   // The scope (P1.16n): a place with files in scope and none scanned means the scan was not set up as meant (an
@@ -208,8 +251,8 @@ export function judge(r, expected) {
   ]
   if (partly.length > 0) lines.push(`Semgrep: ${partly.length} file${partly.length === 1 ? '' : 's'} parsed in part (not failing):`, ...partly)
   if (findings.length > 0) lines.push(`Semgrep: ${findings.length} finding${findings.length === 1 ? '' : 's'}:`, ...findings)
-  const gaps = left.length + unparsed.length
-  if (gaps > 0) lines.push(`Semgrep: ${gaps} gap${gaps === 1 ? '' : 's'} in the scan, a file in its scope it did not scan or could not parse, or a rule that did not finish on one:`, ...missed, ...unparsed)
+  const gaps = left.length + unparsed.length + skipped.length
+  if (gaps > 0) lines.push(`Semgrep: ${gaps} gap${gaps === 1 ? '' : 's'} in the scan, a file in its scope it did not scan or could not parse, or a rule that did not finish on one:`, ...missed, ...unparsed, ...skipped)
   if (findings.length > 0 || gaps > 0) {
     lines.push('Semgrep: fix each, or, where a finding is reviewed and wrong for this code, put the reason and `// nosemgrep: <rule>` on the line before it.')
     return { code: 1, lines }
@@ -223,9 +266,10 @@ export function judge(r, expected) {
  * is the pinned version and git lists the files.
  * @param {Runner} [runner]
  * @param {Lister} [list]
+ * @param {Reader} [read]
  * @returns {{ code: 0 | 1 | 2, lines: string[] }}
  */
-export function scan(runner = runSemgrep, list = gitFiles) {
+export function scan(runner = runSemgrep, list = gitFiles, read = readLines) {
   const v = runner(['--version'])
   if (v.error?.code === 'ENOENT') return { code: 2, lines: ['Semgrep: semgrep is not on the PATH, so nothing was scanned; this is not a pass.', INSTALL] }
   if (v.error) return { code: 2, lines: [`Semgrep: semgrep could not run (${v.error.message}), so nothing was scanned; this is not a pass.`, INSTALL] }
@@ -240,7 +284,7 @@ export function scan(runner = runSemgrep, list = gitFiles) {
   if (expected.length === 0) {
     return { code: 2, lines: [`Semgrep: git lists no JavaScript or TypeScript file under ${TARGETS.join(', ')} or at the root, so nothing was scanned; this is not a pass.`] }
   }
-  return judge(runner([...ARGS, ...targetsFor(expected)]), expected)
+  return judge(runner([...ARGS, ...targetsFor(expected)]), expected, read)
 }
 
 function main() {

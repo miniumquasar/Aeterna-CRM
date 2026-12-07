@@ -10,8 +10,11 @@
  * it could not parse that does, and the refusals (another version, rules not downloaded, no report), none of which
  * passes. P1.16n: what Semgrep scanned is checked against the files in scope that git lists, so a report with no file
  * scanned, or none in one folder, is refused, and a file in scope it left out fails the scan, named; the committed
- * .semgrepignore holds no pattern, so Semgrep's built-in list of folders it skips is off. The script is also run as a
- * command with nothing on its PATH, where it refuses with the line that says how to install the pinned version.
+ * .semgrepignore holds no pattern, so Semgrep's built-in list of folders it skips is off. P1.16o: a partly parsed file
+ * passes only where each line Semgrep skipped, read from the file (a stand-in, or the real file for the eight of the
+ * first scan), re-exports types; a skipped line of code is a gap, named, on a line the gate's cut keeps. The script is
+ * also run as a command with nothing on its PATH, where it refuses with the line that says how to install the pinned
+ * version.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -19,7 +22,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 // @ts-expect-error — a plain .mjs script
-import { ARGS, INSTALL, inScope, PACKS, scan, TARGETS, targetsFor, VERSION } from '../../scripts/semgrep.mjs'
+import { checksFor } from '../../scripts/gate.mjs'
+// @ts-expect-error — a plain .mjs script
+import { ARGS, INSTALL, inScope, PACKS, REEXPORT, scan, TARGETS, targetsFor, VERSION } from '../../scripts/semgrep.mjs'
 
 type Run = { status: number | null; stdout?: string; stderr?: string; error?: Error & { code?: string } }
 type Result = { code: 0 | 1 | 2; lines: string[] }
@@ -65,9 +70,21 @@ function standIn(scanRun: Run, version: Run = { status: 0, stdout: '1.186.0\n\nA
   }
 }
 
-const run = (scanRun: Run, version?: Run, listed: string[] | null = LISTED): Result & { calls: string[][] } => {
+/** The made-up files' lines, for a partly parsed file: src/main/a.ts re-exports types on line 46 and has code on line 47. */
+const TEXT: Record<string, string[]> = {
+  'src/main/a.ts': Array.from({ length: 50 }, (_, i) => (i === 45 ? "export type * from '../../main/aml/contracts'" : i === 46 ? 'export const using = (db: Db): Watch => new Watch(db)' : `// line ${i + 1}`))
+}
+const readText = (path: string): string[] | null => TEXT[path] ?? null
+
+const run = (scanRun: Run, version?: Run, listed: string[] | null = LISTED, read: (path: string) => string[] | null = readText): Result & { calls: string[][] } => {
   const s = standIn(scanRun, version)
-  return { ...(scan(s.runner, () => listed) as Result), calls: s.calls }
+  return { ...(scan(s.runner, () => listed, read) as Result), calls: s.calls }
+}
+
+/** Semgrep's error for a file it parsed but for these lines. */
+function partlyParsed(path: string, ...lines: [number, number?][]): unknown {
+  const spans = lines.map(([start, end]) => ({ path, start: { line: start, col: 8, offset: 0 }, end: { line: end ?? start, col: 12, offset: 4 } }))
+  return { code: 3, level: 'warn', type: ['PartialParsing', spans], path, spans: spans.map(({ path: file, ...rest }) => ({ file, ...rest })), message: `Syntax error at line ${path}:${lines[0][0]}:\n \`type\` was unexpected` }
 }
 
 describe('what it runs', () => {
@@ -131,14 +148,56 @@ describe('what fails it', () => {
     expect(lines).toContain(`  src/main/c.ts: not scanned in full (Timeout: Timeout when running ${rule} on src/main/c.ts)`)
   })
 
-  it('lists a file parsed but for some lines, with those lines, and does not fail on it', () => {
-    const span = { path: 'src/main/a.ts', start: { line: 46, col: 8, offset: 0 }, end: { line: 46, col: 12, offset: 4 } }
-    const error = { code: 3, level: 'warn', type: ['PartialParsing', [span]], path: 'src/main/a.ts', spans: [span], message: 'Syntax error at line src/main/a.ts:46:\n `type` was unexpected' }
-    const { code, lines } = run({ status: 0, stdout: report([], [error]) })
+  it('lists a file parsed but for some lines, with those lines, and does not fail on it where each re-exports types', () => {
+    const { code, lines } = run({ status: 0, stdout: report([], [partlyParsed('src/main/a.ts', [46])]) })
     expect(code).toBe(0)
     expect(lines).toContain('Semgrep: 1 file parsed in part (not failing):')
     expect(lines).toContain('  src/main/a.ts: scanned but for line 46, which Semgrep could not parse')
     expect(lines.at(-1)).toBe('Semgrep: no findings.')
+  })
+})
+
+describe('a file Semgrep parsed in part (P1.16o)', () => {
+  it('fails where a line it skipped is code, naming the file and the line, on a line the gate’s cut keeps', () => {
+    const { code, lines } = run({ status: 0, stdout: report([], [partlyParsed('src/main/a.ts', [46, 47])]) })
+    expect(code).toBe(1)
+    const gap = '  src/main/a.ts:47: not scanned, Semgrep could not parse the line, which is not an `export type * from` re-export'
+    expect(lines).toContain('Semgrep: 1 gap in the scan, a file in its scope it did not scan or could not parse, or a rule that did not finish on one:')
+    expect(lines).toContain(gap)
+    expect(lines.join('\n')).not.toMatch(/parsed in part|no findings/)
+    const semgrep = (checksFor(true) as { name: string; cut: (l: string[]) => string[] }[]).find((c) => c.name === 'semgrep')
+    expect(semgrep?.cut(lines)).toContain(gap)
+  })
+
+  it('fails where the file can’t be read to check the line, or Semgrep names no line', () => {
+    const unread = run({ status: 0, stdout: report([], [partlyParsed('src/main/b.ts', [12])]) })
+    expect(unread.code).toBe(1)
+    expect(unread.lines).toContain('  src/main/b.ts:12: not scanned, Semgrep could not parse the line, and the file could not be read to check it')
+    const none = { ...(partlyParsed('src/main/a.ts', [46]) as object), type: ['PartialParsing', []], spans: [] }
+    const unsaid = run({ status: 0, stdout: report([], [none]) })
+    expect(unsaid.code).toBe(1)
+    expect(unsaid.lines).toContain('  src/main/a.ts: not scanned in full, Semgrep could not parse part of it and did not say which lines')
+  })
+
+  it('passes the eight files of the first scan, each skipped line, read from the file itself, an export type * re-export', () => {
+    const eight: [string, number][] = [
+      ['src/shared/contracts/aml.ts', 46],
+      ['src/shared/contracts/auth.ts', 17],
+      ['src/shared/contracts/backup.ts', 22],
+      ['src/shared/contracts/clients.ts', 44],
+      ['src/shared/contracts/comms.ts', 42],
+      ['src/shared/contracts/integrations.ts', 32],
+      ['src/shared/contracts/licence.ts', 60],
+      ['src/shared/contracts/work.ts', 34]
+    ]
+    for (const [file, line] of eight) expect(readFileSync(join(ROOT, file), 'utf8').split(/\r?\n/)[line - 1]).toMatch(REEXPORT as RegExp)
+    const files = [...FILES, ...eight.map(([file]) => file)]
+    const errors = eight.map(([file, line]) => partlyParsed(file, [line]))
+    // No reader passed: the script reads each file from the repository, as it does in a real scan.
+    const { code, lines } = scan(standIn({ status: 0, stdout: report([], errors, files) }).runner, () => files) as Result
+    expect(code).toBe(0)
+    expect(lines).toContain('Semgrep: 8 files parsed in part (not failing):')
+    expect(lines).toContain('  src/shared/contracts/aml.ts: scanned but for line 46, which Semgrep could not parse')
   })
 })
 
