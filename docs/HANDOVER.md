@@ -334,6 +334,8 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 - **Merge messages:** every commit message ends with the two trailers. Finish a conflicted merge with `git commit --cleanup=strip -F <file>`, or delete git's `# Conflicts:` block from the message file,
   so the trailers stay last: `12b44b7`, `9b7a06f` and `57aac88` end with that block after them (pass 341, F4; git still finds both trailers). Pushed history is never rewritten.
 - **Reviews:** `CLAUDE.md` and plan rule 9 still pause the five-task review gate until the app is built (OD-64). Pass 142 was the clean-slate review since pass 46.
+  A review's or audit's row goes in `docs/PASSES.md` before its repair commits, each finding marked with where it goes; the commits that fix them are added to the row after them.
+  (7 Dec 2026, pass 345, A4: review 343's row followed its seven repair commits, as passes 337 to 339 did; pass 345's row came first, `0961047`.)
 
 ## What the owner needs to do
 
@@ -416,7 +418,7 @@ They are the owner's to remove if he wants; none was removed. `/home/user/wt-leg
 Merged on 7 December with pass 340, so safe to delete, on GitHub and here (none deleted): `ci/local-checks-semgrep` (`p4-e`), `fix/gcm-tag-length` (`p4-a`), `fix/scan-followups`,
 `fix/spellcheck-stat-test`, `fix/import-names-followups` (`p4-c`) and `chore/merge-local-checks` (`merge-lanes`). `p4-e` holds the real `node_modules` that `merge-lanes` links to: remove `merge-lanes` first.
 Merged on 7 December with pass 341's records, documents only: `fix/local-checks-close` (`p4-b`). `p4-b`'s `node_modules` links to the main checkout's.
-`p4-b` now holds `ci/full-check-audits`, merged on 7 December after pass 344, so safe to delete, on GitHub and here (not deleted). Was: "not yet merged".
+`p4-b` now holds `ci/full-check-audits`, merged on 7 December after pass 344, so safe to delete, on GitHub and here (not deleted). (7 Dec 2026, merged.) Was: "not yet merged".
 
 **Decisions.** Every decision-table row but OD-123 and OD-125 to OD-130 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
 
