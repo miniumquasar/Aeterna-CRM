@@ -5,7 +5,10 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 
 ## Where the build stands (7 December 2026)
 
-- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `1e55ade` (P1.16p), on `ci/full-check-audits`, merged with its *Full check*, pass 344, straight after this writing.
+- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `929ee82` (P1.16r), on `fix/p1-16m-close`, from `43f29d3`, merged with its *Full check*, pass 346,
+  straight after this writing; the next batch's records name that merge, as pass 345 named `43f29d3`.
+  (7 Dec 2026, pass 345's repair.) Was: "The app's code is as at `1e55ade` (P1.16p), on `ci/full-check-audits`, merged with its *Full check*, pass 344, straight after this writing."
+  That merge is `43f29d3`, at 06:18:08 UTC on 7 December (pass 345, A3).
   (7 Dec 2026, P1.16m merged.) Was: "The app's code is as at `57aac88`, the last of the five merges on `chore/merge-local-checks`."
   Five lanes of 7 December were combined on `chore/merge-local-checks`, from `a27e714`, and merged with its *Full check*, pass 340, as `12277ff`:
   `ci/local-checks-semgrep` (OD-131 and OD-124's change to Semgrep: P1.4a and P9.9c, GitHub's workflows start only by hand; P1.15f, CodeQL's workflow removed;
@@ -18,7 +21,12 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   Before them, pass 336 audited the public-exposure batch, `e541a92` to `35afed4` (its three lanes merged with pass 335 as `35afed4`);
   its findings in documents were fixed on `docs/close-public-audit` (documents only, merged with `--no-ff` and no *Full check*, rule 7), and its six in code are the follow-ups above.
   Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **Last merged:** `ci/full-check-audits`, from `f74c857` (in `/home/user/p4-b`), merged into the integration branch with `--no-ff` straight after its *Full check*, pass 344, on `131927f`.
+- **Last merged:** `fix/p1-16m-close`, from `43f29d3` (in `/home/user/p4-e`), merged into the integration branch with `--no-ff` straight after its *Full check*, pass 346, on `b21820d`.
+  It closes pass 345, the audit of the P1.16m batch (`f74c857` to `43f29d3`), whose row went in first (`0961047`): P1.16q (`f23686a`), both audits give npm `--offline=false`,
+  so npm's own `offline` setting can't make them pass without asking the registry (A1, major); P1.16r (`929ee82`), the gate's test holds the secret scan's cut to its last
+  advice line and to a scan that prints none (A2); and the records (A3 to A6). Nothing is in progress.
+  (7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits`, from `f74c857` (in `/home/user/p4-b`), merged into the integration branch with `--no-ff` straight after its *Full check*, pass 344,
+  on `131927f`." That merge is `43f29d3` (06:18:08 UTC, pushed at 06:19:43; pass 345, A3). What follows is that branch's record:
   It builds P1.16m (`0d73713`): `npm run gate -- --full` first runs the two dependency audits and the secret scan over every tracked file,
   the `node` steps of `build.yml`'s `checks` job, each a check of its own. Its first *Full check* was pass 342, on `a7dfabb`.
   The branch's review (pass 343, 7 December, at `0dfa6f1`) found four things, all minor, each fixed on the branch:
@@ -28,7 +36,13 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   (7 Dec 2026, merged.) Was: "**In progress:** `ci/full-check-audits`, from `f74c857` (in `/home/user/p4-b`), pushed and not merged at this writing. […]
   Its *Full check* is pass 342, on `a7dfabb`. The branch's review (7 December, at `0dfa6f1`) found four things […]
   P1.16p changes code after pass 342, so the merge takes a *Full check* again (rule 7)."
-- **Last pass:** 344, the *Full check* of `ci/full-check-audits` on `131927f`, after its review: `npm run gate -- --full` passed in 5 min 35 s, audit (shipped dependencies) 0.6 s,
+- **Last pass:** 346, the *Full check* of `fix/p1-16m-close` on `b21820d`: `npm run gate -- --full` passed in 5 min 52 s (06:56:54 to 07:02:46 UTC),
+  audit (shipped dependencies) 0.6 s, audit (whole tree) 2.0 s, secret scan (every tracked file) 0.2 s, typecheck 6.9 s, lint 1.4 s, the full tests with the coverage floors 308.0 s, build 11.3 s,
+  bundle budget 0.1 s and semgrep 21.8 s (997 files, no finding). Coverage over 963 files 88.04, 80.51, 84.27 and 90.57 % (statements, branches, functions, lines); every floor held.
+  Both audits alone after it exit 0, the 20 `tar` advisories excepted; the scan: 1,714 files, nothing refused. No screen changed, so no smoke test.
+  Before it, 345, the audit of the P1.16m batch at `43f29d3`, a review, read only, recorded before its repair (`0961047`): six findings, one major (A1, npm's `offline` setting),
+  each fixed on `fix/p1-16m-close` (above).
+  Before it, 344, the *Full check* of `ci/full-check-audits` on `131927f`, after its review: `npm run gate -- --full` passed in 5 min 35 s, audit (shipped dependencies) 0.6 s,
   audit (whole tree) 1.7 s, secret scan (every tracked file) 0.1 s, typecheck 5.3 s, lint 1.1 s, the full tests with the coverage floors 293.0 s (every floor held), build 11.5 s,
   bundle budget 0.1 s and semgrep 21.8 s (997 files, no finding). No screen changed, so no smoke test.
   Before it, 343, the branch's review at `0dfa6f1`, read only, in two lenses (correctness and records): four findings, all minor, each fixed on the branch (above).
@@ -49,6 +63,9 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   The merge, `12277ff`, pushed at 04:32 UTC on 7 December, started no run: none for its push, none for pull request #1's update to it (the PR's head moved at 04:32:52 UTC),
   and none for `chore/merge-local-checks` (`gh api .../actions/runs`, 04:34 UTC: `total_count` 0 for each head; the newest run is still 47745032246, from before). The history below is from before.
   `fix/local-checks-close`'s first push (`22ff570`, 05:14 UTC) started none either. CodeQL's entry in GitHub's list of workflows, still active after P1.15f, was disabled at 05:06 UTC (pass 341, F5).
+  `ci/full-check-audits`' pushes and its merge `43f29d3`, pushed at 06:19:43 UTC, started none, nor did pull request #1's test merges rebuilt for them (`02c1b87` for `43f29d3`):
+  `total_count` 0 for each of the 13 commits `f74c857..43f29d3` and for `02c1b87`; the newest run still 47745032246, 1,804 in all (pass 345, A3).
+  `fix/p1-16m-close` holds P1.4a's `build.yml` too, so its pushes and its merge start none; each is checked after its push and reported with the batch.
   The newest green `Build` run on the integration branch is push run 47699519304 on `e541a92`, at its second attempt (21:08 UTC), while the repository was public;
   before it, push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
   push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
@@ -63,12 +80,14 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   each run on GitHub's machines is refused the same way until the account's billing is fixed (`gh run list --limit 20`, in a checkout of this repository, lists them).
   A18 is closed (OD-124's change and OD-131): the checks no longer need GitHub; only the runs the release needs on Windows do, or the owner's own PC (*How the checks run*).
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
-- **Progress** (with `ci/full-check-audits`, merged after pass 344): 1569 of 1580 plan tasks. Phase 1: 155 of 155; Phase 2: 85 of 85; Phase 3: 537 of 537; Phase 4: 108 of 110;
+- **Progress** (with `fix/p1-16m-close`, merged after pass 346): 1571 of 1582 plan tasks. Phase 1: 157 of 157; Phase 2: 85 of 85; Phase 3: 537 of 537; Phase 4: 108 of 110;
   Phase 5: 90 of 90; Phase 6: 52 of 52; Phase 7: 139 of 139; Phase 8: 331 of 339; Phase 9: 72 of 73.
   Phase 1 is complete with P1.16m and P1.16p, its last two, on that branch (7 Dec 2026).
   Was: "The one open in Phase 1, P1.16m, filed by `ci/local-checks-semgrep`, waits on no one."
+  (7 Dec 2026, pass 345's repair.) P1.16q and P1.16r, filed from pass 345, are built on `fix/p1-16m-close`, so Phase 1 is complete again, at 157 of 157.
+  Was: "(with `ci/full-check-audits`, merged after pass 344): 1569 of 1580 plan tasks. Phase 1: 155 of 155".
   The owner's actions and the stage steps (*Build order*): 16 of 44 (A19 and A20 added on 6 December; A18 closed on 6 December).
-- **Done since 17 November 2026 (passes 240 to 344):**
+- **Done since 17 November 2026 (passes 240 to 346):**
   - the owner restored GitHub billing on 22 November (OD-18), and from P4.24 every push ran the checks on Linux and on Windows, until P1.4a (OD-131). CI was not green since without a break (each run read with `gh run view`):
     both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
     from 22:57 UTC on 22 November (45080532369, on `fix/screen-states`) GitHub refused every job for the Actions budget: on the integration branch from 23:18 UTC until 19:23 UTC on 23 November (push runs 45082509215 to 45248410417),
@@ -98,7 +117,10 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   - on 7 December, P1.16m on `ci/full-check-audits`: the *Full check* runs the two dependency audits and the secret scan over every tracked file, as CI's `checks` job did
     on every push until P1.4a (OD-131); checked by pass 342; then, from the branch's review, P1.16p, every file the scan refuses shown in the gate's lines, whatever its name;
     the review recorded as pass 343, its four findings fixed on the branch, and the branch merged after its *Full check*, pass 344.
-- **What is buildable now:** nothing without the owner. `ci/full-check-audits`, the last step that needed no one, is merged (pass 344).
+  - then the audit of that batch (pass 345), recorded before its repair: npm's `offline` setting let both audits pass without the registry, fixed by P1.16q;
+    the gate's test held to two choices of `between()` by P1.16r; four in the records; all on `fix/p1-16m-close`, merged after its *Full check*, pass 346.
+- **What is buildable now:** nothing without the owner. `fix/p1-16m-close`, which closes pass 345, is merged (pass 346).
+  (7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits`, the last step that needed no one, is merged (pass 344)."
   (7 Dec 2026, merged.) Was: "The one step left that needs no one is the merge of `ci/full-check-audits`, with its *Full check* (rule 7)."
   Every one of the 11 open plan tasks waits on the owner or on an outside answer (`grep -n "^- \[ \]" docs/06_Plan.md`): P4.31, P4.32, P8.1b, P8.65c, P8.91, P8.92,
   P8.96, P8.97, P8.99, P8.100 and P9.59 (*The open rows*). So do the 28 open owner actions and stage steps: A1 to A4, A6, A8, A11 to A16, A19 and A20;
@@ -297,7 +319,8 @@ until P1.4a and P1.15f (OD-131): a pull request starts no run now.
 
 1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean, then pull.
 2. Read `CLAUDE.md`, this file, and lines 1 to 30 of `docs/06_Plan.md` (its rules 1 to 11). Search the plan; don't read it whole: it has over 16,000 lines.
-3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026, after `ci/full-check-audits`' merge: 1580 tasks, all in the order).
+3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026, after `fix/p1-16m-close`'s merge: 1582 tasks, all in the order;
+   after `ci/full-check-audits`' merge, 1580, before P1.16q and P1.16r).
 4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`. On 6 December 2026 it is empty (`path left 0`): the HMRC path is built.
    To build other open tasks, name them after the number as its prelude (*What is buildable now*).
 5. A non-empty batch runs with the workflow `tools/plan-runner/build-hmrc-path.workflow`; the arguments are in `tools/plan-runner/README.md`.
@@ -306,7 +329,8 @@ until P1.4a and P1.15f (OD-131): a pull request starts no run now.
 
 ### The next tasks
 
-Nothing is buildable now without the owner (*What is buildable now*, *What waits, and on whom*); `ci/full-check-audits` is merged (pass 344).
+Nothing is buildable now without the owner (*What is buildable now*, *What waits, and on whom*); `fix/p1-16m-close` is merged (pass 346).
+(7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits` is merged (pass 344)."
 (7 Dec 2026, merged.) Was: "`ci/full-check-audits` waits only for its merge with a *Full check*."
 (7 Dec 2026, P1.16m and P1.16p built.) Was: "P1.16m is buildable now (*What is buildable now*); nothing else is (*What waits, and on whom*)."
 When an answer unblocks a task, build it on the branch its row names, or file a lettered task first (rule 2), and merge with a *Full check* (rule 7).
@@ -330,9 +354,12 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
   Deleting merged branches on GitHub is the owner's call (the session's attempt to delete one was refused, HTTP 403; *Loose ends*).
   Semgrep's scan needs Semgrep CE 1.186.0 on the PATH and the network: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`); without it the *Full check* fails.
   The audits need the npm registry: an audit that can't reach it fails the *Full check* too (`scripts/audit-gate.mjs`'s fault, exit 2).
+  (7 Dec 2026, P1.16q) Whatever npm's own `offline` setting says: each audit gives npm `--offline=false`; until then that setting let both pass without asking the registry (pass 345, A1).
 - **Merge messages:** every commit message ends with the two trailers. Finish a conflicted merge with `git commit --cleanup=strip -F <file>`, or delete git's `# Conflicts:` block from the message file,
   so the trailers stay last: `12b44b7`, `9b7a06f` and `57aac88` end with that block after them (pass 341, F4; git still finds both trailers). Pushed history is never rewritten.
 - **Reviews:** `CLAUDE.md` and plan rule 9 still pause the five-task review gate until the app is built (OD-64). Pass 142 was the clean-slate review since pass 46.
+  A review's or audit's row goes in `docs/PASSES.md` before its repair commits, each finding marked with where it goes; the commits that fix them are added to the row after them.
+  (7 Dec 2026, pass 345, A4: review 343's row followed its seven repair commits, as passes 337 to 339 did; pass 345's row came first, `0961047`.)
 
 ## What the owner needs to do
 
@@ -415,7 +442,9 @@ They are the owner's to remove if he wants; none was removed. `/home/user/wt-leg
 Merged on 7 December with pass 340, so safe to delete, on GitHub and here (none deleted): `ci/local-checks-semgrep` (`p4-e`), `fix/gcm-tag-length` (`p4-a`), `fix/scan-followups`,
 `fix/spellcheck-stat-test`, `fix/import-names-followups` (`p4-c`) and `chore/merge-local-checks` (`merge-lanes`). `p4-e` holds the real `node_modules` that `merge-lanes` links to: remove `merge-lanes` first.
 Merged on 7 December with pass 341's records, documents only: `fix/local-checks-close` (`p4-b`). `p4-b`'s `node_modules` links to the main checkout's.
-`p4-b` now holds `ci/full-check-audits`, merged on 7 December after pass 344, so safe to delete, on GitHub and here (not deleted). Was: "not yet merged".
+`p4-e` now holds `fix/p1-16m-close`, pass 345's repair, merged on 7 December after pass 346, so safe to delete on GitHub (not deleted); here, `merge-lanes` first, as above.
+`ci/local-checks-semgrep` is no longer checked out in any worktree (7 Dec 2026).
+`p4-b` now holds `ci/full-check-audits`, merged on 7 December after pass 344, so safe to delete, on GitHub and here (not deleted). (7 Dec 2026, merged.) Was: "not yet merged".
 
 **Decisions.** Every decision-table row but OD-123 and OD-125 to OD-130 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
 

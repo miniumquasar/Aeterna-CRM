@@ -6,7 +6,8 @@
  * The decision is tried on made-up reports shaped like npm 10's `npm audit --json` (copied from a
  * real run on 2 Dec 2026; the packages and ids are invented), and the command is run against a
  * stand-in `npm` that prints such a report, so its exit status is tried too: 0 passes, 1 fails,
- * 2 is a fault, and a fault never passes.
+ * 2 is a fault, and a fault never passes. P1.16q: each run gives npm --offline=false, so npm's own
+ * offline setting can't make it report nothing without asking the registry.
  */
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -487,6 +488,22 @@ describe('the command', () => {
     expect(whole.filter((a) => a.startsWith('--omit'))).toEqual([])
     expect(shipped).toEqual(expect.arrayContaining(['audit', '--json', '--omit=dev', '--include=optional', '--include=peer']))
     expect(shipped).not.toContain('--include=dev')
+  }, 30_000)
+
+  it("turns npm's offline setting off in each run, so npm asks the registry rather than report nothing (P1.16q)", () => {
+    // With npm_config_offline=true (or offline=true in an npmrc) npm audit asks no registry and prints a report with no
+    // vulnerability, exit 0: the gate passed it. An --offline=false on the command line beats both, as --include beats an omit.
+    const bin = standIn(report())
+    const list = listFile(listed('unpacker', 'GHSA-aa11-bb22-cc33'))
+    const offline = { npm_config_offline: 'true' }
+    expect(gate(bin, ['--exceptions', list], false, SCRIPT, offline).status).toBe(0)
+    expect(gate(bin, ['--omit=dev', '--exceptions', list], false, SCRIPT, offline).status).toBe(0)
+    const calls = readFileSync(join(bin, 'args.log'), 'utf8').trim().split(/\r?\n/).map((l) => l.trim().split(/\s+/))
+    expect(calls).toHaveLength(2)
+    for (const args of calls) {
+      expect(args).toContain('--offline=false')
+      expect(args.filter((a) => /^--(offline|prefer-offline)\b/.test(a))).toEqual(['--offline=false'])
+    }
   }, 30_000)
 
   it('decides when run through a symlinked folder (a junction on Windows), never exiting 0 without a word', () => {

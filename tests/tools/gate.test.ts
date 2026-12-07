@@ -13,7 +13,9 @@
  * script: the audit gate against a stand-in npm (as tests/tools/audit-gate.test.ts does), the scan in a made-up git
  * repository with refused files staged. A failing one prints the script's lines for what failed and what to do, and
  * an audit that can't reach the registry fails, with the script's reason. P1.16p: a failing scan shows each refused
- * file, one whose name starts with a space or holds a line break too.
+ * file, one whose name starts with a space or holds a line break too. P1.16r: through its last advice line, so a name
+ * holding a line break and those words cuts nothing short; a scan that prints no advice line shows its heading and
+ * every file, and one that prints no heading its last lines.
  */
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -235,7 +237,9 @@ describe('a secret scan that fails', () => {
     const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), HOME: join(top, 'home'), USERPROFILE: join(top, 'home') }
     // P1.16p: a name that starts with a space, and one with a line break in it (not on Windows, whose file names can't
     // hold one): neither is printed as a two-space item line, and git lists both before the other refused files.
-    const breakInName = process.platform === 'win32' ? [] : ['a\nb.pem']
+    // P1.16r: one whose second half starts with the advice line's words, before the other: the cut runs to the last
+    // advice line, so neither hides what follows.
+    const breakInName = process.platform === 'win32' ? [] : ['a\nRemove them from git.pem', 'a\nb.pem']
     const files = [' key.pem', ...breakInName, 'database-key.json', 'notes/.env', 'README.md']
     const texts: Record<string, string> = { 'database-key.json': '{}\n', 'notes/.env': 'NOT_A_KEY=1\n', 'README.md': '# Notes\n' }
     for (const path of files) writeFileSync(join(dir, path), texts[path] ?? 'not a key\n')
@@ -250,18 +254,39 @@ describe('a secret scan that fails', () => {
     const lines: string[] = []
     expect(runChecks([{ ...scan, commands: [['--input-type=module', '-e', code, '--', ...args]] }], (l: string) => lines.push(l))).toBe(1)
     expect(lines[0]).toMatch(/^FAIL {2}secret scan \(every tracked file\) {2}\d+\.\ds$/)
-    // In git's order, by byte: the space first, then the line break's first half under the two spaces and its second
-    // half on a line of its own, then the ordinary names.
+    // In git's order, by byte: the space first, then each line break's first half under the two spaces and its second
+    // half on a line of its own (R before b), then the ordinary names.
     expect(lines.slice(1)).toEqual(
       [
         `Secret scan: ${files.length - 1} file(s) must not be committed (CLAUDE.md, "Secrets and client data"):`,
         '   key.pem: a key or certificate file',
-        ...(breakInName.length > 0 ? ['  a', 'b.pem: a key or certificate file'] : []),
+        ...(breakInName.length > 0 ? ['  a', 'Remove them from git.pem: a key or certificate file', '  a', 'b.pem: a key or certificate file'] : []),
         '  database-key.json: the database key file',
         '  notes/.env: an environment file (.env files hold keys and passwords)',
         'Remove them from git (git rm --cached <file>).'
       ].map((l) => `    ${l}`)
     )
+  })
+
+  it('prints a scan with no advice line from its heading to its last file, and one with no heading by its last lines (P1.16r)', () => {
+    const scan = check('secret scan (every tracked file)')
+    // Stand-ins for the script: Node prints a line of its own first, then the given lines and a line break, and exits 1.
+    const standIn = (lines: string[]): string[] => ['-e', `console.log('(node) a warning'); console.error(${JSON.stringify(lines.join('\n'))}); process.exit(1)`]
+    const listing = [
+      'Secret scan: 2 file(s) must not be committed (CLAUDE.md, "Secrets and client data"):',
+      '  database-key.json: the database key file',
+      '  notes/.env: an environment file (.env files hold keys and passwords)'
+    ]
+    const noAdvice: string[] = []
+    expect(runChecks([{ ...scan, commands: [standIn(listing)] }], (l: string) => noAdvice.push(l))).toBe(1)
+    expect(noAdvice[0]).toMatch(/^FAIL {2}secret scan \(every tracked file\) {2}\d+\.\ds$/)
+    // The heading and every file, not the heading alone, and not the blank line after the last.
+    expect(noAdvice.slice(1)).toEqual(listing.map((l) => `    ${l}`))
+    // A crash before the heading: the last lines that are not blank, as for any check whose cut keeps nothing.
+    const crash = ['Error: git ls-files failed', '    at main (scripts/secret-scan.mjs:1:1)']
+    const noHeading: string[] = []
+    expect(runChecks([{ ...scan, commands: [standIn(crash)] }], (l: string) => noHeading.push(l))).toBe(1)
+    expect(noHeading.slice(1)).toEqual(['(node) a warning', ...crash].map((l) => `    ${l}`))
   })
 })
 
