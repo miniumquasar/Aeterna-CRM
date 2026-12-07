@@ -5,30 +5,24 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 
 ## Where the build stands (7 December 2026)
 
-- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `5b0395c`, the merge that joined `cc73a60` (P7.10g) and `bb739c1` (P1.15d).
-  The three lanes of the public-exposure audit of 6 December (pass 331) were combined on `chore/merge-public-audit` and merged with its *Full check*, pass 335:
-  `fix/practice-name-out` (P7.10b to P7.10h: the practice's name out of the code, the tests and the documents, and its own routes read from Firm details' *Firm name* or *Trading name*),
-  `fix/scan-and-codeql-alerts` (P1.3b and P1.3c, the secret scan widened; P1.15a to P1.15d, CodeQL's two alerts in shipped code fixed) and `docs/public-interval-6-dec` (documents only: A19, A20, OD-130, pass 331).
-  Passes 332 to 334 are the three lanes' reviews; every finding was fixed on its lane before the merge. The merge is `35afed4`.
-  Pass 336 audited that batch, `e541a92` to `35afed4`: its findings in documents were fixed on `docs/close-public-audit` (documents only, merged with `--no-ff` and no *Full check*, rule 7),
-  and the six in code were filed as P1.3d to P1.3f, P1.15e, P7.10i and P7.10j, not built (*The next tasks*).
-  Before them, the audit of 6 December's two branches were combined on `chore/merge-audit-gaps` and merged with pass 327,
-  and `docs/close-audit-gaps` and `docs/od-124-code-security` were merged with `--no-ff` and no *Full check*, as rule 7 allows a documents-only merge.
+- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `57aac88`, the last of the five merges on `chore/merge-local-checks`.
+  Five lanes of 7 December were combined on `chore/merge-local-checks`, from `a27e714`, and merged with its *Full check*, pass 340:
+  `ci/local-checks-semgrep` (OD-131 and OD-124's change to Semgrep: P1.4a and P9.9c, GitHub's workflows start only by hand; P1.15f, CodeQL's workflow removed;
+  P1.15g, a test that no workflow starts on its own; P1.16i to P1.16l, P1.16n and P1.16o, Semgrep CE 1.186.0 in the *Full check*),
+  `fix/gcm-tag-length` (P8.1aa, P8.1ca, P9.26b, P2.12b, P2.12c and P2.48d: Semgrep's five `gcm-no-tag-length` findings fixed; data sealed before still opens),
+  and pass 336's six code findings: `fix/scan-followups` (P1.3d to P1.3g, the secret scan and `.gitignore`), `fix/spellcheck-stat-test` (P1.15e)
+  and `fix/import-names-followups` (P7.10i, P7.10j and P6.21a, the screenshot scripts and the firm's names). Passes 337 to 339 are the lanes' reviews; every finding was fixed on its lane before the merge.
+  Before them, pass 336 audited the public-exposure batch, `e541a92` to `35afed4` (its three lanes merged with pass 335 as `35afed4`);
+  its findings in documents were fixed on `docs/close-public-audit` (documents only, merged with `--no-ff` and no *Full check*, rule 7), and its six in code are the follow-ups above.
   Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **In progress:** `ci/local-checks-semgrep`, from `a27e714`, pushed and not merged at this writing. It records the owner's two choices of 23:13 UTC on 6 December, OD-131 ("Local only (Recommended)")
-  and OD-124's change to Semgrep ("Swap in Semgrep (Recommended)"), closes A18 and brings A19 and A20 up to date; it builds P1.4a and P9.9c (GitHub's workflows start only by hand),
-  P1.15f (CodeQL's workflow removed) and P1.16i to P1.16l (Semgrep CE in the *Full check*), and files P1.16m. Its *Full check* fails only on Semgrep's five `gcm-no-tag-length` findings,
-  which `fix/gcm-tag-length`, a lane of its own, fixes: merge that first, or with it (*How the checks run*, below).
-  The branch's review (7 December, at `020e5cd`) found four things, each fixed on the branch: the scan could pass without scanning its scope (P1.16n),
-  any partly parsed file passed (P1.16o), no test held that no workflow starts on its own (P1.15g), and some lines here and in OD-131 were out of date.
-- **Last pass:** 336, the audit of the public-exposure batch at `35afed4`, a review, read only (*The public interval*, below): fourteen findings, one major, each recorded in `docs/PASSES.md` with where it went.
-  The last *Full check* is 335, of `chore/merge-public-audit` on `5d4b31a`, whose code the merge into the integration branch (`35afed4`) leaves unchanged.
-  `npm run gate -- --full` passed: typecheck, lint, the full `npm test` with coverage (296 files; 6,407 passed, 1 skipped, 7 todo of 6,415; every coverage floor held), the build and the bundle budget (the entry chunk 753,680 of 768,000 bytes).
+- **Last pass:** 340, the *Full check* of `chore/merge-local-checks` on `57aac88` (the commits after it change only `docs/**`). `npm run gate -- --full` passed: typecheck, lint,
+  the full `npm test` with coverage (297 files; 6,488 passed, 1 skipped, 7 todo of 6,496; every coverage floor held), the build, the bundle budget (the entry chunk 753,680 of 768,000 bytes)
+  and Semgrep CE 1.186.0 (74 rules, 997 files, no finding; 8 files parsed in part, each but for one `export type * from` line).
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
-  Before it, 332 to 334, the reviews of the three lanes (*The public interval*, below), and 331, the public-exposure audit of 6 December at `e541a92`, a review, read only: four sweeps, each checked by a skeptic.
-  Before that, 330, the review of `docs/od-124-code-security` (OD-124 (b), A18), and 329, the audit of 6 December at `e09f6e0`, a review, which also recorded 328, the review of `fix/sbom-guard-ollama-refusals`.
-  The *Full check* before 335 is 327, of `chore/merge-audit-gaps`'s merge.
-- **CI:** since OD-131 (6 December, 23:13 UTC) GitHub's workflows start only by hand (P1.4a, P9.9c, once `ci/local-checks-semgrep` is merged), and the *Full check* in the session is the gate.
+  Before it, 337 to 339, the lanes' reviews (four findings on `ci/local-checks-semgrep`, one major; none on `fix/gcm-tag-length`; three on the follow-ups),
+  and 336, the audit of the public-exposure batch at `35afed4`, a review, read only (*The public interval*, below), with 332 to 334, the reviews of that batch's lanes, and 331, the public-exposure audit.
+  The *Full check* before 340 is 335, of `chore/merge-public-audit`'s merge (`35afed4`).
+- **CI:** since OD-131 (6 December, 23:13 UTC) GitHub's workflows start only by hand (P1.4a, P9.9c, on the integration branch since pass 340's merge), and the *Full check* in the session is the gate.
   The history below is from before. The newest green `Build` run on the integration branch is push run 47699519304 on `e541a92`, at its second attempt (21:08 UTC), while the repository was public;
   before it, push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
   push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
@@ -43,11 +37,11 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   each run on GitHub's machines is refused the same way until the account's billing is fixed (`gh run list --limit 20`, in a checkout of this repository, lists them).
   A18 is closed (OD-124's change and OD-131): the checks no longer need GitHub; only the runs the release needs on Windows do, or the owner's own PC (*How the checks run*).
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
-- **Progress** (with `ci/local-checks-semgrep`): 1553 of 1571 plan tasks. Phase 1: 148 of 153; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110;
-  Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 137 of 139; Phase 8: 329 of 337; Phase 9: 71 of 72.
-  The seven open in Phases 1 and 7 wait on no one: six filed by pass 336 on 7 December, and P1.16m, filed by `ci/local-checks-semgrep`.
+- **Progress:** 1567 of 1579 plan tasks. Phase 1: 153 of 154; Phase 2: 85 of 85; Phase 3: 537 of 537; Phase 4: 108 of 110;
+  Phase 5: 90 of 90; Phase 6: 52 of 52; Phase 7: 139 of 139; Phase 8: 331 of 339; Phase 9: 72 of 73.
+  The one open in Phase 1, P1.16m, filed by `ci/local-checks-semgrep`, waits on no one.
   The owner's actions and the stage steps (*Build order*): 16 of 44 (A19 and A20 added on 6 December; A18 closed on 6 December).
-- **Done since 17 November 2026 (passes 240 to 336):**
+- **Done since 17 November 2026 (passes 240 to 340):**
   - the owner restored GitHub billing on 22 November (OD-18), and from P4.24 every push ran the checks on Linux and on Windows, until P1.4a (OD-131). CI was not green since without a break (each run read with `gh run view`):
     both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
     from 22:57 UTC on 22 November (45080532369, on `fix/screen-states`) GitHub refused every job for the Actions budget: on the integration branch from 23:18 UTC until 19:23 UTC on 23 November (push runs 45082509215 to 45248410417),
@@ -70,10 +64,11 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   - on 7 December the audit's three lanes, reviewed (passes 332 to 334) and merged (pass 335): the practice's name out of the code, tests and documents (P7.10b to P7.10h),
     the secret scan widened to other spreadsheets, databases, key files, tokens, backups and saved import reports (P1.3b, P1.3c), and CodeQL's two shipped alerts fixed (P1.15a to P1.15d);
     then the audit of that batch (pass 336), whose findings in documents were fixed and whose six in code were filed (P1.3d to P1.3f, P1.15e, P7.10i, P7.10j);
-  - the owner's OD-131 and OD-124's change to Semgrep (6 December, 23:13 UTC), built on `ci/local-checks-semgrep` (*In progress*, *How the checks run*).
-- **What is buildable now:** the six tasks pass 336 filed, P1.16m once `ci/local-checks-semgrep` is merged, and nothing else without the owner. `next_runs.py` lists only the HMRC path, which is built, so name them as its prelude:
-  `python3 tools/plan-runner/next_runs.py 32 P1.3d P1.3e P1.3f P1.15e P7.10i P7.10j` gives three runs, `fix/scan-followups` (P1.3d to P1.3f), `fix/spellcheck-stat-test` (P1.15e)
-  and `fix/import-names-followups` (P7.10i, P7.10j); P1.16m is on `ci/full-check-audits`. Each branch merges with a *Full check*. Every other open task waits on the owner or on an outside answer, as below.
+  - the owner's OD-131 and OD-124's change to Semgrep (6 December, 23:13 UTC), built on `ci/local-checks-semgrep` (*How the checks run*), with Semgrep's five findings fixed
+    on `fix/gcm-tag-length` and pass 336's six follow-ups on three branches; reviewed (passes 337 to 339) and merged (pass 340).
+- **What is buildable now:** P1.16m (the *Full check* runs the secret scan over every tracked file and the two dependency audits, as CI's `checks` job did on every push until P1.4a),
+  and nothing else without the owner. `next_runs.py` lists only the HMRC path, which is built, so name it as its prelude:
+  `python3 tools/plan-runner/next_runs.py 32 P1.16m` gives one run, `ci/full-check-audits` (P1.16m), which merges with a *Full check*. Every other open task waits on the owner or on an outside answer, as below.
 
 ### What waits, and on whom
 
@@ -123,13 +118,8 @@ Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/
 - **P8.100**, the production pilot: waits on P8.97 and on a practice using the app (S6.1 to S6.4). Then shadow mode for at least 14 days and 10 runs, and the pilot at 5, 25 and all clients, each recorded.
 - **P9.59**, the network folder switched on: waits on A14 (an x86-64 Synology "Plus" NAS) and A15 (a spare Windows PC and a Mac).
   Its branch `feat/network-folders-on` merges only after the owner's Installer pass with two PCs on that NAS.
-- **P1.3d to P1.3f**, filed by pass 336 (its S2, S3 and S1): the secret scan refuses Excel's binary and template workbooks, `.tsv`, SQLite's other files and other key stores;
-  a test holds the import report generators' exception to their exact paths; and `.gitignore` lists every kind the scan refuses by name. Code, on `fix/scan-followups`; waits on no one.
-- **P1.15e**, filed by pass 336 (its C1): a test that an error measuring the profile's dictionary, other than a missing file, is thrown. On `fix/spellcheck-stat-test`; waits on no one.
 - **P1.16m**, filed by `ci/local-checks-semgrep` (OD-131): the *Full check* runs the secret scan over every tracked file and the two dependency audits, which CI's `checks` job ran on every push until P1.4a.
-  On `ci/full-check-audits`; waits on that branch's merge.
-- **P7.10i** and **P7.10j**, filed by pass 336 (its N1 and M7): the import screenshot script's workbook given a made-up name, and a test that the logins read passes the firm's names
-  to the adapter. On `fix/import-names-followups`; wait on no one.
+  On `ci/full-check-audits`, cut from the integration branch; waits on no one since `ci/local-checks-semgrep` was merged (pass 340).
 
 The open stage steps (*Build order* → *Owner actions and stage steps*):
 
@@ -178,7 +168,7 @@ Each open question, and where it is recorded:
   the share link to A19 (this lane replaced it in the folder's `README.md` with plain words); settings to A20; `recovered-from-claude-chat/` to OD-130.
 - **The audit of that batch** (pass 336, 7 December, at `35afed4`): no private name, address or number, and no share link, in any line or message the batch added; fourteen findings.
   The major one: the batch's lanes had saved the protected words as grep pattern files in the session's scratchpad, outside the repository; the nine files were deleted (*Privacy searches*).
-  The documents' findings were fixed on `docs/close-public-audit`; the six in code are P1.3d to P1.3f, P1.15e, P7.10i and P7.10j.
+  The documents' findings were fixed on `docs/close-public-audit`; the six in code are P1.3d to P1.3f, P1.15e, P7.10i and P7.10j, built and merged with pass 340 (with P1.3g and P6.21a, their review's).
 - **What was visible while it was public:**
   - every branch, its history and pull request #1: the practice's name in code, tests and documents, the owner's name in two tests, and the claude.ai share link (A19);
   - the owner's personal email address, as author or committer of 7 commits: the root of every branch but the archive, five on the archive branch, and GitHub's test merge of pull request #1.
@@ -259,7 +249,7 @@ until P1.4a and P1.15f (OD-131): a pull request starts no run now.
 
 1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean, then pull.
 2. Read `CLAUDE.md`, this file, and lines 1 to 30 of `docs/06_Plan.md` (its rules 1 to 11). Search the plan; don't read it whole: it has over 16,000 lines.
-3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026, with `ci/local-checks-semgrep`: 1568 tasks, all in the order).
+3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026, after pass 340: 1579 tasks, all in the order).
 4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`. On 6 December 2026 it is empty (`path left 0`): the HMRC path is built.
    To build other open tasks, name them after the number as its prelude (*What is buildable now*).
 5. A non-empty batch runs with the workflow `tools/plan-runner/build-hmrc-path.workflow`; the arguments are in `tools/plan-runner/README.md`.
@@ -268,7 +258,7 @@ until P1.4a and P1.15f (OD-131): a pull request starts no run now.
 
 ### The next tasks
 
-The six tasks pass 336 filed are buildable now (*What is buildable now*); nothing else is (*What waits, and on whom*).
+P1.16m is buildable now (*What is buildable now*); nothing else is (*What waits, and on whom*).
 When an answer unblocks a task, build it on the branch its row names, or file a lettered task first (rule 2), and merge with a *Full check* (rule 7).
 An owner action or stage step is ticked in *Owner actions and stage steps* with its date.
 
@@ -282,8 +272,9 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 - **Checks:** a task runs `npm run gate` (typecheck, lint and the tests related to what it changed).
   A branch's merge runs `npm run gate -- --full` (with the full `npm test`, the app build, since P4.28g the bundle budget, and since P1.16l Semgrep's scan) and `npm run smoke -- --flows` when a screen changed.
   Both print one line for each check and only a failing check's failing lines (P1.16h, `docs/BUILDING.md`). The *Full check* is the gate (OD-131, *How the checks run*).
-  No push of a branch that holds P1.4a's `build.yml` starts a run on GitHub. A branch cut before it still starts a `Build` run on each push, refused for billing in seconds
-  (47737113509 on `fix/gcm-tag-length`, 47739030844, 47739472193 and 47740676774 on 7 December), until it is merged with the integration branch after this branch.
+  No push of a branch that holds P1.4a's `build.yml`, on the integration branch since pass 340's merge, starts a run on GitHub; cut each branch from the integration branch.
+  A branch cut before it still starts a `Build` run on each push, refused for billing in seconds (on 7 December: 47737113509 on `fix/gcm-tag-length`,
+  47739030844, 47739472193 and 47740676774 on the follow-up lanes, and 47744203683 and 47745032246 after their reviews).
   Semgrep's scan needs Semgrep CE 1.186.0 on the PATH and the network: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`); without it the *Full check* fails.
 - **Reviews:** `CLAUDE.md` and plan rule 9 still pause the five-task review gate until the app is built (OD-64). Pass 142 was the clean-slate review since pass 46.
 
@@ -331,7 +322,7 @@ and is the gate; GitHub's automatic runs are switched to manual-only, so nothing
   `npm run semgrep`, and the last check of `npm run gate -- --full` (P1.16i to P1.16o, `04_TRD.md` §12.8). Install it once: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`).
   A finding fails it; mark one reviewed only with the reason and `// nosemgrep: <rule>`. So does a file in its scope it did not scan (P1.16n), or a line it skipped that is not a type re-export (P1.16o).
   The scope is set in `scripts/semgrep.mjs` alone: `.semgrepignore` holds only comments, which turns Semgrep's own list of skipped folders off; add no pattern to it.
-- Its first scan (7 December, at `a27e714`) found seven: five `gcm-no-tag-length` (AES-GCM decryption without the tag length), fixed on `fix/gcm-tag-length`,
+- Its first scan (7 December, at `a27e714`) found seven: five `gcm-no-tag-length` (AES-GCM decryption without the tag length), fixed on `fix/gcm-tag-length` (merged with pass 340, whose scan found nothing),
   and two requests to the app's own DevTools address in the Windows release scripts, marked reviewed (P1.16j). One file it could not parse was renamed out of the problem (P1.16k).
 - A run on GitHub's machines still needs the account's billing fixed: the Windows installer built on GitHub and CI on the release commit (P4.31, P4.32), a *Windows acceptance* run (P9.9a, P5.40a) and P8.96's weekly job.
   Until then they wait on him, or run on his own Windows PC (`RELEASING.md` §2). What CI ran on every push that the *Full check* doesn't yet, the secret scan over every tracked file and the two audits, is P1.16m.
@@ -345,13 +336,13 @@ first push run 47684560853 on `432415f`, then 47684601008 and 47684606089 on `91
 That evening the repository was public for a short while, and standard runners are free on a public repository (GitHub Docs, *GitHub Actions billing*), so jobs ran (47699519304).
 Private again, the refusals came back (47712654358, 22:51 UTC): the payment is still to be fixed.
 The budget may need raising for the Windows runs, because Windows minutes count double. In push run 47656725947 the Linux leg took 17.3 minutes and the Windows leg 23.4, about 64 minutes of the budget.
-Until this branch's `build.yml` (P1.4a) is on the integration branch, pull request #1 runs the same again for each push there; after it, a pull request starts nothing.
+Until P1.4a's `build.yml` reached the integration branch (pass 340's merge), pull request #1 ran the same again for each push there; since then a pull request starts nothing.
 A run started by hand with the installers adds the installer job (26.6 minutes in run 47637620776, about 53 more). This session cannot read the account's usage: it is under Settings → Billing and licensing.
 Since OD-131 a refusal for billing stops no work: the *Full check* in the session is the gate. Only the runs the release needs on GitHub's Windows machines wait for the owner to fix the billing, or run on his own PC.
 
 **CodeQL (OD-124), removed.** `.github/workflows/codeql.yml` ran on every push to the integration branch and every pull request from P1.15 until P1.15f (7 December 2026).
 It passed once in 360 runs, push run 47699519278 on `e541a92`, while the repository was public: code scanning is not enabled on this private repository, and its terms needed a paid licence.
-The last two, on `a27e714` (01:18 UTC on 7 December, push 47728158202 and pull request 47728166109), were refused for billing before this branch began (`gh api`, 7 December).
+The last two, on `a27e714` (01:18 UTC on 7 December, push 47728158202 and pull request 47728166109), were refused for billing before `ci/local-checks-semgrep` began (`gh api`, 7 December).
 The owner first decided (b), "I'll buy Code Security" (A18), then changed OD-124 to Semgrep that night (*How the checks run*); A18 is closed. OD-124's row keeps the old decision after *Was*,
 P1.15 carries dated notes, and `04_TRD.md` §12.6 item 6 keeps the 40 alerts its check posted, two in shipped code, fixed by P1.15a to P1.15d.
 
@@ -360,6 +351,8 @@ P1.15 carries dated notes, and `04_TRD.md` §12.6 item 6 keeps the 40 alerts its
 
 **Worktrees on this machine.** `/home/user` holds 24 worktrees of `/home/user/aterna-crm` besides its main checkout (`git worktree list`), all on merged branches, with three scratch folders and a clone of `main` in `/home/user/aeterna-crm`.
 They are the owner's to remove if he wants; none was removed. `/home/user/wt-legal` has 155 staged, uncommitted changes on `docs/hmrc-production-readiness`: look before removing it.
+Merged on 7 December with pass 340, so safe to delete, on GitHub and here (none deleted): `ci/local-checks-semgrep` (`p4-e`), `fix/gcm-tag-length` (`p4-a`), `fix/scan-followups`,
+`fix/spellcheck-stat-test`, `fix/import-names-followups` (`p4-c`) and `chore/merge-local-checks` (`merge-lanes`). `p4-e` holds the real `node_modules` that `merge-lanes` links to: remove `merge-lanes` first.
 
 **Decisions.** Every decision-table row but OD-123 and OD-125 to OD-130 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
 
