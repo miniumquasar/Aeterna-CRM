@@ -94,8 +94,6 @@ const MAX_FAILURES = 5
 const PAUSE_MS = 30_000
 const VERIFIER_LABEL = 'aeterna-vault-verifier-v1'
 const SEALED_PREFIX = 'vault1:'
-/** A sealed value's GCM tag, bytes 12 to 27 after its 12-byte IV: the only length it is opened with. */
-const TAG_BYTES = 16
 const SETTINGS_GROUP = 'vault'
 
 let kdfForNewKeys: KdfParams = DEFAULT_KDF
@@ -255,7 +253,7 @@ export function vaultUnlocked(db: Db, now: Date): boolean {
 
 function seal(key: Buffer, aad: string, plaintext: string): string {
   const iv = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_BYTES })
+  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
   cipher.setAAD(Buffer.from(aad, 'utf8'))
   const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
   return SEALED_PREFIX + Buffer.concat([iv, cipher.getAuthTag(), ct]).toString('base64')
@@ -266,8 +264,7 @@ function open(key: Buffer, aad: string, stored: string): string | null {
   const raw = Buffer.from(stored.slice(SEALED_PREFIX.length), 'base64')
   if (raw.length < 28) return null
   try {
-    // The tag's length is fixed here, so a shorter one is refused rather than checked only as far as it goes.
-    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12), { authTagLength: TAG_BYTES })
+    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12), { authTagLength: 16 })
     decipher.setAAD(Buffer.from(aad, 'utf8'))
     decipher.setAuthTag(raw.subarray(12, 28))
     return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')
