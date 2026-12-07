@@ -9,6 +9,8 @@ import { createCipheriv, createDecipheriv, createPrivateKey, generateKeyPairSync
 import { rawPublicKey, toBase64Url } from '../../src/main/licence/ed25519'
 
 export const MIN_PASSPHRASE_LENGTH = 12
+/** The GCM tag's length in bytes: the only length a key file is opened with. */
+const TAG_BYTES = 16
 
 export interface VaultFile {
   format: 'aeterna-licence-signing-key'
@@ -40,7 +42,7 @@ export function createVault(keyId: number, passphrase: string, cost: { N: number
   const kdf = { name: 'scrypt' as const, ...cost, salt: randomBytes(16).toString('base64') }
   const base = { format: 'aeterna-licence-signing-key' as const, version: 1 as const, keyId, publicKey: toBase64Url(rawPublicKey(privateKey)), createdAt: now.toISOString(), kdf }
   const iv = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', derive(passphrase, kdf), iv)
+  const cipher = createCipheriv('aes-256-gcm', derive(passphrase, kdf), iv, { authTagLength: TAG_BYTES })
   cipher.setAAD(header(base))
   const data = Buffer.concat([cipher.update(privateKey.export({ format: 'der', type: 'pkcs8' })), cipher.final()])
   return { ...base, cipher: { name: 'aes-256-gcm', iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64') }, data: data.toString('base64') }
@@ -50,9 +52,12 @@ export function createVault(keyId: number, passphrase: string, cost: { N: number
 export function openVault(vault: VaultFile, passphrase: string): KeyObject {
   let der: Buffer
   try {
-    const decipher = createDecipheriv('aes-256-gcm', derive(passphrase, vault.kdf), Buffer.from(vault.cipher.iv, 'base64'))
+    // The tag comes from the file, so its length is checked and fixed: Node would otherwise take a shorter one and check only that much.
+    const tag = Buffer.from(vault.cipher.tag, 'base64')
+    if (tag.length !== TAG_BYTES) throw new Error('The tag is not 16 bytes')
+    const decipher = createDecipheriv('aes-256-gcm', derive(passphrase, vault.kdf), Buffer.from(vault.cipher.iv, 'base64'), { authTagLength: TAG_BYTES })
     decipher.setAAD(header(vault))
-    decipher.setAuthTag(Buffer.from(vault.cipher.tag, 'base64'))
+    decipher.setAuthTag(tag)
     der = Buffer.concat([decipher.update(Buffer.from(vault.data, 'base64')), decipher.final()])
   } catch {
     throw new Error('Wrong passphrase, or the key file has been altered')

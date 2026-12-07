@@ -69,6 +69,19 @@ describe('the signing key file', () => {
     expect(() => openVault({ ...v, publicKey: DEVELOPMENT_PUBLIC_KEY }, 'correct horse battery staple')).toThrow()
     expect(() => createVault(0, 'too short', CHEAP)).toThrow(/at least 12/)
   })
+
+  it('refuses a key file whose tag is not 16 bytes, cut short or made longer', () => {
+    const v = createVault(0, 'correct horse battery staple', CHEAP)
+    const tag = Buffer.from(v.cipher.tag, 'base64')
+    expect(tag).toHaveLength(16)
+    // Node takes a GCM tag of 4, 8 or 12 to 16 bytes and checks only that many, unless the length is fixed.
+    for (const length of [4, 8, 12, 15, 17]) {
+      const changed = length < tag.length ? tag.subarray(0, length) : Buffer.concat([tag, Buffer.alloc(length - tag.length)])
+      const edited = { ...v, cipher: { ...v.cipher, tag: changed.toString('base64') } }
+      expect(() => openVault(edited, 'correct horse battery staple'), `a ${length}-byte tag`).toThrow('Wrong passphrase, or the key file has been altered')
+    }
+    expect(openVault(v, 'correct horse battery staple').asymmetricKeyType).toBe('ed25519')
+  })
 })
 
 describe('the issue register', () => {

@@ -9,7 +9,10 @@
  * file, a PEM private key in any file, an Ed25519 private key in base64 outside
  * the development key's folder, and a GitHub token. Since P1.3c, the app's own
  * copies of client data: a backup (.aeterna, and .aeterna.partial while it is
- * written) and a saved import report.
+ * written) and a saved import report. Since P1.3d, the neighbours of what it
+ * refused by name: Excel's binary and template workbooks, a TSV export, SQLite's
+ * other files and other key stores. Since P1.3g, Excel's older template workbook
+ * (.xlt) and LibreOffice's template and flat spreadsheets (.ots, .fods).
  *
  *   node scripts/secret-scan.mjs          staged files (as staged, from the index)
  *   node scripts/secret-scan.mjs --all    every tracked file (as in the working tree)
@@ -31,12 +34,23 @@ const SIGNING_KEY_FORMAT = 'aeterna-licence-signing-key'
 const SHEET_WARNING = ['Keep this sheet', 'sealed and locked away'].join(' ')
 /** The templates that draw those sheets: they hold the warning but never a key. */
 const SHEET_TEMPLATES = new Set(['src/main/security/recovery-sheet.ts', 'src/main/references/vault-sheet.ts'])
-/** The master workbook (.xlsx, .xlsm) and the other forms a client list is saved in; Numbers is checked by name (a file or a folder). */
-const WORKBOOK = new Set(['.xlsx', '.xlsm', '.xls', '.ods'])
-/** SQLite's files: the database and the journals beside it (the app's is aeterna.db). */
-const DATABASE = new Set(['.db', '.db-wal', '.db-shm', '.db-journal', '.sqlite', '.sqlite3'])
-/** Key and certificate files: PEM, a bare private key, PKCS #12 (the Windows code-signing certificate). */
-const KEY_FILE = new Set(['.pem', '.key', '.p12', '.pfx'])
+/**
+ * The master workbook (.xlsx, .xlsm), Excel's binary and template workbooks (.xlt the older template),
+ * and the other forms a client list is saved in (LibreOffice's template and flat spreadsheet beside .ods);
+ * Numbers is checked by name (a file or a folder).
+ */
+const WORKBOOK = new Set(['.xlsx', '.xlsm', '.xls', '.xlsb', '.xltx', '.xltm', '.xlt', '.ods', '.ots', '.fods'])
+/** Exports of client data as delimited text. */
+const EXPORT = new Set(['.csv', '.tsv'])
+/** SQLite's databases (the app's is aeterna.db) under each name they are given, and the journals beside each. */
+const DATABASE = new Set(
+  ['.db', '.db3', '.sqlite', '.sqlite3'].flatMap((db) => ['', '-wal', '-shm', '-journal'].map((journal) => `${db}${journal}`))
+)
+/**
+ * Key and certificate files: PEM, a bare private key, PKCS #12 (the Windows code-signing certificate), and
+ * other key stores: a KeePass vault, a PuTTY private key, a Java key store.
+ */
+const KEY_FILE = new Set(['.pem', '.key', '.p12', '.pfx', '.kdbx', '.ppk', '.jks', '.keystore'])
 /** A PEM private key of any kind: PKCS #8, RSA, EC, OpenSSH, encrypted, or PGP's block. */
 const PEM_PRIVATE_KEY = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/
 /**
@@ -79,7 +93,7 @@ function reasonToRefuse(path, content) {
   if (WORKBOOK.has(ext) || p.split('/').some((part) => part.toLowerCase().endsWith('.numbers'))) {
     return 'a spreadsheet (the master workbook is never committed)'
   }
-  if (ext === '.csv') return 'a CSV file (an export of client data is never committed)'
+  if (EXPORT.has(ext)) return 'a CSV file (an export of client data is never committed)'
   if (ext === '.pdf') return 'a PDF (the recovery and vault sheets are saved as PDFs)'
   if (DATABASE.has(ext)) return 'a database file (the practice’s data is never committed)'
   if (BACKUP_ENDINGS.some((ending) => name.endsWith(ending))) return 'an AETERNA CRM backup (the practice’s data is never committed)'

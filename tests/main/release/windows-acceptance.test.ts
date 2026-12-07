@@ -68,6 +68,14 @@ describe('finding the installed app', () => {
   })
 })
 
+describe('the workflow (P9.9c)', () => {
+  it('starts only by hand or by a push to ci/windows-acceptance, so a push to a merged feature branch queues nothing (OD-131)', () => {
+    const wf = readFileSync(join(root, '.github/workflows/windows-acceptance.yml'), 'utf8')
+    expect(wf).toContain('\non:\n  workflow_dispatch:\n  push:\n    branches:\n      - ci/windows-acceptance\n\npermissions:\n')
+    expect(wf.match(/^on:/gm)).toHaveLength(1)
+  })
+})
+
 describe('Defender', () => {
   it('passes only with real-time protection on', () => {
     expect(judgeDefender('{"RealTimeProtectionEnabled":true,"AntivirusEnabled":true,"AMServiceEnabled":true,"AMRunningMode":"Normal"}').status).toBe(PASS)
