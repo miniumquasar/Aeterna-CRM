@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/merge-local-checks`, from the integration branch at `a27e714`, combining the five lanes; the app's code is as at the fifth merge · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/merge-local-checks`, from the integration branch at `a27e714`, combining `ci/local-checks-semgrep`, `fix/gcm-tag-length`, `fix/scan-followups`, `fix/spellcheck-stat-test` and `fix/import-names-followups`; the app's code is as at `57aac88`, the merge of the last · **Last recorded pass:** 340, on `57aac88` (the full check of `chore/merge-local-checks`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
