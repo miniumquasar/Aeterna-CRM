@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/local-checks-semgrep`, from the integration branch at `a27e714`; the app's code is as at `1830f9e` · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `ci/local-checks-semgrep`, from the integration branch at `a27e714`; the app's code is as at `a52f4b8` · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -36,7 +36,7 @@
 
 | Phase | Scope | Progress |
 |---|---|---|
-| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 147 of 153 done |
+| 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 148 of 153 done |
 | 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 82 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 137 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 329 of 337 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 71 of 72 done |
-| **All** | | **1552 of 1571 done** |
+| **All** | | **1553 of 1571 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -1038,7 +1038,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Commit: `ci(security): remove CodeQL's workflow, which Semgrep in the Full check replaces`
   - Note: Built: `.github/workflows/codeql.yml` is deleted; no workflow, test or script names it. `04_TRD.md` §9.15, §12.6 item 6, GAP-TRD-21's heading and the GAP register's row say it is removed (OD-124, changed by the owner on 6 Dec 2026, 23:13 UTC), why and that Semgrep CE in the *Full check* scans instead (P1.16i to P1.16l), each keeping the old text after "Until P1.15f this read"; P1.15 has a dated note. `docs/HANDOVER.md` and `docs/RELEASING.md` are brought current with the branch's handover commit. `git grep -n -i codeql` (outside `recovered-from-claude-chat` and `docs/PASSES.md`) then lists only past records, the decisions that changed it, the handover until that commit, and the two citations in `src/renderer/src/stores/router.ts` and `tests/main/release/spellcheck.test.ts`. Gates on a3eea54: `npm run typecheck` and `npm run lint` pass; `npm test -- tests/main/release`: 10 files, 134 tests pass.
 
-- [ ] P1.15g Hold that no workflow starts on its own
+- [x] P1.15g Hold that no workflow starts on its own — a52f4b8
   - Why: the review of `ci/local-checks-semgrep` at `020e5cd` (7 Dec 2026, finding L3): no test held OD-131's outcome across `.github/workflows/`. `packaging.test.ts` holds `build.yml`'s `on:` block and `windows-acceptance.test.ts` that file's, but nothing checked that no workflow starts on a pull request or an ordinary push: with `.github/workflows/codeql.yml` restored from `a27e714` (a pull request and a push to the integration branch or `main` start it), `vitest run tests/main/release tests/tools tests/repo tests/docs` still passed (21 files, 535 tests), so reverting P1.15f, or adding a workflow that starts by itself, would pass every gate.
   - Files: `tests/main/release/workflow-gates.test.ts`
   - Depends on: P1.4a, P1.15f, P9.9c, OD-131
@@ -1046,6 +1046,7 @@ Gates and CI first (nothing else can be called complete without them), then depe
   - Verify: `npm test -- tests/main/release/workflow-gates.test.ts`, `npm run typecheck`, `npm run lint`; the test run once with `codeql.yml` restored from `a27e714` in a scratch worktree fails
   - Branch: `ci/local-checks-semgrep`
   - Commit: `test(release): hold that no workflow starts on its own`
+  - Note: Built: `tests/main/release/workflow-gates.test.ts` has a block of three tests. The first lists `.github/workflows/` and holds that it is `build.yml`, `hmrc-sandbox.yml` and `windows-acceptance.yml` alone. The second reads each file's `on:` with a small reader of its own (no YAML library: the text after `on:` on its line, the events of its block, and the filters under `push`, from a flow list or `- item` lines) and holds that `on:` is a block, that its events are `workflow_dispatch` and `push`, with `schedule` in `hmrc-sandbox.yml` alone, and that `push` holds only `branches: [<its own ci/ branch>]`, with `tags: ['v*']` in `build.yml`; so `pull_request`, `pull_request_target`, `workflow_run`, a `branches-ignore` or another branch fail it. The third holds the reader on CodeQL's removed `on:` block, an inline `on: [push, pull_request]` and a branch list in `- item` lines. The header says what it holds (OD-131). Gates on a52f4b8: `npm run gate` passes (typecheck 6.1 s, lint 1.8 s, the tests related to 10 changed files 147.9 s); `npm test -- tests/main/release/workflow-gates.test.ts`: 5 tests pass. Tried once in the working tree, each file put back after: with `.github/workflows/codeql.yml` restored from `a27e714` the folder's test fails (1 of 5); with `build.yml` as at `a27e714` (a push to any branch, pull requests) the triggers' test fails, and the conditions' test with it (2 of 5).
 
 ### 1C. Repository hygiene and documentation
 
