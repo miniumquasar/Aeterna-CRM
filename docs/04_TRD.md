@@ -614,7 +614,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 
 Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
 
-**GAP-TRD-10 (low).** All work runs on the main process thread. That includes synchronous SQLite (better-sqlite3), synchronous `scryptSync` for passwords (code comment: "about 100 ms", `src/main/auth/passwords.ts:21`), and the vault key (N = 2¹⁷, "about half a second", `src/main/references/vault.ts:91-92`). While these run, IPC and window events wait. **Target:** move key derivation to `crypto.scrypt` (async) or a worker, and record a main-thread budget in `06_Plan` (for example, no IPC handler over 200 ms on the 940-client data set in PRD level 6). P4.10 holds every list and summary read to 200 ms in a test (§6.4), the figure the owner confirmed on 3 Dec 2026.
+**GAP-TRD-10 (low).** All work runs on the main process thread. That includes synchronous SQLite (better-sqlite3), synchronous `scryptSync` for passwords (code comment: "about 100 ms", `src/main/auth/passwords.ts:21`), and the vault key (N = 2¹⁷, "about half a second", `src/main/references/vault.ts:91-92`). While these run, IPC and window events wait. **Target:** move key derivation to `crypto.scrypt` (async) or a worker, and record a main-thread budget in `06_Plan` (for example, no IPC handler over 200 ms on the 1,000-client data set in PRD level 6). P4.10 holds every list and summary read to 200 ms in a test (§6.4), the figure the owner confirmed on 3 Dec 2026.
 
 ### 6.4 Main-thread budget for list and summary reads
 

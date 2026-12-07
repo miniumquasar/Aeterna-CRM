@@ -18,7 +18,7 @@
 
 ### 1.1 The problem
 
-Small UK accounting practices hold, for every client, a large and sensitive set of records: Companies House and HMRC references, statutory deadlines, AML due diligence, agent authorisations and government sign-ins, work in progress, invoices, and correspondence. In the practice this product was built for, that lived in a master Excel workbook of 14 data sheets keyed by `CLIENT_ID` (`src/main/import/adapters/master-workbook.ts:2`), with plain-text passwords in it (the import leaves them out: `docs/DOMAINS.md`, import). The release plan's own reading of that workbook found 337 overdue deadlines, the oldest 651 days late, and no person, fee or invoice on any client (`recovered-from-claude-chat/RELEASE_PLAN.md`, "Kept in mind for later").
+Small UK accounting practices hold, for every client, a large and sensitive set of records: Companies House and HMRC references, statutory deadlines, AML due diligence, agent authorisations and government sign-ins, work in progress, invoices, and correspondence. Many keep them in a master Excel workbook. The one this product imports first, the practice's master workbook, has 14 data sheets keyed by `CLIENT_ID` (`src/main/import/adapters/master-workbook.ts:2`), and such a workbook can hold passwords as well (the import leaves them out: `docs/DOMAINS.md`, import). The release plan's own reading of the practice's master workbook found many deadlines long overdue and no person, fee or invoice on any client (`recovered-from-claude-chat/RELEASE_PLAN.md`, "Kept in mind for later").
 
 The practice needs one place that works out deadlines from the statutory rules, shows who is responsible, keeps AML and the audit trail defensible, and keeps the data on the practice's own computer.
 
@@ -532,7 +532,7 @@ Measurable in a local-first app with no telemetry. "Source" says where the numbe
 | M-05 | Lint warnings | `npm run lint` | 0 (passes 14, 16, 18) | Current |
 | M-06 | Installer integrity | SHA-256 in `SHA256SUMS.txt` and `docs/PASSES.md`; fuses and asar tamper check (`scripts/release/`) | Recorded for every release | Current |
 | M-07 | Automated accessibility violations | `npm run smoke`: an axe scan of every route in Day and Night, WCAG 2.0, 2.1 and 2.2 at A and AA, failing on serious or critical (P4.13; `test-results/smoke/axe.json`); none measured before (GAP-03) | 0 serious (proposed); 0 serious or critical on 54 route scans on 5 Dec 2026 (P4.13a, P4.13b) | Current |
-| M-08 | Start-up time and largest lists on a modest PC with 940 clients | Per-step durations in `logs/startup.log` (`src/main/startup/steps.ts`); release plan Level 6 | Proposed: start-up under 10 s, lists under 1 s | **Target** (no measurement recorded) |
+| M-08 | Start-up time and largest lists on a modest PC with a practice's full client list (1,000 clients) | Per-step durations in `logs/startup.log` (`src/main/startup/steps.ts`); release plan Level 6 | Proposed: start-up under 10 s, lists under 1 s | **Target** (no measurement recorded) |
 | M-09 | Client search at scale | `tests/main/clients/list.test.ts:105`: search across 5,000 clients | < 1,500 ms | Current |
 
 ### 5.2 Practice outcomes (per installation, from the practice's own database)
@@ -652,7 +652,7 @@ From `recovered-from-claude-chat/RELEASE_PLAN.md`; status from code and `docs/PA
 | 3 | Security, data integrity, licence | Current; vendor key id 0 trusted (pass 18) |
 | 4 | UX a practice needs (navigation, people, edit flows, notifications, risk, forecast, security, registers) | Current (passes 2–16) |
 | 5 | Windows build; Mac configured | Windows x64 installer built on Linux (passes 17, 19), unsigned. **Target:** CI workflow `.github/workflows/build.yml` run (reported never run); real-Windows install, upgrade and uninstall checks; macOS configured, not built (GAP-12) |
-| 6 | Prove it: pilot on the practice's real data, performance with 940 clients, restore / licence / vault drills | **Target**: no record of the pilot or drills in the repository (GAP-13) |
+| 6 | Prove it: pilot on the practice's own data, performance at a practice's full size (1,000 clients), restore / licence / vault drills | **Target**: no record of the pilot or drills in the repository (GAP-13) |
 | 7 | Release essentials: EULA, privacy notice, sales and renewal process, download page, support, guides, Companies House instructions | Guides and Companies House instructions written (`docs/`); EULA and privacy notice are **DRAFT for a solicitor's review** (`docs/legal/`); download page not in the repository. **Target:** solicitor review and publication (GAP-01, GAP-10) |
 
 The plan states that the pilot (Level 6) gates the public release.

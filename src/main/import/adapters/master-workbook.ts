@@ -331,8 +331,8 @@ export const masterWorkbook: ImportAdapter = {
     }
 
     // ── Helpers bound to this extraction ────────────────────────────────────
-    /** Reads an agent field: the practice's own name (Settings → Firm details) says "own agent" (C6.10a). */
-    const ownAgent = V.filingRouteFor(ctx.firmName)
+    /** Reads an agent field: the practice's own name or trading name (Settings → Firm details) says "own agent" (C6.10a, P7.10g). */
+    const ownAgent = V.filingRouteFor(ctx.firmName, ctx.firmTradingName)
     const findings = new Map<string, CanonicalIssue>()
     /** `choice`: the two values a choose-a-value finding offers (07 §9 row 5). */
     const finding = (kind: string, severity: CanonicalIssue['severity'], source: SourceRef, clientKey: string | null, title: string, detail: string | null = null, field: string | null = null, entity = SHEET_ENTITY[source.sheet] ?? 'import', choice?: CanonicalChoice): void => {
