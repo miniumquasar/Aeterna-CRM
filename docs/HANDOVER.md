@@ -292,6 +292,7 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 - **File limit:** at most three code files per task, but a prompt may take several tasks in a row, each committed, gated and ticked on its own. A regenerated `schema.generated.ts` doesn't count (OD-60).
 - **Checks:** a task runs `npm run gate` (typecheck, lint and the tests related to what it changed).
   A branch's merge runs `npm run gate -- --full` (with the full `npm test`, the app build, since P4.28g the bundle budget, and since P1.16l Semgrep's scan) and `npm run smoke -- --flows` when a screen changed.
+  Since P1.16m it first runs the two dependency audits and the secret scan over every tracked file, the `node` steps of `build.yml`'s `checks` job, each a check of its own.
   Both print one line for each check and only a failing check's failing lines (P1.16h, `docs/BUILDING.md`). The *Full check* is the gate (OD-131, *How the checks run*).
   No push of a branch that holds P1.4a's `build.yml`, on the integration branch since pass 340's merge, starts a run on GitHub; cut each branch from the integration branch.
   A branch cut before it still starts a `Build` run on each push, refused for billing in seconds (on 7 December: 47737113509 on `fix/gcm-tag-length`,
@@ -299,6 +300,7 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
   On 7 December 327 of the 445 branches on GitHub held the old `build.yml` and 320 `codeql.yml` (whose entry is disabled, pass 341): before pushing such a branch again, merge the integration branch into it.
   Deleting merged branches on GitHub is the owner's call (the session's attempt to delete one was refused, HTTP 403; *Loose ends*).
   Semgrep's scan needs Semgrep CE 1.186.0 on the PATH and the network: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`); without it the *Full check* fails.
+  The audits need the npm registry: an audit that can't reach it fails the *Full check* too (`scripts/audit-gate.mjs`'s fault, exit 2).
 - **Merge messages:** every commit message ends with the two trailers. Finish a conflicted merge with `git commit --cleanup=strip -F <file>`, or delete git's `# Conflicts:` block from the message file,
   so the trailers stay last: `12b44b7`, `9b7a06f` and `57aac88` end with that block after them (pass 341, F4; git still finds both trailers). Pushed history is never rewritten.
 - **Reviews:** `CLAUDE.md` and plan rule 9 still pause the five-task review gate until the app is built (OD-64). Pass 142 was the clean-slate review since pass 46.
@@ -351,7 +353,8 @@ and is the gate; GitHub's automatic runs are switched to manual-only, so nothing
 - Its first scan (7 December, at `a27e714`) found seven: five `gcm-no-tag-length` (AES-GCM decryption without the tag length), fixed on `fix/gcm-tag-length` (merged with pass 340, whose scan found nothing),
   and two requests to the app's own DevTools address in the Windows release scripts, marked reviewed (P1.16j). One file it could not parse was renamed out of the problem (P1.16k).
 - A run on GitHub's machines still needs the account's billing fixed: the Windows installer built on GitHub and CI on the release commit (P4.31, P4.32), a *Windows acceptance* run (P9.9a, P5.40a) and P8.96's weekly job.
-  Until then they wait on him, or run on his own Windows PC (`RELEASING.md` §2). What CI ran on every push that the *Full check* doesn't yet, the secret scan over every tracked file and the two audits, is P1.16m.
+  Until then they wait on him, or run on his own Windows PC (`RELEASING.md` §2). The *Full check* runs the secret scan over every tracked file and the two audits, which CI ran on every push (P1.16m).
+  (7 Dec 2026, P1.16m built on `ci/full-check-audits`.) Was: "What CI ran on every push that the *Full check* doesn't yet, the secret scan over every tracked file and the two audits, is P1.16m."
 
 **GitHub billing and the Actions budget (OD-18).** Since OD-131 only runs started by hand need it (*How the checks run*).
 The owner restored billing on 22 November 2026, but from 22:57 UTC that day GitHub refused every job before it started, first on `fix/screen-states` (45080532369):

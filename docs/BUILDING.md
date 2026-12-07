@@ -14,7 +14,12 @@ the foundation settled while it was being built.
   tests related to the files that differ from the integration branch (`vitest related`; set
   `GATE_BASE` to compare with another branch). It prints one line for each check (pass or fail,
   the name, the seconds), and a failing check prints only its failing lines. `npm run gate -- --full`
-  is a branch's check at its merge: typecheck, lint, the full `npm test` with `--coverage`, held to
+  is a branch's check at its merge: first the two dependency audits by the audit gate, of the
+  shipped dependencies and of the whole tree, and the secret scan over every tracked file, the
+  commands of `build.yml`'s `checks` job (`node scripts/audit-gate.mjs --omit=dev`,
+  `node scripts/audit-gate.mjs` and `node scripts/secret-scan.mjs --all`; TRD §2.7, §9.15; P1.16m),
+  whose failing lines name each advisory or file that fails and what to do; an audit needs the npm
+  registry and fails without it. Then typecheck, lint, the full `npm test` with `--coverage`, held to
   the floors in `vitest.config.ts` (TRD §12.2; P4.3a), the `electron-vite` build and, straight
   after it, the renderer's size budget (`npm run budget`, TRD §12.7; P4.28g), whose failing lines
   name the chunk over its budget, then Semgrep's scan of `src`, `scripts`, `tools` and the root's
@@ -22,7 +27,9 @@ the foundation settled while it was being built.
   finding and each file in scope it did not scan. The scan needs
   Semgrep CE 1.186.0 on the PATH (`python -m pip install semgrep==1.186.0`, or
   `pipx install semgrep==1.186.0`) and the network, for its rules; without either it refuses, and
-  the Full check fails. The plain gate and the pre-commit hook don't run it. The exit code is 1 when a check fails. Type-checking is incremental; its build-info files and the lint
+  the Full check fails. The plain gate and the pre-commit hook don't run it, or the audits, or the
+  scan over every tracked file (the hook scans the staged files). The exit code is 1 when a check
+  fails. Type-checking is incremental; its build-info files and the lint
   cache live under `node_modules/.cache/`, which git ignores. `npm run build` and
   `npm run precommit` are unchanged.
 - For the smoke test: `npx electron-vite build`, then `npm run smoke` (xvfb is used when there
