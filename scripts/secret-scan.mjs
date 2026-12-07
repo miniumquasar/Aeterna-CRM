@@ -4,6 +4,12 @@
  * data"): the database key file, the vendor's licence signing key and its
  * folder, the master workbook, and a printed recovery or vault sheet (saved by
  * the app as a PDF, whose text is compressed glyph codes, so any PDF is refused).
+ * Since P1.3b, what a slip could also put in the repository: any other
+ * spreadsheet or CSV export, a database, a .env file, a key or certificate
+ * file, a PEM private key in any file, an Ed25519 private key in base64 outside
+ * the development key's folder, and a GitHub token. Since P1.3c, the app's own
+ * copies of client data: a backup (.aeterna, and .aeterna.partial while it is
+ * written) and a saved import report.
  *
  *   node scripts/secret-scan.mjs          staged files (as staged, from the index)
  *   node scripts/secret-scan.mjs --all    every tracked file (as in the working tree)
@@ -16,6 +22,8 @@ import { basename, extname } from 'node:path'
 
 /** The development key: trusted only by unpackaged builds, committed on purpose. */
 const DEVELOPMENT_KEY = 'tools/licence-generator/dev/development-signing-key.json'
+/** Its folder: the one place a private key may be written out (tools/licence-generator/dev/README.md). */
+const DEVELOPMENT_FOLDER = 'tools/licence-generator/dev/'
 /** The vault format's marker (tools/licence-generator/vault.ts) and the private key field (commands.ts). */
 const SIGNING_KEY_FORMAT = 'aeterna-licence-signing-key'
 /** The warning printed on the recovery sheet (src/main/security/recovery-sheet.ts) and the vault sheet. */
@@ -23,7 +31,33 @@ const SIGNING_KEY_FORMAT = 'aeterna-licence-signing-key'
 const SHEET_WARNING = ['Keep this sheet', 'sealed and locked away'].join(' ')
 /** The templates that draw those sheets: they hold the warning but never a key. */
 const SHEET_TEMPLATES = new Set(['src/main/security/recovery-sheet.ts', 'src/main/references/vault-sheet.ts'])
-const WORKBOOK = new Set(['.xlsx', '.xlsm'])
+/** The master workbook (.xlsx, .xlsm) and the other forms a client list is saved in; Numbers is checked by name (a file or a folder). */
+const WORKBOOK = new Set(['.xlsx', '.xlsm', '.xls', '.ods'])
+/** SQLite's files: the database and the journals beside it (the app's is aeterna.db). */
+const DATABASE = new Set(['.db', '.db-wal', '.db-shm', '.db-journal', '.sqlite', '.sqlite3'])
+/** Key and certificate files: PEM, a bare private key, PKCS #12 (the Windows code-signing certificate). */
+const KEY_FILE = new Set(['.pem', '.key', '.p12', '.pfx'])
+/** A PEM private key of any kind: PKCS #8, RSA, EC, OpenSSH, encrypted, or PGP's block. */
+const PEM_PRIVATE_KEY = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/
+/**
+ * The DER header that starts every Ed25519 private key in PKCS #8 (RFC 8410), as base64 and
+ * base64url write it. Built from its bytes so this file doesn't hold it and refuse itself.
+ */
+const ED25519_PRIVATE_KEY = Buffer.from('302e020100300506032b6570', 'hex').toString('base64')
+/** A backup's name ends so (src/main/backup/store.ts, BACKUP_EXTENSION), and the file it is written to before the rename. */
+const BACKUP_ENDINGS = ['.aeterna', '.aeterna.partial']
+/**
+ * The line under the heading of the import report a partner saves (src/main/import/core/report.ts):
+ * the report names the workbook and quotes its rows. Joined at run time, as SHEET_WARNING is.
+ */
+const IMPORT_REPORT_LINE = ['**Nothing has been written.**', 'This is a dry run.'].join(' ')
+/** The generators that print that line: they hold it but no client's data. */
+const IMPORT_REPORT_GENERATORS = new Set([
+  'src/main/import/core/report.ts',
+  'recovered-from-claude-chat/early-bundles/crm-import/src/main/import/core/report.ts'
+])
+/** GitHub's tokens: personal, OAuth, user-to-server, server-to-server and refresh, then fine-grained. */
+const GITHUB_TOKEN = /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22})/
 
 /** Runs git with `args` and gives back what it printed. @param {...string} args */
 const git = (...args) => execFileSync('git', args, { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 })
@@ -38,12 +72,21 @@ const list = (out) => out.toString('utf8').split('\0').filter(Boolean)
  */
 function reasonToRefuse(path, content) {
   const p = path.replace(/\\/g, '/')
-  if (basename(p) === 'database-key.json') return 'the database key file'
+  const name = basename(p).toLowerCase()
+  const ext = extname(p).toLowerCase()
+  if (name === 'database-key.json') return 'the database key file'
   if (p.split('/').includes('.aeterna-licensing')) return 'a file from the licence signing key folder'
-  if (WORKBOOK.has(extname(p).toLowerCase())) return 'a spreadsheet (the master workbook is never committed)'
-  if (extname(p).toLowerCase() === '.pdf') return 'a PDF (the recovery and vault sheets are saved as PDFs)'
+  if (WORKBOOK.has(ext) || p.split('/').some((part) => part.toLowerCase().endsWith('.numbers'))) {
+    return 'a spreadsheet (the master workbook is never committed)'
+  }
+  if (ext === '.csv') return 'a CSV file (an export of client data is never committed)'
+  if (ext === '.pdf') return 'a PDF (the recovery and vault sheets are saved as PDFs)'
+  if (DATABASE.has(ext)) return 'a database file (the practice’s data is never committed)'
+  if (BACKUP_ENDINGS.some((ending) => name.endsWith(ending))) return 'an AETERNA CRM backup (the practice’s data is never committed)'
+  if (name === '.env' || name.startsWith('.env.')) return 'an environment file (.env files hold keys and passwords)'
+  if (KEY_FILE.has(ext)) return 'a key or certificate file'
   if (p === DEVELOPMENT_KEY) return null
-  if (extname(p).toLowerCase() === '.json') {
+  if (ext === '.json') {
     let json
     try {
       json = JSON.parse(content.toString('utf8'))
@@ -56,6 +99,12 @@ function reasonToRefuse(path, content) {
     }
   }
   if (!SHEET_TEMPLATES.has(p) && content.includes(SHEET_WARNING)) return 'a printed recovery or vault sheet'
+  if (!IMPORT_REPORT_GENERATORS.has(p) && content.includes(IMPORT_REPORT_LINE)) return 'a saved import report (it quotes rows from the practice’s workbook)'
+  // Byte for byte, so a binary file is read as it is and never fails to decode.
+  const text = content.toString('latin1')
+  if (PEM_PRIVATE_KEY.test(text)) return 'a private key (a PEM private key block)'
+  if (!p.startsWith(DEVELOPMENT_FOLDER) && text.includes(ED25519_PRIVATE_KEY)) return 'an Ed25519 private key (only the development key’s folder may hold one)'
+  if (GITHUB_TOKEN.test(text)) return 'a GitHub token'
   return null
 }
 

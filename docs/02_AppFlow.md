@@ -529,7 +529,7 @@ Source: `src/renderer/src/components/layout/AppShell.tsx`, `TitleBar.tsx`, `Side
 
 ### 8.2 Router
 
-An in-app zustand store, not URLs (`stores/router.ts`). `navigate(id, params, { replace })`; back and forward stacks of up to 50; the location mirrored in `#/<id>?<params>` (numbers parsed back to numbers). An unknown or malformed hash opens Home. Screens that accept a "link" parameter (a filter or a dialog to open) read it once, apply it to their own store, then replace the address with a plain one (`navigate(id, {}, { replace: true })`). The last location is remembered per person (`aeterna.lastRoute.<id>`, `localStorage`) and restored at sign-in unless the address already names a route.
+An in-app zustand store, not URLs (`stores/router.ts`). `navigate(id, params, { replace })`; back and forward stacks of up to 50; the location mirrored in `#/<id>?<params>` (numbers parsed back to numbers; a parameter whose name is `prototype` or anything every object inherits (`__proto__`, `constructor`, `toString` …) is dropped, so none shadows what every object has, and the rest are gathered in a `Map` before they become an object, P1.15a, P1.15c). An unknown or malformed hash opens Home. Screens that accept a "link" parameter (a filter or a dialog to open) read it once, apply it to their own store, then replace the address with a plain one (`navigate(id, {}, { replace: true })`). The last location is remembered per person (`aeterna.lastRoute.<id>`, `localStorage`) and restored at sign-in unless the address already names a route.
 
 ### 8.3 Shell banners
 

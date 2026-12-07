@@ -11,8 +11,8 @@
  * Plain functions over paths and an fs, so the plan and the copy are tested
  * without Electron; installOfflineSpellCheck() is the one Electron call.
  */
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { writeFileAtomic } from '../system/atomic-write'
 
 /** Chromium's file name for the British English dictionary (the version is Chromium's, not ours). */
@@ -53,14 +53,44 @@ export function dictionaryPlan(env: SpellCheckEnvironment): DictionaryPlan | nul
 
 export type DictionaryOutcome = 'copied' | 'present' | 'missing_source'
 
-/** Puts the bundled dictionary in the profile unless the same file is already there. */
+/**
+ * Puts the bundled dictionary in the profile unless a file of its size is
+ * already there. The dictionary is opened once, then measured and read
+ * through that one handle, so what is copied is what was measured (P1.15b);
+ * the copy is written beside the target and renamed over it.
+ */
 export function installDictionary(plan: DictionaryPlan): DictionaryOutcome {
-  if (!existsSync(plan.source)) return 'missing_source'
-  const size = statSync(plan.source).size
-  if (existsSync(plan.target) && statSync(plan.target).size === size) return 'present'
-  mkdirSync(join(plan.target, '..'), { recursive: true })
-  writeFileAtomic(plan.target, readFileSync(plan.source), { mode: 0o644 })
-  return 'copied'
+  let source: number
+  try {
+    source = openSync(plan.source, 'r')
+  } catch (err) {
+    if (isMissing(err)) return 'missing_source'
+    throw err
+  }
+  try {
+    if (sizeOf(plan.target) === fstatSync(source).size) return 'present'
+    mkdirSync(dirname(plan.target), { recursive: true })
+    writeFileAtomic(plan.target, readFileSync(source), { mode: 0o644 })
+    return 'copied'
+  } finally {
+    closeSync(source)
+  }
+}
+
+/** True for an error that means nothing is at the path. */
+function isMissing(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException | null)?.code
+  return code === 'ENOENT' || code === 'ENOTDIR'
+}
+
+/** The size of the file at `path`, or null when nothing is there. */
+function sizeOf(path: string): number | null {
+  try {
+    return statSync(path).size
+  } catch (err) {
+    if (isMissing(err)) return null
+    throw err
+  }
 }
 
 /** What installOfflineSpellCheck needs from Electron, so it can be tested with a fake. */
