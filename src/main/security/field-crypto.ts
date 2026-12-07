@@ -71,7 +71,7 @@ function makeFieldCrypto(databaseKeyHex: string): { crypto: FieldCrypto; wipe():
       ready()
       if (typeof plain !== 'string') throw new FieldCryptoError('Only text can be sealed.')
       const nonce = randomBytes(NONCE_BYTES)
-      const cipher = createCipheriv('aes-256-gcm', key, nonce)
+      const cipher = createCipheriv('aes-256-gcm', key, nonce, { authTagLength: TAG_BYTES })
       if (context) cipher.setAAD(Buffer.from(context, 'utf8'))
       const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()])
       return PREFIX + Buffer.concat([nonce, cipher.getAuthTag(), body]).toString('base64')
@@ -83,7 +83,8 @@ function makeFieldCrypto(databaseKeyHex: string): { crypto: FieldCrypto; wipe():
       }
       const raw = Buffer.from(stored.slice(PREFIX.length), 'base64')
       if (raw.length < NONCE_BYTES + TAG_BYTES) throw new FieldCryptoError('A stored value is too short to be a sealed value.')
-      const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, NONCE_BYTES))
+      // The tag's length is fixed here, so a shorter one is refused rather than checked only as far as it goes.
+      const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, NONCE_BYTES), { authTagLength: TAG_BYTES })
       decipher.setAuthTag(raw.subarray(NONCE_BYTES, NONCE_BYTES + TAG_BYTES))
       if (context) decipher.setAAD(Buffer.from(context, 'utf8'))
       try {

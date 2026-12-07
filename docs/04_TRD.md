@@ -774,7 +774,7 @@ Backups copy the database file itself (a WAL checkpoint, then a file copy in the
 | Property | Value |
 |---|---|
 | Key | `HKDF-SHA256(ikm = database key, salt = 'aeterna-crm/field-crypto', info = 'v1 aes-256-gcm', 32 bytes)` (`:18-19`, `:41`) |
-| Cipher | AES-256-GCM, fresh 12-byte nonce per value, 16-byte tag |
+| Cipher | AES-256-GCM, fresh 12-byte nonce per value, 16-byte tag, the only length opening takes (`authTagLength`, P9.26b) |
 | Stored | `'v1:' + base64(nonce ‖ tag ‖ ciphertext)` in `*_enc` columns (or `_enc` settings keys) |
 | Context | Optional string bound as AAD, so a value copied to another column won't open there |
 
