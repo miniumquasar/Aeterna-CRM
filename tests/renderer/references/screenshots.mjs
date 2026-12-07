@@ -97,6 +97,8 @@ try {
   await shot('day-setup-vault-done')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Carry on' }).click()
+  // The step's switch for HMRC and GOV.UK sign-ins shows on (OD-28 (b)), and saving it asks first (useVaultStep.ts).
+  await page.getByRole('button', { name: 'Allow them' }).click()
   for (const title of ['Trial or licence', 'Import']) {
     await page.locator('#setup-step-title', { hasText: title }).waitFor()
     await page.getByRole('button', { name: 'Skip for now' }).click()

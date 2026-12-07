@@ -4,10 +4,12 @@
  * it is one of the words any practice uses for itself, or the Firm name or
  * Trading name of the firm that imports (Settings → Firm details), compared
  * by name key with or without its legal form. Every firm here is made up.
+ * P7.10j: the logins read passes both names to the adapter too, as the preview does.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { masterWorkbook } from '@main/import/adapters/master-workbook'
 import { OWN_PRACTICE_WORDS, filingRoute, filingRouteFor } from '@main/import/adapters/master-workbook.vocab'
-import { previewImport } from '@main/import/pipeline'
+import { previewImport, workbookLogins } from '@main/import/pipeline'
 import { createTestDb } from '../../helpers/db'
 import { fixtureFile, NOW, TODAY } from './helpers'
 
@@ -114,5 +116,19 @@ describe('own agent from Firm details in an import', () => {
   it('reads a practice recorded only as the trading name as own agent, and as other agent without it', async () => {
     expect(await routes('Test Practice LLP')).toEqual(['own_agent', 'software'])
     expect(await routes(null)).toEqual(['other_agent', 'software'])
+  })
+
+  it('passes the Firm name and the Trading name to the workbook adapter when the logins are read (P7.10j)', async () => {
+    const { db } = createTestDb({ firmName: 'Northgate Holdings Limited' })
+    db.prepare('UPDATE firm SET trading_name = ? WHERE id = 1').run(FIRM)
+    const file = await fixtureFile()
+    const extract = vi.spyOn(masterWorkbook, 'extract')
+    try {
+      await workbookLogins(db, file, { today: TODAY }, NOW)
+      expect(extract).toHaveBeenCalledTimes(1)
+      expect(extract.mock.calls[0][1]).toMatchObject({ firmName: 'Northgate Holdings Limited', firmTradingName: FIRM, withOrphanLogins: true })
+    } finally {
+      extract.mockRestore()
+    }
   })
 })
