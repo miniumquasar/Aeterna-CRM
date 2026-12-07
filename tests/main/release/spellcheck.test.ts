@@ -10,6 +10,10 @@
  * P1.15d: the descriptors openSync gives and closeSync is given are recorded too, so that a handle
  * left open on the dictionary is seen, and a path can be made to refuse openSync with EACCES, so
  * that an error other than a missing file is seen to be thrown and reported, not taken as missing.
+ *
+ * P1.15e: a path can be made to refuse statSync with EACCES too, so that an error measuring the
+ * profile's copy, other than a missing file, is seen to be thrown, not taken for a missing copy and
+ * written over.
  */
 import type * as fs from 'node:fs'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -28,7 +32,9 @@ const seen = vi.hoisted(() => ({
   opened: [] as { path: unknown; fd: number }[],
   closed: [] as number[],
   /** A path openSync refuses with EACCES, as for a dictionary the person may not read (P1.15d). */
-  failOpen: null as string | null
+  failOpen: null as string | null,
+  /** A path statSync refuses with EACCES, as for a profile's copy the app may not measure (P1.15e). */
+  failStat: null as string | null
 }))
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -53,7 +59,11 @@ vi.mock('node:fs', async (importOriginal) => {
     seen.closed.push(fd)
     real.closeSync(fd)
   }
-  return { ...real, ...recorded, openSync, closeSync }
+  const statSync = (...args: unknown[]): unknown => {
+    if (seen.failStat !== null && args[0] === seen.failStat) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+    return (recorded.statSync as (...a: unknown[]) => unknown)(...args)
+  }
+  return { ...real, ...recorded, openSync, closeSync, statSync }
 })
 
 const { DICTIONARY_FILE, OFFLINE_DOWNLOAD_URL, installDictionary, installOfflineSpellCheck } = await import('@main/release/spellcheck')
@@ -65,6 +75,7 @@ beforeEach(() => {
   seen.opened.length = 0
   seen.closed.length = 0
   seen.failOpen = null
+  seen.failStat = null
 })
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
@@ -157,5 +168,17 @@ describe('putting the bundled dictionary in the profile', () => {
     expect(warnings).toHaveLength(1)
     expect(warnings[0].startsWith(`Couldn’t put the spelling dictionary in ${plan.target}: EACCES`)).toBe(true)
     expect(calls).toEqual([`url ${OFFLINE_DOWNLOAD_URL}`, 'languages '])
+  })
+
+  it('throws an error measuring the profile’s copy that is not a missing file, and writes nothing over it (P1.15e)', () => {
+    const plan = planWith('dictionary bytes')
+    mkdirSync(dirname(plan.target), { recursive: true })
+    writeFileSync(plan.target, 'a copy the app may not measure')
+    seen.failStat = plan.target
+    expect(() => installDictionary(plan)).toThrow(expect.objectContaining({ code: 'EACCES' }))
+    // Not taken for a missing copy: nothing is renamed over it, and it is as it was.
+    expect(seen.calls.filter((c) => c.fn === 'renameSync')).toEqual([])
+    expect(readFileSync(plan.target, 'utf8')).toBe('a copy the app may not measure')
+    expectEveryHandleClosed(plan.source)
   })
 })
