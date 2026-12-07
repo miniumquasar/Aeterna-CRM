@@ -1,27 +1,37 @@
-# AETERNA CRM — checks every change, and builds the Windows installer on
-# GitHub's own Windows machine. The database module is native, so the
+# AETERNA CRM — the checks, and the Windows installer built on GitHub's own
+# Windows machine, when a run is started (below). The database module is native, so the
 # installer must be built on Windows (a Linux machine can only make an
 # unsigned test installer: npm run dist:win:linux). docs/RELEASING.md has the
 # whole process.
 #
-# Runs:
-#   - every push to any branch, and every pull request: the checks, on Linux
-#     and on Windows (ubuntu-latest and windows-latest; each finishes whatever
-#     the other does). Two dependency audits by the audit gate
-#     (scripts/audit-gate.mjs) that fail on a high or critical advisory not on
-#     docs/audit-exceptions.json, one of the shipped dependencies (npm audit
-#     --omit=dev) and one of the whole tree (npm audit), which adds the
-#     devDependencies: Electron, the screen libraries Vite bundles and the
-#     build tools. An assessed advisory goes on that list (docs/04_TRD.md
-#     section 2.7) instead of lowering a step to critical. Then the secret
-#     scan, typecheck, lint, tests, the app build and its size budget
-#     (scripts/release/bundle-budget.mjs), and the smoke test and the
-#     end-to-end flows (e2e/flows/), under xvfb on Linux;
-#   - a version tag (v1.0.1 …) or a run started by hand (Actions → Build →
-#     Run workflow): the same, then the installer, its checks, the smoke test
-#     of the packaged app with the sandbox on, its checksums and its SBOM (the
-#     packages it ships, CycloneDX), kept as the run's download ("artifact")
-#     for 30 days.
+# Runs only when started (docs/06_Plan.md OD-131, P1.4a): the owner's choice of
+# 6 Dec 2026 is that the Full check in the session before every merge is the
+# gate (npm run gate -- --full), and GitHub's own machines need the account's
+# billing, which GitHub has refused since that day. It starts on:
+#   - a run started by hand: gh workflow run build.yml --ref <branch> (or
+#     Actions → Build → Run workflow), with "Build the installer" ticked or not;
+#   - a push to the branch ci/build: git push origin <commit>:refs/heads/ci/build
+#     (delete that branch on GitHub first if it holds other commits; never
+#     force-push). It needs no copy of this file on the default branch (main),
+#     which GitHub's docs ask of a run started by hand, as the ci/ branches of
+#     windows-acceptance.yml and hmrc-sandbox.yml; it builds the installer too,
+#     as a run started by hand with it ticked;
+#   - a version tag (v1.0.1 …), pushed by hand at a release (docs/RELEASING.md).
+# Not on other pushes or on pull requests. Each run: the checks, on Linux and on
+# Windows (ubuntu-latest and windows-latest; each finishes whatever the other
+# does). Two dependency audits by the audit gate (scripts/audit-gate.mjs) that
+# fail on a high or critical advisory not on docs/audit-exceptions.json, one of
+# the shipped dependencies (npm audit --omit=dev) and one of the whole tree (npm
+# audit), which adds the devDependencies: Electron, the screen libraries Vite
+# bundles and the build tools. An assessed advisory goes on that list
+# (docs/04_TRD.md section 2.7) instead of lowering a step to critical. Then the
+# secret scan, typecheck, lint, tests, the app build and its size budget
+# (scripts/release/bundle-budget.mjs), and the smoke test and the end-to-end
+# flows (e2e/flows/), under xvfb on Linux. Then, for a version tag, a push to
+# ci/build or a run started by hand with the installer: the installer, its
+# checks, the smoke test of the packaged app with the sandbox on, its checksums
+# and its SBOM (the packages it ships, CycloneDX), kept as the run's download
+# ("artifact") for 30 days.
 #
 # Signing is ready but off. It switches on by itself when these repository
 # secrets exist (Settings → Secrets and variables → Actions):
@@ -36,9 +46,8 @@ name: Build
 
 on:
   push:
-    branches: ['**']
+    branches: [ci/build]
     tags: ['v*']
-  pull_request:
   workflow_dispatch:
     inputs:
       installers:
@@ -118,7 +127,7 @@ jobs:
   windows:
     name: Windows installer (x64)
     needs: [checks]
-    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/ci/build') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}
     runs-on: windows-latest
     timeout-minutes: 60
     env:

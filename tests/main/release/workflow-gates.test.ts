@@ -5,8 +5,8 @@
  * A step with `continue-on-error`, or a command ended with `|| true`, can't fail the run, so the file has none. A step
  * or job with an `if:` runs only when it holds, so the file has these alone, each held with the line after it: the
  * xvfb install, on Linux only (Windows has a desktop, P4.24); the download of a failed smoke test's pictures, on each
- * leg of the checks (P4.23) and in the installer job (P4.25); the installer job, for a version tag or a run started by
- * hand with the installers (P1.5); and the Mac job, switched off. So the smoke test, the flows, the packaged smoke test
+ * leg of the checks (P4.23) and in the installer job (P4.25); the installer job, for a version tag, a push to ci/build or
+ * a run started by hand with the installers (P1.5, P1.4a); and the Mac job, switched off. So the smoke test, the flows, the packaged smoke test
  * and the SBOM run on every leg and every run they belong to.
  */
 import { readFileSync } from 'node:fs'
@@ -32,7 +32,7 @@ describe('the steps of the release workflow', () => {
     expect(conditions(wf)).toEqual([
       ["if: ${{ runner.os == 'Linux' }}", 'run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)'],
       ['if: ${{ failure() }}', UPLOAD],
-      ["if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}", 'runs-on: windows-latest'],
+      ["if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/ci/build') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}", 'runs-on: windows-latest'],
       ['if: ${{ failure() }}', UPLOAD],
       ['if: ${{ false }}', 'runs-on: macos-15']
     ])

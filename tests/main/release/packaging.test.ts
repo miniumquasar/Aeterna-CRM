@@ -188,8 +188,8 @@ describe('the release workflow', () => {
   const wf = read('.github/workflows/build.yml')
   const job = (name: string): string => new RegExp(`^  ${name}:\\n((?:    .*\\n|\\n)+)`, 'm').exec(wf)?.[1] ?? ''
 
-  it('checks every push and pull request on Linux and Windows, each leg to the end, with bash on both: typecheck, lint and tests, held to the coverage floors (P4.3a, P4.24)', () => {
-    expect(wf).toMatch(/^on:\n {2}push:\n {4}branches: \['\*\*'\]\n {4}tags: \['v\*'\]\n {2}pull_request:\n {2}workflow_dispatch:/m)
+  it('checks, when started by hand, a push to ci/build or a tag (P1.4a), on Linux and Windows, each leg to the end, with bash: typecheck, lint, tests held to the floors', () => {
+    expect(wf).toContain("\non:\n  push:\n    branches: [ci/build]\n    tags: ['v*']\n  workflow_dispatch:\n    inputs:\n      installers:\n        description: Build the installer\n        type: boolean\n        default: true\n\npermissions:")
     expect(job('checks')).toMatch(/^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}os: \[ubuntu-latest, windows-latest\]\n {4}runs-on: \$\{\{ matrix\.os \}\}\n(?: {4}.*\n)*? {4}defaults:\n {6}run:\n {8}shell: bash\n/m)
     for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test -- --coverage']) expect(job('checks')).toContain(`- run: ${step}\n`)
     expect(job('checks')).toContain("\n    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 30 }}\n")
@@ -231,11 +231,11 @@ describe('the release workflow', () => {
     expect(c).toContain('name: smoke-test-results-${{ matrix.os }}\n')
   })
 
-  it('builds the installer on a Windows machine for a tag or by hand, checks it, smoke tests the packaged app, and keeps it as the run’s artifact', () => {
+  it('builds the installer on a Windows machine for a tag, a push to ci/build or by hand, checks it, smoke tests the packaged app, and keeps it as the run’s artifact', () => {
     const w = job('windows')
     expect(w).toContain('runs-on: windows-latest')
     expect(w).toMatch(/needs: \[checks\]/)
-    expect(w).toContain("if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}")
+    expect(w).toContain("if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/ci/build') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}")
     for (const step of ['npm ci', 'npm run typecheck', 'npm run lint', 'npm test', 'npx electron-vite build']) expect(w).toContain(`- run: ${step}`)
     expect(w).toContain('run: npx electron-builder --win --publish never')
     expect(w).toContain('node scripts/release/binary-arch.mjs "release/win-unpacked/AETERNA CRM.exe" x64')
