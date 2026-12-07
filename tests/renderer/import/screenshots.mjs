@@ -30,7 +30,7 @@ rmSync(shots, { recursive: true, force: true })
 mkdirSync(shots, { recursive: true })
 const dataDir = mkdtempSync(join(tmpdir(), 'aeterna-import-shots-'))
 const { writeFixtureWorkbook } = await tsImport('../../fixtures/workbook.ts', import.meta.url)
-const workbook = await writeFixtureWorkbook(join(dataDir, 'Master Client Database v2.xlsx'))
+const workbook = await writeFixtureWorkbook(join(dataDir, 'Made-up workbook.xlsx'))
 const env = { ...process.env, AETERNA_DATA_DIR: dataDir, AETERNA_IMPORT_WORKBOOK: workbook }
 delete env.ELECTRON_RENDERER_URL
 delete env.ELECTRON_RUN_AS_NODE
@@ -102,6 +102,8 @@ try {
   await page.getByTestId('vault-step-print').waitFor()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Carry on' }).click()
+  // The step's switch for HMRC and GOV.UK sign-ins shows on (OD-28 (b)), and saving it asks first (useVaultStep.ts).
+  await page.getByRole('button', { name: 'Allow them' }).click()
   await page.locator('#setup-step-title', { hasText: 'Trial or licence' }).waitFor()
   await page.getByRole('button', { name: 'Skip for now' }).click()
   await page.locator('#setup-step-title', { hasText: 'Import' }).waitFor()
