@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `12277ff`, the merge of `chore/merge-local-checks` (from `a27e714`, combining `ci/local-checks-semgrep`, `fix/gcm-tag-length`, `fix/scan-followups`, `fix/spellcheck-stat-test` and `fix/import-names-followups`); the app's code is as at `57aac88` · **Last recorded pass:** 340, on `57aac88` (the full check of `chore/merge-local-checks`, merged as `12277ff`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `12277ff`, the merge of `chore/merge-local-checks` (from `a27e714`, combining `ci/local-checks-semgrep`, `fix/gcm-tag-length`, `fix/scan-followups`, `fix/spellcheck-stat-test` and `fix/import-names-followups`); the app's code is as at `57aac88` · **Last recorded pass:** 341, on `12c427d` (the audit of the local-checks batch, `a27e714` to `12c427d`, a review; the last full check is 340, on `57aac88`, of `chore/merge-local-checks`, merged as `12277ff`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
