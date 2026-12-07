@@ -11,7 +11,8 @@
  * copies of client data: a backup (.aeterna, and .aeterna.partial while it is
  * written) and a saved import report. Since P1.3d, the neighbours of what it
  * refused by name: Excel's binary and template workbooks, a TSV export, SQLite's
- * other files and other key stores.
+ * other files and other key stores. Since P1.3g, Excel's older template workbook
+ * (.xlt) and LibreOffice's template and flat spreadsheets (.ots, .fods).
  *
  *   node scripts/secret-scan.mjs          staged files (as staged, from the index)
  *   node scripts/secret-scan.mjs --all    every tracked file (as in the working tree)
@@ -34,10 +35,11 @@ const SHEET_WARNING = ['Keep this sheet', 'sealed and locked away'].join(' ')
 /** The templates that draw those sheets: they hold the warning but never a key. */
 const SHEET_TEMPLATES = new Set(['src/main/security/recovery-sheet.ts', 'src/main/references/vault-sheet.ts'])
 /**
- * The master workbook (.xlsx, .xlsm), Excel's binary and template workbooks, and the other forms a client
- * list is saved in; Numbers is checked by name (a file or a folder).
+ * The master workbook (.xlsx, .xlsm), Excel's binary and template workbooks (.xlt the older template),
+ * and the other forms a client list is saved in (LibreOffice's template and flat spreadsheet beside .ods);
+ * Numbers is checked by name (a file or a folder).
  */
-const WORKBOOK = new Set(['.xlsx', '.xlsm', '.xls', '.xlsb', '.xltx', '.xltm', '.ods'])
+const WORKBOOK = new Set(['.xlsx', '.xlsm', '.xls', '.xlsb', '.xltx', '.xltm', '.xlt', '.ods', '.ots', '.fods'])
 /** Exports of client data as delimited text. */
 const EXPORT = new Set(['.csv', '.tsv'])
 /** SQLite's databases (the app's is aeterna.db) under each name they are given, and the journals beside each. */

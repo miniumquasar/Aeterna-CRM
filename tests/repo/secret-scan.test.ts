@@ -68,7 +68,7 @@ const IMPORT_REPORT_GENERATORS = ['src/main/import/core/report.ts', 'recovered-f
 const REPORT_TEXT = `# Import preview — Made-up LLP master.xlsx\n\n${IMPORT_REPORT_LINE}\n\n| warning | Missing UTR | 1 | Made-up Ltd |\n`
 const BACKUP = 'an AETERNA CRM backup (the practice’s data is never committed)'
 const IMPORT_REPORT = 'a saved import report (it quotes rows from the practice’s workbook)'
-/** P1.3f: the reasons the scan gives a file for its name alone, whatever it holds (P1.3 to P1.3d). */
+/** P1.3f: the reasons the scan gives a file for its name alone, whatever it holds (P1.3 to P1.3d, P1.3g). */
 const BY_NAME: ReadonlySet<string> = new Set([
   'the database key file',
   'a file from the licence signing key folder',
@@ -88,7 +88,7 @@ interface Case {
   readonly reason: string
 }
 
-/** Every kind P1.3 to P1.3d refuse, each with the reason the scan gives. */
+/** Every kind P1.3 to P1.3g refuse, each with the reason the scan gives. */
 const REFUSED: readonly Case[] = [
   { name: 'the database key file', path: 'database-key.json', content: '{"key":"made-up"}', reason: 'the database key file' },
   { name: 'the database key file in a folder', path: 'data/practice/database-key.json', content: 'not even JSON', reason: 'the database key file' },
@@ -179,7 +179,12 @@ const REFUSED: readonly Case[] = [
   { name: 'a KeePass vault', path: 'vault/Practice.kdbx', content: 'made-up', reason: KEY_FILE },
   { name: 'a PuTTY private key', path: 'deploy/server.ppk', content: 'PuTTY-User-Key-File-3: ssh-ed25519\nmade-up\n', reason: KEY_FILE },
   { name: 'a Java key store', path: 'signing/release.jks', content: 'made-up', reason: KEY_FILE },
-  { name: 'a Java key store under its other name, in capitals', path: 'signing/RELEASE.KEYSTORE', content: 'made-up', reason: KEY_FILE }
+  { name: 'a Java key store under its other name, in capitals', path: 'signing/RELEASE.KEYSTORE', content: 'made-up', reason: KEY_FILE },
+  // P1.3g: Excel's older template workbook, and LibreOffice's template and flat spreadsheets beside .ods.
+  { name: 'an older Excel template', path: 'clients/Master.xlt', content: 'made-up', reason: SPREADSHEET },
+  { name: 'an older Excel template, in capitals', path: 'templates/FEES.XLT', content: 'made-up', reason: SPREADSHEET },
+  { name: 'an OpenDocument spreadsheet template', path: 'templates/deadlines.ots', content: 'made-up', reason: SPREADSHEET },
+  { name: 'a flat OpenDocument spreadsheet', path: 'exports/clients.fods', content: '<?xml version="1.0"?>\n<office:document>made-up</office:document>\n', reason: SPREADSHEET }
 ]
 
 /** What must pass: the one deliberate exception, the two templates, ordinary files, and what is close to a secret but isn't one. */
