@@ -9,11 +9,14 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   The three lanes of the public-exposure audit of 6 December (pass 331) were combined on `chore/merge-public-audit` and merged with its *Full check*, pass 335:
   `fix/practice-name-out` (P7.10b to P7.10h: the practice's name out of the code, the tests and the documents, and its own routes read from Firm details' *Firm name* or *Trading name*),
   `fix/scan-and-codeql-alerts` (P1.3b and P1.3c, the secret scan widened; P1.15a to P1.15d, CodeQL's two alerts in shipped code fixed) and `docs/public-interval-6-dec` (documents only: A19, A20, OD-130, pass 331).
-  Passes 332 to 334 are the three lanes' reviews; every finding was fixed on its lane before the merge.
+  Passes 332 to 334 are the three lanes' reviews; every finding was fixed on its lane before the merge. The merge is `35afed4`.
+  Pass 336 audited that batch, `e541a92` to `35afed4`: its findings in documents were fixed on `docs/close-public-audit` (documents only, merged with `--no-ff` and no *Full check*, rule 7),
+  and the six in code were filed as P1.3d to P1.3f, P1.15e, P7.10i and P7.10j, not built (*The next tasks*).
   Before them, the audit of 6 December's two branches were combined on `chore/merge-audit-gaps` and merged with pass 327,
   and `docs/close-audit-gaps` and `docs/od-124-code-security` were merged with `--no-ff` and no *Full check*, as rule 7 allows a documents-only merge.
   Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-- **Last pass:** 335, the *Full check* of `chore/merge-public-audit` on `5d4b31a`, whose code the merge into the integration branch leaves unchanged.
+- **Last pass:** 336, the audit of the public-exposure batch at `35afed4`, a review, read only (*The public interval*, below): fourteen findings, one major, each recorded in `docs/PASSES.md` with where it went.
+  The last *Full check* is 335, of `chore/merge-public-audit` on `5d4b31a`, whose code the merge into the integration branch (`35afed4`) leaves unchanged.
   `npm run gate -- --full` passed: typecheck, lint, the full `npm test` with coverage (296 files; 6,407 passed, 1 skipped, 7 todo of 6,415; every coverage floor held), the build and the bundle budget (the entry chunk 753,680 of 768,000 bytes).
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
   Before it, 332 to 334, the reviews of the three lanes (*The public interval*, below), and 331, the public-exposure audit of 6 December at `e541a92`, a review, read only: four sweeps, each checked by a skeptic.
@@ -27,11 +30,15 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   While the repository was public that evening (*The public interval*), jobs ran: push runs 47699519304 (`Build`, both legs) and 47699519278 (CodeQL) on `e541a92` passed at their second attempt.
   Private again, GitHub refuses every job for billing again (push runs 47712654358 and 47712913788, 22:51 and 22:54 UTC): A18's first step stands.
   The three lanes' later pushes were refused the same way, each within seconds: 47714806128 and 47720138768 (`docs/public-interval-6-dec`),
-  47718583812 (`fix/scan-and-codeql-alerts`) and 47718996587 (`fix/practice-name-out`); so was the first push of `chore/merge-public-audit`, run 47722764826 on `4d00a33`. None was retried.
+  47718583812 (`fix/scan-and-codeql-alerts`) and 47718996587 (`fix/practice-name-out`); so was the first push of `chore/merge-public-audit`, run 47722764826 on `4d00a33`,
+  and after the merge: 47723259471, 47723429820, 47723429804, 47723435317 and 47723435315 (CodeQL, pull request), each refused within seconds; none retried.
+  `docs/close-public-audit`'s first push, run 47727719759 on `a91fd6f`, was refused the same way. Runs started after this writing are not listed here:
+  each is refused the same way until A18's first step is done (`gh run list --limit 20`, in a checkout of this repository, lists them).
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
-- **Progress:** 1543 of 1554 plan tasks. Phase 1: 139 of 139; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 137 of 137; Phase 8: 329 of 337; Phase 9: 70 of 71.
+- **Progress:** 1543 of 1560 plan tasks. Phase 1: 139 of 143; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 137 of 139; Phase 8: 329 of 337; Phase 9: 70 of 71.
+  The six open in Phases 1 and 7 were filed by pass 336 on 7 December and wait on no one.
   The owner's actions and the stage steps (*Build order*): 15 of 44 (A19 and A20 added on 6 December).
-- **Done since 17 November 2026 (passes 240 to 335):**
+- **Done since 17 November 2026 (passes 240 to 336):**
   - the owner restored GitHub billing on 22 November (OD-18), and since P4.24 every push runs the checks on Linux and on Windows. CI has not been green since without a break (each run read with `gh run view`):
     both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
     from 22:57 UTC on 22 November (45080532369, on `fix/screen-states`) GitHub refused every job for the Actions budget: on the integration branch from 23:18 UTC until 19:23 UTC on 23 November (push runs 45082509215 to 45248410417),
@@ -52,8 +59,11 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
     then the audit at `e09f6e0` (pass 329), which recorded the review of the code lane (pass 328), dated the corrections made after five ticks and named OD-125 to OD-129 where each is to be recorded;
     then OD-124 (b) (pass 330), and that evening the public interval and its audit (pass 331), which raised A19, A20 and OD-130;
   - on 7 December the audit's three lanes, reviewed (passes 332 to 334) and merged (pass 335): the practice's name out of the code, tests and documents (P7.10b to P7.10h),
-    the secret scan widened to other spreadsheets, databases, key files, tokens, backups and saved import reports (P1.3b, P1.3c), and CodeQL's two shipped alerts fixed (P1.15a to P1.15d).
-- **What is buildable now:** nothing without the owner. `python3 tools/plan-runner/next_runs.py 32` returns an empty batch, and each open task waits on the owner or on an outside answer, as below.
+    the secret scan widened to other spreadsheets, databases, key files, tokens, backups and saved import reports (P1.3b, P1.3c), and CodeQL's two shipped alerts fixed (P1.15a to P1.15d);
+    then the audit of that batch (pass 336), whose findings in documents were fixed and whose six in code were filed (P1.3d to P1.3f, P1.15e, P7.10i, P7.10j).
+- **What is buildable now:** the six tasks pass 336 filed, and nothing else without the owner. `next_runs.py` lists only the HMRC path, which is built, so name them as its prelude:
+  `python3 tools/plan-runner/next_runs.py 32 P1.3d P1.3e P1.3f P1.15e P7.10i P7.10j` gives three runs, `fix/scan-followups` (P1.3d to P1.3f), `fix/spellcheck-stat-test` (P1.15e)
+  and `fix/import-names-followups` (P7.10i, P7.10j); each branch merges with a *Full check*. Every other open task waits on the owner or on an outside answer, as below.
 
 ### What waits, and on whom
 
@@ -101,6 +111,11 @@ Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/
 - **P8.100**, the production pilot: waits on P8.97 and on a practice using the app (S6.1 to S6.4). Then shadow mode for at least 14 days and 10 runs, and the pilot at 5, 25 and all clients, each recorded.
 - **P9.59**, the network folder switched on: waits on A14 (an x86-64 Synology "Plus" NAS) and A15 (a spare Windows PC and a Mac).
   Its branch `feat/network-folders-on` merges only after the owner's Installer pass with two PCs on that NAS.
+- **P1.3d to P1.3f**, filed by pass 336 (its S2, S3 and S1): the secret scan refuses Excel's binary and template workbooks, `.tsv`, SQLite's other files and other key stores;
+  a test holds the import report generators' exception to their exact paths; and `.gitignore` lists every kind the scan refuses by name. Code, on `fix/scan-followups`; waits on no one.
+- **P1.15e**, filed by pass 336 (its C1): a test that an error measuring the profile's dictionary, other than a missing file, is thrown. On `fix/spellcheck-stat-test`; waits on no one.
+- **P7.10i** and **P7.10j**, filed by pass 336 (its N1 and M7): the import screenshot script's workbook given a made-up name, and a test that the logins read passes the firm's names
+  to the adapter. On `fix/import-names-followups`; wait on no one.
 
 The open stage steps (*Build order* → *Owner actions and stage steps*):
 
@@ -147,10 +162,15 @@ Each open question, and where it is recorded:
 - **The audit** (pass 331): four sweeps, secrets, personal data, CI and settings, records, each checked by a skeptic. No secret, forbidden file or real client record anywhere in history.
   `docs/PASSES.md` gives each confirmed finding and where it went: the names to P7.10b to P7.10h; the secret scan to P1.3b and P1.3c; the shipped code's CodeQL alerts to P1.15a to P1.15d (all merged, pass 335);
   the share link to A19 (this lane replaced it in the folder's `README.md` with plain words); settings to A20; `recovered-from-claude-chat/` to OD-130.
+- **The audit of that batch** (pass 336, 7 December, at `35afed4`): no private name, address or number, and no share link, in any line or message the batch added; fourteen findings.
+  The major one: the batch's lanes had saved the protected words as grep pattern files in the session's scratchpad, outside the repository; the nine files were deleted (*Privacy searches*).
+  The documents' findings were fixed on `docs/close-public-audit`; the six in code are P1.3d to P1.3f, P1.15e, P7.10i and P7.10j.
 - **What was visible while it was public:**
   - every branch, its history and pull request #1: the practice's name in code, tests and documents, the owner's name in two tests, and the claude.ai share link (A19);
   - the owner's personal email address, as author or committer of 7 commits: the root of every branch but the archive, five on the archive branch, and GitHub's test merge of pull request #1.
     It can't change without a history rewrite, which the rules forbid; the repository is private again.
+    GitHub rebuilds pull request #1's test merge on every push to the integration branch, each time with the address (`4edee4b` on 7 December, pass 336), so the count grows while it is open;
+    closing pull request #1, or turning A20's setting on before any return to public, stops that (A20).
     With *Keep my email addresses private* on (A20), GitHub's own web commits use a no-reply address; the commits already made keep theirs.
   - the archive branch, with the owner's name and mobile number and a `LICENSE` calling the code confidential (OD-130's note: his to keep or delete after a git bundle);
   - the runs' downloads, to any signed-in GitHub user: 9 unsigned installers (`AETERNA-CRM-windows-x64`), whose import vocabulary holds the practice's name,
@@ -224,19 +244,24 @@ Pull request #1, from the integration branch into `main`, has been open since 27
 
 1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean, then pull.
 2. Read `CLAUDE.md`, this file, and lines 1 to 30 of `docs/06_Plan.md` (its rules 1 to 11). Search the plan; don't read it whole: it has over 16,000 lines.
-3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026: 1554 tasks, all in the order).
+3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026: 1560 tasks, all in the order).
 4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`. On 6 December 2026 it is empty (`path left 0`): the HMRC path is built.
+   To build other open tasks, name them after the number as its prelude (*What is buildable now*).
 5. A non-empty batch runs with the workflow `tools/plan-runner/build-hmrc-path.workflow`; the arguments are in `tools/plan-runner/README.md`.
 6. In December 2026 the work ran as lanes: each branch in its own `git worktree` beside `/home/user/aterna-crm`, with `node_modules` a symbolic link to that checkout's.
    The lanes are merged into one `chore/merge-…` branch, which takes the *Full check* and is merged into the integration branch with `--no-ff`. Never run `npm install` or `npm ci` in a worktree whose `node_modules` is a link.
 
 ### The next tasks
 
-None is buildable now (*What waits, and on whom*). When an answer unblocks a task, build it on the branch its row names, or file a lettered task first (rule 2), and merge with a *Full check* (rule 7).
+The six tasks pass 336 filed are buildable now (*What is buildable now*); nothing else is (*What waits, and on whom*).
+When an answer unblocks a task, build it on the branch its row names, or file a lettered task first (rule 2), and merge with a *Full check* (rule 7).
 An owner action or stage step is ticked in *Owner actions and stage steps* with its date.
 
 ### Rules in force
 
+- **Privacy searches:** derive the protected words at run time; never save them. To look for the practice's name, the real workbook's file name, or the owner's names, username,
+  email address or mobile number, take them with `git show e541a92:<file>` into shell variables (the last entry of `OWN_PRACTICE_WORDS` in `src/main/import/adapters/master-workbook.vocab.ts`;
+  `tests/main/auth.test.ts:33`), search with `grep -F -e "$P"` (`-w` for a short word), print counts or masked lines only, and write them into no file, the scratchpad included (pass 336, P1).
 - **Feature freeze:** `CLAUDE.md` holds new features back until every Phase 1 and Phase 2 task is ticked, which they are. The later blocks of Phase 9 still wait for the owner's yes under OD-113.
 - **File limit:** at most three code files per task, but a prompt may take several tasks in a row, each committed, gated and ticked on its own. A regenerated `schema.generated.ts` doesn't count (OD-60).
 - **Checks:** a task runs `npm run gate` (typecheck, lint and the tests related to what it changed).
@@ -246,7 +271,7 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 
 ## What the owner needs to do
 
-**Where the list is.** The owner's actions A1 to A20 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 270 on 6 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
+**Where the list is.** The owner's actions A1 to A20 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 270 on 7 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
 A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**.
 A19 is the most urgent: if the shared conversation shows client data, the ICO's 72 hours run from becoming aware of the breach.
 Then A18's first step, the account's billing: GitHub runs no CI job until it is fixed. A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E.
@@ -272,6 +297,7 @@ Then A18's first step, the account's billing: GitHub runs no CI job until it is 
   Also check that the release-plan artifact linked in `recovered-from-claude-chat/CONVERSATION.md` is not shared; if it is, stop sharing it.
 - **A20:** the repository's settings: Dependabot alerts and *Keep my email addresses private* on now; after A18's move, rulesets on `main`, the integration branch and `v*` tags, and optionally GitHub Secret Protection;
   before any signing certificate is stored, a `release` environment with the signing secrets, limited to `v*` tags (the Free plan has none, so not before the move). A20 names each GitHub Docs page.
+  Before any return to public, close pull request #1 or let its test merge be rebuilt after the setting is on: its test merges carry his personal address (`4edee4b` on 7 December).
 - **S5.1** and **S5.2:** a fresh sandbox secret, the old one deleted, then the sandbox secrets stored in GitHub (`docs/HMRC.md` §10). The plan put S5.1 before P8.20, which is built, so S5.1 is overdue.
   Keep the secret in a password manager, never in the repository, a document or a chat.
 
@@ -319,5 +345,5 @@ They are the owner's to remove if he wants; none was removed. `/home/user/wt-leg
 - **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
   `chore/electron-44-trial` and `chore/electron-45-trial` are pass 204's trials; `fix/ollama-verify`'s work came in as `fix/ollama-verify-2` (pass 273); `wip/database-gate-p9.21` is a safety copy, not for merging.
   `fix/windows-smoke-settings`, `fix/sbom-guard-ollama-refusals`, `docs/audit-gaps-6-dec`, `chore/merge-audit-gaps` and `docs/close-audit-gaps` are merged and could be deleted,
-  as are `docs/od-124-code-security`, `fix/practice-name-out`, `fix/scan-and-codeql-alerts`, `docs/public-interval-6-dec` and `chore/merge-public-audit` (pass 335).
+  as are `docs/od-124-code-security`, `fix/practice-name-out`, `fix/scan-and-codeql-alerts`, `docs/public-interval-6-dec` and `chore/merge-public-audit` (pass 335), and `docs/close-public-audit` (pass 336's records, merged documents-only).
 - **The old container:** it held a stash of an interrupted attempt at P7.7d. P7.7d was done again since (`bbc010f`), so the stash is obsolete and is not carried over. The build scripts that lived in the session's scratchpad are now in `tools/plan-runner/`.
