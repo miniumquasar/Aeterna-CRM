@@ -141,6 +141,8 @@ const REFUSED: readonly Case[] = [
   { name: 'a saved import report', path: 'notes/Import preview - Made-up LLP - 2026-12-06.md', content: REPORT_TEXT, reason: IMPORT_REPORT },
   { name: 'an import report pasted into a text file', path: 'notes/report.txt', content: REPORT_TEXT, reason: IMPORT_REPORT },
   { name: 'the report generator under another path', path: 'src/main/import/core/report-copy.ts', content: `L.push('${IMPORT_REPORT_LINE}', '')\n`, reason: IMPORT_REPORT },
+  // P1.3e: the generators are excepted at their own paths only, not by the end of their name.
+  { name: 'the report generator under its own name in another folder', path: 'notes/report.ts', content: `L.push('${IMPORT_REPORT_LINE}', '')\n`, reason: IMPORT_REPORT },
   // P1.3d: the neighbours of what the scan refused by name. Excel's binary and template workbooks.
   { name: 'an Excel binary workbook', path: 'clients/Master.xlsb', content: 'made-up', reason: SPREADSHEET },
   { name: 'an Excel template, in capitals', path: 'templates/FEES.XLTX', content: 'made-up', reason: SPREADSHEET },
