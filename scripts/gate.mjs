@@ -6,13 +6,15 @@
  *   npm run gate             typecheck, lint (cached) and the tests related to the changed files
  *   npm run gate -- --full   typecheck, lint, the full test run (held to the coverage floors in
  *                            vitest.config.ts, P4.3a), the app build and, straight after it, the
- *                            renderer's size budget (npm run budget, P4.28g): a branch's merge
+ *                            renderer's size budget (npm run budget, P4.28g), then Semgrep's scan
+ *                            of the app, the scripts and the tools (npm run semgrep, P1.16l;
+ *                            docs/04_TRD.md §12.8): a branch's merge
  *
  * "Changed" means different from the integration branch: committed on this branch, changed in the
  * working tree, or new and untracked. GATE_BASE names another branch or commit to compare with.
  * The exit code is 1 when any check fails. Type-checking is incremental (tsconfig.*.json keep their
  * build info under node_modules/.cache) and so is the lint cache, so neither is tracked by git.
- * tests/tools/gate.test.ts holds which checks run, in what order, and what a failing budget prints.
+ * tests/tools/gate.test.ts holds which checks run, in what order, and what a failing budget or scan prints.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
@@ -26,6 +28,8 @@ const INTEGRATION = 'claude/aeterna-crm-build'
 const MAX_LINES = 150
 /** What `npm run budget` runs, as Node's arguments (package.json's `budget` script is `node` and these). */
 export const BUDGET = ['scripts/release/bundle-budget.mjs']
+/** What `npm run semgrep` runs, as Node's arguments (package.json's `semgrep` script is `node` and these). */
+export const SEMGREP = ['scripts/semgrep.mjs']
 
 /** A tool's path inside node_modules. @param {string} path */
 const bin = (path) => resolve(ROOT, 'node_modules', path)
@@ -84,13 +88,17 @@ const cut = {
     return lines.slice(first === -1 ? -40 : first).filter((l) => l.trim() !== '')
   },
   // The script's own lines for what is over its budget (or why it can't judge), and what to do about it.
-  budget: (lines) => lines.filter((l) => /^Bundle budget: |^Make it smaller/.test(l))
+  budget: (lines) => lines.filter((l) => /^Bundle budget: |^Make it smaller/.test(l)),
+  // The script's own lines (each finding or gap, or why it couldn't scan, and the install line), without the files
+  // it parsed in part, which never fail it.
+  semgrep: (lines) => lines.filter((l) => /^Semgrep|^Install Semgrep|^ {2}\S/.test(l) && !/parsed in part|: scanned but for line/.test(l))
 }
 
 /**
- * The checks the gate runs, in order: typecheck and lint, then with `full` the whole test run, the app build and the
- * renderer's size budget, which reads the build in out/renderer, so straight after it (docs/04_TRD.md §12.7, P4.28g);
- * without, the tests related to the changed files.
+ * The checks the gate runs, in order: typecheck and lint, then with `full` the whole test run, the app build, the
+ * renderer's size budget, which reads the build in out/renderer, so straight after it (docs/04_TRD.md §12.7, P4.28g),
+ * and Semgrep's scan, which needs Semgrep CE installed and the network (§12.8, P1.16l); without, the tests related
+ * to the changed files.
  * @param {boolean} full
  * @returns {Check[]}
  */
@@ -113,6 +121,7 @@ export function checksFor(full) {
     checks.push({ name: 'tests (full, with the coverage floors)', cut: cut.tests, commands: [[...VITEST, 'run', '--coverage']] })
     checks.push({ name: 'build', cut: cut.build, commands: [[bin('electron-vite/bin/electron-vite.js'), 'build']] })
     checks.push({ name: 'bundle budget', cut: cut.budget, commands: [BUDGET] })
+    checks.push({ name: 'semgrep', cut: cut.semgrep, commands: [SEMGREP] })
     return checks
   }
   const { base, files } = changedFiles()

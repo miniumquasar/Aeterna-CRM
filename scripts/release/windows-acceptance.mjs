@@ -372,6 +372,8 @@ class App {
     }
     const ok = await until(async () => {
       try {
+        // The app's own DevTools address, which this script opened on this machine: loopback, plain http, no TLS to use (P1.16j).
+        // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
         return (await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok
       } catch {
         return false
