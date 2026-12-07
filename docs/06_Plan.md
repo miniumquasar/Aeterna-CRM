@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/merge-public-audit`, from the integration branch at `e541a92`; the app's code joins `cc73a60` (`fix/practice-name-out`) and `bb739c1` (`fix/scan-and-codeql-alerts`) · **Last recorded pass:** 331, on `e541a92` (the public-exposure audit of 6 Dec 2026, a review; the last full check is 327, on `9b04c0d`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/merge-public-audit`, from the integration branch at `e541a92`, merged with pass 335; the app's code is as at `5b0395c`, the merge that joined `cc73a60` (`fix/practice-name-out`) and `bb739c1` (`fix/scan-and-codeql-alerts`) · **Last recorded pass:** 335, on `5d4b31a` (the full check of `chore/merge-public-audit`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
