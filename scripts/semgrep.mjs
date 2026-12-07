@@ -3,27 +3,35 @@
  * Static analysis with Semgrep CE (docs/06_Plan.md P1.16i; OD-124, changed by the owner on 6 Dec 2026 to
  * Semgrep in place of CodeQL; docs/04_TRD.md §12.8). Runs Semgrep CE, at the version pinned below, with
  * the registry's JavaScript and TypeScript rule packs over the shipped app (src), the build, release and
- * check scripts (scripts) and the vendor's own tools (tools), and reads its JSON report.
+ * check scripts (scripts), the vendor's own tools (tools) and the root's own files (the build, test, lint
+ * and style configuration), and reads its JSON report.
  *
  *   npm run semgrep    (node scripts/semgrep.mjs; npm run gate -- --full runs it too, P1.16l)
  *
- * Left out: tests/ and e2e/ (test code, never shipped, with made-up data and inputs that are wrong on
- * purpose), recovered-from-claude-chat/ (a record, never built), node_modules/ (third-party code, which
- * the audit gate covers), the build's output and build/ (icons and installer settings). Semgrep skips
- * what git ignores. The rules are downloaded from semgrep.dev at each run and never copied
- * into this repository: their licence, the Semgrep Rules License v1.0, doesn't allow it.
+ * The scope is set here alone (P1.16n): every JavaScript and TypeScript file git lists (tracked, or new and
+ * not ignored, as Semgrep chooses them) under TARGETS and at the root must be in Semgrep's list of files
+ * scanned, or the scan fails, naming each one left out. Semgrep's own skipping is turned off: its 1 MB limit
+ * by --max-target-bytes 0, and its built-in list (any folder named test, tests, build, dist, vendor or
+ * node_modules, and *.min.js) by the committed .semgrepignore, which holds only comments. Left out: tests/
+ * and e2e/ (test code, never shipped, with made-up data and inputs that are wrong on purpose),
+ * recovered-from-claude-chat/ (a record, never built), node_modules/ (third-party code, which the audit
+ * gate covers), the build's output and build/ (icons and installer settings). The rules are downloaded
+ * from semgrep.dev at each run and never copied into this repository: their licence, the Semgrep Rules
+ * License v1.0, doesn't allow it.
  *
  * Exits 0 when Semgrep finds nothing, printing its version, the packs and how many files it scanned
  * where; 1 when it finds something, one line for each finding (file and line, the rule, its severity and
- * the first sentence of its message), or when the scan has a gap: a file it could not parse at all, which
- * it then did not scan, or a rule that did not finish on a file (it timed out); 2 when it can't scan,
- * saying why, with no pass: Semgrep is not on the PATH, is another version, gave no report (the rules
- * could not be downloaded from semgrep.dev has a line of its own) or reported an error of its own. A file Semgrep parsed but for some lines is listed with those lines and doesn't
- * fail it. An error the script did not expect is a fault too. No dependencies; the reading is
- * exported for tests/tools/semgrep.test.ts, which tries it with a stand-in for Semgrep.
+ * the first sentence of its message), or when the scan has a gap: a file in its scope it did not scan, a
+ * file it could not parse at all, or a rule that did not finish on a file (it timed out); 2 when it can't
+ * scan, saying why, with no pass: Semgrep is not on the PATH, is another version, gave no report (the
+ * rules could not be downloaded from semgrep.dev has a line of its own) or reported an error of its own,
+ * git could not list the files to scan, or Semgrep scanned none of them in a folder (or at the root). A
+ * file Semgrep parsed but for some lines is listed with those lines and doesn't fail it. An error the
+ * script did not expect is a fault too. No dependencies; the reading is exported for
+ * tests/tools/semgrep.test.ts, which tries it with stand-ins for Semgrep and git.
  */
 import { spawnSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -32,21 +40,55 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const VERSION = '1.186.0'
 /** The registry's rule packs. */
 export const PACKS = ['p/javascript', 'p/typescript']
-/** What Semgrep scans, from the repository's root. */
+/** The folders Semgrep scans, from the repository's root; the root's own files are added at each run (inScope, targetsFor). */
 export const TARGETS = ['src', 'scripts', 'tools']
 /**
- * Semgrep's arguments before the targets: no metrics sent, no version check, 30 seconds for a rule on a file (not
- * Semgrep's 5: on a busy machine two rules timed out on src/main/db/schema.generated.ts, 7 Dec 2026), findings fail,
- * a JSON report.
+ * The files the scan must cover, by name: JavaScript and TypeScript. Semgrep 1.186.0 reads neither .mts nor .cts, so
+ * such a file would fail the scan as not scanned (there is none).
  */
-export const ARGS = ['scan', ...PACKS.flatMap((p) => ['--config', p]), '--metrics=off', '--disable-version-check', '--timeout', '30', '--error', '--json']
+const CODE = /\.(?:js|jsx|mjs|cjs|ts|tsx|mts|cts)$/
+/**
+ * Semgrep's arguments before the targets: no metrics sent, no version check, 30 seconds for a rule on a file (not
+ * Semgrep's 5: on a busy machine two rules timed out on src/main/db/schema.generated.ts, 7 Dec 2026), no size limit on
+ * a file (not Semgrep's 1,000,000 bytes, past which it skips one without a word; P1.16n), findings fail, a JSON report.
+ */
+export const ARGS = ['scan', ...PACKS.flatMap((p) => ['--config', p]), '--metrics=off', '--disable-version-check', '--timeout', '30', '--max-target-bytes', '0', '--error', '--json']
 export const INSTALL = `Install Semgrep CE ${VERSION}: python -m pip install semgrep==${VERSION} (or pipx install semgrep==${VERSION})`
 
 /**
  * One run of Semgrep, as spawnSync gives it.
  * @typedef {{ status: number | null, stdout?: string | null, stderr?: string | null, error?: (Error & { code?: string }) | undefined, signal?: string | null }} Run
  * @typedef {(args: string[]) => Run} Runner
+ * @typedef {() => string[] | null} Lister the repository's files, from its root with / between folders; null when git fails
  */
+
+/** A path from the repository's root with / between folders, as git lists it. @param {string} path */
+const slashed = (path) => path.replace(/\\/g, '/').replace(/^\.\//, '')
+/** Where a file is, for the counts: its top folder, or "root" for a file at the root. @param {string} path */
+const place = (path) => (slashed(path).includes('/') ? slashed(path).split('/')[0] : 'root')
+
+/**
+ * The files the scan must cover, from git's list: the JavaScript and TypeScript files under TARGETS and at the root.
+ * @param {string[]} listed
+ */
+export function inScope(listed) {
+  return [...new Set(listed.map(slashed))].filter((f) => CODE.test(f) && (place(f) === 'root' || TARGETS.includes(place(f))))
+}
+
+/** What Semgrep is given to scan: the folders, then the root's own files in scope. @param {string[]} files */
+export function targetsFor(files) {
+  return [...TARGETS, ...files.filter((f) => place(f) === 'root')]
+}
+
+/**
+ * The files git lists in the repository, tracked or new and not ignored, that exist: those Semgrep chooses from (its
+ * default, --use-git-ignore, scans tracked files ignored or not and skips new ones git ignores). @type {Lister}
+ */
+function gitFiles() {
+  const r = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  if (r.error || r.status !== 0) return null
+  return r.stdout.split('\0').filter((f) => f !== '' && existsSync(resolve(ROOT, f)))
+}
 
 /** Runs the semgrep on the PATH from the repository's root, its output kept whole. @type {Runner} */
 function runSemgrep(args) {
@@ -73,23 +115,24 @@ const downloadFailed = (text) => /_download_config|download(ing)? (the )?config|
  * @typedef {{ version?: string, results?: Finding[], errors?: SemgrepError[], paths?: { scanned?: string[] } }} Report
  */
 
-/** How many files were scanned under each target, in TARGETS' order, e.g. "src 966, scripts 19, tools 7". @param {string[]} scanned */
+/** How many files were scanned in each place, the folders in TARGETS' order, then the root, e.g. "src 966, scripts 19, tools 7, root 5". @param {string[]} scanned */
 export function where(scanned) {
   /** @type {Map<string, number>} */
-  const counts = new Map(TARGETS.map((t) => [t, 0]))
-  for (const file of scanned) {
-    const top = file.replace(/\\/g, '/').split('/')[0]
-    counts.set(top, (counts.get(top) ?? 0) + 1)
-  }
+  const counts = new Map([...TARGETS, 'root'].map((t) => [t, 0]))
+  for (const file of scanned) counts.set(place(file), (counts.get(place(file)) ?? 0) + 1)
   return [...counts].map(([top, n]) => `${top} ${n}`).join(', ')
 }
+
+/** How many of the files in scope Semgrep's report leaves out to list by name before "and N more". */
+const LISTED = 20
 
 /**
  * Reads Semgrep's report and decides: 0 nothing found, 1 a finding or a file not scanned, 2 it can't say.
  * @param {Run} r the scan's run
+ * @param {string[]} expected the files in scope (inScope), each of which Semgrep must have scanned
  * @returns {{ code: 0 | 1 | 2, lines: string[] }}
  */
-export function judge(r) {
+export function judge(r, expected) {
   const out = `${r.stdout ?? ''}`.trim()
   /** @type {Report | null} */
   let report = null
@@ -139,12 +182,35 @@ export function judge(r) {
     const lines = [...new Set(spans.map((/** @type {{ start?: { line?: number } }} */ s) => s.start?.line))]
     return `  ${e.path}: scanned but for line${lines.length === 1 ? '' : 's'} ${lines.join(', ')}, which Semgrep could not parse`
   })
-  const scanned = report.paths?.scanned ?? []
+  const scanned = Array.isArray(report.paths?.scanned) ? report.paths.scanned : []
   const lines = [`Semgrep CE ${report.version ?? VERSION} (${PACKS.join(', ')}): ${scanned.length} files scanned (${where(scanned)}).`]
+  // The scope (P1.16n): a place with files in scope and none scanned means the scan was not set up as meant (an
+  // ignore file, an --exclude, the wrong folder), so nothing is judged; a file in scope not scanned is a gap.
+  if (!Array.isArray(expected) || expected.length === 0) {
+    return { code: 2, lines: [...lines, `Semgrep: no list of the files in its scope to check the report against, so the scan is not judged; this is not a pass.`] }
+  }
+  const done = new Set(scanned.map(slashed))
+  const empty = [...TARGETS, 'root'].filter((t) => expected.some((f) => place(f) === t) && ![...done].some((f) => place(f) === t))
+  if (empty.length > 0) {
+    const names = empty.map((t) => (t === 'root' ? 'the root' : `${t}/`))
+    const named = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+    return {
+      code: 2,
+      lines: [...lines, `Semgrep: it scanned no file in ${named}, where git lists files in its scope, so the scan is not judged; this is not a pass. Look for a .semgrepignore pattern or an --exclude.`]
+    }
+  }
+  // A file Semgrep could not parse is listed once, with that reason, whether or not its report counts it as scanned.
+  const reported = new Set(errors.filter((e) => e.path && !partial(e)).map((e) => slashed(`${e.path}`)))
+  const left = expected.filter((f) => !done.has(f) && !reported.has(f))
+  const missed = [
+    ...left.slice(0, LISTED).map((f) => `  ${f}: not scanned, though it is in the scan's scope (an ignore pattern, its size or its extension)`),
+    ...(left.length > LISTED ? [`  and ${left.length - LISTED} more`] : [])
+  ]
   if (partly.length > 0) lines.push(`Semgrep: ${partly.length} file${partly.length === 1 ? '' : 's'} parsed in part (not failing):`, ...partly)
   if (findings.length > 0) lines.push(`Semgrep: ${findings.length} finding${findings.length === 1 ? '' : 's'}:`, ...findings)
-  if (unparsed.length > 0) lines.push(`Semgrep: ${unparsed.length} gap${unparsed.length === 1 ? '' : 's'} in the scan, a file it could not parse or a rule that did not finish on one:`, ...unparsed)
-  if (findings.length > 0 || unparsed.length > 0) {
+  const gaps = left.length + unparsed.length
+  if (gaps > 0) lines.push(`Semgrep: ${gaps} gap${gaps === 1 ? '' : 's'} in the scan, a file in its scope it did not scan or could not parse, or a rule that did not finish on one:`, ...missed, ...unparsed)
+  if (findings.length > 0 || gaps > 0) {
     lines.push('Semgrep: fix each, or, where a finding is reviewed and wrong for this code, put the reason and `// nosemgrep: <rule>` on the line before it.')
     return { code: 1, lines }
   }
@@ -153,11 +219,13 @@ export function judge(r) {
 }
 
 /**
- * Checks Semgrep's version, then scans and judges. Nothing is scanned unless Semgrep is the pinned version.
+ * Checks Semgrep's version, lists the files in scope with git, then scans and judges. Nothing is scanned unless Semgrep
+ * is the pinned version and git lists the files.
  * @param {Runner} [runner]
+ * @param {Lister} [list]
  * @returns {{ code: 0 | 1 | 2, lines: string[] }}
  */
-export function scan(runner = runSemgrep) {
+export function scan(runner = runSemgrep, list = gitFiles) {
   const v = runner(['--version'])
   if (v.error?.code === 'ENOENT') return { code: 2, lines: ['Semgrep: semgrep is not on the PATH, so nothing was scanned; this is not a pass.', INSTALL] }
   if (v.error) return { code: 2, lines: [`Semgrep: semgrep could not run (${v.error.message}), so nothing was scanned; this is not a pass.`, INSTALL] }
@@ -166,7 +234,13 @@ export function scan(runner = runSemgrep) {
     const what = found ? `Semgrep ${found} is on the PATH` : `semgrep --version gave no version (exit ${v.status})`
     return { code: 2, lines: [`Semgrep: ${what}; the checks run ${VERSION}, so nothing was scanned; this is not a pass.`, INSTALL] }
   }
-  return judge(runner([...ARGS, ...TARGETS]))
+  const listed = list()
+  if (!listed) return { code: 2, lines: ['Semgrep: git could not list the files in its scope, so nothing was scanned; this is not a pass.'] }
+  const expected = inScope(listed)
+  if (expected.length === 0) {
+    return { code: 2, lines: [`Semgrep: git lists no JavaScript or TypeScript file under ${TARGETS.join(', ')} or at the root, so nothing was scanned; this is not a pass.`] }
+  }
+  return judge(runner([...ARGS, ...targetsFor(expected)]), expected)
 }
 
 function main() {
