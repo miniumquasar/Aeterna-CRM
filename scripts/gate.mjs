@@ -98,12 +98,27 @@ const listedUnder = (heading, advice) => (lines) => {
   })
 }
 
+/**
+ * A script's lines from the first that `start` matches through the last that `end` matches (to its last line that is
+ * not blank when none does), for a script that prints nothing else when it fails. An item line is kept whatever it
+ * starts with: a path that starts with a space, or holds a line break, ends no list (P1.16p).
+ * @param {RegExp} start
+ * @param {RegExp} end
+ * @returns {(lines: string[]) => string[]}
+ */
+const between = (start, end) => (lines) => {
+  const first = lines.findIndex((l) => start.test(l))
+  if (first === -1) return []
+  const last = lines.findLastIndex((l) => end.test(l))
+  return lines.slice(first, (last < first ? lines.findLastIndex((l) => l.trim() !== '') : last) + 1)
+}
+
 /** The failing lines of each tool's output. @satisfies {Record<string, (lines: string[]) => string[]>} */
 const cut = {
   // Each advisory that fails the gate under its heading, or why it can't decide, and what to do; not the ones it excepts.
   audit: listedUnder(/^Audit gate: /, /^(Upgrade past each one|Each was assessed as not shipped)/),
-  // Each file it refuses, with the reason, and what to do.
-  secretScan: listedUnder(/^Secret scan: /, /^Remove them from git/),
+  // Each file it refuses, with the reason, and what to do: all it prints when it fails, whatever the files are named.
+  secretScan: between(/^Secret scan: /, /^Remove them from git/),
   typecheck: (lines) => lines.filter((l) => /error TS\d+|^error /.test(l)),
   lint: (lines) => lines.filter((l) => l.trim() !== ''),
   tests: (lines) => {

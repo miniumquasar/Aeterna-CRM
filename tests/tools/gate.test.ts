@@ -11,8 +11,9 @@
  * runs the two audits and the secret scan over every tracked file, with the commands build.yml's checks job runs (read
  * from the workflow), in its order, each a check of its own; the plain gate runs none. Each is tried with the real
  * script: the audit gate against a stand-in npm (as tests/tools/audit-gate.test.ts does), the scan in a made-up git
- * repository with two refused files staged. A failing one prints the script's lines for what failed and what to do, and
- * an audit that can't reach the registry fails, with the script's reason.
+ * repository with refused files staged. A failing one prints the script's lines for what failed and what to do, and
+ * an audit that can't reach the registry fails, with the script's reason. P1.16p: a failing scan shows each refused
+ * file, one whose name starts with a space or holds a line break too.
  */
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -223,7 +224,7 @@ describe('a secret scan that fails', () => {
     }
   })
 
-  it('prints each refused file with its reason and what to do, in a git repository with two of three staged files refused', () => {
+  it('prints each refused file with its reason and what to do, whatever its name, in a git repository with a staged file it lets through', () => {
     const top = mkdtempSync(join(tmpdir(), 'gate-scan-'))
     made.push(top)
     const dir = join(top, 'repo')
@@ -232,8 +233,12 @@ describe('a secret scan that fails', () => {
     // Git's own variables dropped: under the pre-commit hook they name the real repository and its index (as in
     // tests/repo/secret-scan.test.ts), and HOME points away from the user's own git settings.
     const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), HOME: join(top, 'home'), USERPROFILE: join(top, 'home') }
-    const files = ['database-key.json', 'notes/.env', 'README.md']
-    for (const [path, text] of [['database-key.json', '{}\n'], ['notes/.env', 'NOT_A_KEY=1\n'], ['README.md', '# Notes\n']]) writeFileSync(join(dir, path), text)
+    // P1.16p: a name that starts with a space, and one with a line break in it (not on Windows, whose file names can't
+    // hold one): neither is printed as a two-space item line, and git lists both before the other refused files.
+    const breakInName = process.platform === 'win32' ? [] : ['a\nb.pem']
+    const files = [' key.pem', ...breakInName, 'database-key.json', 'notes/.env', 'README.md']
+    const texts: Record<string, string> = { 'database-key.json': '{}\n', 'notes/.env': 'NOT_A_KEY=1\n', 'README.md': '# Notes\n' }
+    for (const path of files) writeFileSync(join(dir, path), texts[path] ?? 'not a key\n')
     expect(spawnSync('git', ['init', '--quiet'], { cwd: dir, env }).status).toBe(0)
     expect(spawnSync('git', ['add', '--force', '--', ...files], { cwd: dir, env }).status).toBe(0)
     // The real script, run from that repository with git's variables dropped: the gate runs every command from its own,
@@ -245,9 +250,13 @@ describe('a secret scan that fails', () => {
     const lines: string[] = []
     expect(runChecks([{ ...scan, commands: [['--input-type=module', '-e', code, '--', ...args]] }], (l: string) => lines.push(l))).toBe(1)
     expect(lines[0]).toMatch(/^FAIL {2}secret scan \(every tracked file\) {2}\d+\.\ds$/)
+    // In git's order, by byte: the space first, then the line break's first half under the two spaces and its second
+    // half on a line of its own, then the ordinary names.
     expect(lines.slice(1)).toEqual(
       [
-        'Secret scan: 2 file(s) must not be committed (CLAUDE.md, "Secrets and client data"):',
+        `Secret scan: ${files.length - 1} file(s) must not be committed (CLAUDE.md, "Secrets and client data"):`,
+        '   key.pem: a key or certificate file',
+        ...(breakInName.length > 0 ? ['  a', 'b.pem: a key or certificate file'] : []),
         '  database-key.json: the database key file',
         '  notes/.env: an environment file (.env files hold keys and passwords)',
         'Remove them from git (git rm --cached <file>).'
