@@ -4,17 +4,20 @@
  * (name, pass or fail, seconds). Only a failing check prints its output, cut to the failing lines.
  *
  *   npm run gate             typecheck, lint (cached) and the tests related to the changed files
- *   npm run gate -- --full   typecheck, lint, the full test run (held to the coverage floors in
- *                            vitest.config.ts, P4.3a), the app build and, straight after it, the
- *                            renderer's size budget (npm run budget, P4.28g), then Semgrep's scan
- *                            of the app, the scripts and the tools (npm run semgrep, P1.16l;
- *                            docs/04_TRD.md §12.8): a branch's merge
+ *   npm run gate -- --full   the two dependency audits and the secret scan over every tracked file,
+ *                            as build.yml's checks job runs them (P1.16m; docs/04_TRD.md §2.7,
+ *                            §9.15), then typecheck, lint, the full test run (held to the coverage
+ *                            floors in vitest.config.ts, P4.3a), the app build and, straight after
+ *                            it, the renderer's size budget (npm run budget, P4.28g), then
+ *                            Semgrep's scan of the app, the scripts and the tools (npm run semgrep,
+ *                            P1.16l; docs/04_TRD.md §12.8): a branch's merge
  *
  * "Changed" means different from the integration branch: committed on this branch, changed in the
  * working tree, or new and untracked. GATE_BASE names another branch or commit to compare with.
  * The exit code is 1 when any check fails. Type-checking is incremental (tsconfig.*.json keep their
  * build info under node_modules/.cache) and so is the lint cache, so neither is tracked by git.
- * tests/tools/gate.test.ts holds which checks run, in what order, and what a failing budget or scan prints.
+ * tests/tools/gate.test.ts holds which checks run, in what order, the audits' and the secret scan's commands equal
+ * to build.yml's, and what a failing audit, secret scan, budget or Semgrep scan prints.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
@@ -30,6 +33,13 @@ const MAX_LINES = 150
 export const BUDGET = ['scripts/release/bundle-budget.mjs']
 /** What `npm run semgrep` runs, as Node's arguments (package.json's `semgrep` script is `node` and these). */
 export const SEMGREP = ['scripts/semgrep.mjs']
+/**
+ * What build.yml's checks job runs, each step `node` and these (P1.16m): the audit gate over the shipped dependencies
+ * and over the whole tree (P1.10b, P1.10c, P1.12), and the secret scan over every tracked file (P1.4).
+ */
+export const AUDIT_SHIPPED = ['scripts/audit-gate.mjs', '--omit=dev']
+export const AUDIT_WHOLE_TREE = ['scripts/audit-gate.mjs']
+export const SECRET_SCAN_ALL = ['scripts/secret-scan.mjs', '--all']
 
 /** A tool's path inside node_modules. @param {string} path */
 const bin = (path) => resolve(ROOT, 'node_modules', path)
@@ -72,8 +82,43 @@ function changedFiles() {
   return { base, files }
 }
 
+/**
+ * A script's own lines for what failed and what to do: each line `heading` matches with the two-space item lines straight
+ * under it, and each line `advice` matches. Other lists it prints (what it excepted or passed) are left out.
+ * @param {RegExp} heading
+ * @param {RegExp} advice
+ * @returns {(lines: string[]) => string[]}
+ */
+const listedUnder = (heading, advice) => (lines) => {
+  let under = false
+  return lines.filter((l) => {
+    if (/^ {2}\S/.test(l)) return under
+    under = heading.test(l)
+    return under || advice.test(l)
+  })
+}
+
+/**
+ * A script's lines from the first that `start` matches through the last that `end` matches (to its last line that is
+ * not blank when none does), for a script that prints nothing else when it fails. An item line is kept whatever it
+ * starts with: a path that starts with a space, or holds a line break, ends no list (P1.16p).
+ * @param {RegExp} start
+ * @param {RegExp} end
+ * @returns {(lines: string[]) => string[]}
+ */
+const between = (start, end) => (lines) => {
+  const first = lines.findIndex((l) => start.test(l))
+  if (first === -1) return []
+  const last = lines.findLastIndex((l) => end.test(l))
+  return lines.slice(first, (last < first ? lines.findLastIndex((l) => l.trim() !== '') : last) + 1)
+}
+
 /** The failing lines of each tool's output. @satisfies {Record<string, (lines: string[]) => string[]>} */
 const cut = {
+  // Each advisory that fails the gate under its heading, or why it can't decide, and what to do; not the ones it excepts.
+  audit: listedUnder(/^Audit gate: /, /^(Upgrade past each one|Each was assessed as not shipped)/),
+  // Each file it refuses, with the reason, and what to do: all it prints when it fails, whatever the files are named.
+  secretScan: between(/^Secret scan: /, /^Remove them from git/),
   typecheck: (lines) => lines.filter((l) => /error TS\d+|^error /.test(l)),
   lint: (lines) => lines.filter((l) => l.trim() !== ''),
   tests: (lines) => {
@@ -95,16 +140,24 @@ const cut = {
 }
 
 /**
- * The checks the gate runs, in order: typecheck and lint, then with `full` the whole test run, the app build, the
- * renderer's size budget, which reads the build in out/renderer, so straight after it (docs/04_TRD.md §12.7, P4.28g),
- * and Semgrep's scan, which needs Semgrep CE installed and the network (§12.8, P1.16l); without, the tests related
- * to the changed files.
+ * The checks the gate runs, in order. With `full`, first the two dependency audits and the secret scan over every
+ * tracked file, in build.yml's order (P1.16m): they take seconds and read no build, and a failure among them shows
+ * at once, though every check runs whatever fails; the audits need the npm registry, and fail without it. Then, as
+ * without `full`, typecheck and lint; then with `full` the whole test run, the app build, the renderer's size budget,
+ * which reads the build in out/renderer, so straight after it (docs/04_TRD.md §12.7, P4.28g), and Semgrep's scan,
+ * which needs Semgrep CE installed and the network (§12.8, P1.16l); without, the tests related to the changed files.
  * @param {boolean} full
  * @returns {Check[]}
  */
 export function checksFor(full) {
   /** @type {Check[]} */
-  const checks = [
+  const checks = []
+  if (full) {
+    checks.push({ name: 'audit (shipped dependencies)', cut: cut.audit, commands: [AUDIT_SHIPPED] })
+    checks.push({ name: 'audit (whole tree)', cut: cut.audit, commands: [AUDIT_WHOLE_TREE] })
+    checks.push({ name: 'secret scan (every tracked file)', cut: cut.secretScan, commands: [SECRET_SCAN_ALL] })
+  }
+  checks.push(
     {
       name: 'typecheck',
       cut: cut.typecheck,
@@ -116,7 +169,7 @@ export function checksFor(full) {
       cut: cut.lint,
       commands: [[ESLINT, '.', '--cache', '--cache-location', 'node_modules/.cache/eslint/']]
     }
-  ]
+  )
   if (full) {
     checks.push({ name: 'tests (full, with the coverage floors)', cut: cut.tests, commands: [[...VITEST, 'run', '--coverage']] })
     checks.push({ name: 'build', cut: cut.build, commands: [[bin('electron-vite/bin/electron-vite.js'), 'build']] })
