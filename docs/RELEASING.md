@@ -166,15 +166,15 @@ Afterwards, uninstall with *Also remove my data* ticked in every account used, d
 
 ## 5. Signing, when there is a certificate
 
-Unsigned for now, as decided: Windows shows SmartScreen's warning until a certificate is used and the app builds a reputation. Everything else is ready.
+Unsigned for now, as decided: Windows shows SmartScreen's warning until a certificate is used and the app builds a reputation. Everything else is ready but where the secrets go: in a `release` environment limited to `v*` tags (A20 in `06_Plan.md`), which the `windows` and `mac` jobs don't name yet (a code task A20 files). On the personal account's Free plan a private repository has no environments, so no certificate is stored before A18's move (or GitHub Pro).
 
 - **Windows.** Buy an OV or EV code-signing certificate in the vendor's name. Since 2023 their keys live on a hardware token or in a cloud signing service, not in a file you can copy, so how it plugs in depends on the one bought:
-  - a certificate as a `.pfx` file: add the repository secrets `WIN_CSC_LINK` (the file, base64) and `WIN_CSC_KEY_PASSWORD`; the workflow already passes them on, and electron-builder signs the app and the installer;
+  - a certificate as a `.pfx` file: add `WIN_CSC_LINK` (the file, base64) and `WIN_CSC_KEY_PASSWORD` as secrets of the `release` environment (A20 in `06_Plan.md`), not as repository secrets; the `windows` job reads them only once it names that environment (the code task A20 files), and then electron-builder signs the app and the installer;
   - a hardware token on a Windows build PC: `win.signtoolOptions` (`certificateSubjectName` or `certificateSha1`) in `electron-builder.yml`, and build on that PC;
   - Azure Trusted Signing: `win.azureSignOptions` in `electron-builder.yml`, with its secrets in the workflow.
 
   An EV certificate removes the SmartScreen warning at once; an OV certificate removes it as downloads build up a reputation.
-- **macOS.** Join the Apple Developer Program, create a *Developer ID Application* certificate, and add the secrets `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. Turn the workflow's `mac` job on (its `if:`). The next tagged build signs and notarises both disk images (hardened runtime, `build/entitlements.mac.plist`). Without the secrets the Mac build is signed ad hoc (`build/mac-unsigned.yml`): Apple silicon runs it, and each Mac allows it once in System Settings → Privacy & Security.
+- **macOS.** Join the Apple Developer Program, create a *Developer ID Application* certificate, and add the secrets `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` as secrets of the `release` environment (A20 in `06_Plan.md`), not as repository secrets; the `mac` job reads them only once it names that environment (the code task A20 files). Turn the workflow's `mac` job on (its `if:`). The next tagged build signs and notarises both disk images (hardened runtime, `build/entitlements.mac.plist`). Without the secrets the Mac build is signed ad hoc (`build/mac-unsigned.yml`): Apple silicon runs it, and each Mac allows it once in System Settings → Privacy & Security.
 
 ## 6. What the installer does
 

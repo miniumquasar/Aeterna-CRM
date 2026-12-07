@@ -138,10 +138,11 @@ Each open question, and where it is recorded:
 ## The public interval (6 December 2026)
 
 - **When:** the owner made the repository public that evening and, after a read-only audit, private again (his answer: "Make it private again (Recommended)").
-  Public from between 20:44 UTC (pull-request runs 47699522943 and 47699522915 still refused for billing) and 21:08 UTC (the reruns started, and CodeQL's upload was accepted).
-  Still public at 22:04 UTC (the audit read its pages without signing in); private again by 22:51 UTC (run 47712654358 refused for billing; the API says private).
+  Public from between 20:44 UTC (pull-request runs 47699522943 and 47699522915 still refused for billing) and 21:07:52 UTC, when the owner said he had made it public (the API read public at 21:08:18).
+  Still public at 22:04 UTC (the audit read its pages without signing in); private again at 22:14:15 UTC (`updated_at`; the developer's session read private at 22:14:39).
   GitHub's events list one `PublicEvent` (22471744489) after the day's pushes and before the 21:11 UTC code-scanning comment, but its time field holds the repository's creation date.
-  No event records the change back. The repository's `updated_at` reads 22:14:15 UTC, probably that change, but other settings changes set it too. Neither moment is known to the minute.
+  No event records the change back. The repository's `updated_at` reads 22:14:15 UTC, which falls between the question put to the owner (22:10:40) and the read of private (22:14:39).
+  The end is known to the second; the start only to the bounds above.
 - **The audit** (pass 331): four sweeps, secrets, personal data, CI and settings, records, each checked by a skeptic. No secret, forbidden file or real client record anywhere in history.
   `docs/PASSES.md` gives each confirmed finding and where it went: the names to `fix/practice-name-out`; the secret scan and the shipped code's CodeQL alerts to `fix/scan-and-codeql-alerts`;
   the share link to A19 (this lane replaced it in the folder's `README.md` with plain words); settings to A20; `recovered-from-claude-chat/` to OD-130.
@@ -149,7 +150,7 @@ Each open question, and where it is recorded:
   - every branch, its history and pull request #1: the practice's name in code, tests and documents, the owner's name in two tests, and the claude.ai share link (A19);
   - the owner's personal email address, as author or committer of 7 commits: the root of every branch but the archive, five on the archive branch, and GitHub's test merge of pull request #1.
     It can't change without a history rewrite, which the rules forbid; the repository is private again.
-    With *Keep my email addresses private* on (GitHub → Settings → Emails), GitHub's own web commits use a no-reply address; the commits already made keep theirs.
+    With *Keep my email addresses private* on (A20), GitHub's own web commits use a no-reply address; the commits already made keep theirs.
   - the archive branch, with the owner's name and mobile number and a `LICENSE` calling the code confidential (OD-130's note: his to keep or delete after a git bundle);
   - the runs' downloads, to any signed-in GitHub user: 9 unsigned installers (`AETERNA-CRM-windows-x64`), whose import vocabulary holds the practice's name,
     and the smoke and acceptance reports (made-up data only); all are kept until between 17 December 2026 and 5 January 2027;
@@ -266,9 +267,10 @@ Then A18's first step, the account's billing: GitHub runs no CI job until it is 
   enable it for the repository and leave CodeQL's default setup off; `.github/workflows/codeql.yml` is the advanced setup (OD-124 (b)). Then tell the developer the organisation's name.
   The CodeQL run that passed while the repository was public (47699519278) does not count.
 - **A19:** revoke the claude.ai share link of the earlier build's conversation (claude.ai → Settings → shared chats, or its Share menu), then open it signed in and check its command output for client data.
-  If it shows any, treat it as a possible personal-data breach for the practice (the ICO: as soon as possible, within 72 hours where feasible, if a risk is likely); record it without the data.
-- **A20:** the repository's settings: Dependabot alerts on now; after A18's move, rulesets on `main`, the integration branch and `v*` tags, and optionally GitHub Secret Protection;
-  before any signing certificate is stored, a `release` environment with the signing secrets, limited to `v*` tags. The plan's A20 names the GitHub Docs page for each.
+  If it shows any, treat it as a possible personal-data breach for the practice (the ICO as soon as possible, within 72 hours where feasible, if a risk is likely; the people too, without undue delay, if it is high); record it without the data.
+  Also check that the release-plan artifact linked in `recovered-from-claude-chat/CONVERSATION.md` is not shared; if it is, stop sharing it.
+- **A20:** the repository's settings: Dependabot alerts and *Keep my email addresses private* on now; after A18's move, rulesets on `main`, the integration branch and `v*` tags, and optionally GitHub Secret Protection;
+  before any signing certificate is stored, a `release` environment with the signing secrets, limited to `v*` tags (the Free plan has none, so not before the move). A20 names each GitHub Docs page.
 - **S5.1** and **S5.2:** a fresh sandbox secret, the old one deleted, then the sandbox secrets stored in GitHub (`docs/HMRC.md` §10). The plan put S5.1 before P8.20, which is built, so S5.1 is overdue.
   Keep the secret in a password manager, never in the repository, a document or a chat.
 
