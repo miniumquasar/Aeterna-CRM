@@ -19,7 +19,9 @@ the foundation settled while it was being built.
   commands of `build.yml`'s `checks` job (`node scripts/audit-gate.mjs --omit=dev`,
   `node scripts/audit-gate.mjs` and `node scripts/secret-scan.mjs --all`; TRD §2.7, §9.15; P1.16m),
   whose failing lines name each advisory or file that fails and what to do; an audit needs the npm
-  registry and fails without it. Then typecheck, lint, the full `npm test` with `--coverage`, held to
+  registry and fails without it, whatever npm's own `offline` setting says, which each run
+  overrides with `--offline=false` (P1.16q, 7 Dec 2026; until then that setting let both audits
+  pass without asking the registry). Then typecheck, lint, the full `npm test` with `--coverage`, held to
   the floors in `vitest.config.ts` (TRD §12.2; P4.3a), the `electron-vite` build and, straight
   after it, the renderer's size budget (`npm run budget`, TRD §12.7; P4.28g), whose failing lines
   name the chunk over its budget, then Semgrep's scan of `src`, `scripts`, `tools` and the root's

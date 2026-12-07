@@ -330,6 +330,7 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
   Deleting merged branches on GitHub is the owner's call (the session's attempt to delete one was refused, HTTP 403; *Loose ends*).
   Semgrep's scan needs Semgrep CE 1.186.0 on the PATH and the network: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`); without it the *Full check* fails.
   The audits need the npm registry: an audit that can't reach it fails the *Full check* too (`scripts/audit-gate.mjs`'s fault, exit 2).
+  (7 Dec 2026, P1.16q) Whatever npm's own `offline` setting says: each audit gives npm `--offline=false`; until then that setting let both pass without asking the registry (pass 345, A1).
 - **Merge messages:** every commit message ends with the two trailers. Finish a conflicted merge with `git commit --cleanup=strip -F <file>`, or delete git's `# Conflicts:` block from the message file,
   so the trailers stay last: `12b44b7`, `9b7a06f` and `57aac88` end with that block after them (pass 341, F4; git still finds both trailers). Pushed history is never rewritten.
 - **Reviews:** `CLAUDE.md` and plan rule 9 still pause the five-task review gate until the app is built (OD-64). Pass 142 was the clean-slate review since pass 46.
