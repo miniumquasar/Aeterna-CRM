@@ -3,25 +3,22 @@
 This file says where the build stands, which repository to use, how to run the next batch, what the owner has to do and what waits for his answer.
 The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's header line gives the current code baseline and last pass.
 
-## Where the build stands (6 December 2026)
+## Where the build stands (7 December 2026)
 
-- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `5cea89a` (P4.27ja).
-  The audit of 6 December's two branches, `docs/audit-gaps-6-dec` (documents only: this file's corrections, OD-125 to OD-129, P4.32a, P1.8a, passes 322 to 326)
-  and `fix/sbom-guard-ollama-refusals` (P4.27j, P4.27ja and P4.25d), were combined on `chore/merge-audit-gaps` and merged with its *Full check*, pass 327 (`docs/PASSES.md` names the merge commit).
-  Then `docs/close-audit-gaps` (documents only: passes 328 and 329 and the corrections of the audit at `e09f6e0`) was merged with `--no-ff` and no *Full check*, as rule 7 allows a documents-only merge.
+- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `5b0395c`, the merge that joined `cc73a60` (P7.10g) and `bb739c1` (P1.15d).
+  The three lanes of the public-exposure audit of 6 December (pass 331) were combined on `chore/merge-public-audit` and merged with its *Full check*, pass 335:
+  `fix/practice-name-out` (P7.10b to P7.10h: the practice's name out of the code, the tests and the documents, and its own routes read from Firm details' *Firm name* or *Trading name*),
+  `fix/scan-and-codeql-alerts` (P1.3b and P1.3c, the secret scan widened; P1.15a to P1.15d, CodeQL's two alerts in shipped code fixed) and `docs/public-interval-6-dec` (documents only: A19, A20, OD-130, pass 331).
+  Passes 332 to 334 are the three lanes' reviews; every finding was fixed on its lane before the merge.
+  Before them, the audit of 6 December's two branches were combined on `chore/merge-audit-gaps` and merged with pass 327,
+  and `docs/close-audit-gaps` and `docs/od-124-code-security` were merged with `--no-ff` and no *Full check*, as rule 7 allows a documents-only merge.
   Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
-  The public-exposure audit of 6 December (pass 331) has three lanes: `docs/public-interval-6-dec` (documents only: this record),
-  `fix/practice-name-out` (the names in code, tests and documents) and `fix/scan-and-codeql-alerts` (the secret scan and CodeQL's alerts in shipped code).
-- **Last pass:** 331, the public-exposure audit of 6 December at `e541a92`, a review, read only: four sweeps, each checked by a skeptic (*The public interval*, below).
-  Before it, 330, the review of `docs/od-124-code-security` (OD-124 (b), A18), whose seven findings were fixed in `f69f74c`.
-  Before that, 329, the audit of 6 December at `e09f6e0`, a review: the 37 commits since `5420433` read against the code, the plan's counts and order,
-  passes 322 to 327, this file, `04_TRD.md` and `RELEASING.md`, every run cited (`gh run view`), `npm audit` (read only), `sbom.mjs` through links, and four mutations of `ollama.ts`.
-  It raised nine findings, each recorded with where it went (the one left, a comment in `ollama.ts`, is under *Loose ends*),
-  and recorded 328, the review of `fix/sbom-guard-ollama-refusals` at `8387e2b`, which ran before 327 and had no row.
-  The last *Full check* is 327, of `chore/merge-audit-gaps`'s merge. Before them, 326, the review of `docs/audit-gaps-6-dec` at `ec54cad`,
-  and 325, the audit of 6 December at `5420433`, a review, which recorded the day's three earlier reviews, passes 322 to 324.
-  Pass 327 ran `npm run gate -- --full`: typecheck, lint, the full `npm test` with coverage (294 files; 6,275 passed, 1 skipped, 7 todo of 6,283; every coverage floor held), the build and the bundle budget (the entry chunk 753,521 of 768,000 bytes).
+- **Last pass:** 335, the *Full check* of `chore/merge-public-audit` on `5d4b31a`, whose code the merge into the integration branch leaves unchanged.
+  `npm run gate -- --full` passed: typecheck, lint, the full `npm test` with coverage (296 files; 6,407 passed, 1 skipped, 7 todo of 6,415; every coverage floor held), the build and the bundle budget (the entry chunk 753,680 of 768,000 bytes).
   Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
+  Before it, 332 to 334, the reviews of the three lanes (*The public interval*, below), and 331, the public-exposure audit of 6 December at `e541a92`, a review, read only: four sweeps, each checked by a skeptic.
+  Before that, 330, the review of `docs/od-124-code-security` (OD-124 (b), A18), and 329, the audit of 6 December at `e09f6e0`, a review, which also recorded 328, the review of `fix/sbom-guard-ollama-refusals`.
+  The *Full check* before 335 is 327, of `chore/merge-audit-gaps`'s merge.
 - **CI:** at this writing the newest green `Build` run on the integration branch is push run 47699519304 on `e541a92`, at its second attempt (21:08 UTC), while the repository was public;
   before it, push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
   push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
@@ -29,10 +26,12 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   From 18:19 UTC GitHub refused every job for billing (A18): first push run 47684560853 on `432415f`, then on the integration branch push run 47684601008 and pull-request run 47684606089 on `91825f8`.
   While the repository was public that evening (*The public interval*), jobs ran: push runs 47699519304 (`Build`, both legs) and 47699519278 (CodeQL) on `e541a92` passed at their second attempt.
   Private again, GitHub refuses every job for billing again (push runs 47712654358 and 47712913788, 22:51 and 22:54 UTC): A18's first step stands.
+  The three lanes' later pushes were refused the same way, each within seconds: 47714806128 and 47720138768 (`docs/public-interval-6-dec`),
+  47718583812 (`fix/scan-and-codeql-alerts`) and 47718996587 (`fix/practice-name-out`); so was the first push of `chore/merge-public-audit`, run 47722764826 on `4d00a33`. None was retried.
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
-- **Progress:** 1530 of 1541 plan tasks. Phase 1: 133 of 133; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 130 of 130; Phase 8: 329 of 337; Phase 9: 70 of 71.
+- **Progress:** 1543 of 1554 plan tasks. Phase 1: 139 of 139; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110; Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 137 of 137; Phase 8: 329 of 337; Phase 9: 70 of 71.
   The owner's actions and the stage steps (*Build order*): 15 of 44 (A19 and A20 added on 6 December).
-- **Done since 17 November 2026 (passes 240 to 331):**
+- **Done since 17 November 2026 (passes 240 to 335):**
   - the owner restored GitHub billing on 22 November (OD-18), and since P4.24 every push runs the checks on Linux and on Windows. CI has not been green since without a break (each run read with `gh run view`):
     both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
     from 22:57 UTC on 22 November (45080532369, on `fix/screen-states`) GitHub refused every job for the Actions budget: on the integration branch from 23:18 UTC until 19:23 UTC on 23 November (push runs 45082509215 to 45248410417),
@@ -51,7 +50,9 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
     then the audit at `5420433` (pass 325), which recorded the day's reviews (passes 322 to 324), raised OD-125 to OD-129 and filed P4.32a; the review of its branch (pass 326) filed and built P1.8a, the shipped `glob` advisory assessed and accepted;
     and the audit's two branches were merged (pass 327): P4.27j, the SBOM command runs whatever path it is started by; P4.27ja, its comments; P4.25d, `generate()` and `pullModel()` refuse at once when nothing answers on Ollama's address;
     then the audit at `e09f6e0` (pass 329), which recorded the review of the code lane (pass 328), dated the corrections made after five ticks and named OD-125 to OD-129 where each is to be recorded;
-    then OD-124 (b) (pass 330), and that evening the public interval and its audit (pass 331), which raised A19, A20 and OD-130.
+    then OD-124 (b) (pass 330), and that evening the public interval and its audit (pass 331), which raised A19, A20 and OD-130;
+  - on 7 December the audit's three lanes, reviewed (passes 332 to 334) and merged (pass 335): the practice's name out of the code, tests and documents (P7.10b to P7.10h),
+    the secret scan widened to other spreadsheets, databases, key files, tokens, backups and saved import reports (P1.3b, P1.3c), and CodeQL's two shipped alerts fixed (P1.15a to P1.15d).
 - **What is buildable now:** nothing without the owner. `python3 tools/plan-runner/next_runs.py 32` returns an empty batch, and each open task waits on the owner or on an outside answer, as below.
 
 ### What waits, and on whom
@@ -144,7 +145,7 @@ Each open question, and where it is recorded:
   No event records the change back. The repository's `updated_at` reads 22:14:15 UTC, which falls between the question put to the owner (22:10:40) and the read of private (22:14:39).
   The end is known to the second; the start only to the bounds above.
 - **The audit** (pass 331): four sweeps, secrets, personal data, CI and settings, records, each checked by a skeptic. No secret, forbidden file or real client record anywhere in history.
-  `docs/PASSES.md` gives each confirmed finding and where it went: the names to `fix/practice-name-out`; the secret scan and the shipped code's CodeQL alerts to `fix/scan-and-codeql-alerts`;
+  `docs/PASSES.md` gives each confirmed finding and where it went: the names to P7.10b to P7.10h; the secret scan to P1.3b and P1.3c; the shipped code's CodeQL alerts to P1.15a to P1.15d (all merged, pass 335);
   the share link to A19 (this lane replaced it in the folder's `README.md` with plain words); settings to A20; `recovered-from-claude-chat/` to OD-130.
 - **What was visible while it was public:**
   - every branch, its history and pull request #1: the practice's name in code, tests and documents, the owner's name in two tests, and the claude.ai share link (A19);
@@ -155,7 +156,7 @@ Each open question, and where it is recorded:
   - the runs' downloads, to any signed-in GitHub user: 9 unsigned installers (`AETERNA-CRM-windows-x64`), whose import vocabulary holds the practice's name,
     and the smoke and acceptance reports (made-up data only); all are kept until between 17 December 2026 and 5 January 2027;
   - CodeQL's check on `e541a92` (146248929068): 40 alerts, "35 high severity", as annotations on pull request #1 with the code-scanning bot's comment and review, readable without signing in;
-    two are in shipped code (`router.ts:32`, `spellcheck.ts:62`), taken up on `fix/scan-and-codeql-alerts`;
+    two are in shipped code (`router.ts:32`, `spellcheck.ts:62`), fixed by P1.15a and P1.15b with P1.15c and P1.15d (pass 335); P1.15b's note triages the other 38;
   - the run logs: the audit sampled them and found nothing secret (secrets masked, the signing secrets empty).
   No fork was made: forks 0 at the audit and after it.
 
@@ -223,7 +224,7 @@ Pull request #1, from the integration branch into `main`, has been open since 27
 
 1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean, then pull.
 2. Read `CLAUDE.md`, this file, and lines 1 to 30 of `docs/06_Plan.md` (its rules 1 to 11). Search the plan; don't read it whole: it has over 16,000 lines.
-3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 6 December 2026: 1541 tasks, all in the order).
+3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026: 1554 tasks, all in the order).
 4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`. On 6 December 2026 it is empty (`path left 0`): the HMRC path is built.
 5. A non-empty batch runs with the workflow `tools/plan-runner/build-hmrc-path.workflow`; the arguments are in `tools/plan-runner/README.md`.
 6. In December 2026 the work ran as lanes: each branch in its own `git worktree` beside `/home/user/aterna-crm`, with `node_modules` a symbolic link to that checkout's.
@@ -317,5 +318,6 @@ They are the owner's to remove if he wants; none was removed. `/home/user/wt-leg
   as the file's header and `04_TRD.md` §10.4 say. It is a code file: correct it when `ollama.ts` next changes, or in a lettered task of one file (pass 329; not filed).
 - **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
   `chore/electron-44-trial` and `chore/electron-45-trial` are pass 204's trials; `fix/ollama-verify`'s work came in as `fix/ollama-verify-2` (pass 273); `wip/database-gate-p9.21` is a safety copy, not for merging.
-  `fix/windows-smoke-settings`, `fix/sbom-guard-ollama-refusals`, `docs/audit-gaps-6-dec`, `chore/merge-audit-gaps` and `docs/close-audit-gaps` are merged and could be deleted.
+  `fix/windows-smoke-settings`, `fix/sbom-guard-ollama-refusals`, `docs/audit-gaps-6-dec`, `chore/merge-audit-gaps` and `docs/close-audit-gaps` are merged and could be deleted,
+  as are `docs/od-124-code-security`, `fix/practice-name-out`, `fix/scan-and-codeql-alerts`, `docs/public-interval-6-dec` and `chore/merge-public-audit` (pass 335).
 - **The old container:** it held a stash of an interrupted attempt at P7.7d. P7.7d was done again since (`bbc010f`), so the stash is obsolete and is not carried over. The build scripts that lived in the session's scratchpad are now in `tools/plan-runner/`.
