@@ -10,7 +10,7 @@
 > `docs/04_TRD.md` §4.1 gives the reasons.
 
 Everything recoverable from the shared conversation "Building the world's best app"
-(claude.ai/share/8b352b9d-5350-4353-8edc-236d7b28879d, 19 April to 20 October 2026), in
+(a claude.ai share link, removed on 6 Dec 2026; the owner revokes it, A19 in `docs/06_Plan.md`; 19 April to 20 October 2026), in
 which Claude rebuilt the Companies House CRM v5 into **AETERNA CRM**, through Level 4F of
 the release plan.
 
