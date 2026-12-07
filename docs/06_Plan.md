@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/gcm-tag-length`, from the integration branch at `a27e714`; the app's code is as at `d49fd18` · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/gcm-tag-length`, from the integration branch at `a27e714`; the app's code is as at `2b373b2` · **Last recorded pass:** 336, on `35afed4` (the audit of the public-exposure batch, a review; the last full check is 335, on `5d4b31a`; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -37,7 +37,7 @@
 | Phase | Scope | Progress |
 |---|---|---|
 | 1 | Foundation alignment: gates, CI, dependencies, secrets, schema, migrations, row types, indexes, data-access permissions | 139 of 143 done |
-| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 82 of 84 done |
+| 2 | Core backend and IPC: error mapping, records services in SQL, N+1 and in-memory work, one risk registry, contract logic into `src/shared/domain`, main-process security | 83 of 84 done |
 | 3 | Dumb UI integration: presenter rule, states from 02_AppFlow, renderer rules moved to main or shared, design-system alignment, one chart kit, screen splits | 537 of 537 done |
 | 4 | Edge cases and integration: hooks, coverage, untested channels, e2e business flows, accessibility scan, Windows CI and installer, bundle budget, release checklist | 108 of 110 done |
 | 5 | Import corrections (after P2.53): held email addresses and orphan logins behind password re-entry, historic periods kept as history, leaving clients or sheets out of an import, the logins reachable any time, the data-issues workbench (`docs/07_Onboarding_Corrections.md`) | 90 of 90 done |
@@ -45,7 +45,7 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 137 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 71 of 72 done |
-| **All** | | **1546 of 1565 done** |
+| **All** | | **1547 of 1565 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 15 of 44 done |
 
 ---
@@ -238,7 +238,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (81 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 423 (423 done) | After P3.180a | Its last branch's merge |
 | **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 96 (95 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
-| **3. Foundation** | Phases 1 and 2, then their own release | 154 (151 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
+| **3. Foundation** | Phases 1 and 2, then their own release | 154 (152 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 284 (284 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 499 (492 done) | Stage 5 done | S6.5 |
@@ -2158,7 +2158,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Commit: `refactor(references): derive the first vault key asynchronously`
   - Note: setUpVault derives its key with async scrypt and the vault.setUp handler awaits it; a set-up that finished while another was deriving wins and the other is refused (one vault_keys row, tested in the workbook test with two at once); vault.ts no longer imports scryptSync, and the stored settings and keys are unchanged. Gates on 1693af6: npm run gate (typecheck, lint, related tests) passes, and npm test -- tests/main/references tests/main/import/workbook.test.ts passes (no screen changed, so no smoke).
 
-- [ ] P2.12b Require a 16-byte tag when opening a vault value
+- [x] P2.12b Require a 16-byte tag when opening a vault value — 2b373b2
   - Why: Semgrep CE's first scan of the code (7 Dec 2026; 1.186.0 with the registry packs `p/javascript` and `p/typescript`, `--metrics=off`), the code scan the owner chose in place of CodeQL on 6 Dec 2026 (23:13 UTC, "Swap in Semgrep (Recommended)", which changes OD-124 from (b)): finding `gcm-no-tag-length` (ERROR) at `src/main/references/vault.ts:267`. `open()` (`:262-274`) makes its AES-256-GCM decipher without `authTagLength`, so Node's `setAuthTag()` would take a tag as short as 4 bytes (4, 8 or 12 to 16) and `final()` would check only that many bytes of it. Here the tag is always bytes 12 to 27 of the sealed value (`raw.subarray(12, 28)`, `:269`), read only after a value shorter than 28 bytes is refused (`:265`), so no shorter tag reaches it; the fix states the length where the cipher is made. Lettered under P2.12, the plan's first task on the vault's key (`402bbf8`); `vault.ts` predates the plan (`6d23315`), and its `seal()` and `open()` are unchanged since.
   - Files: `src/main/references/vault.ts`; `docs/04_TRD.md` §9.5 (documentation)
   - Depends on: P2.12a
@@ -2166,6 +2166,7 @@ Main-process services and handlers, error mapping, SQL instead of in-memory list
   - Verify: `npm run gate`; `npm test -- tests/main/references`; the Semgrep scan above
   - Branch: `fix/gcm-tag-length`
   - Commit: `fix(references): require a 16-byte tag when opening a vault value`
+  - Note: Built: `seal()`'s `createCipheriv` (`src/main/references/vault.ts:258`) and `open()`'s `createDecipheriv` (`:270`, with a one-line comment) pass `{ authTagLength: TAG_BYTES }`, a new constant of 16 beside `SEALED_PREFIX` (`:97-98`); the slices that read the IV, the tag and the ciphertext are unchanged. `04_TRD.md` §9.5 says the tag is 16 bytes, the only length opening takes. No test was added: no test can tell the change apart, because `open()` refuses a value shorter than 28 bytes and then always reads bytes 12 to 27 as the tag, so the tag handed to `setAuthTag()` was always 16 bytes; Semgrep's `gcm-no-tag-length` rule guards it, in the Semgrep step the owner's answer of 6 Dec 2026 puts in the local *Full check*. Compatibility: a value sealed by the code at `a27e714` in a vault set up in a test database opens with the code at `2b373b2`, after its `vault_keys` row is copied into a fresh test database and the vault unlocked with the same passphrase (a script run under Electron's Node from the session's scratchpad, outside the repository; no committed fixture holds a vault value); `tests/main/references` (8 files, 45) passes unchanged. Semgrep CE 1.186.0 (`p/javascript`, `p/typescript`, `--metrics=off`) on `vault.ts`: 0 findings (1, `gcm-no-tag-length` at `:267`, before). Gates on 2b373b2: `npm run gate` passes (typecheck, lint, the tests related to the changed files); `npm test -- tests/main/references` 8 files, 45 passed; the pre-commit hook passed.
 
 ### 2B. Records services: lists in SQL
 
