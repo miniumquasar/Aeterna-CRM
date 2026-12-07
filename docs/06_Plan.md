@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/p1-16m-close`, from the integration branch at `43f29d3`; the app's code is as at `929ee82` · **Last recorded pass:** 345, on `43f29d3` (the audit of the P1.16m batch at the merge of `ci/full-check-audits`, a review, read only; its six findings go to `fix/p1-16m-close`; the last full check is 344, on `131927f`, of that branch before its merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `fix/p1-16m-close`, from the integration branch at `43f29d3` (the merge of `ci/full-check-audits`), merged into it with `--no-ff` straight after pass 346; the app's code is as at `929ee82` · **Last recorded pass:** 346, on `b21820d` (the full check of `fix/p1-16m-close`, before its merge into the integration branch; the last review is 345, on `43f29d3`, the audit of the P1.16m batch, recorded before its repair, whose six findings were fixed on that branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
