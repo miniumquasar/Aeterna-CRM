@@ -6,7 +6,7 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 ## Where the build stands (7 December 2026)
 
 - **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `57aac88`, the last of the five merges on `chore/merge-local-checks`.
-  Five lanes of 7 December were combined on `chore/merge-local-checks`, from `a27e714`, and merged with its *Full check*, pass 340:
+  Five lanes of 7 December were combined on `chore/merge-local-checks`, from `a27e714`, and merged with its *Full check*, pass 340, as `12277ff`:
   `ci/local-checks-semgrep` (OD-131 and OD-124's change to Semgrep: P1.4a and P9.9c, GitHub's workflows start only by hand; P1.15f, CodeQL's workflow removed;
   P1.15g, a test that no workflow starts on its own; P1.16i to P1.16l, P1.16n and P1.16o, Semgrep CE 1.186.0 in the *Full check*),
   `fix/gcm-tag-length` (P8.1aa, P8.1ca, P9.26b, P2.12b, P2.12c and P2.48d: Semgrep's five `gcm-no-tag-length` findings fixed; data sealed before still opens),
@@ -23,7 +23,9 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   and 336, the audit of the public-exposure batch at `35afed4`, a review, read only (*The public interval*, below), with 332 to 334, the reviews of that batch's lanes, and 331, the public-exposure audit.
   The *Full check* before 340 is 335, of `chore/merge-public-audit`'s merge (`35afed4`).
 - **CI:** since OD-131 (6 December, 23:13 UTC) GitHub's workflows start only by hand (P1.4a, P9.9c, on the integration branch since pass 340's merge), and the *Full check* in the session is the gate.
-  The history below is from before. The newest green `Build` run on the integration branch is push run 47699519304 on `e541a92`, at its second attempt (21:08 UTC), while the repository was public;
+  The merge, `12277ff`, pushed at 04:32 UTC on 7 December, started no run: none for its push, none for pull request #1's update to it (the PR's head moved at 04:32:52 UTC),
+  and none for `chore/merge-local-checks` (`gh api .../actions/runs`, 04:34 UTC: `total_count` 0 for each head; the newest run is still 47745032246, from before). The history below is from before.
+  The newest green `Build` run on the integration branch is push run 47699519304 on `e541a92`, at its second attempt (21:08 UTC), while the repository was public;
   before it, push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
   push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
   Each run read with `gh run view` on 6 December.
