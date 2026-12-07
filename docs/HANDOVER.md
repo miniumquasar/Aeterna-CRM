@@ -19,6 +19,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   and OD-124's change to Semgrep ("Swap in Semgrep (Recommended)"), closes A18 and brings A19 and A20 up to date; it builds P1.4a and P9.9c (GitHub's workflows start only by hand),
   P1.15f (CodeQL's workflow removed) and P1.16i to P1.16l (Semgrep CE in the *Full check*), and files P1.16m. Its *Full check* fails only on Semgrep's five `gcm-no-tag-length` findings,
   which `fix/gcm-tag-length`, a lane of its own, fixes: merge that first, or with it (*How the checks run*, below).
+  The branch's review (7 December, at `020e5cd`) found four things, each fixed on the branch: the scan could pass without scanning its scope (P1.16n),
+  any partly parsed file passed (P1.16o), no test held that no workflow starts on its own (P1.15g), and some lines here and in OD-131 were out of date.
 - **Last pass:** 336, the audit of the public-exposure batch at `35afed4`, a review, read only (*The public interval*, below): fourteen findings, one major, each recorded in `docs/PASSES.md` with where it went.
   The last *Full check* is 335, of `chore/merge-public-audit` on `5d4b31a`, whose code the merge into the integration branch (`35afed4`) leaves unchanged.
   `npm run gate -- --full` passed: typecheck, lint, the full `npm test` with coverage (296 files; 6,407 passed, 1 skipped, 7 todo of 6,415; every coverage floor held), the build and the bundle budget (the entry chunk 753,680 of 768,000 bytes).
@@ -33,7 +35,7 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   Each run read with `gh run view` on 6 December.
   From 18:19 UTC GitHub refused every job for billing (A18): first push run 47684560853 on `432415f`, then on the integration branch push run 47684601008 and pull-request run 47684606089 on `91825f8`.
   While the repository was public that evening (*The public interval*), jobs ran: push runs 47699519304 (`Build`, both legs) and 47699519278 (CodeQL) on `e541a92` passed at their second attempt.
-  Private again, GitHub refuses every job for billing again (push runs 47712654358 and 47712913788, 22:51 and 22:54 UTC): A18's first step stands.
+  Private again, GitHub refused every job for billing again (push runs 47712654358 and 47712913788, 22:51 and 22:54 UTC), and does still; A18, whose first step it was, is closed.
   The three lanes' later pushes were refused the same way, each within seconds: 47714806128 and 47720138768 (`docs/public-interval-6-dec`),
   47718583812 (`fix/scan-and-codeql-alerts`) and 47718996587 (`fix/practice-name-out`); so was the first push of `chore/merge-public-audit`, run 47722764826 on `4d00a33`,
   and after the merge: 47723259471, 47723429820, 47723429804, 47723435317 and 47723435315 (CodeQL, pull request), each refused within seconds; none retried.
@@ -41,7 +43,7 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   each run on GitHub's machines is refused the same way until the account's billing is fixed (`gh run list --limit 20`, in a checkout of this repository, lists them).
   A18 is closed (OD-124's change and OD-131): the checks no longer need GitHub; only the runs the release needs on Windows do, or the owner's own PC (*How the checks run*).
 - **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
-- **Progress** (with `ci/local-checks-semgrep`): 1550 of 1568 plan tasks. Phase 1: 145 of 150; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110;
+- **Progress** (with `ci/local-checks-semgrep`): 1553 of 1571 plan tasks. Phase 1: 148 of 153; Phase 2: 82 of 82; Phase 3: 537 of 537; Phase 4: 108 of 110;
   Phase 5: 90 of 90; Phase 6: 51 of 51; Phase 7: 137 of 139; Phase 8: 329 of 337; Phase 9: 71 of 72.
   The seven open in Phases 1 and 7 wait on no one: six filed by pass 336 on 7 December, and P1.16m, filed by `ci/local-checks-semgrep`.
   The owner's actions and the stage steps (*Build order*): 16 of 44 (A19 and A20 added on 6 December; A18 closed on 6 December).
@@ -279,7 +281,9 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 - **File limit:** at most three code files per task, but a prompt may take several tasks in a row, each committed, gated and ticked on its own. A regenerated `schema.generated.ts` doesn't count (OD-60).
 - **Checks:** a task runs `npm run gate` (typecheck, lint and the tests related to what it changed).
   A branch's merge runs `npm run gate -- --full` (with the full `npm test`, the app build, since P4.28g the bundle budget, and since P1.16l Semgrep's scan) and `npm run smoke -- --flows` when a screen changed.
-  Both print one line for each check and only a failing check's failing lines (P1.16h, `docs/BUILDING.md`). The *Full check* is the gate: since OD-131 no push starts a run on GitHub (*How the checks run*).
+  Both print one line for each check and only a failing check's failing lines (P1.16h, `docs/BUILDING.md`). The *Full check* is the gate (OD-131, *How the checks run*).
+  No push of a branch that holds P1.4a's `build.yml` starts a run on GitHub. A branch cut before it still starts a `Build` run on each push, refused for billing in seconds
+  (47737113509 on `fix/gcm-tag-length`, 47739030844, 47739472193 and 47740676774 on 7 December), until it is merged with the integration branch after this branch.
   Semgrep's scan needs Semgrep CE 1.186.0 on the PATH and the network: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`); without it the *Full check* fails.
 - **Reviews:** `CLAUDE.md` and plan rule 9 still pause the five-task review gate until the app is built (OD-64). Pass 142 was the clean-slate review since pass 46.
 
@@ -323,8 +327,10 @@ and is the gate; GitHub's automatic runs are switched to manual-only, so nothing
 - `Build` (`.github/workflows/build.yml`) starts only on a run started by hand (`gh workflow run build.yml --ref <branch>`, or Actions → *Build* → *Run workflow*), a pushed `v*` tag,
   or a push to `ci/build` (`git push origin <commit>:refs/heads/ci/build`; delete the branch on GitHub first if it holds other commits, never force-push), which builds the installer too (P1.4a).
 - *Windows acceptance* (`windows-acceptance.yml`) starts by hand or on a push to `ci/windows-acceptance` (P9.9c). `hmrc-sandbox.yml` already started only by hand or on its own branch (OD-131's row).
-- CodeQL's workflow is removed (P1.15f). Semgrep CE 1.186.0, pinned, scans `src`, `scripts` and `tools` with the registry's JavaScript and TypeScript rules: `npm run semgrep`, and the last check of `npm run gate -- --full`
-  (P1.16i to P1.16l, `04_TRD.md` §12.8). Install it once: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`). A finding fails it; mark one reviewed only with the reason and `// nosemgrep: <rule>`.
+- CodeQL's workflow is removed (P1.15f). Semgrep CE 1.186.0, pinned, scans `src`, `scripts`, `tools` and the root's configuration files with the registry's JavaScript and TypeScript rules:
+  `npm run semgrep`, and the last check of `npm run gate -- --full` (P1.16i to P1.16o, `04_TRD.md` §12.8). Install it once: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`).
+  A finding fails it; mark one reviewed only with the reason and `// nosemgrep: <rule>`. So does a file in its scope it did not scan (P1.16n), or a line it skipped that is not a type re-export (P1.16o).
+  The scope is set in `scripts/semgrep.mjs` alone: `.semgrepignore` holds only comments, which turns Semgrep's own list of skipped folders off; add no pattern to it.
 - Its first scan (7 December, at `a27e714`) found seven: five `gcm-no-tag-length` (AES-GCM decryption without the tag length), fixed on `fix/gcm-tag-length`,
   and two requests to the app's own DevTools address in the Windows release scripts, marked reviewed (P1.16j). One file it could not parse was renamed out of the problem (P1.16k).
 - A run on GitHub's machines still needs the account's billing fixed: the Windows installer built on GitHub and CI on the release commit (P4.31, P4.32), a *Windows acceptance* run (P9.9a, P5.40a) and P8.96's weekly job.
@@ -335,15 +341,17 @@ The owner restored billing on 22 November 2026, but from 22:57 UTC that day GitH
 "The job was not started because an Actions budget is preventing further use" (on the integration branch from 23:18 UTC to 19:23 UTC on 23 November, push runs 45082509215 to 45248410417, read with `gh run view`). Runs on other branches were refused the same way on 22, 23, 24 and 30 November (the last, 46381488352);
 no run was started between 30 November 08:24 UTC and 2 December 07:47 UTC, and jobs started again from 46835598883.
 From about 18:19 UTC on 6 December GitHub has again refused every job before it started, "The job was not started because recent account payments have failed or your spending limit needs to be increased":
-first push run 47684560853 on `432415f`, then 47684601008 and 47684606089 on `91825f8`. Fixing it is A18's first step.
+first push run 47684560853 on `432415f`, then 47684601008 and 47684606089 on `91825f8`. Fixing it was A18's first step; A18 is closed (OD-131), and the billing matters only for runs started by hand.
 That evening the repository was public for a short while, and standard runners are free on a public repository (GitHub Docs, *GitHub Actions billing*), so jobs ran (47699519304).
 Private again, the refusals came back (47712654358, 22:51 UTC): the payment is still to be fixed.
 The budget may need raising for the Windows runs, because Windows minutes count double. In push run 47656725947 the Linux leg took 17.3 minutes and the Windows leg 23.4, about 64 minutes of the budget.
-Pull request #1 runs the same again for each push to the integration branch, and a run started by hand with the installers adds the installer job (26.6 minutes in run 47637620776, about 53 more).
-This session cannot read the account's usage: it is under Settings → Billing and licensing. If GitHub refuses to start a job for billing or a spending limit, the work stops there until the owner raises it.
+Until this branch's `build.yml` (P1.4a) is on the integration branch, pull request #1 runs the same again for each push there; after it, a pull request starts nothing.
+A run started by hand with the installers adds the installer job (26.6 minutes in run 47637620776, about 53 more). This session cannot read the account's usage: it is under Settings → Billing and licensing.
+Since OD-131 a refusal for billing stops no work: the *Full check* in the session is the gate. Only the runs the release needs on GitHub's Windows machines wait for the owner to fix the billing, or run on his own PC.
 
 **CodeQL (OD-124), removed.** `.github/workflows/codeql.yml` ran on every push to the integration branch and every pull request from P1.15 until P1.15f (7 December 2026).
-It passed once in 358 runs, push run 47699519278 on `e541a92`, while the repository was public: code scanning is not enabled on this private repository, and its terms needed a paid licence.
+It passed once in 360 runs, push run 47699519278 on `e541a92`, while the repository was public: code scanning is not enabled on this private repository, and its terms needed a paid licence.
+The last two, on `a27e714` (01:18 UTC on 7 December, push 47728158202 and pull request 47728166109), were refused for billing before this branch began (`gh api`, 7 December).
 The owner first decided (b), "I'll buy Code Security" (A18), then changed OD-124 to Semgrep that night (*How the checks run*); A18 is closed. OD-124's row keeps the old decision after *Was*,
 P1.15 carries dated notes, and `04_TRD.md` §12.6 item 6 keeps the 40 alerts its check posted, two in shipped code, fixed by P1.15a to P1.15d.
 
