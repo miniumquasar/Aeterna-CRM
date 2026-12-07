@@ -7,15 +7,21 @@
  * tests/tools/bundle-budget.test.ts makes them, with the entry chunk over its budget. Run as a command through a
  * symlinked folder (a junction on Windows), it still runs and still refuses an unknown argument (P4.28i). P1.16l: the
  * Full check runs Semgrep's scan (scripts/semgrep.mjs) as its last check, and a failing scan prints the script's lines
- * for each finding, without the files it parsed in part; the plain gate doesn't run it.
+ * for each finding, without the files it parsed in part; the plain gate doesn't run it. P1.16m: the Full check first
+ * runs the two audits and the secret scan over every tracked file, with the commands build.yml's checks job runs (read
+ * from the workflow), in its order, each a check of its own; the plain gate runs none. Each is tried with the real
+ * script: the audit gate against a stand-in npm (as tests/tools/audit-gate.test.ts does), the scan in a made-up git
+ * repository with two refused files staged. A failing one prints the script's lines for what failed and what to do, and
+ * an audit that can't reach the registry fails, with the script's reason.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error — a plain .mjs script
-import { BUDGET, checksFor, runChecks, SEMGREP } from '../../scripts/gate.mjs'
+import { AUDIT_SHIPPED, AUDIT_WHOLE_TREE, BUDGET, checksFor, runChecks, SECRET_SCAN_ALL, SEMGREP } from '../../scripts/gate.mjs'
 // @ts-expect-error — a plain .mjs script
 import { BUDGETS } from '../../scripts/release/bundle-budget.mjs'
 
@@ -47,11 +53,33 @@ function built(entryBytes: number): string {
 }
 
 const names = (checks: Check[]): string[] => checks.map((c) => c.name)
+const AUDITS_AND_SCAN = ['audit (shipped dependencies)', 'audit (whole tree)', 'secret scan (every tracked file)']
+const check = (name: string): Check => (checksFor(true) as Check[]).find((c) => c.name === name) as Check
+
+/** Each step's command in build.yml's checks job, in order: `- run: …`, or `run: …` under a step's name or condition. */
+function checksJobRuns(): string[] {
+  const wf = readFileSync(join(ROOT, '.github', 'workflows', 'build.yml'), 'utf8')
+  const job = /^ {2}checks:\n((?: {4}.*\n|\n)+)/m.exec(wf)?.[1] ?? ''
+  return [...job.matchAll(/^ {6}(?:- | {2})run: (.+)$/gm)].map((m) => m[1])
+}
 
 describe('the checks the gate runs', () => {
+  it('runs the two audits and the secret scan first in the Full check, each a check of its own, with build.yml’s commands in its order (P1.16m)', () => {
+    const full = checksFor(true) as Check[]
+    expect(names(full).slice(0, 3)).toEqual(AUDITS_AND_SCAN)
+    expect(full.slice(0, 3).map((c) => c.commands)).toEqual([[AUDIT_SHIPPED], [AUDIT_WHOLE_TREE], [SECRET_SCAN_ALL]])
+    // The checks job's steps that run a script with node are these three, in this order, before its typecheck.
+    const runs = checksJobRuns()
+    const node = runs.filter((r) => r.startsWith('node '))
+    expect(node).toEqual(full.slice(0, 3).map((c) => `node ${c.commands[0].join(' ')}`))
+    expect(node).toEqual(['node scripts/audit-gate.mjs --omit=dev', 'node scripts/audit-gate.mjs', 'node scripts/secret-scan.mjs --all'])
+    expect(runs.indexOf(node[2])).toBeLessThan(runs.indexOf('npm run typecheck'))
+    expect(runs.indexOf('npm run typecheck')).toBeGreaterThan(0)
+  })
+
   it('runs the bundle budget in the Full check as a check of its own, straight after the build it reads, with what npm run budget runs', () => {
     const full = checksFor(true) as Check[]
-    expect(names(full)).toEqual(['typecheck', 'lint', 'tests (full, with the coverage floors)', 'build', 'bundle budget', 'semgrep'])
+    expect(names(full)).toEqual([...AUDITS_AND_SCAN, 'typecheck', 'lint', 'tests (full, with the coverage floors)', 'build', 'bundle budget', 'semgrep'])
     const budget = full[names(full).indexOf('bundle budget')]
     expect(budget.commands).toEqual([BUDGET])
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
@@ -66,16 +94,169 @@ describe('the checks the gate runs', () => {
     expect(`node ${(SEMGREP as string[]).join(' ')}`).toBe(pkg.scripts.semgrep)
   })
 
-  it('runs no build, no budget and no Semgrep without --full, as before', () => {
-    const plain = names(checksFor(false) as Check[])
+  it('runs no audit, no secret scan, no build, no budget and no Semgrep without --full, as before', () => {
+    const plainChecks = checksFor(false) as Check[]
+    const plain = names(plainChecks)
     expect(plain.slice(0, 2)).toEqual(['typecheck', 'lint'])
     expect(plain).toHaveLength(3)
     expect(plain[2]).toMatch(/^tests \((?:related|full; no integration branch)/)
     expect(plain).not.toContain('semgrep')
+    const scripts = plainChecks.flatMap((c) => c.commands.map((command) => command[0]))
+    for (const script of [AUDIT_SHIPPED[0], SECRET_SCAN_ALL[0]]) expect(scripts).not.toContain(script)
   })
 })
 
-describe('a scan that fails', () => {
+describe('an audit that fails', () => {
+  const made: string[] = []
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  const folder = (prefix: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), prefix))
+    made.push(dir)
+    return dir
+  }
+
+  /** Puts first on the PATH a stand-in npm that prints `report` for npm audit and exits 1, as npm audit does when it finds anything. */
+  function npmPrinting(report: unknown): void {
+    const dir = folder('gate-npm-')
+    writeFileSync(join(dir, 'report.json'), JSON.stringify(report))
+    writeFileSync(join(dir, 'npm'), '#!/bin/sh\ncat "$(dirname "$0")/report.json"\nexit 1\n')
+    chmodSync(join(dir, 'npm'), 0o755)
+    writeFileSync(join(dir, 'npm.cmd'), '@echo off\r\ntype "%~dp0report.json"\r\nexit /b 1\r\n')
+    const key = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH'
+    vi.stubEnv(key, `${dir}${delimiter}${process.env[key] ?? ''}`)
+  }
+
+  /** The list of assessed advisories, in a file of its own. */
+  function list(...advisories: { id: string; package: string; severity: string }[]): string {
+    const file = join(folder('gate-list-'), 'list.json')
+    writeFileSync(file, JSON.stringify({ advisories: advisories.map((a) => ({ ...a, title: 'made up', why: 'a reason' })) }))
+    return file
+  }
+
+  const advisory = (pkg: string, id: string, severity: string): Record<string, unknown> => ({
+    source: 1,
+    name: pkg,
+    dependency: pkg,
+    title: `${pkg}: a made-up flaw`,
+    url: `https://github.com/advisories/${id}`,
+    severity,
+    range: '<9.0.0'
+  })
+  const report = (...entries: [string, string, Record<string, unknown>[]][]): Record<string, unknown> => ({
+    auditReportVersion: 2,
+    vulnerabilities: Object.fromEntries(entries.map(([pkg, severity, via]) => [pkg, { name: pkg, severity, via, effects: [], range: '<9.0.0', nodes: [] }])),
+    metadata: {}
+  })
+
+  /** Runs `name`'s own command, with `args` after it, through the gate: the lines it prints. */
+  const gateLines = (name: string, args: string[]): { failed: number; lines: string[] } => {
+    const c = check(name)
+    const lines: string[] = []
+    const failed = runChecks([{ ...c, commands: [[...c.commands[0], ...args]] }], (l: string) => lines.push(l)) as number
+    return { failed, lines }
+  }
+
+  it('prints the advisories that fail the whole-tree audit and what to do, not the ones it excepts, still reports or ignores', () => {
+    npmPrinting(
+      report(
+        ['unpacker', 'critical', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high'), advisory('unpacker', 'GHSA-dd44-ee55-ff66', 'critical')]],
+        ['spawner', 'high', [advisory('spawner', 'GHSA-gg77-hh88-jj99', 'high')]],
+        ['ider', 'moderate', [advisory('ider', 'GHSA-pp44-qq55-rr66', 'moderate')]]
+      )
+    )
+    const assessed = list(
+      { id: 'GHSA-aa11-bb22-cc33', package: 'unpacker', severity: 'high' },
+      { id: 'GHSA-dd44-ee55-ff66', package: 'unpacker', severity: 'high' },
+      { id: 'GHSA-zz99-yy88-xx77', package: 'gone', severity: 'high' }
+    )
+    const { failed, lines } = gateLines('audit (whole tree)', ['--exceptions', assessed])
+    expect(failed).toBe(1)
+    expect(lines[0]).toMatch(/^FAIL {2}audit \(whole tree\) {2}\d+\.\ds$/)
+    expect(lines.slice(1)).toEqual(
+      [
+        'Audit gate: 1 high or critical advisory is not on the list:',
+        '  spawner  high  GHSA-gg77-hh88-jj99  spawner: a made-up flaw',
+        'Upgrade past each one, or assess it in docs/04_TRD.md §2.7 and add it to the list; never lower the audit level.',
+        'Audit gate: 1 listed advisory is rated higher by npm than on the list, so excepted no longer:',
+        '  unpacker  critical  GHSA-dd44-ee55-ff66  unpacker: a made-up flaw  (listed as high)',
+        'Upgrade past each one, or assess it again in docs/04_TRD.md §2.7 and give the list its new severity.'
+      ].map((l) => `    ${l}`)
+    )
+  }, 30_000)
+
+  it('prints a listed advisory the shipped-dependency audit reports, and what to do', () => {
+    npmPrinting(report(['unpacker', 'high', [advisory('unpacker', 'GHSA-aa11-bb22-cc33', 'high')]]))
+    const { failed, lines } = gateLines('audit (shipped dependencies)', ['--exceptions', list({ id: 'GHSA-aa11-bb22-cc33', package: 'unpacker', severity: 'high' })])
+    expect(failed).toBe(1)
+    expect(lines[0]).toMatch(/^FAIL {2}audit \(shipped dependencies\) {2}\d+\.\ds$/)
+    expect(lines.slice(1)).toEqual(
+      [
+        'Audit gate: 1 listed advisory is in the shipped dependencies, where the list excepts none:',
+        '  unpacker  high  GHSA-aa11-bb22-cc33  unpacker: a made-up flaw',
+        'Each was assessed as not shipped (docs/04_TRD.md §2.7); upgrade past it, or assess it again for the shipped app.'
+      ].map((l) => `    ${l}`)
+    )
+  }, 30_000)
+
+  it('fails when npm audit can’t reach the registry, printing the script’s reason', () => {
+    const why = 'request to http://127.0.0.1:9/-/npm/v1/security/advisories/bulk failed, reason: connect ECONNREFUSED 127.0.0.1:9'
+    npmPrinting({ message: why, error: { code: 'ECONNREFUSED', summary: '', detail: '' } })
+    for (const name of ['audit (shipped dependencies)', 'audit (whole tree)']) {
+      const { failed, lines } = gateLines(name, [])
+      expect(failed).toBe(1)
+      expect(lines.slice(1)).toEqual([`    Audit gate: can't decide, so it fails: npm audit reported an error: ${why}; ECONNREFUSED`])
+    }
+  }, 30_000)
+})
+
+describe('a secret scan that fails', () => {
+  const made: string[] = []
+  afterEach(() => {
+    for (const dir of made.splice(0)) {
+      // Git writes its objects read-only, and Windows deletes no read-only file (EPERM), so each is made writable first.
+      for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) if (entry.isFile()) chmodSync(join(entry.parentPath, entry.name), 0o666)
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('prints each refused file with its reason and what to do, in a git repository with two of three staged files refused', () => {
+    const top = mkdtempSync(join(tmpdir(), 'gate-scan-'))
+    made.push(top)
+    const dir = join(top, 'repo')
+    mkdirSync(join(dir, 'notes'), { recursive: true })
+    mkdirSync(join(top, 'home'))
+    // Git's own variables dropped: under the pre-commit hook they name the real repository and its index (as in
+    // tests/repo/secret-scan.test.ts), and HOME points away from the user's own git settings.
+    const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), HOME: join(top, 'home'), USERPROFILE: join(top, 'home') }
+    const files = ['database-key.json', 'notes/.env', 'README.md']
+    for (const [path, text] of [['database-key.json', '{}\n'], ['notes/.env', 'NOT_A_KEY=1\n'], ['README.md', '# Notes\n']]) writeFileSync(join(dir, path), text)
+    expect(spawnSync('git', ['init', '--quiet'], { cwd: dir, env }).status).toBe(0)
+    expect(spawnSync('git', ['add', '--force', '--', ...files], { cwd: dir, env }).status).toBe(0)
+    // The real script, run from that repository with git's variables dropped: the gate runs every command from its own,
+    // so Node moves there first.
+    const scan = check('secret scan (every tracked file)')
+    const [script, ...args] = scan.commands[0]
+    const url = pathToFileURL(join(ROOT, script)).href
+    const code = `for (const k of Object.keys(process.env)) if (k.startsWith('GIT_')) delete process.env[k]; process.chdir(${JSON.stringify(dir)}); await import(${JSON.stringify(url)})`
+    const lines: string[] = []
+    expect(runChecks([{ ...scan, commands: [['--input-type=module', '-e', code, '--', ...args]] }], (l: string) => lines.push(l))).toBe(1)
+    expect(lines[0]).toMatch(/^FAIL {2}secret scan \(every tracked file\) {2}\d+\.\ds$/)
+    expect(lines.slice(1)).toEqual(
+      [
+        'Secret scan: 2 file(s) must not be committed (CLAUDE.md, "Secrets and client data"):',
+        '  database-key.json: the database key file',
+        '  notes/.env: an environment file (.env files hold keys and passwords)',
+        'Remove them from git (git rm --cached <file>).'
+      ].map((l) => `    ${l}`)
+    )
+  })
+})
+
+describe('a Semgrep scan that fails', () => {
   it('fails the gate, printing the script’s lines for each finding and gap, without the files it parsed in part', () => {
     const semgrep = (checksFor(true) as Check[]).find((c) => c.name === 'semgrep') as Check
     const out = [
