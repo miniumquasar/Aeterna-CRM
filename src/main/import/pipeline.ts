@@ -21,7 +21,7 @@ import type { ImportCommitResult, ImportOmission, ImportReport, ImportUndoResult
 import type { WorkbookLoginRow } from '@shared/contracts/references'
 import { todayInLondon, type CivilDate } from '@shared/domain/dates'
 import type { Actor } from '@shared/domain/roles'
-import { activePeople, firmName } from '../auth'
+import { activePeople, firmName, readFirm } from '../auth'
 import type { Db } from '../db/connection'
 import { UserFacingError } from '../ipc/errors'
 import { CLIENT_REFERENCE_COLUMNS, referenceInSentence, storedCheck, clientRow } from '../records/clients/rows'
@@ -62,11 +62,16 @@ async function resolveAdapter(file: SourceFile): Promise<ImportAdapter> {
   return adapter
 }
 
+/** The names Firm details give the practice: an agent field naming either is "own agent" (C6.10, P7.10f). */
+function ownNames(db: Db): Pick<ExtractOptions, 'firmName' | 'firmTradingName'> {
+  return { firmName: firmName(db), firmTradingName: readFirm(db)?.tradingName ?? null }
+}
+
 async function extractAndProject(db: Db, file: SourceFile, opts: ImportRunOptions, now: Date) {
   const adapter = await resolveAdapter(file)
   const today = opts.today ?? todayInLondon(now)
   // The sheets left out are the master workbook's, the one layout there is: the adapter doesn't read them.
-  const extract: ExtractOptions = { today, firmName: firmName(db), skipSheets: opts.omit?.sheets }
+  const extract: ExtractOptions = { today, ...ownNames(db), skipSheets: opts.omit?.sheets }
   const bundle = await adapter.extract(file, extract)
   const people = activePeople(db).map((p) => ({ id: p.id, name: p.name }))
   const projection = project(bundle, { today, people, omitClientKeys: opts.omit?.clientKeys })
@@ -134,7 +139,7 @@ export function undoImport(db: Db, actor: Actor, batchId: number, now: Date = ne
  */
 export async function workbookLogins(db: Db, file: SourceFile, opts: ImportRunOptions = {}, now: Date = new Date()): Promise<{ rows: WorkbookLoginRow[]; unmatched: string[] }> {
   const adapter = await resolveAdapter(file)
-  const extract: ExtractOptions = { today: opts.today ?? todayInLondon(now), firmName: firmName(db), withOrphanLogins: true }
+  const extract: ExtractOptions = { today: opts.today ?? todayInLondon(now), ...ownNames(db), withOrphanLogins: true }
   const bundle = await adapter.extract(file, extract)
   const linked = new Map<string, number>()
   for (const r of db.prepare("SELECT external_key, entity_id FROM import_links WHERE source_system = ? AND entity_table = 'clients'").all(bundle.sourceSystem) as Array<{ external_key: string; entity_id: number }>) linked.set(r.external_key, r.entity_id)

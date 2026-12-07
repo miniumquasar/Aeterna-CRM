@@ -25,12 +25,28 @@ export function locationToHash(location: RouteLocation): string {
   return `#/${location.id}${query ? `?${query}` : ''}`
 }
 
+/**
+ * Whether an address may name a parameter `name`: not `prototype`, and nothing
+ * every object inherits (`__proto__`, `constructor`, `toString` …), which as
+ * an own property of `params` would shadow Object.prototype. No route's
+ * parameter has such a name (P1.15c).
+ */
+const isSafeParam = (name: string): boolean => name !== 'prototype' && !(name in Object.prototype)
+
+/**
+ * The route the address names, or null. A parameter whose name is `prototype`
+ * or anything every object inherits is dropped; the rest are gathered in a Map
+ * and made into an object by Object.fromEntries (P1.15a, P1.15c; CodeQL's
+ * remote property injection).
+ */
 export function hashToLocation(hash: string): RouteLocation | null {
   const m = /^#\/([A-Za-z]+)(?:\?(.*))?$/.exec(hash)
   if (!m) return null
-  const params: Record<string, string | number> = {}
-  for (const [k, v] of new URLSearchParams(m[2] ?? '')) params[k] = /^-?\d+$/.test(v) && v.length < 16 ? Number(v) : v
-  return resolveLocation(m[1], params)
+  const params = new Map<string, string | number>()
+  for (const [k, v] of new URLSearchParams(m[2] ?? '')) {
+    if (isSafeParam(k)) params.set(k, /^-?\d+$/.test(v) && v.length < 16 ? Number(v) : v)
+  }
+  return resolveLocation(m[1], Object.fromEntries(params))
 }
 
 /**

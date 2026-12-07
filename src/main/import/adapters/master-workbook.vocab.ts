@@ -13,8 +13,8 @@ import type { PeriodStatus } from '../core/canonical'
 
 export const SOURCE_SYSTEM = 'master-workbook'
 
-/** Names under which the practice itself appears as the filing agent. */
-export const OWN_PRACTICE_WORDS = ['own agent', 'our agent', 'us', 'the practice', 'practice', 'dynamic accountants']
+/** Words any practice uses for itself as the filing agent; its own name comes from Firm details (`filingRouteFor`). */
+export const OWN_PRACTICE_WORDS = ['own agent', 'our agent', 'us', 'the practice', 'practice']
 
 export const CLIENT_TYPE: Record<string, ClientType> = {
   'limited company': 'company',
@@ -194,21 +194,31 @@ export const HISTORIC_MODULE: Record<string, string> = {
 
 /** The filing route an agent field names, for a practice with no firm name on record. */
 export function filingRoute(token: string): FilingRoute {
-  return filingRouteFor(null)(token)
+  return filingRouteFor()(token)
+}
+
+/** A legal form at the end of a name key: `nameKey` has already made "Limited" "ltd" and "L.L.P." "llp". */
+const LEGAL_FORM = /(?:^| )(?:ltd|llp|plc)$/
+
+/** A firm's name key with its legal form left out: "Smith & Co", "SMITH AND COMPANY LIMITED" and "Smith and Co LLP" all give "smith and co". */
+function firmKeyOf(name: string | null | undefined): string {
+  return nameKey(name).replace(LEGAL_FORM, '')
 }
 
 /**
- * Reads agent fields for a practice called `firmName` (Settings → Firm
- * details): a field that matches it by name key ("Smith & Co Ltd" for "Smith
- * and Company Limited") is the practice itself, so "own agent". With no firm
- * name only `OWN_PRACTICE_WORDS` say "own agent", as before (C6.10).
+ * Reads agent fields for a practice known by `firmNames` (Settings → Firm
+ * details: its Firm name and its Trading name): a field that matches one of
+ * them by name key, with or without its legal form ("Smith & Co" or "Smith &
+ * Co Ltd" for "Smith and Company Limited"), is the practice itself, so "own
+ * agent". A blank name adds nothing; with none only `OWN_PRACTICE_WORDS` say
+ * "own agent" (C6.10, P7.10b, P7.10f).
  */
-export function filingRouteFor(firmName: string | null | undefined): (token: string) => FilingRoute {
-  const firmKey = nameKey(firmName)
+export function filingRouteFor(...firmNames: Array<string | null | undefined>): (token: string) => FilingRoute {
+  const firmKeys = firmNames.map(firmKeyOf).filter((k) => k !== '')
   return (token) => {
     const t = token.trim().toLowerCase()
     if (OWN_PRACTICE_WORDS.includes(t)) return 'own_agent'
-    if (firmKey !== '' && nameKey(token) === firmKey) return 'own_agent'
+    if (firmKeys.includes(firmKeyOf(token))) return 'own_agent'
     if (t === 'client own gateway' || t === 'client' || t === 'client account') return 'client_account'
     if (t === 'software filing' || t === 'software') return 'software'
     if (t === 'unknown' || t === '') return 'unknown'

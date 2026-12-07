@@ -252,6 +252,12 @@ export interface AdapterContext {
    * practice files for the client itself (07 §24 item 10, C6.10).
    */
   firmName?: string | null
+  /**
+   * The name the practice trades under (Settings → Firm details → Trading
+   * name), or null/absent: an agent field that names it is the practice too
+   * (P7.10f).
+   */
+  firmTradingName?: string | null
 }
 
 export interface ImportAdapter {
