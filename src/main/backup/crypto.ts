@@ -91,14 +91,15 @@ const aad = (purpose: Purpose, index: number, final: boolean): Buffer => {
 }
 
 function seal(key: Buffer, purpose: Purpose, index: number, final: boolean, plain: Buffer): Buffer {
-  const cipher = createCipheriv('aes-256-gcm', key, nonce(index))
+  const cipher = createCipheriv('aes-256-gcm', key, nonce(index), { authTagLength: TAG_BYTES })
   cipher.setAAD(aad(purpose, index, final))
   return Buffer.concat([cipher.update(plain), cipher.final(), cipher.getAuthTag()])
 }
 
 function unseal(key: Buffer, purpose: Purpose, index: number, final: boolean, sealed: Buffer): Buffer {
   if (sealed.length < TAG_BYTES) throw new BackupCryptoError('The encrypted data is cut short.')
-  const decipher = createDecipheriv('aes-256-gcm', key, nonce(index))
+  // The tag's length is fixed here, so a shorter one is refused rather than checked only as far as it goes.
+  const decipher = createDecipheriv('aes-256-gcm', key, nonce(index), { authTagLength: TAG_BYTES })
   decipher.setAAD(aad(purpose, index, final))
   decipher.setAuthTag(sealed.subarray(sealed.length - TAG_BYTES))
   try {

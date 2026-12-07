@@ -413,7 +413,7 @@ export function sealHmrcSecret(o: HmrcSecretInput): Uint8Array {
   header[8] = issued & 255
   header.set(o.nonce, 9)
   header[21] = secret.length
-  const cipher = createCipheriv('aes-256-gcm', sealKey(licence.bytes), o.nonce)
+  const cipher = createCipheriv('aes-256-gcm', sealKey(licence.bytes), o.nonce, { authTagLength: HMRC_TAG_BYTES })
   cipher.setAAD(header)
   const sealed = Buffer.concat([cipher.update(secret), cipher.final(), cipher.getAuthTag()])
   const out = new Uint8Array(HMRC_BLOCK_FIXED + sealed.length)
@@ -494,7 +494,8 @@ export function openHmrcBlock(input: string, licenceKey: string, trusted: (signi
   if (!signer || !verifyEd25519(signer, hmrcSigningInput(b), parts.signature)) return { problem: 'not_bitopi' }
   if (header.generation < 1 || b[21] < HMRC_SECRET_MIN_BYTES || b[21] > HMRC_SECRET_MAX_BYTES) return { problem: 'will_not_open' }
   try {
-    const decipher = createDecipheriv('aes-256-gcm', sealKey(licence.bytes), b.slice(9, 21))
+    // The tag's length is fixed here, so a shorter one is refused rather than checked only as far as it goes.
+    const decipher = createDecipheriv('aes-256-gcm', sealKey(licence.bytes), b.slice(9, 21), { authTagLength: HMRC_TAG_BYTES })
     decipher.setAAD(b.slice(0, HMRC_BLOCK_FIXED))
     decipher.setAuthTag(b.slice(b.length - HMRC_TAG_BYTES))
     const plain = Buffer.concat([decipher.update(b.slice(HMRC_BLOCK_FIXED, b.length - HMRC_TAG_BYTES)), decipher.final()])

@@ -253,7 +253,7 @@ export function vaultUnlocked(db: Db, now: Date): boolean {
 
 function seal(key: Buffer, aad: string, plaintext: string): string {
   const iv = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
   cipher.setAAD(Buffer.from(aad, 'utf8'))
   const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
   return SEALED_PREFIX + Buffer.concat([iv, cipher.getAuthTag(), ct]).toString('base64')
@@ -264,7 +264,7 @@ function open(key: Buffer, aad: string, stored: string): string | null {
   const raw = Buffer.from(stored.slice(SEALED_PREFIX.length), 'base64')
   if (raw.length < 28) return null
   try {
-    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12))
+    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12), { authTagLength: 16 })
     decipher.setAAD(Buffer.from(aad, 'utf8'))
     decipher.setAuthTag(raw.subarray(12, 28))
     return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')
