@@ -22,9 +22,11 @@
  * excepts none: a listed advisory npm reports there fails as any other would, as the
  * shipped-dependency step never had an exception. Each run names its own scope to npm (--include
  * for the dev, optional and peer dependencies it audits), so NODE_ENV=production or an omit setting
- * in npm's config can't shrink the whole-tree run to the shipped dependencies. It runs by any path
- * to it, a symlinked folder or file included. No dependencies; the decision is exported for
- * tests/tools/audit-gate.test.ts.
+ * in npm's config can't shrink the whole-tree run to the shipped dependencies, and gives npm
+ * --offline=false, so npm's own offline setting (npm_config_offline, or offline=true in an npmrc)
+ * can't make it answer, with no vulnerability, without asking the registry (P1.16q): a registry it
+ * can't reach stays a fault. It runs by any path to it, a symlinked folder or file included. No
+ * dependencies; the decision is exported for tests/tools/audit-gate.test.ts.
  */
 import { spawnSync } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
@@ -230,10 +232,12 @@ const line = (/** @type {Advisory | Exception} */ a) => `  ${a.package}  ${a.sev
 /**
  * npm's arguments for each run. Each names its scope, since npm leaves out the dev dependencies by
  * itself under NODE_ENV=production or an omit setting in its config (an --include beats an --omit).
+ * Each turns npm's offline setting off (P1.16q): with it on, npm audit asks no registry and prints a
+ * well-formed report with no vulnerability, exit 0, which would pass the gate unseen.
  * @param {boolean} omitDev
  */
 export function auditArgs(omitDev) {
-  return ['audit', '--json', ...(omitDev ? ['--omit=dev'] : ['--include=dev']), '--include=optional', '--include=peer']
+  return ['audit', '--json', ...(omitDev ? ['--omit=dev'] : ['--include=dev']), '--include=optional', '--include=peer', '--offline=false']
 }
 
 /**
