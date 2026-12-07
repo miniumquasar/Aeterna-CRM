@@ -16,6 +16,8 @@
  *
  * The scan is run as a command, so nothing here imports it. Its text is imported instead, so that
  * a change to the script is related to this test (the gate and the hook run related tests).
+ * P1.3f: `.gitignore` lists, in lower case, every kind the scan refuses by its name, so the last
+ * block copies it into a temporary repository and asks git which made-up files it ignores.
  */
 import { spawnSync } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
@@ -66,6 +68,18 @@ const IMPORT_REPORT_GENERATORS = ['src/main/import/core/report.ts', 'recovered-f
 const REPORT_TEXT = `# Import preview — Made-up LLP master.xlsx\n\n${IMPORT_REPORT_LINE}\n\n| warning | Missing UTR | 1 | Made-up Ltd |\n`
 const BACKUP = 'an AETERNA CRM backup (the practice’s data is never committed)'
 const IMPORT_REPORT = 'a saved import report (it quotes rows from the practice’s workbook)'
+/** P1.3f: the reasons the scan gives a file for its name alone, whatever it holds (P1.3 to P1.3d). */
+const BY_NAME: ReadonlySet<string> = new Set([
+  'the database key file',
+  'a file from the licence signing key folder',
+  SPREADSHEET,
+  CSV,
+  'a PDF (the recovery and vault sheets are saved as PDFs)',
+  DATABASE,
+  BACKUP,
+  ENV_FILE,
+  KEY_FILE
+])
 
 interface Case {
   readonly name: string
@@ -374,6 +388,51 @@ describe('the secret scan and this repository', () => {
     const r = spawnSync(process.execPath, [SCAN, '--all'], { cwd: ROOT, encoding: 'utf8', env: { ...env, ELECTRON_RUN_AS_NODE: '1' } })
     expect(r.stderr).toBe('')
     expect(r.stdout).toMatch(/^Secret scan: \d+ tracked file\(s\), nothing refused\.\n$/)
+    expect(r.status).toBe(0)
+  })
+})
+
+describe('the .gitignore beside the scan (P1.3f)', () => {
+  /** A temporary repository holding this checkout's `.gitignore` and `files`, none of them staged but `.gitignore`. */
+  function withGitignore(files: readonly string[]): { dir: string; home: string } {
+    const repo = repositoryWith([{ path: '.gitignore', content: readFileSync(join(ROOT, '.gitignore'), 'utf8') }])
+    for (const path of files) {
+      mkdirSync(dirname(join(repo.dir, path)), { recursive: true })
+      writeFileSync(join(repo.dir, path), 'made-up')
+    }
+    return repo
+  }
+  /** What `git check-ignore` says is ignored among `paths`, sorted, and its exit status. */
+  const checkIgnore = (repo: { dir: string; home: string }, paths: readonly string[]) => {
+    const r = run('git', ['check-ignore', '--', ...paths], repo.dir, repo.home)
+    return { ignored: r.stdout.split('\n').filter(Boolean).sort(), status: r.status, stderr: r.stderr }
+  }
+
+  it('ignores a made-up file of each kind the scan refuses by its name, in lower case', () => {
+    const byName = REFUSED.filter((c) => BY_NAME.has(c.reason))
+    // Every reason given by name has a case, so every such kind is checked here.
+    expect(new Set(byName.map((c) => c.reason))).toEqual(BY_NAME)
+    const paths = [...new Set(byName.map((c) => c.path.toLowerCase()))].sort()
+    const r = checkIgnore(withGitignore(paths), paths)
+    expect(r.stderr).toBe('')
+    expect(r.ignored).toEqual(paths)
+    expect(r.status).toBe(0)
+  })
+
+  it('ignores none of the files the scan lets through, nor ordinary source', () => {
+    const paths = [...ALLOWED.map((c) => c.path), 'src/x.ts', 'docs/x.md', 'env.ts'].sort()
+    const r = checkIgnore(withGitignore(paths), paths)
+    expect(r.stderr).toBe('')
+    expect(r.ignored).toEqual([])
+    expect(r.status).toBe(1)
+  })
+
+  it('ignores no file this repository tracks', () => {
+    const env: NodeJS.ProcessEnv = {}
+    for (const [key, value] of Object.entries(process.env)) if (!key.startsWith('GIT_')) env[key] = value
+    const r = spawnSync('git', ['ls-files', '--cached', '--ignored', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', env })
+    expect(r.stderr).toBe('')
+    expect(r.stdout).toBe('')
     expect(r.status).toBe(0)
   })
 })
