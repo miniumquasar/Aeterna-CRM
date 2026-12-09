@@ -236,13 +236,19 @@ OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Tou
   `python3 tools/plan-runner/order.py` must stay clean.
 - **The owner's route on his Mac** (learnt on 9 December 2026): he can't sign in to GitHub on the Mac, so he can't clone. The session sent him the code as a zip, a one-commit copy of the integration branch
   with its `.git` (`git clone --depth 1 --single-branch`, zipped), which he unzipped into a folder on his Desktop. He added that folder to Remote Control, but the Mac doesn't offer it to cloud sessions,
-  so a build on the Mac (`npm run dist:mac`, P9.62) runs in a Claude Code session on the Mac itself, from a clone or from the copy of the code the session sends him.
+  so a build on the Mac (`npm run dist:mac`, P9.62) runs on the Mac itself, from a clone or from the copy of the code the session sends him:
+  by his own hand, or in a Claude Code session there only with his yes to its signing.
   `codesign` and `hdiutil` are part of macOS (`/usr/bin`); the Xcode Command Line Tools give git and a compiler, and the compiler is needed only if the database module's prebuilt binary can't be fetched.
   The other route is the unsigned app this machine builds (`npm run dist:mac:linux`, P9.62b), sent as a file with its SHA-256, which he signs ad hoc with Apple's own `codesign` (OD-132 (4)).
-  No session downloads, builds or runs a signing tool, or runs a Mac binary.
+  No session here downloads, builds or runs a signing tool or a Mac binary. On the Mac, `npm run dist:mac` signs ad hoc with Apple's own `codesign` (through electron-builder),
+  so a session on the Mac runs it only with the owner's yes. Whether a session may sign is his decision (OD-132 (4)). Without that yes, he runs `npm run dist:mac` himself.
+  (9 Dec 2026, pass 347, R1.) Was: "so a build on the Mac (`npm run dist:mac`, P9.62) runs in a Claude Code session on the Mac itself, from a clone or from the copy of the code
+  the session sends him." and "No session downloads, builds or runs a signing tool, or runs a Mac binary."
 - **What the owner does for 9G:** take the app one of those two ways; on a downloaded copy's first open, System Settings → Privacy & Security → Open Anyway, once; after each update, Always Allow
   when macOS asks for "AETERNA CRM Safe Storage" (denying it locks the database until its recovery sheet is used); allow notifications and say whether they appear; run P9.69's checklist
   on the built-in panel and the Pro Display XDR; send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; OD-133 when he chooses.
+  Optional, and his decision alone: allow a signing tool in a Claude Code session's permissions on the Mac if he wants that session to run `npm run dist:mac`, which signs;
+  until then, that build and the tarball's `codesign` step stay his (9 Dec 2026, pass 347, R1).
 - **Drift in `CLAUDE.md` and `.cursorrules`:** neither has P9.40d's 9D wording. P9.40d's commit `3aeee38` widened their third exception to 9D ("decided by the owner on 16 November 2026 and widened on 24 November 2026"),
   but merge `c7ee19a` (parents `224af34` and `a1f43ce`, 2 December) took `224af34`'s side, which lacks it; `a1f43ce` has it (`git show a1f43ce:CLAUDE.md`, `git show a1f43ce:.cursorrules`), and so does `3aeee38`;
   `dec03bc` lacks it in both. No agent edits either file: the main session prepares the patch from `a1f43ce`'s text for the owner to apply or approve. The drift changes nothing for 9G:
