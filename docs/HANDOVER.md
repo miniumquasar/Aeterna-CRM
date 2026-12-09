@@ -125,12 +125,17 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   (9 Dec 2026, OD-132.) Was: "nothing without the owner. `fix/p1-16m-close`, which closes pass 345, is merged (pass 346)."
   (7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits`, the last step that needed no one, is merged (pass 344)."
   (7 Dec 2026, merged.) Was: "The one step left that needs no one is the merge of `ci/full-check-audits`, with its *Full check* (rule 7)."
-  Every one of the 11 open plan tasks waits on the owner or on an outside answer (`grep -n "^- \[ \]" docs/06_Plan.md`): P4.31, P4.32, P8.1b, P8.65c, P8.91, P8.92,
-  P8.96, P8.97, P8.99, P8.100 and P9.59 (*The open rows*). So do the 28 open owner actions and stage steps: A1 to A4, A6, A8, A11 to A16, A19 and A20;
+  Of the 38 open plan tasks (`grep -n "^- \[ \]" docs/06_Plan.md`), the 26 from P9.61 to P9.68c need no one; the other 12 wait on the owner or on an outside answer:
+  P4.31, P4.32, P8.1b, P8.65c, P8.91, P8.92, P8.96, P8.97, P8.99, P8.100, P9.59 and P9.69 (*The open rows*).
+  So do the 28 open owner actions and stage steps: A1 to A4, A6, A8, A11 to A16, A19 and A20;
   S4.5, S4.7, S5.1 to S5.4, S6.1 to S6.5 and S7.1 to S7.3 (*What the owner needs to do*, and the stage steps' table below).
-  `next_runs.py` lists only the HMRC path, which is built: `python3 tools/plan-runner/next_runs.py 32 P1.16m` gives no run (`tasks 0 runs 0`), since P1.16m is ticked.
-  Every open task waits on the owner or on an outside answer, as below.
+  `next_runs.py` lists the HMRC path, which is built (`python3 tools/plan-runner/next_runs.py 32 P1.16m` gives no run, `tasks 0 runs 0`, since P1.16m is ticked),
+  and 9G when its ids are named as the prelude (`next_runs.py 40 P9.61 … P9.69` gives its five lane branches and P9.69, `tasks 27 runs 6`).
+  Every open task but those 26 waits on the owner or on an outside answer, as below.
   (9 Dec 2026, OD-132.) P9.60 filed block 9G's 28 tasks (1610 in all); once P9.60 is ticked, 27 of them are open, and all but P9.69 can be built without the owner.
+  (9 Dec 2026, pass 347, R2.) Was: "Every one of the 11 open plan tasks waits on the owner or on an outside answer […]: P4.31, P4.32, P8.1b, P8.65c, P8.91, P8.92,
+  P8.96, P8.97, P8.99, P8.100 and P9.59 (*The open rows*).", "`next_runs.py` lists only the HMRC path, which is built"
+  and "Every open task waits on the owner or on an outside answer, as below."
   (7 Dec 2026, P1.16m and P1.16p built.) Was: "P1.16m (the *Full check* runs the secret scan over every tracked file and the two dependency audits, as CI's `checks` job did
   on every push until P1.4a), and nothing else without the owner. […] `python3 tools/plan-runner/next_runs.py 32 P1.16m` gives one run, `ci/full-check-audits` (P1.16m),
   which merges with a *Full check*. Every other open task waits on the owner or on an outside answer, as below."
@@ -186,7 +191,8 @@ Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/
 - **P9.59**, the network folder switched on: waits on A14 (an x86-64 Synology "Plus" NAS) and A15 (a spare Windows PC and a Mac).
   Its branch `feat/network-folders-on` merges only after the owner's Installer pass with two PCs on that NAS.
   (9 Dec 2026, OD-132.) It also waits on P9.69, the Mac Installer pass, and its pass includes the owner's Mac on the same share (way 2 on a Mac; 07 §62 row 13).
-- **P9.60 to P9.69**, block 9G, the Mac app: P9.60 is the records; P9.61 to P9.68c are code tasks that need no one; P9.69, the Mac Installer pass, waits on 9G's Close and the owner's Mac (*Block 9G*).
+- **P9.61 to P9.69**, block 9G, the Mac app: P9.61 to P9.68c are code tasks that need no one; P9.69, the Mac Installer pass, waits on 9G's Close and the owner's Mac (*Block 9G*).
+  P9.60, the records, is ticked (`88f591f`). (9 Dec 2026, pass 347, R2.) Was: "**P9.60 to P9.69**, block 9G, the Mac app: P9.60 is the records;".
 
 The open stage steps (*Build order* → *Owner actions and stage steps*):
 
