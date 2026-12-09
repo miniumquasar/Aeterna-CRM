@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 52 of 52 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), the later blocks when the owner says yes | 72 of 73 done |
-| **All** | | **1571 of 1582 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes | 72 of 101 done |
+| **All** | | **1571 of 1610 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -75,7 +75,7 @@ None open.
 
 ## Owner decisions needed
 
-A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-100 to OD-114 were taken the same way on 16 Nov 2026 (07 §63), when the owner said no practice uses the app yet and buyers will want four ways to keep the data; the owner gave his own yes to OD-113 for blocks 9A and 9B on 16 Nov 2026 (A10); each later block waits for his yes. OD-115, raised by the audit re-check (pass 207), and OD-116 to OD-119, raised by P9.40a's review of the premise that the practice already uses the app (*The premise under review*, after *Why this order*), were decided by the owner on 22 Nov 2026, as their rows record. OD-120, raised by the review of `refactor/presenter-lint` (2 Dec 2026), was decided by the owner the same day, as recommended ("Yes, as built (Recommended)"). OD-121, raised by P3.170's follow-up scan (2 Dec 2026), and OD-122, raised by P1.10a the same day, were decided by the owner the same day, each as recommended ("Follow your recommendation"). OD-124, raised by the final audit of Phase 4 (6 Dec 2026), was decided by the owner the same day, (b) ("I'll buy Code Security"; A18), and changed by him that night to Semgrep ("Swap in Semgrep (Recommended)"), which closed A18. OD-131, raised the same night because GitHub had refused every Actions job on this private repository for billing since about 18:19 UTC, was decided by the owner then, "Local only (Recommended)". OD-123, raised by P4.27c the same day, is open, as are OD-125 to OD-129, raised by the audit of 6 Dec 2026 at `5420433` from questions that P4.15's, P4.12p's, P4.12t's, P4.12u's, P4.12aa's, P4.2a's and P4.22b's notes and the handover had left to the owner with no row here. OD-130, raised by the public-exposure audit of 6 Dec 2026 at `e541a92` (pass 331), is open. OD-81 to OD-99 were taken on the owner's instruction of 15 Nov 2026 ("use your best judgement and take necessary actions without breaking the app"), each as recommended; his yes of 16 Nov 2026 confirmed OD-90 and OD-98 for 9A and 9B, his words that day answered OD-84 (OD-103), and he may overturn the others their rows mark. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-58 and OD-61 to OD-66 on 2 Nov 2026 (OD-18 deferred), and OD-59, OD-60 and OD-67 on 3 Nov 2026; OD-68 to OD-80 were raised by pass 142 (10 Nov 2026) and decided by the owner the same day, each as recommended ("I accept all recommendation"), with an addition to OD-78 that its row gives in the owner's words; where a decision needed only a document corrected, the document was amended with the ruling, and the others have their tasks filed; a row's *Blocks* lists the tasks whose *Depends on* names it outside brackets (a decision named only in brackets there, as "(OD-64 lifts the Phase 2 gate)", is cited, not waited on), and "cited in" every other task whose entry names it; a task that waits on a decision only through another task is not listed. A range `Pa–Pb` takes in every task from `Pa` to `Pb` in this plan's order, lettered tasks included, and is written only where every one of them belongs; OD-2's old "P3.1 onward" meant every presenter task from P3.1, and its row now lists the tasks themselves. After "governs" a row may name what a decision shapes without any task naming it (a stage, a block, a phase, and the Phase 9 tasks that OD-81 to OD-119 were taken for as whole blocks); a closing bracket is a note. P8.106b's note records the check that compares each row with the entries. Each row cites the gap that asks for the decision.
+A task naming `OD-n` cannot start until the owner's choice is recorded in the document shown. OD-100 to OD-114 were taken the same way on 16 Nov 2026 (07 §63), when the owner said no practice uses the app yet and buyers will want four ways to keep the data; the owner gave his own yes to OD-113 for blocks 9A and 9B on 16 Nov 2026 (A10); each later block waits for his yes. OD-115, raised by the audit re-check (pass 207), and OD-116 to OD-119, raised by P9.40a's review of the premise that the practice already uses the app (*The premise under review*, after *Why this order*), were decided by the owner on 22 Nov 2026, as their rows record. OD-120, raised by the review of `refactor/presenter-lint` (2 Dec 2026), was decided by the owner the same day, as recommended ("Yes, as built (Recommended)"). OD-121, raised by P3.170's follow-up scan (2 Dec 2026), and OD-122, raised by P1.10a the same day, were decided by the owner the same day, each as recommended ("Follow your recommendation"). OD-124, raised by the final audit of Phase 4 (6 Dec 2026), was decided by the owner the same day, (b) ("I'll buy Code Security"; A18), and changed by him that night to Semgrep ("Swap in Semgrep (Recommended)"), which closed A18. OD-131, raised the same night because GitHub had refused every Actions job on this private repository for billing since about 18:19 UTC, was decided by the owner then, "Local only (Recommended)". OD-123, raised by P4.27c the same day, is open, as are OD-125 to OD-129, raised by the audit of 6 Dec 2026 at `5420433` from questions that P4.15's, P4.12p's, P4.12t's, P4.12u's, P4.12aa's, P4.2a's and P4.22b's notes and the handover had left to the owner with no row here. OD-130, raised by the public-exposure audit of 6 Dec 2026 at `e541a92` (pass 331), is open. OD-132 records the owner's yes of 9 Dec 2026 to block 9G, the Mac app, ahead of A13, in his own words; OD-133 (Touch ID on the Mac), raised by 9G's design the same day, is open. OD-81 to OD-99 were taken on the owner's instruction of 15 Nov 2026 ("use your best judgement and take necessary actions without breaking the app"), each as recommended; his yes of 16 Nov 2026 confirmed OD-90 and OD-98 for 9A and 9B, his words that day answered OD-84 (OD-103), and he may overturn the others their rows mark. OD-46 to OD-52 were decided by the owner on 31 Oct 2026, OD-57 on 1 Nov 2026, and OD-3 to OD-6, OD-9, OD-16, OD-21, OD-25 to OD-27, OD-29 to OD-45, OD-53, OD-55, OD-58 and OD-61 to OD-66 on 2 Nov 2026 (OD-18 deferred), and OD-59, OD-60 and OD-67 on 3 Nov 2026; OD-68 to OD-80 were raised by pass 142 (10 Nov 2026) and decided by the owner the same day, each as recommended ("I accept all recommendation"), with an addition to OD-78 that its row gives in the owner's words; where a decision needed only a document corrected, the document was amended with the ruling, and the others have their tasks filed; a row's *Blocks* lists the tasks whose *Depends on* names it outside brackets (a decision named only in brackets there, as "(OD-64 lifts the Phase 2 gate)", is cited, not waited on), and "cited in" every other task whose entry names it; a task that waits on a decision only through another task is not listed. A range `Pa–Pb` takes in every task from `Pa` to `Pb` in this plan's order, lettered tasks included, and is written only where every one of them belongs; OD-2's old "P3.1 onward" meant every presenter task from P3.1, and its row now lists the tasks themselves. After "governs" a row may name what a decision shapes without any task naming it (a stage, a block, a phase, and the Phase 9 tasks that OD-81 to OD-119 were taken for as whole blocks); a closing bracket is a note. P8.106b's note records the check that compares each row with the entries. Each row cites the gap that asks for the decision.
 
 | Id | Decision | Options | Record in | Gap | Blocks |
 |---|---|---|---|---|---|
@@ -159,14 +159,14 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-78 | **Critical.** How a VAT client's identity is confirmed when HMRC's customer information has no name. HMRC's published OpenAPI file (`hmrc/vat-api`, the `Information` schema) has only `customerDetails.effectiveRegistrationDate` and `flatRateScheme`: no organisation, trading or personal name. `readCustomerInfo` (`vat.ts:399`) builds the name from those absent fields, so `previewHmrcIdentity` (`preview.ts:625`) never offers *This is the client*, and `facts.ts` and migration 1212's CHECK feed a VAT number only after it: in production no VAT client could be fed. Checked against the published file, not a live call | **Decided (owner, 10 Nov 2026): (c), as recommended, with an addition:** "Keep it in the record and warn user to take decisions on available data, tell the user of possible match with existing database and recommend possible action, after user edits, changes cross check again with existing data before saving it. I accept all recommendation." So: the Check a UK VAT number name when a person has run the check, otherwise the VAT number and HMRC's effective registration date beside the record's and the client's accepted authorisation; the record is kept whatever the comparison shows; the person is warned that HMRC gives no name and decides on the data available; the possible matches with the practice's own database (this client's record, and any other live client with the same VAT number or name) are shown with a recommended action; and after an edit the values are checked against that data again before they are saved. P8.62i corrects 07 §27.1, §27.3 and §27.2 row 1218. Options: (a) take the name from Check a UK VAT number (`target.name`), which C13.7 or A4 g must clear with SDST; (b) confirm on what HMRC returns (the VAT number and the effective registration date beside the record's) and the client's accepted authorisation, with no name; (c) both: the Check-a-VAT-number name when available, otherwise (b). Recommended: (c), with 07 §27.1, §27.3 and §27.2 row 1218 corrected to say `/information` has no name (code: `vat.ts`, `preview.ts` and their test) | `07_Onboarding_Corrections.md` §27.1, §27.3 | pass 142 | P8.62i; also cited in P8.38a, P8.62j–P8.62o, P8.62p (the VAT feed can't start in production until P8.62m is done) |
 | OD-79 | Whether to keep P8.65q's rule for holding a whole look: more than 20% of the clients it staged and at least 5. P8.65q's build agent wrote it into 07 §27.1 as a proposed rule; OD-42 decided "Breaker thresholds as §27.1" before the clause existed | **Decided (owner, 10 Nov 2026): (a), as recommended.** The clients' share with its floor of 5 stays (more than 20% of the clients the look staged and at least 5); recorded in OD-42's row, 07 §27.1 and 07 §32 with this ruling. No code change. Options: (a) keep the clients' share with the floor of 5 and record it in OD-42's row and 07 §32; (b) drop the floor (any share above 20% holds the look); (c) count each emptied client's open rows as destructive instead. Recommended: (a): no code change | this file (OD-42); `07_Onboarding_Corrections.md` §27.1 | pass 142 | — (OD-42's row and 07 amended with the ruling; no task) |
 | OD-80 | What accepting a held client's withdrawn rows does. P8.65k makes each open HMRC row HMRC stopped listing a held retire step, kept as not needed when a partner accepts; 07 §27.4 keeps such a row open and flagged `hmrc_obligation_withdrawn` ("never deleted automatically"), and §27.1 says acceptance applies what the unheld plan would | **Decided (owner, 10 Nov 2026): (a), as recommended.** On acceptance the rows HMRC stopped listing are flagged `hmrc_obligation_withdrawn` and kept open, as 07 §27.4 says; P8.65k's retire-on-accept goes. Options: (a) on acceptance flag the rows `hmrc_obligation_withdrawn` and keep them open, as §27.4 says; (b) keep P8.65k's retire-on-accept and amend 07 §27.4 with the reason. Recommended: (a): an empty list is the usual outage symptom, and a person should still check each period (code: `deadline-plan.ts` and its tests, with the matrix's accept case) | `07_Onboarding_Corrections.md` §27.4 | pass 142 | P8.65x, P8.65xa; also cited in P8.65y |
-| OD-81 | The staged design for several PCs through a cloud folder (07 §39): protect, snapshots, the gate, then join and look, the pen, the Mac build | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Staged (recommended); a host PC now; a merge of change logs | `07_Onboarding_Corrections.md` §49 | the owner's request of 15 Nov 2026 | —; cited in P9.1, P9.40; governs P6.9a–P6.9h, P9.2–P9.4, P9.6, P9.8–P9.9, P9.10 |
+| OD-81 | The staged design for several PCs through a cloud folder (07 §39): protect, snapshots, the gate, then join and look, the pen, the Mac build | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Staged (recommended); a host PC now; a merge of change logs. **9 Dec 2026 (OD-132):** the Mac build, this design's last stage, comes first for its packaging and way 1: block 9G builds the Apple-silicon app now and proves the data folder on the Mac itself (P9.69); way 2 on a Mac is proved by P9.59's Installer pass, and way 3 on a Mac waits for 9E and 9F, as staged here | `07_Onboarding_Corrections.md` §49 | the owner's request of 15 Nov 2026 | —; cited in P9.1, P9.40, P9.60; governs P6.9a–P6.9h, P9.2–P9.4, P9.6, P9.8–P9.9, P9.10 |
 | OD-82 | A live database in a folder a sync program keeps (OneDrive, iCloud Drive, Dropbox, Google Drive) is refused, with a checked copy out and never a move (07 §40) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Refuse (recommended); warn only | 07 §49 | the owner's request; SQLite's own guidance | —; cited in P9.1, P9.40; governs P9.3, P9.4, P9.5, P9.6, P9.9 (P9.5 dropped, OD-104) |
 | OD-83 | Through a cloud folder everyone can open and look at once, but **one PC at a time changes things**; nothing is merged except what the outside world already holds (07 §39.5). **The owner may well overturn this**: he asked for simultaneous use | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: One editor at a time (recommended for a cloud folder); typing at the same moment needs OD-84 | 07 §49 | the owner's request | —; cited in P9.1, P9.40; governs stage 3 of 07 §39 |
 | OD-84 | Typing at the same moment on several PCs needs a host PC (office network or VPN), later and optional, never a merge of files. **Answered by the owner on 16 Nov 2026** ("some buyers want multi-user access at once"): a cloud folder and a host are both built (OD-103) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Host PC later (recommended); never | 07 §49 | the owner's request | —; cited in P9.1, P9.40; governs Phase 10 (OD-103) |
 | OD-85 | Each PC is given the database key once, from the recovery sheet, by a partner; no key file is ever in the cloud folder; from stage 3 a partner also approves each PC | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | OD-26 (a) | —; cited in P9.1, P9.40; governs 9E (stage 3 of 07 §39) |
 | OD-86 | The audit log is keyed per PC, in stretches; a restore from another PC starts a new stretch (fixes today's false alarm on a second PC) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | OD-12 | —; cited in P9.1, P9.8, P9.40; governs P9.8a, P9.8b |
 | OD-87 | A shared practice needs a licence key not bound to one machine; licence state never travels; the trial's start does, earliest wins | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended); a limit on PCs per key is the vendor's call | 07 §49 | 07 §15.3 item 6 | —; cited in P2.50e, P9.1, P9.40; governs stage 3 |
-| OD-88 | The cloud folder must be on a business account with a data-processing agreement; OneDrive where Windows and Mac are mixed; the Mac build needs an Apple Developer ID (A13) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | `01_PRD.md` §7 | —; cited in P2.48c, P9.1, P9.40; governs stage 5 |
+| OD-88 | The cloud folder must be on a business account with a data-processing agreement; OneDrive where Windows and Mac are mixed; the Mac build needs an Apple Developer ID (A13) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended). **9 Dec 2026 (OD-132):** "the Mac build needs an Apple Developer ID" no longer holds for a build signed ad hoc, for the owner's own Mac: block 9G builds it now. A Developer ID signed, notarised release still needs A13, and no buyer gets the Mac app before it (07 §42.4). The business account and OneDrive where Windows and Mac are mixed stand | 07 §49 | `01_PRD.md` §7 | —; cited in P2.48c, P9.1, P9.40, P9.60; governs stage 5 |
 | OD-89 | The first-run order: the first screen asks whether the practice already uses AETERNA CRM (open the existing data, from a backup or its folder), otherwise create a new practice or bring data in (07 §41) | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §41, §49 | the owner's request of 15 Nov 2026 | —; cited in P6.9a, P9.1, P9.40; governs P6.9b–P6.9h |
 | OD-90 | Stage 1 of 07 §39 is built now, as a third exception in `CLAUDE.md` to the freeze on new features. **The owner said yes on 16 Nov 2026 (A10), for blocks 9A and 9B**, and on 24 Nov 2026 for block 9D (OD-113); its ground is now OD-113's | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: Build now (recommended); wait for P2.53 | `CLAUDE.md`, 07 §49 | the owner's request | P9.1; also cited in P9.40, P9.40a |
 | OD-91 | Stage 3 is not switched on without approving PCs, removing a PC, changing the practice's key, the 14-day rule and the outside key kept off PCs that only look | **Decided (owner's instruction of 15 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Options: As written (recommended) | 07 §49 | — | —; cited in P9.1, P9.40; governs stage 3 |
@@ -180,7 +180,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-99 | Electron stays at 42.11.18. The trial of 15 Nov 2026 (pass 204) showed 45.3.2 breaks the database module and 44.11.3 has no ready-made Windows build of it. The upgrade waits for a move to better-sqlite3-multiple-ciphers 13 (N-API) on its own branch, proved by an Installer pass on a real Windows PC | **Decided (owner, 15 Nov 2026).** Options: Stay (the owner's own rule: "stay at the current version if upgrade comes with breakdown risk"); upgrade now | this row; `docs/04_TRD.md` | the security audit (pass 203) | —; cited in P1.12a; governs the Electron upgrade, filed once the module move is designed |
 | OD-100 | The four ways of §55, chosen per practice; one installer and one code base | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: `01_PRD.md` §7: "multi-PC shared database", "server mode" and "cloud storage or sync" become the four ways, with their limits | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40 |
 | OD-101 | The way is kept per PC and account in `data-mode.json` in the PC folder. The pointer stays version 1 and is never rewritten. With no file, the way is derived from the root. Source-only overrides for tests | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: 07 §15.6; the architect's version 2 pointer | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40, P9.41 |
-| OD-102 | The order of §61: 9A, 9B, 9C; 9D and H0 during the cloud gate; 9E and 9F if the gate's numbers pass; 9G after A13; 9H; Phase 10 after its entry gates; H6 last | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (the network folder first, or the host before the pen). **24 Nov 2026:** his yes to 9D now puts the network folder ahead of 9C and the cloud gate (OD-113). Replaces or changes: §39.2; §53.14's placement | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs Phase 9 order |
+| OD-102 | The order of §61: 9A, 9B, 9C; 9D and H0 during the cloud gate; 9E and 9F if the gate's numbers pass; 9G after A13; 9H; Phase 10 after its entry gates; H6 last | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (the network folder first, or the host before the pen). **24 Nov 2026:** his yes to 9D now puts the network folder ahead of 9C and the cloud gate (OD-113). Replaces or changes: §39.2; §53.14's placement. **9 Dec 2026 (OD-132):** his yes to 9G now puts the Mac app, signed ad hoc, ahead of A13, 9C and the cloud gate; "9G after A13" now holds only for the signed, notarised release a buyer gets (A13) | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40, P9.60; governs Phase 9 order |
 | OD-103 | Ways 3 and 4 are both built. The cloud gate is evidence, no longer a fork. Part D stage 6 is dropped | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: OD-83, OD-84; §39.2, §39.5 | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs 9E, 9F, Phase 10 |
 | OD-104 | No practice is in use, so the checked copy and the waiver go; the stop stays | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: OD-82 | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.1, P9.4, P9.6, P9.10, P9.40; governs P9.5, P9.7, P9.7a (dropped) |
 | OD-105 | Changing way or place goes through backup and restore, never a file move. P6.5 makes a new practice in a network folder, or opens the one there | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (for a one-click move). Replaces or changes: 07 §15.4, §15.5; P6.4 to P6.7 | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs P6.4–P6.7, re-cut by it for 9D on 24 Nov 2026 |
@@ -191,7 +191,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-110 | The host: no automatic Windows sign-in; disk encryption; the listener in a utility process; switched on only once Electron is back inside its support window; pairing proved both ways; HMRC actions a person starts made at the host's screen until A4's answer; the NAS host gated; the vendor never hosts | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (he may accept automatic sign-in for convenience, against the advice). Replaces or changes: The host draft's §1 and §3 | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs Phase 10 |
 | OD-111 | Way 4: one open session per person across PCs; `sessions` records the PC; five kinds of record refuse a save from an out-of-date copy, and elsewhere the last save wins | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (every record checked (about 20 more tasks), or none). Replaces or changes: — | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs Phase 10 |
 | OD-112 | Data protection per way (§56.9): OneDrive for Business recommended; iCloud Drive after a partner's confirmation; every shared file encrypted; retention and erasure; a notice and a DPIA template per way; disk encryption checked or confirmed when a PC joins | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** A solicitor confirms the wording (A12). Replaces or changes: Refines OD-88 and OD-92 | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs P9.8, 9C, 9E |
-| OD-113 | Phases 9 and 10 are built ahead of Phases 1 and 2 on the owner's request of 16 Nov 2026, as a further exception in `CLAUDE.md`, no longer on the ground of data loss in an app already in use | **Decided (owner, 16 Nov 2026: "Yes, 9A and 9B now"), for blocks 9A and 9B (A10). Owner, 24 Nov 2026: yes to 9D now** ("Yes, build 9D now."): block 9D, the network folder (way 2), is built ahead of 9C and the cloud gate (07 §61.1: it doesn't depend on the gate's outcome), behind `networkFolders`, which stays off until P9.59's Installer pass with two PCs on A14's NAS (A14, A15); P6.3, P6.3a and P6.3b, built on 23 Nov 2026 before this yes, are 9D's and are covered by it. **9C, the cloud gate and 9E onward, and Phase 10, still each wait for his yes.** Replaces or changes: OD-90, OD-98; `CLAUDE.md` | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40, P9.40d; governs the code tasks of 9A and 9B now, and of 9D from 24 Nov 2026 (P9.40d widens `CLAUDE.md`); each later block when he says yes |
+| OD-113 | Phases 9 and 10 are built ahead of Phases 1 and 2 on the owner's request of 16 Nov 2026, as a further exception in `CLAUDE.md`, no longer on the ground of data loss in an app already in use | **Decided (owner, 16 Nov 2026: "Yes, 9A and 9B now"), for blocks 9A and 9B (A10). Owner, 24 Nov 2026: yes to 9D now** ("Yes, build 9D now."): block 9D, the network folder (way 2), is built ahead of 9C and the cloud gate (07 §61.1: it doesn't depend on the gate's outcome), behind `networkFolders`, which stays off until P9.59's Installer pass with two PCs on A14's NAS (A14, A15); P6.3, P6.3a and P6.3b, built on 23 Nov 2026 before this yes, are 9D's and are covered by it. **9C, the cloud gate and 9E onward, and Phase 10, still each wait for his yes.** Replaces or changes: OD-90, OD-98; `CLAUDE.md`. **Owner, 9 Dec 2026, his yes to 9G now** ("keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements"): block 9G, the Mac app for Apple silicon, is built now, ahead of A13, 9C and the cloud gate (OD-132). **9C, the cloud gate, 9E, 9F and 9H, and Phase 10, still each wait for his yes.** *(9 Dec 2026)* Was: "9C, the cloud gate and 9E onward, and Phase 10, still each wait for his yes", which no longer holds for 9G. This note is the record under OD-113 that `CLAUDE.md`'s third exception asks for ("Each later block (9C onward, and Phase 10's host) waits for the owner's own yes, recorded under OD-113"); with Phases 1 and 2 fully ticked, the freeze that exception lifts no longer holds back new features | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40, P9.40d, P9.60; governs the code tasks of 9A and 9B now, of 9D from 24 Nov 2026 (P9.40d widens `CLAUDE.md`) and of 9G from 9 Dec 2026 (OD-132); each later block when he says yes |
 | OD-114 | P9.40 files a review of the plan's premise "the practice already uses the app" (OD-29 (a), OD-55 (a), S2 to S4, *Why this order*). It is not decided here | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: `06_Plan.md` | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40, P9.40a |
 | OD-115 | Backups beyond the newest 14 automatic copies (the security audit's F9, pass 203, re-checked in pass 214): keep weekly and monthly automatic backups as well, show a banner while backups share the data's drive, and remind a partner to test-restore a backup now and then | **Decided (owner, 22 Nov 2026: "accept the recommended ones"): after Phases 1 and 2, which are done (P2.53): its tasks are filed by a lettered task before Stage 6A.** Options were: after Phases 1 and 2 (recommended): it changes US-BAK-02's specified retention (`01_PRD.md` §4.4: "the newest 14 automatic backups are kept") and adds screens, which CLAUDE.md's freeze covers; Settings → Backups and the Security tile already say when backups share the data's drive, and every backup is reopened and checked when it is made; now; never | `01_PRD.md` §4.4 | F9 (pass 203) | — |
 | OD-116 | The ground for building OD-29's and OD-55's deadline corrections before Phases 1 and 2. `CLAUDE.md`, `.cursorrules`, Phase 7's *Gate* and both rows' recommendations rest them on a practice that is already using the app. No practice uses it (07 §54.2), but the defects are in the code as it is, and every practice meets them on its first import. 11 of the 38 tasks are built (P7.7, P7.7a, P7.7b, P7.18, P7.18a, P7.21, P7.22, P7.23, P7.23a, P7.25, P7.25a); 27 are open (P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.6, P7.8, P7.8a, P7.9, P7.10, P7.10a, P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18d, P7.19, P7.23b, P7.23c, P7.24, P7.25b, P7.26, P7.26a, P7.27, P7.33) | **Decided (owner, 22 Nov 2026): (a)**, in his words: "user should be able to control, edit for a period, but later automation should resume". That is OD-46's design (07 §36.6): a manager's override fixes one period's due date, with a reason; the rules never touch it, later periods are still worked out by them, and *Undo the override* returns the period to the rules. The open tasks go on, and `CLAUDE.md` and `.cursorrules` give the new ground (P9.40b). Was: Options: (a) keep the exception and its tasks, on the ground that they correct what the app does today, before any practice imports its workbook; `CLAUDE.md` and `.cursorrules` change only that sentence, from a patch the main session applies (a build agent may not edit them), and the OD-29 and OD-55 rows, Phase 7's *Gate* and *Why this order* say the same. Recommended: they correct existing behaviour whoever meets it first, P7.22's planner and the built fixes are written around them, and the owner asked for the finishing line as soon as possible (OD-64); (b) withdraw it for the 27 open tasks, which then wait for P2.53 and open 4B in the same order (rule 6's *OD-29 (b)*, for the open tasks only); the 11 built stay, and the exception comes out of `CLAUDE.md` and `.cursorrules` | `CLAUDE.md`; this file (OD-29, OD-55, Phase 7's *Gate*, *Why this order*) | GAP-19 | —; cited in P9.40a |
@@ -210,6 +210,8 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-129 | Whether backups made with another key should still count for *Last backup*, the next automatic backup, the last-backup warnings and the newest 14 automatic backups kept. When another installation's backup is restored with its key typed from the recovery sheet, the key changes, and P4.22a carries this PC's own backups into the list under their own key (`carryBackupList`, `src/main/backup/restore.ts`; `04_TRD.md` §9.6; P4.22b's second test). They are backups of the data the restore replaced, not of the data now open, and they can't be tested here (`testListedBackup`, `src/main/backup/service.ts`: "This backup was made with another key…") or restored from the list (`02_AppFlow.md`, Settings → a listed backup). `lastOf()` (`service.ts:244`), which *Last backup* (`backupOverview`), the next automatic backup (`automaticBackupDue`, `runAutomaticIfDue`) and the last-backup warnings (`backupProblem`) read, takes the newest row whatever its `key_fingerprint`, and `tidyAutomatic()` (`:431`) keeps the newest 14 automatic rows whatever their key. So after such a restore Settings → Backups can show yesterday's backup though no backup of the open data exists, the first automatic backup of it waits until the old schedule says one is due (up to a day), and this PC's old automatic backups are pruned as new ones are made | **Open: awaits the owner** (raised by the audit of 6 Dec 2026 at `5420433`, from P4.22b's note and the handover; asked 6 Dec 2026). Until he answers, the app works as built: (a). A restore of this installation's own backup keeps the key, and no option changes what follows it. Options: (a) as built: every listed backup counts, whatever its key; (b) *Last backup*, the next automatic backup and the last-backup warnings count only backups made with the current key, so after a change of key the next automatic backup follows the restored data's own backups, not this PC's old ones (with none listed, it is made at the next check, every few minutes, as after every restore before P4.22a), and the warnings speak of the data that is open; the newest 14 kept still counts every automatic backup, so the old key's go as new ones are made; one code file (`service.ts`) and its test; (c) as (b), and the newest 14 counted for each key apart, so the old key's automatic backups stay until a partner deletes them (`backup.delete`). Recommended: (b). US-BAK-02 (`01_PRD.md` §4.4) asks for a verified automatic backup every day, and a backup made with another key is neither of the open data nor verifiable here, so the first backup of the restored data should not wait for the old schedule; (b) keeps the pruning the PRD names ("the newest 14 automatic backups are kept"), where (c) keeps the old key's copies without limit, and the replaced data is still in the restore's safety copy | `04_TRD.md` §9.6; `01_PRD.md` §4.4 | US-BAK-02 (`01_PRD.md` §4.4); met by P4.22b's test (R-13) | Nothing is held for it |
 | OD-130 | Whether `recovered-from-claude-chat/` stays in the repository. OD-10 kept it (11 Nov 2026) as the only record of where the ported logic and wording came from (`04_TRD.md` §4.1): `docs/ARCHITECTURE.md` and `docs/DOMAINS.md` name its files as the source of each port, and `docs/01_PRD.md` and `docs/legal/EULA.md` cite its `RELEASE_PLAN.md`. The public-exposure audit of 6 Dec 2026 (pass 331) found that it names the practice, gives the real master workbook's file name, describes the practice's client book (counts of its clients, contacts, logins and overdue deadlines) and how the practice keeps its clients' credentials, and that its `README.md` linked the shared build conversation (the link removed on 6 Dec 2026; A19). Nothing in the app reads it: ESLint refuses any import from it, and nothing builds or ships it. The repository is private again, but the folder is in every clone, and whatever is chosen its files stay in the history, which only a history rewrite would change | **Open: awaits the owner** (raised by the public-exposure audit of 6 Dec 2026 at `e541a92`, pass 331). Until he answers, the folder stays as it is: (a). Options: (a) keep it as it is: the record stays whole in the tree, and so do the practice's name and the facts about its client book, for anyone who can read the repository now or later, also if it is ever made public again; (b) move it to a private place outside the repository (a git bundle or a private repository of the owner's) and leave in its place a one-line pointer saying where it is kept: the tree stops carrying the practice's name and facts there, the record is kept whole, and the four documents above cite the private copy; it removes 283 tracked files, 262 of them code files under rule 2, so choosing (b) is also the one-off exception to the three-file rule that OD-10's row said removal needs; (c) redact the practice's name and the client-book facts in place: the tree stops carrying them, but the files are no longer as recovered (their `README.md` says they are left as recovered), and the facts are spread over `CONVERSATION.md`, `RELEASE_PLAN.md`, the bundle notes, the early bundles' notes and a vocabulary file among their sources (a code file), so every copy must be found by hand. Recommended: (b). It keeps the record OD-10 kept, outside the repository, and takes the practice's facts out of the tree in one step without editing recovered text; (a) leaves them for the next change of visibility, and (c) alters the record and may miss a copy. **Related, and the owner's alone:** the branch `archive/earlier-build-5.0.0` (OD-1) carries the owner's name and mobile number and a `LICENSE` that calls the code confidential. He may keep it, or delete it on GitHub once he has taken a git bundle of it (`git bundle create <file> origin/archive/earlier-build-5.0.0`, kept offline): deleting a branch rewrites no history, but its commits can still be fetched by their sha until GitHub removes them | `04_TRD.md` §4.1 | D-13 | Nothing is held for it |
 | OD-131 | How the checks run while GitHub refuses this private repository's Actions jobs for billing. From about 18:19 UTC on 6 Dec 2026 GitHub has refused every job before it starts, "The job was not started because recent account payments have failed or your spending limit needs to be increased" (A18; `04_TRD.md` §12.6, GAP-TRD-21 item 1); jobs ran only while the repository was public that evening (pass 331). Yet every push still queued a `Build` run (`.github/workflows/build.yml` started on a push to any branch, every pull request, a `v*` tag and by hand: P1.4) and a CodeQL run (P1.15, OD-124), each refused within seconds and shown red, twice for a push to the integration branch, whose pull request #1 is open. The *Full check* (`npm run gate -- --full`, and `npm run smoke -- --flows` when a screen changed) already ran in the session before every merge (rule 7) and is the gate; GitHub's runs were a second check, on Linux and on Windows (P4.24). At 23:09 UTC the owner wrote "ignore ci is GitHub" and asked for the free option; the question was put to him at 23:10 UTC ("GitHub refuses CI on the private repo until billing is fixed. Which free way should AETERNA CRM's checks run from now on?"). **(7 Dec 2026, correction, the branch's review)** "every push still queued … a CodeQL run" was wrong: CodeQL's workflow started only on a push to the integration branch or `main`, on a pull request and by hand (its Monday schedule never fired), so a push to any other branch queued `Build` alone (`fix/gcm-tag-length`'s first push, run 47737113509, started no CodeQL run); a push to the integration branch queued both, and so did its pull request #1. | **Decided (owner, 6 Dec 2026, 23:13 UTC): "Local only (Recommended)"**, described to him as: "The full check runs in this session before every merge, as it already does. GitHub's automatic runs are switched to manual-only so nothing queues or shows red. Windows checks run on your PC when you have one. Costs nothing and needs nothing from you." What follows: the *Full check* in the session before every merge stays the gate (rule 7), and, from OD-124's change the same night, it runs Semgrep too (P1.16i to P1.16l). GitHub's workflows start only by hand. `Build` starts on a run started by hand (`workflow_dispatch`, its *Build the installer* input kept), on a pushed `v*` tag (a release tag is pushed by hand, `RELEASING.md` §2) and on a push to `ci/build`, which also builds the installer, and no longer on every push or pull request (P1.4a). *Windows acceptance* (`windows-acceptance.yml`) starts by hand or on a push to `ci/windows-acceptance`, its two merged feature branches taken out of its triggers (P9.9c). CodeQL's workflow is removed (OD-124, P1.15f). (7 Dec 2026) `workflow-gates.test.ts` holds this across the folder: the three workflows alone, none started by a pull request or by a push to any branch but its own `ci/` branch (P1.15g). `hmrc-sandbox.yml` is left as it is: its schedule and `workflow_dispatch` fire only from the default branch, `main`, which doesn't hold it (GitHub Docs, *Events that trigger workflows*, read 7 Dec 2026: "This event will only trigger a workflow run if the workflow file exists on the default branch"; "Scheduled workflows will only run on the default branch"), and its push trigger is its own branch, `ci/hmrc-sandbox-regression`, so it already starts only by hand (P8.96). GitHub has nonetheless taken runs started by hand on branches other than `main` (`gh workflow run <file> --ref <branch>`): 20 of `Build`'s, the last 47651774205 on `fix/windows-smoke-settings`, and 2 of *Windows acceptance*'s, on `ci/windows-import-check` (read with `gh api` on 7 Dec 2026); a push to the workflow's `ci/` branch is the route that does not rely on it. A run on GitHub's own machines still needs the account's billing fixed: the Windows installer built on GitHub (`RELEASING.md` §2; the installer P4.31's checklist runs and P4.32 records), CI green on the release commit on both machines (P4.32), the Windows acceptance run (P9.9a, P5.40a) and P8.96's weekly sandbox job, which also needs the workflow on the default branch. Until the billing is fixed, or the owner runs them on his own Windows PC (`npm run dist:win` and the checks there, `RELEASING.md` §2; P4.31 already needs a clean Windows 10 and Windows 11 PC), those wait on him, as P4.31, P4.32 and P8.96 already do. What CI's checks job ran on every push that the *Full check* does not: the two audit-gate steps and the secret scan over every tracked file (filed as P1.16m), and the Windows leg (the owner's PC, or a run started by hand). (7 Dec 2026) P1.16m built (`0d73713`, on `ci/full-check-audits`): the *Full check* runs the two audits and the secret scan over every tracked file, each a check of its own, so of what this sentence lists only the Windows leg is left (the owner's PC, or a run started by hand). Options put to him: (a) "Local only (Recommended)", as above; (b) "GitHub Free minutes": "You clear the failed payment once and set the Actions spending limit to $0, so GitHub can't charge again. I trim the workflows to fit the free monthly allowance: Linux on every push, Windows by hand or weekly, no duplicate pull-request runs."; (c) "Runner on your own PC": "Your Windows PC runs the GitHub jobs for free (GitHub postponed charging for this). It needs a one-time setup on that PC and only runs while the PC is on. It may not run until the payment block is cleared." | `04_TRD.md` §12.6; `RELEASING.md` §2; `docs/HANDOVER.md` | GAP-TRD-21 | P1.4a, P9.9c, P1.15g; cited in P1.16m, P4.31, P4.32, P8.96 |
+| OD-132 | Block 9G now, ahead of A13: one Mac app for Apple silicon that recognises the owner's MacBook Pro (M4 Max, arm64) and its displays (the built-in Liquid Retina XDR panel with ProMotion, P3 and the notch; an external Pro Display XDR), with Windows kept exactly as it is. OD-113 holds every block after 9B for the owner's own yes; OD-102 put 9G after A13; OD-88 said the Mac build needs A13; 07 §61.1 row 9 gave 9G ways 1 to 3 on a Mac. | **Decided (owner, 9 Dec 2026)**: "keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements", then "This is a m4 max macbook, recognise this macbook". What follows from it (the design P9.60 files): (1) Block 9G (P9.60–P9.69) is built now. This is the yes OD-113 asks for, and for an ad hoc signed build it replaces OD-102's "9G after A13" and OD-88's "needs A13". A Developer ID signed, notarised release still waits on A13, and 07 §42.4's condition stands: no buyer gets the Mac app until it is signed and notarised. (2) The scope is narrower than 07 §61.1's. Way 1 (a data folder on the Mac itself) is proved now, by P9.69. Way 2 on a Mac (a mounted share, P9.45) is proved in P9.59's Installer pass with A15's Mac, and P9.59 now depends on P9.69. Way 3 on a Mac (a cloud folder, and files iCloud has evicted) waits for 9E and 9F. (3) One target, arm64: no Intel (x64) build and no universal build. (4) Until A13 the app is signed ad hoc. On a Mac, electron-builder signs it (`npm run dist:mac`). An app built unsigned on Linux (`npm run dist:mac:linux`) is signed by the owner with Apple's own `codesign --force --deep --sign -`. No session downloads, builds or runs a signing tool; whether a session may sign is the owner's decision. Each ad hoc build has a new signature, so the Keychain may ask again after each update (07 §42.4). The owner's route on his Mac, learnt after the design (9 Dec 2026): he can't sign in to GitHub there, so he can't clone; the session sent him the code as a zip, a one-commit copy of the integration branch with its `.git` (`git clone --depth 1 --single-branch`, zipped), which he unzipped into a folder on his Desktop. He added that folder to Remote Control, but the Mac doesn't offer it to cloud sessions, so a build on the Mac runs in a Claude Code session on the Mac itself, from a clone or from the copy of the code the session sends him. `codesign` and `hdiutil` are part of macOS (`/usr/bin`); the Xcode Command Line Tools give git and a compiler, and the compiler is needed only if the database module's prebuilt binary can't be fetched. (5) Windows is unchanged. Every 9G change is one of three kinds: Mac-only packaging config or scripts; run-time code behind `process.platform === 'darwin'` or the renderer's `html[data-platform='darwin']`; or a platform-neutral change whose Windows output a test pins. That code still ships in the Windows `app.asar`, so the 9G merge runs the smoke and a `dist:win:linux` Build pass on the combined branch, and the next Windows release takes a new Installer pass. No dependency changes. (6) "Recognise" means detection at run time through Electron, never a model table: `screen.getAllDisplays()` and `screen.getDisplayNearestPoint()` (internal, size, workArea, scaleFactor, colorSpace, colorDepth, displayFrequency) and `process.getSystemVersion()`. `hw.model` is read only for HMRC's Gov-Client headers. (7) 03 §6.1 sets a minimum window of 1024 × 680. On a Mac display whose work area is smaller (the 14-inch panel's largest-text scaling, 1024 × 665 points), the minimum shrinks to the work area so the whole window stays on screen. Everywhere else, and always on Windows, the minimum is unchanged. (8) Display P3 lifts only the four status tones (success, warning, danger, info), only on a Mac with a wide-gamut display, at the same luminance and hue. The accent (the brand colour), the focus ring, the charts and the tints stay sRGB. (9) Touch ID is mapped, not built: OD-133 (open). | `06_Plan.md` (notes on OD-81, OD-88, OD-102 and OD-113; the Phase 9 intro; block 9G; P9.59; A13; A15; the parked list); `07_Onboarding_Corrections.md` §42.4, §54.3, §56.5, §60, §60.4, §61.1, §62, §64; `01_PRD.md` §6.6, §7 and GAP-28; `GAP_ANALYSIS.md`; `HANDOVER.md` | GAP-28 | —; cited in P9.59, P9.60, P9.61, P9.63, P9.67; governs block 9G (P9.60–P9.69) |
+| OD-133 | Touch ID on the Mac: whether, and for what (unlocking after the idle lock, or confirming a partner's action); how it falls back to the password; how it relates to the Keychain-held database key | **Open: awaits the owner** (raised by 9G's design, 9 Dec 2026; OD-132 (9)). Options: (a) not now; recommended until A13, because an ad hoc signature changes with every build and macOS would ask again after each update; (b) unlocking after the idle lock only, per person and opt-in, never for the first sign-in or for the database key; (c) (b), plus confirming a partner's action. Electron offers `systemPreferences.canPromptTouchID()` and `promptTouchID()` on a Mac only | `07_Onboarding_Corrections.md` §42.4 | 9G's design (OD-132 (9)) | —; cited in P9.60; governs the parked Touch ID row |
 
 ## Build order
 
@@ -238,7 +240,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (83 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 423 (423 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A, 9B and 9D** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders` | 97 (96 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026) | P9.10's and P9.32's Installer passes (A11); P9.59's with two PCs on A14's NAS (A14, A15) |
+| **9. Phase 9, blocks 9A, 9B, 9D and 9G** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G | 125 (96 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 168 (168 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 285 (285 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -254,7 +256,7 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 1.** No tasks; the owner's A9.
 - **Stage 2.** Done, by group: the import-report corrections (P3.94a, P1.2a, P3.94b, P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c); pass 43's and pass 46's (P3.94t to P3.94y); HMRC and AML as two screens (P3.175a, P3.175 to P3.180a). The import-report corrections: first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18. Then the fixes, each group under the pass that found it: pass 34's, the plan's rules after the merge (P3.94d) and the smoke script and the screens pass 33 looked at, on one branch (P3.94e to P3.94k, OD-58); then pass 43's six, which the owner asked for next, on a branch of their own (P3.94t to P3.94v, OD-62), with pass 46's after them on that branch (P3.94w to P3.94y); then HMRC and AML as two screens, which the owner also asked for next, on a branch of their own (P3.175 to P3.180a, OD-63): `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`. Then the shortest path to HMRC (OD-65, the next bullet), and after it the rest of this stage (*Stage 2, continued*): the rest of pass 34's fixes, the import's read (P3.94l) and two tests that depend on their order (P1.2b, P1.2c); then pass 40's, on a branch started once HMRC and AML's has merged (P3.94m's *Branch*): the plan's lists (P3.94m), four screen fixes (P3.94n to P3.94q, OD-58), the smoke run's description and the documents (P3.94r, P3.94s).
 - **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b, and P8.65c, which records from the sandbox the fixtures P8.65 builds from HMRC's published examples). The follow-ups batch 7's build agents reported (P1.40c and P1.40d, P8.1e to P8.1g, P8.16d, P8.17b, P8.18f, P8.29b to P8.29e) are the first of the path still to do: the two date-check fixes first, as data-integrity fixes, then the HMRC ones in their places. Batch 8's (P8.1h and P8.1i, which re-cut P8.1f; P8.41a, P8.42b, P8.46b and P8.47a) sit in their places too, and so do batch 9's (P8.47c, P8.56c, P8.56d, P8.58a, P8.58b and P8.59b), on one branch before the sync's notifications, previews and shadow mode. Batch 10's (P8.61b to P8.61d, P8.62d, P8.62e, P8.64c and P8.66b, on one branch before the verification suites; P6.16a and P6.16b before the Companies House schedule) sit in their places too; P8.65 was re-cut to HMRC's published examples, with P8.65c off the path. Batch 11's (P8.61e; P8.62f to P8.62h; P8.65e to P8.65k; P8.80a and P8.81a) sit in their places too, on `fix/hmrc-batch11-followups`. Batch 12's and 13's (P8.65m to P8.65s, after P8.65k; P8.95i and P8.95j, after P8.95d) sit in their places too, on `fix/hmrc-batch12-followups`. Pass 142's deviations (the clean-slate review since pass 46) sit in their places too: P7.18e, P1.28a to P1.28e, P1.51b and P1.16g (whose entry sits in 1C) on `fix/review-142-foundation`; P8.11b, P8.16e, P8.18g, P8.28c, P8.29g, P8.29h, P8.38a, P8.42c and P8.45d on `fix/review-142-hmrc`; P8.55a, P8.58c, P8.59c to P8.59h, P8.60c, P8.60d, P8.61f, P8.63f to P8.63m, P8.64d, P8.65t to P8.65w and P8.80b on `fix/review-142-hmrc-sync` (P8.80b comes after the Income Tax planner it needs, so that branch is met again there); P6.17c and P6.17d on `fix/review-142-screens`; and the documents, P8.105a to P8.105i, last, on `fix/review-142-docs`. The tasks the owner's ruling on OD-68 to OD-80 needs (10 Nov 2026) sit in their places too, each decision on its own branch: P8.45e to P8.45i on `feat/od-68-vat-drafts`; P8.59i to P8.59k on `fix/od-72-identity-column`; P8.62i to P8.62p, which let a VAT client be confirmed and fed in production, on `fix/od-78-vat-identity`; P8.63n to P8.63q on `fix/od-71-rejected-held`; P8.65x and P8.65y on `fix/od-80-withdrawn-accept`; P8.83b to P8.83d on `feat/od-74-itsa-identity`; P8.83e to P8.83i on `feat/od-73-biss`; P8.95k and P8.95l on `fix/od-75-wrong-code-label`; and P8.105j on `docs/od-76-migration-pairs`. Pass 142 also found Stage 0's P8.102 to P8.104 still open behind the code they describe, so the next batch takes them first, as its prelude. One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P7.18e, P1.25, P1.26, P1.28, P1.28a, P1.28b, P1.28c, P1.28d, P1.28e, P1.33–P1.39, P1.40a, P1.40, P1.40b, P1.40c, P1.40d, P1.40e, P1.42–P1.47a, P1.51–P1.55, P1.16g, P1.16h, P1.16ha, P2.6–P2.8b, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.25d, P7.28, P7.28a, P7.20, P7.29, P7.29c, P6.1, P6.2, P6.2a, P8.20, P8.1, P8.1a, P8.1aa, P8.1c, P8.1ca, P8.1d, P8.2–P8.14b, P8.1e, P8.1h, P8.1i, P8.1f, P8.1g, P8.15–P8.19, P8.21–P8.41a, P8.46–P8.47, P8.47b, P8.47a, P8.47c, P8.48, P8.42–P8.45i, P8.51–P8.59g, P8.59ha, P8.59hc, P8.59h, P8.59hb, P8.59i, P8.59j, P8.59k, P8.60a, P8.60, P8.60b, P8.60c, P8.60ca, P8.60d, P8.61–P8.62p, P8.64, P8.63–P8.63q, P8.64a, P8.64b, P8.64c, P8.64d, P8.66, P8.66a, P8.66b, P8.65–P8.65b, P6.11–P6.12a, P6.14–P6.16b, P6.13, P6.17, P6.17a, P6.17b, P6.17c, P6.17d, P8.71–P8.83i, P8.95–P8.95l, P8.105, P8.105a, P8.105b, P8.105c, P8.105d, P8.105e, P8.105f, P8.105g, P8.105h, P8.105i, P8.105j`.
-- **Stage 9. Phase 9's blocks 9A, 9B and 9D (OD-113), taken now.** The owner's yes of 16 Nov 2026 (A10) lifts the freeze for 9A and 9B, and his yes of 24 Nov 2026 for 9D, so they come straight after the HMRC path. First the records, then 9A's guard, audit fix and first-run question, the PC's mode file and identity, and 9A's switch: `P9.1, P9.20, P9.40, P9.40a, P9.40b, P9.40c, P9.40d, P9.2, P9.3, P9.4, P9.6, P9.8–P9.8b, P9.9, P9.9a, P6.9a–P6.9h, P9.41, P9.42, P9.10, P9.10b, P9.9b, P9.9c`. Then 9B, P2.50a (done) before the controller that relies on it: `P9.21–P9.28, P2.50a, P9.29–P9.32`. The Installer passes of P9.10 and P9.32 are A11. Then 9D, on the owner's yes of 24 Nov 2026 (OD-113), once P9.40d (with the records above) names it in `CLAUDE.md`: the safe lease, the key on each PC and the licence's shared copies; start-up's choices, the in-use window (P6.3 to P6.3b, done) with its *Checking…* state, and the strict lease at start-up; losing the folder (the lease gate, wake and job checks, an I/O error); the audit log in stretches and older data refused; letting the folder go at the last sign-out, and the second lock; the network-folder channels, question 2, the first run's network folder and the Settings block; the NAS guide, the way-2 privacy notice and the records; then the switch, whose Installer pass with two PCs on A14's NAS waits for A14 and A15: `P9.43, P9.44, P9.45, P9.45a, P9.46, P9.47, P9.47a, P9.48, P6.3, P6.3a, P6.3b, P6.3c, P6.3d, P9.49, P9.49a, P9.49b, P9.50, P9.50a, P9.51, P9.51a, P9.54, P9.54a, P9.54b, P9.52, P9.52a, P9.52b, P9.52c, P9.53, P9.55, P9.55a, P9.55b, P9.55c, P9.55d, P9.55e, P9.56, P6.4, P6.4a, P6.5, P6.5a, P6.6, P6.6a, P9.57, P9.57a, P6.7, P6.7a, P6.8, P9.58, P6.33, P9.59`.
+- **Stage 9. Phase 9's blocks 9A, 9B, 9D and 9G (OD-113, OD-132), taken now.** The owner's yes of 16 Nov 2026 (A10) lifts the freeze for 9A and 9B, his yes of 24 Nov 2026 for 9D, and his yes of 9 Dec 2026 for 9G, so they come straight after the HMRC path. First the records, then 9A's guard, audit fix and first-run question, the PC's mode file and identity, and 9A's switch: `P9.1, P9.20, P9.40, P9.40a, P9.40b, P9.40c, P9.40d, P9.2, P9.3, P9.4, P9.6, P9.8–P9.8b, P9.9, P9.9a, P6.9a–P6.9h, P9.41, P9.42, P9.10, P9.10b, P9.9b, P9.9c`. Then 9B, P2.50a (done) before the controller that relies on it: `P9.21–P9.28, P2.50a, P9.29–P9.32`. The Installer passes of P9.10 and P9.32 are A11. Then 9D, on the owner's yes of 24 Nov 2026 (OD-113), once P9.40d (with the records above) names it in `CLAUDE.md`: the safe lease, the key on each PC and the licence's shared copies; start-up's choices, the in-use window (P6.3 to P6.3b, done) with its *Checking…* state, and the strict lease at start-up; losing the folder (the lease gate, wake and job checks, an I/O error); the audit log in stretches and older data refused; letting the folder go at the last sign-out, and the second lock; the network-folder channels, question 2, the first run's network folder and the Settings block; the NAS guide, the way-2 privacy notice and the records: `P9.43, P9.44, P9.45, P9.45a, P9.46, P9.47, P9.47a, P9.48, P6.3, P6.3a, P6.3b, P6.3c, P6.3d, P9.49, P9.49a, P9.49b, P9.50, P9.50a, P9.51, P9.51a, P9.54, P9.54a, P9.54b, P9.52, P9.52a, P9.52b, P9.52c, P9.53, P9.55, P9.55a, P9.55b, P9.55c, P9.55d, P9.55e, P9.56, P6.4, P6.4a, P6.5, P6.5a, P6.6, P6.6a, P9.57, P9.57a, P6.7, P6.7a, P6.8, P9.58, P6.33`. Then 9G, on the owner's yes of 9 Dec 2026 (OD-132): the records; the Apple-silicon disk image, its builds and checks on a Mac and here; the Mac's run-time fixes; the words and keys a Mac user expects; the window for the Pro Display XDR and the Mac's scalings, and full screen; Display P3 for the status tones; then the Mac Installer pass on the owner's M4 Max: `P9.60, P9.61, P9.61a, P9.62, P9.62a, P9.62b, P9.63, P9.63a, P9.63b, P9.63c, P9.64, P9.64a, P9.65, P9.65a, P9.65b, P9.66, P9.66a, P9.66b, P9.67, P9.67a, P9.67b, P9.67c, P9.67d, P9.68, P9.68a, P9.68b, P9.68c, P9.69`. Then 9D's switch, whose Installer pass with two PCs and the owner's Mac on A14's NAS waits for A14, A15 and P9.69: `P9.59`. *(9 Dec 2026)* Was: "Phase 9's blocks 9A, 9B and 9D (OD-113), taken now.", without 9G, and 9D's last sentence ended "and the records; then the switch, whose Installer pass with two PCs on A14's NAS waits for A14 and A15", its list ending with P9.59 straight after P6.33.
 - **Stage 2, continued.** The import's read, the two tests and pass 40's fixes, as above: `P3.94l, P1.2b, P1.2c, P3.94m–P3.94s, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6, P7.6a`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.23a–P7.24, P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.2a, P7.3, P7.3a, P7.4–P7.5, P7.8–P7.11, P7.14–P7.14b, P7.17, P7.18d, P7.18da, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.26c, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2, P1.3b to P1.3g in 6A after P4.1, whose test of the scan they extend), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3, P1.3a, P1.4–P1.16, P1.16i–P1.16r, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.41a, P1.41b, P1.41c, P1.41d, P1.41e, P1.41f, P1.41g, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12c, P2.20–P2.40b, P3.171, P3.171a, P2.41–P2.50, P2.50b–P2.50e, P2.51–P2.53` (P2.50a is in Stage 9). Then S3.1.
 - **Stage 4.**
@@ -284,9 +286,9 @@ Only the code spans are the order; the words around them say what each group is.
 - [x] **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F. (07 §64) (16 Nov 2026: 9A and 9B)
 - [ ] **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. (07 §64) *Pending (owner, 17 Nov 2026): no Windows PC for now; the test installer of pass 222 is ready, and P9.10 and P9.32 wait for this.* *From P9.9a, the single-PC checks run on GitHub's Windows machine (`.github/workflows/windows-acceptance.yml`) with OneDrive simulated; a real OneDrive client and the two-PC part stay the owner's.* *(owner, 23 Nov 2026): the owner runs the Windows test on a real PC later today; P9.10's switched-on branch and installer are prepared for it.*
 - [ ] **A12** Have a solicitor confirm the privacy notice's wording for each way, the position on iCloud Drive, and that the guide should ask for a business cloud account with a data-processing agreement. (07 §64)
-- [ ] **A13** An Apple Developer ID, before 9G. (07 §64)
+- [ ] **A13** An Apple Developer ID, for a signed, notarised Mac release, before any buyer gets the Mac app (07 §42.4, §64); 9G's app, signed ad hoc for the owner's own Mac, doesn't wait for it (OD-132). *(9 Dec 2026)* Was: "An Apple Developer ID, before 9G. (07 §64)"
 - [ ] **A14** A NAS to test on, before 9D is switched on: an x86-64 Synology "Plus" (DS224+ class), which can later run H6. (07 §64) 9D is built now (the owner's yes of 24 Nov 2026, OD-113); its switch, P9.59, waits for this and A15.
-- [ ] **A15** A spare Windows PC and a Mac for the Installer passes from 9D on. (07 §64)
+- [ ] **A15** A spare Windows PC and a Mac for the Installer passes from 9D on. (07 §64) *(9 Dec 2026)* The Mac is the owner's MacBook Pro (M4 Max), for P9.69's Mac Installer pass and P9.59's pass on the share (OD-132)
 - [ ] **A16** Decide whether licence keys carry a number of PCs and a binding to the practice (OD-109), before 9E. (07 §64)
 - [x] **A17** Have a qualified accountant sign the OD-54 sheet (`docs/OD-54_SIGN-OFF.md`) and send back any corrections, before P7.27. *(owner, 23 Nov 2026): the gate stays; row 3 corrected before signing.* *(owner, 23 Nov 2026): signed by the owner, a qualified person; corrections to rows 12 and 14 recorded under OD-54; P7.27 and P7.46 unblocked.*
 - [x] **A18** Turn on GitHub's code scanning for this repository (OD-124 (b), 6 Dec 2026). First fix the account's billing: from about 18:19 UTC on 6 Dec 2026 GitHub has refused every job, CI's and CodeQL's, because "recent account payments have failed or your spending limit needs to be increased" (first push run 47684560853 on `432415f`; on the integration branch runs 47684601008 and 47684606089 on `91825f8`). Then move the repository from the personal account to an organisation on a GitHub Team or Enterprise plan, buy GitHub Code Security and enable it for the repository (Settings → Advanced Security), and leave CodeQL's default setup off. Don't commit the workflow that *Set up → Advanced* generates: the existing `.github/workflows/codeql.yml` is the advanced setup, and its upload is accepted once Code Security is on. Then tell the developer the organisation's name: `CLAUDE.md` and `.cursorrules` name `miniumquasar/Aeterna-CRM` and are the owner's to change, and a lettered documents task changes the other documents. Done when a CodeQL run on the integration branch passes. *(6 Dec 2026, late evening): run 47699519278 passed while the repository was public for a short while (pass 331, OD-124's row); none of the steps above was done, so it does not count: A18 stands, and is done when a run passes with the repository private.* *Closed (6 Dec 2026) by OD-124's change to Semgrep and OD-131: no organisation, Code Security or billing fix is needed for the checks, which run in the session's Full check (Semgrep with them, P1.16i to P1.16l); the billing matters only for GitHub-hosted runs started by hand (OD-131): the Windows installer built on GitHub, the Windows acceptance run and P8.96's weekly job.* *(7 Dec 2026, pass 341)* Markup only: the asterisks around Full check in the note above were taken out, as they sat inside its italics and ended them early; no word changed. Was: `which run in the session's *Full check* (Semgrep with them`.
@@ -15831,7 +15833,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 ## Phase 9 — The four ways to keep the practice's data, and the closed database (owner requests of 15 and 16 Nov 2026)
 
-`07_Onboarding_Corrections.md` Parts D (§37 to §52), E (§53) and F (§54 to §68). One installer serves four kinds of buyer: this PC only, a shared network folder on a NAS (one PC at a time), OneDrive or iCloud Drive (encrypted snapshots, one PC editing at a time) and everyone at once through the practice's host (07 §55). Blocks 9A and 9B are built now, ahead of Phases 1 and 2, under the third exception in `CLAUDE.md` (OD-113, the owner's yes of 16 Nov 2026, A10), and block 9D, the network folder, on his yes of 24 Nov 2026, ahead of 9C and the cloud gate (07 §61.1: 9D doesn't depend on the gate's outcome; P9.40d widens the exception). The other later blocks, in 07 §61's order (9C snapshots, the cloud gate, H0, 9E to 9H, then Phase 10's host), are filed here when the owner says yes to each.
+`07_Onboarding_Corrections.md` Parts D (§37 to §52), E (§53) and F (§54 to §68). One installer serves four kinds of buyer: this PC only, a shared network folder on a NAS (one PC at a time), OneDrive or iCloud Drive (encrypted snapshots, one PC editing at a time) and everyone at once through the practice's host (07 §55). Blocks 9A and 9B are built now, ahead of Phases 1 and 2, under the third exception in `CLAUDE.md` (OD-113, the owner's yes of 16 Nov 2026, A10), and block 9D, the network folder, on his yes of 24 Nov 2026, ahead of 9C and the cloud gate (07 §61.1: 9D doesn't depend on the gate's outcome; P9.40d widens the exception). Block 9G, the Mac app for Apple silicon, is built on his yes of 9 Dec 2026, ahead of A13, 9C and the cloud gate (OD-132): way 1 on a Mac now, way 2 with P9.59, way 3 after 9E and 9F. The other later blocks, in 07 §61's order (9C snapshots, the cloud gate, H0, 9E, 9F and 9H, then Phase 10's host), are filed here when the owner says yes to each. *(9 Dec 2026)* Was: "(9C snapshots, the cloud gate, H0, 9E to 9H, then Phase 10's host)", without 9G's sentence.
 
 Every code task changes at most three code files, tests counted (plan rule 2), and runs `npm run gate` (typecheck, lint and the related tests); the full `npm test` and `npx electron-vite build` run in the *Full check* at each branch's merge. Each stage stays switched off until its switch-on task, whose Installer pass is the owner's (A11).
 
@@ -16796,13 +16798,801 @@ Phase 6's data-folder tasks are 9D's and keep their ids in 6A: P6.3, P6.3a and P
 - [ ] P9.59 Switch the network folder on
   - Why: §61.1 stage 5, §61.4; the owner's yes of 24 Nov 2026 keeps 9D switched off until its Installer pass with two PCs on A14's NAS
   - Files: `src/shared/several-pcs.ts` (`networkFolders: true`, and the comment naming every call that reads a switch: start-up's, the wizard's and Settings → Backups'), `e2e/smoke.mjs` (a second run on a root forced to `network`)
-  - Depends on: P9.47a, P9.51, P9.53, P9.54, P9.55, P9.55c, P9.55d, P9.56, P9.57, P9.57a, P6.6a, P6.7a, P6.8, P9.58, P9.40d, A14, A15
-  - Acceptance: `networkFolders` is true; the smoke runs on a local root as today, and on a root forced to `network` (`AETERNA_ROOT_KIND=network`, with its own `AETERNA_PC_DIR`), where a second process on the same folder opens the in-use window; every existing test passes with the switch on. Then the **Installer pass with two PCs on A14's NAS** (the owner's, A14 and A15) before the branch merges: the second PC waits with "In use on *PC-NAME*…" and opens the folder once the first has signed out; each PC asks for the recovery sheet once and keeps its key in its own PC folder; a cable pulled from the holder closes its data with §55.2's words, and the other PC takes over after the 75-second watch; a laptop that sleeps while the other PC takes the folder writes nothing on waking; an older copy of the database put in place is refused on both PCs; the audit check is `ok` on both; each keeps its own trial and sees a key entered on the other; the backup copy, the restore check and the integrity check pass on the NAS under P9.56's lock (or P9.56's note says it was dropped); an older build on another PC refuses the folder.
+  - Depends on: P9.47a, P9.51, P9.53, P9.54, P9.55, P9.55c, P9.55d, P9.56, P9.57, P9.57a, P6.6a, P6.7a, P6.8, P9.58, P9.40d, A14, A15, P9.69 (added 9 Dec 2026 by OD-132: the Mac app's own Installer pass comes first)
+  - Acceptance: `networkFolders` is true; the smoke runs on a local root as today, and on a root forced to `network` (`AETERNA_ROOT_KIND=network`, with its own `AETERNA_PC_DIR`), where a second process on the same folder opens the in-use window; every existing test passes with the switch on. Then the **Installer pass with two PCs on A14's NAS** (the owner's, A14 and A15) before the branch merges: the second PC waits with "In use on *PC-NAME*…" and opens the folder once the first has signed out; each PC asks for the recovery sheet once and keeps its key in its own PC folder; a cable pulled from the holder closes its data with §55.2's words, and the other PC takes over after the 75-second watch; a laptop that sleeps while the other PC takes the folder writes nothing on waking; an older copy of the database put in place is refused on both PCs; the audit check is `ok` on both; each keeps its own trial and sees a key entered on the other; the backup copy, the restore check and the integrity check pass on the NAS under P9.56's lock (or P9.56's note says it was dropped); an older build on another PC refuses the folder. *(9 Dec 2026, OD-132)* The same pass includes A15's Mac, the owner's MacBook Pro (M4 Max), running P9.69's app on the same NAS folder, mounted over SMB: the app counts it as a network folder (P9.45, GAP-27); it waits with "In use on *PC-NAME*…" while a Windows PC holds the folder and opens it once that PC signs out; a Windows PC waits while the Mac holds it; the Mac asks for the recovery sheet once and keeps its key in its own PC folder (way 2 on a Mac; 07 §62 row 13).
   - Verify: `npm run gate`; the full `npm test`; `npx electron-vite build`; `npm run smoke` both ways; then the **Installer pass with two PCs on A14's NAS** (the owner's action) before the merge
   - Branch: `feat/network-folders-on`
   - Commit: `feat(system): switch the network folder on`
-  - Documents in the same commit: `04_TRD.md` (start-up steps 2, 3, 6 and 9, the strict lease), `02_AppFlow.md` and `03_UI_Spec.md` (the in-use window, question 2, the first run's network folder, the data folder block), `01_PRD.md` §7 (way 2), `ADMIN-GUIDE.md`.
+  - Documents in the same commit: `04_TRD.md` (start-up steps 2, 3, 6 and 9, the strict lease), `02_AppFlow.md` and `03_UI_Spec.md` (the in-use window, question 2, the first run's network folder, the data folder block), `01_PRD.md` §7 (way 2), `ADMIN-GUIDE.md`; *(9 Dec 2026, OD-132)* `07_Onboarding_Corrections.md` §62 row 13 (a Mac on a mounted share, now offered).
   - Risk: medium (§61.4): the first real network roots. Guard: the Installer pass with two PCs, a pulled cable and a sleeping laptop.
+
+### 9G. The Mac app (Apple silicon)
+
+Block 9G is built now, on the owner's yes of 9 Dec 2026 ("keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements", then "This is a m4 max macbook, recognise this macbook"), ahead of A13 (OD-132; OD-102 and OD-88 had put it after A13). It makes one app, for Apple silicon (arm64) only, with no Intel and no universal build. The app recognises the Mac and its displays at run time through Electron (`screen.getAllDisplays()`, `screen.getDisplayNearestPoint()` and `process.getSystemVersion()`), never through a table of models: the owner's MacBook Pro with M4 Max, its built-in Liquid Retina XDR panel (ProMotion, Display P3, the notch) and an external Pro Display XDR. Until A13 it is signed ad hoc: on a Mac by electron-builder (`npm run dist:mac`, P9.62), or, built unsigned here (`npm run dist:mac:linux`, P9.62b), by the owner with Apple's own `codesign --force --deep --sign -`. No session downloads, builds or runs a signing tool. No buyer gets the Mac app until it is signed and notarised (A13; 07 §42.4). Way 1, the data folder on the Mac itself, is proved now, by P9.69's Mac Installer pass; way 2 on a Mac (a mounted share, P9.45) by P9.59's Installer pass with A15's Mac, so P9.59 depends on P9.69; way 3 on a Mac (a cloud folder, and files iCloud has evicted) after 9E and 9F.
+
+Windows stays exactly as it is. Every change is Mac-only packaging configuration or scripts; run-time code behind `process.platform === 'darwin'` (main) or `html[data-platform='darwin']` and the renderer's platform helper (P9.65); or a change on every platform whose Windows output a test pins. Each task's *Acceptance* gives its Windows proof. That code still ships in the Windows `app.asar`, so the Close runs the smoke and a `dist:win:linux` Build pass on the combined branch, and the next Windows release takes a new Installer pass (A11). 9G adds no dependency, no migration and no Electron change; its one new event is P9.67b's.
+
+Five branches in three worktrees, each cut from the integration branch after P9.60's merge: `feat/mac-packaging` (P9.61 to P9.62b), then `fix/mac-runtime` (P9.63 to P9.63c), in /home/user/p4-b; `feat/mac-words-and-keys` (P9.64 to P9.66b) in /home/user/p4-e; `feat/mac-displays` (P9.67 to P9.67d), then `feat/mac-wide-colour` (P9.68 to P9.68c), in a new worktree, /home/user/mac-c, with `node_modules` linked to the main checkout's. The Close merges the five into `chore/merge-9g`, runs the *Full check*, the smoke and the `dist:win:linux` and `dist:mac:linux` Build passes on its head, and merges it into the integration branch with `--no-ff`; the lanes never edit `docs/PASSES.md`, and the Close records every pass in one commit (`docs/HANDOVER.md`). P9.69, the Mac Installer pass on the owner's M4 Max, closes the block. P9.60 to P9.69 are the free ids between 9D's P9.59 and H0's P9.70 (07 §60.4, a departure from "after H0"). Every code task changes at most three code files, tests counted (rule 2), and runs `npm run typecheck`, `npm run lint` and the tests its row names; a task whose screen or start-up changed also runs `npx electron-vite build`, then `xvfb-run -a npm run smoke -- --flows`. The Close's *Full check* is `npm run gate -- --full`.
+
+- [ ] P9.60 Record the owner's yes to 9G (OD-132) and file block 9G
+  - Why: OD-113 holds every block after 9B for the owner's own yes. OD-102 and OD-88 put 9G after A13, and 07 §61.1 row 9 defines 9G as "ways 1 to 3 on a Mac". The owner's messages of 9 Dec 2026 are that yes, ahead of A13, for one Apple-silicon app with Windows untouched. OD-132 records it, with the narrower scope: way 1 now, way 2 with P9.59, way 3 after 9E and 9F, and still no Mac app for a buyer before A13. Filing OD-132 and every 9G row in one documents-only merge before any lane is cut means the five feature branches touch `06_Plan.md` only through their ticks.
+  - Files: `docs/06_Plan.md`, `docs/07_Onboarding_Corrections.md`, `docs/01_PRD.md`, `docs/GAP_ANALYSIS.md`, `docs/HANDOVER.md` — documentation only
+  - Depends on: none (Phases 1 and 2 are fully ticked, 157 of 157 and 85 of 85; OD-113's rule asks for the owner's yes, and OD-132 records it)
+  - Change:
+    - `06_Plan.md`:
+      - OD-132, and OD-133 (Touch ID, open), at the end of the decisions table; dated notes on OD-81, OD-88, OD-102 and OD-113;
+      - the Phase 9 intro; this block's heading and intro, and its rows, P9.60 to P9.69 with their letters (28 tasks);
+      - P9.59: *Depends on* gains P9.69, *Acceptance* the owner's Mac on the same share, and its documents 07 §62 row 13;
+      - the Stage 9 bullet lists P9.60 to P9.69 straight before P9.59 (P9.60 placed by hand, because its row comes after P9.59's in the plan; the rest with `tools/plan-runner/place_task.py`), and the stage row and progress row 9 name 9G; `recount()` sets progress row 9, the **All** line and the stage figures;
+      - A13's and A15's wording;
+      - the parked list: the signed, notarised macOS release reworded; new rows for Touch ID (OD-133) and the Mac wording sweep, which P9.69 files as P9.69a onward.
+    - `07_Onboarding_Corrections.md` (dated notes, OD-132): §42.4 cites `electron-builder.yml`'s `mac:` section by name, and its condition for buyers stands; §54.3's short answer; §56.5; §60.1's stage 5 Mac row; §60.4; §61.1 row 9; §62 row 13; §64's A13 and A15.
+    - `01_PRD.md`: §6.6's level 5 and §7's out-of-scope row; GAP-28 "No Mac app", open until P9.69.
+    - `GAP_ANALYSIS.md`: GAP-28, with what closes it.
+    - `HANDOVER.md`: what 9G is; the five branches in three worktrees; the Close on `chore/merge-9g`; that the lanes never edit `docs/PASSES.md`; plan-tick conflicts; the owner's route on the Mac; and the drift in `CLAUDE.md` and `.cursorrules` (P9.40d's 9D wording, which merge `c7ee19a` dropped).
+  - Acceptance:
+    - `python3 tools/plan-runner/order.py` prints `tasks 1610 in order 1610 dups [] missing [] unknown []` and `dependency after task: []`.
+    - After the tick, progress row 9 reads 73 of 101 done, and the **All** line 1572 of 1610.
+    - The Stage 9 bullet lists P9.60 to P9.69 straight before P9.59, and P9.59's *Depends on* names P9.69.
+    - Every 9G row has the house fields and at most three code files.
+    - OD-132 is present and governs block 9G (P9.60–P9.69); OD-133 is present.
+    - No real practice, owner or workbook name appears in anything the branch adds.
+    - `CLAUDE.md` and `.cursorrules` are byte-identical to the base.
+    - `git diff --name-only` lists only `docs/**` files.
+    - Windows unchanged: documents only. `git diff --stat origin/claude/aeterna-crm-build...docs/mac-9g-records` lists only `docs/**` files: no code, configuration, workflow or installer input changes.
+  - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs --all`; `npx vitest run tests/docs`; `npm run typecheck`; `npm run lint` (the code is unchanged; they run for the rule). The merge is documents only, so it takes no *Full check* (rule 7).
+  - Branch: `docs/mac-9g-records`, cut from the integration branch at `dec03bc` in /home/user/p4-b; reviewed, then merged with `--no-ff` before any lane branch is cut
+  - Commit: `docs(plan): record the owner's yes to 9G (OD-132) and file block 9G`
+
+- [ ] P9.61 Build one disk image, for Apple silicon only
+  - Why: The owner's Mac is an M4 Max (arm64). The mac target still lists x64 (Intel), which doubles the build and its checks for a machine nobody here has. A universal app would double the 228 MiB Electron Framework for no gain on Apple silicon.
+  - Files: `electron-builder.yml`, `build/mac-unsigned.yml`, `tests/main/release/packaging.test.ts`
+  - Depends on: P9.60
+  - Change:
+    - electron-builder.yml, the mac: section:
+      - The dmg target's arch is [arm64] only: remove the `- x64` line.
+      - The comment becomes: "One disk image, for Apple silicon (arm64), the Macs this app is built for (OD-132). No Intel and no universal app. With an Apple Developer ID (A13), signing and notarisation come from CSC_LINK and APPLE_* as before; without one, build with build/mac-unsigned.yml (signed ad hoc)."
+      - hardenedRuntime, entitlements, notarize, darkModeSupport, category and icon are unchanged; they serve the A13 build.
+    - build/mac-unsigned.yml: its usage comment becomes `npx electron-builder --config build/mac-unsigned.yml --mac --arm64`.
+    - packaging.test.ts is edited in place, so it stays at exactly 856 lines (the size ratchet holds it both ways):
+      - line 159: describe('the Mac set-up (one Apple-silicon disk image)', …);
+      - line 161: it('makes one disk image, for Apple silicon', …);
+      - line 162: expect(mac).toMatch(/^\s+- target: dmg\n\s+arch:\n\s+- arm64\n(?!\s+- )/m).
+  - Acceptance:
+    - packaging.test.ts passes at 856 lines, and the size ratchet passes.
+    - A one-off check with js-yaml (already in node_modules, run by hand, not committed) parses electron-builder.yml at the parent commit and at this one. The two objects are deep-equal except mac.target[0].arch, which is now ['arm64']. The check and its output go in the task's note.
+    - Windows unchanged: electron-builder reads mac: only for --mac. In the parsed config (the js-yaml comparison, in the note), win, nsis, files, asarUnpack, electronFuses, directories and afterPack are deep-equal before and after. packaging.test.ts's diff is lines 159, 161 and 162 only; its Windows and NSIS assertions are untouched and pass.
+  - Verify: npm test -- tests/main/release/packaging.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint
+  - Branch: `feat/mac-packaging`. Cut it from origin/claude/aeterna-crm-build after P9.60's merge, in /home/user/p4-b.
+  - Commit: `feat(release): build one Apple-silicon disk image`
+  - Documents in the same commit: `docs/04_TRD.md`:
+    - 04_TRD:
+      - §2.1 names macOS 12 or later on Apple silicon (arm64) as the Mac platform, signed ad hoc until A13.
+      - §12.4's macOS row becomes "dmg, arm64 only; built by dist:mac (on a Mac) or dist:mac:linux (an unsigned .app tarball); ad hoc until A13".
+
+- [ ] P9.61a The switched-off Mac CI job builds Apple silicon only
+  - Why: The mac job (if: false) still builds and checks an Intel image. When A13 turns it on, it should make the one image 9G ships.
+  - Files: `.github/workflows/build.yml`, `tests/main/release/packaging.test.ts`
+  - Depends on: P9.61
+  - Change:
+    - build.yml's mac job:
+      - The job is named "Mac disk image (Apple silicon) — switched off".
+      - Both electron-builder lines become `… --mac --arm64 --publish never`; the unsigned one keeps `--config build/mac-unsigned.yml`.
+      - The check step is named "Check the app and its database module are for Apple silicon", and its two release/mac x64 binary-arch lines go.
+      - These stay: the arm64 checks, `codesign --verify --deep --strict`, the tamper check on release/mac-arm64, the checksums, the artifact and `if: ${{ false }}`.
+    - packaging.test.ts lines 268-269: the two strings become `npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never` and `npx electron-builder --mac --arm64 --publish never`. They stay on the same lines, so the file stays at 856 lines.
+  - Acceptance:
+    - packaging.test.ts and workflow-gates.test.ts pass.
+    - The job is still `if: ${{ false }}` on macos-15.
+    - packaging.test.ts stays at 856 lines.
+    - Windows unchanged: `git diff -U0 HEAD~1 -- .github/workflows/build.yml` shows hunks only between the `mac:` key and the end of that job. The checks and windows jobs are byte-identical, and workflow-gates.test.ts is unchanged and passes.
+  - Verify: npm test -- tests/main/release/packaging.test.ts tests/main/release/workflow-gates.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint
+  - Branch: `feat/mac-packaging`
+  - Commit: `ci(release): build the switched-off Mac job for Apple silicon only`
+  - Documents in the same commit: `docs/04_TRD.md`, `docs/RELEASING.md`: 04_TRD §12.6 (the mac job); RELEASING §5, whose macOS bullet says "the disk image", not "both disk images".
+
+- [ ] P9.62 dist:mac: build and check the Apple-silicon app on a Mac
+  - Why: No command builds the Mac app, and the owner needs one he can run on his M4 Max. Every Mac build, here or there, needs the checks build-win-on-linux.mjs gives the Windows build: processor, unpacked module, fuses, Info.plist, notices. It also needs the asar integrity hash, because with enableEmbeddedAsarIntegrityValidation on, a stale hash makes the app quit at launch on Apple silicon.
+  - Files: `scripts/release/mac-app-check.mjs`, `package.json`, `tests/main/release/mac-build.test.ts`
+  - Depends on: P9.61
+  - Change:
+    - New scripts/release/mac-app-check.mjs exports three functions.
+    - (1) plistProblems(text, want) → string[]. It reads Info.plist as XML text with regexes (no new dependency) and checks:
+      - CFBundleIdentifier = want.appId;
+      - CFBundleShortVersionString = want.version;
+      - LSMinimumSystemVersion is at least 12.0;
+      - NSHighResolutionCapable is true;
+      - NSPrefersDisplaySafeAreaCompatibilityMode is not true, so content runs beside the notch;
+      - LSApplicationCategoryType is public.app-category.business;
+      - ElectronAsarIntegrity has Resources/app.asar with algorithm SHA256 and a hash.
+    - (2) asarHeaderHash(buf): the SHA-256 (hex) of the header string, bytes 16 to 16 + buf.readUInt32LE(12). These are the bytes asar-tamper-check's asarEntry parses.
+    - (3) macAppProblems(appPath, want, { platform = process.platform, run = spawnSync } = {}) → string[], where want = { appId, version, productName }. It checks:
+      - Contents/MacOS/<productName> is Mach-O arm64 (describeBinary), and off win32 it is executable;
+      - app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node is Mach-O arm64, and asarEntry lists it as unpacked;
+      - Contents/Frameworks/Electron Framework.framework/Electron Framework gives fuseProblems(readFuses(…)) = [];
+      - plistProblems is empty;
+      - the plist's integrity hash equals asarHeaderHash(Contents/Resources/app.asar);
+      - Contents/Resources/THIRD-PARTY-NOTICES.txt exists and isn't empty;
+      - on darwin only, run('/usr/bin/codesign', ['--verify','--deep','--strict', appPath]) exits 0. It verifies and never signs.
+    - The CLI is `node scripts/release/mac-app-check.mjs [app]`, defaulting to release/mac-arm64/<productName>.app.
+      - It reads appId from electron-builder.yml with /^appId:\s*(\S+)/m, not js-yaml, which is only a transitive package. It reads version and productName from package.json.
+      - It prints each problem and exits 1, or prints 'Mac app: no problems'.
+    - package.json adds two scripts:
+      - "dist:mac": "npm run typecheck && npm run lint && electron-vite build && electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never && node scripts/release/mac-app-check.mjs && npm run release:checksums". It runs electron-vite build, not npm run build, because the suite has never run on darwin: the Linux Full check is the gate, and P9.69 records one npm test run on the Mac.
+      - "release:mac-check": "node scripts/release/mac-app-check.mjs".
+    - New mac-build.test.ts builds a fake .app in a temp folder from plain files only:
+      - Mach-O arm64 headers;
+      - a small asar whose header lists the module as unpacked;
+      - a framework file carrying a correct fuse wire;
+      - an Info.plist with the matching hash;
+      - the notices.
+    - It asserts [] for the good app, and one named problem for each fault: an x64 executable, the module packed, a fuse flipped, a wrong bundle id, the integrity hash one character off, the integrity key missing, and missing notices. The exec-bit case uses it.skipIf(process.platform === 'win32'). A recording stub run checks codesign: with 'darwin' it is called with exactly '/usr/bin/codesign' and those arguments; with 'linux' it is not called. The test also pins the two new scripts and that dist:win, dist:win:linux, dist:unpack and release:checksums are unchanged.
+  - Acceptance:
+    - mac-build.test.ts passes on Linux.
+    - If the session's 9 Dec probe app (outside the repository, in the session's scratchpad) still exists, `node scripts/release/mac-app-check.mjs <its .app>` prints no problems. This reads files only and runs no Mac binary. If the app is gone, P9.62b's real run shows it instead.
+    - typecheck covers the new .mjs under tsconfig.scripts.json.
+    - Windows unchanged:
+      - package.json only gains two entries; every existing script string is unchanged, pinned by packaging.test.ts's 'the release scripts' case and by mac-build.test.ts.
+      - No file under src/ or build/ changes, and neither does electron-builder.yml. dist:win and dist:win:linux don't call the new script.
+      - The package.json packed into the Windows app.asar gains two script strings, which the installed app never reads.
+      - The Close's dist:win:linux Build pass checks the Windows build made from this code.
+  - Verify: npm test -- tests/main/release/mac-build.test.ts tests/main/release/packaging.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint
+  - Branch: `feat/mac-packaging`
+  - Commit: `feat(release): build and check the Apple-silicon app on a Mac (dist:mac)`
+  - Documents in the same commit: `docs/04_TRD.md`, `docs/RELEASING.md`, `docs/INSTALLING.md`, `docs/ADMIN-GUIDE.md`:
+    - 04_TRD §12.1 and §12.5.
+    - RELEASING §2: 'Building the Mac app on a Mac'. It says: Node 22.22.2 or later for arm64; clone, or unzip the copy of the code the session sends; `npm ci`; then `npm run dist:mac`, in a Claude Code session on the Mac itself (a cloud session can't reach a folder on the Mac). codesign and hdiutil are part of macOS itself (/usr/bin); the Xcode Command Line Tools give git and a compiler, needed only if the database module's prebuild can't be fetched.
+    - INSTALLING.md: line 3 no longer says the Mac version isn't released. A new 'On a Mac' part covers: an Apple-silicon Mac with macOS 12 or later; installing from the disk image into Applications; the first open (Open Anyway); the Keychain question after an update (Always Allow; a refusal means the recovery sheet); and the data folder ~/Library/Application Support/AETERNA CRM.
+    - ADMIN-GUIDE.md: a note at the top that it is written for Windows, pointing a Mac user to INSTALLING's 'On a Mac' part until the parked Mac wording sweep.
+
+- [ ] P9.62a The tamper check and the SBOM find the Mac app
+  - Why:
+    - On a Mac, `npm run release:tamper-check` looks in release/mac, the Intel folder P9.61 no longer makes.
+    - findApp takes the first .app it finds in a folder, so pointing it at a folder of apps tests an arbitrary one.
+    - sbom.mjs reads <folder>/resources/app.asar, but a .app keeps it at Contents/Resources/app.asar.
+  - Files: `scripts/release/asar-tamper-check.mjs`, `scripts/release/sbom.mjs`, `tests/main/release/mac-build.test.ts`
+  - Depends on: P9.62
+  - Change:
+    - asar-tamper-check.mjs:
+      - It exports defaultAppDir(platform): win32 → 'release/win-unpacked', darwin → 'release/mac-arm64', anything else → 'release/linux-unpacked'. main() uses it in place of the inline ternary.
+      - findApp is exported as findApp(path, platform = process.platform), and check() passes its platform through.
+      - On darwin, a path ending in .app is used as the app itself. A folder must hold exactly one .app; more than one throws, naming them.
+      - The win32 and linux branches keep their logic, reading the platform through the new parameter.
+    - sbom.mjs exports asarPathIn(appDir), which tries in order:
+      - (1) <dir>/resources/app.asar, if it exists (today's path, so it is checked first);
+      - (2) <dir>/Contents/Resources/app.asar, for a .app;
+      - (3) the single *.app inside <dir>.
+    - It throws, naming the folder, when none exists. Line 232 uses it.
+    - mac-build.test.ts adds cases for:
+      - defaultAppDir on the three platforms;
+      - findApp with a .app path, with a folder of two .app (it throws), and with 'win32' on a fake win-unpacked folder;
+      - asarPathIn for a win-unpacked layout, a .app, and a folder holding one .app.
+  - Acceptance:
+    - The new cases pass.
+    - sbom.test.ts and packaging.test.ts's tamper-check cases are unchanged and pass.
+    - Windows unchanged:
+      - defaultAppDir('win32') returns 'release/win-unpacked', the exact string main() used before (tested).
+      - findApp with 'win32' finds the same .exe and resources/app.asar on a fake win-unpacked folder (tested).
+      - asarPathIn on a win-unpacked layout returns the same <dir>/resources/app.asar that line 232 built before (tested).
+      - sbom.test.ts is unchanged.
+  - Verify: npm test -- tests/main/release/mac-build.test.ts tests/main/release/sbom.test.ts tests/main/release/packaging.test.ts; npm run typecheck; npm run lint
+  - Branch: `feat/mac-packaging`
+  - Commit: `fix(release): find the Apple-silicon app in the tamper check and the SBOM`
+  - Documents in the same commit: `docs/04_TRD.md`, `docs/RELEASING.md`:
+    - 04_TRD §12.5: the darwin default, and that the check accepts a .app path.
+    - RELEASING: on a Mac, the tamper check runs from a source checkout as `npm run release:tamper-check -- release/mac-arm64`. It launches the app, so it never runs on Linux against a Mac build. The SBOM can be made from a .app.
+
+- [ ] P9.62b dist:mac:linux: build the Apple-silicon app on Linux, ready for one codesign on the Mac
+  - Why: This session can't sign: the permission checker refused rcodesign twice, and signing here is the owner's decision. A dmg needs hdiutil, which exists only on a Mac. The 9 Dec probe showed that electron-builder makes a complete arm64 .app on Linux; the only missing step is Apple's own codesign, run on the Mac. This gives the owner an app to try now.
+  - Files: `scripts/release/build-mac-on-linux.mjs`, `package.json`, `tests/main/release/mac-build.test.ts`
+  - Depends on: P9.62a
+  - Change:
+    - New scripts/release/build-mac-on-linux.mjs, modelled on build-win-on-linux.mjs. It refuses to run on darwin (pointing to dist:mac) and on win32. Steps:
+    - (1) Run `electron-vite build`, unless --skip-build is given.
+    - (2) Stage the project in release/.mac-stage: package.json, electron-builder.yml, out/, build/, a linked node_modules, and a real copy of better-sqlite3-multiple-ciphers without its build/.
+    - (3) In the staged module, run `prebuild-install --runtime electron --target <the version in node_modules/electron/package.json> --platform darwin --arch arm64`.
+    - (4) Run `npx electron-builder --mac dir --arm64 --publish never --projectDir <stage> --config <stage>/electron-builder.yml -c.npmRebuild=false -c.mac.notarize=false -c.electronFuses.resetAdHocDarwinSignature=false -c.afterPack=<repo>/scripts/release/notices.mjs -c.directories.output=<repo>/release`, with CSC_IDENTITY_AUTO_DISCOVERY=false. The resetAdHocDarwinSignature override is needed because @electron/fuses would otherwise spawn codesign, which throws ENOENT on Linux and stops the build.
+    - (5) Require macAppProblems(app) = [], including the asar integrity hash. Require that node_modules' own module is still ELF (describeBinary) with an unchanged sha256.
+    - (6) Archive with `/usr/bin/tar -czf "release/<productName> <version> arm64 unsigned.tar.gz" -C release/mac-arm64 "<productName>.app"`, which keeps the framework symlinks. Write `<that>.sha256` beside it in sha256sum format, with checksums.mjs's sha256().
+    - (7) Print the owner's steps on the Mac, and never run them: `xattr -cr "AETERNA CRM.app" && codesign --force --deep --sign - "AETERNA CRM.app" && codesign --verify --deep --strict "AETERNA CRM.app"`, then move the app to /Applications. Flipping the fuses leaves one page of the Electron Framework's linker signature stale, so the app won't launch until they run.
+    - (8) Remove the stage, unless --keep-stage is given.
+    - The script spawns only node or npx, prebuild-install and /usr/bin/tar. It never spawns codesign, rcodesign or any downloaded program, never signs even if a signer is on PATH, and never runs a Mac binary.
+    - package.json adds "dist:mac:linux": "node scripts/release/build-mac-on-linux.mjs".
+    - mac-build.test.ts pins:
+      - the electron-builder flags above, with -c.afterPack as a full path;
+      - prebuild-install's --platform darwin --arch arm64;
+      - /usr/bin/tar;
+      - that no spawn, spawnSync or execFile call in the script names codesign or rcodesign (codesign appears only in the printed instructions);
+      - the new script entry.
+  - Acceptance:
+    - One real run in the session (in /home/user/p4-b), with the results in the task's note, not in `docs/PASSES.md` (the Close records every pass):
+      - `npm run dist:mac:linux` exits 0, and its log shows "skipped macOS application code signing reason=supported only on macOS".
+      - macAppProblems = [].
+      - The real module's sha256 is unchanged, and it is still ELF x86-64.
+      - The tarball and its .sha256 exist, and `tar -tzf` lists the .app with its Contents/Frameworks symlinks.
+      - No Mac binary was run.
+    - Windows unchanged:
+      - One package.json entry and one new file are added.
+      - dist:win:linux and build-win-on-linux.mjs are unchanged, and packaging.test.ts's build-win-on-linux case (from line 824) passes.
+      - The stage is release/.mac-stage, apart from release/.win-stage.
+      - node_modules' module is byte-identical after the run (its sha256 before and after, in the note).
+  - Verify: npm test -- tests/main/release/mac-build.test.ts tests/main/release/packaging.test.ts tests/main/release/notices.test.ts; npm run typecheck; npm run lint; then `npm run dist:mac:linux` once (the result goes in the task's note).
+  - Branch: `feat/mac-packaging`
+  - Commit: `feat(release): build the Apple-silicon app on Linux for one codesign on the Mac (dist:mac:linux)`
+  - Documents in the same commit: `docs/RELEASING.md`, `docs/04_TRD.md`, `docs/INSTALLING.md`:
+    - RELEASING §2: 'Building the Mac app here'.
+    - RELEASING: a new '§3b The Mac checklist', the items P9.69 runs. It is split into the agent's Linux checks and the owner's Mac checks, each with a pass or fail, and holds the table of the P3 values the colour check expects.
+    - 04_TRD §12.1 and §12.5.
+    - INSTALLING 'On a Mac': the tarball route (check the .sha256; unpack; `xattr -cr`; `codesign --force --deep --sign -`; `codesign --verify --deep --strict`; move to Applications).
+  - Risk: the owner's hand-run codesign step. If it is skipped, the app is killed at launch, because one Electron Framework page's hash is stale after the fuse flip; the script prints the exact lines, and INSTALLING.md repeats them. The tarball is about 117 MB and may be too large to send as a file (the fallbacks: a draft pre-release on the private repository with the owner's yes, or a build on the Mac). The run downloads Electron's darwin-arm64 zip (about 110 MB) and the module's prebuild, and needs about 700 MB free.
+
+- [ ] P9.63 HMRC's headers name macOS and its version on a Mac
+  - Why: On a Mac, os.type() is 'Darwin' and os.release() is the kernel version (24.x for macOS 15). Gov-Client-User-Agent would therefore carry os-family=Darwin and a kernel number, where HMRC asks for the operating system's name and version. Electron's process.getSystemVersion() gives the macOS version. hw.model is read from whichever sysctl is first on PATH.
+  - Files: `src/main/integrations/hmrc/platform.ts`, `tests/main/integrations/hmrc/platform.test.ts`
+  - Depends on: P9.60
+  - Change:
+    - platform.ts exports osNameAndVersion(platform = process.platform, read = { type, release, systemVersion: () => process.getSystemVersion?.() ?? '' }):
+      - darwin → { family: 'macOS', version: systemVersion() || release() };
+      - any other platform → { family: type(), version: release() }, exactly what os() returned before.
+    - os() spreads its result.
+    - makerAndModel's darwin branch runs '/usr/sbin/sysctl' ['-n','hw.model'] by absolute path, as verify.ts runs /usr/sbin/lsof. The maker 'Apple' is unchanged, and no model table is added (OD-132).
+    - fph/collect.ts isn't touched: its `family === 'Windows_NT' ? 'Windows' : family` passes 'macOS' through.
+    - platform.test.ts:
+      - darwin gives 'macOS' with a stubbed systemVersion of '15.5', and falls back to release() when that is empty;
+      - win32 gives type() and release() exactly;
+      - line 181's expectation becomes ['/usr/sbin/sysctl','-n','hw.model'], from a stub that records its arguments;
+      - the reg.exe lines are unchanged.
+  - Acceptance:
+    - platform.test.ts passes, and the tests that import fph/collect.ts pass unchanged.
+    - A Mac sends os-family=macOS and os-version=<the macOS version>. P9.69 checks this against HMRC's Test Fraud Prevention Headers API if the sandbox secrets are set.
+    - Windows unchanged:
+      - On win32, osNameAndVersion returns { family: type(), version: release() }, the expression os() had before, tested with stubs that return the real values.
+      - fph/collect.ts isn't touched, so 'Windows_NT' still becomes 'Windows'; fph.test.ts:140's Windows value passes unchanged.
+      - The reg.exe maker and model branch and its test lines are unchanged.
+  - Verify: npm test -- tests/main/integrations/hmrc/platform.test.ts $(grep -rl 'fph/collect' tests); npm run typecheck; npm run lint
+  - Branch: `fix/mac-runtime`. In /home/user/p4-b, once feat/mac-packaging's last commit is in, cut it from origin/claude/aeterna-crm-build (the post-P9.60 base, not from feat/mac-packaging).
+  - Commit: `fix(hmrc): name macOS and its version in the fraud-prevention headers on a Mac`
+  - Documents in the same commit: `docs/04_TRD.md`, `docs/07_Onboarding_Corrections.md`:
+    - 04_TRD: the HMRC fraud-prevention headers row gains the macOS values.
+    - 07 line 878 (where Gov-Client-User-Agent comes from): on a Mac, os-family macOS, os-version from process.getSystemVersion(), and the model from /usr/sbin/sysctl hw.model.
+  - Risk: HMRC's expected os-family value for a Mac is not confirmed. 'macOS' with the macOS version is the honest value; P9.69 checks it against the Test Fraud Prevention Headers API if the sandbox secrets are set, and a different value is a one-constant change.
+
+- [ ] P9.63a The licence reads the Mac's hardware id with /usr/sbin/ioreg
+  - Why: machine.ts finds ioreg on PATH. A Finder-launched app's PATH has /usr/sbin, but a shell launch with another PATH could pick a different ioreg, and the machine id seals the licence state. An absolute path matches verify.ts. Today's darwin test stub ignores its arguments, so nothing pins the program that runs.
+  - Files: `src/main/licence/machine.ts`, `tests/main/licence/boot.test.ts`
+  - Depends on: P9.63
+  - Change:
+    - machine.ts line 50 runs s.exec('/usr/sbin/ioreg', ['-rd1','-c','IOPlatformExpertDevice']). The parsing, the darwin:<uuid> id and the fallback are unchanged.
+    - boot.test.ts:75's darwin stub records (cmd, args), and the case asserts '/usr/sbin/ioreg' with exactly those arguments.
+    - 04_TRD's licence row is updated.
+  - Acceptance:
+    - boot.test.ts and the other licence tests pass.
+    - The id a Mac gets is unchanged (same command, same parsing), so no existing trial or key is invalidated.
+    - Windows unchanged: Only the darwin branch's program string changes. In the diff, the win32 branch (MachineGuid from reg.exe) and its tests are untouched lines.
+  - Verify: npm test -- tests/main/licence; npm run typecheck; npm run lint
+  - Branch: `fix/mac-runtime`
+  - Commit: `fix(licence): read the Mac's hardware id with /usr/sbin/ioreg`
+  - Documents in the same commit: `docs/04_TRD.md`, as the Change says.
+
+- [ ] P9.63b Mark opened documents with the Mac's quarantine flag
+  - Why: On Windows, every stored document the app writes out to open gets a Zone.Identifier mark, so Windows treats it as from the internet. On a Mac, markFromInternet returns early, so an opened attachment that is an app, a script or a disk image skips Gatekeeper's check. The failure message at documents.ts:269 is already 232 characters and names Windows and Office's Protected View. Making it platform-worded inline would pass the ratchet's 250, and its wording would be wrong for a Mac.
+  - Files: `src/main/records/comms/documents.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.63a
+  - Change:
+    - markFromInternet becomes markFromInternet(path, platform = process.platform, run = (file, args) => execFileSync(file, args)):
+      - On darwin it calls run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};AETERNA CRM;`, path]). This happens before the chmod, as on Windows.
+      - win32 is unchanged, and other platforms still do nothing.
+      - Its doc comment names the Mac's flag instead of 'waits for the Mac build'.
+    - The failure message moves to an exported markFailedMessage(fileName, platform), built from two template constants on lines of their own, each under 250 characters:
+      - win32: the text line 269 has today, byte for byte.
+      - darwin: “<name>” wasn’t opened: macOS couldn’t mark its copy as downloaded from the internet (its quarantine flag), which is what makes macOS check an app or script in it before it runs. Try again in a moment.
+    - Line 269 calls markFailedMessage(row.file_name, process.platform).
+    - The file's one line over 250 characters (held at 1 by the size ratchet) isn't touched.
+    - documents.test.ts:
+      - The existing 'written on Windows … nowhere else' case keeps its win32 and linux assertions. Its darwin call passes a recording stub and still asserts no Zone.Identifier stream.
+      - A new case, with a fixed clock (vi.setSystemTime), asserts the xattr call's exact arguments.
+      - A failing stub makes markFromInternet throw.
+      - markFailedMessage('x', 'win32') equals the old literal, and the darwin text is asserted.
+  - Acceptance:
+    - documents.test.ts and the size ratchet pass.
+    - In P9.69, `xattr -p com.apple.quarantine` on an opened copy shows the flag.
+    - Windows unchanged:
+      - The diff adds behaviour only inside a darwin branch.
+      - The win32 Zone.Identifier write is unchanged.
+      - markFailedMessage('…', 'win32') is asserted equal to the old literal, so a Windows user sees the same words.
+      - The existing win32 expectation is unchanged.
+  - Verify: npm test -- tests/main/comms/documents.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint
+  - Branch: `fix/mac-runtime`
+  - Commit: `fix(documents): mark opened documents with the quarantine flag on a Mac`
+  - Documents in the same commit: `docs/04_TRD.md`: the documents row.
+  - Risk: apps that honour the quarantine flag may show a 'downloaded from the internet' prompt, or open some types read-only or protected, as Windows does with Zone.Identifier. P9.69 line 9 records it; if it is a nuisance, limiting the flag to executable types is a lettered task for the owner to decide.
+
+- [ ] P9.63c Bring the window back when the Dock icon is clicked
+  - Why: Electron answers applicationShouldHandleReopen with 'has visible windows', so with the window minimised a Dock click does nothing, and index.ts has no 'activate' handler. The app quits when its window closes (index.ts:528), so there is never a missing window to create.
+  - Files: `src/main/app/dock.ts`, `src/main/index.ts`, `tests/main/app/dock.test.ts`
+  - Depends on: P9.63b
+  - Change:
+    - New src/main/app/dock.ts exports reopenFromDock(app, getWindow, platform = process.platform).
+      - Off darwin it returns at once, without adding a listener.
+      - On darwin it adds app.on('activate', …). The handler takes getWindow() and does nothing when the window is null, destroyed, or still loading (win.webContents.isLoading()). During start-up, createMainWindow shows the window on ready-to-show, so this avoids an early white window.
+      - Otherwise it restores the window if it is minimised, then shows and focuses it.
+      - It never creates a window.
+    - index.ts adds one import and one call, `reopenFromDock(app, getMainWindow)`, in step 1 right after the second-instance handler. There is no `mainWindow` variable in index.ts; getMainWindow comes from window.ts, as second-instance already uses it.
+    - dock.test.ts uses a fake app (an EventEmitter).
+      - darwin: a getter returning null, then a destroyed window, then a loading one, all do nothing. A minimised window is restored, shown and focused.
+      - win32 and linux: no listener is added.
+  - Acceptance:
+    - dock.test.ts passes.
+    - The smoke passes on the changed start-up.
+    - In P9.69: minimise the window, then click the Dock icon, and the window comes back.
+    - Windows unchanged:
+      - On win32, reopenFromDock adds no listener (tested), and Windows never emits 'activate'.
+      - index.ts's diff is one import and one call. The second-instance and window-all-closed handlers are unchanged lines.
+      - The Linux smoke starts the app through the same no-op path as Windows.
+  - Verify: npm test -- tests/main/app/dock.test.ts; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows (start-up changed)
+  - Branch: `fix/mac-runtime`
+  - Commit: `fix(app): bring the window back when the Dock icon is clicked`
+  - Documents in the same commit: `docs/04_TRD.md`, `docs/02_AppFlow.md`: 04_TRD start-up step 1; 02_AppFlow's window notes.
+
+- [ ] P9.64 The locked-key message names the Mac's account and Keychain
+  - Why: On a Mac, the Keychain protects the database key (safeStorage). An ad hoc signed update changes the code signature, so the Keychain can refuse the new copy (07 §42.4). The message the Mac then shows says 'another Windows account', which sends the user the wrong way just when it matters most.
+  - Files: `src/main/app/os-words.ts`, `src/main/db/key-file.ts`, `tests/main/app/os-words.test.ts`
+  - Depends on: P9.60
+  - Change:
+    - New src/main/app/os-words.ts. db/ and access/ already import from ../app/.
+      - otherAccount(platform) gives 'another Mac user account' on darwin and 'another Windows account' otherwise.
+      - thisComputer(platform) gives 'this Mac' or 'this PC'.
+    - key-file.ts exports lockedKeyMessage(path, platform = process.platform), which unwrap's locked() uses:
+      - win32 and every other platform: today's string, byte for byte.
+      - darwin: "The database key file (<path>) was protected by another Mac user account or another computer, or the Mac’s Keychain didn’t let this copy of the app read it, so it can’t be opened here. It has not been changed. Unlock the database with its recovery sheet." It is split across source lines so none is over 250 characters.
+    - The key logic (keyStore, unwrap, KeyFileError 'locked') is unchanged.
+    - os-words.test.ts asserts the win32 string against the old literal, and the darwin wording.
+  - Acceptance:
+    - os-words.test.ts passes.
+    - tests/main/key-file.test.ts passes unchanged.
+    - Windows unchanged:
+      - lockedKeyMessage(path, 'win32') is asserted byte for byte against the literal key-file.ts held before.
+      - In the diff, the key logic is untouched lines.
+      - key-file.test.ts, which quotes the Windows text, passes unchanged.
+  - Verify: npm test -- tests/main/app/os-words.test.ts tests/main/key-file.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint
+  - Branch: `feat/mac-words-and-keys`. Cut it from origin/claude/aeterna-crm-build after P9.60's merge, in /home/user/p4-e.
+  - Commit: `fix(db): name the Mac's account and Keychain when the key file is locked`
+  - Documents in the same commit: `docs/04_TRD.md`, `docs/07_Onboarding_Corrections.md`: 04_TRD's key-file row; 07 §42.4 notes the Mac wording.
+  - Risk: ad hoc signing. The Keychain ties what it seals to the code signature, which changes with every build, so the owner may be asked for his password after each update; a refusal locks the database key until the recovery sheet is used (07 §42.4), which this message now says on a Mac. A13 removes it.
+
+- [ ] P9.64a The audit key's locked notice names the Mac
+  - Why: The same Keychain refusal on a Mac shows LOCKED_NOTICE (audit-key.ts:196), which says 'on this PC' and 'another Windows account'.
+  - Files: `src/main/access/audit-key.ts`, `tests/main/app/os-words.test.ts`
+  - Depends on: P9.64
+  - Change:
+    - The LOCKED_NOTICE constant becomes lockedNotice(platform = process.platform), built from otherAccount and thisComputer. Its win32 text is byte-identical.
+    - The two call sites (lines 307 and 405) call lockedNotice().
+    - os-words.test.ts asserts the win32 literal and the darwin text.
+    - 04_TRD's audit-key row is updated.
+  - Acceptance:
+    - os-words.test.ts and tests/main/audit-key.test.ts pass.
+    - Windows unchanged: lockedNotice('win32') equals the old LOCKED_NOTICE literal (asserted), so the call sites pass the same text on Windows. audit-key.test.ts passes unchanged.
+  - Verify: npm test -- tests/main/app/os-words.test.ts tests/main/audit-key.test.ts; npm run typecheck; npm run lint
+  - Branch: `feat/mac-words-and-keys`
+  - Commit: `fix(access): name the Mac in the audit key's locked notice`
+  - Documents in the same commit: `docs/04_TRD.md`, as the Change says.
+
+- [ ] P9.65 A renderer platform helper, and ⌘ as the Mac's shortcut key
+  - Why: The renderer knows the platform (main.tsx sets data-platform), but nothing uses it: labels say Ctrl, and every mod shortcut takes Ctrl or ⌘. On a Mac, Ctrl+K in a text box is the system's 'delete to end of line', which Go to… takes over today. Ctrl+N and Ctrl+/ (real Emacs-style and VoiceOver keys) must not fire the bare 'n' and '/' shortcuts. The Mac's key is ⌘.
+  - Files: `src/renderer/src/lib/platform.ts`, `src/renderer/src/lib/hooks.ts`, `tests/renderer/design/hotkeys.test.tsx`
+  - Depends on: P9.60
+  - Change:
+    - New lib/platform.ts reads document.documentElement.dataset.platform at call time. It doesn't import lib/api, so containers and hooks can use it. Its doc comment says never to call it at module scope, because imports run before main.tsx sets data-platform. It exports:
+      - isMac(root = document.documentElement);
+      - osName() → 'macOS' or 'Windows';
+      - shortcutKeys(key) → ['⌘', key] or ['Ctrl', key];
+      - shortcutText(key) → '⌘K' or 'Ctrl+K';
+      - ariaShortcut(key) → 'Meta+K' or 'Control+K'.
+    - In hooks.ts, useHotkey's handler becomes:
+    - `const mac = isMac(); if (mac && event.ctrlKey) return; const modPressed = mac ? event.metaKey : event.ctrlKey || event.metaKey`
+    - On a Mac, a Ctrl chord matches no binding; off darwin the expression is today's. The HotkeyOptions doc says mod is ⌘ on a Mac.
+    - New hotkeys.test.tsx (no existing test presses these keys):
+      - darwin: Meta+K fires a mod-K binding, and Ctrl+K doesn't. Ctrl+N and Ctrl+/ don't fire bare 'n' and '/' bindings. A plain 'n' fires.
+      - win32, linux and unset: Ctrl+K and Meta+K fire, Ctrl+N doesn't fire 'n', and a plain 'n' fires, all as today.
+      - Each helper's output on both platforms.
+  - Acceptance:
+    - hotkeys.test.tsx passes, and shell.test.tsx passes unchanged.
+    - The smoke still opens Go to… with Control+K on Linux.
+    - The bundle budget passes.
+    - Windows unchanged:
+      - Off darwin, isMac() is false, so the early return never runs and the modifier test is `event.ctrlKey || event.metaKey` character for character.
+      - Tests with 'win32', 'linux' and unset pin today's behaviour, and the helpers return today's strings ('Ctrl', 'Control+K').
+      - The demo backend reports 'win32', so the browser demo is unchanged too.
+  - Verify: npm test -- tests/renderer/design/hotkeys.test.tsx tests/renderer/design/shell.test.tsx; npm run typecheck; npm run lint; npx electron-vite build && npm run budget; xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-words-and-keys`
+  - Commit: `feat(shell): use ⌘ as the shortcut key on a Mac`
+  - Documents in the same commit: `docs/03_UI_Spec.md`: 03_UI_Spec §8.1 Keyboard: ⌘ on a Mac.
+  - Risk: the bundle budget. The entry chunk had about 14.5 KB of headroom when 9G was designed (753,521 of 768,000 bytes), and lanes B and C both add renderer code; P9.65 and P9.68a run the budget, and the Close's Full check runs it on the combined code.
+
+- [ ] P9.65a ⌘[ and ⌘] go back and forward on a Mac
+  - Why: ⌘[ and ⌘] are the Mac's back and forward (Finder, Safari, Xcode). Alt (Option)+arrows stays for everyone, but on a Mac people reach for ⌘[ first. useHotkey's inFields defaults to mod, so without an explicit inFields: false these keys would navigate away while someone types, and a form's draft would be lost.
+  - Files: `src/renderer/src/components/layout/useAppShell.ts`, `tests/renderer/design/shell.test.tsx`
+  - Depends on: P9.65
+  - Change:
+    - useAppShell.ts:
+      - It reads `const mac = isMac()` in the hook body.
+      - It adds two useHotkey bindings: '[' (back) and ']' (forward), each with { mod: true, inFields: false, enabled: mac }.
+      - They have the same guard as Alt+←/→: nothing while a dialog is open.
+      - The Alt+Arrow bindings are unchanged.
+    - New cases in shell.test.tsx:
+      - darwin: ⌘[ and ⌘] navigate; neither navigates from an input or with a dialog open.
+      - win32: Ctrl+[ and Ctrl+] do nothing.
+      - Alt+← goes back on both platforms.
+  - Acceptance:
+    - shell.test.tsx passes, with its earlier cases unchanged and under 800 lines.
+    - Windows unchanged: Off darwin the new bindings have enabled: false, so useHotkey adds no listener. The win32 case asserts that Ctrl+[ and Ctrl+] do nothing, and the Alt+Arrow bindings are unchanged lines.
+  - Verify: npm test -- tests/renderer/design/shell.test.tsx tests/renderer/design/hotkeys.test.tsx tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-words-and-keys`
+  - Commit: `feat(shell): go back and forward with ⌘[ and ⌘] on a Mac`
+  - Documents in the same commit: `docs/03_UI_Spec.md`: 03 §8.1 is updated.
+  - Risk: keyboard layouts. ⌘[ and ⌘] match event.key '[' and ']'; on layouts where those characters need ⌥ (German, French, Nordic) they can't be pressed as ⌘[ and ⌘]. ⌥←/→ still works everywhere, and matching event.code instead is a follow-up if P9.69 shows a need.
+
+- [ ] P9.65b The title bar shows ⌘K on a Mac
+  - Why: TitleBarView hard-codes `<Kbd keys={['Ctrl','K']} />` (line 55) and aria-keyshortcuts="Control+K". After P9.65, a Mac would show a key that no longer opens Go to….
+  - Files: `src/renderer/src/components/layout/useTitleBar.ts`, `src/renderer/src/components/layout/TitleBarView.tsx`, `tests/renderer/design/shell.test.tsx`
+  - Depends on: P9.65a
+  - Change:
+    - useTitleBar returns { holder, openAssistant, goToKeys: shortcutKeys('K'), goToAria: ariaShortcut('K') }, and TitleBarState gains the two fields.
+    - TitleBarView, a presenter, takes them as props: `<Kbd keys={goToKeys} />` and aria-keyshortcuts={goToAria}. Its comments say 'Go to… (Ctrl+K, ⌘K on a Mac)'.
+    - shell.test.tsx asserts ['Ctrl','K'] and 'Control+K' under win32, and ['⌘','K'] and 'Meta+K' under darwin.
+  - Acceptance:
+    - shell.test.tsx passes.
+    - The title bar renders the same markup on win32.
+    - The presenter lint passes: TitleBarView imports no lib/api.
+    - Windows unchanged: On win32 the hook returns ['Ctrl','K'] and 'Control+K', the literals TitleBarView had, and the test asserts the rendered attributes are identical. The smoke still presses Control+K (e2e/smoke.mjs:220) and opens Go to… on Linux.
+  - Verify: npm test -- tests/renderer/design/shell.test.tsx tests/renderer/presenter-ratchet.test.ts; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-words-and-keys`
+  - Commit: `feat(shell): show ⌘K in the title bar on a Mac`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, as the Change says.
+
+- [ ] P9.66 Settings → Appearance names macOS on a Mac
+  - Why: Settings → Appearance says 'Saved for you on this PC', 'Follows Windows', 'Windows already asks for less movement', 'Windows already has transparency effects off' and 'Easier on older PCs too'. On a Mac, the settings that drive these are macOS's Appearance, Reduce motion and Reduce transparency. No test renders AppearanceSection today, so nothing would catch the Windows wording changing.
+  - Files: `src/shared/theme/appearance.ts`, `src/renderer/src/screens/settings/AppearanceSection.tsx`, `tests/renderer/design/mac-words.test.tsx`
+  - Depends on: P9.65
+  - Change:
+    - appearance.ts:
+      - MODE_TAGLINES stays exactly as it is (the win32 words; theme.test.ts:96 pins it).
+      - Add modeTaglines(platform). Its darwin auto is 'Follows macOS', and every other platform gets MODE_TAGLINES itself.
+      - Add osAppearanceWords(platform) → { savedNote, stillNote, solidNote, solidPlain }.
+      - The win32 values are today's four sentences exactly (lines 33, 76 and 83).
+      - darwin values: 'Saved for you on this Mac, and used on the sign-in screen too. Changes show at once.'; 'macOS already has Reduce motion on, so the app keeps still whatever this says.'; 'macOS already has Reduce transparency on, so surfaces are solid whatever this says.'; 'Solid surfaces instead of glass, with stronger edges. Easier on older Macs too.'
+    - AppearanceSection picks them in its body with isMac() ? 'darwin' : 'win32'. No new line is over 250 characters.
+    - New mac-words.test.tsx renders AppearanceSection inside the theme provider the shell tests use. With data-platform unset or 'win32', it asserts today's four sentences and 'Follows Windows'; with 'darwin', the macOS ones. It also asserts modeTaglines for both platforms.
+  - Acceptance:
+    - mac-words.test.tsx passes.
+    - tests/shared/design/theme.test.ts passes, with line 96 unchanged.
+    - Settings → Appearance reads the same on Windows.
+    - Windows unchanged:
+      - MODE_TAGLINES is unchanged and still asserted at theme.test.ts:96.
+      - osAppearanceWords('win32') is asserted equal to the four old literals.
+      - The render test shows the Windows sentences whenever data-platform isn't 'darwin'.
+  - Verify: npm test -- tests/renderer/design/mac-words.test.tsx tests/shared/design/theme.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-words-and-keys`
+  - Commit: `feat(appearance): name macOS in Settings → Appearance on a Mac`
+  - Documents in the same commit: `docs/03_UI_Spec.md`: 03 §3.2 and §3.4–3.5: Auto follows macOS on a Mac.
+
+- [ ] P9.66a The mode switch says 'follows macOS' on a Mac
+  - Why: ModeSwitch (in the sidebar, the sign-in screen and the set-up wizard) offers 'Auto (follows Windows)' with the hint 'Auto: follows Windows'. Its OPTIONS is a module-level constant. Building it from the platform at module scope would run before main.tsx sets data-platform, so a Mac would still show the Windows words.
+  - Files: `src/renderer/src/components/layout/ModeSwitch.tsx`, `tests/renderer/design/mac-words.test.tsx`
+  - Depends on: P9.66
+  - Change:
+    - ModeSwitch keeps two module-level constant arrays: OPTIONS_WIN, today's OPTIONS unchanged, and OPTIONS_MAC, with 'Auto (follows macOS)' and 'Auto: follows macOS'.
+    - The component body chooses between them with isMac().
+    - mac-words.test.tsx imports ModeSwitch first, then sets data-platform='darwin' and renders, expecting the macOS words. With 'win32' it expects the old words.
+  - Acceptance:
+    - mac-words.test.tsx passes.
+    - Windows unchanged: Off darwin the component renders OPTIONS_WIN, the same array, with the same literals, that OPTIONS was (asserted).
+  - Verify: npm test -- tests/renderer/design/mac-words.test.tsx tests/renderer/design/components.test.tsx; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-words-and-keys`
+  - Commit: `feat(appearance): say 'follows macOS' in the mode switch on a Mac`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, as the Change says.
+
+- [ ] P9.66b Notifications say 'Shown by macOS' on a Mac
+  - Why: Settings → Notifications says 'Shown by Windows; clicking one brings the app forward on your notifications.' (NotificationsSectionView.tsx:64). On a Mac, Notification Centre shows them.
+  - Files: `src/renderer/src/screens/settings/useNotificationsSection.ts`, `src/renderer/src/screens/settings/NotificationsSectionView.tsx`, `tests/renderer/insights/screens.test.tsx`
+  - Depends on: P9.66a
+  - Change:
+    - useNotificationsSection returns osName: osName().
+    - NotificationsSectionView takes osName as a prop, and line 64 becomes `Shown by ${osName}; clicking one brings the app forward on your notifications.`
+    - The line stays under 250 characters, so the file's 4 held long lines stay 4.
+    - screens.test.tsx (at line 383) asserts the win32 sentence unchanged, and the darwin one.
+  - Acceptance:
+    - screens.test.tsx, the presenter ratchet and the size ratchet pass.
+    - Windows unchanged: With osName 'Windows', the rendered sentence equals the old literal (asserted). The View stays a presenter with no lib/api import.
+  - Verify: npm test -- tests/renderer/insights/screens.test.tsx tests/renderer/presenter-ratchet.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-words-and-keys`
+  - Commit: `feat(settings): say 'Shown by macOS' for notifications on a Mac`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, as the Change says.
+
+- [ ] P9.67 Size and place the window for the Pro Display XDR and the Mac's scalings
+  - Why: The window opens at 1360×860 everywhere. On the MacBook Pro's panel with the Dock showing, that is about right: the 14-inch default (1512×982 points) gives 1360×860, and the 16-inch (1728×1117) about 1382×869. On a Pro Display XDR at its default 3008×1692 points, though, it opens as a small window on a 6K screen, and on whichever display Electron picks rather than the one under the pointer. The 'more space' scalings gain too. On the 14-inch's largest-text scaling (1024×665), the 1024×680 minimum doesn't fit the work area at all. Nothing records which displays the app ran on, which P9.69 needs.
+  - Files: `src/main/app/displays.ts`, `src/main/app/window.ts`, `tests/main/app/displays.test.ts`
+  - Depends on: P9.60
+  - Change:
+    - New src/main/app/displays.ts.
+    - windowGeometry(platform, wa), where wa is { x, y, width, height }:
+      - Off darwin it returns { width: 1360, height: 860, minWidth: 1024, minHeight: 680 }.
+      - On darwin: width = min(wa.width, max(1360, min(1920, round(0.80 × wa.width)))); height = min(wa.height, max(860, min(1240, round(0.86 × wa.height)))); minWidth = min(1024, wa.width); minHeight = min(680, wa.height) (OD-132 (7)); x and y centre the window in the work area.
+    - displayLine(d) gives, for example, 'display: internal 1512x982 @2x 120Hz P3 30-bit, work area 1512x875'. The gamut is P3 when d.colorSpace names p3 (case-insensitive), otherwise sRGB; the frequency is rounded.
+    - window.ts:
+      - Import `screen` from electron.
+      - In createMainWindow, `const geometry = mac ? windowGeometry('darwin', screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea) : null`.
+      - Spread `...(geometry ?? {})` after the four literals, which stay in place unchanged.
+      - On darwin only, log `o.log.info(displayLine(d))` once for each of screen.getAllDisplays().
+      - The long line 108 isn't touched.
+    - displays.test.ts uses work areas with the Dock showing (menu bar about 37 points on the notched panels, 25 on the XDR; Dock about 70):
+      - 14-inch default, wa 1512×875 → 1360×860;
+      - 16-inch default, wa 1728×1010 → 1382×869;
+      - 14-inch 'more space', wa 1800×1062 → 1440×913;
+      - XDR default, wa 3008×1597 → 1920×1240, centred;
+      - 14-inch 'larger text', wa 1024×558 → 1024×558, with minWidth 1024 and minHeight 558;
+      - win32 → the fixed four, with no x or y;
+      - displayLine for an internal 120 Hz P3 30-bit panel, an external 60 Hz P3 one, and an sRGB one.
+  - Acceptance:
+    - displays.test.ts passes, and the smoke passes.
+    - In P9.69, the log shows one line per display, and the window opens centred on the display under the pointer, at these sizes, whole on screen at Larger Text.
+    - Windows unchanged:
+      - window.ts's four literals 1360, 860, 1024 and 680 are untouched lines in the diff, and on Windows nothing is spread after them.
+      - screen is called only on darwin.
+      - windowGeometry('win32', anything) is also tested to return the four values.
+      - The Linux smoke opens the window as before.
+  - Verify: npm test -- tests/main/app/displays.test.ts; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-displays`. Create /home/user/mac-c with `git -C /home/user/aterna-crm worktree add /home/user/mac-c -b feat/mac-displays origin/claude/aeterna-crm-build` after P9.60's merge, then `ln -s /home/user/aterna-crm/node_modules /home/user/mac-c/node_modules`.
+  - Commit: `feat(window): size and place the window for the Mac's displays`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, `docs/04_TRD.md`:
+    - 03 §6.1: the Mac's opening size and placement, and OD-132 (7)'s minimum; its window row cites window.ts:113–116, and the four literals are on lines 330–333 today.
+    - 04_TRD §9.8: window.ts's citations and the Mac geometry.
+  - Risk: the geometry is tuned for the 14-inch, 16-inch and XDR defaults with the Dock showing, from typical menu-bar and Dock heights rather than measured ones. A portrait external display or an unusual scaling may want adjustment after P9.69; below 680 points tall (OD-132 (7)) the layouts are untested until P9.69.
+
+- [ ] P9.67a A guard that keeps Mac styles behind data-platform='darwin'
+  - Why: Every Mac style 9G adds must sit behind html[data-platform='darwin'], so Windows can never pick one up. A test should hold that for future rules. The smoke should show that the one Mac rule today, the 78 px traffic-light inset, applies only under darwin.
+  - Files: `tests/renderer/design/mac-guard.test.ts`, `e2e/smoke.mjs`
+  - Depends on: P9.67
+  - Change:
+    - New mac-guard.test.ts parses src/renderer/src/styles/*.css with postcss (a direct devDependency, 8.5.29). It covers every rule that:
+      - mentions data-fullscreen,
+      - names display-p3,
+      - reads or sets a custom property ending -p3,
+      - or sits inside a color-gamut media query.
+    - Each selector of such a rule must start with html[data-platform='darwin'] or :where(html[data-platform='darwin']). It also asserts that the existing 78px .titlebar rule is darwin-scoped.
+    - e2e/smoke.mjs gains a step right after 'Go to… (Ctrl+K)', labelled 'Mac title bar inset (renderer only)'. The step:
+      - reads the header's .titlebar computed padding-left and expects '20px' (pl-5);
+      - sets data-platform='darwin' and expects '78px';
+      - restores the original attribute value and expects '20px' again.
+    - The smoke's header comment lists the step. 03 §11 gains the rule.
+  - Acceptance:
+    - mac-guard.test.ts passes, and the smoke passes with the new step.
+    - Windows unchanged: Test and smoke only; no src/ file changes. The smoke step restores data-platform before the next step, and shows the inset only under the darwin attribute.
+  - Verify: npm test -- tests/renderer/design/mac-guard.test.ts; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows (the smoke file changed)
+  - Branch: `feat/mac-displays`
+  - Commit: `test(design): keep Mac styles behind data-platform='darwin'`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, as the Change says.
+
+- [ ] P9.67b Tell the renderer when the Mac window is in full screen
+  - Why: In macOS full screen the traffic lights are hidden, but the title bar keeps its 78 px inset, leaving a gap at the top left. Only the main process knows the window's full-screen state. The renderer must learn it again after a reload while in full screen: crash recovery (render-process-gone → loadPage) or a dev reload.
+  - Files: `src/shared/ipc/events.ts`, `src/main/app/window.ts`, `tests/main/app/full-screen.test.ts`
+  - Depends on: P9.67a
+  - Change:
+    - events.ts: add 'window.fullScreenChanged': { on: boolean } in the appearance (design domain) block of both ApiEvents and EVENT_NAMES, with a doc line saying it is sent on a Mac only.
+    - window.ts exports followFullScreen(win, platform = process.platform, send = (on) => emit('window.fullScreenChanged', { on })):
+      - Off darwin it returns without adding a listener.
+      - On darwin: win.on('enter-full-screen') sends true; win.on('leave-full-screen') sends false; win.webContents.on('did-finish-load') sends win.isFullScreen(), so the state comes back after any reload. No new invoke is needed.
+    - createMainWindow calls followFullScreen(win).
+    - full-screen.test.ts uses a fake EventEmitter window with a fake webContents:
+      - darwin: both events are sent, and did-finish-load while in full screen sends true.
+      - win32: no listener is added.
+  - Acceptance:
+    - full-screen.test.ts, tests/contract.test.ts (event names are <area>.<pastTense>, with no repeats) and tests/renderer/api.test.tsx pass.
+    - Windows unchanged: On win32, followFullScreen adds no listener (tested), so the event is never sent. Adding a name to ApiEvents and EVENT_NAMES changes no existing event's type or name. The bridge's EVENTS list gains one name that is only ever emitted on darwin.
+  - Verify: npm test -- tests/main/app/full-screen.test.ts tests/contract.test.ts tests/renderer/api.test.tsx tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint
+  - Branch: `feat/mac-displays`
+  - Commit: `feat(window): tell the renderer when the Mac window enters or leaves full screen`
+  - Documents in the same commit: `docs/04_TRD.md`: 04_TRD §5.5 lists the event (21 events); §9.8.
+  - Risk: a new event widens the IPC contract. It is darwin-only, typed in ApiEvents and EVENT_NAMES, held by contract.test.ts's naming rule, and 04_TRD §5.5's count becomes 21.
+
+- [ ] P9.67c The renderer marks Mac full screen on html
+  - Why: The CSS needs a hook to drop the traffic-light inset in full screen. The renderer subscribes to P9.67b's event, and only on a Mac.
+  - Files: `src/renderer/src/theme/full-screen.ts`, `src/renderer/src/main.tsx`, `tests/renderer/design/full-screen.test.tsx`
+  - Depends on: P9.67b
+  - Change:
+    - New theme/full-screen.ts exports markFullScreen(root = document.documentElement, subscribe = onEvent), with onEvent from lib/api.
+      - If root.dataset.platform !== 'darwin', it returns a no-op unsubscribe without subscribing.
+      - Otherwise it subscribes to 'window.fullScreenChanged': on sets data-fullscreen='true', and off deletes it.
+    - main.tsx imports it directly from './theme/full-screen' and calls it on the line after `document.documentElement.dataset.platform = …`.
+    - The test:
+      - darwin: the attribute is set, then cleared; a second true after a fresh call (a reload) sets it again.
+      - win32: the subscribe spy is never called.
+  - Acceptance:
+    - full-screen.test.tsx passes, and the app starts as before (smoke).
+    - Windows unchanged: Off darwin nothing subscribes (tested), so data-fullscreen can't appear. main.tsx's diff is one import and one call.
+  - Verify: npm test -- tests/renderer/design/full-screen.test.tsx; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-displays`
+  - Commit: `feat(shell): mark Mac full screen on the page`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, as the Change says.
+
+- [ ] P9.67d Drop the traffic-light inset in Mac full screen
+  - Why: This uses P9.67c's mark to close the 78 px gap while the traffic lights are hidden. The base .titlebar rule sets no padding-left; the 20 px comes from Tailwind's pl-5 on the header. A rule that 'goes back to the base value' would therefore give 0 px. Narrowing the darwin rule lets pl-5 apply again, with no copied value.
+  - Files: `src/renderer/src/styles/glass.css`, `tests/renderer/design/mac-guard.test.ts`, `e2e/smoke.mjs`
+  - Depends on: P9.67c
+  - Change:
+    - glass.css line 381: `html[data-platform='darwin'] .titlebar` becomes `html[data-platform='darwin']:not([data-fullscreen='true']) .titlebar`, still with padding-left: 78px. In full screen the rule doesn't match, so pl-5's 20px applies. No value is copied, and the long line 77 isn't touched.
+    - mac-guard.test.ts asserts the narrowed selector and its darwin scope.
+    - P9.67a's smoke step adds: with data-platform='darwin' and data-fullscreen='true', expect '20px'; remove data-fullscreen, expect '78px'; then restore both attributes.
+    - 03 §6.1: the full-screen title bar.
+  - Acceptance:
+    - mac-guard.test.ts and the smoke pass.
+    - In P9.69, in full screen on the M4 Max, the title bar has no gap at the left.
+    - Windows unchanged: The selector still requires html[data-platform='darwin'], which main.tsx sets only from appInfo().platform, and the guard test holds it. The Linux smoke shows 20px with no darwin attribute, as before.
+  - Verify: npm test -- tests/renderer/design/mac-guard.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-displays`
+  - Commit: `feat(shell): drop the traffic-light inset in Mac full screen`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, as the Change says.
+
+- [ ] P9.68 Display P3 values for the four status tones, as a checked table
+  - Why: The M4 Max's panel and a Pro Display XDR show Display P3, but the app's colours are sRGB. 29 of the 64 status-tone tokens (28 distinct colours) sit at sRGB's edge, danger among them in 14 of 16 palette modes, so they are clipped where these displays could show them richer. Raising chroma at the same relative luminance and OKLCH hue keeps every validated contrast ratio exactly (03 §2.9). A static table, rather than a solver in the bundle, costs about 1.3 KB and no run-time maths. The entry chunk has about 14.5 KB of headroom, and ThemeScope would rerun a solver on every render.
+  - Files: `src/shared/theme/wide-gamut.ts`, `tests/shared/design/wide-gamut.test.ts`
+  - Depends on: P9.60
+  - Change:
+    - New src/shared/theme/wide-gamut.ts exports:
+      - WIDE_P3: Readonly<Record<string, string>>, frozen. It maps a lowercase '#rrggbb' to 'color(display-p3 r g b)' to 4 decimals, with one entry per status-tone colour that lifts: 28 entries, from the session's 9 Dec probe (its p3lift.tsv, outside the repository), recomputed by the test. Examples: '#b01c00' → 'color(display-p3 0.6661 0.1157 0.0000)'; '#ff8f79' → 'color(display-p3 0.9998 0.5482 0.4450)'; '#016933' → 'color(display-p3 0.0895 0.4149 0.1833)'; '#7d5302' → 'color(display-p3 0.4819 0.3265 0.0074)'.
+      - wideVariables(t: ModeTokens): Record<string, string>, giving { '--success-p3', '--warning-p3', '--danger-p3', '--info-p3' }. Each is the table's value for that token, or 'initial'. 'initial' means var() falls back to the sRGB colour, and a ThemeScope never inherits another palette's value.
+    - variables.ts (themeVariables(t, glass = DEFAULT_GLASS) and printVariables) isn't touched.
+    - wide-gamut.test.ts holds the solver, so none ships. It uses colour.ts's oklch and luminance with its own sRGB and P3 matrices:
+      - If a token's chroma C is under 95% of sRGB's maximum at the same relative luminance Y and OKLCH hue, it doesn't lift.
+      - Otherwise chroma rises to the smaller of 1.25 C and Display P3's maximum at that Y and hue, keeping Y and hue fixed (L is solved by bisection for each C).
+    - Over all eight palettes in Day and Night and the four tones, the test asserts:
+      - the solver's result equals the table's within 0.0005 a channel, or is null exactly when the table has no entry, and the table has no other keys;
+      - each entry is within |ΔY| < 1e-4 and |Δh| < 0.5° of its token, lies inside P3, and has chroma at most 1.25 C;
+      - Onyx and Petrol Day danger have no entry;
+      - wideVariables gives 'initial' for a tone with no entry.
+  - Acceptance:
+    - wide-gamut.test.ts passes.
+    - tests/shared/design/theme.test.ts, palettes.test.ts and combinations.test.ts pass unchanged.
+    - `git diff` shows variables.ts unchanged.
+    - Windows unchanged: variables.ts is untouched, so themeVariables and printVariables give exactly today's objects on every platform. wide-gamut.ts isn't imported by anything yet; P9.68a wires it in, on darwin only.
+  - Verify: npm test -- tests/shared/design; npm run typecheck; npm run lint
+  - Branch: `feat/mac-wide-colour`. In /home/user/mac-c, once feat/mac-displays' last commit is in, cut it from origin/claude/aeterna-crm-build (the post-P9.60 base) with `git -C /home/user/mac-c switch -c feat/mac-wide-colour origin/claude/aeterna-crm-build`.
+  - Commit: `feat(theme): Display P3 values for the status tones`
+  - Documents in the same commit: `docs/03_UI_Spec.md`: 03 §2.2, §2.7 and §2.9: the wide-gamut layer, which tones it covers, and why contrast is unchanged.
+
+- [ ] P9.68a Send the P3 colours to the page on a Mac
+  - Why: P9.68 makes the values. The root theme and every ThemeScope must carry them on a Mac, and only there.
+  - Files: `src/renderer/src/theme/apply.ts`, `src/renderer/src/theme/ThemeScope.tsx`, `tests/renderer/design/wide-gamut.test.tsx`
+  - Depends on: P9.68
+  - Change:
+    - apply.ts:
+      - It exports wideColours(root = document.documentElement), which is root.dataset.platform === 'darwin'.
+      - applyTheme, after its themeVariables loop, sets wideVariables(tokens) on root only when wideColours(root).
+    - ThemeScope reads wideColours() in its body, never at module scope, and spreads `wideColours() ? wideVariables(tokens) : {}` into its style after vars.
+    - First paint: main.tsx's first applyTheme runs before data-platform is set, so it carries no -p3 values. ThemeProvider's useLayoutEffect applies the theme again before React's first paint, with them on a Mac.
+    - The test:
+      - On a darwin root, Burgundy Night sets --danger-p3 to the table's value, and switching to Onyx Day sets it to 'initial'.
+      - A ThemeScope inside carries its own palette's values.
+      - On a win32 root, and with no data-platform, html's inline style and a scope's style carry exactly the properties themeVariables gives, with no property ending -p3.
+  - Acceptance:
+    - wide-gamut.test.tsx passes, and shell.test.tsx's theme cases pass unchanged.
+    - The bundle budget passes.
+    - Windows unchanged: wideColours() is false off darwin, so neither apply.ts nor ThemeScope calls wideVariables. The win32 case asserts that the inline style on html and on a scope is exactly today's set of properties.
+  - Verify: npm test -- tests/renderer/design/wide-gamut.test.tsx tests/shared/design/wide-gamut.test.ts tests/renderer/design/shell.test.tsx; npm run typecheck; npm run lint; npx electron-vite build && npm run budget; xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-wide-colour`
+  - Commit: `feat(theme): send the Display P3 colours to the page on a Mac`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, as the Change says.
+  - Risk: the P3 work touches theme code (apply.ts, ThemeScope, index.css). It is held by variables.ts staying untouched, the darwin gate plus color-gamut on every rule, two guard tests, deep-equal tests off darwin and smoke steps showing no change on an sRGB display; 'initial' for a tone with no lift stops a ThemeScope preview inheriting another palette's P3 value.
+
+- [ ] P9.68b Use the P3 status colours for text and solid fills on a wide-gamut Mac display
+  - Why: This switches the status text and solid fills to the P3 values only where the display is wide-gamut and the platform is darwin, with the sRGB colour as the fallback. Tailwind 3 moves glass.css's @layer rules to the components position and leaves its unlayered rules before @tailwind base. The overrides therefore live in index.css after `@tailwind utilities`, where they win at equal specificity.
+  - Files: `src/renderer/src/styles/index.css`, `tests/renderer/design/p3-guard.test.ts`, `e2e/smoke.mjs`
+  - Depends on: P9.68a
+  - Change:
+    - index.css, after `@tailwind utilities`: one `@media screen and (color-gamut: p3) { … }` block.
+      - For text: `:where(html[data-platform='darwin']) .text-danger { color: var(--danger-p3, rgb(var(--danger) / var(--tw-text-opacity, 1))) }`, and the same for .text-success, .text-warning and .text-info.
+      - For solid fills: .bg-success, .bg-warning, .bg-danger and .bg-info, on background-color with --tw-bg-opacity.
+      - Opacity-modified classes (text-danger/80 and the like) and the -soft tints stay sRGB.
+      - The custom properties inherit, so ThemeScope previews use their own values.
+      - TONE_VAR (tones.ts; ProgressRing's stroke only) is left alone.
+    - New p3-guard.test.ts parses src/renderer/src/styles/*.css with postcss. Every rule that reads a -p3 property or names display-p3 must:
+      - sit inside `@media screen and (color-gamut: p3)`;
+      - have every selector start with :where(html[data-platform='darwin']) or html[data-platform='darwin'];
+      - come after `@tailwind utilities`.
+    - e2e/smoke.mjs gains a step after 'Settings → Appearance', 'Mac wide colour (renderer only)'. The step:
+      - adds hidden probe elements with .text-danger and .bg-success and reads their computed colours;
+      - sets data-platform='darwin' and expects the same colours (Xvfb's display is sRGB, so the media query doesn't match);
+      - checks that on this platform html's inline style has no property ending -p3;
+      - restores the attribute and removes the probes.
+    - The smoke's header comment lists the step. 03 §2.4 and §2.7.
+  - Acceptance:
+    - p3-guard.test.ts, mac-guard.test.ts (if merged) and the smoke pass.
+    - In P9.69, Digital Colour Meter on the M4 Max's panel and on the XDR shows danger, success and warning text in their P3 values.
+    - Windows unchanged:
+      - Every new rule needs both @media (color-gamut: p3) and html[data-platform='darwin'] (guard test), so a wide-gamut Windows laptop matches none of them.
+      - Off darwin, no -p3 property exists (P9.68a), and the smoke checks it.
+      - The Linux smoke shows the probes' computed colours unchanged with and without the darwin attribute.
+  - Verify: npm test -- tests/renderer/design/p3-guard.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint; npx electron-vite build && npm run budget; xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-wide-colour`
+  - Commit: `feat(theme): use the Display P3 status colours on a wide-gamut Mac display`
+  - Documents in the same commit: `docs/03_UI_Spec.md`, as the Change says.
+
+- [ ] P9.68c The danger button and the invalid field's border use the P3 danger on a wide-gamut Mac display
+  - Why: .btn-danger draws its fill (Day) from --danger-fill and its label (Night) from --danger-ink = var(--danger), and the invalid field's border reads rgb(var(--danger) / 0.85). Without this, on the M4 Max's panel and the XDR a danger button and an invalid field's border would show a different red from the danger text P9.68b lifts.
+  - Files: `src/renderer/src/styles/index.css`, `tests/renderer/design/p3-guard.test.ts`, `e2e/smoke.mjs`
+  - Depends on: P9.68b
+  - Change:
+    - index.css, inside P9.68b's media-query block and under the darwin gate. Each scheme rule is written for html itself and for scopes, e.g. `:where(html[data-platform='darwin'])[data-scheme='light'], :where(html[data-platform='darwin']) [data-scheme='light']`.
+      - light: `--danger-fill: var(--danger-p3, rgb(var(--danger))); --danger-ink-p3: initial;`
+      - dark: `--danger-ink-p3: var(--danger-p3, rgb(var(--danger)));`
+      - `:where(html[data-platform='darwin']) .btn-danger { color: var(--danger-ink-p3, rgb(var(--danger-ink))); }`
+      - `:where(html[data-platform='darwin']) .field-control[aria-invalid='true'], :where(html[data-platform='darwin']) .field-control[data-invalid='true'] { border-color: color-mix(in display-p3, var(--danger-p3, rgb(var(--danger))) 85%, transparent); }`
+    - The tint borders (alpha 0.3 or less) and the soft tints stay sRGB. glass.css isn't touched.
+    - p3-guard.test.ts covers the new rules, and asserts that glass.css's danger rules (lines 20-40, 242 and 317-326) are byte-identical to the base.
+    - The smoke step from P9.68b adds a .btn-danger probe and an invalid .field-control probe.
+  - Acceptance:
+    - p3-guard.test.ts and the smoke pass.
+    - In P9.69, a danger button and the danger text beside it read the same P3 red in Digital Colour Meter.
+    - Windows unchanged:
+      - glass.css is byte-identical (asserted), so Windows' .btn-danger, --danger-fill, --danger-ink and the invalid border are unchanged.
+      - The new rules need both the darwin attribute and color-gamut: p3 (guard test).
+      - The Linux smoke shows the new probes' computed colours unchanged with and without the darwin attribute.
+  - Verify: npm test -- tests/renderer/design/p3-guard.test.ts tests/repo/size-ratchet.test.ts; npm run typecheck; npm run lint; npx electron-vite build && npm run budget; xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-wide-colour`
+  - Commit: `feat(theme): use the P3 danger for the danger button and invalid fields on a Mac`
+  - Documents in the same commit: `docs/03_UI_Spec.md`: 03 §2.4.
+
+- [ ] P9.69 The Mac Installer pass (the owner's M4 Max)
+  - Why: 9G is proven only in an installed app on the owner's Mac (07 §56.5). A test here can't show the Keychain, Gatekeeper, notifications, the panel's colours or the opening size. Some checks can run on Linux against the built .app; the rest are the owner's on the Mac. Each needs a pass, fail or not-run result, and GAP-28 needs named checks to close.
+  - Files: `docs/PASSES.md`, `docs/06_Plan.md`, `docs/HANDOVER.md`, `docs/01_PRD.md`, `docs/GAP_ANALYSIS.md`, `docs/07_Onboarding_Corrections.md` — documentation only (records)
+  - Depends on: P9.62b, P9.63c, P9.66b, P9.67d and P9.68c, merged through chore/merge-9g into claude/aeterna-crm-build with the Close's passes recorded; the owner's Mac (A15's Mac half)
+  - Change:
+    - A. The agent, on Linux, against the Close's dist:mac:linux build (already recorded as a Build pass):
+      - quote mac-app-check's result ('no problems');
+      - run sbom.mjs on release/mac-arm64 (P9.62a) and check that it lists Electron and the packed packages;
+      - check the tarball's .sha256.
+    - The tamper check launches the app, so it isn't run here.
+    - B. The tarball reaches the owner, in order of preference:
+      - as a file in the Claude app, with its SHA-256 also written in the message;
+      - if it is too large to send, as a draft pre-release on the private repository, only with the owner's yes;
+      - or he builds on the Mac with `npm run dist:mac`, in a Claude Code session on the Mac itself, from a clone or from the copy of the code the session sends him (a zip he unzips).
+    - C. The owner, on his MacBook Pro, runs RELEASING §3b's Mac checklist, reporting pass, fail or not run for each line:
+      - (1) `shasum -a 256 -c` on the .sha256 → OK.
+      - (2) `xattr -cr`, `codesign --force --deep --sign -`, `codesign --verify --deep --strict` give no error, and the app moves to /Applications.
+      - (3) First open (Open Anyway if downloaded): the app starts, the trial starts, and the Licence screen shows a machine code.
+      - (4) Way 1: the data folder is ~/Library/Application Support/AETERNA CRM. Picking a folder under ~/Documents with iCloud Desktop & Documents on shows the sync-folder guard's warning.
+      - (5) Keychain: installing a second build asks for 'AETERNA CRM Safe Storage', and Always Allow opens the data. Optional, on a test database only: Deny shows P9.64's Mac wording, and the recovery sheet unlocks it.
+      - (6) Keys:
+        - ⌘K opens Go to…;
+        - Ctrl+K in a text box deletes to the end of the line and doesn't open Go to…;
+        - Ctrl+N outside a field opens nothing;
+        - ⌘[ and ⌘] go back and forward, and not while typing;
+        - ⌥←/→ still work;
+        - the title bar shows ⌘K.
+      - (7) Words: Settings → Appearance and the mode switch say macOS, and Settings → Notifications says 'Shown by macOS'.
+      - (8) Notifications appear. An ad hoc app may get none; record either way.
+      - (9) An opened stored document carries the flag: `xattr -p com.apple.quarantine <the opened copy>` shows 0081;….
+      - (10) Displays: the app's log has one 'display:' line per display, right for the built-in panel (internal, 120 Hz, P3) and the Pro Display XDR (60 Hz, P3).
+      - (11) Opening size: on the built-in panel at Default, More Space and Larger Text, and on the XDR, the window opens centred on the display under the pointer at 03 §6.1's sizes, and whole on screen at Larger Text.
+      - (12) Full screen (View → Full screen, beside the notch): no gap at the left of the title bar; leaving full screen brings the 78-point inset back.
+      - (13) Dock: minimise, click the Dock icon, and the window comes back.
+      - (14) Colour: with Digital Colour Meter set to Display P3, danger text and a danger button show §3b's P3 values on the built-in panel and the XDR, and the two reds match.
+      - (15) Date boxes with the Mac's region set to United States: record whether they show day first.
+      - (16) The icon in the Dock and Finder on the installed macOS version.
+      - (17) HMRC, only if the sandbox secrets are set: the Test Fraud Prevention Headers API reports no errors for os-family, os-version or the device model.
+      - (18) From a source checkout only (the dist:mac route): `npm run release:tamper-check -- release/mac-arm64` refuses the edited archive, and `npm test` runs once (recorded, not a gate).
+      - (19) Optional: run `npm run dev` on the built-in panel, and DevTools' frame rendering stats show up to 120 frames a second while scrolling (ProMotion). Also optional: Energy Impact on battery while scrolling a long table.
+    - D. Record the pass in PASSES.md as an Installer pass, numbered by the rule, with each line's result. File each failure as a lettered task after P9.69, and file the parked Mac wording sweep as P9.69a onward. GAP-28 closes when lines 1–7 and 9–13 pass; a failure elsewhere is filed and doesn't hold it open. 07 §56.5 and HANDOVER record where the Mac app stands. Tick P9.69.
+  - Acceptance:
+    - Every checklist line has a result in PASSES.md.
+    - Each failure is filed as a lettered task, and the wording sweep is filed as P9.69a onward.
+    - GAP-28 is closed in 01_PRD and GAP_ANALYSIS only if lines 1–7 and 9–13 passed.
+    - order.py stays clean.
+    - Windows unchanged: Records only, no code. 9G's code does ship in the Windows app.asar behind darwin gates, so the last Windows Installer pass doesn't cover these bytes. The Close's Smoke and dist:win:linux Build passes, with that script's checks (the x64 module, fuses, notices), show that the Windows build is made and checked from the post-9G code. The next Windows release takes a new Installer pass (A11: the owner's PC, or GitHub's Windows machine once billing returns).
+  - Verify: RELEASING §3b's checklist. Before the pass, run `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` (CLAUDE.md, Passes). An empty result is expected after the Close's record: this is the first Mac Installer pass of that state of the code, not a repeat. Then `python3 tools/plan-runner/order.py`.
+  - Branch: integration branch (record only), `claude/aeterna-crm-build`, in /home/user/aterna-crm
+  - Commit: `docs(passes): record the Mac Installer pass of 9G (P9.69)`
+  - Risk: notifications may not appear for an ad hoc signed app (Electron's documentation says a code-signed app is needed); Electron 42 on the installed macOS release (15 or 26) is not yet proven with this app; the --lang en-GB switch has no effect on macOS, so a Mac set to a US region may show month-first date boxes. Each is a checklist line, and a failure is filed as a lettered task.
 
 ## Parked until Phases 1 and 2 are complete
 
@@ -16822,7 +17612,9 @@ New capabilities. None may start before P2.53 is ticked (`CLAUDE.md`); each then
 | Mica or Acrylic window material | `03_UI_Spec.md` §10 (minor list); `PALETTES.md` §8.3 | A refinement, not a defect |
 | `prefers-contrast: more` styles | `03_UI_Spec.md` §8.2 (target) | |
 | A consumer for the diverging chart tokens | `03_UI_Spec.md` §10 (minor list) | |
-| macOS release | `electron-builder.yml`; `build.yml` `mac` job (`if: false`) | Needs a Mac release decision and Apple credentials |
+| Signed, notarised macOS release | `electron-builder.yml` `mac:` (`hardenedRuntime`, `notarize`); `build.yml` `mac` job (`if: false`) | Needs A13. Block 9G builds the Apple-silicon app now, signed ad hoc for the owner's own Mac (OD-132); a buyer gets it only once signed and notarised (07 §42.4). *(9 Dec 2026)* Was: "macOS release", "`electron-builder.yml`; `build.yml` `mac` job (`if: false`)", "Needs a Mac release decision and Apple credentials" |
+| Touch ID on the Mac | OD-133 (open); `systemPreferences.canPromptTouchID()` and `promptTouchID()`, on a Mac only | Waits for the owner's answer to OD-133, and, if (b) or (c), for A13, so that the signature, and with it the Keychain's trust, stays the same across updates |
+| The Mac wording sweep: the screens and messages that still say Windows, Ctrl or a Windows account where a Mac user meets them | `src/renderer/src/screens/licence/useLicenceScreen.ts`; `src/renderer/src/screens/auth/people/people-ui.tsx`; `src/renderer/src/screens/clients/kit/useClientKitUi.ts` and `ClientKitUiView.tsx:187`; `src/renderer/src/screens/practice/usePracticeKit.ts`; `src/renderer/src/screens/hmrc/client/useRequestAuthorisation.ts`; `ClientFileScreenView.tsx:53`; `src/renderer/src/components/licence/LicenceSummary.tsx`; `src/renderer/src/screens/about/guides.ts`; `src/main/startup/sync-guard.ts:375`; `src/main/email/service.ts`; `src/main/integrations/hmrc/fph/collect.ts`; `ADMIN-GUIDE.md` | After P9.69's Mac Installer pass shows which of these a Mac user meets; P9.69 files them as P9.69a onward, each within three code files (OD-132) |
 
 ## Outside this plan's sequence
 

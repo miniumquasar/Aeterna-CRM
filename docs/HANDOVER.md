@@ -119,7 +119,10 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
     the review recorded as pass 343, its four findings fixed on the branch, and the branch merged after its *Full check*, pass 344.
   - then the audit of that batch (pass 345), recorded before its repair: npm's `offline` setting let both audits pass without the registry, fixed by P1.16q;
     the gate's test held to two choices of `between()` by P1.16r; four in the records; all on `fix/p1-16m-close`, merged after its *Full check*, pass 346.
-- **What is buildable now:** nothing without the owner. `fix/p1-16m-close`, which closes pass 345, is merged (pass 346).
+- **What is buildable now:** block 9G, the Mac app, on the owner's yes of 9 December 2026 (OD-132; *Block 9G* below): first P9.60, the records, on `docs/mac-9g-records`, reviewed and merged;
+  then its five lane branches, P9.61 to P9.68c, which need no one; P9.69, the Mac Installer pass, is the owner's. Nothing else is buildable without the owner.
+  `next_runs.py` builds 9G only when its ids are named as the prelude (*Starting a batch*, step 4).
+  (9 Dec 2026, OD-132.) Was: "nothing without the owner. `fix/p1-16m-close`, which closes pass 345, is merged (pass 346)."
   (7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits`, the last step that needed no one, is merged (pass 344)."
   (7 Dec 2026, merged.) Was: "The one step left that needs no one is the merge of `ci/full-check-audits`, with its *Full check* (rule 7)."
   Every one of the 11 open plan tasks waits on the owner or on an outside answer (`grep -n "^- \[ \]" docs/06_Plan.md`): P4.31, P4.32, P8.1b, P8.65c, P8.91, P8.92,
@@ -127,6 +130,7 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
   S4.5, S4.7, S5.1 to S5.4, S6.1 to S6.5 and S7.1 to S7.3 (*What the owner needs to do*, and the stage steps' table below).
   `next_runs.py` lists only the HMRC path, which is built: `python3 tools/plan-runner/next_runs.py 32 P1.16m` gives no run (`tasks 0 runs 0`), since P1.16m is ticked.
   Every open task waits on the owner or on an outside answer, as below.
+  (9 Dec 2026, OD-132.) P9.60 filed block 9G's 28 tasks (1610 in all); once P9.60 is ticked, 27 of them are open, and all but P9.69 can be built without the owner.
   (7 Dec 2026, P1.16m and P1.16p built.) Was: "P1.16m (the *Full check* runs the secret scan over every tracked file and the two dependency audits, as CI's `checks` job did
   on every push until P1.4a), and nothing else without the owner. […] `python3 tools/plan-runner/next_runs.py 32 P1.16m` gives one run, `ci/full-check-audits` (P1.16m),
   which merges with a *Full check*. Every other open task waits on the owner or on an outside answer, as below."
@@ -141,8 +145,9 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 | A6, publishing on bitopi.co.uk | P8.92, then P8.97 | The two pages live; the drafts in `docs/legal/` are ready |
 | A4 (a), SDST's answer | P8.99, then P8.1b | The letter in `docs/hmrc/A4-SDST-LETTER.md` sent and answered |
 | The first practice, when the owner starts one | S4.5 and S4.7 (S4.6 is ticked); S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
-| A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59 | The owner's Installer pass with two PCs on the NAS |
-| The owner's yes under OD-113 | 9C, the cloud gate, 9E onward, Phase 10's host (none filed) | His yes, recorded under OD-113 |
+| A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59, after P9.69 | The owner's Installer pass with two PCs and his Mac on the NAS. (9 Dec 2026, OD-132.) Was: "P9.59", "The owner's Installer pass with two PCs on the NAS" |
+| The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*) |
+| The owner's yes under OD-113 | 9C, the cloud gate, 9E, 9F and 9H, Phase 10's host (none filed); 9G has it (OD-132) | His yes, recorded under OD-113. (9 Dec 2026.) Was: "9C, the cloud gate, 9E onward, Phase 10's host (none filed)" |
 | OD-123 and OD-125 to OD-130 | Nothing waits on them | His answers (*Questions for the owner*) |
 | GitHub's billing, or the owner's Windows PC (OD-131) | Runs on GitHub: the installer and release CI (P4.31, P4.32), *Windows acceptance*, P8.96 | The payment fixed, or the checks and `npm run dist:win` on his PC (`RELEASING.md` §2) |
 | A19, partly done: the share link deleted (6 December) | No task; a possible breach report for the practice | The owner's check of the conversation and of the release-plan artifact's sharing, recorded (`06_Plan.md`, A19) |
@@ -180,6 +185,8 @@ Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/
 - **P8.100**, the production pilot: waits on P8.97 and on a practice using the app (S6.1 to S6.4). Then shadow mode for at least 14 days and 10 runs, and the pilot at 5, 25 and all clients, each recorded.
 - **P9.59**, the network folder switched on: waits on A14 (an x86-64 Synology "Plus" NAS) and A15 (a spare Windows PC and a Mac).
   Its branch `feat/network-folders-on` merges only after the owner's Installer pass with two PCs on that NAS.
+  (9 Dec 2026, OD-132.) It also waits on P9.69, the Mac Installer pass, and its pass includes the owner's Mac on the same share (way 2 on a Mac; 07 §62 row 13).
+- **P9.60 to P9.69**, block 9G, the Mac app: P9.60 is the records; P9.61 to P9.68c are code tasks that need no one; P9.69, the Mac Installer pass, waits on 9G's Close and the owner's Mac (*Block 9G*).
 
 The open stage steps (*Build order* → *Owner actions and stage steps*):
 
@@ -193,6 +200,53 @@ The open stage steps (*Build order* → *Owner actions and stage steps*):
 | S5.4, the Stage 5 exit | P8.65c, P8.96's first passing scheduled run, and S5.3 |
 | S6.1 to S6.5, Stage 6 | P4.32 installed at a practice, P8.97, the licence update with the sealed secret, the readiness counts, P8.100 |
 | S7.1 to S7.3, Stage 7 | P8.1b released, a partner's reconnect, and the Income Tax counts, shadow mode and pilot |
+
+## Block 9G: the Mac app (from 9 December 2026)
+
+On 9 December 2026 the owner wrote: "keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements", then "This is a m4 max macbook, recognise this macbook".
+OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Touch ID on the Mac, is open (`06_Plan.md`, *Owner decisions needed*).
+
+- **What 9G is:** one app for Apple silicon (arm64), with no Intel and no universal build, signed ad hoc until A13. It recognises the Mac and its displays at run time through Electron
+  (`screen.getAllDisplays()`, `screen.getDisplayNearestPoint()`, `process.getSystemVersion()`), never through a table of models: the owner's MacBook Pro with M4 Max,
+  its built-in Liquid Retina XDR panel (ProMotion, Display P3, the notch) and an external Pro Display XDR. 28 tasks, P9.60 to P9.69 with their letters (`06_Plan.md` Phase 9, *9G*).
+  Way 1 on a Mac is proved by P9.69; way 2 by P9.59's Installer pass with the Mac on A14's NAS, so P9.59 now depends on P9.69; way 3 after 9E and 9F. No buyer gets the Mac app before A13 (07 §42.4).
+- **Windows stays exactly as it is.** Every change is Mac-only packaging configuration or scripts, run-time code behind `process.platform === 'darwin'` or `html[data-platform='darwin']`,
+  or a change on every platform whose Windows output a test pins; each task's *Acceptance* gives its Windows proof. 9G's code still ships in the Windows `app.asar`,
+  so the Close runs the smoke and a `dist:win:linux` Build pass, and the next Windows release takes a new Installer pass (A11). No dependency, migration or Electron change.
+- **The records first:** P9.60 on `docs/mac-9g-records` in /home/user/p4-b, documents only, reviewed, then merged with `--no-ff`; a documents-only merge takes no *Full check* (rule 7). No lane branch is cut before that merge.
+- **Five branches in three worktrees**, each cut from `origin/claude/aeterna-crm-build` after P9.60's merge, the second in a worktree once the first's branch is pushed:
+
+  | Lane | Branch | Tasks | Worktree |
+  |---|---|---|---|
+  | A1 | `feat/mac-packaging` | P9.61 to P9.62b | /home/user/p4-b |
+  | A2 | `fix/mac-runtime` | P9.63 to P9.63c | /home/user/p4-b, after A1 |
+  | B | `feat/mac-words-and-keys` | P9.64 to P9.66b | /home/user/p4-e |
+  | C1 | `feat/mac-displays` | P9.67 to P9.67d | /home/user/mac-c (new) |
+  | C2 | `feat/mac-wide-colour` | P9.68 to P9.68c | /home/user/mac-c, after C1 |
+
+  The new worktree: `git -C /home/user/aterna-crm worktree add /home/user/mac-c -b feat/mac-displays origin/claude/aeterna-crm-build`, then
+  `ln -s /home/user/aterna-crm/node_modules /home/user/mac-c/node_modules`. Never run `npm install` or `npm ci` in a worktree whose `node_modules` is a link (*Starting a batch*, step 6).
+- **The lanes never edit `docs/PASSES.md`.** Each task's gate results go in its note. The Close records every pass in one commit.
+- **The Close**, in the main checkout: cut `chore/merge-9g` from the integration branch and merge A1, A2, B, C1 and C2 into it with `--no-ff`. On its head run the *Full check* (`npm run gate -- --full`),
+  `npx electron-vite build && xvfb-run -a npm run smoke -- --flows`, `npm run dist:win:linux` and `npm run dist:mac:linux`. Merge it into the integration branch with `--no-ff`, then record the *Full check*
+  with `record_merge.py`, and the Smoke pass and the two Build passes, numbered in turn, in the same commit, and push. Then P9.69, the owner's Mac Installer pass.
+- **Plan-tick conflicts:** each lane ticks its own rows, so merging the lanes conflicts on `06_Plan.md`'s progress table, its **All** line, the stage table and the header's *Code baseline*.
+  Take either side of each conflicted hunk, then recount from `tools/plan-runner`:
+  `python3 -c "from common import *; s = open(PLAN, encoding='utf-8').read(); open(PLAN, 'w', encoding='utf-8').write(recount(s))"`; `record_merge.py` sets the header after the merge.
+  `python3 tools/plan-runner/order.py` must stay clean.
+- **The owner's route on his Mac** (learnt on 9 December 2026): he can't sign in to GitHub on the Mac, so he can't clone. The session sent him the code as a zip, a one-commit copy of the integration branch
+  with its `.git` (`git clone --depth 1 --single-branch`, zipped), which he unzipped into a folder on his Desktop. He added that folder to Remote Control, but the Mac doesn't offer it to cloud sessions,
+  so a build on the Mac (`npm run dist:mac`, P9.62) runs in a Claude Code session on the Mac itself, from a clone or from the copy of the code the session sends him.
+  `codesign` and `hdiutil` are part of macOS (`/usr/bin`); the Xcode Command Line Tools give git and a compiler, and the compiler is needed only if the database module's prebuilt binary can't be fetched.
+  The other route is the unsigned app this machine builds (`npm run dist:mac:linux`, P9.62b), sent as a file with its SHA-256, which he signs ad hoc with Apple's own `codesign` (OD-132 (4)).
+  No session downloads, builds or runs a signing tool, or runs a Mac binary.
+- **What the owner does for 9G:** take the app one of those two ways; on a downloaded copy's first open, System Settings → Privacy & Security → Open Anyway, once; after each update, Always Allow
+  when macOS asks for "AETERNA CRM Safe Storage" (denying it locks the database until its recovery sheet is used); allow notifications and say whether they appear; run P9.69's checklist
+  on the built-in panel and the Pro Display XDR; send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; OD-133 when he chooses.
+- **Drift in `CLAUDE.md` and `.cursorrules`:** neither has P9.40d's 9D wording. P9.40d's commit `3aeee38` widened their third exception to 9D ("decided by the owner on 16 November 2026 and widened on 24 November 2026"),
+  but merge `c7ee19a` (parents `224af34` and `a1f43ce`, 2 December) took `224af34`'s side, which lacks it; `a1f43ce` has it (`git show a1f43ce:CLAUDE.md`, `git show a1f43ce:.cursorrules`), and so does `3aeee38`;
+  `dec03bc` lacks it in both. No agent edits either file: the main session prepares the patch from `a1f43ce`'s text for the owner to apply or approve. The drift changes nothing for 9G:
+  with Phases 1 and 2 fully ticked, the freeze that exception lifts no longer holds back new features, and OD-113's own rule, the owner's yes, is what OD-132 records.
 
 ## Questions for the owner
 
@@ -214,6 +268,8 @@ Each open question, and where it is recorded:
 - OD-125 to OD-129 were raised by the audit of 6 December 2026 at `5420433` (pass 325), and OD-130 by the public-exposure audit (pass 331).
   Nothing waits on any of them; until he answers, the app works as built and the folder stays.
   Since pass 329 each is named as open in the documents its row gives under *Record in*, and OD-128 and OD-129 cite `04_TRD.md` §10.4 and US-BAK-02 as what asks for them.
+- **OD-133**, Touch ID on the Mac (9 December 2026, from 9G's design): whether it may unlock the app after the idle lock, or also confirm a partner's action, and how it falls back to the password.
+  The row recommends (a), not now, until A13, because an ad hoc signature changes with every build. Nothing waits on it; the parked Touch ID row in `06_Plan.md` waits for his answer.
 
 ## The public interval (6 December 2026)
 
@@ -320,16 +376,17 @@ until P1.4a and P1.15f (OD-131): a pull request starts no run now.
 1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean, then pull.
 2. Read `CLAUDE.md`, this file, and lines 1 to 30 of `docs/06_Plan.md` (its rules 1 to 11). Search the plan; don't read it whole: it has over 16,000 lines.
 3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026, after `fix/p1-16m-close`'s merge: 1582 tasks, all in the order;
-   after `ci/full-check-audits`' merge, 1580, before P1.16q and P1.16r).
+   after `ci/full-check-audits`' merge, 1580, before P1.16q and P1.16r; on 9 December, with block 9G filed by P9.60, 1610).
 4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`. On 6 December 2026 it is empty (`path left 0`): the HMRC path is built.
-   To build other open tasks, name them after the number as its prelude (*What is buildable now*).
+   To build other open tasks, name them after the number as its prelude (*What is buildable now*): for 9G's first lane, `python3 tools/plan-runner/next_runs.py 40 P9.61 P9.61a P9.62 P9.62a P9.62b`.
 5. A non-empty batch runs with the workflow `tools/plan-runner/build-hmrc-path.workflow`; the arguments are in `tools/plan-runner/README.md`.
 6. In December 2026 the work ran as lanes: each branch in its own `git worktree` beside `/home/user/aterna-crm`, with `node_modules` a symbolic link to that checkout's.
    The lanes are merged into one `chore/merge-…` branch, which takes the *Full check* and is merged into the integration branch with `--no-ff`. Never run `npm install` or `npm ci` in a worktree whose `node_modules` is a link.
 
 ### The next tasks
 
-Nothing is buildable now without the owner (*What is buildable now*, *What waits, and on whom*); `fix/p1-16m-close` is merged (pass 346).
+Block 9G is buildable now, on the owner's yes of 9 December 2026 (OD-132): P9.60's records first, then the five lanes and the Close (*Block 9G*); nothing else is without the owner (*What waits, and on whom*).
+(9 Dec 2026, OD-132.) Was: "Nothing is buildable now without the owner (*What is buildable now*, *What waits, and on whom*); `fix/p1-16m-close` is merged (pass 346)."
 (7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits` is merged (pass 344)."
 (7 Dec 2026, merged.) Was: "`ci/full-check-audits` waits only for its merge with a *Full check*."
 (7 Dec 2026, P1.16m and P1.16p built.) Was: "P1.16m is buildable now (*What is buildable now*); nothing else is (*What waits, and on whom*)."
@@ -341,7 +398,7 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 - **Privacy searches:** derive the protected words at run time; never save them. To look for the practice's name, the real workbook's file name, or the owner's names, username,
   email address or mobile number, take them with `git show e541a92:<file>` into shell variables (the last entry of `OWN_PRACTICE_WORDS` in `src/main/import/adapters/master-workbook.vocab.ts`;
   `tests/main/auth.test.ts:33`), search with `grep -F -e "$P"` (`-w` for a short word), print counts or masked lines only, and write them into no file, the scratchpad included (pass 336, P1).
-- **Feature freeze:** `CLAUDE.md` holds new features back until every Phase 1 and Phase 2 task is ticked, which they are. The later blocks of Phase 9 still wait for the owner's yes under OD-113.
+- **Feature freeze:** `CLAUDE.md` holds new features back until every Phase 1 and Phase 2 task is ticked, which they are. The later blocks of Phase 9 still wait for the owner's yes under OD-113; 9G has it (OD-132, 9 December 2026).
 - **File limit:** at most three code files per task, but a prompt may take several tasks in a row, each committed, gated and ticked on its own. A regenerated `schema.generated.ts` doesn't count (OD-60).
 - **Checks:** a task runs `npm run gate` (typecheck, lint and the tests related to what it changed).
   A branch's merge runs `npm run gate -- --full` (with the full `npm test`, the app build, since P4.28g the bundle budget, and since P1.16l Semgrep's scan) and `npm run smoke -- --flows` when a screen changed.
@@ -366,7 +423,8 @@ An owner action or stage step is ticked in *Owner actions and stage steps* with 
 **Where the list is.** The owner's actions A1 to A20 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 270 on 7 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
 A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**.
 A19 is the most urgent: the share link is deleted, but if the conversation shows client data, the ICO's 72 hours run from becoming aware of the breach.
-A18 is closed: the checks run in the session (OD-131), and the account's billing matters only for the runs the release needs on GitHub's Windows machines. A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E.
+A18 is closed: the checks run in the session (OD-131), and the account's billing matters only for the runs the release needs on GitHub's Windows machines. A14 and A16 are due before a block: 9D's switch (P9.59) and 9E. A13 is due before any buyer gets the Mac app, which 9G builds now, signed ad hoc for the owner's own Mac (OD-132).
+(9 Dec 2026, OD-132.) Was: "A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E."
 
 **The open owner actions**
 
@@ -378,8 +436,10 @@ A18 is closed: the checks run in the session (OD-131), and the account's billing
 - **A8:** keep the research bundle outside the repository.
 - **A11:** the two-PC part: two PCs sharing one OneDrive folder, for the cloud gate and 9F. The single-PC part ran for 9B on GitHub's Windows machine (pass 265) and for 9A on a real Windows 11 PC (pass 304, 23 November 2026).
 - **A12:** a solicitor confirms the privacy notice's wording for each way, the position on iCloud Drive, and the business cloud account with a data-processing agreement.
-- **A13:** an Apple Developer ID, before 9G.
+- **A13:** an Apple Developer ID, for a signed, notarised Mac release, before any buyer gets the Mac app (07 §42.4); 9G's app, signed ad hoc, doesn't wait for it (OD-132).
+  (9 Dec 2026.) Was: "an Apple Developer ID, before 9G."
 - **A14** and **A15:** a NAS (an x86-64 Synology "Plus", DS224+ class) and a spare Windows PC and a Mac, for P9.59's Installer pass.
+  (9 Dec 2026, OD-132.) A15's Mac is the owner's MacBook Pro (M4 Max): first for P9.69's Mac Installer pass, then on the share in P9.59's.
 - **A16:** whether licence keys carry a number of PCs and a binding to the practice (OD-109, decided as recommended, which he may overturn), before 9E.
 - **A18:** closed on 6 December by OD-124's change to Semgrep and OD-131: no organisation, Code Security or billing fix is needed for the checks, which run in the session's *Full check*.
   The billing matters only for runs started by hand on GitHub's machines: the Windows installer built there, a *Windows acceptance* run and P8.96's weekly job (*How the checks run*).
