@@ -2268,8 +2268,8 @@ The recovery key alone lets a PC *read*: nothing can prevent that for someone wh
 
 ### 42.4 A Mac (stage 5)
 
-- The Mac build is configured, not built (`electron-builder.yml:109-129`); the workflow's Mac job is switched off; the database module is native and built per processor.
-- The Keychain ties what it wraps to the app's signature. An unsigned build is signed afresh each time it is built, so after an update the Keychain may ask for the Mac's password or refuse, and the recovery sheet would be needed again. **A signed and notarised build with the owner's Apple Developer ID is a condition of stage 5.** This is from Apple's documentation and is not tested here.
+- The Mac build is configured in `electron-builder.yml`'s `mac:` section; the workflow's Mac job is switched off; the database module is native and built per processor. *(9 Dec 2026, OD-132)* Block 9G builds it now, for Apple silicon (arm64) only, signed ad hoc for the owner's own Mac: on a Mac with `npm run dist:mac` (P9.62), or built unsigned here with `npm run dist:mac:linux` (P9.62b) and signed by the owner with Apple's own `codesign`. Was: "The Mac build is configured, not built (`electron-builder.yml:109-129`)"; the `mac:` section has since moved (lines 149 to 170 at `dec03bc`), so it is cited by name.
+- The Keychain ties what it wraps to the app's signature. An unsigned build is signed afresh each time it is built, so after an update the Keychain may ask for the Mac's password or refuse, and the recovery sheet would be needed again. **A signed and notarised build with the owner's Apple Developer ID is a condition of stage 5.** This is from Apple's documentation and is not tested here. *(9 Dec 2026, OD-132)* The condition stands for buyers: no buyer gets the Mac app until it is signed and notarised (A13). 9G's ad hoc build is for the owner's own Mac; after each update the Keychain may ask again, and the recovery sheet is the way back. P9.69's Mac Installer pass records what the Keychain does after a rebuild.
 - The standard data folder, `~/Library/Application Support/AETERNA CRM`, is not synced by iCloud. `~/Desktop` and `~/Documents` are refused for a live database (§40.1).
 - "Optimise Mac Storage" replaces files with stubs. The app must treat a stub as "not arrived yet" and ask the person to keep the practice's folder downloaded.
 - OneDrive on a Mac lives under `~/Library/CloudStorage` and behaves like OneDrive on Windows. **Where Windows and Mac are mixed, OneDrive is the folder to use.**
@@ -2444,7 +2444,7 @@ Decided on the owner's instruction of 15 November 2026 ("use your best judgement
 | OD-85 | Each PC is given the database key once, from the recovery sheet, by a partner. No key file is ever in the cloud folder. From stage 3 a PC also needs a partner's approval, and only editing PCs hold the outside key | OD-26 (a) stands and now covers cloud folders. The first draft's "joining by approval" moves from stage 6 to stage 3 | Yes: a partner types the sheet on each PC |
 | OD-86 | The audit log is keyed per PC, in stretches; snapshots are signed by the PC that published them; there is no shared audit key. A restore from another PC starts a new stretch, in stage 1 | Refines OD-12: "keyed by the PC that wrote the entry". Replaces the first draft's shared key | Yes |
 | OD-87 | A shared practice needs a licence key not bound to one machine. The licence state never travels; the trial's start does, earliest wins. No limit on PCs per key is designed | 07 §15.3 item 6 | Yes: it is the vendor's commercial decision |
-| OD-88 | The cloud folder must be on a business account with a data-processing agreement, confirmed by the firm's adviser. OneDrive is the folder to use where Windows and Mac are mixed. The Mac build needs the owner's Apple Developer ID | `01_PRD.md` §7 "macOS release", at stage 5 | Yes |
+| OD-88 | The cloud folder must be on a business account with a data-processing agreement, confirmed by the firm's adviser. OneDrive is the folder to use where Windows and Mac are mixed. The Mac build needs the owner's Apple Developer ID. *(9 Dec 2026, OD-132; pass 347, R7)* Superseded for an ad hoc build: block 9G builds the Mac app now, signed ad hoc; a signed, notarised release still needs A13 | `01_PRD.md` §7 "macOS release", at stage 5 | Yes |
 | OD-89 | The first-run order of §41 | 07 §15.5: step 0 follows the question | |
 | OD-90 | Stage 1 is built now, as a third exception in `CLAUDE.md`. The guard, the copy and the audit fix stop data loss in an app that is already in use, on the ground OD-29 (a) used; the first screen is the owner's own request. Later stages wait for P1.5 and P2.53 | `CLAUDE.md`, *Core Workflow Constraints* | **Yes, and it needs his own yes first.** `CLAUDE.md` is the owner's rule file and says "forbidden". P9.1 does not start until he has confirmed the wording |
 | OD-91 | Stage 3 is not switched on without: approval of PCs, removing a PC, changing the practice's key, the 14-day rule, and the outside key kept off PCs that look | The first draft left revoking a PC to stage 6 | Yes: he may accept "take away the folder" as enough, and save about 8 tasks |
@@ -3222,7 +3222,7 @@ On 15 November he asked that the database be locked after everyone signs out (Pa
 | OneDrive or iCloud Drive? | Yes, as Part D designed: each PC keeps its live database on its own disk, and the cloud folder carries encrypted snapshots. Everyone can look at once; one PC at a time edits. iCloud Drive only once the firm's adviser has approved the account (§56.9) |
 | Several people at once? | Yes, through an office PC that acts as the practice's host (§59). The other PCs keep no data. The host must be on and reachable, and it comes last, as the owner chose |
 | Closed and locked after the last sign-out? | Closed in every way (Part E stage 1, block 9B). Truly locked by people's passwords later (9H) |
-| Windows and Mac? | Windows first. The Mac in 9G, once the Apple Developer ID exists (A13) |
+| Windows and Mac? | Windows first. The Mac in 9G, built now for Apple silicon and signed ad hoc for the owner's own Mac (OD-132); a buyer gets it once the Apple Developer ID exists and it is signed and notarised (A13). *(9 Dec 2026)* Was: "The Mac in 9G, once the Apple Developer ID exists (A13)" |
 | What is built first? | 9A: the guard against a live database in a synced folder, the first run in the owner's order, the audit fix after a restore on another PC, and the PC's own mode file and identity, unused. Then 9B (closed) and 9C (snapshots) |
 | Does anything need an Electron upgrade? | Not ways 1 to 3. The host's network listener is not switched on for any buyer until Electron is back inside its support window (OD-99, OD-110) |
 
@@ -3331,12 +3331,16 @@ When a PC joins in ways 2, 3 or 4, or a host is switched on, the app checks for 
 
 One signed and notarised build (A13, 9G), because the Keychain ties what it seals to the app's signature (§42.4).
 
+*(9 Dec 2026, OD-132)* Block 9G is built now, for Apple silicon only and signed ad hoc until A13; the signed, notarised build is still what a buyer gets. Way 1 on a Mac is proved by P9.69's Mac Installer pass on the owner's M4 Max; way 2 on a Mac by P9.59's Installer pass, with the Mac on A14's NAS; way 3 on a Mac waits for 9E and 9F.
+
 - **Way 1:** the Mac build.
-- **Way 2:** a share mounted under `/Volumes` must count as a network root. *Current:* `dataRootKind` calls every path that isn't on Windows `local` (`src/main/app/paths.ts:146`), so such a share would get WAL. P9.45 counts a root on any other device than the home folder as `network`. A local external disk then gets the slower, safe journal too, which costs only speed. Node's `statfs` doesn't name a Mac's file-system type, so the rule compares devices rather than parsing `mount`. The unit tests prove it in 9D; the installed app proves it in 9G.
+- **Way 2:** a share mounted under `/Volumes` must count as a network root. *Current:* `dataRootKind` calls every path that isn't on Windows `local` (`src/main/app/paths.ts:146`), so such a share would get WAL. P9.45 counts a root on any other device than the home folder as `network`. A local external disk then gets the slower, safe journal too, which costs only speed. Node's `statfs` doesn't name a Mac's file-system type, so the rule compares devices rather than parsing `mount`. The unit tests prove it in 9D; the installed app proves it in P9.59's Installer pass, with the owner's Mac on the share (OD-132). *(9 Dec 2026)* Was: "the installed app proves it in 9G".
 - **Way 3:** files iCloud has evicted are "not arrived" (§42.4). Where Windows and Mac are mixed, OneDrive.
 - **Way 4:** from macOS 15 a client asks for Local Network access, so the build declares `NSLocalNetworkUsageDescription`. A Mac mini can be a host.
 
 Ready-made builds of the database module (12.11.1) exist for Electron 42 on Mac arm64 and x64; the feasibility review fetched them. Proving them in an installed app is 9G's first task.
+
+*(9 Dec 2026, OD-132; pass 347, R6)* P9.62b fetches the darwin-arm64 build and checks it; P9.69 proves it in the installed app; no x64 build is made (9G's first task is P9.60, the records).
 
 ### 56.6 The licence
 
@@ -3613,7 +3617,7 @@ How the riskiest parts are proved:
 | The gate (§39.5) | **The cloud gate**, kept as evidence | His 16 Nov words answer the two questions. The gate becomes measured numbers (§61.2) and no longer chooses between ways 3 and 4 (OD-103) |
 | Stage 3 Join and look | **9E**, kept | Plus: every read from the cloud folder off the main thread, in a utility process with timeouts, copied to a local staging folder before any check (*current:* backup, restore and the document store make their file calls synchronously, and a placeholder that OneDrive must fetch would freeze the app); the disk-encryption check on joining; the way-3 privacy notice; OD-109 settled first |
 | Stage 4 The pen | **9F**, kept | Its gate for PCs that look is the placement list's `whenLooking` (H0) |
-| Stage 5 Mac | **9G**, kept | Also proves P9.45 on a mounted share |
+| Stage 5 Mac | **9G**, kept, and built now (OD-132) | Apple silicon only, signed ad hoc until A13. P9.45 on a mounted share is proved by P9.59's Installer pass with the Mac. *(9 Dec 2026)* Was: "**9G**, kept"; "Also proves P9.45 on a mounted share" |
 | Stage 6 Optional requests | **Dropped** | The host lets people add entries at once |
 | Stage 7 Host, "instead of 3, 4 and 6" | **Phase 10**, as well as, not instead of | §59 |
 | OD-81 to OD-92 | Kept, except as noted | OD-82 narrowed by OD-104; OD-83 and OD-84's "instead of" replaced by OD-103; OD-86 extended to way 2 by OD-108; OD-87 refined by OD-109; OD-88 and OD-92 refined by OD-112; OD-90's ground replaced by OD-113 |
@@ -3645,7 +3649,7 @@ How the riskiest parts are proved:
 |---|---|
 | **Kept** | P9.1 to P9.4, P9.6, P9.8 to P9.8b, P9.9, P9.10, P6.9a to P6.9h; P9.20 to P9.32; P6.3; P6.8 (rewritten as P9.58) |
 | **Changed** | P9.6 (two choices), P9.10 (no copy), P6.9a (the workbook choice), P6.4 to P6.7 |
-| **Added** | P9.40 to P9.59 (9A's additions and 9D); H0 from P9.70; 9C and 9E to 9H when each is filed, from the next free id after H0; Phase 10 as P10.x when H1 is filed |
+| **Added** | P9.40 to P9.59 (9A's additions and 9D); H0 from P9.70; 9G as P9.60 to P9.69 with their letters (28 tasks), the free ids between 9D and H0, filed by P9.60 on the owner's yes of 9 Dec 2026 (OD-132), a departure from "after H0"; 9C, 9E, 9F and 9H when each is filed, from the next free id after H0; Phase 10 as P10.x when H1 is filed. *(9 Dec 2026)* Was: "9C and 9E to 9H when each is filed", without 9G's ids |
 | **Dropped** | P9.5, P9.7, P9.7a, Part D's waiver, Part D stage 6, `data.relocate` |
 | **Renumbered** | The architect's P9.11 and P9.12 become P9.41 and P9.42; Part D's P6.10 becomes P9.57; P6.2b to P6.2d become P9.43, P9.44, P9.46 and P9.50 |
 
@@ -3669,7 +3673,7 @@ Each stage merges on its own branch or branches with its behaviour off, until it
 | 6 | **H0 Seams** (during the gate) | 20 | Nothing visible; one PC sturdier; the groundwork for 9E and Phase 10 | None needed | Two-session tests first; every existing test unedited |
 | 7 | **9E Join and look** | 34 | Way 3, looking | `cloudSharing` | The placement list pins every channel; cloud reads off the main thread |
 | 8 | **9F The pen** | 22 | Way 3 in full | `cloudPen` | A superseded PC loses alone; a smoke run with two copies |
-| 9 | **9G Mac** (after A13) | 8 | Ways 1 to 3 on a Mac | Packaging only | The Windows installer untouched; a Mac Installer pass |
+| 9 | **9G Mac** (now, on the owner's yes of 9 Dec 2026, OD-132; signed ad hoc until A13) | 28 | Way 1 on a Mac now; way 2 on a Mac with P9.59's Installer pass; way 3 on a Mac after 9E and 9F | None: Mac-only packaging, run-time fixes behind `darwin`, and the display work | Windows untouched, each task with its Windows proof, and the smoke and a `dist:win:linux` Build pass at the 9G merge; the Mac Installer pass, P9.69. *(9 Dec 2026)* Was: "**9G Mac** (after A13)", 8, "Ways 1 to 3 on a Mac", "Packaging only", "The Windows installer untouched; a Mac Installer pass" |
 | 10 | **9H Locked** | 30 | Only a password opens the data | `lockedByPassword`, then a setting | Its own way back; after 9E, so that slots travel |
 | 11 | **Phase 10 Host** (H1 to H5) | 72 | Way 4 | `practiceHost`, then the per-practice setting, off | No listener unless on; the parity test; the entry gates of §59.9 |
 | 12 | **H6 NAS host** | 14 | Way 4 on the NAS | `practiceHost` | Gated (§59.1) |
@@ -3677,6 +3681,8 @@ Each stage merges on its own branch or branches with its behaviour off, until it
 The owner's "the cloud folder now, the host later" is kept: 9A to 9C, then the gate. 9D and H0 fill the gate's fortnight because neither depends on its outcome, and H0 is wanted by both 9E and Phase 10, so a change of course after the gate loses nothing.
 
 **24 Nov 2026:** the owner said yes to 9D now ("Yes, build 9D now.", OD-113), ahead of 9C and the gate, which it doesn't depend on; its tasks are filed in `06_Plan.md` Phase 9, block 9D (with P6.3 to P6.8 and P6.33 in 6A), and it stays behind `networkFolders` until P9.59's Installer pass with two PCs on A14's NAS. 9C, the gate and 9E onward still wait for his yes.
+
+**9 Dec 2026:** the owner said yes to 9G now ("keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements", then "This is a m4 max macbook, recognise this macbook"; OD-132), ahead of A13, 9C and the gate: one app for Apple silicon, signed ad hoc until A13, with Windows kept exactly as it is. Its tasks are filed in `06_Plan.md` Phase 9, block 9G (P9.60 to P9.69). 9C, the gate, 9E, 9F and 9H still wait for his yes.
 
 ### 61.2 The gates between stages
 
@@ -3725,7 +3731,7 @@ About 77 tasks finish ways 1 and 2 (9A to 9D); about 160 finish ways 1 to 3 with
 | 10 | 2, 3 | An older copy is put in place of the data | Refused | "This PC has seen newer data than the folder now holds…" |
 | 11 | 2 | A second PC starts on the folder for the first time | Asks for the recovery sheet; writes the key to its own PC folder; starts its own audit stretch | The unlock window, as today, and one notice about the audit log |
 | 12 | 2 | Backups on the same NAS volume as the data | Warns | "Your backups are on the same disk as the practice's data." |
-| 13 | 2 | A Mac on a mounted share, before 9G | Unit-tested only | Not offered on a Mac until 9G |
+| 13 | 2 | A Mac on a mounted share, before P9.59's Installer pass includes the Mac | Unit-tested only | Not offered on a Mac until P9.59's Installer pass includes the owner's Mac (OD-132). *(9 Dec 2026)* Was: "before 9G"; "Not offered on a Mac until 9G" |
 | 14 | 3 | Each of Part D's rows 14 to 29 | As §48 | As §48 |
 | 15 | 3 | A snapshot that OneDrive must first download | Read in a utility process with a time limit, into a local staging folder | "Waiting for OneDrive to download the practice's newest data." The app stays responsive |
 | 16 | 3 | iCloud Drive chosen | Asks a partner to confirm the firm's adviser approved the account | The question, and a line in the guide |
@@ -3752,7 +3758,7 @@ Decided on the owner's instruction of 16 November 2026 ("use your best judgement
 |---|---|---|---|
 | OD-100 | The four ways of §55, chosen per practice; one installer and one code base | `01_PRD.md` §7: "multi-PC shared database", "server mode" and "cloud storage or sync" become the four ways, with their limits | |
 | OD-101 | The way is kept per PC and account in `data-mode.json` in the PC folder. The pointer stays version 1 and is never rewritten. With no file, the way is derived from the root. Source-only overrides for tests | 07 §15.6; the architect's version 2 pointer | |
-| OD-102 | The order of §61: 9A, 9B, 9C; 9D and H0 during the cloud gate; 9E and 9F if the gate's numbers pass; 9G after A13; 9H; Phase 10 after its entry gates; H6 last | §39.2; §53.14's placement | **Yes**: the network folder first, or the host before the pen |
+| OD-102 | The order of §61: 9A, 9B, 9C; 9D and H0 during the cloud gate; 9E and 9F if the gate's numbers pass; 9G after A13; 9H; Phase 10 after its entry gates; H6 last. *(9 Dec 2026, OD-132; pass 347, R7)* "9G after A13" is superseded for an ad hoc build: 9G is built now, signed ad hoc; a signed, notarised release still needs A13 | §39.2; §53.14's placement | **Yes**: the network folder first, or the host before the pen |
 | OD-103 | Ways 3 and 4 are both built. The cloud gate is evidence, no longer a fork. Part D stage 6 is dropped | OD-83, OD-84; §39.2, §39.5 | |
 | OD-104 | No practice is in use, so the checked copy and the waiver go; the stop stays | OD-82 | |
 | OD-105 | Changing way or place goes through backup and restore, never a file move. P6.5 makes a new practice in a network folder, or opens the one there | 07 §15.4, §15.5; P6.4 to P6.7 | **Yes**, for a one-click move |
@@ -3775,9 +3781,9 @@ After A9 in `06_Plan.md`'s *Owner actions*. A10 to A13 are Part D's, restated.
 - **A10** Confirm the `CLAUDE.md` wording of OD-113 (with OD-90 and OD-98) before any code task of Parts D to F.
 - **A11** Installer passes on Windows: one PC for 9A and 9B; two PCs sharing one OneDrive folder for the cloud gate and 9F. The one-PC checks also run on GitHub's Windows machine (P9.9a, `.github/workflows/windows-acceptance.yml`), with Defender on and OneDrive simulated (its variables, folders and registry keys; no OneDrive client); a real OneDrive client and the two-PC part stay the owner's.
 - **A12** Have a solicitor confirm the privacy notice's wording for each way, the position on iCloud Drive, and that the guide should ask for a business cloud account with a data-processing agreement.
-- **A13** An Apple Developer ID, before 9G.
+- **A13** An Apple Developer ID, for a signed, notarised Mac release, before any buyer gets the Mac app (§42.4); 9G's app, signed ad hoc for the owner's own Mac, doesn't wait for it (OD-132). *(9 Dec 2026)* Was: "An Apple Developer ID, before 9G."
 - **A14** (new) A NAS to test on, before 9D is switched on: an x86-64 Synology "Plus" (DS224+ class), which can later run H6.
-- **A15** (new) A spare Windows PC and a Mac for the Installer passes from 9D on.
+- **A15** (new) A spare Windows PC and a Mac for the Installer passes from 9D on. *(9 Dec 2026)* The Mac is the owner's MacBook Pro (M4 Max), for P9.69's Mac Installer pass and P9.59's pass on the share (OD-132).
 - **A16** (new) Decide whether licence keys carry a number of PCs and a binding to the practice (OD-109), before 9E.
 - **A4** (existing) SDST's written answer gates H3, and with it HMRC filing from a host's other PCs.
 

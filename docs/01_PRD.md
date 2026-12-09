@@ -651,7 +651,7 @@ From `recovered-from-claude-chat/RELEASE_PLAN.md`; status from code and `docs/PA
 | 2 | Remove what shouldn't ship (DID, ZK, experimental code) | Current |
 | 3 | Security, data integrity, licence | Current; vendor key id 0 trusted (pass 18) |
 | 4 | UX a practice needs (navigation, people, edit flows, notifications, risk, forecast, security, registers) | Current (passes 2–16) |
-| 5 | Windows build; Mac configured | Windows x64 installer built on Linux (passes 17, 19), unsigned. **Target:** CI workflow `.github/workflows/build.yml` run (reported never run); real-Windows install, upgrade and uninstall checks; macOS configured, not built (GAP-12) |
+| 5 | Windows build; Mac app built (9G), signed and notarised after A13 | Windows x64 installer built on Linux (passes 17, 19), unsigned. **Target:** CI workflow `.github/workflows/build.yml` run (reported never run); real-Windows install, upgrade and uninstall checks (GAP-12); the Mac app for Apple silicon, built by block 9G and signed ad hoc for the owner's own Mac (OD-132; GAP-28), then signed and notarised with an Apple Developer ID before any buyer gets it (A13). *(9 Dec 2026)* Was: "Windows build; Mac configured" and "macOS configured, not built (GAP-12)". *(9 Dec 2026, pass 347, R5)* "(GAP-12)" is back after the CI run and the real-Windows checks, which are that gap (§10). Was: "real-Windows install, upgrade and uninstall checks; the Mac app" |
 | 6 | Prove it: pilot on the practice's own data, performance at a practice's full size (1,000 clients), restore / licence / vault drills | **Target**: no record of the pilot or drills in the repository (GAP-13) |
 | 7 | Release essentials: EULA, privacy notice, sales and renewal process, download page, support, guides, Companies House instructions | Guides and Companies House instructions written (`docs/`); EULA and privacy notice are **DRAFT for a solicitor's review** (`docs/legal/`); download page not in the repository. **Target:** solicitor review and publication (GAP-01, GAP-10) |
 
@@ -684,7 +684,7 @@ None of these is built. Each is a deliberate non-goal for this release unless `0
 | **Mobile apps; a browser-hosted version** | Only Electron targets in `electron-builder.yml`; `src/renderer/src/demo/backend.ts` is a development demo, not a product |
 | **Automatic updates / update feed** | `publish: null` (`electron-builder.yml:52`) |
 | **Code signing (this release)** | Signing step present and off (`electron-builder.yml`, `win`) |
-| **Windows ARM64; macOS release; Linux release** | `arch: x64` only; macOS configured, not built; no Linux target |
+| **Windows ARM64; an Intel or universal macOS build; Linux release** | `arch: x64` only on Windows; macOS on Apple silicon only, built by block 9G (OD-132) and signed ad hoc until A13, with no Intel (x64) and no universal build; no Linux target. *(9 Dec 2026)* Was: "**Windows ARM64; macOS release; Linux release**", "`arch: x64` only; macOS configured, not built; no Linux target" |
 | **Cloud or hosted AI** | Assistant is Ollama on `127.0.0.1` only (`ollama.ts`) |
 | **Telemetry, analytics, crash or problem-report upload** | Crash reports saved locally, uploading off (`crash-reports.ts`); problem-report emailing not ported |
 | **Single sign-on and passkeys** | Not built. Sign-in is a password with an optional second factor (TOTP), built under OD-33 (b), below (GAP-06, closed) |
@@ -800,6 +800,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-25 | A NAS's second PC forfeits its trial: it counts the shared folder's licence copies as tampered | Shared licence copies carry keys only (OD-109; P9.47, P9.47a, block 9D) |
 | GAP-26 | A second PC on a network root appends audit entries the first PC reports as changed | Each PC keys its own audit stretches with a key in its PC folder (OD-108; block 9D) |
 | GAP-27 | A share mounted on a Mac counts as a local folder, so none of the network folder's rules apply to it | Count a mounted share as a network folder (P9.45, block 9D) |
+| GAP-28 | No Mac app: the Mac build is configured but never built, lists an Intel image the owner's Apple-silicon Mac doesn't need, and nothing checks a Mac app or recognises a Mac's displays (opened 9 Dec 2026, OD-132) | Block 9G (P9.60–P9.69): one Apple-silicon app, signed ad hoc until A13. Open until P9.69's Mac Installer pass on the owner's M4 Max passes its lines 1 to 7 and 9 to 13 |
 
 GAP-16 to GAP-18 come from Part B of `docs/07_Onboarding_Corrections.md` (the data folder, the Companies House watch and the vault at first run; P6.31).
 

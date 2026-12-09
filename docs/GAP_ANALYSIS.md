@@ -171,6 +171,10 @@ The owner's requests for several PCs and for the data closing after the last sig
 
 GAP-TRD-19 (`04_TRD.md` §10.4): Ollama's loopback address has no authentication, so any program listening on 127.0.0.1:11434 would have been sent the redacted practice context. P2.50 accepted it; under OD-17 (b) the owner chose to verify the responder instead. **Closed** by P3.21a and P3.21b: the main process checks that the listening process's program is Ollama in a known place and that `/api/version` answers as Ollama does, and sends nothing otherwise (the status `not_verified`).
 
+### Found later: the Mac app (9 Dec 2026)
+
+The owner's request of 9 Dec 2026 for one Mac app, for his MacBook Pro with M4 Max and its displays, with Windows kept exactly as it is (OD-132), raised a gap this analysis predates: GAP-28 in `01_PRD.md` §10, **no Mac app**. The Mac build was configured but never built (`electron-builder.yml`'s `mac:` section; the workflow's `mac` job switched off), it listed an Intel image that an Apple-silicon Mac doesn't need, and nothing checked a Mac app or recognised a Mac's displays. Its fix is block 9G of `06_Plan.md` Phase 9 (P9.60 to P9.69): one app for Apple silicon, signed ad hoc until A13, recognising the Mac and its displays at run time. **Open** until P9.69's Mac Installer pass on the owner's M4 Max passes its lines 1 to 7 and 9 to 13; a failure on another line is filed as a lettered task and doesn't hold it open. A signed, notarised release for buyers still needs A13 (`07_Onboarding_Corrections.md` §42.4).
+
 ---
 
 ## 4. What this means for the plan
