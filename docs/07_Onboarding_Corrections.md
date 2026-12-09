@@ -2444,7 +2444,7 @@ Decided on the owner's instruction of 15 November 2026 ("use your best judgement
 | OD-85 | Each PC is given the database key once, from the recovery sheet, by a partner. No key file is ever in the cloud folder. From stage 3 a PC also needs a partner's approval, and only editing PCs hold the outside key | OD-26 (a) stands and now covers cloud folders. The first draft's "joining by approval" moves from stage 6 to stage 3 | Yes: a partner types the sheet on each PC |
 | OD-86 | The audit log is keyed per PC, in stretches; snapshots are signed by the PC that published them; there is no shared audit key. A restore from another PC starts a new stretch, in stage 1 | Refines OD-12: "keyed by the PC that wrote the entry". Replaces the first draft's shared key | Yes |
 | OD-87 | A shared practice needs a licence key not bound to one machine. The licence state never travels; the trial's start does, earliest wins. No limit on PCs per key is designed | 07 §15.3 item 6 | Yes: it is the vendor's commercial decision |
-| OD-88 | The cloud folder must be on a business account with a data-processing agreement, confirmed by the firm's adviser. OneDrive is the folder to use where Windows and Mac are mixed. The Mac build needs the owner's Apple Developer ID | `01_PRD.md` §7 "macOS release", at stage 5 | Yes |
+| OD-88 | The cloud folder must be on a business account with a data-processing agreement, confirmed by the firm's adviser. OneDrive is the folder to use where Windows and Mac are mixed. The Mac build needs the owner's Apple Developer ID. *(9 Dec 2026, OD-132; pass 347, R7)* Superseded for an ad hoc build: block 9G builds the Mac app now, signed ad hoc; a signed, notarised release still needs A13 | `01_PRD.md` §7 "macOS release", at stage 5 | Yes |
 | OD-89 | The first-run order of §41 | 07 §15.5: step 0 follows the question | |
 | OD-90 | Stage 1 is built now, as a third exception in `CLAUDE.md`. The guard, the copy and the audit fix stop data loss in an app that is already in use, on the ground OD-29 (a) used; the first screen is the owner's own request. Later stages wait for P1.5 and P2.53 | `CLAUDE.md`, *Core Workflow Constraints* | **Yes, and it needs his own yes first.** `CLAUDE.md` is the owner's rule file and says "forbidden". P9.1 does not start until he has confirmed the wording |
 | OD-91 | Stage 3 is not switched on without: approval of PCs, removing a PC, changing the practice's key, the 14-day rule, and the outside key kept off PCs that look | The first draft left revoking a PC to stage 6 | Yes: he may accept "take away the folder" as enough, and save about 8 tasks |
@@ -3340,6 +3340,8 @@ One signed and notarised build (A13, 9G), because the Keychain ties what it seal
 
 Ready-made builds of the database module (12.11.1) exist for Electron 42 on Mac arm64 and x64; the feasibility review fetched them. Proving them in an installed app is 9G's first task.
 
+*(9 Dec 2026, OD-132; pass 347, R6)* P9.62b fetches the darwin-arm64 build and checks it; P9.69 proves it in the installed app; no x64 build is made (9G's first task is P9.60, the records).
+
 ### 56.6 The licence
 
 | Way | Keys | The sealed state | The trial |
@@ -3756,7 +3758,7 @@ Decided on the owner's instruction of 16 November 2026 ("use your best judgement
 |---|---|---|---|
 | OD-100 | The four ways of §55, chosen per practice; one installer and one code base | `01_PRD.md` §7: "multi-PC shared database", "server mode" and "cloud storage or sync" become the four ways, with their limits | |
 | OD-101 | The way is kept per PC and account in `data-mode.json` in the PC folder. The pointer stays version 1 and is never rewritten. With no file, the way is derived from the root. Source-only overrides for tests | 07 §15.6; the architect's version 2 pointer | |
-| OD-102 | The order of §61: 9A, 9B, 9C; 9D and H0 during the cloud gate; 9E and 9F if the gate's numbers pass; 9G after A13; 9H; Phase 10 after its entry gates; H6 last | §39.2; §53.14's placement | **Yes**: the network folder first, or the host before the pen |
+| OD-102 | The order of §61: 9A, 9B, 9C; 9D and H0 during the cloud gate; 9E and 9F if the gate's numbers pass; 9G after A13; 9H; Phase 10 after its entry gates; H6 last. *(9 Dec 2026, OD-132; pass 347, R7)* "9G after A13" is superseded for an ad hoc build: 9G is built now, signed ad hoc; a signed, notarised release still needs A13 | §39.2; §53.14's placement | **Yes**: the network folder first, or the host before the pen |
 | OD-103 | Ways 3 and 4 are both built. The cloud gate is evidence, no longer a fork. Part D stage 6 is dropped | OD-83, OD-84; §39.2, §39.5 | |
 | OD-104 | No practice is in use, so the checked copy and the waiver go; the stop stays | OD-82 | |
 | OD-105 | Changing way or place goes through backup and restore, never a file move. P6.5 makes a new practice in a network folder, or opens the one there | 07 §15.4, §15.5; P6.4 to P6.7 | **Yes**, for a one-click move |
