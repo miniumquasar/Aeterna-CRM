@@ -153,7 +153,7 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 | A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59, after P9.69 | The owner's Installer pass with two PCs and his Mac on the NAS. (9 Dec 2026, OD-132.) Was: "P9.59", "The owner's Installer pass with two PCs on the NAS" |
 | The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*) |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E, 9F and 9H, Phase 10's host (none filed); 9G has it (OD-132) | His yes, recorded under OD-113. (9 Dec 2026.) Was: "9C, the cloud gate, 9E onward, Phase 10's host (none filed)" |
-| OD-123 and OD-125 to OD-130 | Nothing waits on them | His answers (*Questions for the owner*) |
+| OD-123, OD-125 to OD-130 and OD-133 | Nothing waits on them (on OD-133, only the parked Touch ID row) | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them" |
 | GitHub's billing, or the owner's Windows PC (OD-131) | Runs on GitHub: the installer and release CI (P4.31, P4.32), *Windows acceptance*, P8.96 | The payment fixed, or the checks and `npm run dist:win` on his PC (`RELEASING.md` §2) |
 | A19, partly done: the share link deleted (6 December) | No task; a possible breach report for the practice | The owner's check of the conversation and of the release-plan artifact's sharing, recorded (`06_Plan.md`, A19) |
 | A20, the repository's settings | No task yet; the `release` environment's code task is filed once it exists | Dependabot alerts and *Keep my email addresses private* now; the rest only with a paid plan or a public repository (`06_Plan.md`, A20) |
@@ -518,7 +518,9 @@ Merged on 7 December with pass 341's records, documents only: `fix/local-checks-
 `ci/local-checks-semgrep` is no longer checked out in any worktree (7 Dec 2026).
 `p4-b` now holds `ci/full-check-audits`, merged on 7 December after pass 344, so safe to delete, on GitHub and here (not deleted). (7 Dec 2026, merged.) Was: "not yet merged".
 
-**Decisions.** Every decision-table row but OD-123 and OD-125 to OD-130 is decided (*Questions for the owner*). OD-54 was signed off on 23 November 2026 (A17), and the owner said yes to block 9D on 24 November 2026 (OD-113).
+**Decisions.** Every decision-table row but OD-123, OD-125 to OD-130 and OD-133 is decided (*Questions for the owner*).
+OD-54 was signed off on 23 November 2026 (A17), the owner said yes to block 9D on 24 November 2026 (OD-113), and to block 9G on 9 December 2026 (OD-132).
+(9 Dec 2026, pass 347, R3.) Was: "Every decision-table row but OD-123 and OD-125 to OD-130 is decided" and "and the owner said yes to block 9D on 24 November 2026 (OD-113)."
 
 ## Loose ends
 
