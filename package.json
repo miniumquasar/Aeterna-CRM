@@ -26,6 +26,7 @@
     "dist:win": "npm run build && electron-builder --win --publish never && npm run release:checksums",
     "dist:win:linux": "node scripts/release/build-win-on-linux.mjs",
     "dist:mac": "npm run typecheck && npm run lint && electron-vite build && electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never && node scripts/release/mac-app-check.mjs && npm run release:checksums",
+    "dist:mac:linux": "node scripts/release/build-mac-on-linux.mjs",
     "dist:unpack": "electron-vite build && electron-builder --dir --publish never",
     "release:checksums": "node scripts/release/checksums.mjs release",
     "release:tamper-check": "node scripts/release/asar-tamper-check.mjs",

@@ -2,17 +2,20 @@
  * The release domain: the Mac app (block 9G, OD-132; docs/06_Plan.md P9.62). scripts/release/mac-app-check.mjs judges
  * a built .app by reading its files, so a made-up one of plain files stands in for it here: nothing in this file needs
  * a Mac, runs a Mac program or signs anything. The tamper check and the SBOM find the app in a Mac's layout as well as
- * in Windows' and Linux's (P9.62a).
+ * in Windows' and Linux's (P9.62a). scripts/release/build-mac-on-linux.mjs builds the app on Linux, unsigned (P9.62b):
+ * its commands are pinned here, and that it starts no signing tool; the build itself is run by hand, once a branch.
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { APP_ID, PRODUCT_NAME } from '@shared/product'
 // @ts-expect-error — a plain .mjs script
 import { defaultAppDir, findApp } from '../../../scripts/release/asar-tamper-check.mjs'
+// @ts-expect-error — a plain .mjs script
+import { builderArgs, machOFiles, ownerSteps, prebuildArgs, PROGRAMS, refusal, TAR, tarArgs, tarballName } from '../../../scripts/release/build-mac-on-linux.mjs'
 // @ts-expect-error — a plain .mjs script
 import { SENTINEL } from '../../../scripts/release/fuses.mjs'
 // @ts-expect-error — a plain .mjs script
@@ -444,6 +447,103 @@ describe('where the SBOM finds the archive (scripts/release/sbom.mjs)', () => {
   })
 })
 
+describe('the Linux-hosted Mac build (scripts/release/build-mac-on-linux.mjs)', () => {
+  const script = read('scripts/release/build-mac-on-linux.mjs')
+  /** The script without its comments: what it does, not what it says. */
+  const code = script.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const tarball = `${PRODUCT_NAME} 5.1.0 arm64 unsigned.tar.gz`
+
+  it('runs on Linux only, and sends a Mac to dist:mac', () => {
+    expect(refusal('linux')).toBeNull()
+    expect(refusal('darwin')).toContain('On a Mac, run npm run dist:mac')
+    expect(refusal('win32')).toContain('on Linux only')
+    expect(code).toContain('const refused = refusal(process.platform)\n  if (refused) fail(refused)')
+  })
+
+  it('fetches the database module’s Mac arm64 build for this Electron into a staging copy of its own, never into node_modules', () => {
+    expect(prebuildArgs('/x/prebuild-install/bin.js', '42.11.18')).toEqual(['/x/prebuild-install/bin.js', '--runtime', 'electron', '--target', '42.11.18', '--platform', 'darwin', '--arch', 'arm64', '--verbose'])
+    expect(code).toContain('run(process.execPath, prebuildArgs(prebuildInstall, electronVersion), { cwd: stagedModule,')
+    expect(code).toContain("const stage = join(releaseDir, '.mac-stage')")
+    expect(script).not.toContain('.win-stage')
+    expect(code).toContain('The module in node_modules is no longer the Linux build')
+    expect(code).toContain('The module in node_modules changed during the build')
+  })
+
+  it('packages the app folder for arm64 alone, unsigned, with the fuse step kept from signing and the notices hook by its full path', () => {
+    const where = { repo: ROOT, stage: join(ROOT, 'release', '.mac-stage'), releaseDir: join(ROOT, 'release') }
+    const args = builderArgs(where) as string[]
+    expect(args).toEqual([
+      'electron-builder', '--mac', 'dir', '--arm64', '--publish', 'never',
+      '--projectDir', where.stage,
+      '--config', join(where.stage, 'electron-builder.yml'),
+      '-c.npmRebuild=false',
+      '-c.mac.notarize=false',
+      '-c.electronFuses.resetAdHocDarwinSignature=false',
+      `-c.afterPack=${join(ROOT, 'scripts', 'release', 'notices.mjs')}`,
+      `-c.directories.output=${where.releaseDir}`
+    ])
+    expect(isAbsolute((args.find((arg) => arg.startsWith('-c.afterPack=')) ?? '').slice('-c.afterPack='.length))).toBe(true)
+    expect(code).toContain("run('npx', builderArgs({ repo: root, stage, releaseDir }), { cwd: stage, env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' } })")
+    // Only this run turns the fuse step's re-signing off: on a Mac, electron-builder.yml still asks for it.
+    expect(read('electron-builder.yml')).toMatch(/^ {2}resetAdHocDarwinSignature: true\b/m)
+  })
+
+  it('judges the app by its files alone, and wants every Mach-O file in it for arm64 and nothing else', () => {
+    expect(code).toContain("macAppProblems(app, { appId, version: pkg.version, productName: pkg.productName }, { platform: 'linux' })")
+    expect(code).toContain("if (file.archs.join() !== 'arm64') problems.push(`Not for arm64 alone: ${file.path} (${file.archs.join(', ')})`)")
+    const app = fakeApp({ program: 'x64' })
+    // The start of a file that is no program (a Java class begins as a many-processor Mac file does).
+    writeFileSync(join(app, 'Contents', 'Resources', 'Odd.class'), Buffer.from('cafebabe0000ffff', 'hex'))
+    // A framework's binary is reached through a symlink as well; it is listed once, where it really is.
+    if (process.platform !== 'win32') symlinkSync('Electron Framework.framework', join(app, 'Contents', 'Frameworks', 'Current'))
+    expect(machOFiles(app)).toEqual([
+      { path: 'Contents/Frameworks/Electron Framework.framework/Electron Framework', archs: ['arm64'] },
+      { path: `Contents/MacOS/${PRODUCT_NAME}`, archs: ['x64'] },
+      { path: `Contents/Resources/app.asar.unpacked/${MODULE}`, archs: ['arm64'] }
+    ])
+  })
+
+  it('packs the app with the system’s own tar, names it unsigned, and writes its SHA-256 beside it', () => {
+    expect(TAR).toBe('/usr/bin/tar')
+    expect(tarballName(PRODUCT_NAME, '5.1.0')).toBe(tarball)
+    expect(tarArgs('/r/app.tar.gz', '/r/mac-arm64', PRODUCT_NAME)).toEqual(['-czf', '/r/app.tar.gz', '-C', '/r/mac-arm64', `${PRODUCT_NAME}.app`])
+    expect(code).toContain('run(TAR, tarArgs(packed, appDir, pkg.productName))')
+    expect(code).toContain('writeFileSync(`${packed}.sha256`, `${hash}  ${tarball}\\n`)')
+  })
+
+  it('starts npx, this Node and /usr/bin/tar and nothing else: no signing tool, whatever is on PATH', () => {
+    expect(PROGRAMS).toEqual(['npx', process.execPath, '/usr/bin/tar'])
+    expect(Object.isFrozen(PROGRAMS)).toBe(true)
+    // One place starts a program, and it refuses a program that is not one of the three before it does.
+    // (A bare name: the one import below is all the script takes from child_process, and a pattern's own .exec( starts nothing.)
+    expect(code.match(/child_process/g)).toHaveLength(1)
+    expect(code).toContain("import { spawnSync } from 'node:child_process'")
+    expect(code.match(/(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\(/g)).toEqual(['spawnSync('])
+    expect(code).toMatch(/if \(!PROGRAMS\.includes\(command\)\) fail\([^\n]*\n\s*console\.log\([^\n]*\n\s*const r = spawnSync\(command, args,/)
+    expect([...code.matchAll(/(?<!function )\brun\(([^,()]+),/g)].map((call) => call[1])).toEqual(["'npx'", 'process.execPath', "'npx'", 'TAR'])
+    // codesign is named in the lines printed for the owner and nowhere else in what the script does.
+    const outside = code.replace(/export function ownerSteps\([\s\S]*?\n}\n/, '')
+    expect(outside).not.toBe(code)
+    expect(outside).not.toMatch(/codesign/i)
+    expect(script).not.toMatch(/rcodesign/i)
+  })
+
+  it('prints the lines to run on the Mac, and runs none of them', () => {
+    expect(ownerSteps(PRODUCT_NAME, tarball)).toEqual([
+      'On the Mac, in Terminal, in the folder holding the two files:',
+      `  shasum -a 256 -c "${tarball}.sha256"`,
+      `  tar -xzf "${tarball}"`,
+      `  xattr -cr "${PRODUCT_NAME}.app" && codesign --force --deep --sign - "${PRODUCT_NAME}.app" && codesign --verify --deep --strict "${PRODUCT_NAME}.app"`,
+      `Then move ${PRODUCT_NAME}.app to Applications and open it.`,
+      'Until the last of those lines has run, macOS stops the app as it starts: setting the fuses changed the Electron Framework after it was signed.',
+      'Every new build needs the same lines again.'
+    ])
+    // Defined once and used once, to print.
+    expect(code.match(/\bownerSteps\(/g)).toHaveLength(2)
+    expect(code).toContain("console.log(ownerSteps(pkg.productName, tarball).join('\\n'))")
+  })
+})
+
 describe('the Mac scripts in package.json', () => {
   const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts
 
@@ -452,6 +552,10 @@ describe('the Mac scripts in package.json', () => {
       'npm run typecheck && npm run lint && electron-vite build && electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never && node scripts/release/mac-app-check.mjs && npm run release:checksums'
     )
     expect(scripts['release:mac-check']).toBe('node scripts/release/mac-app-check.mjs')
+  })
+
+  it('builds the unsigned app on Linux with dist:mac:linux, a script of its own beside the Windows one', () => {
+    expect(scripts['dist:mac:linux']).toBe('node scripts/release/build-mac-on-linux.mjs')
   })
 
   it('leaves the Windows scripts and the shared release scripts exactly as they were', () => {
