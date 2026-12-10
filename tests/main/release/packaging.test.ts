@@ -156,10 +156,10 @@ describe('build/installer.nsh', () => {
   })
 })
 
-describe('the Mac set-up (configured, not built)', () => {
+describe('the Mac set-up (one Apple-silicon disk image)', () => {
   const mac = section('mac')
-  it('makes a disk image for Apple silicon and for Intel', () => {
-    expect(mac).toMatch(/^\s+- target: dmg\n\s+arch:\n\s+- arm64\n\s+- x64$/m)
+  it('makes one disk image, for Apple silicon', () => {
+    expect(mac).toMatch(/^\s+- target: dmg\n\s+arch:\n\s+- arm64\n(?!\s+- )/m)
   })
 
   it('uses the hardened runtime with the entitlements file, the Mac icon, and notarisation from the environment', () => {
