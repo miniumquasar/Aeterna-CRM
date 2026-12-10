@@ -2,8 +2,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { useAuditKey } from '@main/access/audit'
+import { AUDIT_KEY_FILE, lockedNotice, startAuditKey, type AuditKeyStartup } from '@main/access/audit-key'
 import { otherAccount, thisComputer } from '@main/app/os-words'
 import { KeyFileError, createDatabaseKey, lockedKeyMessage, readDatabaseKey, useKeyProtector, type KeyProtector } from '@main/db/key-file'
+import { createTestDb } from '../../helpers/db'
 
 /**
  * The words that name the computer and its accounts in the main process's
@@ -20,6 +23,7 @@ function tempDir(): string {
 }
 afterEach(() => {
   useKeyProtector(null)
+  useAuditKey(null)
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
@@ -125,6 +129,59 @@ describe('the locked database key’s message', () => {
       // Off a Mac (where the tests run for the Windows build) that is the sentence from before the Mac build.
       if (process.platform !== 'darwin') expect((err as KeyFileError).message).toBe(windowsLockedKeyMessage(file))
     }
+    expect(readFileSync(file).equals(before)).toBe(true)
+  })
+})
+
+/** The notice src/main/access/audit-key.ts held as LOCKED_NOTICE before the Mac build (to 28392e8), byte for byte. */
+const WINDOWS_LOCKED_NOTICE =
+  'The audit log’s key couldn’t be opened on this PC (it was protected by another Windows account or another computer, or its file is damaged). ' +
+  'The audit log still works, but its keyed entries can’t be checked here. The key file has not been changed.'
+
+describe('the audit key’s locked notice', () => {
+  it('is today’s sentence, byte for byte, on Windows and every platform but a Mac', () => {
+    for (const platform of NOT_A_MAC) expect(lockedNotice(platform)).toBe(WINDOWS_LOCKED_NOTICE)
+  })
+
+  it('names the Mac, its account and its Keychain on a Mac', () => {
+    expect(lockedNotice('darwin')).toBe(
+      'The audit log’s key couldn’t be opened on this Mac (it was protected by another Mac user account or another computer, ' +
+        'or the Mac’s Keychain didn’t let this copy of the app read it, or its file is damaged). ' +
+        'The audit log still works, but its keyed entries can’t be checked here. The key file has not been changed.'
+    )
+    expect(lockedNotice('darwin')).not.toMatch(/Windows|\bPC\b/)
+  })
+
+  it('answers for the running platform when none is given', () => {
+    expect(lockedNotice()).toBe(lockedNotice(process.platform))
+  })
+
+  it('is the warning start-up gives for a key file another account sealed, in a local data folder and on a network folder', () => {
+    const { db } = createTestDb()
+    const file = join(tempDir(), AUDIT_KEY_FILE)
+    const notices: Array<[string, string]> = []
+    const deps: AuditKeyStartup = {
+      db,
+      file,
+      protector: fakeKeyStore('anna'),
+      now: new Date('2026-12-10T10:00:00Z'),
+      notice: (level, message) => notices.push([level, message]),
+      line: () => {}
+    }
+    expect(startAuditKey(deps)).toMatchObject({ state: 'keyed', created: true })
+    expect(notices).toEqual([])
+    const before = readFileSync(file)
+
+    const ben = fakeKeyStore('ben') // another account's key store
+    expect(startAuditKey({ ...deps, protector: ben })).toEqual({ state: 'locked' })
+    expect(startAuditKey({ ...deps, protector: ben, network: { pc: { pcId: 'A'.repeat(26), pc: 'PC-A' }, newLease: true } })).toEqual({ state: 'locked' })
+
+    expect(notices).toEqual([
+      ['warning', lockedNotice(process.platform)],
+      ['warning', lockedNotice(process.platform)]
+    ])
+    // Off a Mac (where the tests run for the Windows build) that is the notice from before the Mac build.
+    if (process.platform !== 'darwin') expect(notices.map(([, message]) => message)).toEqual([WINDOWS_LOCKED_NOTICE, WINDOWS_LOCKED_NOTICE])
     expect(readFileSync(file).equals(before)).toBe(true)
   })
 })
