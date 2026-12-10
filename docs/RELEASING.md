@@ -51,6 +51,11 @@ Since OD-131 (the owner, 6 December 2026: "Local only (Recommended)") the workfl
 
 This is not a release: no buyer gets the Mac app until it is signed and notarised (§5; A13 in `06_Plan.md`). `npm run release:mac-check` runs the app check alone, on `release/mac-arm64/AETERNA CRM.app` or on the `.app` whose path it is given.
 
+**The tamper check and the SBOM for the Mac app.** Both run from the folder that holds the code (a source checkout or the unzipped copy), not from the installed app.
+
+- **The tamper check, on the Mac only:** `npm run release:tamper-check -- release/mac-arm64`. With no folder it looks there on a Mac; it also takes the `.app`'s own path, and it refuses a folder holding more than one `.app` rather than check one by guess. It copies the app to a temporary folder and starts the copy twice, as §3's step 6 says, so it needs the Mac: it starts the app. It never runs on Linux against a Mac build, where it stops with `No app executable in …` and starts nothing. It signs nothing.
+- **The SBOM, on any system that holds the built app and an installed `node_modules`:** `node scripts/release/sbom.mjs "release/mac-arm64/AETERNA CRM.app" release` (or `release/mac-arm64`, the folder holding the one `.app`). It only reads the app's archive.
+
 **The icons.** All come from one piece of artwork, `build/icon.svg`. After changing it, `npm run icons` draws it with Electron off screen and writes `build/icon.png` (1024 px), `build/icon.ico` (16 to 256 px, each drawn at its own size), `build/icon.icns` (the tile on Apple's grid), and the installer's sidebar and header pictures. Check them in: a normal build never runs it.
 
 ## 3. Checking a build before publishing it
