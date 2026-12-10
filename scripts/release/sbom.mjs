@@ -5,6 +5,7 @@
  *
  *   node scripts/release/sbom.mjs <unpacked app folder> <output folder>
  *   e.g. node scripts/release/sbom.mjs release/win-unpacked release
+ *        node scripts/release/sbom.mjs "release/mac-arm64/AETERNA CRM.app" release   (a Mac app, or the folder holding it)
  *
  * It writes "<product name> <version> SBOM.cdx.json" there ("AETERNA CRM 5.1.0 SBOM.cdx.json"), named as the
  * installer is ("AETERNA CRM Setup 5.1.0.exe").
@@ -27,7 +28,7 @@
  * "required", whatever npm said of the copy it described ("optional" and development for what only dev tools use).
  */
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -212,6 +213,21 @@ export function shippedPackages(asarPath, root = ROOT) {
   }
 }
 
+/**
+ * The archive of an unpacked app, wherever its system keeps it: <folder>/resources/app.asar (Windows and Linux,
+ * looked for first), a Mac app's Contents/Resources/app.asar, or that of the one .app the folder holds.
+ * @param {string} appDir an unpacked app folder, a .app, or a folder holding exactly one .app
+ * @returns {string}
+ */
+export function asarPathIn(appDir) {
+  const dir = resolve(appDir)
+  const apps = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.app')) : []
+  const places = [join(dir, 'resources', 'app.asar'), join(dir, 'Contents', 'Resources', 'app.asar'), ...(apps.length === 1 ? [join(dir, apps[0], 'Contents', 'Resources', 'app.asar')] : [])]
+  const found = places.find((place) => existsSync(place))
+  if (!found) throw new Error(`No app.asar found in ${dir}: it is neither an unpacked app (resources/app.asar), a Mac app (Contents/Resources/app.asar) nor a folder holding one .app`)
+  return found
+}
+
 function main() {
   const [appDir, outDir] = process.argv.slice(2)
   if (!appDir || !outDir) {
@@ -229,7 +245,7 @@ function main() {
   /** @type {Bom} */
   const whole = JSON.parse(r.stdout)
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  const { packed, electron, bundled } = shippedPackages(join(resolve(appDir), 'resources', 'app.asar'))
+  const { packed, electron, bundled } = shippedPackages(asarPathIn(appDir))
   const bom = shippedBom(whole, [...packed, electron, ...bundled], { type: 'application', name: pkg.productName, version: pkg.version })
   const out = join(resolve(outDir), `${pkg.productName} ${pkg.version} SBOM.cdx.json`)
   writeFileSync(out, `${JSON.stringify(bom, null, 2)}\n`)

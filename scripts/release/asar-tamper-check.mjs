@@ -5,6 +5,9 @@
  *
  *   npx electron-builder --dir                           (builds release/win-unpacked on Windows)
  *   node scripts/release/asar-tamper-check.mjs release/win-unpacked
+ *   npm run release:tamper-check -- release/mac-arm64    (on a Mac: the folder holding the one .app, or the .app itself)
+ *
+ * With no folder given it looks where this system's build lands (defaultAppDir).
  *
  * Whether the app's own code ran is asked with the start-up probe
  * (src/main/app/startup-probe.ts): started with --aeterna-startup-probe=<token>,
@@ -131,20 +134,43 @@ export function holdsProbe(asar) {
   return asar.subarray(start, start + size).includes(PROBE_SWITCH)
 }
 
-/** The app's program and its archive in an unpacked build. @param {string} dir @returns {{ exe: string, asar: string }} */
-function findApp(dir) {
-  if (process.platform === 'darwin') {
-    const app = readdirSync(dir).find((f) => f.endsWith('.app'))
-    if (!app) throw new Error(`No .app in ${dir}`)
-    const macos = join(dir, app, 'Contents', 'MacOS')
-    return { exe: join(macos, readdirSync(macos)[0]), asar: join(dir, app, 'Contents', 'Resources', 'app.asar') }
+/**
+ * Where a system's own build of the app lands, from the repository: electron-builder's folder for it.
+ * On a Mac that is the Apple-silicon one (release/mac-arm64); no Intel app is built (P9.61).
+ * @param {string} platform
+ * @returns {string}
+ */
+export function defaultAppDir(platform) {
+  return platform === 'win32' ? 'release/win-unpacked' : platform === 'darwin' ? 'release/mac-arm64' : 'release/linux-unpacked'
+}
+
+/**
+ * The app's program and its archive in an unpacked build. On a Mac the path is the .app itself, or a folder
+ * that holds exactly one: with more than one, which to check would be a guess, so it is refused.
+ * @param {string} dir
+ * @param {string} [platform] whose layout to look for: the system the check runs on, unless given
+ * @returns {{ exe: string, asar: string }}
+ */
+export function findApp(dir, platform = process.platform) {
+  if (platform === 'darwin') {
+    let app = dir
+    if (!basename(dir).endsWith('.app')) {
+      const apps = readdirSync(dir)
+        .filter((f) => f.endsWith('.app'))
+        .sort()
+      if (apps.length === 0) throw new Error(`No .app in ${dir}`)
+      if (apps.length > 1) throw new Error(`More than one .app in ${dir} (${apps.join(', ')}). Give the path of the one to check`)
+      app = join(dir, apps[0])
+    }
+    const macos = join(app, 'Contents', 'MacOS')
+    return { exe: join(macos, readdirSync(macos)[0]), asar: join(app, 'Contents', 'Resources', 'app.asar') }
   }
   const asar = join(dir, 'resources', 'app.asar')
   const skip = /^(chrome-sandbox|chrome_crashpad_handler|uninstall.*)$/i
   const exe = readdirSync(dir).find((f) => {
     const p = join(dir, f)
     if (!statSync(p).isFile() || skip.test(f)) return false
-    return process.platform === 'win32' ? f.toLowerCase().endsWith('.exe') : (statSync(p).mode & 0o111) !== 0 && !/\.(so|so\.\d+|bin|pak|dat|json)$/.test(f)
+    return platform === 'win32' ? f.toLowerCase().endsWith('.exe') : (statSync(p).mode & 0o111) !== 0 && !/\.(so|so\.\d+|bin|pak|dat|json)$/.test(f)
   })
   if (!exe) throw new Error(`No app executable in ${dir}`)
   return { exe: join(dir, exe), asar }
@@ -274,7 +300,11 @@ export function editedVerdict(platform, edited) {
  * The whole check on one unpacked build. Returns the exit code: 0 for a pass (on Linux, for
  * "not applicable"), 1 when the edited copy ran or nothing was proved. Throws when the build has
  * no probe or the control fails.
- * @param {string} dir
+ *
+ * The build is found as the system the check runs on lays it out (findApp's default), whatever
+ * `platform` is given: the copies are started here. `platform` only chooses how the edited copy's
+ * result is read (editedVerdict).
+ * @param {string} dir  the unpacked build; on a Mac, the .app or the folder holding it
  * @param {{ start?: Start, platform?: string, seconds?: number, say?: (text: string) => void }} [options]
  * @returns {Promise<number>}
  */
@@ -317,7 +347,7 @@ export async function check(dir, { start = spawn, platform = process.platform, s
 }
 
 async function main() {
-  const dir = resolve(process.argv[2] ?? (process.platform === 'win32' ? 'release/win-unpacked' : process.platform === 'darwin' ? 'release/mac' : 'release/linux-unpacked'))
+  const dir = resolve(process.argv[2] ?? defaultAppDir(process.platform))
   if (!existsSync(dir)) throw new Error(`${dir} not found — run "npx electron-builder --dir" first`)
   process.exitCode = await check(dir)
 }

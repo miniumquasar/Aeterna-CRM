@@ -1,7 +1,8 @@
 /**
  * The release domain: the Mac app (block 9G, OD-132; docs/06_Plan.md P9.62). scripts/release/mac-app-check.mjs judges
  * a built .app by reading its files, so a made-up one of plain files stands in for it here: nothing in this file needs
- * a Mac, runs a Mac program or signs anything.
+ * a Mac, runs a Mac program or signs anything. The tamper check and the SBOM find the app in a Mac's layout as well as
+ * in Windows' and Linux's (P9.62a).
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -11,9 +12,13 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { APP_ID, PRODUCT_NAME } from '@shared/product'
 // @ts-expect-error — a plain .mjs script
+import { defaultAppDir, findApp } from '../../../scripts/release/asar-tamper-check.mjs'
+// @ts-expect-error — a plain .mjs script
 import { SENTINEL } from '../../../scripts/release/fuses.mjs'
 // @ts-expect-error — a plain .mjs script
 import { asarHeaderHash, macAppProblems, plistProblems } from '../../../scripts/release/mac-app-check.mjs'
+// @ts-expect-error — a plain .mjs script
+import { asarPathIn } from '../../../scripts/release/sbom.mjs'
 
 const ROOT = resolve(__dirname, '../../..')
 const read = (f: string): string => readFileSync(join(ROOT, f), 'utf8')
@@ -356,6 +361,86 @@ describe('the check from the command line', () => {
   it('fails when there is no app at the path', () => {
     const missing = join(tempDir('mac-app-'), 'Nothing.app')
     expect(run(missing)).toEqual({ status: 1, out: `${missing} not found — build it first (npm run dist:mac), or give the .app's path\n` })
+  })
+})
+
+/** A made-up unpacked Windows or Linux build: the program among the files electron-builder puts beside it, and the archive. */
+function fakeUnpacked(name: string, program: string): string {
+  const dir = join(tempDir('unpacked-'), name)
+  mkdirSync(join(dir, 'resources'), { recursive: true })
+  for (const file of ['LICENSE.electron.txt', 'ffmpeg.dll', 'libffmpeg.so', 'resources.pak', 'chrome_crashpad_handler', 'chrome-sandbox', `Uninstall ${PRODUCT_NAME}.exe`, program]) {
+    writeFileSync(join(dir, file), file)
+  }
+  for (const file of ['chrome_crashpad_handler', 'chrome-sandbox', 'libffmpeg.so', program]) chmodSync(join(dir, file), 0o755)
+  writeFileSync(join(dir, 'resources', 'app.asar'), asar({ size: 32, unpacked: true }))
+  return dir
+}
+
+describe('where the tamper check looks for the app (scripts/release/asar-tamper-check.mjs)', () => {
+  const find = findApp as (dir: string, platform?: string) => { exe: string; asar: string }
+
+  it('looks, when no folder is given, where each system’s own build lands: on a Mac the Apple-silicon folder, and no Intel one', () => {
+    expect(defaultAppDir('win32')).toBe('release/win-unpacked')
+    expect(defaultAppDir('darwin')).toBe('release/mac-arm64')
+    expect(defaultAppDir('linux')).toBe('release/linux-unpacked')
+    expect(defaultAppDir('freebsd')).toBe('release/linux-unpacked')
+    const script = read('scripts/release/asar-tamper-check.mjs')
+    expect(script).toContain('const dir = resolve(process.argv[2] ?? defaultAppDir(process.platform))')
+    expect(script).not.toMatch(/'release\/mac'/)
+  })
+
+  it('on a Mac takes a .app as the app itself, or the one .app a folder holds', () => {
+    const app = fakeApp()
+    const found = { exe: join(app, 'Contents', 'MacOS', PRODUCT_NAME), asar: join(app, 'Contents', 'Resources', 'app.asar') }
+    expect(find(app, 'darwin')).toEqual(found)
+    expect(find(dirname(app), 'darwin')).toEqual(found)
+  })
+
+  it('on a Mac refuses a folder holding more than one .app, naming them, rather than check whichever comes first', () => {
+    const app = fakeApp()
+    mkdirSync(join(dirname(app), 'Another.app', 'Contents', 'MacOS'), { recursive: true })
+    expect(() => find(dirname(app), 'darwin')).toThrow(`More than one .app in ${dirname(app)} (${PRODUCT_NAME}.app, Another.app). Give the path of the one to check`)
+    expect(() => find(tempDir('no-app-'), 'darwin')).toThrow(/^No \.app in /)
+  })
+
+  it('on Windows finds the same program and archive as before, past the uninstaller', () => {
+    const dir = fakeUnpacked('win-unpacked', `${PRODUCT_NAME}.exe`)
+    expect(find(dir, 'win32')).toEqual({ exe: join(dir, `${PRODUCT_NAME}.exe`), asar: join(dir, 'resources', 'app.asar') })
+  })
+
+  it.skipIf(process.platform === 'win32')('on Linux finds the program by its execute permission, past the sandbox helper and the libraries', () => {
+    const dir = fakeUnpacked('linux-unpacked', 'aeterna-crm')
+    expect(find(dir, 'linux')).toEqual({ exe: join(dir, 'aeterna-crm'), asar: join(dir, 'resources', 'app.asar') })
+  })
+
+  it('goes by the system it runs on unless told another', () => {
+    const dir = process.platform === 'darwin' ? fakeApp() : fakeUnpacked('build', process.platform === 'win32' ? `${PRODUCT_NAME}.exe` : 'aeterna-crm')
+    expect(find(dir)).toEqual(find(dir, process.platform))
+  })
+})
+
+describe('where the SBOM finds the archive (scripts/release/sbom.mjs)', () => {
+  const pathIn = asarPathIn as (appDir: string) => string
+
+  it('reads an unpacked Windows or Linux build where it always did, <folder>/resources/app.asar', () => {
+    const dir = fakeUnpacked('win-unpacked', `${PRODUCT_NAME}.exe`)
+    expect(pathIn(dir)).toBe(join(resolve(dir), 'resources', 'app.asar'))
+    expect(read('scripts/release/sbom.mjs')).toContain('shippedPackages(asarPathIn(appDir))')
+  })
+
+  it('reads a Mac app’s Contents/Resources/app.asar, given the .app or the folder holding it', () => {
+    const app = fakeApp()
+    expect(pathIn(app)).toBe(join(app, 'Contents', 'Resources', 'app.asar'))
+    expect(pathIn(dirname(app))).toBe(join(app, 'Contents', 'Resources', 'app.asar'))
+  })
+
+  it('stops, naming the folder, when it holds no archive, or two apps', () => {
+    const empty = tempDir('no-archive-')
+    expect(() => pathIn(empty)).toThrow(`No app.asar found in ${resolve(empty)}: `)
+    expect(() => pathIn(join(empty, 'missing'))).toThrow(`No app.asar found in ${join(resolve(empty), 'missing')}: `)
+    const app = fakeApp()
+    mkdirSync(join(dirname(app), 'Another.app'))
+    expect(() => pathIn(dirname(app))).toThrow(`No app.asar found in ${dirname(app)}: `)
   })
 })
 
