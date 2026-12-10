@@ -4,7 +4,8 @@
  * priorities, the first-day state, the error state), Activity →
  * Notifications (the list, Done, the empty state), the bell (the count,
  * the panel, Mark all done, a problem with Try again), the calendar (the month, moving by keyboard,
- * a day's list, the days drawn loading, a problem with Try again) and Settings → Notifications. Made-up data only.
+ * a day's list, the days drawn loading, a problem with Try again) and Settings → Notifications
+ * (and who it says shows a desktop notification: Windows, or macOS on a Mac). Made-up data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -390,5 +391,36 @@ describe('Settings → Notifications', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Announce deadlines' }), '60')
     await waitFor(() => expect(callsTo(bridge, 'notifications.saveSettings')).toHaveLength(2))
     expect(callsTo(bridge, 'notifications.saveSettings')[1]).toEqual({ practice: { deadlineDays: 60 } })
+  })
+
+  /** Draws the section on a platform, set as main.tsx sets it (undefined: a page it has not run on), and gives the line under the desktop switch. */
+  async function desktopLine(platform: string | undefined, practiceDesktop = true): Promise<string | null> {
+    if (platform) document.documentElement.dataset.platform = platform
+    installBridge({ 'notifications.settings': () => ok(settings({ practice: { deadlineDays: 30, summariseAbove: 5, desktop: practiceDesktop } })), 'licence.status': () => ok({ readOnly: false }) })
+    renderWithApp(<NotificationsSection />)
+    const desktop = await screen.findByRole('switch', { name: 'Desktop notifications when AETERNA CRM isn’t in front' })
+    return document.getElementById(desktop.getAttribute('aria-describedby') ?? '')?.textContent ?? null
+  }
+  afterEach(() => {
+    delete document.documentElement.dataset.platform
+  })
+
+  it.each([['win32'], ['linux'], [undefined]])('says Windows shows a desktop notification, word for word as before the Mac build (platform %s)', async (platform) => {
+    expect(await desktopLine(platform)).toBe('Shown by Windows; clicking one brings the app forward on your notifications.')
+    expect(screen.getByTestId('notifications-section').textContent).not.toContain('macOS')
+  })
+
+  it('says macOS shows them on a Mac (P9.66b), and changes no other line', async () => {
+    expect(await desktopLine('darwin')).toBe('Shown by macOS; clicking one brings the app forward on your notifications.')
+    const mac = screen.getByTestId('notifications-section').textContent ?? ''
+    expect(mac).not.toContain('Shown by Windows')
+    cleanup()
+    delete document.documentElement.dataset.platform
+    await desktopLine('win32')
+    expect(mac.replace('Shown by macOS;', 'Shown by Windows;')).toBe(screen.getByTestId('notifications-section').textContent)
+  })
+
+  it.each([['win32'], ['darwin']])('names no operating system when the practice has desktop notifications off (platform %s)', async (platform) => {
+    expect(await desktopLine(platform, false)).toBe('Turned off for the whole practice by a partner or manager.')
   })
 })
