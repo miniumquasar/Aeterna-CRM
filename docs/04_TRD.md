@@ -376,7 +376,7 @@ The domain code is not all under `records/`. Seven domains live in `records/<dom
 | Folder | What belongs there | Notes |
 |---|---|---|
 | `index.ts` | The nine-step start-up (§6), app-wide `web-contents-created` rules, quit handling | Only file that wires Electron's `app` lifecycle |
-| `app/` | Window (`window.ts`), external-link allow-list (`external-links.ts`), data paths (`paths.ts`), logger, menu, runtime facts (`runtime.ts`), start-up notices, cross-domain registrations | Electron-facing plumbing |
+| `app/` | Window (`window.ts`; *(10 Dec 2026, P9.67)* on a Mac its size, minimum and place come from `displays.ts`, §9.8), external-link allow-list (`external-links.ts`), data paths (`paths.ts`), logger, menu, runtime facts (`runtime.ts`), start-up notices, cross-domain registrations | Electron-facing plumbing |
 | `startup/` | Step runner and log (`steps.ts`), database opening (`database.ts`), conversions, error window | |
 | `db/` | Connection and cipher (`connection.ts`), key file, migrations runner (`migrate.ts`), `migrations/<range>_<domain>/`, settings table helpers, SQL helpers (`sql.ts`) | Migrations are the only schema source; see `05_Schema` |
 | `access/` | `policy.ts` (roles and client scope), `audit.ts` (hash-chained log), `issues.ts`, `notify.ts` | The authorisation and audit layer every service calls |
@@ -832,21 +832,31 @@ The audit log never records these values. Fields named like secrets are dropped,
 
 | Control | Current setting | Source | Status |
 |---|---|---|---|
-| `contextIsolation` | `true` | `src/main/app/window.ts:125` | current |
-| `sandbox` | `true` | `:126` | current |
-| `nodeIntegration` / `nodeIntegrationInWorker` | `false` / `false` | `:127-128` | current |
-| `webSecurity` / `allowRunningInsecureContent` | `true` / `false` | `:129-130` | current |
-| `webviewTag` | `false`; every `webContents` also blocks `will-attach-webview` | `:131`; `src/main/index.ts:193` | current |
-| `navigateOnDragDrop` | `false` | `:132` | current |
-| `devTools` | only when unpackaged (`!o.isPackaged`); the Reload and Toggle DevTools menu items only when unpackaged | `:134`; `src/main/release/menu-template.ts:80` | current |
-| New windows | `setWindowOpenHandler` → `deny`; an allow-listed URL is opened in the OS instead | `window.ts:141-144`; `index.ts:194` | current |
-| Navigation | `will-navigate` allowed only to the app page (`isUrlOfAppPage`: exactly the built `index.html` with any `#route` or `?query`); other `webContents` refuse all navigation; `will-redirect` likewise | `window.ts:57-74`, `:145-152`; `index.ts:195-197` | current |
+| `contextIsolation` | `true` | `src/main/app/window.ts:351` | current |
+| `sandbox` | `true` | `:352` | current |
+| `nodeIntegration` / `nodeIntegrationInWorker` | `false` / `false` | `:353-354` | current |
+| `webSecurity` / `allowRunningInsecureContent` | `true` / `false` | `:355-356` | current |
+| `webviewTag` | `false`; every `webContents` also blocks `will-attach-webview` | `:357`; `src/main/index.ts:193` | current |
+| `navigateOnDragDrop` | `false` | `:358` | current |
+| `devTools` | only when unpackaged (`!o.isPackaged`); the Reload and Toggle DevTools menu items only when unpackaged | `:360`; `src/main/release/menu-template.ts:80` | current |
+| New windows | `setWindowOpenHandler` → `deny`; an allow-listed URL is opened in the OS instead | `window.ts:372-375`; `index.ts:194` | current |
+| Navigation | `will-navigate` allowed only to the app page (`isUrlOfAppPage`: exactly the built `index.html` with any `#route` or `?query`); other `webContents` refuse all navigation; `will-redirect` likewise | `window.ts:86-104`, `:376-383`; `index.ts:195-197` | current |
 | Permission requests | Every request and check denied except `clipboard-sanitized-write` | `index.ts:159-161` | current |
 | IPC sender | Top frame of the app page only | §5.3 step 0 | current |
-| Crashed page | Reloaded at most 3 times a minute, then a static error page | `window.ts:85-93`, `:155-176` | current |
+| Crashed page | Reloaded at most 3 times a minute, then a static error page | `window.ts:207-215`, `:397-419` | current |
 | Other windows | Print window: `javascript: false`, sandboxed, no devtools (`backup/platform.ts:66`). Start-up error window: sandboxed, no devtools (`startup/error-window.ts:57`). Unlock window: same preload, sandboxed, `contextIsolation` (`backup/unlock-window.ts:21-40`). Generated HTML pages carry `default-src 'none'; style-src 'unsafe-inline'` (`error-window.ts:24`, `recovery-sheet.ts:65`, `vault-sheet.ts:52`, `practice-report.ts:143`). | | current |
 | TLS certificate errors | No `certificate-error` handler and no `setCertificateVerifyProc`, so Chromium's default (reject) applies to `net.fetch` (Microsoft 365, Resend and Companies House's REST calls and stream); Node's `https` is left only for reaching an HTTPS proxy for SMTP's tunnel (§10.6), with Node's default verification; SMTP sets `tls.minVersion: 'TLSv1.2'` (`transports.ts:210`), with its TLS end to end with the mail server even through a proxy's tunnel (§10.6) | grep of `src/main` | current |
 | Patched Electron | 42.11.18: `npm audit` lists no Electron advisory (P1.6a; P1.6 had moved 41.2.1, with its open advisories on context isolation and `contextBridge`, to 41.10.7); out of Electron's support window, kept at 42 by OD-99 | §2.1, §2.7 | current, GAP-TRD-01 (closed) |
+
+*(10 Dec 2026, P9.67)* The table's `window.ts` lines are as at `9429c07`. Was, as written against `8a01ebf`: `src/main/app/window.ts:125`, `:126`, `:127-128`, `:129-130`, `:131`, `:132`, `:134`, `window.ts:141-144`, `window.ts:57-74` with `:145-152`, and `window.ts:85-93` with `:155-176`. The table's `index.ts` lines are still as written then.
+
+**The main window's size and place (P9.67, OD-132).** `createMainWindow` asks for 1360 × 860, at least 1024 × 680, and no place, on every platform (`window.ts:338-341`). On macOS only (`process.platform === 'darwin'`) it also reads Electron's `screen`, which the main process may use once the app is ready (start-up step 8):
+
+- **Opening.** `windowGeometry('darwin', workArea)` (`src/main/app/displays.ts`) is given the work area of the display under the pointer (`screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea`) and its answer is spread after the four values: width `min(w, max(1360, min(1920, round(0.80 × w))))`, height `min(h, max(860, min(1240, round(0.86 × h))))`, `minWidth` `min(1024, w)`, `minHeight` `min(680, h)` (OD-132 (7)), and `x` and `y` that centre the window in the work area. A work area that isn't a real size (zero, negative, not a number) gives the four fixed values and no place. Off darwin `windowGeometry` gives the four fixed values with no `x` or `y`, and `createMainWindow` doesn't call it.
+- **Recognising the displays.** Each of `screen.getAllDisplays()` is logged once with `displayLine`: `display: internal 1512x982 @2x 120Hz P3 30-bit, work area 1512x875` (`internal`, `size`, `scaleFactor`, `displayFrequency` rounded, P3 when `colorSpace` names it and sRGB otherwise, `colorDepth`, `workArea`). No table of models is read or kept (OD-132 (6)); the line carries no display name.
+- **While the window is open.** `followDisplays(win, screen, log)` keeps the minimum right for the display the window is on (`screen.getDisplayMatching(win.getBounds())`): it is looked at again on the window's `moved` event and on the screen's `display-added`, `display-removed` and `display-metrics-changed` events, and `setMinimumSize` is called only when the answer differs. The window's size and place are never changed. Each of the three screen events is logged (`display added: …`, `display removed: …`, `display changed (bounds, workArea): …`). A fault there is logged as a warning and changes nothing; the screen's listeners are removed on `closed`.
+
+`displays.ts` imports only types from Electron, so `tests/main/app/displays.test.ts` runs it under plain Node; the same file opens the main window with Electron mocked on win32 and linux and holds every option it is asked for as before P9.67, with no `x` or `y` and no call to `screen`. What a real Mac's displays report, and where the window opens on them, is P9.69's to show (its lines 10 and 11).
 
 **Content-Security-Policy** (meta tag, `src/renderer/index.html:5-8`), shipped as:
 
