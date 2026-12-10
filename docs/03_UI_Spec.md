@@ -595,6 +595,8 @@ Component-level pairs beyond the study (neutral pills, accent pills and selected
 
 Changed in Settings → Appearance (`screens/settings/AppearanceSection.tsx`) and, for mode only, by the sidebar footer's `ModeSwitch` (sun, moon, half circle; `components/layout/ModeSwitch.tsx`, an icon-only `Segmented` labelled "Theme mode").
 
+**The mode switch's words** *(10 Dec 2026, P9.66a, OD-132)*. Its three choices are named "Day", "Night" and "Auto (follows Windows)", with the hints "Day: bright and crisp", "Night: easy on the eyes" and "Auto: follows Windows"; on a Mac the third is "Auto (follows macOS)" with the hint "Auto: follows macOS", and Day and Night are the same. The switch is also on the sign-in screen (`screens/auth/AuthLayout.tsx`) and in the set-up wizard (`screens/setup/SetupWizardView.tsx`), so all three places follow. `ModeSwitch.tsx` holds the two lists as constants (`OPTIONS_WIN`, unchanged from before, and `OPTIONS_MAC`) and chooses between them in the component's body with `isMac()`, at each draw: `main.tsx` sets the platform after the module has loaded, so a choice made at module scope would show a Mac the Windows words (§8.1's *Keyboard* row has the rule). `tests/renderer/design/mac-words.test.tsx` writes the Windows names and hints out in full and draws the switch under win32, linux and no platform set, and under darwin.
+
 ### 3.2 Day, Night and Auto
 
 `resolveMode(mode, osPrefersDark)` (`appearance.ts`): `auto` resolves to `night` when the OS prefers dark, otherwise `day`; `day` and `night` resolve to themselves.
