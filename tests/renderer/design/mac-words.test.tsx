@@ -2,16 +2,22 @@
 /**
  * The words that name the computer or its operating system, where a Mac
  * needs its own (block 9G, OD-132): Settings → Appearance says "this Mac",
- * "Follows macOS" and names macOS's Reduce motion and Reduce transparency.
+ * "Follows macOS" and names macOS's Reduce motion and Reduce transparency,
+ * and the mode switch offers "Auto (follows macOS)".
  * On Windows and Linux, and wherever the platform has not been set, every
  * sentence is the one the app showed before the Mac build; each is written
  * out here in full, so a change to what a Windows user reads fails a test.
+ *
+ * The modules below are imported before any platform is set, as in the app,
+ * where main.tsx sets it after its imports have run: words read at import
+ * would be the Windows ones on a Mac, and the Mac's cases here would fail.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AeternaBridge } from '@shared/ipc/bridge'
 import { DEFAULT_APPEARANCE, MODE_TAGLINES, modeTaglines, osAppearanceWords } from '@shared/theme/appearance'
+import { ModeSwitch } from '@renderer/components/layout/ModeSwitch'
 import AppearanceSection from '@renderer/screens/settings/AppearanceSection'
 import { ThemeProvider } from '@renderer/theme'
 
@@ -154,5 +160,83 @@ describe('Settings → Appearance on a Mac', () => {
     computerAsks.add('(prefers-color-scheme: dark)')
     draw(<AppearanceSection />, 'darwin')
     await screen.findByText('Follows macOS (now Night)')
+  })
+})
+
+/** The mode switch's choices, in the order drawn. */
+function radios(): HTMLElement[] {
+  return within(screen.getByRole('radiogroup', { name: 'Theme mode' })).getAllByRole('radio')
+}
+
+/** Each choice's name: the one read out where the switch shows icons only, the text shown where it doesn't. */
+function names(): string[] {
+  return radios().map((radio) => radio.getAttribute('aria-label') ?? radio.textContent ?? '')
+}
+
+/** Each icon-only choice's hint, which shows when the choice takes focus. */
+function hints(): string[] {
+  const shown = radios().map((radio) => {
+    fireEvent.focus(radio)
+    const hint = screen.getByRole('tooltip').textContent ?? ''
+    fireEvent.blur(radio)
+    return hint
+  })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  return shown
+}
+
+/** The mode switch's three choices before the Mac build (ModeSwitch.tsx's OPTIONS at 28392e8), in order. */
+const WINDOWS_MODES = {
+  names: ['Day', 'Night', 'Auto (follows Windows)'],
+  hints: ['Day: bright and crisp', 'Night: easy on the eyes', 'Auto: follows Windows']
+}
+const MAC_MODES = {
+  names: ['Day', 'Night', 'Auto (follows macOS)'],
+  hints: ['Day: bright and crisp', 'Night: easy on the eyes', 'Auto: follows macOS']
+}
+
+describe.each<[string, Platform]>([
+  ['Windows', 'win32'],
+  ['Linux', 'linux'],
+  ['a page whose platform has not been set', undefined]
+])('the mode switch on %s, as before the Mac build', (_name, platform) => {
+  it('offers Day, Night and Auto (follows Windows), with the hints it has always had', async () => {
+    draw(<ModeSwitch />, platform)
+    await screen.findByRole('radio', { name: 'Auto (follows Windows)', checked: true })
+    expect({ names: names(), hints: hints() }).toEqual(WINDOWS_MODES)
+  })
+
+  it('shows the same names as text where it is not icons only', async () => {
+    const drawn = draw(<ModeSwitch compact={false} />, platform)
+    await screen.findByRole('radio', { name: 'Auto (follows Windows)', checked: true })
+    expect(names()).toEqual(WINDOWS_MODES.names)
+    expect(screen.queryAllByRole('radio').every((radio) => radio.getAttribute('aria-label') === null)).toBe(true)
+    expect(drawn.textContent).toBe('DayNightAuto (follows Windows)')
+  })
+})
+
+describe('the mode switch on a Mac', () => {
+  it('offers Auto (follows macOS), and the same Day and Night', async () => {
+    draw(<ModeSwitch />, 'darwin')
+    await screen.findByRole('radio', { name: 'Auto (follows macOS)', checked: true })
+    expect({ names: names(), hints: hints() }).toEqual(MAC_MODES)
+    expect(screen.queryByRole('radio', { name: 'Auto (follows Windows)' })).toBeNull()
+  })
+
+  it('shows the same names as text where it is not icons only', async () => {
+    const drawn = draw(<ModeSwitch compact={false} />, 'darwin')
+    await screen.findByRole('radio', { name: 'Auto (follows macOS)', checked: true })
+    expect(names()).toEqual(MAC_MODES.names)
+    expect(drawn.textContent).toBe('DayNightAuto (follows macOS)')
+  })
+
+  it('asks which platform it is on at each draw, not once when its module loads', async () => {
+    // One module, loaded once at the top of this file with no platform set: the same switch names Windows, then macOS.
+    draw(<ModeSwitch />, 'win32')
+    await screen.findByRole('radio', { name: 'Auto (follows Windows)', checked: true })
+    cleanup()
+    draw(<ModeSwitch />, 'darwin')
+    await screen.findByRole('radio', { name: 'Auto (follows macOS)', checked: true })
+    expect({ names: names(), hints: hints() }).toEqual(MAC_MODES)
   })
 })
