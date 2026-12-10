@@ -509,7 +509,7 @@ Source: `src/renderer/src/components/layout/AppShell.tsx`, `TitleBar.tsx`, `Side
 | Element | Behaviour | Status |
 |---|---|---|
 | Skip link | "Skip to the screen" focuses `#main` | current |
-| Title bar | Brand, the licence holder's name (`system.info.licenceHolder`) or the firm's name; **Go to…** (Ctrl K); **Assistant** → `assistant`; the notification bell (§14). It is the window's drag region | current |
+| Title bar | Brand, the licence holder's name (`system.info.licenceHolder`) or the firm's name; **Go to…** (Ctrl K); **Assistant** → `assistant`; the notification bell (§14). It is the window's drag region. *(10 Dec 2026, P9.65b, OD-132)* On a Mac Go to…'s hint shows ⌘ K | current |
 | Sidebar | Groups from `nav.ts`, each foldable (remembered per person, `aeterna.nav.folded.<id>`; a folded group still shows the current screen). `clientFile` highlights **Clients**. Footer: the person and role, **Sign out**, the Day / Night / Auto switch, "Version {v}" → `about` | current |
 | Banners above every screen | `LicenceBanner` (§7.1), `DatabaseStatusBanner` (§8.3), `RecoveryPrompt` (§8.3) | current |
 | Route guard | `canOpen(route, role, DEV)`; otherwise `EmptyState` "{title} isn’t open to you" — "Ask a partner if you need it." | current |
