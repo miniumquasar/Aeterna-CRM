@@ -17,7 +17,11 @@
  *      Night (sidebar routes by clicking the sidebar, the rest by address,
  *      each waiting for the screen the router opens for it, so an old address
  *      it sends on is checked where it goes), each scanned with axe for WCAG
- *      2.0, 2.1 and 2.2 at A and AA (P4.13), plus Go to… (Ctrl+K);
+ *      2.0, 2.1 and 2.2 at A and AA (P4.13), plus Go to… (Ctrl+K), and the
+ *      Mac title bar inset (renderer only): the title bar's left padding is
+ *      20px as opened, 78px (the room for the Mac's traffic lights) while
+ *      html carries data-platform='darwin', and 20px again once the page's
+ *      own platform is put back (P9.67a);
  *   5. the client file's tabs by keyboard: ArrowRight from Overview moves the
  *      focus to Contacts and the address to its tab;
  *   6. every client-file tab, then Show more tabs pressed on the tab strip,
@@ -42,7 +46,9 @@
  * result undecided but colour contrast (P4.13d), one line for each such route,
  * with every scan's violations and incomplete results (what axe couldn't
  * decide, such as contrast over glass) in axe.json; the made-up
- * client or its VAT number not saved; the client file's tab
+ * client or its VAT number not saved; the title bar's left padding not 20px
+ * off a Mac, or not 78px under data-platform='darwin', or the page's own
+ * data-platform not put back; the client file's tab
  * strip with no Show more tabs to press; a view of Settings → HMRC not drawn,
  * or Sandbox tools drawn by a packaged program;
  * the VAT return dialog not reached, or unable to read the VAT periods; a
@@ -222,6 +228,35 @@ try {
   await page.screenshot({ path: join(shots, 'command-palette.png') })
   await page.keyboard.press('Enter')
   await page.locator('main[data-route="deadlines"] h1').waitFor()
+
+  // ── The Mac's title bar inset ────────────────────────────────────────────
+  // The room the title bar leaves for the Mac's traffic lights (78px, glass.css) is there only under
+  // html[data-platform='darwin'] (P9.67a). Only the page is asked: the attribute is put on and taken off again in one
+  // go, so nothing is drawn in between and the next step meets the page as it was. A page that is a Mac's own takes
+  // its readings off a Mac under 'win32'.
+  step('Mac title bar inset (renderer only)')
+  const inset = await page.evaluate(() => {
+    const html = document.documentElement
+    const bar = document.querySelector('header.titlebar')
+    if (!bar) return null
+    const was = html.getAttribute('data-platform')
+    const offMac = was === 'darwin' ? 'win32' : was
+    const paddingAs = (/** @type {string | null} */ platform) => {
+      if (platform === null) html.removeAttribute('data-platform')
+      else html.setAttribute('data-platform', platform)
+      return getComputedStyle(bar).paddingLeft
+    }
+    const read = { opened: paddingAs(offMac), mac: paddingAs('darwin'), back: paddingAs(offMac) }
+    paddingAs(was)
+    return { ...read, was, now: html.getAttribute('data-platform') }
+  })
+  if (!inset) problems.push('Mac title bar inset: the page has no header.titlebar to read')
+  else {
+    if (inset.opened !== '20px') problems.push(`Mac title bar inset: the title bar’s left padding was ${inset.opened} off a Mac, not 20px`)
+    if (inset.mac !== '78px') problems.push(`Mac title bar inset: the title bar’s left padding was ${inset.mac} under data-platform='darwin', not 78px`)
+    if (inset.back !== '20px') problems.push(`Mac title bar inset: the title bar’s left padding was ${inset.back} once data-platform was put back, not 20px`)
+    if (inset.now !== inset.was) problems.push(`Mac title bar inset: html’s data-platform was left as ${inset.now}, not ${inset.was} as it was`)
+  }
 
   // ── Tabs keep focus while they change the route's params ─────────────────
   step('client file tabs by keyboard')
