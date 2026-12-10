@@ -15,6 +15,8 @@ export interface ApiEvents {
   // ── appearance (design domain) ────────────────────────────────────────────
   /** Windows switched between light and dark; Auto follows it. */
   'appearance.osChanged': { dark: boolean }
+  /** A Mac's window entered or left full screen, or its page finished loading; sent on a Mac only (the traffic lights are hidden in full screen). */
+  'window.fullScreenChanged': { on: boolean }
   // ── end appearance ────────────────────────────────────────────────────────
 
   // ── auth ──────────────────────────────────────────────────────────────────
@@ -106,6 +108,7 @@ const EVENT_NAMES = {
 
   // ── appearance ──
   'appearance.osChanged': true,
+  'window.fullScreenChanged': true,
   // ── end appearance ──
 
   // ── auth ──
