@@ -17,16 +17,22 @@
  * traffic lights stay, inset ('hiddenInset'). The page reads the space the
  * controls take from the CSS env(titlebar-area-*) values.
  *
+ * Size: 1360 × 860, at least 1024 × 680, wherever the system puts it. On macOS
+ * only, the size, the minimum and the place come from the display under the
+ * pointer (displays.ts), each display is logged, and the minimum follows the
+ * display the window is on.
+ *
  * A page that stops responding (a hang, not a crash) is logged and written
  * to the PC's crash reports at once; if it is still stuck ten seconds later
  * the person is asked whether to wait or reload (watchForHang).
  */
-import { BrowserWindow, dialog, net, shell } from 'electron'
+import { BrowserWindow, dialog, net, screen, shell } from 'electron'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PRODUCT_NAME } from '@shared/product'
 import type { WindowColours } from '../preferences/appearance'
 import { plainPageHtml } from '../startup/error-window'
+import { displayLine, followDisplays, windowGeometry } from './displays'
 import { isAllowedExternalUrl } from './external-links'
 import type { Logger } from './logger'
 import { dataPaths } from './paths'
@@ -324,6 +330,8 @@ export function openExternalIfAllowed(url: string, log: Logger): void {
 export function createMainWindow(o: MainWindowOptions): BrowserWindow {
   appPage = appPageFor(o)
   const mac = process.platform === 'darwin'
+  // On a Mac the window is sized for the display under the pointer and opens in the middle of it (displays.ts, OD-132).
+  const geometry = mac ? windowGeometry('darwin', screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea) : null
 
   const win = new BrowserWindow({
     title: PRODUCT_NAME,
@@ -331,6 +339,7 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
     height: 860,
     minWidth: 1024,
     minHeight: 680,
+    ...(geometry ?? {}),
     show: false,
     backgroundColor: o.colours.background,
     autoHideMenuBar: true,
@@ -352,6 +361,11 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
     }
   })
   mainWindow = win
+  if (mac) {
+    // Which displays this Mac has, one line each, and the window's minimum kept right for the one it is on.
+    for (const display of screen.getAllDisplays()) o.log.info(displayLine(display))
+    followDisplays(win, screen, o.log)
+  }
   const wc = win.webContents
   const id = wc.id
 
