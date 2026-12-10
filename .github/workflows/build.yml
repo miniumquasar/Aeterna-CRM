@@ -195,7 +195,7 @@ jobs:
           retention-days: 30
 
   mac:
-    name: Mac disk images (Apple silicon and Intel) — switched off
+    name: Mac disk image (Apple silicon) — switched off
     needs: [checks]
     # Switched off until there is a Mac release to make. To turn it on, replace
     # "false" with the same condition as the Windows job.
@@ -218,21 +218,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx electron-vite build
-      - name: Package the disk images (signed ad hoc unless the Apple secrets exist)
+      - name: Package the disk image (signed ad hoc unless the Apple secrets exist)
         run: |
           if [ -n "$CSC_LINK" ]; then
-            npx electron-builder --mac --arm64 --x64 --publish never
+            npx electron-builder --mac --arm64 --publish never
           else
             # An empty CSC_LINK still counts as set to electron-builder, which then looks for a certificate file.
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-            npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --x64 --publish never
+            npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never
           fi
-      - name: Check each disk image's app and database module are for its processor
+      - name: Check the app and its database module are for Apple silicon
         run: |
           node scripts/release/binary-arch.mjs "release/mac-arm64/AETERNA CRM.app/Contents/MacOS/AETERNA CRM" arm64
           node scripts/release/binary-arch.mjs "release/mac-arm64/AETERNA CRM.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node" arm64
-          node scripts/release/binary-arch.mjs "release/mac/AETERNA CRM.app/Contents/MacOS/AETERNA CRM" x64
-          node scripts/release/binary-arch.mjs "release/mac/AETERNA CRM.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node" x64
           codesign --verify --deep --strict "release/mac-arm64/AETERNA CRM.app"
       - name: Check the Apple silicon app refuses an edited archive
         run: node scripts/release/asar-tamper-check.mjs release/mac-arm64

@@ -265,8 +265,8 @@ describe('the release workflow', () => {
     const m = job('mac')
     expect(m).toContain('if: ${{ false }}')
     expect(m).toContain('runs-on: macos-15')
-    expect(m).toContain('npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --x64 --publish never')
-    expect(m).toContain('npx electron-builder --mac --arm64 --x64 --publish never')
+    expect(m).toContain('npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never')
+    expect(m).toContain('npx electron-builder --mac --arm64 --publish never')
     expect(m).toContain('unset CSC_LINK CSC_KEY_PASSWORD')
   })
 
