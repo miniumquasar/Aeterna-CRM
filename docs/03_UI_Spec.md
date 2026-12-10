@@ -584,7 +584,7 @@ Component-level pairs beyond the study (neutral pills, accent pills and selected
 
 | Field | Values | Default (`DEFAULT_APPEARANCE`) | Label and tagline shown |
 |---|---|---|---|
-| `mode` | `day`, `night`, `auto` | `auto` | Day "Bright and crisp"; Night "Easy on the eyes"; Auto "Follows Windows" |
+| `mode` | `day`, `night`, `auto` | `auto` | Day "Bright and crisp"; Night "Easy on the eyes"; Auto "Follows Windows". *(10 Dec 2026, P9.66, OD-132)* On a Mac, Auto reads "Follows macOS": `modeTaglines(platform)` gives a Mac its own table and every other platform `MODE_TAGLINES` itself, which is unchanged (§3.2) |
 | `palette` | the 8 ids | `burgundy` | Name and tagline from the palette |
 | `effects` | `full`, `balanced`, `lite` | `balanced` | See §3.3 |
 | `density` | `comfortable`, `compact` | `comfortable` | Comfortable "Roomy rows that are easy to scan"; Compact "More rows on screen, for big ledgers and time sheets" |
@@ -600,6 +600,8 @@ Changed in Settings → Appearance (`screens/settings/AppearanceSection.tsx`) an
 `resolveMode(mode, osPrefersDark)` (`appearance.ts`): `auto` resolves to `night` when the OS prefers dark, otherwise `day`; `day` and `night` resolve to themselves.
 
 The OS signal is, in order of precedence: the last `appearance.osChanged` event (main emits it from `nativeTheme.on('updated')`, job `appearance.osTheme`, `src/main/ipc/appearance.ts`), else the renderer's `(prefers-color-scheme: dark)` media query (`ThemeProvider.tsx`). The same OS change also recolours the window background and the native window controls (`applyWindowTheme(windowColours(...))`), from the saved appearance, or, while the database can't be read (closed after the last sign-out, 07 §53.6), from the copy that `appearance.get`, `appearance.set` or the last change read; the job never touches a closed database and logs nothing for a read that fails. When the database cannot answer (unlock page, a refused read) the renderer uses the cached copy or the defaults with `mode: 'auto'` (`theme/storage.ts` `fallbackAppearance()`).
+
+**On a Mac, Auto follows macOS** *(10 Dec 2026, P9.66, OD-132)*. The signal and `resolveMode` are the same on every platform; only the words that name the operating system differ. In Settings → Appearance a Mac reads "Follows macOS (now Day)" or "(now Night)" under Auto and "Saved for you on this Mac, and used on the sign-in screen too. Changes show at once." as the section's first line; Windows and Linux read, as before, "Follows Windows (now …)" and "Saved for you on this PC, and used on the sign-in screen too. Changes show at once." The words come from `modeTaglines(platform)` and `osAppearanceWords(platform)` (`src/shared/theme/appearance.ts`), which hold the Windows sentences unchanged and give them to every platform but `darwin`. `AppearanceSection` picks them in its body with `isMac()` (`lib/platform.ts`, §8.1), so the platform is read when the section draws and never at import. `tests/renderer/design/mac-words.test.tsx` writes the Windows sentences out in full and draws the section under win32, linux and no platform set, and under darwin. The Effects cards' "PCs" (§3.3) are not changed by this task.
 
 ### 3.3 Effects levels
 
@@ -625,9 +627,13 @@ Sources: `styles/index.css` (effects blocks), `styles/glass.css` (`.app-grain` h
 
 `ui/Skeleton.tsx` says it shimmers "still under reduced motion"; in practice the global rule above stops the shimmer. Minor wording inconsistency, listed in §10.
 
+**What Settings → Appearance says when the computer already asks** *(10 Dec 2026, P9.66, OD-132)*. When `prefers-reduced-motion: reduce` matches and the app's own switch is off, the switch's line names the operating system's setting: on a Mac, "macOS already has Reduce motion on, so the app keeps still whatever this says."; on Windows and Linux, as before, "Windows already asks for less movement, so the app keeps still whatever this says." Otherwise the line is "No count-ups, cross-fades or sliding: changes simply appear." on every platform. Source: `osAppearanceWords(platform).stillNote`, `screens/settings/AppearanceSection.tsx`; `tests/renderer/design/mac-words.test.tsx`.
+
 ### 3.5 Reduce transparency
 
 On when the app setting is on **or** `prefers-reduced-transparency: reduce` (`ThemeProvider.tsx`). Then: `--surface` and `--surface-raised` become the opaque `solid` colours with alpha 1, `--border` takes `borderStrong` (`variables.ts`); blur 0, saturate 100%, grain 0, sheen 0, `--glass-depth: elev-2` (`index.css`); `.glass-raised`, `.glass-header` and the dialog scrim become opaque or unblurred (`glass.css`); the specular layer cannot show (`glass.css` requires `data-transparency='full'`).
+
+**What Settings → Appearance says** *(10 Dec 2026, P9.66, OD-132)*. The switch's line is "Solid surfaces instead of glass, with stronger edges. Easier on older Macs too." on a Mac and "… Easier on older PCs too." on Windows and Linux, as before. When `prefers-reduced-transparency: reduce` matches and the app's own switch is off, it is "macOS already has Reduce transparency on, so surfaces are solid whatever this says." on a Mac and, as before, "Windows already has transparency effects off, so surfaces are solid whatever this says." elsewhere. Source: `osAppearanceWords(platform).solidPlain` and `.solidNote`, `screens/settings/AppearanceSection.tsx`; `tests/renderer/design/mac-words.test.tsx`.
 
 ### 3.6 Density
 
