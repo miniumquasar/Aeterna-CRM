@@ -2,6 +2,8 @@
 
 For the partner or manager who looks after the practice's installation: people and roles, backups and the recovery sheet, the vault, the licence, email, the Companies House key, the HMRC connection, security and moving to a new computer. Everyday use is in [USER-GUIDE.md](USER-GUIDE.md); installing and upgrading in [INSTALLING.md](INSTALLING.md); the HMRC connection in full in [HMRC.md](HMRC.md).
 
+> **On a Mac.** This guide is written for Windows. Where it says your Windows account, `%APPDATA%` or a PC, a Mac has your account on the Mac, `~/Library/Application Support` and the Mac itself. What differs on a Mac (installing, the first open, the keychain question after an update, where the data is kept and uninstalling) is in [INSTALLING.md](INSTALLING.md), *On a Mac*. This guide's own Mac wording will follow.
+
 ## 1. Roles
 
 | Role | Sees | Changes | Also |
