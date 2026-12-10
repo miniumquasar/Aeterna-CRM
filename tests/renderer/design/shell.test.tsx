@@ -15,7 +15,9 @@
  * usable (GAP-AF-01) — and Go to… when a provider's search fails: a line
  * under its heading, the other providers' results still shown (GAP-AF-06)
  * — and back and forward by keyboard: ⌘[ and ⌘] on a Mac only, never from a
- * field or under a dialog, and Alt+← / Alt+→ everywhere (block 9G).
+ * field or under a dialog, and Alt+← / Alt+→ everywhere (block 9G) — and the
+ * key the title bar shows for Go to…: Ctrl K, or ⌘K on a Mac, each the key
+ * that opens it there.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -390,6 +392,53 @@ describe('back and forward by keyboard', () => {
     expect(at()).toBe('settings')
     press({ key: 'ArrowRight', altKey: true })
     expect(at()).toBe('about')
+  })
+})
+
+describe('Go to…’s shortcut in the title bar', () => {
+  const actor = { id: 7, username: 'pat', name: 'Pat Partner', role: 'partner' as const }
+  const GO_TO = 'Go to a client or a screen'
+
+  /** The title bar's Go to… on a platform (undefined: none set, as in the tests above): its button, the keys its hint shows, and its markup. */
+  function goToOn(platform: 'darwin' | 'win32' | 'linux' | undefined): { button: HTMLElement; keys: Array<string | null>; html: string } {
+    if (platform) document.documentElement.dataset.platform = platform
+    window.aeterna = bridge()
+    render(withTheme(<AppShell actor={actor} firmName="Test Practice" />))
+    const button = within(screen.getByTestId('title-bar')).getByRole('button', { name: GO_TO })
+    const box = button.parentElement as HTMLElement
+    return { button, keys: [...box.querySelectorAll('kbd')].map((k) => k.textContent), html: box.innerHTML }
+  }
+
+  it.each([['win32'], ['linux'], [undefined]] as const)('shows Ctrl K, named Control+K, on %s, as before the Mac build', (platform) => {
+    const { button, keys } = goToOn(platform)
+    expect(keys).toEqual(['Ctrl', 'K'])
+    expect(button.getAttribute('aria-keyshortcuts')).toBe('Control+K')
+    expect(button.textContent).toBe('Go to…')
+  })
+
+  it('shows ⌘ K, named Meta+K, on a Mac, and nothing else in its markup differs from Windows', () => {
+    const win = goToOn('win32')
+    cleanup()
+    const mac = goToOn('darwin')
+    expect(mac.keys).toEqual(['⌘', 'K'])
+    expect(mac.button.getAttribute('aria-keyshortcuts')).toBe('Meta+K')
+    expect(mac.html).not.toBe(win.html)
+    expect(mac.html.replace('aria-keyshortcuts="Meta+K"', 'aria-keyshortcuts="Control+K"').replace('>⌘</kbd>', '>Ctrl</kbd>')).toBe(win.html)
+  })
+
+  it('opens Go to… with the key it shows: ⌘K on a Mac, where Ctrl+K is left to the Mac', async () => {
+    goToOn('darwin')
+    // Had Ctrl+K opened it, ⌘K would now close it again.
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.keyDown(window, { key: 'k', metaKey: true })
+    await screen.findByRole('dialog', { name: GO_TO })
+  })
+
+  it('opens Go to… with Ctrl+K on Windows, as before', async () => {
+    goToOn('win32')
+    expect(screen.queryByRole('dialog', { name: GO_TO })).toBeNull()
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    await screen.findByRole('dialog', { name: GO_TO })
   })
 })
 

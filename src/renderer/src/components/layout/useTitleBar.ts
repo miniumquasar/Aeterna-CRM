@@ -10,9 +10,14 @@
  * It holds no mutation or event, so it invalidates nothing; the Assistant
  * button opens the Assistant screen.
  *
+ * It also gives Go to…'s shortcut as this platform shows it (lib/platform.ts,
+ * asked at each draw): Ctrl and K, or ⌘ and K on a Mac, where ⌘K is the key
+ * that opens it (lib/hooks.ts).
+ *
  *   <TitleBarView {...useTitleBar(firmName)} onOpenPalette={onOpenPalette} />
  */
 import { useApiQuery } from '../../lib/api'
+import { ariaShortcut, shortcutKeys } from '../../lib/platform'
 import { navigate } from '../../stores/router'
 
 export interface TitleBarState {
@@ -20,9 +25,18 @@ export interface TitleBarState {
   holder: string | null
   /** The Assistant button: opens the Assistant screen. */
   openAssistant: () => void
+  /** Go to…'s shortcut as the keys of its hint: ['Ctrl', 'K'], or ['⌘', 'K'] on a Mac. */
+  goToKeys: readonly string[]
+  /** The same shortcut for aria-keyshortcuts: 'Control+K', or 'Meta+K' on a Mac. */
+  goToAria: string
 }
 
 export function useTitleBar(firmName: string | null): TitleBarState {
   const info = useApiQuery('system.info', undefined, { staleTime: 5 * 60_000 })
-  return { holder: info.data?.licenceHolder ?? firmName, openAssistant: () => navigate('assistant') }
+  return {
+    holder: info.data?.licenceHolder ?? firmName,
+    openAssistant: () => navigate('assistant'),
+    goToKeys: shortcutKeys('K'),
+    goToAria: ariaShortcut('K')
+  }
 }
