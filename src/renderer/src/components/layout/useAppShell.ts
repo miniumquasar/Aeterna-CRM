@@ -7,11 +7,13 @@
  *  - the route remembered for the person: where they were last time, unless
  *    the address already names a route, and the address kept in step with
  *    the route (on `actor.id`);
- *  - Go to…'s open state, toggled by Ctrl+K and opened by the application
- *    menu's `menu.openGoTo`; the menu's `menu.goTo` opens the route it names
- *    (src/main/app/menu.ts);
- *  - back and forward on Alt+← / Alt+→ and the mouse's side buttons, each
- *    standing aside while a dialog is open (`dialogOpen()`);
+ *  - Go to…'s open state, toggled by Ctrl+K (⌘K on a Mac) and opened by the
+ *    application menu's `menu.openGoTo`; the menu's `menu.goTo` opens the
+ *    route it names (src/main/app/menu.ts);
+ *  - back and forward on Alt+← / Alt+→ and the mouse's side buttons, and on
+ *    a Mac on ⌘[ and ⌘] as well (never from a field, where they would take
+ *    the person off a form they are filling in), each standing aside while a
+ *    dialog is open (`dialogOpen()`);
  *  - the window title, `<route title> · AETERNA CRM`.
  *
  * It reads no query and runs no mutation, so it invalidates nothing.
@@ -23,6 +25,7 @@ import { useEffect, useState } from 'react'
 import type { Actor } from '@shared/domain/roles'
 import { useApiEvent } from '../../lib/api'
 import { useHotkey } from '../../lib/hooks'
+import { isMac } from '../../lib/platform'
 import { canOpen } from '../../navigation/nav'
 import { ROUTE_BY_ID, type RouteDef } from '../../navigation/routes'
 import { installHashSync, recallRoute, rememberRoute, useRoute, useRouter, type RouteLocation } from '../../stores/router'
@@ -80,6 +83,19 @@ export function useAppShell(actor: Actor): AppShellState {
     e.preventDefault()
     useRouter.getState().goForward()
   }, { alt: true })
+  // ⌘[ and ⌘] are the Mac's back and forward (Finder, Safari). Off a Mac they are not bound at all.
+  // inFields is false on purpose: it defaults to true with `mod`, and these would then leave a form mid-entry.
+  const mac = isMac()
+  useHotkey('[', (e) => {
+    if (dialogOpen()) return
+    e.preventDefault()
+    useRouter.getState().goBack()
+  }, { mod: true, inFields: false, enabled: mac })
+  useHotkey(']', (e) => {
+    if (dialogOpen()) return
+    e.preventDefault()
+    useRouter.getState().goForward()
+  }, { mod: true, inFields: false, enabled: mac })
   useEffect(() => {
     const onMouse = (e: MouseEvent): void => {
       if (dialogOpen()) return
