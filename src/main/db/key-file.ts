@@ -5,8 +5,8 @@
  * file is never given a new one.
  *
  * The file holds the key wrapped by the operating system's key store (OD-11;
- * Electron safeStorage in the app: DPAPI on Windows), so a copy of the data
- * folder alone doesn't open the database:
+ * Electron safeStorage in the app: DPAPI on Windows, the Keychain on a Mac),
+ * so a copy of the data folder alone doesn't open the database:
  *
  *   { "version": 2, "wrappedKey": "<base64>", "createdAt": "2026-10-20T15:36:18.992Z" }
  *
@@ -23,6 +23,7 @@
 import { randomBytes } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { otherAccount } from '../app/os-words'
 import { PlainError } from '../app/plain-error'
 
 export interface PlainKeyFileContents {
@@ -118,14 +119,23 @@ export function readDatabaseKey(path: string): string | null {
   return key
 }
 
+/**
+ * What a wrapped key file says when this account's key store can't unwrap it.
+ * Every platform but a Mac keeps the sentence it always had, byte for byte.
+ * On a Mac the key store is the Keychain, which also refuses a copy of the
+ * app whose code signature it doesn't know (an ad hoc signed update: 07
+ * §42.4), so the Mac's sentence names the Mac's account and the Keychain.
+ */
+export function lockedKeyMessage(path: string, platform: NodeJS.Platform = process.platform): string {
+  const keychain = platform === 'darwin' ? ', or the Mac’s Keychain didn’t let this copy of the app read it' : ''
+  return (
+    `The database key file (${path}) was protected by ${otherAccount(platform)} or another computer${keychain}, so it can’t be opened here. ` +
+    'It has not been changed. Unlock the database with its recovery sheet.'
+  )
+}
+
 function unwrap(path: string, wrapped: string): string {
-  const locked = (cause?: unknown): KeyFileError =>
-    new KeyFileError(
-      'locked',
-      `The database key file (${path}) was protected by another Windows account or another computer, so it can’t be opened here. It has not been changed. ` +
-        'Unlock the database with its recovery sheet.',
-      { cause }
-    )
+  const locked = (cause?: unknown): KeyFileError => new KeyFileError('locked', lockedKeyMessage(path), { cause })
   const store = keyStore()
   if (!store) throw locked()
   let key: string
