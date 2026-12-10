@@ -520,7 +520,7 @@ Source: `src/renderer/src/components/layout/AppShell.tsx`, `TitleBar.tsx`, `Side
 
 | Shortcut | Effect | Where |
 |---|---|---|
-| Ctrl K | Open or close Go to… | `AppShell.tsx` |
+| Ctrl K | Open or close Go to…. *(10 Dec 2026, P9.65, OD-132)* On a Mac the key is ⌘K; a chord with Ctrl fires no shortcut there, so Ctrl+K stays the Mac's own key | `AppShell.tsx`; since P9.65 `lib/hooks.ts`, `lib/platform.ts` |
 | Alt ← / Alt → ; mouse buttons 3 / 4 | Back / forward (not while a dialog is open) | `AppShell.tsx` |
 | `/` | Focus the search box | Clients, Tasks, Deadlines |
 | `n` | Clients: open Add a client; Tasks: focus the quick-add box (not in read-only, not in a dialog) | `ClientsScreen.tsx`, `TasksScreen.tsx` |
