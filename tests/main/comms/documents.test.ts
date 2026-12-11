@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryLogger } from '@main/app/logger'
 import { LEGACY_DATA_FOLDERS } from '@main/app/paths'
@@ -14,7 +14,8 @@ import { STARTUP_STEP, registerCommsHandlers } from '@main/ipc/comms'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, startJobs, stopJobs } from '@main/jobs'
 import { bringDocumentsIn } from '@main/records/comms/documents-folder'
-import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFailedMessage, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument } from '@main/records/comms/documents'
+import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFailedMessage, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument, type DocumentDeps } from '@main/records/comms/documents'
+import { NOT_ON_THIS_COMPUTER, dragDocument, dragStoredDocument, forgetIcons, iconFor, setMacDocumentsShell, type DragSource, type MacDocumentsShell, type MacIcon } from '@main/records/comms/mac-documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { TEST_DB_KEY, actorFor } from '../../helpers/db'
 import { KEY, cleanUp, practice as installation } from '../backup/helpers'
@@ -567,5 +568,147 @@ describe('the start-up step holds the database (P9.25a; 07 §53.9, §53.11)', ()
     expect(idle).toEqual([])
     expect(stepLines()).toEqual([])
     expect(p.db.prepare("SELECT COUNT(*) AS n FROM email_templates WHERE key = 'general_update'").get()).toEqual({ n: 0 })
+  })
+})
+
+/**
+ * A stand-in for what mac-documents.ts asks of Electron: it records each call,
+ * gives an icon named after the file's extension, and keeps each drag started.
+ */
+interface MacStandIn extends MacDocumentsShell {
+  calls: string[]
+  drags: Array<{ senderId: number; file: string; icon: MacIcon }>
+  /** The icon the Mac gives next is empty. */
+  emptyIcon: boolean
+  /** The window that asked has gone. */
+  senderGone: boolean
+}
+
+function macStandIn(): MacStandIn {
+  const mac: MacStandIn = {
+    calls: [],
+    drags: [],
+    emptyIcon: false,
+    senderGone: false,
+    async fileIcon(path) {
+      mac.calls.push(`fileIcon ${path}`)
+      const empty = mac.emptyIcon
+      return { isEmpty: () => empty, toDataURL: () => (empty ? 'data:image/png;base64,' : `data:image/png;base64,${Buffer.from(`icon ${extname(path)}`).toString('base64')}`) }
+    },
+    async sender(senderId) {
+      mac.calls.push(`sender ${senderId}`)
+      if (mac.senderGone) return null
+      return { startDrag: (item) => void mac.drags.push({ senderId, ...item }) }
+    }
+  }
+  return mac
+}
+
+describe('stored documents on a Mac (P9.73)', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  let inbox: string
+  let mac: MacStandIn
+  let deps: DocumentDeps
+  const file = (name: string, text = 'contents'): string => {
+    const path = join(inbox, name)
+    writeFileSync(path, text)
+    return path
+  }
+  const stored = async (name: string, text: string, clientId = alder): Promise<number> => {
+    p.platform.chosen = [file(name, text)]
+    return (await p.ok('partner', 'documents.add', { clientId })).added[0].id
+  }
+  beforeEach(async () => {
+    setDocumentsKey(TEST_DB_KEY)
+    p = practice()
+    inbox = mkdtempSync(join(tmpdir(), 'aeterna-inbox-'))
+    alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
+    cedar = await p.client('Cedar Consulting Ltd', { assignedToId: manager.id })
+    mac = macStandIn()
+    setMacDocumentsShell(mac, 'darwin')
+    deps = { documentsRoot: p.paths.documents, dataRoot: p.paths.root, platform: p.platform }
+  })
+  afterEach(() => {
+    setMacDocumentsShell(null)
+    forgetIcons()
+    p.close()
+    rmSync(inbox, { recursive: true, force: true })
+    setCommsPlatform(null)
+    removeOpenedCopies()
+    setDocumentsKey(undefined)
+  })
+
+  it('drags a stored document out as the read-only copy an opening makes, with the Mac’s icon for its kind, never the stored file', async () => {
+    const id = await stored('Accounts 2026.pdf', 'the accounts')
+    await dragStoredDocument(p.db, staff, { id }, deps, 7)
+    expect(mac.drags).toHaveLength(1)
+    const [drag] = mac.drags
+    expect(drag.senderId).toBe(7)
+    expect(basename(drag.file)).toBe('Accounts 2026.pdf')
+    expect(isInside(tmpdir(), drag.file)).toBe(true)
+    expect(isInside(p.paths.root, drag.file)).toBe(false)
+    expect(readFileSync(drag.file, 'utf8')).toBe('the accounts')
+    if (process.platform !== 'win32') {
+      expect(statSync(drag.file).mode & 0o222).toBe(0)
+      expect(statSync(dirname(drag.file)).mode & 0o077).toBe(0)
+    }
+    expect(mac.calls).toEqual(['sender 7', `fileIcon ${drag.file}`])
+    expect(drag.icon.isEmpty()).toBe(false)
+    // The same copy as documents.open's: removed with the others, after its half hour.
+    expect(removeOpenedCopies(OPENED_COPY_LIFETIME_MS, Date.now() + OPENED_COPY_LIFETIME_MS)).toBe(1)
+    expect(existsSync(drag.file)).toBe(false)
+    // Opening is unchanged by it: the copy handed to the app holds what was stored.
+    expect(await p.ok('staff', 'documents.open', { id })).toEqual({ shownInFolder: false })
+    expect(readFileSync(p.platform.openedPaths[0], 'utf8')).toBe('the accounts')
+  })
+
+  it('drags only a document the person may see, still in the documents folder, from a window still open', async () => {
+    const theirs = await stored('Cedar budget.xlsx', 'cells', cedar)
+    await expect(dragStoredDocument(p.db, staff, { id: theirs }, deps, 7)).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(dragStoredDocument(p.db, staff, { id: theirs + 99 }, deps, 7)).rejects.toMatchObject({ code: 'not_found' })
+    await expect(dragStoredDocument(p.db, staff, {}, deps, 7)).rejects.toMatchObject({ code: 'invalid', field: 'id' })
+    const id = await stored('a.pdf', 'pages')
+    p.db.prepare("UPDATE documents SET rel_path = '../../database-key.json' WHERE id = ?").run(id)
+    await expect(dragStoredDocument(p.db, partner, { id }, deps, 7)).rejects.toMatchObject({ code: 'conflict' })
+    p.db.prepare("UPDATE documents SET rel_path = 'CL0001/a.pdf' WHERE id = ?").run(id)
+    rmSync(join(p.paths.documents, 'CL0001', 'a.pdf'))
+    await expect(dragStoredDocument(p.db, staff, { id }, deps, 7)).rejects.toMatchObject({ code: 'not_found', message: expect.stringMatching(/missing from the documents folder/) })
+    const other = await stored('b.pdf', 'pages')
+    mac.senderGone = true
+    await expect(dragStoredDocument(p.db, staff, { id: other }, deps, 7)).rejects.toMatchObject({ code: 'unavailable' })
+    mac.senderGone = false
+    mac.emptyIcon = true
+    await expect(dragStoredDocument(p.db, staff, { id: other }, deps, 7)).rejects.toMatchObject({ code: 'unavailable' })
+    expect(mac.drags).toEqual([])
+  })
+
+  it('gives the Mac’s icon for a kind of file by its extension alone, kept for the run, decrypting nothing', async () => {
+    const pdf = await iconFor('pdf')
+    expect(pdf).toBe(`data:image/png;base64,${Buffer.from('icon .pdf').toString('base64')}`)
+    expect(await iconFor('.PDF')).toBe(pdf)
+    expect(await iconFor('docx')).not.toBe(pdf)
+    expect(mac.calls).toEqual(['fileIcon x.pdf', 'fileIcon x.docx'])
+    for (const bad of ['', '../key', 'a/b', 'p d f', 'abcdefghijk', 3, null]) await expect(iconFor(bad)).rejects.toMatchObject({ code: 'invalid' })
+    mac.emptyIcon = true
+    expect(await iconFor('heic')).toBe('')
+    expect(mac.calls).toHaveLength(3)
+    expect(p.platform.openedPaths).toEqual([])
+  })
+
+  it('refuses on Windows, and anywhere but a Mac, before anything is read or Electron is asked', async () => {
+    const id = await stored('Accounts 2026.pdf', 'the accounts')
+    const source: DragSource = { startDrag: () => void mac.drags.push({ senderId: 0, file: '', icon: { isEmpty: () => true, toDataURL: () => '' } }) }
+    const tries = (): Array<Promise<unknown>> => [dragStoredDocument(p.db, staff, { id }, deps, 7), dragDocument(source, join(inbox, 'x.pdf')), iconFor('pdf')]
+    setMacDocumentsShell(mac, 'win32')
+    for (const t of tries()) await expect(t).rejects.toMatchObject({ code: 'unavailable', message: NOT_ON_THIS_COMPUTER })
+    // Off a Mac with Electron itself in place (null), the same, before Electron is loaded.
+    if (process.platform !== 'darwin') {
+      setMacDocumentsShell(null)
+      for (const t of tries()) await expect(t).rejects.toMatchObject({ code: 'unavailable', message: NOT_ON_THIS_COMPUTER })
+    }
+    expect(mac.calls).toEqual([])
+    expect(mac.drags).toEqual([])
   })
 })

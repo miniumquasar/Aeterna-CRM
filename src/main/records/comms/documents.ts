@@ -529,6 +529,20 @@ export async function showDocumentInFolder(db: Db, actor: Actor, req: unknown, d
   await deps.platform.showInFolder(await readableCopy(db, row, path))
 }
 
+/**
+ * The copy documents.open hands to a document's app, for a document the
+ * person may see: decrypted into a private temporary folder, marked as from
+ * the internet, read-only, and removed half an hour later (readableCopy). A
+ * Mac's drag out of the window hands over this copy (P9.73,
+ * mac-documents.ts); opening and showing in the folder call readableCopy
+ * themselves, as before.
+ */
+export async function openedCopyFor(db: Db, actor: Actor, id: number, deps: DocumentDeps): Promise<{ path: string; fileName: string }> {
+  const { row, path } = documentFor(db, actor, id, deps)
+  if (!existsSync(path)) throw new UserFacingError('not_found', `“${row.file_name}” is missing from the documents folder. It may have been moved or deleted outside the app.`)
+  return { path: await readableCopy(db, row, path), fileName: row.file_name }
+}
+
 export async function openClientFolder(db: Db, actor: Actor, req: unknown, deps: DocumentDeps): Promise<void> {
   const clientId = requiredId(record(req).clientId, 'clientId', 'The client')
   const client = clientFor(db, actor, clientId)
