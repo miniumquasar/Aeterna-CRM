@@ -102,7 +102,7 @@ Current at `29df3f2`: the screen is `src/renderer/src/screens/import/Corrections
 
 ### 4.4 The re-authentication dialog for a reveal (the `02_AppFlow.md` §13 form)
 
-Current: `useHeldEmails.ts:129` calls `import.revealHeld` through `withReauth`; the handler is `src/main/ipc/import.ts:88`.
+Current: `useHeldEmails.ts:129` calls `import.revealHeld` through `withReauth`; the handler is `src/main/ipc/import.ts:95`. *(11 Dec 2026, pass 360, D1-RD1-R2: the line moved with P9.75e, `9e83f65`)* Was: `src/main/ipc/import.ts:88`
 
 | State | Behaviour | Status |
 |---|---|---|

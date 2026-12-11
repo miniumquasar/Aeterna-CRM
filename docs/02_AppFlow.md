@@ -1211,7 +1211,7 @@ Source: `src/renderer/src/screens/practice/kit.tsx` (`VaultUnlock`, `VaultLine`)
 
 ### 13.4a Show a held value (current)
 
-`import.revealHeld` refuses without a recent password (`forbidden`, field `reauth`); the renderer's `withReauth` opens the §6.4 dialog with the action "show a held email address"; the states are `docs/07_Onboarding_Corrections.md` §4.4. Current: `useHeldEmails.ts:129`, handler `src/main/ipc/import.ts:88`.
+`import.revealHeld` refuses without a recent password (`forbidden`, field `reauth`); the renderer's `withReauth` opens the §6.4 dialog with the action "show a held email address"; the states are `docs/07_Onboarding_Corrections.md` §4.4. Current: `useHeldEmails.ts:129`, handler `src/main/ipc/import.ts:95`. *(11 Dec 2026, pass 360, D1-RD1-R2: the line moved with P9.75e, `9e83f65`)* Was: `src/main/ipc/import.ts:88`
 
 ### 13.5 Other state-changing dialogs (inventory)
 
