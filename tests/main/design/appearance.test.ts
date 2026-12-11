@@ -6,10 +6,12 @@
  * Windows from the appearance last read while the database can't be read
  * (07 §53.6), without touching a closed one. On a Mac, appearance.get also
  * carries the Mac's Differentiate without colour setting; on Windows its
- * answer is exactly as before (P9.74d).
+ * answer is exactly as before (P9.74d). On a Mac a text size is saved and
+ * zooms the page that asked, at once and after a restart; on Windows it is
+ * neither saved, answered nor applied (P9.74g).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_APPEARANCE, type AppearancePrefs } from '@shared/theme/appearance'
+import { DEFAULT_APPEARANCE, normaliseAppearance, TEXT_SIZE_ZOOM, TEXT_SIZES, type AppearancePrefs } from '@shared/theme/appearance'
 import { PALETTES } from '@shared/theme/palettes'
 import { createMemoryLogger } from '@main/app/logger'
 import type * as Window from '@main/app/window'
@@ -17,7 +19,7 @@ import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { createDatabaseGate } from '@main/db/gate'
 import { migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
-import { macAppearance, registerAppearanceHandlers } from '@main/ipc/appearance'
+import { applyTextSize, macAppearance, registerAppearanceHandlers } from '@main/ipc/appearance'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, startJobs } from '@main/jobs'
 import { APPEARANCE_GROUP, readAppearance, saveAppearance, windowColours, type WindowColours } from '@main/preferences/appearance'
@@ -50,7 +52,42 @@ const theme = vi.hoisted(() => {
 /** Each recolouring of the window, in order. */
 const painted = vi.hoisted(() => [] as WindowColours[])
 
-vi.mock('electron', () => ({ nativeTheme: theme }))
+/** The pages webContents.fromId finds, by sender id; each records the zoom factors it is given. `asked` lists every lookup. */
+const pages = vi.hoisted(() => {
+  interface Page {
+    zooms: number[]
+    destroyed: boolean
+    isDestroyed(): boolean
+    setZoomFactor(factor: number): void
+  }
+  const byId = new Map<number, Page>()
+  const asked: number[] = []
+  return {
+    asked,
+    open(id: number): Page {
+      const page: Page = {
+        zooms: [],
+        destroyed: false,
+        isDestroyed: () => page.destroyed,
+        setZoomFactor: (factor) => void page.zooms.push(factor)
+      }
+      byId.set(id, page)
+      return page
+    },
+    fromId(id: number): Page | undefined {
+      asked.push(id)
+      return byId.get(id)
+    },
+    /** Every zoom factor given to any page. */
+    zooms: (): number[] => [...byId.values()].flatMap((page) => page.zooms),
+    reset(): void {
+      byId.clear()
+      asked.length = 0
+    }
+  }
+})
+
+vi.mock('electron', () => ({ nativeTheme: theme, webContents: { fromId: (id: number) => pages.fromId(id) } }))
 vi.mock('@main/app/window', async (importOriginal) => ({
   ...(await importOriginal<typeof Window>()),
   applyWindowTheme: (colours: WindowColours) => void painted.push(colours)
@@ -348,5 +385,152 @@ describe('the Mac’s Differentiate without colour (P9.74d)', () => {
     ])
     expect(file.touched).toEqual([])
     file.end()
+  })
+})
+
+describe('the Mac’s text size (P9.74g)', () => {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+  const pretend = (platform: NodeJS.Platform): void => void Object.defineProperty(process, 'platform', { ...real, value: platform })
+  const SIX = Object.keys(DEFAULT_APPEARANCE)
+  beforeEach(() => {
+    pages.reset()
+    painted.length = 0
+  })
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', real)
+    pages.reset()
+  })
+
+  describe('normaliseAppearance', () => {
+    it.each([
+      ['the defaults', DEFAULT_APPEARANCE],
+      ['a saved choice', { mode: 'day', palette: 'graphite', effects: 'full', density: 'compact', reduceMotion: true, reduceTransparency: false }],
+      ['an older value with fields missing', { mode: 'night', reduceMotion: true }]
+    ] as const)('returns today’s object for %s stored today: the six keys, no textSize', (_what, stored) => {
+      const before = { ...DEFAULT_APPEARANCE, ...stored }
+      const read = normaliseAppearance(JSON.parse(JSON.stringify(stored)))
+      expect(read).toStrictEqual(before)
+      expect(Object.keys(read)).toEqual(SIX)
+      expect('textSize' in read).toBe(false)
+    })
+
+    it.each(TEXT_SIZES)('keeps a valid text size, %s, after the six keys', (size) => {
+      const read = normaliseAppearance({ ...DEFAULT_APPEARANCE, textSize: size })
+      expect(read).toStrictEqual({ ...DEFAULT_APPEARANCE, textSize: size })
+      expect(Object.keys(read)).toEqual([...SIX, 'textSize'])
+    })
+
+    it.each([['huge'], [''], ['Larger'], [1.15], [true], [null], [{}]])('leaves out a text size that isn’t one: %o', (size) => {
+      const read = normaliseAppearance({ ...DEFAULT_APPEARANCE, textSize: size })
+      expect(read).toStrictEqual(DEFAULT_APPEARANCE)
+      expect('textSize' in read).toBe(false)
+    })
+
+    it('falls back to the base’s text size, as for the other fields', () => {
+      const base: AppearancePrefs = { ...DEFAULT_APPEARANCE, textSize: 'larger' }
+      expect(normaliseAppearance({ palette: 'onyx' }, base)).toStrictEqual({ ...base, palette: 'onyx' })
+      expect(normaliseAppearance({ textSize: 'huge' }, base).textSize).toBe('larger')
+      expect(normaliseAppearance({ textSize: 'smaller' }, base).textSize).toBe('smaller')
+    })
+
+    it('gives each size its zoom factor', () => {
+      expect(TEXT_SIZE_ZOOM).toStrictEqual({ smaller: 0.9, default: 1, larger: 1.15, largest: 1.3 })
+      expect(Object.keys(TEXT_SIZE_ZOOM)).toEqual([...TEXT_SIZES])
+    })
+  })
+
+  describe('on a Mac', () => {
+    beforeEach(() => pretend('darwin'))
+
+    it.each(TEXT_SIZES)('appearance.set saves %s and zooms the page that asked, at once', async (size) => {
+      const { db } = createTestDb()
+      const ipc = createTestIpc(db)
+      const page = pages.open(ipc.senderId)
+      const saved = await ipc.ok('appearance.set', { textSize: size })
+      expect(saved).toStrictEqual({ ...DEFAULT_APPEARANCE, textSize: size })
+      expect(readAppearance(db)).toStrictEqual({ ...DEFAULT_APPEARANCE, textSize: size })
+      expect(page.zooms).toEqual([TEXT_SIZE_ZOOM[size]])
+      expect(pages.asked).toEqual([ipc.senderId])
+    })
+
+    it('appearance.get zooms the page to the saved size, so it holds after a restart; with none saved it leaves the zoom alone', async () => {
+      const { db } = createTestDb()
+      const first = createTestIpc(db)
+      pages.open(first.senderId)
+      expect(await first.ok('appearance.get', undefined)).toStrictEqual({ ...DEFAULT_APPEARANCE, mac: { differentiateWithoutColor: false } })
+      expect(pages.zooms()).toEqual([])
+      expect(pages.asked).toEqual([])
+      await first.ok('appearance.set', { textSize: 'largest' })
+      // A restart: the handlers again, a new page with a new id, the same database.
+      clearHandlers()
+      const again = createTestIpc(db)
+      const page = pages.open(again.senderId)
+      expect(again.senderId).not.toBe(first.senderId)
+      expect(await again.ok('appearance.get', undefined)).toStrictEqual({ ...DEFAULT_APPEARANCE, textSize: 'largest', mac: { differentiateWithoutColor: false } })
+      expect(page.zooms).toEqual([1.3])
+    })
+
+    it('saving anything else leaves the zoom alone and keeps the size', async () => {
+      const { db } = createTestDb()
+      const ipc = createTestIpc(db)
+      const page = pages.open(ipc.senderId)
+      await ipc.ok('appearance.set', { textSize: 'smaller' })
+      expect(await ipc.ok('appearance.set', { palette: 'petrol', density: 'compact' })).toStrictEqual({ ...DEFAULT_APPEARANCE, palette: 'petrol', density: 'compact', textSize: 'smaller' })
+      expect(page.zooms).toEqual([0.9])
+    })
+
+    it('refuses a size that isn’t one, naming the field, and saves and zooms nothing', async () => {
+      const { db } = createTestDb()
+      const ipc = createTestIpc(db)
+      const page = pages.open(ipc.senderId)
+      const result = await ipc.call('appearance.set', { textSize: 'huge' } as never)
+      expect(result).toMatchObject({ ok: false, error: { code: 'invalid', field: 'textSize' } })
+      if (!result.ok) expect(result.error.message).toMatch(/^[A-Z].*\.$/)
+      expect(readAppearance(db)).toStrictEqual(DEFAULT_APPEARANCE)
+      expect(page.zooms).toEqual([])
+    })
+
+    it('does nothing for a page that is gone or closed', () => {
+      expect(() => applyTextSize(999, 'larger')).not.toThrow()
+      const page = pages.open(7)
+      page.destroyed = true
+      applyTextSize(7, 'larger')
+      expect(page.zooms).toEqual([])
+      expect(pages.asked).toEqual([999, 7])
+    })
+  })
+
+  describe.each(['win32', 'linux'] as const)('on %s, as today', (platform) => {
+    beforeEach(() => pretend(platform))
+
+    it('appearance.set neither saves, answers nor applies a text size, valid or not, and never zooms', async () => {
+      const { db } = createTestDb()
+      const ipc = createTestIpc(db)
+      pages.open(ipc.senderId)
+      for (const size of [...TEXT_SIZES, 'huge']) {
+        const answer = await ipc.ok('appearance.set', { textSize: size } as never)
+        expect(answer).toStrictEqual(DEFAULT_APPEARANCE)
+        expect(Object.keys(answer)).toEqual(SIX)
+      }
+      expect(await ipc.ok('appearance.set', { palette: 'onyx', textSize: 'larger' })).toStrictEqual({ ...DEFAULT_APPEARANCE, palette: 'onyx' })
+      const stored = db.prepare('SELECT value FROM settings WHERE "group" = ?').all(APPEARANCE_GROUP) as Array<{ value: string }>
+      expect(stored.map((row) => JSON.parse(row.value) as unknown)).toEqual([{ ...DEFAULT_APPEARANCE, palette: 'onyx' }])
+      expect(pages.asked).toEqual([])
+      expect(pages.zooms()).toEqual([])
+    })
+
+    it('appearance.get answers the six keys and zooms nothing, even with a size saved on a Mac', async () => {
+      const { db } = createTestDb()
+      saveAppearance(db, { palette: 'petrol', textSize: 'largest' })
+      const ipc = createTestIpc(db)
+      pages.open(ipc.senderId)
+      const answer = await ipc.ok('appearance.get', undefined)
+      expect(answer).toStrictEqual({ ...DEFAULT_APPEARANCE, palette: 'petrol' })
+      expect(Object.keys(answer)).toEqual(SIX)
+      expect(pages.asked).toEqual([])
+      expect(pages.zooms()).toEqual([])
+      applyTextSize(ipc.senderId, 'largest')
+      expect(pages.asked).toEqual([])
+    })
   })
 })

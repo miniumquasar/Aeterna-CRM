@@ -13,10 +13,16 @@
  * colour setting (P9.74d); it is read afresh each time and never remembered
  * or saved. No new event: the job's 'appearance.osChanged' already fires on
  * nativeTheme's 'updated', and the page asks again then (P9.74e).
+ *
+ * The text size (P9.74g, M-158) is a Mac's alone: there, appearance.set
+ * saves it and zooms the sender's page to it, and appearance.get zooms the
+ * sender's page to the saved one (the page asks at start), so it survives a
+ * restart. Off a Mac it is neither checked, saved, answered nor applied, so
+ * Windows' stored JSON and answers are as before.
  */
-import { nativeTheme } from 'electron'
+import { nativeTheme, webContents } from 'electron'
 import type { MacAppearance } from '@shared/contracts/appearance'
-import { DEFAULT_APPEARANCE, isDensity, isEffectsLevel, isThemeMode, type AppearancePrefs } from '@shared/theme/appearance'
+import { DEFAULT_APPEARANCE, isDensity, isEffectsLevel, isTextSize, isThemeMode, TEXT_SIZE_ZOOM, type AppearancePrefs } from '@shared/theme/appearance'
 import { isPaletteId } from '@shared/theme/palettes'
 import { applyWindowTheme } from '../app/window'
 import type { Db } from '../db/connection'
@@ -34,6 +40,22 @@ export function osPrefersDark(): boolean {
 export function macAppearance(): MacAppearance | undefined {
   if (process.platform !== 'darwin') return undefined
   return { differentiateWithoutColor: nativeTheme?.shouldDifferentiateWithoutColor === true }
+}
+
+/** The preferences without the Mac's text size: what the page off a Mac is answered, and what it may save. */
+function withoutTextSize<T extends Partial<AppearancePrefs>>(prefs: T): T {
+  if (!('textSize' in prefs)) return prefs
+  const copy = { ...prefs }
+  delete copy.textSize
+  return copy
+}
+
+/** On a Mac, zooms the page that asked to the text size given; off a Mac, with none, or with that page gone, nothing. */
+export function applyTextSize(senderId: number, textSize: AppearancePrefs['textSize']): void {
+  if (process.platform !== 'darwin' || textSize === undefined) return
+  const page = webContents?.fromId(senderId)
+  if (!page || page.isDestroyed()) return
+  page.setZoomFactor(TEXT_SIZE_ZOOM[textSize])
 }
 
 export function registerAppearanceHandlers(): void {
@@ -57,11 +79,15 @@ export function registerAppearanceHandlers(): void {
   handle('appearance.get', (_req, ctx) => {
     const prefs = remember(readAppearance(ctx.db))
     const mac = macAppearance()
-    return mac ? { ...prefs, mac } : prefs
+    if (!mac) return withoutTextSize(prefs)
+    applyTextSize(ctx.senderId, prefs.textSize)
+    return { ...prefs, mac }
   })
 
   handle('appearance.set', (req, ctx) => {
-    const patch = req && typeof req === 'object' ? req : {}
+    const onMac = process.platform === 'darwin'
+    const sent = req && typeof req === 'object' ? req : {}
+    const patch = onMac ? sent : withoutTextSize(sent)
     if (patch.mode !== undefined && !isThemeMode(patch.mode)) throw invalid('Choose Day, Night or Auto.', 'mode')
     if (patch.palette !== undefined && !isPaletteId(patch.palette)) throw invalid('That colour theme isn’t available.', 'palette')
     if (patch.effects !== undefined && !isEffectsLevel(patch.effects)) throw invalid('Choose Full, Balanced or Lite effects.', 'effects')
@@ -69,9 +95,12 @@ export function registerAppearanceHandlers(): void {
     for (const key of ['reduceMotion', 'reduceTransparency'] as const) {
       if (patch[key] !== undefined && typeof patch[key] !== 'boolean') throw invalid('Turn the setting on or off.', key)
     }
+    if (patch.textSize !== undefined && !isTextSize(patch.textSize)) throw invalid('Choose Smaller, Default, Larger or Largest.', 'textSize')
     const prefs = remember(saveAppearance(ctx.db, patch))
     applyWindowTheme(windowColours(prefs, osPrefersDark()))
-    return prefs
+    // Zoomed only when the text size is what changed, so saving a colour leaves the page's zoom alone.
+    if (patch.textSize !== undefined) applyTextSize(ctx.senderId, prefs.textSize)
+    return onMac ? prefs : withoutTextSize(prefs)
   })
 
   registerJob({
