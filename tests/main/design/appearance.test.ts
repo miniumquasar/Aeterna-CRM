@@ -4,7 +4,9 @@
  * audit log, refuses choices that don't exist, and gives the window the
  * saved theme's colours so start-up never flashes. The theme job follows
  * Windows from the appearance last read while the database can't be read
- * (07 §53.6), without touching a closed one.
+ * (07 §53.6), without touching a closed one. On a Mac, appearance.get also
+ * carries the Mac's Differentiate without colour setting; on Windows its
+ * answer is exactly as before (P9.74d).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_APPEARANCE, type AppearancePrefs } from '@shared/theme/appearance'
@@ -15,18 +17,22 @@ import { openMemoryDatabase, type Db } from '@main/db/connection'
 import { createDatabaseGate } from '@main/db/gate'
 import { migrate } from '@main/db/migrate'
 import { MIGRATIONS } from '@main/db/migrations'
-import { registerAppearanceHandlers } from '@main/ipc/appearance'
+import { macAppearance, registerAppearanceHandlers } from '@main/ipc/appearance'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, startJobs } from '@main/jobs'
 import { APPEARANCE_GROUP, readAppearance, saveAppearance, windowColours, type WindowColours } from '@main/preferences/appearance'
 import { createTestDb } from '../../helpers/db'
 import { createTestIpc } from '../../helpers/ipc'
 
-/** Windows' light or dark setting: `switchTo` changes it and fires 'updated', as nativeTheme does. */
+/**
+ * Windows' light or dark setting: `switchTo` changes it and fires 'updated', as nativeTheme does.
+ * `shouldDifferentiateWithoutColor` is the Mac's Accessibility setting, which Electron reports on darwin only.
+ */
 const theme = vi.hoisted(() => {
   const listeners = new Set<() => void>()
   const fake = {
     shouldUseDarkColors: false,
+    shouldDifferentiateWithoutColor: false as boolean | undefined,
     listeners,
     on(event: string, listener: () => void) {
       if (event === 'updated') listeners.add(listener)
@@ -49,6 +55,18 @@ vi.mock('@main/app/window', async (importOriginal) => ({
   ...(await importOriginal<typeof Window>()),
   applyWindowTheme: (colours: WindowColours) => void painted.push(colours)
 }))
+
+/** A migrated database behind a gate of its own, so a test can close it; `touched` lists every touch while closed. */
+function closableDb(): { db: Db; close(): void; touched: string[]; end(): void } {
+  const connection = openMemoryDatabase()
+  migrate(connection, MIGRATIONS)
+  const gate = createDatabaseGate()
+  gate.attach(connection)
+  const touched: string[] = []
+  // A touch while closed would open the file (07 §53.11); this opener only records it.
+  gate.setOpener((member) => void touched.push(member))
+  return { db: gate.handle, close: () => void gate.detach(), touched, end: () => connection.close() }
+}
 
 describe('appearance preferences', () => {
   it('start at the defaults and keep each OS user’s own choice', () => {
@@ -123,18 +141,6 @@ describe('the theme job', () => {
     painted.length = 0
   })
   afterEach(() => clearJobs())
-
-  /** A migrated database behind a gate of its own, so a test can close it; `touched` lists every touch while closed. */
-  function closableDb(): { db: Db; close(): void; touched: string[]; end(): void } {
-    const connection = openMemoryDatabase()
-    migrate(connection, MIGRATIONS)
-    const gate = createDatabaseGate()
-    gate.attach(connection)
-    const touched: string[] = []
-    // A touch while closed would open the file (07 §53.11); this opener only records it.
-    gate.setOpener((member) => void touched.push(member))
-    return { db: gate.handle, close: () => void gate.detach(), touched, end: () => connection.close() }
-  }
 
   /** Registers only the appearance handlers and starts only the theme job, as start-up step 9 does. */
   function startThemeJob(db: Db) {
@@ -249,5 +255,98 @@ describe('the theme job', () => {
     theme.switchTo(true)
     expect(job.events).toEqual([])
     expect(painted).toEqual([])
+  })
+})
+
+describe('the Mac’s Differentiate without colour (P9.74d)', () => {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+  const pretend = (platform: NodeJS.Platform): void => void Object.defineProperty(process, 'platform', { ...real, value: platform })
+  beforeEach(() => {
+    theme.shouldUseDarkColors = false
+    theme.shouldDifferentiateWithoutColor = false
+    painted.length = 0
+  })
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', real)
+    theme.shouldDifferentiateWithoutColor = false
+    clearJobs()
+  })
+
+  it.each(['win32', 'linux'] as const)('on %s, appearance.get answers exactly what it does today: the saved preferences, with no mac key', async (platform) => {
+    pretend(platform)
+    // Even with the setting reported on, nothing reaches the answer off a Mac.
+    theme.shouldDifferentiateWithoutColor = true
+    expect(macAppearance()).toBeUndefined()
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db)
+    const first = await ipc.ok('appearance.get', undefined)
+    expect(first).toStrictEqual(DEFAULT_APPEARANCE)
+    expect(Object.keys(first)).toEqual(Object.keys(DEFAULT_APPEARANCE))
+    await ipc.ok('appearance.set', { palette: 'onyx', reduceMotion: true })
+    const later = await ipc.ok('appearance.get', undefined)
+    expect(later).toStrictEqual({ ...DEFAULT_APPEARANCE, palette: 'onyx', reduceMotion: true })
+    expect('mac' in later).toBe(false)
+  })
+
+  it('on a Mac, appearance.get adds the setting, read afresh at each call', async () => {
+    pretend('darwin')
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db)
+    expect(await ipc.ok('appearance.get', undefined)).toStrictEqual({ ...DEFAULT_APPEARANCE, mac: { differentiateWithoutColor: false } })
+    theme.shouldDifferentiateWithoutColor = true
+    expect(await ipc.ok('appearance.get', undefined)).toStrictEqual({ ...DEFAULT_APPEARANCE, mac: { differentiateWithoutColor: true } })
+    await ipc.ok('appearance.set', { palette: 'petrol' })
+    expect(await ipc.ok('appearance.get', undefined)).toStrictEqual({ ...DEFAULT_APPEARANCE, palette: 'petrol', mac: { differentiateWithoutColor: true } })
+    theme.shouldDifferentiateWithoutColor = false
+    expect(await ipc.ok('appearance.get', undefined)).toMatchObject({ mac: { differentiateWithoutColor: false } })
+  })
+
+  it('reads an Electron that doesn’t report the setting as off', () => {
+    pretend('darwin')
+    theme.shouldDifferentiateWithoutColor = undefined
+    expect(macAppearance()).toStrictEqual({ differentiateWithoutColor: false })
+  })
+
+  it('is never saved: appearance.set answers and stores the preferences alone', async () => {
+    pretend('darwin')
+    theme.shouldDifferentiateWithoutColor = true
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db)
+    await ipc.ok('appearance.get', undefined)
+    const saved = await ipc.ok('appearance.set', { density: 'compact' })
+    expect(saved).toStrictEqual({ ...DEFAULT_APPEARANCE, density: 'compact' })
+    expect(readAppearance(db)).toStrictEqual({ ...DEFAULT_APPEARANCE, density: 'compact' })
+    const stored = db.prepare('SELECT value FROM settings WHERE "group" = ?').all(APPEARANCE_GROUP) as Array<{ value: string }>
+    expect(stored.length).toBeGreaterThan(0)
+    for (const row of stored) expect(Object.keys(JSON.parse(row.value) as object)).not.toContain('mac')
+  })
+
+  it('adds no event: the theme job still tells the page only that the OS changed, and recolours from the preferences alone', async () => {
+    pretend('darwin')
+    const file = closableDb()
+    clearHandlers()
+    clearJobs()
+    registerAppearanceHandlers()
+    const ipc = createTestIpc(file.db, { register: false })
+    const events: Array<{ event: string; payload: unknown }> = []
+    startJobs({ db: file.db, log: createMemoryLogger(), now: () => new Date(), emit: (event, payload) => void events.push({ event, payload }) })
+    saveAppearance(file.db, { palette: 'aubergine' })
+    expect(await ipc.ok('appearance.get', undefined)).toMatchObject({ palette: 'aubergine', mac: { differentiateWithoutColor: false } })
+    // The Mac's setting changes: nativeTheme fires 'updated', and the job sends what it always has.
+    theme.shouldDifferentiateWithoutColor = true
+    theme.switchTo(false)
+    file.close()
+    theme.switchTo(true)
+    expect(events).toEqual([
+      { event: 'appearance.osChanged', payload: { dark: false } },
+      { event: 'appearance.osChanged', payload: { dark: true } }
+    ])
+    // The window's colours come from the remembered preferences, which hold no mac block.
+    expect(painted).toEqual([
+      windowColours({ ...DEFAULT_APPEARANCE, palette: 'aubergine' }, false),
+      windowColours({ ...DEFAULT_APPEARANCE, palette: 'aubergine' }, true)
+    ])
+    expect(file.touched).toEqual([])
+    file.end()
   })
 })
