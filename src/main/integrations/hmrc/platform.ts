@@ -17,7 +17,8 @@
  *   - the facts the fraud-prevention headers are built from (§26.4): the
  *     displays and the main window's size, the network interfaces, the
  *     system offset, the OS user and the OS with the PC's maker and model
- *     (`reg.exe` on Windows, `sysctl hw.model` on macOS; no new dependency);
+ *     (`reg.exe` on Windows, `/usr/sbin/sysctl hw.model` on macOS, where the
+ *     OS is `macOS` and its version; no new dependency);
  *   - the device id: a UUID made once per device and kept outside the data
  *     folder. It is never the database's `install_id`, which moves with
  *     backups and the shared folder.
@@ -186,7 +187,12 @@ export function regValue(out: string, value: string): string | null {
   return m && m[1] ? m[1] : null
 }
 
-/** The maker and model: Windows through `reg.exe`, macOS through `sysctl hw.model` (the maker is Apple); elsewhere, or on a failure, nulls. */
+/**
+ * The maker and model: Windows through `reg.exe`, macOS through
+ * `/usr/sbin/sysctl hw.model` by its absolute path, as verify.ts runs
+ * `/usr/sbin/lsof` (the maker is Apple; no model table, OD-132); elsewhere,
+ * or on a failure, nulls.
+ */
 export function makerAndModel(platform: NodeJS.Platform, run: CommandRunner = runCommand): { maker: string | null; model: string | null } {
   try {
     if (platform === 'win32') {
@@ -194,13 +200,36 @@ export function makerAndModel(platform: NodeJS.Platform, run: CommandRunner = ru
       return { maker: regValue(out, 'SystemManufacturer'), model: regValue(out, 'SystemProductName') }
     }
     if (platform === 'darwin') {
-      const model = run('sysctl', ['-n', 'hw.model']).trim()
+      const model = run('/usr/sbin/sysctl', ['-n', 'hw.model']).trim()
       return { maker: 'Apple', model: model || null }
     }
   } catch {
     // Not readable on this PC: left null, never made up.
   }
   return { maker: null, model: null }
+}
+
+/** Where osNameAndVersion reads from: Node's `os.type()` and `os.release()`, and Electron's `process.getSystemVersion()`. */
+export interface OsReaders {
+  type: () => string
+  release: () => string
+  /** The macOS version (`15.5`); empty when it can't be read (plain Node has no `process.getSystemVersion`). */
+  systemVersion: () => string
+}
+
+const osReaders: OsReaders = { type, release, systemVersion: () => process.getSystemVersion?.() ?? '' }
+
+/**
+ * The OS's name and version for Gov-Client-User-Agent (P9.63, OD-132). On a
+ * Mac, `os.type()` is `Darwin` and `os.release()` the kernel's version, where
+ * HMRC asks for the operating system's, so it is `macOS` and the macOS
+ * version Electron reports (the kernel's only when that is empty). Every
+ * other platform, Windows included, gets `os.type()` and `os.release()`,
+ * exactly what `os()` gave before.
+ */
+export function osNameAndVersion(platform: NodeJS.Platform = process.platform, read: OsReaders = osReaders): { family: string; version: string } {
+  if (platform === 'darwin') return { family: 'macOS', version: read.systemVersion() || read.release() }
+  return { family: read.type(), version: read.release() }
 }
 
 /** The system's offset from UTC, in minutes east (UTC+01:00 is 60), at `now`. */
@@ -394,7 +423,7 @@ export function electronHmrcPlatform(o: ElectronHmrcPlatformOptions = {}): HmrcP
     },
     os() {
       machine ??= makerAndModel(process.platform, o.run)
-      return { family: type(), version: release(), ...machine }
+      return { ...osNameAndVersion(), ...machine }
     },
     deviceId() {
       deviceId ??= readOrMakeDeviceId({ platform: process.platform, env: process.env, home: homedir(), log: o.log, ...o.device })

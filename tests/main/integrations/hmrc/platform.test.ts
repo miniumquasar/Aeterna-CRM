@@ -6,6 +6,7 @@
  * data folder, with the per-user registry fallback on Windows logged. Electron
  * is faked; nothing reaches the network, the browser or the real registry.
  */
+import { release, type } from 'node:os'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electron = vi.hoisted(() => ({
@@ -44,6 +45,7 @@ import {
   isHmrcApiUrl,
   makerAndModel,
   mayOpenInBrowser,
+  osNameAndVersion,
   PAYMENT_PAGE,
   readOrMakeDeviceId,
   regValue,
@@ -165,6 +167,23 @@ describe('the facts for the fraud-prevention headers', () => {
     expect(platform.osUser() === null || typeof platform.osUser() === 'string').toBe(true)
     expect(platform.os().family.length).toBeGreaterThan(0)
     expect(platform.os().version.length).toBeGreaterThan(0)
+    // Off a Mac, os() is os.type() and os.release(), as it was before P9.63 (Windows unchanged).
+    if (process.platform !== 'darwin') expect(platform.os()).toMatchObject({ family: type(), version: release() })
+  })
+
+  it('names macOS and its version on a Mac, and the kernel’s version only when Electron gives none (P9.63)', () => {
+    const read = { type: () => 'Darwin', release: () => '24.5.0', systemVersion: () => '15.5' }
+    expect(osNameAndVersion('darwin', read)).toEqual({ family: 'macOS', version: '15.5' })
+    expect(osNameAndVersion('darwin', { ...read, systemVersion: () => '' })).toEqual({ family: 'macOS', version: '24.5.0' })
+  })
+
+  it('gives os.type() and os.release() exactly, as before, on Windows and everywhere but a Mac', () => {
+    const read = { type, release, systemVersion: () => '15.5' }
+    expect(osNameAndVersion('win32', read)).toEqual({ family: type(), version: release() })
+    expect(osNameAndVersion('win32', { type: () => 'Windows_NT', release: () => '10.0.26100', systemVersion: () => '10.0.26100' })).toEqual({ family: 'Windows_NT', version: '10.0.26100' })
+    expect(osNameAndVersion('linux', read)).toEqual({ family: type(), version: release() })
+    // Under plain Node (no Electron) the default readers are os.type() and os.release() off a Mac.
+    if (process.platform !== 'darwin') expect(osNameAndVersion()).toEqual({ family: type(), version: release() })
   })
 
   it('reads the maker and model through reg.exe on Windows and sysctl on macOS, and makes none up', () => {
@@ -178,7 +197,7 @@ describe('the facts for the fraud-prevention headers', () => {
     expect(makerAndModel('darwin', run)).toEqual({ maker: 'Apple', model: 'MacBookPro18,3' })
     expect(calls).toEqual([
       ['reg.exe', 'query', 'HKLM\\HARDWARE\\DESCRIPTION\\System\\BIOS'],
-      ['sysctl', '-n', 'hw.model']
+      ['/usr/sbin/sysctl', '-n', 'hw.model']
     ])
     const failing = (): string => {
       throw new Error('not here')
