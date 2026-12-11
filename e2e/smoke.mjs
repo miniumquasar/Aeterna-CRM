@@ -566,10 +566,10 @@ try {
       cases.push({ name: `${palette} ${mode}`, scopes: [{ ...themeVariables(t), ...wideVariables(t), scheme: t.scheme }], mac: expected(t, true), win: expected(t, false) })
     }
     // A Day scope inside a Night one keeps Day's white label and fill; a Night inside a Day keeps Night's red label.
-    const day = tokensFor(palette, 'day')
-    const night = tokensFor(palette, 'night')
-    cases.push({ name: `${palette} day in night`, scopes: [{ ...themeVariables(night), ...wideVariables(night), scheme: night.scheme }, { ...themeVariables(day), ...wideVariables(day), scheme: day.scheme }], mac: expected(day, true), win: expected(day, false) })
-    cases.push({ name: `${palette} night in day`, scopes: [{ ...themeVariables(day), ...wideVariables(day), scheme: day.scheme }, { ...themeVariables(night), ...wideVariables(night), scheme: night.scheme }], mac: expected(night, true), win: expected(night, false) })
+    const [day, night] = [tokensFor(palette, 'day'), tokensFor(palette, 'night')]
+    const scope = (/** @type {ReturnType<typeof tokensFor>} */ t) => ({ ...themeVariables(t), ...wideVariables(t), scheme: t.scheme })
+    cases.push({ name: `${palette} day in night`, scopes: [scope(night), scope(day)], mac: expected(day, true), win: expected(day, false) })
+    cases.push({ name: `${palette} night in day`, scopes: [scope(day), scope(night)], mac: expected(night, true), win: expected(night, false) })
   }
   const own = await page.evaluate(() => ({ palette: document.documentElement.dataset.palette, mode: document.documentElement.dataset.mode }))
   const pageTokens = tokensFor(own.palette, own.mode)
@@ -661,7 +661,7 @@ try {
     const p3 = Array.from({ length: html.style.length }, (_, i) => html.style.item(i)).filter((n) => n.endsWith('-p3'))
     return { now: html.getAttribute('data-platform'), p3, left: document.querySelectorAll('[data-wide-probe]').length, wideGamut: matchMedia('(color-gamut: p3)').matches }
   })
-  if (after.now !== pageOwn || after.left || (pageOwn !== 'darwin' && after.p3.length)) problems.push(`Mac wide colour: after the emulated display, html had data-platform ${after.now} (not ${pageOwn}), ${after.p3.length} --*-p3 properties, or ${after.left} probes left`)
+  if (after.now !== pageOwn || after.left || (pageOwn !== 'darwin' && after.p3.length)) problems.push(`Mac wide colour: afterwards html had data-platform ${after.now} (not ${pageOwn}), ${after.p3.length} --*-p3 properties or ${after.left} probes`)
   if (after.wideGamut !== wide.wideGamut) problems.push('Mac wide colour: the color-gamut emulation wasn’t turned off')
   const danger = cases.findIndex((c) => c.name === 'burgundy night')
   step(`Mac wide colour on an emulated P3 display: ${cases.length} cases × ${GAMUT_PROBES.length} probes, ${checked} comparisons; e.g. burgundy night .text-danger ${wideMac.out[danger].got[2]} on a Mac, ${wideWin.out[danger].got[2]} off one`)
