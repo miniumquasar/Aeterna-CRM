@@ -660,6 +660,22 @@ export interface CommsContract {
    * before the document is looked up.
    */
   'documents.openToEdit': ChannelSpec<{ id: number }, EditedCopyView>
+  /**
+   * A Mac only (P9.73f, M-108): the client's copies opened to edit, newest
+   * first, each saying whether it has been saved since it was opened.
+   * Refused as unavailable anywhere else, before the client is looked up.
+   */
+  'documents.editedCopies': ChannelSpec<{ clientId: number }, EditedCopyView[]>
+  /**
+   * A Mac only (P9.73f, M-108): files a saved copy back as a new document of
+   * the same client and category, beside the original ("Accounts (2).pdf"),
+   * through documents.add's own route, then removes the copy; the original
+   * is left as it was. `id` is the document it is a copy of. A copy not
+   * saved since it was opened is refused (conflict).
+   */
+  'documents.fileEditedCopy': ChannelSpec<{ id: number }, ClientDocument>
+  /** A Mac only (P9.73f, M-108): throws a copy opened to edit away, saved or not. `id` is the document it is a copy of. */
+  'documents.discardEditedCopy': ChannelSpec<{ id: number }, void>
 }
 
 export const commsChannels = {
@@ -699,5 +715,8 @@ export const commsChannels = {
   'documents.delete': { kind: 'write' },
   'documents.startDrag': { kind: 'read' },
   'documents.pasteFromClipboard': { kind: 'write' },
-  'documents.openToEdit': { kind: 'write' }
+  'documents.openToEdit': { kind: 'write' },
+  'documents.editedCopies': { kind: 'read' },
+  'documents.fileEditedCopy': { kind: 'write' },
+  'documents.discardEditedCopy': { kind: 'write' }
 } as const satisfies ChannelTable<CommsContract>

@@ -19,9 +19,12 @@
  * Mac and a stand-in for Electron; so do a Mac's paste into a client's
  * documents (documents.pasteFromClipboard, with a stand-in clipboard
  * holding a made-up file) and Open to edit (documents.openToEdit, its copy
- * opened in the stand-in for the file's own app), P9.73e. Made-up data only.
+ * opened in the stand-in for the file's own app), P9.73e, and the copies
+ * opened to edit, listed, filed back once saved, or thrown away
+ * (documents.editedCopies, documents.fileEditedCopy and
+ * documents.discardEditedCopy, P9.73f). Made-up data only.
  */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
@@ -134,6 +137,18 @@ function clipboardWith(d: Desk, name: string): { reads: number } {
     return { kind: 'file', path: copied }
   }
   return seen
+}
+
+/**
+ * A stored document opened to edit on a Mac by the partner (P9.73f), in a
+ * fresh data folder; with `saved`, its copy is then saved in its app, so it
+ * can be filed back. Run with mac-documents.ts's seam set to a Mac.
+ */
+async function openedToEdit(k: ScopeKit, saved = false, d: Desk = desk()): Promise<number> {
+  const id = await stored(k, d)
+  await seed(k, 'documents.openToEdit', { id })
+  if (saved) writeFileSync(d.platform.openedPaths[d.platform.openedPaths.length - 1], 'Made-up contents, signed and saved')
+  return id
 }
 
 /** An EORI number in the client's further references. */
@@ -269,6 +284,30 @@ proveClientScoping({
     arrange: async (k) => {
       setMacDocumentsShell(macDrag, 'darwin')
       return { id: await stored(k) }
+    },
+    shows: 'refused'
+  },
+  // A Mac only (P9.73f): the partner opened the client's accounts to edit, so the list holds that copy.
+  'documents.editedCopies': {
+    arrange: async (k) => {
+      setMacDocumentsShell(macDrag, 'darwin')
+      await openedToEdit(k)
+      return { clientId: k.clientId }
+    },
+    shows: (copies, k) => copies.some((c) => c.clientId === k.clientId)
+  },
+  // A Mac only (P9.73f): the copy was saved in its app, so it can be filed back.
+  'documents.fileEditedCopy': {
+    arrange: async (k) => {
+      setMacDocumentsShell(macDrag, 'darwin')
+      return { id: await openedToEdit(k, true) }
+    },
+    shows: 'refused'
+  },
+  'documents.discardEditedCopy': {
+    arrange: async (k) => {
+      setMacDocumentsShell(macDrag, 'darwin')
+      return { id: await openedToEdit(k) }
     },
     shows: 'refused'
   },
@@ -601,5 +640,65 @@ describe('pasting into a client and opening to edit on a Mac (P9.73e)', () => {
       expect(await onWindows()).toEqual([unavailable, unavailable, unavailable, unavailable])
     }
     expect(seen()).toEqual({ reads: 1, opened: 1, documents: 2 })
+  })
+})
+
+describe('the copies opened to edit on a Mac (P9.73f)', () => {
+  it('declares the list a read and filing back and throwing away writes', () => {
+    expect([CHANNELS['documents.editedCopies'].kind, CHANNELS['documents.fileEditedCopy'].kind, CHANNELS['documents.discardEditedCopy'].kind]).toEqual(['read', 'write', 'write'])
+  })
+
+  it('lists, files back and throws away a copy only for those who may work on the client, and answers unavailable on Windows before anything is read', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const d = desk()
+    setMacDocumentsShell(macDrag, 'darwin')
+    const filed = await openedToEdit(k, true, d)
+    const thrown = await openedToEdit(k, false, d)
+    const [, copy] = d.platform.openedPaths
+    const outcome = async <C extends Channel>(who: Caller, channel: C, req: Req<C>): Promise<string> => {
+      k.signInAs(who)
+      const r = await k.ipc.call(channel, req)
+      return r.ok ? 'served' : `${r.error.code}: ${r.error.message}`
+    }
+    const listed = async (who: Caller) => {
+      k.signInAs(who)
+      return (await k.ipc.ok('documents.editedCopies', { clientId: k.clientId })).map((c) => ({ documentId: c.documentId, edited: c.edited }))
+    }
+    const seen = () => ({ documents: count(k, 'documents'), copy: existsSync(copy) })
+    // A member of staff the client isn't assigned to is turned away, and nothing is filed or thrown away.
+    for (const r of [
+      await outcome('outsider', 'documents.editedCopies', { clientId: k.clientId }),
+      await outcome('outsider', 'documents.fileEditedCopy', { id: filed }),
+      await outcome('outsider', 'documents.discardEditedCopy', { id: thrown })
+    ]) {
+      expect(r).toMatch(/^forbidden/)
+    }
+    expect(seen()).toEqual({ documents: 2, copy: true })
+    // Sam Staff, who looks after the client, sees both copies, files back the saved one and throws the other away.
+    expect(await listed('staff')).toEqual([
+      { documentId: thrown, edited: false },
+      { documentId: filed, edited: true }
+    ])
+    expect(await outcome('staff', 'documents.fileEditedCopy', { id: filed })).toBe('served')
+    expect(await outcome('staff', 'documents.discardEditedCopy', { id: thrown })).toBe('served')
+    expect({ ...seen(), listed: await listed('staff') }).toEqual({ documents: 3, copy: false, listed: [] })
+    // On Windows all three answer unavailable before the client or the document is looked up, even one that doesn't exist.
+    const unavailable = `unavailable: ${NOT_ON_THIS_COMPUTER}`
+    const onWindows = async (): Promise<string[]> => [
+      await outcome('partner', 'documents.editedCopies', { clientId: k.clientId }),
+      await outcome('partner', 'documents.editedCopies', { clientId: k.clientId + 999 }),
+      await outcome('partner', 'documents.fileEditedCopy', { id: filed }),
+      await outcome('partner', 'documents.fileEditedCopy', { id: filed + 999 }),
+      await outcome('partner', 'documents.discardEditedCopy', { id: thrown }),
+      await outcome('partner', 'documents.discardEditedCopy', { id: thrown + 999 })
+    ]
+    setMacDocumentsShell(macDrag, 'win32')
+    expect(await onWindows()).toEqual(Array.from({ length: 6 }, () => unavailable))
+    if (process.platform !== 'darwin') {
+      setMacDocumentsShell(null)
+      expect(await onWindows()).toEqual(Array.from({ length: 6 }, () => unavailable))
+    }
+    expect(seen()).toEqual({ documents: 3, copy: false })
   })
 })
