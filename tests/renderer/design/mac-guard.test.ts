@@ -545,8 +545,9 @@ describe('P9.74b: spring motion for dialogs and a header that frosts only when c
   it('does none of it under reduced motion, the computer’s or the app’s', () => {
     const moving: string[] = []
     mac.walkRules((rule) => {
-      const motion = /--spring|transition|animation|translate|scale/.test(rule.toString()) || rule.selector.includes('.glass-header')
-      const inStart = atRulesAround(rule).some((a) => a.name === 'starting-style')
+      // What moves or changes as the page scrolls: the springs, their starting points, and the header's scroll state.
+      const motion = /--spring|transition|animation|translate|scale|container-type/.test(rule.toString())
+      const inStart = atRulesAround(rule).some((a) => a.name === 'starting-style' || a.name === 'container')
       if (!motion && !inStart) return
       const media = atRulesAround(rule).filter((a) => a.name === 'media').map((a) => a.params)
       // On a Mac whose app setting isn't Reduce motion (the :not list may name more), and when the computer asks for none either.
@@ -555,5 +556,90 @@ describe('P9.74b: spring motion for dialogs and a header that frosts only when c
     })
     expect(moving.length).toBe(7)
     expect(moving.filter((line) => !line.startsWith('off under reduced motion'))).toEqual([])
+  })
+})
+
+/** sRGB to OKLab, the space color-mix(in oklab, …) blends in. */
+function toOklab(colour: Rgba): [number, number, number] {
+  const [L, C, h] = oklch(colour)
+  return [L, C * Math.cos((h * Math.PI) / 180), C * Math.sin((h * Math.PI) / 180)]
+}
+
+describe('P9.74c: Increase Contrast on the Mac', () => {
+  const mac = parsed('mac.css')
+  const CONTRAST = '(prefers-contrast: more)'
+  /** The declarations of the darwin rule `selector` inside @media (prefers-contrast: more). */
+  const whenMore = (selector: string): Record<string, string> => {
+    const found: Record<string, string> = {}
+    mac.walkRules((rule) => {
+      if (rule.selectors.join(', ') !== selector || !atRulesAround(rule).some((a) => a.name === 'media' && a.params === CONTRAST)) return
+      for (const node of rule.nodes) if (node.type === 'decl') found[node.prop] = node.value
+    })
+    return found
+  }
+  const D = "html[data-platform='darwin']"
+
+  it('lays the glass in the solid surfaces Reduce transparency uses, with no blur and no sheen, a tone’s tint kept', () => {
+    const none = { '-webkit-backdrop-filter': 'none', 'backdrop-filter': 'none' }
+    expect(whenMore(`${D} :is(.glass, .glass-panel)`)).toEqual({ 'background-color': 'rgb(var(--solid-surface))', 'background-image': 'linear-gradient(var(--tint), var(--tint))', ...none })
+    expect(whenMore(`${D} :is(.glass-panel, .glass, .glass-raised) .glass`)).toEqual({ 'background-color': 'rgb(var(--solid-raised))' })
+    expect(whenMore(`${D} .glass-raised`)).toEqual({ 'background-color': 'rgb(var(--solid-raised))', 'background-image': 'none', ...none })
+    expect(whenMore(`${D} .glass-header`)).toEqual({ 'background-color': 'rgb(var(--solid-raised))', ...none })
+    // The header that frosts on scrolling stays out of it.
+    const header: string[] = []
+    mac.walkRules(/\.glass-header/, (rule) => {
+      header.push(atRulesAround(rule).filter((a) => a.name === 'media').map((a) => a.params).join(' / '))
+    })
+    expect(header).toEqual([
+      '(prefers-reduced-motion: no-preference) and (not (prefers-contrast: more))',
+      '(prefers-reduced-motion: no-preference) and (not (prefers-contrast: more))',
+      CONTRAST
+    ])
+  })
+
+  it('draws every edge in the stronger hairline, at a whole point', () => {
+    const strong = declsOf(parsed('index.css'), ':root, [data-theme-scope]')['--hairline-strong']
+    expect(strong).toBe('rgb(var(--border-strong) / var(--border-strong-alpha))')
+    expect(whenMore(`${D}, ${D} [data-theme-scope]`)).toEqual({ '--hairline': strong })
+    expect(whenMore(D)).toEqual({ '--hairline-width': '1px' })
+  })
+
+  it('moves each status word towards the text colour: more contrast than before on every surface, and at least AA', () => {
+    const MIX = /^color-mix\(in oklab, rgb\(var\(--(\w+)\)\) (\d+)%, rgb\(var\(--text\)\)\)$/
+    const shares: Record<string, number> = {}
+    for (const tone of TONES) {
+      const m = MIX.exec(whenMore(`${D} .text-${tone}`).color ?? '')
+      expect(m?.[1]).toBe(tone)
+      shares[tone] = Number(m?.[2]) / 100
+    }
+    const problems: string[] = []
+    let gain = Infinity
+    for (const id of PALETTE_IDS) {
+      for (const mode of ['day', 'night'] as const) {
+        const t = tokensFor(id, mode)
+        const text = toOklab(parseColour(t.text))
+        const solids = [t.solid.surface, t.solid.surfaceRaised, t.solid.surfaceSunken].map((c) => parseColour(c))
+        for (const tone of TONES) {
+          const own = toOklab(parseColour(t[tone]))
+          const k = shares[tone]
+          const mixed = fromOklab(own.map((v, i) => v * k + text[i] * (1 - k)))
+          // Darker in Day, lighter in Night: towards the text, away from the surface.
+          if (mode === 'day' ? contrast(mixed, '#000000') >= contrast(t[tone], '#000000') : contrast(mixed, '#ffffff') >= contrast(t[tone], '#ffffff')) {
+            problems.push(`${id} ${mode} ${tone}: not ${mode === 'day' ? 'darker' : 'lighter'}`)
+          }
+          for (const bg of [...solids, ...solids.map((s) => over(t[`${tone}Soft`], s))]) {
+            const now = contrast(mixed, bg)
+            gain = Math.min(gain, now - contrast(t[tone], bg))
+            if (now < 4.5) problems.push(`${id} ${mode} ${tone}: ${now.toFixed(2)} on ${bg.map((v) => Math.round(v)).join(' ')}`)
+          }
+        }
+        // The other text, on the now opaque glass.
+        for (const [name, colour] of [['text', t.text], ['textMuted', t.textMuted]] as const) {
+          for (const bg of solids) if (contrast(colour, bg) < 4.5) problems.push(`${id} ${mode} ${name}: ${contrast(colour, bg).toFixed(2)}`)
+        }
+      }
+    }
+    expect(problems).toEqual([])
+    expect(gain).toBeGreaterThan(0.5)
   })
 })

@@ -133,9 +133,9 @@ html[data-platform='darwin'] :is(.glass, .glass-panel, .btn, [aria-modal='true']
  * M-156: a sticky table header is clear while the table is at its top and frosts once rows scroll
  * under it (scroll-state(stuck: top)); the frost is a layer behind the header's own content, the
  * same fill and blur glass.css gives the header. Not under reduced motion or reduced transparency,
- * where the header stays as on Windows.
+ * where the header stays as on Windows, nor under Increase Contrast, where it is solid (below).
  */
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (not (prefers-contrast: more)) {
   html[data-platform='darwin']:not([data-motion='reduce'], [data-transparency='reduce']) .glass-header {
     container-type: scroll-state;
     background-color: transparent;
@@ -152,5 +152,51 @@ html[data-platform='darwin'] :is(.glass, .glass-panel, .btn, [aria-modal='true']
       -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturate));
       backdrop-filter: blur(14px) saturate(var(--glass-saturate));
     }
+  }
+}
+
+/*
+ * Increase Contrast (System Settings → Accessibility → Display): the glass is opaque, in the solid
+ * surfaces Reduce transparency uses, with no blur and no sheen (a tone's tint stays); a sticky
+ * header is solid; the edges take the stronger hairline (at 1px, above); and a status word moves
+ * 30% of the way to the text colour, darker in Day and lighter in Night, which raises its contrast
+ * on every surface (the mac-guard test computes it).
+ */
+@media (prefers-contrast: more) {
+  html[data-platform='darwin'],
+  html[data-platform='darwin'] [data-theme-scope] {
+    --hairline: rgb(var(--border-strong) / var(--border-strong-alpha));
+  }
+  html[data-platform='darwin'] :is(.glass, .glass-panel) {
+    background-color: rgb(var(--solid-surface));
+    background-image: linear-gradient(var(--tint), var(--tint));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-platform='darwin'] :is(.glass-panel, .glass, .glass-raised) .glass {
+    background-color: rgb(var(--solid-raised));
+  }
+  html[data-platform='darwin'] .glass-raised {
+    background-color: rgb(var(--solid-raised));
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-platform='darwin'] .glass-header {
+    background-color: rgb(var(--solid-raised));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-platform='darwin'] .text-success {
+    color: color-mix(in oklab, rgb(var(--success)) 70%, rgb(var(--text)));
+  }
+  html[data-platform='darwin'] .text-warning {
+    color: color-mix(in oklab, rgb(var(--warning)) 70%, rgb(var(--text)));
+  }
+  html[data-platform='darwin'] .text-danger {
+    color: color-mix(in oklab, rgb(var(--danger)) 70%, rgb(var(--text)));
+  }
+  html[data-platform='darwin'] .text-info {
+    color: color-mix(in oklab, rgb(var(--info)) 70%, rgb(var(--text)));
   }
 }
