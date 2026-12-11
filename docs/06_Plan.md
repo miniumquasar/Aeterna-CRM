@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 52 of 52 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), 9I, the Mac enhancements, now (OD-142), the later blocks when the owner says yes | 125 of 215 done |
-| **All** | | **1624 of 1724 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), 9I, the Mac enhancements, now (OD-142), the later blocks when the owner says yes | 125 of 219 done |
+| **All** | | **1624 of 1728 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -249,7 +249,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (83 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 423 (423 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A, 9B, 9D, 9G and 9I** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G; then 9I, the Mac enhancements (OD-142). *(11 Dec 2026)* Was: "blocks 9A, 9B, 9D and 9G", without 9I | 239 (149 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132; 9I's of 11 Dec 2026, OD-142) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
+| **9. Phase 9, blocks 9A, 9B, 9D, 9G and 9I** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G; then 9I, the Mac enhancements (OD-142). *(11 Dec 2026)* Was: "blocks 9A, 9B, 9D and 9G", without 9I | 243 (149 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132; 9I's of 11 Dec 2026, OD-142) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 168 (168 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 285 (285 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -18626,6 +18626,65 @@ Risks:
   - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
   - Commit: `feat(documents): paste to file in the Documents tab on the Mac`
   - Note: Built in useClientDocumentsTab.ts (on a Mac only, one paste listener on the document, added once and removed with the tab: a paste that lands in a text box (input, textarea, select, contenteditable) or inside any dialog, or comes while the list is loading, the Document dialog is open or a paste is already being named, is left alone; otherwise the default is prevented and the paste dialog opens with an empty name; File it refuses a blank name with 'Give the document a name.' before anything is sent, then calls documents.pasteFromClipboard { clientId, name }, which invalidates COMMS_QUERIES, toasts 'Document added' and closes; a refusal about the name shows under it, any other above the buttons; pasting is null off a Mac), ClientDocumentsTabView.tsx (the paste dialog, CommsFormDialog 'Paste into the documents' with a Name box and File it; the view only draws what the hook gives it) and screens.test.tsx. Mac proof (screens.test.tsx, data-platform darwin): a paste into the category select and into a text box opens nothing; a paste on the tab opens the dialog; a blank name is refused and nothing is sent; a paste into the name box while the dialog is open is the box's; with a name, documents.pasteFromClipboard is called once with { clientId: 1, name: 'Made-up screenshot' }, 'Document added' is shown, the dialog closes and 'Made-up screenshot.png' is listed. Windows proof (screens.test.tsx, data-platform win32): document.addEventListener is never called with 'paste', a paste on the tab opens nothing and the channel is never called; P9.73i's win32 snapshot of the rows still matches. Gate (GATE_BASE=3fe6939) on the working tree before the commit: typecheck pass (59.0s), lint pass (3.5s), related tests pass (561.3s); npm test -- tests/renderer/comms/screens.test.tsx: 11 passed; the pre-commit hook's related run on 0f5c90e: 61 files, 871 passed. Screen check on 0f5c90e (the code of the chunk's last commit, after it only docs): npx electron-vite build, then xvfb-run -a npm run smoke -- --flows: smoke passed (54 route visits, 54 axe scans with no violation, 12 client-file tabs, 13 settings sections) and flows passed 4 of 4; npm run budget after the build: within, the entry chunk 758,455 of 768,000 bytes (9,545 bytes of headroom). (11 Dec 2026.)
+
+- [ ] P9.73u A drag out of a plain stored document hands over a copy
+  - Why: Pass 358's B1-CB1-1 and B1-RB1-R2 (11 Dec 2026): a stored document left unencrypted by an earlier version was dragged out as the stored file itself, writable and unmarked, because readableCopy hands a plain file over where it is; dragStoredDocument's comment and 04_TRD §5.8 say the drag hands over the read-only, marked copy, never the stored file.
+  - Files: `src/main/records/comms/documents.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.73
+  - Change:
+    - openedCopyFor (the drag's copy) always makes a copy: a plain file is copied, not decrypted, into a fresh private folder (0700) under its own name, marked as from the internet, made read-only (0400) and kept with the opened copies for its half hour, as an encrypted file's copy is.
+    - documents.open and Show in folder keep handing a plain file over where it is, as before (readableCopy's default).
+  - Acceptance:
+    - A plain stored document dragged out on a Mac (the stand-in) hands over a read-only copy outside the data folder, not the stored file, removed with the opened copies (tested).
+    - Windows unchanged: openedCopyFor is reached only through dragStoredDocument, which refuses off a Mac before anything is read (tested); documents.open still opens a plain file in place (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/documents.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `fix(documents): drag out a copy of a plain stored document on the Mac`
+
+- [ ] P9.73v Open to edit keeps a saved copy it fails to open again
+  - Why: Pass 358's B1-CB1-2, B1-RB1-R5 and the mac-documents.ts part of B1-RB1-R4 (11 Dec 2026): when opening an existing copy again failed, openToEdit removed it if its cached edited flag was false, so a save whose fs.watch event had not yet arrived was deleted with the copy; the file's header said every function refuses off a Mac, though storeFileAs and removeStaleEditedCopies, reached only from darwin-gated callers, don't check; and two comments state Electron behaviour electron.d.ts doesn't give.
+  - Files: `src/main/records/comms/mac-documents.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.73b
+  - Change:
+    - openToEdit removes a copy after a failed open only when that call made it; a copy it opened again is kept, whatever its edited flag says.
+    - The header says every function a channel calls refuses off a Mac before it reads anything, and names the two helpers that are reached only through such a function; the comments on fileIcon and iconFor say only what electron.d.ts says (app.getFileIcon on macOS depends on the app associated with the file's type), and P9.69 checks the rest on the Mac.
+  - Acceptance:
+    - A copy saved and opened again at once with an openPath that fails is kept, with its edit, and is listed as edited (tested); a copy the failing call made is still removed (tested).
+    - Windows unchanged: openToEdit refuses on win32 before anything is read (tested, as before).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/documents.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `fix(documents): keep a saved copy that fails to open again on the Mac`
+
+- [ ] P9.73w Copies opened to edit are removed at start on the Mac
+  - Why: Pass 358's B1-CB1-3 and B1-RB1-R1 (11 Dec 2026, major in its records lens): P9.73b's 'copies older than a day are removed at start' was never wired; removeStaleEditedCopies ran only when someone next used an edit feature, so writable decrypted copies could stay in the temporary folder past their day. And the platform.ts part of B1-RB1-R4: two comments state Apple or Electron behaviour that no source here gives.
+  - Files: `src/main/ipc/comms.ts`, `src/main/records/comms/platform.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.73e
+  - Change:
+    - The comms start-up step calls removeStaleEditedCopies(dataPaths().root) on a Mac only (process.platform === 'darwin'), after the documents are brought in; a failure is logged as a warning and ends nothing else; a count above none is logged.
+    - platform.ts's comments say only what electron.d.ts says: OpenDialogOptions' message is macOS-only; readBuffer('public.file-url') reads the clipboard's file URL (which of several copied files it gives is checked on the Mac, P9.69).
+  - Acceptance:
+    - On a Mac (process.platform stubbed) the start-up step removes a copy older than a day and logs it; on win32 the same step leaves it and logs exactly today's lines (tested).
+    - Windows unchanged: the step's work and log lines on win32 are today's (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/documents.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `fix(documents): remove copies opened to edit at start on the Mac`
+
+- [ ] P9.73x The quarantine mark on a copy opened to edit is tested
+  - Why: Pass 358's B1-CB1-4 (11 Dec 2026): no test covered the quarantine mark on Open to edit's writable copy (mutation M9, the mark taken out of editableCopyFor, passed every test), because markFromInternet does nothing off a Mac and Windows, and the failure path gave Windows' words on the test machine.
+  - Files: `src/main/records/comms/documents.ts`, `src/main/records/comms/mac-documents.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.73v
+  - Change:
+    - editableCopyFor takes an optional mark seam (the platform and the MarkRunner markFromInternet already takes) and words a failed mark for that platform; MacDocumentsShell gains an optional markRunner, which openToEdit passes on with the stand-in's platform. Electron's shell gives none, so the real app marks as before.
+  - Acceptance:
+    - On darwin with a recording runner, Open to edit asks /usr/bin/xattr to write com.apple.quarantine on the copy; a throwing runner answers unavailable with markFailedMessage(name, 'darwin') and leaves no aeterna-edit- folder (tested; xattr itself never runs).
+    - Windows unchanged: without a runner the mark is markFromInternet's own, as before; Open to edit refuses on win32 (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/documents.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `test(documents): the quarantine mark on a copy opened to edit`
 
 - [ ] P9.73k The Documents tab: Open to edit and file back
   - Why: OD-142 builds the Mac enhancements catalogue's M-108 (File back a document edited in Preview). M-108's reason is under P9.73b.
