@@ -47,7 +47,7 @@ import type { Db } from '../../db/connection'
 import { UserFacingError, invalid } from '../../ipc/errors'
 import { record, requiredId, requiredText } from '../../ipc/input'
 import { clientFor } from './common'
-import { MAX_DOCUMENT_BYTES, addDocuments, documentOwner, editableCopyFor, isInside, openedCopyFor, safeFileName, type DocumentDeps } from './documents'
+import { MAX_DOCUMENT_BYTES, addDocuments, documentOwner, editableCopyFor, isInside, openedCopyFor, safeFileName, type DocumentDeps, type MarkRunner } from './documents'
 
 /** A picture as Electron gives it (a NativeImage); only what this file uses of it. */
 export interface MacIcon {
@@ -71,6 +71,12 @@ export interface MacDocumentsShell {
   fileIcon(path: string): Promise<MacIcon>
   /** The window that sent a call (webContents.fromId), or null once it has gone. */
   sender(senderId: number): Promise<DragSource | null>
+  /**
+   * The program that writes a copy's quarantine flag (tests, P9.73x): with it,
+   * Open to edit marks its copy as on the stand-in's platform through it.
+   * Electron's shell has none, so the app marks as markFromInternet does.
+   */
+  markRunner?: MarkRunner
 }
 
 const electronShell: MacDocumentsShell = {
@@ -436,7 +442,8 @@ export async function openToEdit(db: Db, actor: Actor, req: unknown, deps: Docum
   if (!copy) {
     const dir = mkdtempSync(join(tmpdir(), EDIT_PREFIX))
     try {
-      const made = await editableCopyFor(db, actor, id, deps, dir)
+      const mark = shell.markRunner ? { platform: platformOverride ?? process.platform, run: shell.markRunner } : undefined
+      const made = await editableCopyFor(db, actor, id, deps, dir, mark)
       const info = statSync(made.path)
       const note: EditNote = { documentId: id, clientId: made.clientId, fileName: made.fileName, category: made.category, madeAt: nowMs, size: info.size, mtimeMs: info.mtimeMs, dataRoot: deps.dataRoot }
       writeFileSync(join(dir, EDIT_NOTE), JSON.stringify(note), { flag: 'wx', mode: 0o600 })

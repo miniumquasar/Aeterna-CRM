@@ -568,14 +568,17 @@ export function documentOwner(db: Db, actor: Actor, id: number): { clientId: num
  * opened copy is, and left writable (0600). Only a kind of file that opens in
  * its own app is given. The stored file is never changed; an edited copy
  * comes back only as a new document, through addDocuments. documents.open's
- * read-only copy is unchanged.
+ * read-only copy is unchanged. `mark` replaces the platform and the program
+ * markFromInternet uses, and words a failed mark for that platform (tests,
+ * through mac-documents.ts' seam, P9.73x); without it the mark is as before.
  */
 export async function editableCopyFor(
   db: Db,
   actor: Actor,
   id: number,
   deps: DocumentDeps,
-  dir: string
+  dir: string,
+  mark?: { platform: NodeJS.Platform; run: MarkRunner }
 ): Promise<{ path: string; fileName: string; clientId: number; category: DocumentCategory }> {
   const { row, path } = documentFor(db, actor, id, deps)
   if (!opensDirectly(row.file_name)) throw new UserFacingError('conflict', `“${row.file_name}” can’t be opened to edit: only a document that opens in its own app (a PDF, an Office file, text or a picture) can.`)
@@ -599,11 +602,11 @@ export async function editableCopyFor(
       await out.close()
     }
     marking = true
-    markFromInternet(target)
+    markFromInternet(target, mark?.platform, mark?.run)
     marking = false
   } catch {
     rmSync(target, { force: true })
-    if (marking) throw new UserFacingError('unavailable', markFailedMessage(row.file_name, process.platform))
+    if (marking) throw new UserFacingError('unavailable', markFailedMessage(row.file_name, mark?.platform ?? process.platform))
     throw new UserFacingError('conflict', `“${row.file_name}” couldn’t be opened: the stored file has been changed or damaged outside the app.`)
   }
   return { path: target, fileName: row.file_name, clientId: row.client_id, category: row.category }

@@ -1130,6 +1130,22 @@ describe('opening a document to edit, and filing the edited copy back, on a Mac 
     expect(listed().map((c) => c.fileName)).toEqual([])
   })
 
+  it('marks the copy as downloaded from the internet on a Mac, and removes it if the mark can’t be written (P9.73x)', async () => {
+    const id = await stored('Accounts 2026.pdf', 'draft accounts')
+    const runs: Array<{ file: string; args: string[] }> = []
+    setMacDocumentsShell({ ...mac, markRunner: (file, args) => void runs.push({ file, args }) }, 'darwin')
+    await openToEdit(p.db, staff, { id }, deps)
+    const [copy] = p.platform.openedPaths
+    // xattr itself never runs here: the recording runner stands in for it.
+    expect(runs).toEqual([{ file: '/usr/bin/xattr', args: ['-w', 'com.apple.quarantine', expect.stringMatching(/^0081;[0-9a-f]+;AETERNA CRM;$/), copy] }])
+    const other = await stored('Letter.docx', 'dear sir')
+    setMacDocumentsShell({ ...mac, markRunner: () => { throw new Error('xattr failed') } }, 'darwin')
+    await expect(openToEdit(p.db, staff, { id: other }, deps)).rejects.toMatchObject({ code: 'unavailable', message: markFailedMessage('Letter.docx', 'darwin') })
+    expect(editFolders('Letter.docx')).toEqual([])
+    expect(p.platform.openedPaths).toEqual([copy])
+    expect(listed().map((c) => c.documentId)).toEqual([id])
+  })
+
   it('keeps a saved copy it fails to open again, even before the save is noticed (P9.73v)', async () => {
     const id = await stored('Board minutes.docx', 'first draft')
     await openToEdit(p.db, staff, { id }, deps)
