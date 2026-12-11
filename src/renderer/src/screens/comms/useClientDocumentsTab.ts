@@ -20,17 +20,26 @@
  * Every action that changes what the tab shows (add, delete, the dialog's
  * save) invalidates through COMMS_QUERIES.
  *
+ * On a Mac (block 9I, P9.73i; isMac(), asked here each time the hook runs,
+ * never at module scope) the tab also gives each row the Mac's icon for its
+ * kind of file (`documents.fileIcons`, by extension only) and a drag out to
+ * Finder or Mail (`documents.startDrag`, the read-only copy Open makes), and
+ * says that opened copies are read-only. Off a Mac `mac` is false, `icons`
+ * is empty and neither channel is called, so the tab is as it was.
+ *
  *   const t = useClientDocumentsTab(clientId)
  *   if (t.state === 'ready') <ClientDocumentsTabView {...t} dialog={t.editing && <DocumentDialog doc={t.editing} onClose={t.closeEditing} />} />
  *   // where DocumentDialog draws <DocumentDialogView {...useDocumentDialog(doc, onClose)} />
  */
 import { useState } from 'react'
-import type { ClientDocument } from '@shared/contracts/comms'
+import { keepPreviousData } from '@tanstack/react-query'
+import type { ClientDocument, FileIcons } from '@shared/contracts/comms'
 import type { DocumentCategory } from '@shared/domain/comms'
 import { toast } from '@renderer/stores/toast'
 import { useConfirm } from '@renderer/stores/confirm'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
+import { isMac } from '@renderer/lib/platform'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMMS_QUERIES } from './kit'
 
@@ -59,7 +68,25 @@ export interface ClientDocumentsTabReady {
   closeEditing: () => void
   /** Asks first, then deletes the document: the file as well as the record. */
   remove: (doc: ClientDocument) => Promise<void>
+  /** On a Mac (P9.73i): rows can be dragged out, show the Mac's icon for their kind, and a line says opened copies are read-only. False elsewhere. */
+  mac: boolean
+  /** The Mac's icon for each kind of file, by extension, as a data URL; empty off a Mac, until it comes, or where the Mac gives none. */
+  icons: FileIcons
+  /** On a Mac: hands the document's read-only copy to a drag out of the window, to Finder or Mail. */
+  startDrag: (doc: ClientDocument) => void
 }
+
+/** At most this many kinds of file are asked for at once (documents.fileIcons' own limit). */
+const MAX_ICON_KINDS = 50
+
+/** Each kind of file in a list once, by extension, sorted: what a Mac asks documents.fileIcons for. */
+function kindsOf(documents: readonly ClientDocument[] | undefined): string[] {
+  const kinds = new Set<string>()
+  for (const d of documents ?? []) if (/^[a-z0-9]{1,10}$/.test(d.extension)) kinds.add(d.extension)
+  return [...kinds].sort().slice(0, MAX_ICON_KINDS)
+}
+
+const NO_ICONS: FileIcons = {}
 
 export type ClientDocumentsTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientDocumentsTabReady
 
@@ -73,6 +100,11 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
   const show = useApiMutation('documents.showInFolder')
   const folder = useApiMutation('documents.openFolder')
   const del = useApiMutation('documents.delete', { invalidates: COMMS_QUERIES })
+  // A Mac only (P9.73i): asked for only there, and kept for the run, as main keeps them; a new kind keeps the icons shown meanwhile.
+  const mac = isMac()
+  const kinds = kindsOf(q.data?.documents)
+  const icons = useApiQuery('documents.fileIcons', { exts: kinds }, { enabled: mac && kinds.length > 0, staleTime: Infinity, placeholderData: keepPreviousData })
+  const drag = useApiMutation('documents.startDrag')
 
   if (q.isError) return { state: 'error', error: q.error, retry: () => void q.refetch(), retrying: q.isFetching }
   if (!q.data) return { state: 'loading' }
@@ -121,7 +153,10 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
     editing,
     edit: setEditing,
     closeEditing: () => setEditing(null),
-    remove
+    remove,
+    mac,
+    icons: (mac && icons.data) || NO_ICONS,
+    startDrag: (doc) => drag.mutate({ id: doc.id }, { onError: (err) => toast.error(`${doc.fileName} couldn’t be dragged out`, { description: err.message }) })
   }
 }
 

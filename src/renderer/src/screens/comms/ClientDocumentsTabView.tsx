@@ -6,9 +6,14 @@
  * only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything the tab
  * shows and does comes from useClientDocumentsTab(), and the dialog's from
  * useDocumentDialog(). Owned by the comms domain.
+ *
+ * On a Mac (`mac`, from the hook; P9.73i) each row that is in its folder
+ * gains a drag handle (a drag out to Finder or Mail) and the Mac's own icon
+ * for its kind where the Mac gave one, and a line under the table says that
+ * opened copies are read-only. Off a Mac the rows are drawn as before.
  */
 import type { ReactNode } from 'react'
-import { ExternalLink, FileText, FolderOpen, FolderPlus, Image, FileSpreadsheet, FileArchive, Mail, Pencil, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ExternalLink, FileText, FolderOpen, FolderPlus, GripVertical, Image, FileSpreadsheet, FileArchive, Mail, Pencil, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ClientDocument } from '@shared/contracts/comms'
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS } from '@shared/domain/comms'
 import { Field, GlassBadge, GlassButton, GlassCard, GlassTable, Select, TextArea, TextInput, Tooltip, type Column } from '@renderer/components/ui'
@@ -29,8 +34,11 @@ function iconFor(ext: string): LucideIcon {
   return FileText
 }
 
-/** The table's columns, with each row's Show in folder, Change and (for partners) Delete. */
-function documentColumns({ showInFolder, edit, remove }: Pick<ClientDocumentsTabReady, 'showInFolder' | 'edit' | 'remove'>): Array<Column<ClientDocument>> {
+/** On a Mac, the line under the table: Open gives a read-only copy (documents.open), and Open to edit a writable one. */
+const OPENED_COPIES_NOTE = 'Opened copies are read-only; use Open to edit to change one.'
+
+/** The table's columns, with each row's Show in folder, Change and (for partners) Delete, and on a Mac its drag handle and icon. */
+function documentColumns({ showInFolder, edit, remove, mac, icons, startDrag }: Pick<ClientDocumentsTabReady, 'showInFolder' | 'edit' | 'remove' | 'mac' | 'icons' | 'startDrag'>): Array<Column<ClientDocument>> {
   return [
     {
       id: 'name',
@@ -38,11 +46,36 @@ function documentColumns({ showInFolder, edit, remove }: Pick<ClientDocumentsTab
       sortValue: (x) => x.fileName,
       cell: (x) => {
         const Icon = iconFor(x.extension)
+        const macIcon = mac ? icons[x.extension] : undefined
         return (
           <span className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text" aria-hidden>
-              <Icon size={15} strokeWidth={1.8} />
-            </span>
+            {mac && x.present && (
+              <span
+                // A mouse's way to Finder or Mail, so hidden from screen readers: the keyboard's is Show in folder.
+                aria-hidden
+                draggable
+                title={`Drag ${x.fileName} to Finder or Mail`}
+                data-testid="document-drag"
+                className="-mr-1.5 flex h-8 w-4 shrink-0 cursor-grab items-center justify-center text-fg-muted active:cursor-grabbing"
+                onDragStart={(e) => {
+                  // The Mac's own drag (webContents.startDrag) carries the file, not the page's.
+                  e.preventDefault()
+                  startDrag(x)
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <GripVertical size={14} strokeWidth={1.8} aria-hidden />
+              </span>
+            )}
+            {macIcon ? (
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center" aria-hidden>
+                <img src={macIcon} alt="" width={28} height={28} draggable={false} />
+              </span>
+            ) : (
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text" aria-hidden>
+                <Icon size={15} strokeWidth={1.8} />
+              </span>
+            )}
             <span className="min-w-0">
               <span className="flex items-center gap-2">
                 <span className="truncate font-medium text-fg">{x.fileName}</span>
@@ -102,8 +135,26 @@ export interface ClientDocumentsTabViewProps extends ClientDocumentsTabReady {
   dialog?: ReactNode
 }
 
-export function ClientDocumentsTabView({ documents, folder, totalBytes, category, setCategory, addFiles, adding, openDocument, showInFolder, openFolder, openingFolder, edit, remove, dialog }: ClientDocumentsTabViewProps): JSX.Element {
-  const columns = documentColumns({ showInFolder, edit, remove })
+export function ClientDocumentsTabView({
+  documents,
+  folder,
+  totalBytes,
+  category,
+  setCategory,
+  addFiles,
+  adding,
+  openDocument,
+  showInFolder,
+  openFolder,
+  openingFolder,
+  edit,
+  remove,
+  mac,
+  icons,
+  startDrag,
+  dialog
+}: ClientDocumentsTabViewProps): JSX.Element {
+  const columns = documentColumns({ showInFolder, edit, remove, mac, icons, startDrag })
   return (
     <div className="flex flex-col gap-[var(--gap-section)]">
       <GlassCard
@@ -121,7 +172,18 @@ export function ClientDocumentsTabView({ documents, folder, totalBytes, category
             </WriteButton>
           </>
         }
-        footer={documents.length > 0 ? <p className="truncate text-xs text-fg-muted">Folder: {folder}</p> : undefined}
+        footer={
+          documents.length > 0 ? (
+            <>
+              {mac && (
+                <p className="text-xs text-fg-muted" data-testid="documents-read-only-note">
+                  {OPENED_COPIES_NOTE}
+                </p>
+              )}
+              <p className="truncate text-xs text-fg-muted">Folder: {folder}</p>
+            </>
+          ) : undefined
+        }
       >
         {documents.length === 0 ? (
           <div className="px-2 py-2">

@@ -4,9 +4,14 @@
  * conversation list with follow-ups first, a client's timeline, writing an
  * email with a template and Suggest one, logging a call), the client file's
  * Documents tab, the Templates tab and Settings → Email. Made-up data only.
+ *
+ * The Documents tab on a Mac (block 9I): each row's own icon and drag out,
+ * and the read-only note (P9.73i). With <html data-platform="win32"> the
+ * rows are checked against a snapshot recorded before those changes, and no
+ * Mac channel is called.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ClientDocuments, ClientTimeline, Communication, ConversationList, EmailSettings, EmailStatus, EmailTemplate, MergeResult, SuggestResult } from '@shared/contracts/comms'
 import { DEFAULT_TEMPLATES } from '@shared/domain/comms'
@@ -118,6 +123,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   delete window.aeterna
+  delete document.documentElement.dataset.platform
 })
 
 describe('the Communications screen', () => {
@@ -247,6 +253,544 @@ describe('the client file’s Documents tab', () => {
     expect(await screen.findByText('setup.exe wasn’t added')).toBeTruthy()
     await user.click(table.getByRole('row', { name: 'Open Accounts 2026.pdf' }))
     await waitFor(() => expect(callsTo(bridge, 'documents.open')).toEqual([{ id: 1 }]))
+  })
+
+  it('on a Mac gives each row in its folder a drag out and the Mac’s icon, and says opened copies are read-only (P9.73i)', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const bridge = installBridge({
+      'documents.list': () => ok(documents),
+      'documents.fileIcons': () => ok({ jpg: '', pdf: 'data:image/png;base64,cGRm' }),
+      'documents.startDrag': () => ok(undefined),
+      'documents.open': () => ok({ shownInFolder: false }),
+      'licence.status': () => ok({ readOnly: false })
+    })
+    renderWithApp(<ClientDocumentsTab clientId={1} />)
+    const table = within(await screen.findByRole('table', { name: 'Documents' }))
+    // Each kind once, by extension only: no file name or path goes to main for an icon.
+    await waitFor(() => expect(callsTo(bridge, 'documents.fileIcons')).toEqual([{ exts: ['jpg', 'pdf'] }]))
+    expect(screen.getByTestId('documents-read-only-note').textContent).toBe('Opened copies are read-only; use Open to edit to change one.')
+    const accounts = table.getByRole('row', { name: 'Open Accounts 2026.pdf' })
+    await waitFor(() => expect(accounts.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,cGRm'))
+    // Where the Mac gives no icon the row keeps the app's own.
+    const passport = table.getByRole('row', { name: 'Open passport.jpg' })
+    expect(passport.querySelector('img')).toBeNull()
+    expect(passport.querySelector('svg.lucide-image')).not.toBeNull()
+    // Only a document that is in its folder can be dragged out.
+    const handles = screen.getAllByTestId('document-drag')
+    expect(handles.map((h) => h.getAttribute('title'))).toEqual(['Drag Accounts 2026.pdf to Finder or Mail'])
+    expect(accounts.contains(handles[0])).toBe(true)
+    fireEvent.dragStart(handles[0])
+    await waitFor(() => expect(callsTo(bridge, 'documents.startDrag')).toEqual([{ id: 1 }]))
+    // Pressing the handle doesn't open the document; nothing offers Preview or Share (OD-143).
+    fireEvent.click(handles[0])
+    expect(callsTo(bridge, 'documents.open')).toEqual([])
+    expect(screen.queryByRole('button', { name: /preview|share/i })).toBeNull()
+  })
+
+  it('on Windows draws the rows exactly as before and asks for none of the Mac channels (P9.73i)', async () => {
+    document.documentElement.dataset.platform = 'win32'
+    const bridge = installBridge({
+      'documents.list': () => ok(documents),
+      'licence.status': () => ok({ readOnly: false })
+    })
+    renderWithApp(<ClientDocumentsTab clientId={1} />)
+    const table = await screen.findByRole('table', { name: 'Documents' })
+    // Recorded on the tab as it was before P9.73i, so a Mac change that reaches Windows fails here.
+    expect(table.querySelector('tbody')).toMatchInlineSnapshot(`
+      <tbody>
+        <tr
+          aria-label="Open Accounts 2026.pdf"
+          class="group outline-none transition-colors duration-150 cursor-pointer hover:bg-fg/[0.035] focus-visible:bg-accent-soft [&:focus-visible>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]"
+          data-row="true"
+          tabindex="0"
+        >
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-left"
+          >
+            <span
+              class="flex min-w-0 items-center gap-2.5"
+            >
+              <span
+                aria-hidden="true"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="lucide lucide-file-text"
+                  fill="none"
+                  height="15"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+                  />
+                  <path
+                    d="M14 2v5a1 1 0 0 0 1 1h5"
+                  />
+                  <path
+                    d="M10 9H8"
+                  />
+                  <path
+                    d="M16 13H8"
+                  />
+                  <path
+                    d="M16 17H8"
+                  />
+                </svg>
+              </span>
+              <span
+                class="min-w-0"
+              >
+                <span
+                  class="flex items-center gap-2"
+                >
+                  <span
+                    class="truncate font-medium text-fg"
+                  >
+                    Accounts 2026.pdf
+                  </span>
+                </span>
+              </span>
+            </span>
+          </td>
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-left"
+          >
+            <span
+              class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border font-medium leading-none h-5 gap-1 px-2 text-[11px] bg-fg/[0.07] text-fg-muted border-line/[0.14]"
+            >
+              <span
+                class="truncate"
+              >
+                Accounts
+              </span>
+            </span>
+          </td>
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-right hidden md:table-cell"
+          >
+            <span
+              class="tabular text-fg-muted"
+            >
+              239 KB
+            </span>
+          </td>
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-left hidden lg:table-cell"
+          >
+            <span
+              class="block min-w-0"
+            >
+              <span
+                class="tabular block text-fg"
+              >
+                20 Oct 2026
+              </span>
+              <span
+                class="inline-flex min-w-0 items-center gap-2"
+              >
+                <span
+                  aria-hidden="true"
+                  class="inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold tracking-[0.02em] ring-1 ring-line/15 h-6 w-6 text-[10px]"
+                  style="background-image: linear-gradient(140deg, rgb(var(--chart-8) / 0.34), rgb(var(--chart-8) / 0.16)); color: rgb(var(--text));"
+                >
+                  SS
+                </span>
+                <span
+                  class="truncate"
+                >
+                  Sam Staff
+                </span>
+              </span>
+            </span>
+          </td>
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-right"
+          >
+            <span
+              class="flex justify-end gap-0.5"
+              data-print="hide"
+            >
+              <span
+                class="relative inline-flex"
+              >
+                <button
+                  aria-label="Show Accounts 2026.pdf in its folder"
+                  class="inline-flex select-none items-center justify-center whitespace-nowrap font-medium tracking-[-0.005em] [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50 btn btn-ghost h-8 w-8 rounded-[10px]"
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-external-link"
+                    fill="none"
+                    height="15"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.9"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M15 3h6v6"
+                    />
+                    <path
+                      d="M10 14 21 3"
+                    />
+                    <path
+                      d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                    />
+                  </svg>
+                </button>
+              </span>
+              <span
+                class="relative inline-flex"
+              >
+                <button
+                  aria-label="Change Accounts 2026.pdf"
+                  class="inline-flex select-none items-center justify-center whitespace-nowrap font-medium tracking-[-0.005em] [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50 btn btn-ghost h-8 w-8 rounded-[10px]"
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-pencil"
+                    fill="none"
+                    height="15"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.9"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+                    />
+                    <path
+                      d="m15 5 4 4"
+                    />
+                  </svg>
+                </button>
+              </span>
+              <span
+                class="relative inline-flex"
+              >
+                <button
+                  aria-label="Delete Accounts 2026.pdf"
+                  class="inline-flex select-none items-center justify-center whitespace-nowrap font-medium tracking-[-0.005em] [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50 btn btn-ghost h-8 w-8 rounded-[10px]"
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-trash lucide-trash-2"
+                    fill="none"
+                    height="15"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.9"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M10 11v6"
+                    />
+                    <path
+                      d="M14 11v6"
+                    />
+                    <path
+                      d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+                    />
+                    <path
+                      d="M3 6h18"
+                    />
+                    <path
+                      d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+                    />
+                  </svg>
+                </button>
+              </span>
+            </span>
+          </td>
+        </tr>
+        <tr
+          aria-label="Open passport.jpg"
+          class="group outline-none transition-colors duration-150 cursor-pointer hover:bg-fg/[0.035] focus-visible:bg-accent-soft [&:focus-visible>td:first-child]:shadow-[inset_3px_0_0_0_rgb(var(--focus))]"
+          data-row="true"
+          tabindex="-1"
+        >
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-left"
+          >
+            <span
+              class="flex min-w-0 items-center gap-2.5"
+            >
+              <span
+                aria-hidden="true"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="lucide lucide-image"
+                  fill="none"
+                  height="15"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <rect
+                    height="18"
+                    rx="2"
+                    ry="2"
+                    width="18"
+                    x="3"
+                    y="3"
+                  />
+                  <circle
+                    cx="9"
+                    cy="9"
+                    r="2"
+                  />
+                  <path
+                    d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"
+                  />
+                </svg>
+              </span>
+              <span
+                class="min-w-0"
+              >
+                <span
+                  class="flex items-center gap-2"
+                >
+                  <span
+                    class="truncate font-medium text-fg"
+                  >
+                    passport.jpg
+                  </span>
+                  <span
+                    class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border font-medium leading-none h-5 gap-1 px-2 text-[11px] bg-warning-soft text-warning border-warning/25"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      class="lucide lucide-triangle-alert lucide-alert-triangle"
+                      fill="none"
+                      height="11"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2.2"
+                      viewBox="0 0 24 24"
+                      width="11"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+                      />
+                      <path
+                        d="M12 9v4"
+                      />
+                      <path
+                        d="M12 17h.01"
+                      />
+                    </svg>
+                    <span
+                      class="truncate"
+                    >
+                      Missing
+                    </span>
+                  </span>
+                </span>
+                <span
+                  class="block truncate text-xs text-fg-muted "
+                >
+                  Expires 2031
+                </span>
+              </span>
+            </span>
+          </td>
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-left"
+          >
+            <span
+              class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border font-medium leading-none h-5 gap-1 px-2 text-[11px] bg-fg/[0.07] text-fg-muted border-line/[0.14]"
+            >
+              <span
+                class="truncate"
+              >
+                Identity (AML)
+              </span>
+            </span>
+          </td>
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-right hidden md:table-cell"
+          >
+            <span
+              class="tabular text-fg-muted"
+            >
+              1.1 MB
+            </span>
+          </td>
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-left hidden lg:table-cell"
+          >
+            <span
+              class="block min-w-0"
+            >
+              <span
+                class="tabular block text-fg"
+              >
+                1 Sep 2026
+              </span>
+              <span
+                class="inline-flex min-w-0 items-center gap-2"
+              >
+                <span
+                  aria-hidden="true"
+                  class="inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold tracking-[0.02em] ring-1 ring-line/15 h-6 w-6 text-[10px]"
+                  style="background-image: linear-gradient(140deg, rgb(var(--chart-8) / 0.34), rgb(var(--chart-8) / 0.16)); color: rgb(var(--text));"
+                >
+                  SS
+                </span>
+                <span
+                  class="truncate"
+                >
+                  Sam Staff
+                </span>
+              </span>
+            </span>
+          </td>
+          <td
+            class="border-b hairline text-fg group-last:border-b-0 h-8 px-3 py-1 text-right"
+          >
+            <span
+              class="flex justify-end gap-0.5"
+              data-print="hide"
+            >
+              <span
+                class="relative inline-flex"
+              >
+                <button
+                  aria-label="Show passport.jpg in its folder"
+                  class="inline-flex select-none items-center justify-center whitespace-nowrap font-medium tracking-[-0.005em] [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50 btn btn-ghost h-8 w-8 rounded-[10px]"
+                  disabled=""
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-external-link"
+                    fill="none"
+                    height="15"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.9"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M15 3h6v6"
+                    />
+                    <path
+                      d="M10 14 21 3"
+                    />
+                    <path
+                      d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                    />
+                  </svg>
+                </button>
+              </span>
+              <span
+                class="relative inline-flex"
+              >
+                <button
+                  aria-label="Change passport.jpg"
+                  class="inline-flex select-none items-center justify-center whitespace-nowrap font-medium tracking-[-0.005em] [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50 btn btn-ghost h-8 w-8 rounded-[10px]"
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-pencil"
+                    fill="none"
+                    height="15"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.9"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+                    />
+                    <path
+                      d="m15 5 4 4"
+                    />
+                  </svg>
+                </button>
+              </span>
+              <span
+                class="relative inline-flex"
+              >
+                <button
+                  aria-label="Delete passport.jpg"
+                  class="inline-flex select-none items-center justify-center whitespace-nowrap font-medium tracking-[-0.005em] [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50 btn btn-ghost h-8 w-8 rounded-[10px]"
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="lucide lucide-trash lucide-trash-2"
+                    fill="none"
+                    height="15"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.9"
+                    viewBox="0 0 24 24"
+                    width="15"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M10 11v6"
+                    />
+                    <path
+                      d="M14 11v6"
+                    />
+                    <path
+                      d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+                    />
+                    <path
+                      d="M3 6h18"
+                    />
+                    <path
+                      d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+                    />
+                  </svg>
+                </button>
+              </span>
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    `)
+    expect(screen.queryByTestId('documents-read-only-note')).toBeNull()
+    expect(screen.queryAllByTestId('document-drag')).toEqual([])
+    expect(callsTo(bridge, 'documents.fileIcons')).toEqual([])
+    expect(callsTo(bridge, 'documents.startDrag')).toEqual([])
   })
 })
 
