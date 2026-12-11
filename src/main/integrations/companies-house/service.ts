@@ -18,6 +18,11 @@
  *                     published while the app was closed come in when it
  *                     reopens, as far back as Companies House keeps.
  *
+ * On a Mac a scheduled look waits while the Mac is offline (P9.75i, M-068):
+ * one line in the log, nothing held or read, and the next look tries again,
+ * taking what the held one would have. A check someone starts never waits,
+ * and elsewhere every look runs as before (system/mac-conditions.ts).
+ *
  * Nothing is written while the app is read-only (licence). The stream's
  * saved place then stays put, so what was published meanwhile comes in once
  * the app can save again; the daily check catches up regardless.
@@ -36,6 +41,7 @@ import type { ApiEvents } from '@shared/ipc/events'
 import type { Db } from '../../db/connection'
 import { heldWhile } from '../../db/gate'
 import { notify, type NotificationInput, type NotificationSeverity } from '../../access/notify'
+import { holdBackground } from '../../system/mac-conditions'
 import { CompaniesHouseClient, CompaniesHouseError, parseProfile, type ClientOptions } from './client'
 import { apiKey, chosenStreams, dailyCheckOn, readLastRun, readTimepoints, streamKey, streamingOn, writeLastRun, writeTimepoints, type Timepoints } from './settings'
 import { Streamer, type ChStreamEvent, type Connect } from './stream'
@@ -57,6 +63,13 @@ export interface WatchDeps {
   paceMs?: number
   /** How long to wait after Companies House says "slow down". */
   backOffMs?: number
+  /**
+   * Whether a scheduled look may run now (P9.75i): false holds it, logged,
+   * until the next look; a throw counts as yes. Never asked for a check
+   * someone started. Left out, holdBackground's answer: on a Mac, no while it
+   * is offline; elsewhere always yes, as before.
+   */
+  mayRunNow?: () => boolean
 }
 
 export const FIRST_RUN_MS = 2 * 60_000
@@ -211,7 +224,25 @@ export class CompaniesHouseWatch {
    */
   private async runCheck(asked: boolean): Promise<void> {
     if (this.running || this.stopping) return
+    if (!asked && this.held()) return
     await heldWhile(CHECK_HOLD, () => this.check(asked))
+  }
+
+  /**
+   * Whether a scheduled look waits (P9.75i): `mayRunNow`, or on a Mac
+   * holdBackground, said no. One line in the log, nothing held or read; the
+   * next look tries again, the first look's rule kept if it was the first.
+   */
+  private held(): boolean {
+    let may = true
+    try {
+      may = this.deps.mayRunNow ? this.deps.mayRunNow() : holdBackground() === null
+    } catch {
+      may = true
+    }
+    if (may) return false
+    this.deps.log.info('The scheduled Companies House check is held while offline; the next one tries again.')
+    return true
   }
 
   private async check(asked: boolean): Promise<void> {

@@ -25,7 +25,8 @@ import { readLastRun, readTimepoints, saveSettings, writeLastRun, writeTimepoint
 import { companiesDue } from '@main/integrations/companies-house/watch'
 import { addClient } from '../../helpers/db'
 import { parseStreamLine, Streamer, type Connect, type ConnectHandlers } from '@main/integrations/companies-house/stream'
-import { createMemoryLogger } from '@main/app/logger'
+import { createMemoryLogger, type Logger } from '@main/app/logger'
+import { setMacFacts } from '@main/system/mac-conditions'
 import { alphaRoutes, fakeCompaniesHouse, json, manager, NOW, practice, profileFixture, staff, type Practice } from './helpers'
 
 /** Each model download started, ended when a test says so. */
@@ -61,7 +62,7 @@ interface Rig {
   connections: Array<{ url: string; handlers: ConnectHandlers; closed: boolean }>
 }
 
-async function rig(options: { routes?: ReturnType<typeof alphaRoutes>; apiKey?: boolean; stream?: boolean } = {}): Promise<Rig> {
+async function rig(options: { routes?: ReturnType<typeof alphaRoutes>; apiKey?: boolean; stream?: boolean; log?: Logger; mayRunNow?: () => boolean } = {}): Promise<Rig> {
   const p = practice({ routes: options.routes })
   const alpha = await p.client('Alpha Trading Ltd', { companyNumber: '01234567', assignedToId: staff.id })
   await p.client('Beta Ltd', { companyNumber: '07654321' })
@@ -80,11 +81,12 @@ async function rig(options: { routes?: ReturnType<typeof alphaRoutes>; apiKey?: 
     now: () => NOW,
     writeRefusal: () => refusal.why,
     emit: (event, payload) => void events.push({ event, payload }),
-    log: createMemoryLogger(),
+    log: options.log ?? createMemoryLogger(),
     http: { http: p.ch.http },
     connect,
     paceMs: 0,
-    backOffMs: 0
+    backOffMs: 0,
+    ...(options.mayRunNow ? { mayRunNow: options.mayRunNow } : {})
   })
   void alpha
   return { p, watch, events, refusal, connections }
@@ -535,6 +537,90 @@ describe('holding the database (07 §53.11)', () => {
       expect(p.audit('assistant.download')).toHaveLength(1)
     } finally {
       stopListening()
+    }
+  })
+})
+
+describe('the scheduled look waits while the Mac is offline (P9.75i, M-068)', () => {
+  const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', realPlatform)
+    setMacFacts(null)
+  })
+
+  const HELD = 'The scheduled Companies House check is held while offline; the next one tries again.'
+  const heldLines = (log: ReturnType<typeof createMemoryLogger>): string[] => log.lines.filter((l) => l.includes(HELD))
+  const looked = (r: Rig): string[] => r.p.ch.requests.filter((q) => q.startsWith('/company/'))
+
+  it('holds a scheduled look while mayRunNow says no, with one line in the log, nothing read and nothing held; the next look tries again', async () => {
+    let may = false
+    const log = createMemoryLogger()
+    const r = await rig({ mayRunNow: () => may, log })
+    current = r.watch
+    let during = -1
+    const stopListening = onIdle(() => (during = holdCount()))
+    await r.watch.look()
+    stopListening()
+    expect(during).toBe(-1)
+    expect(looked(r)).toEqual([])
+    expect(readLastRun(r.p.db)).toBeNull()
+    expect(heldLines(log)).toHaveLength(1)
+    expect(heldLines(log)[0]).toMatch(/ INFO /)
+    may = true
+    await r.watch.look()
+    expect(readLastRun(r.p.db)).toMatchObject({ checked: 2 })
+    expect(heldLines(log)).toHaveLength(1)
+  })
+
+  it('never holds a check someone asked for', async () => {
+    const log = createMemoryLogger()
+    const r = await rig({ mayRunNow: () => false, log })
+    current = r.watch
+    expect(r.watch.checkNow()).toEqual({ started: true, total: 2, reason: null })
+    await r.watch.settled()
+    expect(readLastRun(r.p.db)).toMatchObject({ checked: 2 })
+    expect(heldLines(log)).toEqual([])
+  })
+
+  it('goes ahead when mayRunNow throws', async () => {
+    const r = await rig({
+      mayRunNow: () => {
+        throw new Error('made up: the network state can’t be read')
+      }
+    })
+    current = r.watch
+    await r.watch.look()
+    expect(readLastRun(r.p.db)).toMatchObject({ checked: 2 })
+  })
+
+  it('without mayRunNow, asks holdBackground: on a Mac the look waits while offline and runs once back online', async () => {
+    Object.defineProperty(process, 'platform', { ...realPlatform, value: 'darwin' })
+    let online = false
+    setMacFacts({ isOnline: () => online })
+    const log = createMemoryLogger()
+    const r = await rig({ log })
+    current = r.watch
+    await r.watch.look()
+    expect(looked(r)).toEqual([])
+    expect(heldLines(log)).toHaveLength(1)
+    online = true
+    await r.watch.look()
+    expect(readLastRun(r.p.db)).toMatchObject({ checked: 2 })
+  })
+
+  it('on Windows (and Linux) the look runs as today, offline or not', async () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      Object.defineProperty(process, 'platform', { ...realPlatform, value: platform })
+      setMacFacts({ isOnline: () => false })
+      const log = createMemoryLogger()
+      const r = await rig({ routes: { ...alphaRoutes({ company_status_detail: 'active-proposal-to-strike-off' }) }, log })
+      current = r.watch
+      await r.watch.look()
+      expect(heldLines(log)).toEqual([])
+      expect(looked(r)).toHaveLength(2)
+      expect(readLastRun(r.p.db)).toMatchObject({ checked: 2 })
+      expect(changes(r.p)).toEqual([{ client_id: 1, summary: expect.stringMatching(/strike off/i), source: 'check' }])
+      r.watch.stop()
     }
   })
 })
