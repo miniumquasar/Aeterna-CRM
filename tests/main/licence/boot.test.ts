@@ -73,6 +73,14 @@ describe('this PC’s identity', () => {
     expect(readMachineIdentity('linux', { readFile: () => 'ABCDEF0123456789abcdef0123456789\n' })).toEqual({ id: 'linux:abcdef0123456789abcdef0123456789', source: 'os' })
     expect(readMachineIdentity('win32', { reg: () => '    MachineGuid    REG_SZ    1234ABCD-1234-1234-1234-1234567890AB\r\n' })).toEqual({ id: 'win32:1234abcd-1234-1234-1234-1234567890ab', source: 'os' })
     expect(readMachineIdentity('darwin', { exec: () => '  "IOPlatformUUID" = "ABC-DEF-123"\n' })).toEqual({ id: 'darwin:abc-def-123', source: 'os' })
+    // P9.63a: the Mac's id comes from /usr/sbin/ioreg by its absolute path, with exactly these arguments.
+    const ran: [string, string[]][] = []
+    const ioreg = (file: string, args: string[]): string => {
+      ran.push([file, args])
+      return '  "IOPlatformUUID" = "ABC-DEF-123"\n'
+    }
+    expect(readMachineIdentity('darwin', { exec: ioreg })).toEqual({ id: 'darwin:abc-def-123', source: 'os' })
+    expect(ran).toEqual([['/usr/sbin/ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']]])
     const fallback = readMachineIdentity('linux', { readFile: () => { throw new Error('missing') }, names: () => ({ host: 'PC-1', user: 'Pat' }) })
     expect(fallback).toEqual({ id: 'linux:fallback:pc-1:pat', source: 'fallback' })
   })
