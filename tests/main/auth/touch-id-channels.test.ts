@@ -7,8 +7,10 @@
  * in never asks macOS (P9.68n); the choice belongs to the person, so a
  * newcomer given a removed person's id inherits nothing (P9.68o); one
  * reading of whether macOS can ask decides both the password step and the
- * save, and two sign-ins at once on one window sign in once (P9.68p); and on
- * Windows every channel answers no without asking anything.
+ * save, and two sign-ins at once on one window sign in once (P9.68p); the
+ * renderer's own idle sign-out leaves the offer, and a password sign-in
+ * while macOS asks keeps its place (P9.68q); and on Windows every channel
+ * answers no without asking anything.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_IDLE_MINUTES, IDLE_GRACE_SECONDS, REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
@@ -25,8 +27,10 @@ afterEach(() => {
   setLicenceService(null)
 })
 
-/** A Mac (or, with platform, another system); `canPrompt` gives macOS's answers in turn, then yes. */
-function fakeSystem(o: { platform?: NodeJS.Platform; recognised?: boolean; canPrompt?: boolean[] } = {}): TouchIdSystem & { asked: number; prompts: string[] } {
+/** A Mac (or, with platform, another system); `canPrompt` gives macOS's answers in turn, then yes; `whileAsking` runs while the sheet is open. */
+function fakeSystem(
+  o: { platform?: NodeJS.Platform; recognised?: boolean; canPrompt?: boolean[]; whileAsking?: () => Promise<void> } = {}
+): TouchIdSystem & { asked: number; prompts: string[] } {
   const answers = [...(o.canPrompt ?? [])]
   const s = {
     platform: o.platform ?? 'darwin',
@@ -38,6 +42,7 @@ function fakeSystem(o: { platform?: NodeJS.Platform; recognised?: boolean; canPr
     },
     async prompt(reason: string) {
       s.prompts.push(reason)
+      await o.whileAsking?.()
       if (o.recognised === false) throw new Error('User canceled')
     },
     macKey: () => macKeyFor('darwin:test-mac', 'tester')
@@ -221,6 +226,46 @@ describe('Touch ID’s channels on a Mac', () => {
     expect(await p.ipc.call('touchId.signIn', undefined)).toMatchObject({ ok: false, error: { code: 'invalid', message: TOUCH_ID_NOT_OFFERED } })
     expect(mac.prompts).toEqual([])
     expect(p.count("SELECT count(*) AS n FROM sign_in_events WHERE detail = ?", TOUCH_ID_SIGN_IN_DETAIL)).toBe(0)
+  })
+
+  it('is offered after the renderer’s own idle sign-out, auth.signOut with the idle reason (P9.68q, pass 356 T-T2)', async () => {
+    const p = practice()
+    const mac = fakeSystem()
+    await p.signIn('staff')
+    await p.ipc.ok('touchId.setChoice', { on: true })
+    // useIdleWarning signs out before the main process's grace ends.
+    await p.ipc.ok('auth.signOut', { reason: 'idle' })
+    expect(p.db.prepare('SELECT end_reason FROM sessions ORDER BY rowid DESC LIMIT 1').get()).toEqual({ end_reason: 'idle' })
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: true })
+    expect(await p.ipc.ok('touchId.signIn', undefined)).toMatchObject({ signedIn: true, actor: { id: p.users.staff.id } })
+    expect(mac.prompts).toEqual([TOUCH_ID_REASON])
+  })
+
+  it('leaves a password sign-in made while macOS asks in its place, and records nothing (P9.68q, pass 356 T-T2)', async () => {
+    for (const lagging of [false, true]) {
+      const p = practice()
+      let idle = ''
+      const mac = fakeSystem({
+        whileAsking: async () => {
+          await p.signIn('staff')
+          // Were the window's memory ever to lag behind its session, only the check after the prompt refuses.
+          if (lagging) rememberWindowSession(p.ipc.senderId, idle, p.users.staff.id)
+        }
+      })
+      await p.signIn('staff')
+      await p.ipc.ok('touchId.setChoice', { on: true })
+      idle = (p.db.prepare('SELECT id FROM sessions ORDER BY rowid DESC LIMIT 1').get() as { id: string }).id
+      await goIdle(p)
+      expect(await p.ipc.call('touchId.signIn', undefined), `lagging ${lagging}`).toMatchObject({ ok: false, error: { code: 'invalid', message: TOUCH_ID_NOT_OFFERED } })
+      expect(mac.prompts).toHaveLength(1)
+      const password = p.db.prepare('SELECT id FROM sessions ORDER BY rowid DESC LIMIT 1').get() as { id: string }
+      expect(p.db.prepare('SELECT ended_at FROM sessions WHERE id = ?').get(password.id)).toEqual({ ended_at: null })
+      expect(await p.ipc.ok('auth.session', undefined)).toMatchObject({ reauthUntil: expect.any(String) })
+      expect(p.count('SELECT count(*) AS n FROM sessions WHERE ended_at IS NULL')).toBe(1)
+      expect(p.count('SELECT count(*) AS n FROM sign_in_events WHERE detail = ?', TOUCH_ID_SIGN_IN_DETAIL)).toBe(0)
+      expect(p.count("SELECT count(*) AS n FROM sessions WHERE end_reason = 'signed_out'")).toBe(0)
+      clearTouchIdState()
+    }
   })
 
   it('never asks macOS on a window that is signed in (P9.68n, pass 354 T-T1)', async () => {
