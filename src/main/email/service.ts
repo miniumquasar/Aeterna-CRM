@@ -318,6 +318,13 @@ export async function microsoftSignIn(db: Db, actor: Actor, deps: EmailDeps, now
     if (err instanceof MicrosoftError) throw new UserFacingError('unavailable', err.message)
     throw err
   }
+  // Signed in: on a Mac the app comes back in front of the browser the person finished in (P9.71i, M-089).
+  // Only a Mac's platform has bringToFront, so elsewhere nothing more is called; a failure doesn't undo the sign-in.
+  try {
+    await deps.platform.bringToFront?.()
+  } catch {
+    /* the app stays where it is */
+  }
   db.transaction(() => {
     setSecret(db, K.m365Refresh, signed.refreshToken, actor.id)
     set(db, K.m365Account, signed.account, actor.id)

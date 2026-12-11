@@ -7,7 +7,7 @@ import { MICROSOFT, MicrosoftError, REQUEST_TIMEOUT_MS, authorizeUrl, explainSig
 import { MAILTO_LIMIT, checkEmail, mailtoLink, parseAddresses } from '@main/email/message'
 import { microsoftSignIn, microsoftSignOut, sendEmail, sendTestEmail, type EmailDeps } from '@main/email/service'
 import { SendError, proxyEntries, sendByResend, sendBySmtp } from '@main/email/transports'
-import { setCommsPlatform } from '@main/records/comms/platform'
+import { electronCommsPlatformFor, setCommsPlatform } from '@main/records/comms/platform'
 import { mailServer, type MailServer } from './mail-server'
 import { manager, partner, practice, response, staff, type Practice } from './helpers'
 import { selfSignedCertificate } from './test-cert'
@@ -630,6 +630,63 @@ describe('the email service', () => {
       ro.close()
     }
     expect(browsed).toHaveLength(3)
+  })
+
+  it('brings the app back to the front on a Mac once the sign-in has finished, before it is saved, and not when it fails (P9.71i)', async () => {
+    const ms = microsoft()
+    p.platform.fetchImpl = ms.fetch
+    await p.ok('manager', 'email.saveSettings', { microsoft365: { tenant: TENANT, clientId: CLIENT_ID } })
+    const steps: string[] = []
+    const account = (): unknown => p.db.prepare("SELECT value FROM settings WHERE \"group\" = 'email' AND key = 'm365Account'").get()
+    const mac: EmailDeps = {
+      platform: {
+        ...p.platform,
+        openBrowser: (u) => {
+          steps.push('browser')
+          return ms.openBrowser(u)
+        },
+        bringToFront: async () => {
+          steps.push(`front, saved: ${account() === undefined || (account() as { value: string }).value === 'null' ? 'no' : 'yes'}, audited: ${p.audit('email.microsoftSignIn').length}`)
+        }
+      },
+      microsoft: { authority: AUTH, graph: GRAPH }
+    }
+    expect(await microsoftSignIn(p.db, manager, mac, new Date())).toEqual({ account: 'office@madeup.example.org' })
+    expect(steps).toEqual(['browser', 'front, saved: no, audited: 0'])
+    expect(account()).toEqual({ value: '"office@madeup.example.org"' })
+    expect(p.audit('email.microsoftSignIn')).toHaveLength(1)
+    // Cancelled in the browser: refused as before, and the app isn't brought forward.
+    steps.length = 0
+    const cancelled: EmailDeps = { ...mac, platform: { ...mac.platform, openBrowser: (u) => ms.openBrowser(u, (x) => `error=access_denied&error_description=cancelled&state=${x.searchParams.get('state')}`) } }
+    await expect(microsoftSignIn(p.db, manager, cancelled, new Date())).rejects.toMatchObject({ code: 'unavailable', message: 'The sign-in was cancelled, or permission wasn’t given.' })
+    expect(steps).toEqual([])
+    // A Mac that can't bring the window forward still keeps the sign-in.
+    const stuck: EmailDeps = { ...mac, platform: { ...mac.platform, bringToFront: () => Promise.reject(new Error('no window')) } }
+    expect(await microsoftSignIn(p.db, partner, stuck, new Date())).toEqual({ account: 'office@madeup.example.org' })
+    expect(p.audit('email.microsoftSignIn')).toHaveLength(2)
+  })
+
+  it('makes no new call on Windows: its platform has no bringToFront, and the sign-in path is as it was (P9.71i)', async () => {
+    const windows = electronCommsPlatformFor('win32')
+    expect(windows.bringToFront).toBeUndefined()
+    expect('bringToFront' in windows).toBe(false)
+    expect(typeof electronCommsPlatformFor('darwin').bringToFront).toBe('function')
+    // A stand-in shaped as Windows' (no bringToFront): the sign-in looks for bringToFront, finds none, and calls only what it called before.
+    const ms = microsoft()
+    p.platform.fetchImpl = ms.fetch
+    const asked: string[] = []
+    const standIn = new Proxy(p.platform, {
+      get(target, key, receiver) {
+        if (typeof key === 'string') asked.push(key)
+        return Reflect.get(target, key, receiver)
+      }
+    })
+    p.platform.openBrowser = (u) => ms.openBrowser(u)
+    await p.ok('manager', 'email.saveSettings', { microsoft365: { tenant: TENANT, clientId: CLIENT_ID } })
+    expect('bringToFront' in p.platform).toBe(false)
+    expect(await microsoftSignIn(p.db, manager, { platform: standIn, microsoft: { authority: AUTH, graph: GRAPH } }, new Date())).toEqual({ account: 'office@madeup.example.org' })
+    expect([...new Set(asked)].sort()).toEqual(['bringToFront', 'fetch', 'openBrowser'])
+    expect(p.audit('email.microsoftSignIn')).toHaveLength(1)
   })
 
   it('records a send that timed out as not sent, and refuses a test email that timed out as unavailable', async () => {

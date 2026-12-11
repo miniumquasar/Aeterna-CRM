@@ -11,6 +11,8 @@
  * as a document (P9.73a), chooses the scan inbox folder and moves a filed
  * scan to the Bin (P9.73c). Those members are absent on every other platform,
  * so Windows' platform is the object it always was (electronCommsPlatformFor).
+ * A Mac's also brings the app back in front of the browser once a Microsoft
+ * sign-in finishes there (bringToFront, P9.71i).
  * A Mac's open panel shows no title, so its dialogs also carry the title as
  * their message line; Windows' options are today's (addDocumentsDialog).
  */
@@ -49,6 +51,8 @@ export interface CommsPlatform {
   chooseFolder?(title: string): Promise<string | null>
   /** A Mac only (P9.73c): moves a file to the Bin. Absent elsewhere. */
   trashItem?(path: string): Promise<void>
+  /** A Mac only (P9.71i): brings the app and its window in front of the browser. Absent elsewhere. */
+  bringToFront?(): Promise<void>
 }
 
 /** The add-documents dialog's options: today's everywhere, with the title as the message line a Mac's panel shows. */
@@ -119,7 +123,7 @@ export function pathOfFileUrl(url: string): string | null {
 }
 
 /** What only a Mac adds. */
-const macOnly: Pick<CommsPlatform, 'readClipboardItem' | 'chooseFolder' | 'trashItem'> = {
+const macOnly: Pick<CommsPlatform, 'readClipboardItem' | 'chooseFolder' | 'trashItem' | 'bringToFront'> = {
   async readClipboardItem() {
     const { clipboard } = await electron()
     // A file copied in Finder: its file URL (the first, when several were copied).
@@ -139,6 +143,16 @@ const macOnly: Pick<CommsPlatform, 'readClipboardItem' | 'chooseFolder' | 'trash
   async trashItem(path) {
     const { shell } = await electron()
     await shell.trashItem(path)
+  },
+  async bringToFront() {
+    const { app } = await electron()
+    const { getMainWindow } = await import('../../app/window')
+    app.focus({ steal: true })
+    const win = getMainWindow()
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
   }
 }
 
