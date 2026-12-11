@@ -16,13 +16,16 @@
  * The follow-up check reminds whoever looks after the client, not an author
  * it has moved from (P1.46a). A Mac's drag out of the window
  * (documents.startDrag, P9.73d) runs with mac-documents.ts's seam set to a
- * Mac and a stand-in for Electron. Made-up data only.
+ * Mac and a stand-in for Electron; so do a Mac's paste into a client's
+ * documents (documents.pasteFromClipboard, with a stand-in clipboard
+ * holding a made-up file) and Open to edit (documents.openToEdit, its copy
+ * opened in the stand-in for the file's own app), P9.73e. Made-up data only.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
-import type { Channel, Req, Res } from '@shared/ipc/contract'
+import { CHANNELS, type Channel, type Req, type Res } from '@shared/ipc/contract'
 import { dataPathsFor, setDataPaths } from '@main/app/paths'
 import { createSession } from '@main/auth/service'
 import { grantReauth } from '@main/auth/reauth'
@@ -30,7 +33,7 @@ import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { followUpNotices } from '@main/records/comms/communications'
-import { NOT_ON_THIS_COMPUTER, setMacDocumentsShell, type MacDocumentsShell } from '@main/records/comms/mac-documents'
+import { NOT_ON_THIS_COMPUTER, forgetEditedCopies, setMacDocumentsShell, type MacDocumentsShell } from '@main/records/comms/mac-documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { resetVault, setVaultKdf } from '@main/references/vault'
 import { OUTSIDER, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
@@ -50,6 +53,7 @@ afterEach(() => {
   clearJobs()
   clearSessionBindings()
   setCommsPlatform(null)
+  forgetEditedCopies({ remove: true })
   setMacDocumentsShell(null)
   resetVault()
 })
@@ -119,6 +123,17 @@ async function stored(k: ScopeKit, d: Desk = desk()): Promise<number> {
 const macDrag: MacDocumentsShell = {
   fileIcon: async () => ({ isEmpty: () => false, toDataURL: () => 'data:image/png;base64,' }),
   sender: async () => ({ startDrag: () => undefined })
+}
+
+/** A made-up file copied in Finder, on the stand-in clipboard of a Mac's paste (P9.73e); `reads` counts each look at it. */
+function clipboardWith(d: Desk, name: string): { reads: number } {
+  const copied = d.file(name)
+  const seen = { reads: 0 }
+  d.platform.readClipboardItem = async () => {
+    seen.reads += 1
+    return { kind: 'file', path: copied }
+  }
+  return seen
 }
 
 /** An EORI number in the client's further references. */
@@ -234,6 +249,23 @@ proveClientScoping({
   'documents.delete': { arrange: async (k) => ({ id: await stored(k) }), shows: 'refused', minRole: 'partner' },
   // A Mac only (P9.73d): run as on a Mac, so the roles that may see the client drag it out.
   'documents.startDrag': {
+    arrange: async (k) => {
+      setMacDocumentsShell(macDrag, 'darwin')
+      return { id: await stored(k) }
+    },
+    shows: 'refused'
+  },
+  // A Mac only (P9.73e): the clipboard holds a made-up statement copied in Finder, filed under the name given.
+  'documents.pasteFromClipboard': {
+    arrange: (k) => {
+      setMacDocumentsShell(macDrag, 'darwin')
+      clipboardWith(desk(), 'Made-up bank statement.pdf')
+      return { clientId: k.clientId, name: 'Made-up statement March' }
+    },
+    shows: 'refused'
+  },
+  // A Mac only (P9.73e): the writable copy opens in the stand-in for the file's own app.
+  'documents.openToEdit': {
     arrange: async (k) => {
       setMacDocumentsShell(macDrag, 'darwin')
       return { id: await stored(k) }
@@ -524,5 +556,50 @@ describe('dragging a document out on a Mac (P9.73d)', () => {
     expect(asked).toEqual([])
     expect(dragged).toHaveLength(1)
     expect({ opened: d.platform.openedPaths, shown: d.platform.shown }).toEqual({ opened: [], shown: [] })
+  })
+})
+
+describe('pasting into a client and opening to edit on a Mac (P9.73e)', () => {
+  it('declares both as writes, so the read-only gate and the audit check apply to them', () => {
+    expect([CHANNELS['documents.pasteFromClipboard'].kind, CHANNELS['documents.openToEdit'].kind]).toEqual(['write', 'write'])
+  })
+
+  it('reads the clipboard and opens a copy only for those who may work on the client, and answers unavailable on Windows before anything is read', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const d = desk()
+    const id = await stored(k, d)
+    const clipboard = clipboardWith(d, 'Made-up receipt.pdf')
+    const outcome = async <C extends Channel>(who: Caller, channel: C, req: Req<C>): Promise<string> => {
+      k.signInAs(who)
+      const r = await k.ipc.call(channel, req)
+      return r.ok ? 'served' : `${r.error.code}: ${r.error.message}`
+    }
+    const paste = { clientId: k.clientId, name: 'Made-up receipt' }
+    const seen = () => ({ reads: clipboard.reads, opened: d.platform.openedPaths.length, documents: count(k, 'documents') })
+    setMacDocumentsShell(macDrag, 'darwin')
+    // A member of staff the client isn't assigned to is turned away before the clipboard is read or a copy made.
+    expect(await outcome('outsider', 'documents.pasteFromClipboard', paste)).toMatch(/^forbidden/)
+    expect(await outcome('outsider', 'documents.openToEdit', { id })).toMatch(/^forbidden/)
+    expect(seen()).toEqual({ reads: 0, opened: 0, documents: 1 })
+    // Sam Staff, who looks after the client, pastes and opens to edit.
+    expect(await outcome('staff', 'documents.pasteFromClipboard', paste)).toBe('served')
+    expect(await outcome('staff', 'documents.openToEdit', { id })).toBe('served')
+    expect(seen()).toEqual({ reads: 1, opened: 1, documents: 2 })
+    // On Windows both answer unavailable before the client or the document is looked up, even one that doesn't exist.
+    const unavailable = `unavailable: ${NOT_ON_THIS_COMPUTER}`
+    const onWindows = async (): Promise<string[]> => [
+      await outcome('partner', 'documents.pasteFromClipboard', paste),
+      await outcome('partner', 'documents.pasteFromClipboard', { clientId: k.clientId + 999, name: 'Made-up receipt' }),
+      await outcome('partner', 'documents.openToEdit', { id }),
+      await outcome('partner', 'documents.openToEdit', { id: id + 999 })
+    ]
+    setMacDocumentsShell(macDrag, 'win32')
+    expect(await onWindows()).toEqual([unavailable, unavailable, unavailable, unavailable])
+    if (process.platform !== 'darwin') {
+      setMacDocumentsShell(null)
+      expect(await onWindows()).toEqual([unavailable, unavailable, unavailable, unavailable])
+    }
+    expect(seen()).toEqual({ reads: 1, opened: 1, documents: 2 })
   })
 })

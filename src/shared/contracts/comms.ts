@@ -559,6 +559,29 @@ export interface OpenDocumentResult {
   shownInFolder: boolean
 }
 
+/**
+ * What a Mac's paste files (P9.73e, M-114): the name the person gives the
+ * document. What is filed is what the clipboard holds, read by the main
+ * process itself, never a file or path sent from a screen.
+ */
+export interface PasteDocumentInput {
+  clientId: number
+  /** The document's name; the file's own ending (.pdf, .png…) is added. */
+  name: string
+}
+
+/** A copy of a document opened to edit on a Mac (P9.73b, M-108), as the Documents tab lists it. */
+export interface EditedCopyView {
+  /** The document it is a copy of. */
+  documentId: number
+  clientId: number
+  fileName: string
+  /** Saved since it was opened, so it can be filed back as a new document. */
+  edited: boolean
+  /** When it was made (ISO 8601 UTC). */
+  madeAt: string
+}
+
 // ── The channels ────────────────────────────────────────────────────────────
 
 export interface CommsContract {
@@ -621,6 +644,22 @@ export interface CommsContract {
    * unavailable anywhere else, before anything is read.
    */
   'documents.startDrag': ChannelSpec<{ id: number }, void>
+  /**
+   * A Mac only (P9.73e, M-114): files what the clipboard holds (a file copied
+   * in Finder, or a picture such as a screenshot) as one of the client's
+   * documents under the name given, through documents.add's own route. The
+   * main process reads the clipboard itself, once the person may work on the
+   * client. Refused as unavailable anywhere else, before anything is read.
+   */
+  'documents.pasteFromClipboard': ChannelSpec<PasteDocumentInput, ClientDocument>
+  /**
+   * A Mac only (P9.73e, M-108): opens a writable copy of the document in its
+   * own app, kept in a private folder and watched, so a saved copy can be
+   * filed back as a new document; the stored file is never changed. Opening
+   * it again opens the same copy. Refused as unavailable anywhere else,
+   * before the document is looked up.
+   */
+  'documents.openToEdit': ChannelSpec<{ id: number }, EditedCopyView>
 }
 
 export const commsChannels = {
@@ -658,5 +697,7 @@ export const commsChannels = {
   'documents.openFolder': { kind: 'read' },
   'documents.update': { kind: 'write' },
   'documents.delete': { kind: 'write' },
-  'documents.startDrag': { kind: 'read' }
+  'documents.startDrag': { kind: 'read' },
+  'documents.pasteFromClipboard': { kind: 'write' },
+  'documents.openToEdit': { kind: 'write' }
 } as const satisfies ChannelTable<CommsContract>

@@ -27,7 +27,7 @@ import { registerClientDeleteCheck } from '../records/clients'
 import { clientTimeline, commsSummary, completeFollowUp, countByAuthor, countFollowUpsDoneBy, deleteCommunication, followUpNotices, getCommunication, listConversations, logCommunication, setFollowUp, updateCommunication } from '../records/comms/communications'
 import { bringDocumentsIn } from '../records/comms/documents-folder'
 import { addDocuments, countDocuments, countDocumentsBy, deleteDocument, listDocuments, openClientFolder, openDocument, showDocumentInFolder, updateDocument, type DocumentDeps } from '../records/comms/documents'
-import { dragStoredDocument } from '../records/comms/mac-documents'
+import { dragStoredDocument, openToEdit, pasteFromClipboard } from '../records/comms/mac-documents'
 import { commsPlatform } from '../records/comms/platform'
 import { deleteTemplate, ensureDefaultTemplates, getTemplate, listTemplates, mergeTemplate, resetTemplate, saveTemplate, suggestTemplates } from '../records/comms/templates'
 import { openWhatsApp } from '../records/comms/whatsapp'
@@ -162,4 +162,8 @@ export function registerCommsHandlers(): void {
   handle('documents.delete', (req, ctx) => deleteDocument(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.now()))
   // A Mac only (P9.73d): refused as unavailable anywhere else, before the document is looked up.
   handle('documents.startDrag', (req, ctx) => dragStoredDocument(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.senderId))
+  // A Mac only (P9.73e): the clipboard is read in main, once the person may work on the client.
+  handle('documents.pasteFromClipboard', (req, ctx) => pasteFromClipboard(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.now()))
+  // A Mac only (P9.73e): a copy's day is wall-clock time on this Mac, so openToEdit keeps its own clock (Date.now()).
+  handle('documents.openToEdit', (req, ctx) => openToEdit(ctx.db, ctx.requireActor(), req, documentDeps()))
 }
