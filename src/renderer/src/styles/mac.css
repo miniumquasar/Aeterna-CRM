@@ -258,3 +258,21 @@ html[data-platform='darwin'][data-differentiate='true'] .bg-info-soft.rounded-fu
     animation-duration: 180ms;
   }
 }
+
+/*
+ * Presenting mode (P9.74k, M-031): while it is on, other clients' names and details, marked data-private where they
+ * are drawn, are blurred on screen, and whatever sits inside data-presenting-show (the client being presented) stays
+ * readable. On screen only, so a page printed while presenting prints as it is. It hides; it does not protect: the
+ * words are still in the page. No colour changes, so every contrast stays as it was.
+ */
+@media screen {
+  html[data-platform='darwin'][data-presenting] [data-private] {
+    filter: blur(8px);
+    user-select: none;
+  }
+  html[data-platform='darwin'][data-presenting] [data-presenting-show] [data-private],
+  html[data-platform='darwin'][data-presenting] [data-private][data-presenting-show] {
+    filter: none;
+    user-select: auto;
+  }
+}
