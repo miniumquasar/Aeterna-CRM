@@ -29,7 +29,9 @@
  * Also on macOS only: a right-click menu with local entries only
  * (context-menu.ts, P9.71), and rubber-band scrolling, pinch zoom, the code
  * cache from a screen's first run and sheets dropped below the title bar
- * (mac-window.ts, P9.71a, P9.71aa). Windows opens exactly as before.
+ * (mac-window.ts, P9.71a, P9.71aa), and the page told at each load whether
+ * a two-finger swipe goes back and forward, from System Settings → Trackpad
+ * (systemMacInput, P9.71l, P9.71la). Windows opens exactly as before.
  *
  * A page that stops responding (a hang, not a crash) is logged and written
  * to the PC's crash reports at once; if it is still stuck ten seconds later
@@ -46,7 +48,7 @@ import { installContextMenu } from './context-menu'
 import { displayLine, followDisplays, windowGeometry } from './displays'
 import { isAllowedExternalUrl } from './external-links'
 import type { Logger } from './logger'
-import { applyMacWindow, macWebPreferences } from './mac-window'
+import { applyMacWindow, macWebPreferences, systemMacInput } from './mac-window'
 import { dataPaths } from './paths'
 
 export const TITLE_BAR_HEIGHT = 40
@@ -405,7 +407,7 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
   }
   followFullScreen(win)
   installContextMenu(win.webContents)
-  applyMacWindow(win, process.platform, TITLE_BAR_HEIGHT, o.log)
+  applyMacWindow(win, process.platform, TITLE_BAR_HEIGHT, o.log, systemMacInput)
   const wc = win.webContents
   const id = wc.id
 

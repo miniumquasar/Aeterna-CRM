@@ -6,6 +6,10 @@
  *
  * followFullScreen is driven here with stand-ins for the window and its page (two EventEmitters),
  * and createMainWindow with Electron mocked, on each platform.
+ *
+ * P9.71la (OD-142, M-145): on a Mac the window createMainWindow opens also tells its page, at
+ * each load, whether "Swipe between pages" is on ('window.macInput'), read afresh from the
+ * mocked systemPreferences each time; off a Mac it is never read nor sent.
  */
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -130,7 +134,13 @@ describe('telling the page about a Mac’s full screen (followFullScreen)', () =
 
 // ── The window the app opens, with Electron mocked ─────────────────────────────────────────────
 
-const electron = vi.hoisted(() => ({ made: [] as unknown[] }))
+const electron = vi.hoisted(() => ({
+  made: [] as unknown[],
+  /** System Settings → Trackpad → "Swipe between pages", as the test sets it (P9.71la). */
+  swipe: true,
+  /** How many times the main process read it. */
+  swipeReads: 0
+}))
 
 vi.mock('electron', async () => {
   const { EventEmitter: Emitter } = await import('node:events')
@@ -182,7 +192,13 @@ vi.mock('electron', async () => {
     on: () => undefined,
     removeListener: () => undefined
   }
-  return { BrowserWindow, screen, dialog: {}, net: {}, shell: {}, app: {} }
+  const systemPreferences = {
+    isSwipeTrackingFromScrollEventsEnabled: (): boolean => {
+      electron.swipeReads += 1
+      return electron.swipe
+    }
+  }
+  return { BrowserWindow, screen, systemPreferences, dialog: {}, net: {}, shell: {}, app: {} }
 })
 
 /** Runs `fn` with process.platform reading as `platform`. */
@@ -221,6 +237,8 @@ describe('the main window (createMainWindow)', () => {
     stop = null
     seen.length = 0
     electron.made.length = 0
+    electron.swipe = true
+    electron.swipeReads = 0
   })
 
   it('on a Mac tells the page when it enters and leaves full screen, and again after the page loads', () => {
@@ -231,13 +249,19 @@ describe('the main window (createMainWindow)', () => {
     win.webContents.emit(PAGE_EVENT)
     win.fullScreen = false
     win.emit('leave-full-screen')
+    electron.swipe = false
     win.webContents.emit(PAGE_EVENT)
+    // P9.71la: each load also tells the page whether a two-finger swipe goes back and forward,
+    // read afresh, so turning it off in System Settings is learnt at the next load.
     expect(seen).toEqual([
       ['window.fullScreenChanged', { on: true }],
       ['window.fullScreenChanged', { on: true }],
+      ['window.macInput', { swipeNavigates: true }],
       ['window.fullScreenChanged', { on: false }],
-      ['window.fullScreenChanged', { on: false }]
+      ['window.fullScreenChanged', { on: false }],
+      ['window.macInput', { swipeNavigates: false }]
     ])
+    expect(electron.swipeReads).toBe(2)
     // P9.71aa: and each load sets the page's pinch-zoom limits again.
     expect((win.webContents as unknown as { zoomLimits: number[][] }).zoomLimits).toEqual([
       [1, 3],
@@ -257,5 +281,7 @@ describe('the main window (createMainWindow)', () => {
     expect(seen).toEqual([])
     // P9.71aa: and the page's pinch-zoom limits are never set.
     expect((win.webContents as unknown as { zoomLimits: number[][] }).zoomLimits).toEqual([])
+    // P9.71la: nor the trackpad's swipe setting read, so 'window.macInput' is never sent.
+    expect(electron.swipeReads).toBe(0)
   })
 })
