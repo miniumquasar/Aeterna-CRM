@@ -5,7 +5,9 @@
  * Started with the release tamper check's probe switch (app/startup-probe.ts),
  * the app answers and stops before step 1 instead.
  *
- *   1. Single-instance lock and the Windows app ID.
+ *   1. Single-instance lock and the Windows app ID. On a Mac, once the app is
+ *      ready, an installed copy outside /Applications offers to move itself
+ *      there, and relaunches from there if moved (startup/mac-start.ts, P9.72).
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
  *      lease: one PC at a time on a shared folder (app/lease.ts), today's or,
  *      for a network folder with the networkFolders switch on, the strict
@@ -111,6 +113,7 @@ import { takeStartupLease, type StartupLeaseHeld } from './startup/data-folder'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 import { hostGuardHost, messageBoxQuestion, runSyncGuard } from './startup/sync-guard'
+import { offerMoveToApplications } from './startup/mac-start'
 
 // The release tamper check's probe: answered before anything else, and the app
 // stops here. Start-up below never begins, so no data folder is opened.
@@ -232,6 +235,16 @@ async function start(): Promise<void> {
     return
   }
   await app.whenReady()
+  // Step 1's last part, on a Mac only: an installed copy outside /Applications offers to move itself there
+  // (startup/mac-start.ts, P9.72). A move quits and relaunches the app from there, so start-up stops here.
+  const moved = offerMoveToApplications({
+    platform: process.platform,
+    installed,
+    app,
+    ask: (box) => dialog.showMessageBoxSync(box),
+    log: { info: (message) => runner.line(message), warn: (message, err) => runner.line(`${message} ${String(err)}`) }
+  })
+  if (moved === 'moved') return
 
   // The app's own page and bridge, for the in-use window (step 2), the unlock window (step 3) and the main window (step 8).
   const windowFiles = {
