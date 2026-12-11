@@ -14,7 +14,7 @@ import { STARTUP_STEP, registerCommsHandlers } from '@main/ipc/comms'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, startJobs, stopJobs } from '@main/jobs'
 import { bringDocumentsIn } from '@main/records/comms/documents-folder'
-import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument } from '@main/records/comms/documents'
+import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFailedMessage, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument } from '@main/records/comms/documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { TEST_DB_KEY, actorFor } from '../../helpers/db'
 import { KEY, cleanUp, practice as installation } from '../backup/helpers'
@@ -59,7 +59,11 @@ describe('the internet zone mark', () => {
     const path = join(dir, 'Budget.xlsm')
     writeFileSync(path, 'cells')
     markFromInternet(path, 'linux')
-    markFromInternet(path, 'darwin')
+    const onMac: [string, string[]][] = []
+    markFromInternet(path, 'darwin', (file, args) => {
+      onMac.push([file, args])
+    })
+    expect(onMac).toHaveLength(1)
     expect(readdirSync(dir)).toEqual(['Budget.xlsm'])
     expect(existsSync(`${path}:Zone.Identifier`)).toBe(false)
     markFromInternet(path, 'win32')
@@ -73,6 +77,38 @@ describe('the internet zone mark', () => {
     const missing = join(dir, 'gone', 'Budget.xlsm')
     expect(() => markFromInternet(missing, 'win32')).toThrow()
     expect(() => markFromInternet(missing, 'linux')).not.toThrow()
+  })
+
+  it('is the quarantine flag on a Mac, written with /usr/bin/xattr as a browser writes a download’s (P9.63b)', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-12-09T12:00:00Z'))
+      const ran: [string, string[]][] = []
+      const path = join(dir, 'Installer.dmg')
+      markFromInternet(path, 'darwin', (file, args) => {
+        ran.push([file, args])
+      })
+      const seconds = Math.floor(Date.parse('2026-12-09T12:00:00Z') / 1000).toString(16)
+      expect(ran).toEqual([['/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${seconds};AETERNA CRM;`, path]]])
+      expect(seconds).toBe('6b1942c0')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('throws on a Mac when the flag can’t be written', () => {
+    const failing = (): void => {
+      throw new Error('xattr: No such file')
+    }
+    expect(() => markFromInternet(join(dir, 'gone', 'Budget.xlsm'), 'darwin', failing)).toThrow('xattr: No such file')
+  })
+
+  it('says why a copy wasn’t opened in Windows’ words, unchanged, and in a Mac’s', () => {
+    expect(markFailedMessage('x', 'win32')).toBe('“x” wasn’t opened: Windows couldn’t mark its copy as from the internet, which is what makes Office open it in Protected View. Try again in a moment.')
+    expect(markFailedMessage('x', 'linux')).toBe(markFailedMessage('x', 'win32'))
+    expect(markFailedMessage('Budget.xlsm', 'darwin')).toBe(
+      '“Budget.xlsm” wasn’t opened: macOS couldn’t mark its copy as downloaded from the internet (its quarantine flag), which is what makes macOS check an app or script in it before it runs. Try again in a moment.'
+    )
   })
 })
 

@@ -74,6 +74,7 @@ import { pcFolderFor } from './app/pc-folder'
 import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { answerStartupProbe } from './app/startup-probe'
 import { installAppMenu } from './app/menu'
+import { reopenFromDock } from './app/dock'
 import { installOfflineSpellCheck } from './release/spellcheck'
 import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
 import { applyPendingRestore, recoverDatabaseKey } from './backup/startup'
@@ -211,6 +212,7 @@ async function start(): Promise<void> {
       if (win.isMinimized()) win.restore()
       win.focus()
     })
+    reopenFromDock(app, getMainWindow)
     return true
   })
   if (!first) {

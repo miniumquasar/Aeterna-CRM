@@ -31,7 +31,7 @@ export function machineCodeBytes(machineId: string): Uint8Array {
 
 export interface MachineIdSources {
   reg?: RegRunner
-  /** Runs a program and returns what it printed (macOS ioreg). */
+  /** Runs a program and returns what it printed (macOS `/usr/sbin/ioreg`, by its absolute path, as integrations/assistant/verify.ts runs `/usr/sbin/lsof`; P9.63a). */
   exec?: (file: string, args: string[]) => string
   readFile?: (path: string) => string
   names?: () => { host: string; user: string }
@@ -47,7 +47,7 @@ function fromOs(platform: NodeJS.Platform, s: Required<MachineIdSources>): strin
       return m ? m[1].toLowerCase() : null
     }
     if (platform === 'darwin') {
-      const m = /"IOPlatformUUID"\s*=\s*"([^"]+)"/.exec(s.exec('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']))
+      const m = /"IOPlatformUUID"\s*=\s*"([^"]+)"/.exec(s.exec('/usr/sbin/ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']))
       return m ? m[1].toLowerCase() : null
     }
     for (const path of ['/etc/machine-id', '/var/lib/dbus/machine-id']) {

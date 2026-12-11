@@ -28,7 +28,8 @@
  *              kept (save it elsewhere and add it again). Every copy is marked
  *              as from the internet (markFromInternet), so Office opens it in
  *              Protected View with its macros blocked and Windows checks
- *              anything run from it; a copy that can't be marked isn't
+ *              anything run from it (on a Mac, the quarantine flag, so
+ *              Gatekeeper checks it); a copy that can't be marked isn't
  *              opened. Only document types — PDFs, Office files, text,
  *              pictures, emails, zip files — open in their app; anything else
  *              is shown in its folder, so opening a document can never start
@@ -38,6 +39,7 @@
  *
  * Owned by the comms domain.
  */
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
@@ -222,18 +224,42 @@ export function removeOpenedCopies(olderThanMs = 0, nowMs = Date.now()): number 
 /** What Windows keeps in a file's Zone.Identifier stream for a file from the internet (zone 3). */
 const INTERNET_ZONE = '[ZoneTransfer]\r\nZoneId=3\r\n'
 
+/** Runs a program with its arguments, throwing when it fails (`/usr/bin/xattr` on a Mac). */
+export type MarkRunner = (file: string, args: string[]) => void
+
+const runProgram: MarkRunner = (file, args) => {
+  execFileSync(file, args, { stdio: 'ignore', timeout: 15_000 })
+}
+
 /**
  * Marks a file as from the internet, as a browser marks a download: on
  * Windows its `Zone.Identifier` stream says zone 3, so Office opens it in
  * Protected View with its macros blocked, SmartScreen checks it if it is run,
- * and files taken out of it (a zip's) are marked too. The store doesn't
- * record where a document came from, so every opened copy is marked. Nothing
- * on any other platform (the Mac's quarantine flag waits for the Mac build,
- * OD-88). Throws if the mark can't be written.
+ * and files taken out of it (a zip's) are marked too. On a Mac it gets the
+ * `com.apple.quarantine` flag through `/usr/bin/xattr` (P9.63b, OD-132), so
+ * Gatekeeper checks an app, a script or a disk image in it before it runs.
+ * The store doesn't record where a document came from, so every opened copy
+ * is marked. Nothing on any other platform. Throws if the mark can't be
+ * written.
  */
-export function markFromInternet(path: string, platform: NodeJS.Platform = process.platform): void {
+export function markFromInternet(path: string, platform: NodeJS.Platform = process.platform, run: MarkRunner = runProgram): void {
+  if (platform === 'darwin') {
+    run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};AETERNA CRM;`, path])
+    return
+  }
   if (platform !== 'win32') return
   withRetry(() => writeFileSync(`${path}:Zone.Identifier`, INTERNET_ZONE))
+}
+
+/** Why an opened copy wasn't opened when its mark couldn't be written: Windows' words, and a Mac's (P9.63b). */
+const MARK_FAILED_WINDOWS = (name: string): string =>
+  `“${name}” wasn’t opened: Windows couldn’t mark its copy as from the internet, which is what makes Office open it in Protected View. Try again in a moment.`
+const MARK_FAILED_MAC = (name: string): string =>
+  `“${name}” wasn’t opened: macOS couldn’t mark its copy as downloaded from the internet (its quarantine flag), which is what makes macOS check an app or script in it before it runs. Try again in a moment.`
+
+/** The message for a copy whose mark couldn't be written: the Mac's words on a Mac, Windows' everywhere else (as before P9.63b). */
+export function markFailedMessage(fileName: string, platform: NodeJS.Platform): string {
+  return platform === 'darwin' ? MARK_FAILED_MAC(fileName) : MARK_FAILED_WINDOWS(fileName)
 }
 
 /**
@@ -266,7 +292,7 @@ async function readableCopy(db: Db, row: DocRow, path: string): Promise<string> 
     chmodSync(target, 0o400)
   } catch {
     removeCopyFolder(dir)
-    if (marking) throw new UserFacingError('unavailable', `“${row.file_name}” wasn’t opened: Windows couldn’t mark its copy as from the internet, which is what makes Office open it in Protected View. Try again in a moment.`)
+    if (marking) throw new UserFacingError('unavailable', markFailedMessage(row.file_name, process.platform))
     throw new UserFacingError('conflict', `“${row.file_name}” couldn’t be opened: the stored file has been changed or damaged outside the app.`)
   }
   openedCopies.set(dir, Date.now())
