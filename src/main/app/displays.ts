@@ -166,7 +166,8 @@ export const GEOMETRY_METRICS: readonly string[] = ['bounds', 'workArea', 'scale
  * True when a 'display-metrics-changed' moves or resizes something: its list
  * names a geometry metric, or there is no list at all (then the change is
  * treated as one, as before). An empty list, or one naming only other
- * metrics, is a brightness or HDR change.
+ * metrics, moves and resizes nothing; an HDR headroom change is expected to
+ * arrive with an empty list (P9.71b's row), which P9.69 checks.
  */
 export function changesGeometry(metrics: readonly string[] | undefined): boolean {
   return metrics === undefined || metrics.some((m) => GEOMETRY_METRICS.includes(m))
@@ -209,10 +210,10 @@ export interface DisplayWindow {
  * only the minimum: the size and place are the person's.
  *
  * Each display change is also a line in the log. A change that moves or
- * resizes nothing (P9.71b, OD-142's M-008) is neither logged nor fitted: macOS
- * reports a change of a display's brightness or HDR headroom (the XDR panel
- * as the room's light or the content changes) as a metrics change that names
- * none of the geometry metrics, often many times a minute. When the window
+ * resizes nothing (P9.71b, OD-142's M-008) is neither logged nor fitted: an
+ * HDR headroom change is expected to arrive as a metrics change that names
+ * none of the geometry metrics (P9.71b's row); P9.69 checks it on the
+ * owner's XDR panel. When the window
  * closes, the screen's listeners are taken off again.
  */
 export function followDisplays(win: DisplayWindow, screen: DisplayScreen, log: Pick<Logger, 'info' | 'warn'>): void {
