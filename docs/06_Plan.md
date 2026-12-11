@@ -18775,6 +18775,20 @@ Risks:
   - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
   - Commit: `feat(design): Mac HDR limit, oklch washes and better line endings`
 
+- [ ] P9.74u The P3 guard reads mac.css too
+  - Why: split from P9.74 (plan rule 2). P9.74 adds `src/renderer/src/styles/mac.css`, and P9.68b's `tests/renderer/design/p3-guard.test.ts` holds the styles folder's sheets by name (its test "reads the four style sheets, each with something in it" expects fonts.css, glass.css, index.css and print.css), so it fails once mac.css is there; changing it is a fourth code file for P9.74.
+  - Files: `tests/renderer/design/p3-guard.test.ts`
+  - Depends on: P9.74
+  - Change:
+    - The guard's list of sheets becomes fonts.css, glass.css, index.css, mac.css and print.css, so its checks (a P3 value only in index.css's P3 block, after `@tailwind utilities`) cover mac.css too; its other checks are unchanged.
+  - Acceptance:
+    - `tests/renderer/design/p3-guard.test.ts` passes with mac.css in the styles folder.
+    - Windows unchanged: a test file only; nothing the app runs changes.
+    - At most three code files (this task: 1), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/p3-guard.test.ts
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `test(design): the P3 guard reads mac.css too`
+
 - [ ] P9.74a Half-point hairlines and squircle corners on the Mac
   - Why: OD-142 builds the Mac enhancements catalogue's M-007 (Hairline borders on Retina screens); M-159 (Smooth Mac-style squircle corners). Half-point hairlines through a --hairline-width variable defined only under darwin at >= 2dppx; glass.css keeps 1px as the fallback. corner-shape: squircle beside the existing radii, darwin only.
   - Files: `src/renderer/src/styles/glass.css`, `src/renderer/src/styles/mac.css`, `tests/renderer/design/mac-guard.test.ts`
