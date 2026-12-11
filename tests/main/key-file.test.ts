@@ -1,14 +1,17 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { osKeyProtector } from '@main/app/key-store'
 import { createMemoryLogger } from '@main/app/logger'
 import { dataPathsFor, ensureDataFolders, type DataPaths } from '@main/app/paths'
 import type { KeyRecovery } from '@main/backup/startup'
 import { openDatabase } from '@main/db/connection'
 import {
   KeyFileError,
+  KeyNotProtectedError,
   createDatabaseKey,
+  keyProtectionProblem,
   loadOrCreateDatabaseKey,
   readDatabaseKey,
   useKeyProtector,
@@ -17,6 +20,17 @@ import {
   type KeyProtector
 } from '@main/db/key-file'
 import { openPracticeDatabase, type DatabaseStartupDeps } from '@main/startup/database'
+
+/** Electron's safeStorage, for osKeyProtector(): available, sealing by reversing. */
+const safe = vi.hoisted(() => ({ available: true }))
+vi.mock('electron', () => ({
+  safeStorage: {
+    isEncryptionAvailable: () => safe.available,
+    getSelectedStorageBackend: () => 'gnome_libsecret',
+    encryptString: (plain: string) => Buffer.from([...plain].reverse().join(''), 'utf8'),
+    decryptString: (sealed: Buffer) => [...sealed.toString('utf8')].reverse().join('')
+  }
+}))
 
 const dirs: string[] = []
 function tempDir(): string {
@@ -295,5 +309,143 @@ describe('start-up with a wrapped key file', () => {
     expect(opened.keySource).toBe('recovery_sheet')
     expect(opened.db.prepare('SELECT x FROM kept').pluck().get()).toBe(7)
     opened.db.close()
+  })
+})
+
+describe('on Windows and a Mac, the key is never written unprotected (OD-141)', () => {
+  const MESSAGES = {
+    darwin: /couldn’t be protected by the Mac’s Keychain, so it hasn’t been written: AETERNA CRM never keeps the key unprotected\. Quit AETERNA CRM, open it again, and choose Allow when the Mac asks/,
+    win32: /couldn’t be protected by Windows \(its data protection for this account isn’t available just now\), so it hasn’t been written: AETERNA CRM never keeps the key unprotected\. Sign out of Windows and in again, or restart the PC/
+  } as const
+
+  for (const platform of ['win32', 'darwin'] as const) {
+    describe(platform, () => {
+      const store = (over: Partial<KeyProtector> = {}): KeyProtector => fakeKeyStore('anna', { platform, ...over })
+
+      it('refuses a new key and a typed one without the key store, writing nothing', () => {
+        useKeyProtector(store({ available: () => false }))
+        const dir = tempDir()
+        const file = join(dir, 'database-key.json')
+        expect(keyProtectionProblem()).toBeInstanceOf(KeyNotProtectedError)
+        expect(keyProtectionProblem()?.message).toMatch(MESSAGES[platform])
+        expect(() => createDatabaseKey(file)).toThrow(KeyNotProtectedError)
+        expect(() => createDatabaseKey(file)).toThrow(MESSAGES[platform])
+        expect(() => writeDatabaseKey(file, 'ab'.repeat(32))).toThrow(MESSAGES[platform])
+        expect(() => loadOrCreateDatabaseKey({ keyFile: file, databaseFile: join(dir, 'aeterna.db') })).toThrow(MESSAGES[platform])
+        expect(readdirSync(dir)).toEqual([])
+
+        // A key store whose availability can't even be asked counts as none.
+        useKeyProtector(store({ available: () => { throw new Error('no answer') } }))
+        expect(() => createDatabaseKey(file)).toThrow(KeyNotProtectedError)
+        expect(readdirSync(dir)).toEqual([])
+      })
+
+      it('refuses, writing nothing, when the key store won’t seal (a Keychain question answered Deny)', () => {
+        const denied = new Error('the user denied access')
+        useKeyProtector(store({ protect: () => { throw denied } }))
+        const dir = tempDir()
+        expect(keyProtectionProblem()).toBeNull() // only the write itself finds out
+        let thrown: unknown
+        try {
+          createDatabaseKey(join(dir, 'database-key.json'))
+        } catch (err) {
+          thrown = err
+        }
+        expect(thrown).toBeInstanceOf(KeyNotProtectedError)
+        expect((thrown as KeyNotProtectedError).platform).toBe(platform)
+        expect((thrown as Error).message).toMatch(MESSAGES[platform])
+        expect((thrown as Error).cause).toBe(denied)
+        expect(readdirSync(dir)).toEqual([])
+      })
+
+      it('is not a KeyFileError, so start-up stops with the message and never offers the recovery sheet', async () => {
+        const p = dataPathsFor(tempDir())
+        ensureDataFolders(p)
+        const recoveries: KeyRecovery[] = []
+        const deps: DatabaseStartupDeps = {
+          applyPendingRestore: () => undefined,
+          recoverDatabaseKey: async (ctx) => {
+            recoveries.push(ctx)
+            return null
+          },
+          window: { preloadPath: '/p.js', rendererFile: '/index.html', devServerUrl: null },
+          keyProtector: store({ available: () => false }),
+          log: createMemoryLogger(),
+          now: () => new Date('2026-12-11T10:00:00Z'),
+          line: () => undefined
+        }
+        await expect(openPracticeDatabase(p, deps)).rejects.toThrow(MESSAGES[platform])
+        expect(recoveries).toEqual([])
+        expect(existsSync(p.keyFile)).toBe(false)
+        expect(existsSync(p.database)).toBe(false)
+      })
+
+      it('still opens a plain key file already there, and rewrites it protected once the key store is there', () => {
+        useKeyProtector(null)
+        const dir = tempDir()
+        const file = join(dir, 'database-key.json')
+        const key = createDatabaseKey(file, new Date('2026-10-20T15:36:18.992Z'))
+        const plain = readFileSync(file)
+
+        useKeyProtector(store({ available: () => false }))
+        expect(readDatabaseKey(file)).toBe(key)
+        expect(loadOrCreateDatabaseKey({ keyFile: file, databaseFile: join(dir, 'aeterna.db') })).toEqual({ key, created: false })
+        expect(wrapPlainKeyFile(file)).toBe(false)
+        expect(readFileSync(file).equals(plain)).toBe(true)
+
+        useKeyProtector(store())
+        expect(wrapPlainKeyFile(file)).toBe(true)
+        expect(readFileSync(file, 'utf8')).not.toContain(key)
+        expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ version: 2, createdAt: '2026-10-20T15:36:18.992Z' })
+        expect(readDatabaseKey(file)).toBe(key)
+        expect(readdirSync(dir)).toEqual(['database-key.json'])
+      })
+
+      it('leaves a plain file whole when the key store won’t seal it', () => {
+        useKeyProtector(null)
+        const dir = tempDir()
+        const file = join(dir, 'database-key.json')
+        const key = createDatabaseKey(file)
+        const plain = readFileSync(file)
+        useKeyProtector(store({ protect: () => { throw new Error('the user denied access') } }))
+        expect(() => wrapPlainKeyFile(file)).toThrow(KeyNotProtectedError)
+        expect(readFileSync(file).equals(plain)).toBe(true)
+        expect(readdirSync(dir)).toEqual(['database-key.json'])
+        expect(readDatabaseKey(file)).toBe(key)
+      })
+
+      it('writes the key wrapped as before when the key store is there', () => {
+        useKeyProtector(store())
+        const file = join(tempDir(), 'database-key.json')
+        const key = createDatabaseKey(file)
+        expect(readFileSync(file, 'utf8')).not.toContain(key)
+        expect(JSON.parse(readFileSync(file, 'utf8')).version).toBe(2)
+        expect(readDatabaseKey(file)).toBe(key)
+      })
+    })
+  }
+
+  it('keeps Linux’s plain file where there is no key store, as a key store naming no platform does', () => {
+    for (const keyStore of [fakeKeyStore('anna', { platform: 'linux', available: () => false }), fakeKeyStore('anna', { available: () => false }), null]) {
+      useKeyProtector(keyStore)
+      expect(keyProtectionProblem()).toBeNull()
+      const file = join(tempDir(), 'database-key.json')
+      const key = createDatabaseKey(file)
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ version: 1, key })
+    }
+    useKeyProtector(fakeKeyStore('anna', { platform: 'linux', protect: () => { throw new Error('key store failed') } }))
+    expect(() => createDatabaseKey(join(tempDir(), 'database-key.json'))).toThrow('key store failed')
+  })
+
+  it('takes the platform from the app’s own key store, Electron’s safeStorage', () => {
+    const store = osKeyProtector()
+    expect(store.platform).toBe(process.platform)
+    safe.available = false
+    try {
+      expect(store.available()).toBe(false)
+    } finally {
+      safe.available = true
+    }
+    expect(store.unprotect(store.protect('ab'.repeat(32)))).toBe('ab'.repeat(32))
   })
 })

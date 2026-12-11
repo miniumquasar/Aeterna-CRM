@@ -8,6 +8,10 @@
  * service: a fixed password, which protects nothing. That counts as no key
  * store, and the key file stays plain there.
  *
+ * The key store names its platform (OD-141): on Windows and a Mac, a key is
+ * never written without it (key-file.ts refuses with a message for that
+ * platform); Linux, which no buyer runs, keeps the plain file.
+ *
  * safeStorage works only once the app is ready; start-up reads the key in
  * step 3, after that.
  */
@@ -16,6 +20,7 @@ import type { KeyProtector } from '../db/key-file'
 
 export function osKeyProtector(): KeyProtector {
   return {
+    platform: process.platform,
     available: () =>
       safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text'),
     protect: (plain) => safeStorage.encryptString(plain),
