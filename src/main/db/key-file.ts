@@ -264,9 +264,10 @@ export function wrapPlainKeyFile(path: string): boolean {
 /**
  * Writes a new key file and returns its key. Refuses if a key file already
  * exists, and on Windows and a Mac if the key can't be protected
- * (KeyNotProtectedError, nothing written). The file is written in full under a temporary name, flushed to
- * disk, then linked into place, so a crash leaves either no key file or a
- * complete one, and an existing file is never overwritten.
+ * (KeyNotProtectedError, nothing written). The file is written in full
+ * under a temporary name, flushed to disk, then linked into place, so a
+ * crash leaves either no key file or a complete one, and an existing file
+ * is never overwritten.
  */
 export function createDatabaseKey(path: string, now: Date = new Date()): string {
   return writeDatabaseKey(path, randomBytes(32).toString('hex'), now)
