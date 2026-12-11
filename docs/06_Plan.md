@@ -17981,11 +17981,11 @@ Risks:
   - Depends on: P9.71
   - Change:
     - macWebPreferences(platform) returns { scrollBounce: true, v8CacheOptions: 'bypassHeatCheck' } on darwin and {} elsewhere; it is spread after the existing webPreferences keys, which stay unchanged lines.
-    - applyMacWindow(win, platform) on darwin calls win.setSheetOffset(TITLE_BAR_HEIGHT) and, on every 'did-finish-load', webContents.setVisualZoomLevelLimits(1, 3).
+    - applyMacWindow(win, platform, sheetOffset), called from window.ts with TITLE_BAR_HEIGHT (window.ts:45), on darwin calls win.setSheetOffset(sheetOffset) and, on every 'did-finish-load', webContents.setVisualZoomLevelLimits(1, 3). mac-window.ts never imports ./window, statically or lazily: window.ts imports mac-window.ts, and the import-cycle rule (tools/lint/import-cycles.mjs) counts a dynamic import() as an import that runs. *(11 Dec 2026, pass 356, AR1)* Was: "applyMacWindow(win, platform) on darwin calls win.setSheetOffset(TITLE_BAR_HEIGHT) and, on every 'did-finish-load', webContents.setVisualZoomLevelLimits(1, 3)."
     - The test checks both functions for darwin with stand-ins.
   - Acceptance:
     - The change works as described, proved by `tests/main/app/mac-window.test.ts` (a new file where it doesn't exist yet).
-    - Windows unchanged: macWebPreferences('win32') deep-equals {} and applyMacWindow(stub, 'win32') makes no call on the stub (both tested); the Linux smoke opens the window as before.
+    - Windows unchanged: macWebPreferences('win32') deep-equals {} and applyMacWindow(stub, 'win32', 40) makes no call on the stub (both tested; *(11 Dec 2026, pass 356, AR1)* was "applyMacWindow(stub, 'win32')"); the Linux smoke opens the window as before.
     - At most three code files (this task: 3), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/mac-window.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
   - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
@@ -18072,17 +18072,17 @@ Risks:
 
 - [ ] P9.71g Come back to the front on a second launch
   - Why: OD-142 builds the Mac enhancements catalogue's M-089 (Come back to the front after browser sign-in). app.focus({ steal: true }) (FocusOptions.steal, electron.d.ts:21680) on a Mac in the second-instance handler, after the HMRC sign-in returns (signInToHmrc, authorize.ts:244-249) and after Microsoft sign-in (email/service.ts:316, through CommsPlatform, lane B); notification clicks in P9.76a.
-  - Files: `src/main/app/mac-window.ts`, `src/main/index.ts`, `tests/main/app/mac-window.test.ts`
+  - Files: `src/main/app/front.ts`, `src/main/index.ts`, `tests/main/app/front.test.ts` *(11 Dec 2026, pass 356, AR1)* Was: `src/main/app/mac-window.ts`, `src/main/index.ts`, `tests/main/app/mac-window.test.ts`. window.ts imports mac-window.ts (P9.71a), so bringMainToFront's lazy import of ./window there would close an import cycle, which `npm run lint` refuses (the rule counts a dynamic import()); a new module that window.ts never imports lints clean (checked on a scratch copy).
   - Depends on: P9.71a
   - Change:
-    - bringToFront(win, app, platform): restore if minimised, then on darwin app.focus({ steal: true }) before win.show() and win.focus(); elsewhere win.focus() only.
+    - In a new src/main/app/front.ts, which window.ts never imports (*(11 Dec 2026, pass 356, AR1)* was mac-window.ts): bringToFront(win, app, platform): restore if minimised, then on darwin app.focus({ steal: true }) before win.show() and win.focus(); elsewhere win.focus() only.
     - bringMainToFront(platform = process.platform) imports electron's app and getMainWindow lazily (as backup/platform.ts:55 does) and calls bringToFront; off darwin it does nothing.
     - index.ts's second-instance handler (index.ts:209-214) calls bringToFront.
   - Acceptance:
-    - The change works as described, proved by `tests/main/app/mac-window.test.ts` (a new file where it doesn't exist yet).
+    - The change works as described, proved by `tests/main/app/front.test.ts` (a new file; *(11 Dec 2026, pass 356, AR1)* was `tests/main/app/mac-window.test.ts`).
     - Windows unchanged: bringToFront(stub, app, 'win32') calls restore (if minimised) and focus only, exactly as index.ts did; app.focus is never called; bringMainToFront('win32') imports nothing (all tested).
     - At most three code files (this task: 3), none owned by another 9I lane.
-  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/mac-window.test.ts
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/front.test.ts (*(11 Dec 2026, pass 356, AR1)* was tests/main/app/mac-window.test.ts); npm run lint shows no import cycle
   - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
   - Commit: `feat(window): come back to the front on a second launch on the Mac`
 
@@ -18092,7 +18092,7 @@ Risks:
   - Depends on: P9.71g
   - Change:
     - SignInInput (authorize.ts:218) gains onReturned?: () => void | Promise<void>; signInToHmrc calls it once, after `code = await loopback.code` resolves (authorize.ts:244-249) and before the exchange; a refused, timed-out or mismatched callback rejects first, so it is never called.
-    - Its default is returnedFor(process.platform): on darwin it calls bringMainToFront() (P9.71g), lazily imported; elsewhere a no-op. ipc/hmrc.ts's wiring (2118) is unchanged, so lane D's file is not touched.
+    - Its default is returnedFor(process.platform): on darwin it calls bringMainToFront() (P9.71g), lazily imported from '../../../app/front' (*(11 Dec 2026, pass 356, AR1)* was "lazily imported", from mac-window.ts); elsewhere a no-op. ipc/hmrc.ts's wiring (2118) is unchanged, so lane D's file is not touched.
   - Acceptance:
     - The change works as described, proved by `tests/main/integrations/hmrc/oauth.test.ts` (a new file where it doesn't exist yet).
     - Windows unchanged: returnedFor('win32') is a no-op that imports nothing, and a sign-in run with a win32 platform calls no focus (tested with stand-ins).
