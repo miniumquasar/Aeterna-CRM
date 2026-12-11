@@ -263,11 +263,11 @@ describe('the release workflow', () => {
 
   it('has the macOS job present and switched off', () => {
     const m = job('mac')
-    expect(m).toContain('if: ${{ false }}')
-    expect(m).toContain('runs-on: macos-15')
+    for (const line of ['if: ${{ false }}', 'runs-on: macos-15', 'unset CSC_LINK CSC_KEY_PASSWORD']) expect(m).toContain(line)
     expect(m).toContain('npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never')
     expect(m).toContain('npx electron-builder --mac --arm64 --publish never')
-    expect(m).toContain('unset CSC_LINK CSC_KEY_PASSWORD')
+    expect(m).not.toContain('release/mac/')
+    expect(m).not.toMatch(/binary-arch\.mjs .* x64/)
   })
 
   it('signs only with the secrets', () => {

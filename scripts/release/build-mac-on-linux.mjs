@@ -72,6 +72,33 @@ const fail = (text) => {
 /** @param {number} bytes */
 const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
+/** @typedef {ReturnType<typeof describeBinary>} BinaryKind */
+
+/**
+ * Why the module prebuild-install fetched can't go in the app, or null when it is a Mac build for arm64 alone (P9.62c).
+ * @param {BinaryKind} kind what describeBinary makes of it
+ * @returns {string | null}
+ */
+export function fetchedModuleProblem(kind) {
+  return kind?.format === 'macho' && kind.archs.join() === 'arm64' ? null : `The fetched module is ${JSON.stringify(kind)}, not a Mac arm64 build`
+}
+
+/**
+ * What is wrong with the database module in the real node_modules after the build (P9.62c): it must still be the
+ * Linux build it was, to the byte.
+ * @param {string} before its SHA-256 before the project was staged
+ * @param {string} after its SHA-256 after the app was packaged
+ * @param {BinaryKind} kind what describeBinary makes of it now
+ * @returns {string[]}
+ */
+export function realModuleProblems(before, after, kind) {
+  /** @type {string[]} */
+  const problems = []
+  if (kind?.format !== 'elf') problems.push(`The module in node_modules is no longer the Linux build: ${JSON.stringify(kind)}`)
+  if (after !== before) problems.push(`The module in node_modules changed during the build: its SHA-256 was ${before} and is ${after}`)
+  return problems
+}
+
 /**
  * Why this script won't run on a system; null on Linux, where it does.
  * @param {string} platform
@@ -282,8 +309,8 @@ async function main() {
   run(process.execPath, prebuildArgs(prebuildInstall, electronVersion), { cwd: stagedModule, env: { npm_config_build_from_source: '' } })
   const fetched = join(stagedModule, MODULE_NODE)
   if (!existsSync(fetched)) fail(`prebuild-install left no ${MODULE_NODE} in the staging copy`)
-  const fetchedKind = describeBinary(readFileSync(fetched))
-  if (fetchedKind?.format !== 'macho' || fetchedKind.archs.join() !== 'arm64') fail(`The fetched module is ${JSON.stringify(fetchedKind)}, not a Mac arm64 build`)
+  const fetchedProblem = fetchedModuleProblem(describeBinary(readFileSync(fetched)))
+  if (fetchedProblem) fail(fetchedProblem)
   console.log(`${MODULE_NODE}: Mac arm64, ${statSync(fetched).size.toLocaleString('en-GB')} bytes`)
 
   say('Packaging the Mac app (electron-builder, unsigned, no disk image)')
@@ -301,10 +328,8 @@ async function main() {
   for (const file of machO) {
     if (file.archs.join() !== 'arm64') problems.push(`Not for arm64 alone: ${file.path} (${file.archs.join(', ')})`)
   }
-  const realKind = describeBinary(readFileSync(realModule))
   const realAfter = await sha256(realModule)
-  if (realKind?.format !== 'elf') problems.push(`The module in node_modules is no longer the Linux build: ${JSON.stringify(realKind)}`)
-  if (realAfter !== realBefore) problems.push(`The module in node_modules changed during the build: its SHA-256 was ${realBefore} and is ${realAfter}`)
+  problems.push(...realModuleProblems(realBefore, realAfter, describeBinary(readFileSync(realModule))))
   if (problems.length) fail(problems.join('\n  '))
   const appFiles = filesIn(app)
   console.log(`Mac app: no problems (${app}, ${megabytes(appFiles.reduce((sum, file) => sum + statSync(file).size, 0))} in ${appFiles.length.toLocaleString('en-GB')} files)`)

@@ -15,7 +15,7 @@ import { APP_ID, PRODUCT_NAME } from '@shared/product'
 // @ts-expect-error — a plain .mjs script
 import { defaultAppDir, findApp } from '../../../scripts/release/asar-tamper-check.mjs'
 // @ts-expect-error — a plain .mjs script
-import { builderArgs, machOFiles, ownerSteps, prebuildArgs, PROGRAMS, refusal, TAR, tarArgs, tarballName } from '../../../scripts/release/build-mac-on-linux.mjs'
+import { builderArgs, fetchedModuleProblem, machOFiles, ownerSteps, prebuildArgs, PROGRAMS, realModuleProblems, refusal, TAR, tarArgs, tarballName } from '../../../scripts/release/build-mac-on-linux.mjs'
 // @ts-expect-error — a plain .mjs script
 import { SENTINEL } from '../../../scripts/release/fuses.mjs'
 // @ts-expect-error — a plain .mjs script
@@ -437,6 +437,13 @@ describe('where the SBOM finds the archive (scripts/release/sbom.mjs)', () => {
     expect(pathIn(dirname(app))).toBe(join(app, 'Contents', 'Resources', 'app.asar'))
   })
 
+  it('takes resources/app.asar first when a folder holds both it and Contents/Resources/app.asar (P9.62c)', () => {
+    const dir = fakeUnpacked('both', `${PRODUCT_NAME}.exe`)
+    mkdirSync(join(dir, 'Contents', 'Resources'), { recursive: true })
+    writeFileSync(join(dir, 'Contents', 'Resources', 'app.asar'), asar({ size: 32, unpacked: true }))
+    expect(pathIn(dir)).toBe(join(resolve(dir), 'resources', 'app.asar'))
+  })
+
   it('stops, naming the folder, when it holds no archive, or two apps', () => {
     const empty = tempDir('no-archive-')
     expect(() => pathIn(empty)).toThrow(`No app.asar found in ${resolve(empty)}: `)
@@ -467,6 +474,36 @@ describe('the Linux-hosted Mac build (scripts/release/build-mac-on-linux.mjs)', 
     expect(script).not.toContain('.win-stage')
     expect(code).toContain('The module in node_modules is no longer the Linux build')
     expect(code).toContain('The module in node_modules changed during the build')
+  })
+
+  it('takes a fetched module only when it is a Mac build for arm64 alone (P9.62c)', () => {
+    const problem = fetchedModuleProblem as (kind: { format: string; archs: string[] } | null) => string | null
+    expect(problem({ format: 'macho', archs: ['arm64'] })).toBeNull()
+    for (const kind of [{ format: 'macho', archs: ['x64'] }, { format: 'macho', archs: ['x64', 'arm64'] }, { format: 'elf', archs: ['x64'] }, { format: 'pe', archs: ['arm64'] }, null]) {
+      expect(problem(kind)).toBe(`The fetched module is ${JSON.stringify(kind)}, not a Mac arm64 build`)
+    }
+    expect(code).toContain('const fetchedProblem = fetchedModuleProblem(describeBinary(readFileSync(fetched)))\n  if (fetchedProblem) fail(fetchedProblem)')
+  })
+
+  it('names a real module that is no longer the Linux build, or whose SHA-256 changed between staging and packaging (P9.62c)', () => {
+    const problems = realModuleProblems as (before: string, after: string, kind: { format: string; archs: string[] } | null) => string[]
+    const elf = { format: 'elf', archs: ['x64'] }
+    const mac = { format: 'macho', archs: ['arm64'] }
+    expect(problems('a'.repeat(64), 'a'.repeat(64), elf)).toEqual([])
+    expect(problems('a'.repeat(64), 'b'.repeat(64), elf)).toEqual([`The module in node_modules changed during the build: its SHA-256 was ${'a'.repeat(64)} and is ${'b'.repeat(64)}`])
+    expect(problems('a'.repeat(64), 'b'.repeat(64), mac)).toEqual([
+      `The module in node_modules is no longer the Linux build: ${JSON.stringify(mac)}`,
+      `The module in node_modules changed during the build: its SHA-256 was ${'a'.repeat(64)} and is ${'b'.repeat(64)}`
+    ])
+    expect(problems('a'.repeat(64), 'a'.repeat(64), null)).toEqual(['The module in node_modules is no longer the Linux build: null'])
+    // main() takes the hash before it stages anything and again after electron-builder has packaged the app, then reports both checks.
+    const before = code.indexOf('const realBefore = await sha256(realModule)')
+    const after = code.indexOf('const realAfter = await sha256(realModule)')
+    expect(before).toBeGreaterThan(-1)
+    expect(before).toBeLessThan(code.indexOf('linkTree(nodeModules,'))
+    expect(after).toBeGreaterThan(code.indexOf("run('npx', builderArgs("))
+    expect(code).toContain('problems.push(...realModuleProblems(realBefore, realAfter, describeBinary(readFileSync(realModule))))')
+    expect(code.indexOf('realModuleProblems(realBefore')).toBeLessThan(code.indexOf("if (problems.length) fail(problems.join('\\n  '))"))
   })
 
   it('packages the app folder for arm64 alone, unsigned, with the fuse step kept from signing and the notices hook by its full path', () => {
