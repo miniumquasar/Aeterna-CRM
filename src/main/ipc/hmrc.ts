@@ -276,6 +276,7 @@ import { registerJob } from '../jobs'
 import { registerDeadlineFiledListener } from '../records/compliance'
 import { CSV_BOM, csvLine, londonDayEnd, londonDayStart } from '../records/aml'
 import { writeFileAtomic } from '../system/atomic-write'
+import { holdBackground } from '../system/mac-conditions'
 import {
   AgentAuthorisationAnswerError,
   AgentAuthorisationError,
@@ -1664,7 +1665,7 @@ function leaseCheck(now: () => Date): (() => boolean) | null {
 /** Electron's powerMonitor, read once the job starts (never in tests). */
 let powerMonitor: { on(e: 'resume', l: () => void): unknown; off(e: 'resume', l: () => void): unknown } | null = null
 
-/** The schedule wired to this database: HMRC through the HTTP client, the licence gate, the lease and powerMonitor's resume. */
+/** The schedule wired to this database: HMRC through the HTTP client, the licence gate, the lease, powerMonitor's resume and, on a Mac, the offline hold (P9.75h). */
 function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m: string, d?: unknown): void }, now: () => Date = () => new Date()): HmrcSyncSchedule {
   const lease = leaseCheck(now)
   return new HmrcSyncSchedule({
@@ -1672,6 +1673,8 @@ function makeSchedule(db: Db, log: { warn(m: string, d?: unknown): void; error(m
     environment: currentEnvironment,
     deviceId: () => hmrcPlatform().deviceId(),
     readOnly: isReadOnly,
+    // On a Mac a scheduled look waits while it is offline (P9.75h, M-068); elsewhere holdBackground is always null.
+    mayRunNow: () => holdBackground() === null,
     now,
     log,
     // Each scheduled look also reads the Pay now journeys left in progress (P8.60c, P8.60ca; 07 §25.1, §26.4).

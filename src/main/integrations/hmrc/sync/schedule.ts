@@ -64,6 +64,16 @@
  *               read once each as batch calls under the person who
  *               connected (payments-flow.ts checkInProgressJourneys, §26.4;
  *               P8.60c), when the `payments` deps are given.
+ *
+ *   held        a scheduled look (the first, an hourly one, an after-filing
+ *               wake-up) first asks `mayRunNow`; a no holds it, with one line
+ *               in the log, and the next hourly look tries again, taking
+ *               what the held one would have (the first look stays to come;
+ *               the after-filing checks due ride on the hourly look). A look
+ *               someone asked for (*Sync every client now*, *Refresh from
+ *               HMRC*) never asks. On a Mac ipc/hmrc.ts holds them while the
+ *               Mac is offline (P9.75h, M-068); without `mayRunNow` every
+ *               look runs, as before.
  */
 import { createHash } from 'node:crypto'
 import { addDays, dayOfWeek, instantToLondonDate, londonDateTime, todayInLondon, type CivilDate } from '@shared/domain/dates'
@@ -463,6 +473,12 @@ export interface ScheduleDeps {
   deviceId: () => string
   /** The licence gate: while read-only nothing is noted or looked at. */
   readOnly?: () => boolean
+  /**
+   * Whether a scheduled look may run now (P9.75h): false holds it, logged,
+   * until the next hourly look; a throw counts as yes. Never asked for a look
+   * someone started. Left out, every look runs, as before.
+   */
+  mayRunNow?: () => boolean
   now?: () => Date
   /** setTimeout, unref'd. */
   after?: (fn: () => void, ms: number) => Timer
@@ -600,9 +616,27 @@ export class HmrcSyncSchedule {
     }
   }
 
-  /** One scheduled look: the first after start (a catch-up when catchUpAtStart said so), or an hourly one, with the after-filing checks due. */
+  /**
+   * Whether a scheduled look waits (P9.75h): `mayRunNow` said no. One line in
+   * the log, nothing held or read; the next hourly look tries again. Without
+   * `mayRunNow`, or when it throws, the look goes ahead.
+   */
+  private held(): boolean {
+    let may = true
+    try {
+      may = this.deps.mayRunNow?.() ?? true
+    } catch {
+      may = true
+    }
+    if (may) return false
+    this.deps.log?.warn('The scheduled look at HMRC is held while offline; the next one tries again.')
+    return true
+  }
+
+  /** One scheduled look: the first after start (a catch-up when catchUpAtStart said so), or an hourly one, with the after-filing checks due; none while held (P9.75h). */
   async tick(): Promise<LookResult | null> {
     this.noteOpenNow()
+    if (this.held()) return null
     const first = !this.firstDone
     const r = await this.run((db, environment) => {
       const now = this.now()
@@ -637,8 +671,9 @@ export class HmrcSyncSchedule {
     }
   }
 
-  /** A look for the after-filing checks due now (a wake-up); nothing when none is. */
+  /** A look for the after-filing checks due now (a wake-up); nothing when none is, or while held (P9.75h: the next hourly look takes them). */
   async afterFiling(): Promise<LookResult | null> {
+    if (this.held()) return null
     return this.run((db, environment) => {
       const due = afterFilingDue(db, environment, this.now())
       return due.length === 0 ? null : { trigger: 'after_filing', due, only: due }
