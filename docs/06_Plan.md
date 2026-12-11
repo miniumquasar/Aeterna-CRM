@@ -19070,7 +19070,7 @@ Risks:
     - At most three code files (this task: 2), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/backup/engine.test.ts
   - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
-  - Commit: `perf(backup): instant APFS copies of the database on the Mac`
+  - Commit: `feat(backup): instant APFS copies of the database on the Mac` *(11 Dec 2026, pass 356, RR1: `CLAUDE.md` allows feat, fix and refactor, and docs, test, chore and ci, not perf; this changes what a Mac does.)* Was: `perf(backup): instant APFS copies of the database on the Mac`
 
 - [ ] P9.75d Keep the Mac awake during a backup
   - Why: OD-142 builds the Mac enhancements catalogue's M-063 (Keep the Mac awake during long jobs). powerSaveBlocker 'prevent-app-suspension' (electron.d.ts:11110) around backup, restore and import, darwin only, stopped in finally. It holds off idle sleep only; it adds no behaviour on lock, sleep or lid close (OD-139).
@@ -19169,7 +19169,7 @@ Risks:
     - At most three code files (this task: 2), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/jobs.test.ts
   - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
-  - Commit: `perf(jobs): rest the health check while the Mac window is hidden`
+  - Commit: `feat(jobs): rest the health check while the Mac window is hidden` *(11 Dec 2026, pass 356, RR1: `CLAUDE.md` allows feat, fix and refactor, and docs, test, chore and ci, not perf; this changes what a Mac does.)* Was: `perf(jobs): rest the health check while the Mac window is hidden`
 
 - [ ] P9.75k Time the restore and keep the Mac awake during it
   - Why: OD-142 builds the Mac enhancements catalogue's M-074 (Run heavy jobs on spare processor cores); M-073 (Run backup and restore checks in the background, folded into M-074); M-063 (Keep the Mac awake during long jobs). M-074's reason is under P9.75. M-063's reason is under P9.75d.
@@ -19199,7 +19199,7 @@ Risks:
     - At most three code files (this task: 2), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/connection.test.ts
   - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
-  - Commit: `perf(db): full fsync and fresh statistics on the Mac`
+  - Commit: `feat(db): full fsync and fresh statistics on the Mac` *(11 Dec 2026, pass 356, RR1: `CLAUDE.md` allows feat, fix and refactor, and docs, test, chore and ci, not perf; this changes what a Mac does.)* Was: `perf(db): full fsync and fresh statistics on the Mac`
 
 - [ ] P9.76 A Mac notification helper: quiet unless urgent, and one fallback
   - Why: OD-142 builds the Mac enhancements catalogue's M-133 (A clear rule for when sounds play); M-135 (Show missed notifications inside the app). On a Mac, shell.beep() when an IPC handler refuses an action (forbidden or read-only), and notifications silent except danger ones; no new setting. Notification 'failed' (electron.d.ts:10367) and isSupported() false lead, once a run, to one notice in the status banner, from one flag in mac-notify.ts that the deadline and licence notices share; the bell already lists deadline notices in the app. OD-136's graceful-degradation rule.
