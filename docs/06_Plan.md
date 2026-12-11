@@ -17581,7 +17581,7 @@ Five branches in three worktrees, each cut from the integration branch after P9.
       - (11) Opening size: on the built-in panel at Default, More Space and Larger Text, and on the XDR, the window opens centred on the display under the pointer at 03 §6.1's sizes, and whole on screen at Larger Text.
       - (12) Full screen (View → Full screen, beside the notch): no gap at the left of the title bar; leaving full screen brings the 78-point inset back.
       - (13) Dock: minimise, click the Dock icon, and the window comes back.
-      - (14) Colour: with Digital Colour Meter set to Display P3, danger text and a danger button show §3b's P3 values on the built-in panel and the XDR, and the two reds match.
+      - (14) Colour: with Digital Colour Meter set to Display P3, danger text and a danger button show §3b's P3 values on the built-in panel, and the two reds match; on the Pro Display XDR, record its reference mode (System Settings → Displays → Presets) and check the same in a preset whose name says P3; in a preset whose name says sRGB the sRGB values are expected. This confirms or corrects 03 §2.7's and `wide-gamut.ts`'s reading of the XDR as a Display P3 display. *(11 Dec 2026, pass 352, C2-RC2-R4)* Was: "(14) Colour: with Digital Colour Meter set to Display P3, danger text and a danger button show §3b's P3 values on the built-in panel and the XDR, and the two reds match."
       - (15) Date boxes with the Mac's region set to United States: record whether they show day first.
       - (16) The icon in the Dock and Finder on the installed macOS version.
       - (17) HMRC, only if the sandbox secrets are set: the Test Fraud Prevention Headers API reports no errors for os-family, os-version or the device model.
