@@ -7,7 +7,9 @@
  * and the passwords reach the vault only through the references domain.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { afterEach, describe, expect, it } from 'vitest'
+import { join } from 'node:path'
+import ExcelJS from 'exceljs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setSetting } from '@main/db/settings'
 import { FACT_KEYS, confirmHmrcIdentity, registerHmrcDeadlineFacts, vatFingerprint } from '@main/integrations/hmrc'
 import { OBLIGATIONS_PATH } from '@main/integrations/hmrc/apis/vat'
@@ -15,7 +17,11 @@ import { forgetWorkbook, masterWorkbook, type ExtractOptions } from '@main/impor
 import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
 import { attributeHeld, discardHeld } from '@main/import/held'
 import { HISTORY_AFTER_DAYS, TABLE_ORDER, project } from '@main/import/core/project'
-import { readWorkbook, WorkbookChangedError, workbookTimingLine } from '@main/import/core/xlsx'
+import { readSheet, readWorkbook, WorkbookChangedError, workbookTimingLine } from '@main/import/core/xlsx'
+import { isoDate } from '@main/import/core/normalise'
+import type { SourceFile } from '@main/import/core/canonical'
+import { electronImportPlatform, LOCK_FILE_REFUSED, MAC_WORKBOOK_MESSAGE, macWorkbookRefusal, NUMBERS_FILE_REFUSED, workbookDialogOptions } from '@main/import/platform'
+import { UserFacingError } from '@main/ipc/errors'
 import { createMemoryLogger } from '@main/app/logger'
 import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
@@ -26,7 +32,7 @@ import { recordConsents, setUpVault, setGovernmentSignIn } from '@main/reference
 import { loadWorkbookLogins, previewWorkbookLogins } from '@main/references/workbook'
 import { decryptField } from '@main/security/field-crypto'
 import { STALE_TODAY, UTR_ALDER, UTR_ANN, VAT_ALDER, VAT_LARCH, fixtureSheets, makeUtr, makeVat, staleFixtureSheets, withRows, writeFixtureWorkbook, type Sheet } from '../../fixtures/workbook'
-import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, TODAY } from './helpers'
+import { changes, clientByLegacy, count, fixtureFile, freshDb, manager, NOW, partner, staff, tempDir, TODAY } from './helpers'
 import { feedBasis as savedFeedBasis } from '@main/integrations/hmrc/sync/facts'
 import { currentEnvironment as savedFeedEnvironment } from '@main/integrations/hmrc/settings'
 
@@ -1777,5 +1783,115 @@ describe('the Mac’s timing line for the workbook read (P9.75a)', () => {
     expect(workbookTimingLine(16, '1.3')).toBe('timing: workbook read 16 sheets in 1.3 s')
     expect(workbookTimingLine(1, '0.0')).toBe('timing: workbook read 1 sheet in 0.0 s')
     expect(workbookTimingLine(1234, '4.2')).toBe('timing: workbook read 1,234 sheets in 4.2 s')
+  })
+})
+
+describe('Mac workbooks: 1904 dates, Excel’s lock files and Numbers files (P9.75b)', () => {
+  /** The fabricated workbook saved again in the 1904 date system, as Excel on a Mac can save one. */
+  async function savedIn1904(file: SourceFile, name: string): Promise<SourceFile> {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.readFile(file.path)
+    wb.properties.date1904 = true
+    const path = join(tempDir(), name)
+    await wb.xlsx.writeFile(path)
+    return describeFile(path)
+  }
+
+  it('reads the same dates from a 1904 workbook’s date cells as from its 1900 twin, on every system', async () => {
+    const twin = await fixtureFile('twin-1900.xlsx')
+    const mac = await savedIn1904(twin, 'twin-1904.xlsx')
+    expect((await readWorkbook(twin)).properties.date1904).toBeFalsy()
+    expect((await readWorkbook(mac)).properties.date1904).toBe(true)
+    forgetWorkbook()
+    const from1900 = await masterWorkbook.extract(twin, { today: TODAY })
+    forgetWorkbook()
+    const from1904 = await masterWorkbook.extract(mac, { today: TODAY })
+    forgetWorkbook()
+    expect(from1900.clients.find((c) => c.key === 'C0001')?.yearEnd).toBe('2026-03-31')
+    expect({ ...from1904, file: null }).toEqual({ ...from1900, file: null })
+  })
+
+  it('still reads a bare day number in a 1904 workbook in the 1900 system, as today: four years and a day early (OD-143)', async () => {
+    const wb = new ExcelJS.Workbook()
+    wb.properties.date1904 = true
+    const ws = wb.addWorksheet('Dates')
+    ws.addRow(['KEY', 'DATE_CELL', 'BARE_NUMBER'])
+    // 44650 is 31 March 2026 in the 1904 system, and 30 March 2022 in the 1900 system.
+    ws.addRow(['K1', new Date(Date.UTC(2026, 2, 31)), 44650]).getCell(2).numFmt = 'dd/mm/yyyy'
+    const path = join(tempDir(), 'bare-day-number-1904.xlsx')
+    await wb.xlsx.writeFile(path)
+    const values = readSheet(await readWorkbook(await describeFile(path)), 'Dates', 'KEY')!.records[0].values
+    expect(isoDate(values.DATE_CELL)).toEqual({ value: '2026-03-31', problem: null })
+    expect(values.BARE_NUMBER).toBe(44650)
+    expect(isoDate(values.BARE_NUMBER)).toEqual({ value: '2022-03-30', problem: null })
+  })
+
+  /** The open window's options before P9.75b, as Windows keeps them. */
+  const TODAYS_OPTIONS = {
+    title: 'Choose the master workbook to import into AETERNA CRM',
+    buttonLabel: 'Choose workbook',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Excel workbooks', extensions: ['xlsx'] },
+      { name: 'All files', extensions: ['*'] }
+    ]
+  }
+
+  it('on a Mac refuses Excel’s lock file and a Numbers file in plain words, and the open window says what to choose', () => {
+    expect(macWorkbookRefusal('/Users/made-up/Documents/~$master.xlsx', 'darwin')).toBe('That is Excel’s lock file; choose the workbook itself.')
+    expect(macWorkbookRefusal('/Users/made-up/Documents/master.numbers', 'darwin')).toBe(NUMBERS_FILE_REFUSED)
+    expect(macWorkbookRefusal('/Users/made-up/Documents/Master.NUMBERS', 'darwin')).toBe(NUMBERS_FILE_REFUSED)
+    expect(NUMBERS_FILE_REFUSED).toContain('Export it from Numbers as an Excel workbook first')
+    expect(LOCK_FILE_REFUSED).toBe('That is Excel’s lock file; choose the workbook itself.')
+    for (const fine of ['/Users/made-up/Documents/master.xlsx', '/Users/made-up/Documents/a~$b.xlsx', '/Users/made-up/numbers/master.xlsx']) expect(macWorkbookRefusal(fine, 'darwin')).toBeNull()
+    expect(workbookDialogOptions('darwin')).toEqual({ ...TODAYS_OPTIONS, message: MAC_WORKBOOK_MESSAGE })
+  })
+
+  it('on Windows (and Linux) the open window’s options are today’s, and no file is refused', () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      expect(workbookDialogOptions(platform)).toEqual(TODAYS_OPTIONS)
+      for (const path of ['C:\\Users\\made-up\\~$master.xlsx', '~$master.xlsx', 'C:\\Users\\made-up\\master.numbers', 'master.numbers']) expect(macWorkbookRefusal(path, platform)).toBeNull()
+    }
+  })
+
+  describe('through Electron’s open window', () => {
+    const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    const scripted = process.env.AETERNA_IMPORT_WORKBOOK
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', realPlatform)
+      if (scripted === undefined) delete process.env.AETERNA_IMPORT_WORKBOOK
+      else process.env.AETERNA_IMPORT_WORKBOOK = scripted
+      vi.doUnmock('electron')
+      vi.doUnmock('@main/app/window')
+    })
+
+    /** Runs chooseWorkbook on `platform` with the window choosing `path`; gives what it returned or threw, and the options it opened with. */
+    async function choose(platform: NodeJS.Platform, path: string): Promise<{ result: string | null | Error; opened: unknown[] }> {
+      delete process.env.AETERNA_IMPORT_WORKBOOK
+      Object.defineProperty(process, 'platform', { ...realPlatform, value: platform })
+      const opened: unknown[] = []
+      vi.doMock('electron', () => ({
+        app: {},
+        dialog: { showOpenDialog: async (...args: unknown[]) => (opened.push(...args), { canceled: false, filePaths: [path] }) }
+      }))
+      vi.doMock('@main/app/window', () => ({ getMainWindow: () => null }))
+      const result = await electronImportPlatform.chooseWorkbook().catch((err: Error) => err)
+      return { result, opened }
+    }
+
+    it('on a Mac, refuses the lock file and the Numbers file as a person can fix, and passes a workbook through', async () => {
+      const lock = await choose('darwin', '/Users/made-up/Documents/~$master.xlsx')
+      expect(lock.result).toBeInstanceOf(UserFacingError)
+      expect(lock.result).toMatchObject({ code: 'invalid', message: LOCK_FILE_REFUSED })
+      expect(lock.opened).toEqual([{ ...TODAYS_OPTIONS, message: MAC_WORKBOOK_MESSAGE }])
+      expect((await choose('darwin', '/Users/made-up/Documents/master.numbers')).result).toMatchObject({ code: 'invalid', message: NUMBERS_FILE_REFUSED })
+      expect((await choose('darwin', '/Users/made-up/Documents/master.xlsx')).result).toBe('/Users/made-up/Documents/master.xlsx')
+    })
+
+    it('on Windows, opens with today’s options and gives back whatever was chosen, as today', async () => {
+      const lock = await choose('win32', 'C:\\Users\\made-up\\~$master.xlsx')
+      expect(lock).toEqual({ result: 'C:\\Users\\made-up\\~$master.xlsx', opened: [TODAYS_OPTIONS] })
+      expect((await choose('win32', 'C:\\Users\\made-up\\master.numbers')).result).toBe('C:\\Users\\made-up\\master.numbers')
+    })
   })
 })
