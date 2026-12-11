@@ -53,7 +53,9 @@
  *      three seconds on, and the first sign-in starts the rest. For a network
  *      folder's strict lease, a wake from sleep reads the lease again at once,
  *      and so does each job's run first, with or without `keep-open`; found
- *      lost, the lease gate closes the data (07 §58.2 item 5).
+ *      lost, the lease gate closes the data (07 §58.2 item 5). On a Mac, the
+ *      app coming back to the front reads it again too, and refreshes the
+ *      status banner, at most once a minute (app/app-active.ts, P9.71j).
  *
  * At quit the controller is told first (nothing opens again), then the
  * downloads and jobs stop, a network folder's newest accepted audit entry is
@@ -78,6 +80,7 @@ import { answerStartupProbe } from './app/startup-probe'
 import { installAppMenu } from './app/menu'
 import { goToFromDock, installDockMenu, reopenFromDock } from './app/dock'
 import { bringToFront } from './app/front'
+import { followAppActive } from './app/app-active'
 import { installDockFeedback } from './app/dock-feedback'
 import { installOfflineSpellCheck } from './release/spellcheck'
 import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
@@ -505,6 +508,9 @@ async function start(): Promise<void> {
       })
       runner.line('the network folder’s lease is checked at once on waking from sleep, and by each background job before it runs')
     }
+    // On a Mac, coming back to the front reads a network folder's strict lease again and refreshes the status banner,
+    // at most once a minute (P9.71j).
+    followAppActive(app, { leaseCheck: leaseHeldNow, emit, now: () => new Date(), log: log().child('lease') })
     if (autoClose) {
       // The controller's jobs ask the lease too, at every start from now on (P9.51a).
       if (mayRun) autoClose.checkJobsWith(mayRun)
