@@ -289,8 +289,8 @@ Lines 21 to 30 *(11 Dec 2026, P9.68f)*, for the owner's update of 10 Dec 2026, h
 Lines 31 to 36 *(11 Dec 2026, P9.68l)*: Touch ID after the idle sign-out (OD-133 (b)), on a test database only, as line 5. On a Mac without Touch ID, 31 to 35 are *not run* and 36 is the result. None holds GAP-28 open. Was: the checklist ended at line 30.
 
 31. **Turn Touch ID on** in Settings → Your sign-in → *Touch ID on this Mac*.
-    *Pass if:* it starts off; turning it on asks for the password (unless typed in the last few minutes), then the app says "Touch ID turned on for this Mac" and the switch *Sign me back in with Touch ID* reads on; the audit log records it. *(11 Dec 2026, pass 356, R-1)* Was: without the message and the switch.
-32. **Touch ID after the idle sign-out.** Set the idle time to its shortest (Settings → Your sign-in → *When you step away*, or Settings → People for the practice) and wait. *(11 Dec 2026, pass 356, R-1)* Was: without where it is set.
+    *Pass if:* it starts off; turning it on asks for the password (unless typed in the last few minutes), then the app says "Touch ID turned on for this Mac" and the switch *Sign me back in with Touch ID* reads on; the audit log records it. *(11 Dec 2026, pass 363, R-1)* Was: without the message and the switch.
+32. **Touch ID after the idle sign-out.** Set the idle time to its shortest (Settings → Your sign-in → *When you step away*, or Settings → People for the practice) and wait. *(11 Dec 2026, pass 363, R-1)* Was: without where it is set.
     *Pass if:* the card shows **Use Touch ID** under **Sign in**; macOS's sheet reads "AETERNA CRM is trying to sign you back in after a while without use."; a fingerprint signs the same person in, and Your recent sign-ins shows "Touch ID, after the idle sign-out".
 33. **Cancel, and a wrong finger.**
     *Pass if:* the card says "Touch ID didn’t sign you in. Enter your password to carry on.", the password box has the focus, and the password works.
