@@ -8,8 +8,11 @@
  * their own with setCommsPlatform().
  *
  * On a Mac (block 9I, OD-142) it also reads what the clipboard holds to file
- * as a document (P9.73a). That member is absent on every other platform, so
- * Windows' platform is the object it always was (electronCommsPlatformFor).
+ * as a document (P9.73a), chooses the scan inbox folder and moves a filed
+ * scan to the Bin (P9.73c). Those members are absent on every other platform,
+ * so Windows' platform is the object it always was (electronCommsPlatformFor).
+ * A Mac's open panel shows no title, so its dialogs also carry the title as
+ * their message line; Windows' options are today's (addDocumentsDialog).
  */
 import { fileURLToPath } from 'node:url'
 import type * as ElectronApi from 'electron'
@@ -42,6 +45,21 @@ export interface CommsPlatform {
    * Finder, by its public.file-url, or a picture, as PNG. Absent elsewhere.
    */
   readClipboardItem?(): Promise<ClipboardItem>
+  /** A Mac only (P9.73c): a folder the person chooses, or null when they cancelled. Absent elsewhere. */
+  chooseFolder?(title: string): Promise<string | null>
+  /** A Mac only (P9.73c): moves a file to the Bin. Absent elsewhere. */
+  trashItem?(path: string): Promise<void>
+}
+
+/** The add-documents dialog's options: today's everywhere, with the title as the message line a Mac's panel shows. */
+export function addDocumentsDialog(title: string, platform: NodeJS.Platform): Electron.OpenDialogOptions {
+  const options: Electron.OpenDialogOptions = { title, buttonLabel: 'Add to the client’s documents', properties: ['openFile', 'multiSelections'] }
+  return platform === 'darwin' ? { ...options, message: title } : options
+}
+
+/** The folder chooser's options (a Mac's only): the title as its message line too. */
+export function chooseFolderDialog(title: string): Electron.OpenDialogOptions {
+  return { title, message: title, buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] }
 }
 
 async function electron(): Promise<ElectronModule> {
@@ -56,7 +74,7 @@ const everywhere: CommsPlatform = {
     const { dialog } = await electron()
     const { getMainWindow } = await import('../../app/window')
     const parent = getMainWindow()
-    const options: Electron.OpenDialogOptions = { title, buttonLabel: 'Add to the client’s documents', properties: ['openFile', 'multiSelections'] }
+    const options = addDocumentsDialog(title, process.platform)
     const r = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
     return r.canceled || r.filePaths.length === 0 ? null : r.filePaths
   },
@@ -101,7 +119,7 @@ export function pathOfFileUrl(url: string): string | null {
 }
 
 /** What only a Mac adds. */
-const macOnly: Pick<CommsPlatform, 'readClipboardItem'> = {
+const macOnly: Pick<CommsPlatform, 'readClipboardItem' | 'chooseFolder' | 'trashItem'> = {
   async readClipboardItem() {
     const { clipboard } = await electron()
     // A file copied in Finder: its file URL (the first, when several were copied).
@@ -109,6 +127,18 @@ const macOnly: Pick<CommsPlatform, 'readClipboardItem'> = {
     if (path) return { kind: 'file', path }
     const image = clipboard.readImage()
     return image.isEmpty() ? { kind: 'none' } : { kind: 'image', png: image.toPNG() }
+  },
+  async chooseFolder(title) {
+    const { dialog } = await electron()
+    const { getMainWindow } = await import('../../app/window')
+    const parent = getMainWindow()
+    const options = chooseFolderDialog(title)
+    const r = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+  },
+  async trashItem(path) {
+    const { shell } = await electron()
+    await shell.trashItem(path)
   }
 }
 
