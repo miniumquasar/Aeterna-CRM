@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DocumentCategory } from '@shared/contracts/comms'
 import { createMemoryLogger } from '@main/app/logger'
 import { LEGACY_DATA_FOLDERS } from '@main/app/paths'
 import { personLinks } from '@main/auth'
@@ -16,7 +17,24 @@ import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, startJobs, stopJobs } from '@main/jobs'
 import { bringDocumentsIn } from '@main/records/comms/documents-folder'
 import { MAX_DOCUMENT_BYTES, OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFailedMessage, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument, type DocumentDeps } from '@main/records/comms/documents'
-import { NOT_ON_THIS_COMPUTER, dragDocument, dragStoredDocument, forgetIcons, iconFor, pasteFromClipboard, setMacDocumentsShell, type DragSource, type MacDocumentsShell, type MacIcon } from '@main/records/comms/mac-documents'
+import {
+  EDITED_COPY_LIFETIME_MS,
+  NOT_ON_THIS_COMPUTER,
+  discardEditedCopy,
+  dragDocument,
+  dragStoredDocument,
+  editedCopies,
+  fileEditedCopy,
+  forgetEditedCopies,
+  forgetIcons,
+  iconFor,
+  openToEdit,
+  pasteFromClipboard,
+  setMacDocumentsShell,
+  type DragSource,
+  type MacDocumentsShell,
+  type MacIcon
+} from '@main/records/comms/mac-documents'
 import { electronCommsPlatform, electronCommsPlatformFor, pathOfFileUrl, setCommsPlatform, type ClipboardItem } from '@main/records/comms/platform'
 import { TEST_DB_KEY, actorFor } from '../../helpers/db'
 import { KEY, cleanUp, practice as installation } from '../backup/helpers'
@@ -870,5 +888,172 @@ describe('pasting into a client’s documents on a Mac (P9.73a)', () => {
     expect(pathOfFileUrl(pathToFileURL(path).href)).toBe(path)
     expect(pathOfFileUrl(`${pathToFileURL(path).href}\0\0`)).toBe(path)
     for (const url of ['', 'https://example.com/a.pdf', 'Users/a.pdf', '/Users/a.pdf', 'file:a.pdf']) expect(pathOfFileUrl(url)).toBeNull()
+  })
+})
+
+describe('opening a document to edit, and filing the edited copy back, on a Mac (P9.73b)', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  let inbox: string
+  let mac: MacStandIn
+  let deps: DocumentDeps
+  const stored = async (name: string, text: string, clientId = alder, category: DocumentCategory = 'general'): Promise<number> => {
+    const path = join(inbox, name)
+    writeFileSync(path, text)
+    p.platform.chosen = [path]
+    return (await p.ok('partner', 'documents.add', { clientId, category })).added[0].id
+  }
+  const storedPath = (id: number): string => join(p.paths.documents, (p.db.prepare('SELECT rel_path FROM documents WHERE id = ?').get(id) as { rel_path: string }).rel_path)
+  const added = (): unknown => p.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'documents.add'").get()
+  /** The folders of copies opened to edit that hold a file of this name (names are this file's own). */
+  const editFolders = (name: string): string[] => readdirSync(tmpdir()).filter((d) => d.startsWith('aeterna-edit-') && existsSync(join(tmpdir(), d, name)))
+  const listed = (actor = staff, clientId = alder): ReturnType<typeof editedCopies> => editedCopies(p.db, actor, { clientId }, deps)
+  beforeEach(async () => {
+    setDocumentsKey(TEST_DB_KEY)
+    p = practice()
+    inbox = mkdtempSync(join(tmpdir(), 'aeterna-inbox-'))
+    alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
+    cedar = await p.client('Cedar Consulting Ltd', { assignedToId: manager.id })
+    mac = macStandIn()
+    setMacDocumentsShell(mac, 'darwin')
+    deps = { documentsRoot: p.paths.documents, dataRoot: p.paths.root, platform: p.platform }
+  })
+  afterEach(() => {
+    forgetEditedCopies({ remove: true })
+    setMacDocumentsShell(null)
+    p.close()
+    rmSync(inbox, { recursive: true, force: true })
+    setCommsPlatform(null)
+    removeOpenedCopies()
+    setDocumentsKey(undefined)
+  })
+
+  it('opens a writable copy in its app, marks it edited once saved, and files it back as a new document beside the original', async () => {
+    const id = await stored('Accounts 2026.pdf', 'draft accounts', alder, 'accounts')
+    const view = await openToEdit(p.db, staff, { id }, deps)
+    expect(view).toMatchObject({ documentId: id, clientId: alder, fileName: 'Accounts 2026.pdf', edited: false })
+    const [copy] = p.platform.openedPaths
+    expect(basename(copy)).toBe('Accounts 2026.pdf')
+    expect(basename(dirname(copy)).startsWith('aeterna-edit-')).toBe(true)
+    expect(isInside(p.paths.root, copy)).toBe(false)
+    expect(readFileSync(copy, 'utf8')).toBe('draft accounts')
+    if (process.platform !== 'win32') {
+      expect(statSync(copy).mode & 0o777).toBe(0o600)
+      expect(statSync(dirname(copy)).mode & 0o077).toBe(0)
+    }
+    expect(listed()).toEqual([view])
+    // Not saved yet: nothing to file back.
+    await expect(fileEditedCopy(p.db, staff, { id }, deps, new Date())).rejects.toMatchObject({ code: 'conflict', message: expect.stringMatching(/hasn’t been changed/) })
+    // Opening it again opens the same copy.
+    expect(await openToEdit(p.db, staff, { id }, deps)).toEqual(view)
+    expect(p.platform.openedPaths).toEqual([copy, copy])
+    expect(editFolders('Accounts 2026.pdf')).toHaveLength(1)
+    writeFileSync(copy, 'final accounts, signed')
+    await vi.waitFor(() => expect(listed()[0].edited).toBe(true))
+    const before = added()
+    const doc = await fileEditedCopy(p.db, staff, { id }, deps, new Date())
+    expect(doc).toMatchObject({ fileName: 'Accounts 2026 (2).pdf', category: 'accounts', client: expect.objectContaining({ id: alder }) })
+    expect(await storedText(storedPath(doc.id))).toBe('final accounts, signed')
+    expect(await storedText(storedPath(id))).toBe('draft accounts')
+    expect(added()).toEqual({ n: (before as { n: number }).n + 1 })
+    expect(existsSync(dirname(copy))).toBe(false)
+    expect(listed()).toEqual([])
+    await expect(fileEditedCopy(p.db, staff, { id }, deps, new Date())).rejects.toMatchObject({ code: 'not_found' })
+    // documents.open still hands over its read-only copy.
+    expect(await p.ok('staff', 'documents.open', { id })).toEqual({ shownInFolder: false })
+    if (process.platform !== 'win32') expect(statSync(p.platform.openedPaths[2]).mode & 0o222).toBe(0)
+  })
+
+  it('keeps a copy for a day across a restart, and removes older ones when it next looks', async () => {
+    const kept = await stored('Kept for later.docx', 'kept')
+    const old = await stored('Left for days.docx', 'old')
+    await openToEdit(p.db, staff, { id: kept }, deps)
+    await openToEdit(p.db, staff, { id: old }, deps)
+    const [keptCopy, oldCopy] = p.platform.openedPaths
+    writeFileSync(keptCopy, 'kept, and changed')
+    // A restart: the copies are found again by the notes beside them.
+    forgetEditedCopies()
+    expect(listed().map((c) => [c.documentId, c.edited]).sort()).toEqual([[kept, true], [old, false]].sort())
+    forgetEditedCopies()
+    const notePath = join(dirname(oldCopy), '.aeterna-edit.json')
+    const note = JSON.parse(readFileSync(notePath, 'utf8')) as { madeAt: number }
+    writeFileSync(notePath, JSON.stringify({ ...note, madeAt: Date.now() - EDITED_COPY_LIFETIME_MS - 60_000 }))
+    expect(listed().map((c) => c.documentId)).toEqual([kept])
+    expect(existsSync(dirname(oldCopy))).toBe(false)
+    expect(existsSync(keptCopy)).toBe(true)
+    // One made more than a day ago this run goes too.
+    const stale = await stored('Made yesterday.xlsx', 'cells')
+    await openToEdit(p.db, staff, { id: stale }, deps, Date.now() - EDITED_COPY_LIFETIME_MS - 60_000)
+    const staleCopy = p.platform.openedPaths[2]
+    expect(listed().map((c) => c.documentId)).toEqual([kept])
+    expect(existsSync(dirname(staleCopy))).toBe(false)
+    // Filed after the restart, it comes back as a new document like any other.
+    expect((await fileEditedCopy(p.db, staff, { id: kept }, deps, new Date())).fileName).toBe('Kept for later (2).docx')
+  })
+
+  it('discards a copy, edited or not, leaving the stored document as it was', async () => {
+    const id = await stored('Letter.txt', 'dear sir')
+    await openToEdit(p.db, staff, { id }, deps)
+    const [copy] = p.platform.openedPaths
+    writeFileSync(copy, 'dear madam')
+    const before = p.db.prepare('SELECT COUNT(*) AS n FROM audit_log').get()
+    discardEditedCopy(p.db, staff, { id }, deps)
+    expect(existsSync(dirname(copy))).toBe(false)
+    expect(listed()).toEqual([])
+    expect(p.db.prepare('SELECT COUNT(*) AS n FROM audit_log').get()).toEqual(before)
+    expect(await storedText(storedPath(id))).toBe('dear sir')
+    expect(() => discardEditedCopy(p.db, staff, { id }, deps)).toThrow(expect.objectContaining({ code: 'not_found' }))
+  })
+
+  it('works only on a document the person may see, of a kind that opens in its app, still in the documents folder', async () => {
+    const theirs = await stored('Cedar budget.xlsx', 'cells', cedar)
+    await expect(openToEdit(p.db, staff, { id: theirs }, deps)).rejects.toMatchObject({ code: 'forbidden' })
+    expect(editFolders('Cedar budget.xlsx')).toEqual([])
+    await openToEdit(p.db, manager, { id: theirs }, deps)
+    expect(listed(manager, cedar)).toHaveLength(1)
+    expect(() => listed(staff, cedar)).toThrow(expect.objectContaining({ code: 'forbidden' }))
+    await expect(fileEditedCopy(p.db, staff, { id: theirs }, deps, new Date())).rejects.toMatchObject({ code: 'forbidden' })
+    expect(() => discardEditedCopy(p.db, staff, { id: theirs }, deps)).toThrow(expect.objectContaining({ code: 'forbidden' }))
+    expect(editFolders('Cedar budget.xlsx')).toHaveLength(1)
+    const mine = await stored('Notes.md', 'notes')
+    await expect(fileEditedCopy(p.db, staff, { id: mine }, deps, new Date())).rejects.toMatchObject({ code: 'not_found' })
+    await expect(openToEdit(p.db, staff, { id: theirs + 99 }, deps)).rejects.toMatchObject({ code: 'not_found' })
+    await expect(openToEdit(p.db, staff, {}, deps)).rejects.toMatchObject({ code: 'invalid', field: 'id' })
+    expect(() => editedCopies(p.db, staff, {}, deps)).toThrow(expect.objectContaining({ code: 'invalid', field: 'clientId' }))
+    const script = await stored('run.sh', 'echo hi')
+    await expect(openToEdit(p.db, partner, { id: script }, deps)).rejects.toMatchObject({ code: 'conflict' })
+    expect(editFolders('run.sh')).toEqual([])
+    const gone = await stored('Gone.pdf', 'pages')
+    rmSync(storedPath(gone))
+    await expect(openToEdit(p.db, staff, { id: gone }, deps)).rejects.toMatchObject({ code: 'not_found' })
+    expect(editFolders('Gone.pdf')).toEqual([])
+    const unopened = await stored('Unopened.pdf', 'pages')
+    const failing: DocumentDeps = { ...deps, platform: { ...p.platform, openPath: async () => 'No application knows how to open it.' } }
+    await expect(openToEdit(p.db, staff, { id: unopened }, failing)).rejects.toMatchObject({ code: 'unavailable', message: expect.stringMatching(/^“Unopened.pdf” couldn’t be opened/) })
+    expect(editFolders('Unopened.pdf')).toEqual([])
+    expect(listed().map((c) => c.fileName)).toEqual([])
+  })
+
+  it('refuses on Windows, and anywhere but a Mac, before anything is read; documents.open keeps its read-only copy', async () => {
+    const id = await stored('Accounts 2026.pdf', 'the accounts')
+    const tries = (): Array<Promise<unknown>> => [
+      openToEdit(p.db, staff, { id }, deps),
+      Promise.resolve().then(() => editedCopies(p.db, staff, { clientId: alder }, deps)),
+      fileEditedCopy(p.db, staff, { id }, deps, new Date()),
+      Promise.resolve().then(() => discardEditedCopy(p.db, staff, { id }, deps))
+    ]
+    setMacDocumentsShell(mac, 'win32')
+    for (const t of tries()) await expect(t).rejects.toMatchObject({ code: 'unavailable', message: NOT_ON_THIS_COMPUTER })
+    if (process.platform !== 'darwin') {
+      setMacDocumentsShell(null)
+      for (const t of tries()) await expect(t).rejects.toMatchObject({ code: 'unavailable', message: NOT_ON_THIS_COMPUTER })
+    }
+    expect(p.platform.openedPaths).toEqual([])
+    expect(editFolders('Accounts 2026.pdf')).toEqual([])
+    expect(await p.ok('staff', 'documents.open', { id })).toEqual({ shownInFolder: false })
+    const [opened] = p.platform.openedPaths
+    expect(basename(dirname(opened)).startsWith('aeterna-opened-')).toBe(true)
+    if (process.platform !== 'win32') expect(statSync(opened).mode & 0o222).toBe(0)
   })
 })

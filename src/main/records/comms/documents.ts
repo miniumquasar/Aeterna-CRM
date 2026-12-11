@@ -33,7 +33,9 @@
  *              opened. Only document types — PDFs, Office files, text,
  *              pictures, emails, zip files — open in their app; anything else
  *              is shown in its folder, so opening a document can never start
- *              software
+ *              software. On a Mac, Open to edit gives a writable copy instead
+ *              (editableCopyFor, P9.73b, mac-documents.ts), marked the same
+ *              way, which comes back only as a new document
  *   deleting   documents are records the practice must keep: only a partner
  *              deletes one, and the file goes with the record
  *
@@ -42,7 +44,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { open } from 'node:fs/promises'
+import { open, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { AddDocumentsResult, ClientDocument, ClientDocuments, DocumentCategory, OpenDocumentResult } from '@shared/contracts/comms'
@@ -541,6 +543,61 @@ export async function openedCopyFor(db: Db, actor: Actor, id: number, deps: Docu
   const { row, path } = documentFor(db, actor, id, deps)
   if (!existsSync(path)) throw new UserFacingError('not_found', `“${row.file_name}” is missing from the documents folder. It may have been moved or deleted outside the app.`)
   return { path: await readableCopy(db, row, path), fileName: row.file_name }
+}
+
+/** A stored document's client, name and category, for a person who may see that client (P9.73b). */
+export function documentOwner(db: Db, actor: Actor, id: number): { clientId: number; fileName: string; category: DocumentCategory } {
+  const row = rowOf(db, id)
+  assertClientAccess(db, actor, row.client_id)
+  return { clientId: row.client_id, fileName: row.file_name, category: row.category }
+}
+
+/**
+ * A writable copy of a document the person may see, for a Mac's Open to edit
+ * (P9.73b, mac-documents.ts): decrypted (a plain file from an earlier version
+ * is copied) into `dir` under its own name, marked as from the internet as an
+ * opened copy is, and left writable (0600). Only a kind of file that opens in
+ * its own app is given. The stored file is never changed; an edited copy
+ * comes back only as a new document, through addDocuments. documents.open's
+ * read-only copy is unchanged.
+ */
+export async function editableCopyFor(
+  db: Db,
+  actor: Actor,
+  id: number,
+  deps: DocumentDeps,
+  dir: string
+): Promise<{ path: string; fileName: string; clientId: number; category: DocumentCategory }> {
+  const { row, path } = documentFor(db, actor, id, deps)
+  if (!opensDirectly(row.file_name)) throw new UserFacingError('conflict', `“${row.file_name}” can’t be opened to edit: only a document that opens in its own app (a PDF, an Office file, text or a picture) can.`)
+  if (!existsSync(path)) throw new UserFacingError('not_found', `“${row.file_name}” is missing from the documents folder. It may have been moved or deleted outside the app.`)
+  const encrypted = await isEncryptedAtRest(path)
+  const keys = encrypted ? atRestKeys(db) : null
+  if (encrypted && !keys) throw new UserFacingError('unavailable', KEY_UNREADABLE)
+  const target = join(dir, safeFileName(row.file_name))
+  let marking = false
+  try {
+    const out = await open(target, 'wx', 0o600)
+    try {
+      if (keys) {
+        await decryptFile(keys, 'stored', path, async (plain) => {
+          await out.write(plain)
+        })
+      } else {
+        await out.writeFile(await readFile(path))
+      }
+    } finally {
+      await out.close()
+    }
+    marking = true
+    markFromInternet(target)
+    marking = false
+  } catch {
+    rmSync(target, { force: true })
+    if (marking) throw new UserFacingError('unavailable', markFailedMessage(row.file_name, process.platform))
+    throw new UserFacingError('conflict', `“${row.file_name}” couldn’t be opened: the stored file has been changed or damaged outside the app.`)
+  }
+  return { path: target, fileName: row.file_name, clientId: row.client_id, category: row.category }
 }
 
 export async function openClientFolder(db: Db, actor: Actor, req: unknown, deps: DocumentDeps): Promise<void> {
