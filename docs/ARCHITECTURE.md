@@ -22,7 +22,7 @@ but adapt it to the schema and contracts here; never import from that folder.
 | Product name | AETERNA CRM (`productName`), data folder `AETERNA CRM` |
 | App ID | `uk.co.bitopi.aeternacrm` (also the Windows AppUserModelID) |
 | Vendor | Bitopi, support `info@bitopi.co.uk`, `07555 221010` |
-| Platforms | Windows 10/11 x64 now (NSIS, unsigned); macOS configured, not built |
+| Platforms | Windows 10/11 x64 now (NSIS, unsigned); macOS on Apple silicon only (block 9G, OD-132), signed ad hoc until A13. (11 Dec 2026, pass 348.) Was: "macOS configured, not built" |
 | Language | UK English throughout: licence, colour, organisation, dates `20 Oct 2026` |
 
 These live in `src/shared/product.ts`; never repeat them elsewhere.
