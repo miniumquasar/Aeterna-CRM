@@ -13,6 +13,11 @@
  *    the client couldn't be read, the header saying why calmly, or a skeleton
  *    while it is read; then the tabs every domain fills (clientFileTabs.ts),
  *    and the edit dialog at the group it is open at.
+ *
+ * On a Mac the client file sits inside data-presenting-show (P9.74n, M-031),
+ * so in presenting mode its own tables and lists stay readable while other
+ * clients elsewhere are blurred; the wrapper is display: contents, so the
+ * layout is the same. Off a Mac nothing wraps it.
  */
 import { Suspense } from 'react'
 import { ArrowLeft, FolderOpen, FolderSearch, ListPlus, Mail, Pencil, Phone, TriangleAlert, UserCog } from 'lucide-react'
@@ -21,6 +26,7 @@ import { formatAccountsOfficeReference, formatUtr, formatVatNumber } from '@shar
 import { EmptyState, GlassBadge, GlassButton, GlassPanel, Loading, PageHeader, Skeleton, Tabs } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { plural } from '@renderer/lib/format'
+import { isMac } from '@renderer/lib/platform'
 import type { ClientFileTab } from './clientFileTabs'
 import { ClientEditDialog } from './ClientEditDialog'
 import { KeyReference, PersonChip, SealedReference, StatusBadge } from './kit/ui'
@@ -136,7 +142,7 @@ export function ClientFileScreenView({ clientId, tab, tabs, chooseTab, header, p
     )
   }
 
-  return (
+  const file = (
     <>
       {top}
       <Tabs label="Client file" tabs={tabs} value={tab.id} onChange={chooseTab}>
@@ -146,6 +152,14 @@ export function ClientFileScreenView({ clientId, tab, tabs, chooseTab, header, p
       </Tabs>
       {editAt && c && <ClientEditDialog client={c} startAt={editAt} onClose={closeEdit} />}
     </>
+  )
+  // The client being presented stays readable in presenting mode (P9.74n): on a Mac only, and with no box of its own.
+  return isMac() ? (
+    <div className="contents" data-presenting-show="" data-testid="client-file-presented">
+      {file}
+    </div>
+  ) : (
+    file
   )
 }
 

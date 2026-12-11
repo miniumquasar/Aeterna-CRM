@@ -7,6 +7,9 @@
  * title bar renders exactly as it did before (the inline snapshot below was taken from the base's code, 3fe6939).
  *
  * P9.74m: Go to…'s results (but a screen's) and GlassTable's rows carry data-private on a Mac; off a Mac nothing does.
+ *
+ * P9.74n: on a Mac the client file sits inside data-presenting-show, so its own table rows stay readable; off a Mac
+ * nothing wraps it.
  */
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import postcss, { type AtRule, type Rule } from 'postcss'
@@ -16,6 +19,8 @@ import { useToasts } from '@renderer/stores/toast'
 import { TitleBar } from '@renderer/components/layout/TitleBar'
 import { CommandPalette } from '@renderer/components/layout/CommandPalette'
 import { GlassTable } from '@renderer/components/ui/GlassTable'
+import { ClientFileScreenView, type ClientFileScreenViewProps } from '@renderer/screens/clients/ClientFileScreenView'
+import { FolderOpen } from 'lucide-react'
 
 // The title bar's own reads: the licence holder from system.info, and the bell, a container of its own (drawn as a stub).
 vi.mock('@renderer/lib/api', () => ({ useApiQuery: () => ({ data: { licenceHolder: 'Holder & Co' } }) }))
@@ -329,8 +334,9 @@ interface Row {
   name: string
 }
 
-function table(): HTMLElement {
-  const { container } = render(
+/** A two-row table of clients. */
+function TwoRows(): JSX.Element {
+  return (
     <GlassTable<Row>
       caption="Clients"
       columns={[{ id: 'name', header: 'Name', cell: (r: Row) => r.name }]}
@@ -341,7 +347,10 @@ function table(): HTMLElement {
       rowKey={(r) => r.id}
     />
   )
-  return container
+}
+
+function table(): HTMLElement {
+  return render(<TwoRows />).container
 }
 
 describe('Go to… and table rows off a Mac (P9.74m)', () => {
@@ -373,5 +382,54 @@ describe('Go to… and table rows on a Mac (P9.74m)', () => {
     expect(rows).toHaveLength(2)
     for (const row of rows) expect(row.getAttribute('data-private')).toBe('')
     expect(container.querySelector('thead [data-private], thead[data-private]')).toBeNull()
+  })
+})
+
+/** The client file, with a tab that draws one of the client's own tables. */
+function clientFile(): HTMLElement {
+  const props: ClientFileScreenViewProps = {
+    clientId: 7,
+    tab: { id: 'overview', title: 'Overview', icon: FolderOpen, minRole: 'staff', component: TwoRows as never },
+    tabs: [{ id: 'overview', label: 'Overview' }],
+    chooseTab: () => undefined,
+    header: null,
+    problem: 'other',
+    openClients: () => undefined,
+    email: () => undefined,
+    logCall: () => undefined,
+    newTask: () => undefined,
+    edit: () => undefined,
+    editAt: null,
+    closeEdit: () => undefined
+  }
+  return render(<ClientFileScreenView {...props} />).container
+}
+
+describe('the client file off a Mac (P9.74n)', () => {
+  it.each([['win32'], ['linux'], [undefined]])('is not wrapped and carries no data-presenting-show (%s)', (platform) => {
+    if (platform) root.dataset.platform = platform
+    const container = clientFile()
+    expect(container.querySelector('[data-presenting-show]')).toBeNull()
+    expect(screen.queryByTestId('client-file-presented')).toBeNull()
+    expect(container.querySelector('[data-private]')).toBeNull()
+  })
+})
+
+describe('the client file on a Mac (P9.74n)', () => {
+  beforeEach(() => {
+    root.dataset.platform = 'darwin'
+  })
+
+  it('sits inside data-presenting-show with no box of its own, so its own rows stay readable while presenting', () => {
+    const container = clientFile()
+    const shown = screen.getByTestId('client-file-presented')
+    expect(shown.getAttribute('data-presenting-show')).toBe('')
+    expect(shown.className).toBe('contents')
+    expect(container.firstElementChild).toBe(shown)
+    // The header and the tab are inside it, and so are the table's private rows, which mac.css leaves unblurred there.
+    const rows = [...container.querySelectorAll('tbody tr[data-private]')]
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row.closest('[data-presenting-show]')).toBe(shown)
+    expect(within(shown).getByRole('tablist')).toBeTruthy()
   })
 })
