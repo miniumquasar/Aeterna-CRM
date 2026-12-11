@@ -570,6 +570,22 @@ export interface PasteDocumentInput {
   name: string
 }
 
+/** A scan to file from a Mac's scan inbox (P9.73g, M-118). */
+export interface FileScanInput {
+  /** The scan's file name in the scan inbox, as the inbox lists it: a name, never a path. */
+  name: string
+  clientId: number
+  /** The document's name; the scan's own ending (.pdf, .jpg…) is added. */
+  title: string
+}
+
+/** A scan filed from the scan inbox. */
+export interface FiledScan {
+  document: ClientDocument
+  /** False when the scan was filed but couldn't be moved to the Bin (it is still in the scan inbox). */
+  movedToBin: boolean
+}
+
 /** A copy of a document opened to edit on a Mac (P9.73b, M-108), as the Documents tab lists it. */
 export interface EditedCopyView {
   /** The document it is a copy of. */
@@ -676,6 +692,16 @@ export interface CommsContract {
   'documents.fileEditedCopy': ChannelSpec<{ id: number }, ClientDocument>
   /** A Mac only (P9.73f, M-108): throws a copy opened to edit away, saved or not. `id` is the document it is a copy of. */
   'documents.discardEditedCopy': ChannelSpec<{ id: number }, void>
+  /**
+   * A Mac only (P9.73g, M-118): files a scan from the scan inbox as one of the
+   * client's documents under the name given, through documents.add's own
+   * route, then moves the scan to the Bin. The scan is named by its file name
+   * only and looked for only in the scan inbox folder chosen at this Mac (a
+   * path, "..", or a hidden file is refused), and only once the person may
+   * work on the client. Refused as unavailable anywhere else, before
+   * anything is read.
+   */
+  'scanInbox.file': ChannelSpec<FileScanInput, FiledScan>
 }
 
 export const commsChannels = {
@@ -718,5 +744,6 @@ export const commsChannels = {
   'documents.openToEdit': { kind: 'write' },
   'documents.editedCopies': { kind: 'read' },
   'documents.fileEditedCopy': { kind: 'write' },
-  'documents.discardEditedCopy': { kind: 'write' }
+  'documents.discardEditedCopy': { kind: 'write' },
+  'scanInbox.file': { kind: 'write' }
 } as const satisfies ChannelTable<CommsContract>

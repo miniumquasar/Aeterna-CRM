@@ -29,6 +29,7 @@ import { bringDocumentsIn } from '../records/comms/documents-folder'
 import { addDocuments, countDocuments, countDocumentsBy, deleteDocument, listDocuments, openClientFolder, openDocument, showDocumentInFolder, updateDocument, type DocumentDeps } from '../records/comms/documents'
 import { discardEditedCopy, dragStoredDocument, editedCopies, fileEditedCopy, openToEdit, pasteFromClipboard } from '../records/comms/mac-documents'
 import { commsPlatform } from '../records/comms/platform'
+import { fileFromInbox } from '../records/comms/scan-inbox'
 import { deleteTemplate, ensureDefaultTemplates, getTemplate, listTemplates, mergeTemplate, resetTemplate, saveTemplate, suggestTemplates } from '../records/comms/templates'
 import { openWhatsApp } from '../records/comms/whatsapp'
 import { record, requiredId } from './input'
@@ -170,4 +171,8 @@ export function registerCommsHandlers(): void {
   handle('documents.editedCopies', (req, ctx) => editedCopies(ctx.db, ctx.requireActor(), req, documentDeps()))
   handle('documents.fileEditedCopy', (req, ctx) => fileEditedCopy(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.now()))
   handle('documents.discardEditedCopy', (req, ctx) => discardEditedCopy(ctx.db, ctx.requireActor(), req, documentDeps()))
+
+  // ── A Mac's scan inbox (P9.73g) ───────────────────────────────────────────
+  // The scan is named by its file name and looked for only in this Mac's scan inbox folder, once the person may work on the client.
+  handle('scanInbox.file', (req, ctx) => fileFromInbox(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.now()))
 }

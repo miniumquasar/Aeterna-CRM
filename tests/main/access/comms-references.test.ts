@@ -22,11 +22,14 @@
  * opened in the stand-in for the file's own app), P9.73e, and the copies
  * opened to edit, listed, filed back once saved, or thrown away
  * (documents.editedCopies, documents.fileEditedCopy and
- * documents.discardEditedCopy, P9.73f). Made-up data only.
+ * documents.discardEditedCopy, P9.73f). Filing a scan from a Mac's scan
+ * inbox (scanInbox.file, P9.73g) runs with scan-inbox.ts's seam set to a
+ * Mac whose home holds no synced folder, the inbox being a folder beside the
+ * call's data folder, chosen by the partner. Made-up data only.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { CHANNELS, type Channel, type Req, type Res } from '@shared/ipc/contract'
 import { dataPathsFor, setDataPaths } from '@main/app/paths'
@@ -38,6 +41,7 @@ import { clearJobs } from '@main/jobs'
 import { followUpNotices } from '@main/records/comms/communications'
 import { NOT_ON_THIS_COMPUTER, forgetEditedCopies, setMacDocumentsShell, type MacDocumentsShell } from '@main/records/comms/mac-documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
+import { setInboxFolder, setScanInboxSeam } from '@main/records/comms/scan-inbox'
 import { resetVault, setVaultKdf } from '@main/references/vault'
 import { OUTSIDER, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
@@ -58,6 +62,7 @@ afterEach(() => {
   setCommsPlatform(null)
   forgetEditedCopies({ remove: true })
   setMacDocumentsShell(null)
+  setScanInboxSeam(null)
   resetVault()
 })
 
@@ -149,6 +154,25 @@ async function openedToEdit(k: ScopeKit, saved = false, d: Desk = desk()): Promi
   await seed(k, 'documents.openToEdit', { id })
   if (saved) writeFileSync(d.platform.openedPaths[d.platform.openedPaths.length - 1], 'Made-up contents, signed and saved')
   return id
+}
+
+/** scan-inbox.ts's seam for a made-up Mac whose home, `home`, holds no folder a sync program keeps (P9.73g). */
+const macInbox = (home: string) =>
+  ({ platform: 'darwin', user: 'made-up-mac-user', probe: { platform: 'darwin', home, env: {}, realPath: () => null, readText: () => null, registryRoots: () => [] } }) as const
+
+/** The made-up scan waiting in a Mac's scan inbox (P9.73g). */
+const SCAN = 'Made-up scan 0412.pdf'
+
+/**
+ * A Mac's scan inbox (P9.73g): the desk's folder, beside the call's data
+ * folder, chosen by the partner, with a made-up scan waiting in it. Sets
+ * scan-inbox.ts's seam to a Mac; returns the scan's path.
+ */
+function scanWaiting(k: ScopeKit, d: Desk): string {
+  const scan = d.file(SCAN)
+  setScanInboxSeam(macInbox(join(dirname(scan), '..', 'home')))
+  setInboxFolder(k.db, actorFor('partner'), dirname(scan), k.now())
+  return scan
 }
 
 /** An EORI number in the client's further references. */
@@ -308,6 +332,14 @@ proveClientScoping({
     arrange: async (k) => {
       setMacDocumentsShell(macDrag, 'darwin')
       return { id: await openedToEdit(k) }
+    },
+    shows: 'refused'
+  },
+  // A Mac only (P9.73g): a scan waits in the scan inbox the partner chose.
+  'scanInbox.file': {
+    arrange: (k) => {
+      scanWaiting(k, desk())
+      return { name: SCAN, clientId: k.clientId, title: 'Made-up bank statement April' }
     },
     shows: 'refused'
   },
@@ -700,5 +732,53 @@ describe('the copies opened to edit on a Mac (P9.73f)', () => {
       expect(await onWindows()).toEqual(Array.from({ length: 6 }, () => unavailable))
     }
     expect(seen()).toEqual({ documents: 3, copy: false })
+  })
+})
+
+describe('filing a scan from the scan inbox on a Mac (P9.73g)', () => {
+  it('declares it a write', () => {
+    expect(CHANNELS['scanInbox.file'].kind).toBe('write')
+  })
+
+  it('files a scan only for those who may work on the client, moving it to the Bin once filed, and answers unavailable on Windows before anything is read', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const d = desk()
+    const scan = scanWaiting(k, d)
+    const trashed: string[] = []
+    d.platform.trashItem = async (path) => {
+      trashed.push(path)
+      rmSync(path)
+    }
+    const req = { name: SCAN, clientId: k.clientId, title: 'Made-up bank statement April' }
+    const outcome = async (who: Caller, r: Req<'scanInbox.file'>): Promise<string> => {
+      k.signInAs(who)
+      const answer = await k.ipc.call('scanInbox.file', r)
+      return answer.ok ? 'served' : `${answer.error.code}: ${answer.error.message}`
+    }
+    const seen = () => ({ trashed: trashed.length, waiting: existsSync(scan), documents: count(k, 'documents') })
+    // A member of staff the client isn't assigned to is turned away, and the scan stays where it is.
+    expect(await outcome('outsider', req)).toMatch(/^forbidden/)
+    expect(seen()).toEqual({ trashed: 0, waiting: true, documents: 0 })
+    // On Windows it answers unavailable before the folder, the scan or the client is looked at: a path, a client that doesn't exist.
+    const unavailable = `unavailable: ${NOT_ON_THIS_COMPUTER}`
+    const onWindows = async (): Promise<string[]> => [
+      await outcome('partner', req),
+      await outcome('partner', { ...req, name: '../Made-up elsewhere.pdf' }),
+      await outcome('partner', { ...req, clientId: k.clientId + 999 })
+    ]
+    setScanInboxSeam({ platform: 'win32' })
+    expect(await onWindows()).toEqual([unavailable, unavailable, unavailable])
+    if (process.platform !== 'darwin') {
+      setScanInboxSeam(null)
+      expect(await onWindows()).toEqual([unavailable, unavailable, unavailable])
+    }
+    expect(seen()).toEqual({ trashed: 0, waiting: true, documents: 0 })
+    // Sam Staff, who looks after the client, files it on the Mac; only then does it go to the Bin.
+    setScanInboxSeam(macInbox(join(dirname(scan), '..', 'home')))
+    k.signInAs('staff')
+    const filed = await k.ipc.ok('scanInbox.file', req)
+    expect({ fileName: filed.document.fileName, client: filed.document.client.id, movedToBin: filed.movedToBin }).toEqual({ fileName: 'Made-up bank statement April.pdf', client: k.clientId, movedToBin: true })
+    expect(seen()).toEqual({ trashed: 1, waiting: false, documents: 1 })
   })
 })
