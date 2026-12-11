@@ -9,17 +9,29 @@
  *
  * Paper always gets the Day tokens with opaque surfaces: a print-only style
  * element carries them, marked important so they win over the screen's.
+ *
+ * On a Mac (html[data-platform='darwin']) the root also gets the status
+ * tones' Display P3 colours, --success-p3 … --info-p3 (wide-gamut.ts, P9.68a);
+ * the styles use them only on a wide-gamut display. Off a Mac nothing more is
+ * set: the variables are exactly themeVariables'.
  */
 import { resolveMode, type AppearancePrefs } from '@shared/theme/appearance'
 import { tokensFor, type ResolvedMode } from '@shared/theme/palettes'
 import { declarations, printVariables, themeVariables } from '@shared/theme/variables'
+import { wideVariables } from '@shared/theme/wide-gamut'
 
 const PRINT_STYLE_ID = 'aeterna-print-theme'
+
+/** Whether the page carries the Display P3 status colours: on a Mac only (main.tsx sets data-platform from appInfo()). */
+export function wideColours(root: HTMLElement | null = typeof document === 'undefined' ? null : document.documentElement): boolean {
+  return root?.dataset.platform === 'darwin'
+}
 
 export function applyTheme(root: HTMLElement, prefs: AppearancePrefs, mode: ResolvedMode, systemReducedMotion = false, systemReducedTransparency = false): void {
   const tokens = tokensFor(prefs.palette, mode)
   const reduceTransparency = prefs.reduceTransparency || systemReducedTransparency
   for (const [name, value] of Object.entries(themeVariables(tokens, { effects: prefs.effects, reduceTransparency }))) root.style.setProperty(name, value)
+  if (wideColours(root)) for (const [name, value] of Object.entries(wideVariables(tokens))) root.style.setProperty(name, value)
   root.dataset.mode = mode
   root.dataset.palette = prefs.palette
   root.dataset.scheme = tokens.scheme
