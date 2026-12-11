@@ -10,6 +10,10 @@
  * P9.71d: a Go menu between View and Window opens the main screens on ⌘1 to
  * ⌘6 through 'menu.goTo', whose route now names them; Windows' menu is the
  * same snapshot and never sends them.
+ *
+ * P9.71n: a screen printed with File → Print… is handed on to be recorded in
+ * the audit log as the person signed in on its window; a cancelled or failed
+ * print is not, and a signed-out window records nothing.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -20,7 +24,7 @@ import { DOWNLOAD_PAGE, PRODUCT_NAME, SUPPORT_EMAIL } from '@shared/product'
 import { GO_MENU, SUPPORT_MAILTO, menuTemplate, type MenuRoute } from '@main/release/menu-template'
 import { DICTIONARY_FILE, OFFLINE_DOWNLOAD_URL, dictionaryPlan, installDictionary, installOfflineSpellCheck, type SpellCheckSession } from '@main/release/spellcheck'
 import { isAllowedExternalUrl } from '@main/app/external-links'
-import { installAppMenu } from '@main/app/menu'
+import { installAppMenu, recordScreenPrint, screenOfUrl, screenPrintChange, type PrintedScreen, type ScreenPrintDeps } from '@main/app/menu'
 import { createMemoryLogger, log, setAppLogger } from '@main/app/logger'
 import { tapEvents } from '@main/events'
 
@@ -33,6 +37,7 @@ const fake = vi.hoisted(() => ({
     isDestroyed: () => false,
     show: () => fake.calls.push('show'),
     webContents: {
+      id: 7,
       getURL: () => 'app://aeterna/index.html',
       focus: () => fake.calls.push('focus'),
       executeJavaScript: () => fake.calls.push('executeJavaScript'),
@@ -256,6 +261,77 @@ describe('the menu’s actions reach the screens as typed events', () => {
       stop()
     }
     expect(seen).toEqual([['menu.goTo', { route: 'clients' }]])
+  })
+
+  it('on a Mac hands a printed screen on to be recorded, and a cancelled or failed one not (P9.71n)', () => {
+    const handed: PrintedScreen[] = []
+    onPlatform('darwin', () => installAppMenu(true, (printed) => handed.push(printed)))
+    const before = log()
+    const memory = createMemoryLogger()
+    setAppLogger(memory)
+    const print = (): void => (items(fake.template).find((i) => i.label === 'Print…')?.click as unknown as () => void)()
+    try {
+      print()
+      fake.printed[0].done(false, 'Print job canceled')
+      fake.printed[0].done(false, 'failed')
+      expect(handed).toEqual([])
+      expect(memory.lines).toHaveLength(1)
+      fake.printed[0].done(true, '')
+      expect(handed).toEqual([{ senderId: 7, url: 'app://aeterna/index.html' }])
+      expect(memory.lines).toHaveLength(1)
+    } finally {
+      setAppLogger(before)
+      fake.printed.length = 0
+    }
+  })
+
+  it('logs a fault in recording a printed screen and never throws it into the print (P9.71n)', () => {
+    onPlatform('darwin', () =>
+      installAppMenu(true, () => {
+        throw new Error('database closed')
+      })
+    )
+    const before = log()
+    const memory = createMemoryLogger()
+    setAppLogger(memory)
+    try {
+      ;(items(fake.template).find((i) => i.label === 'Print…')?.click as unknown as () => void)()
+      expect(() => fake.printed[0].done(true, '')).not.toThrow()
+      expect(memory.lines).toHaveLength(1)
+      expect(memory.lines[0]).toMatch(/ WARN The printed screen couldn’t be recorded in the audit log\./)
+    } finally {
+      setAppLogger(before)
+      fake.printed.length = 0
+    }
+  })
+})
+
+describe('the audit entry for a printed screen (P9.71n)', () => {
+  const db = {} as Parameters<typeof recordScreenPrint>[0]
+  const now = new Date('2026-12-11T10:00:00Z')
+  const actor = { id: 3, username: 'sam', name: 'Sam Staff', role: 'staff' as const }
+
+  it('reads the screen from the page’s address and nothing else', () => {
+    expect(screenOfUrl('app://aeterna/index.html#/clientFile?clientId=5&tab=documents')).toBe('clientFile')
+    expect(screenOfUrl('app://aeterna/index.html#/clients')).toBe('clients')
+    expect(screenOfUrl('app://aeterna/index.html')).toBeNull()
+    expect(screenOfUrl('app://aeterna/index.html#/')).toBeNull()
+    const change = screenPrintChange('app://aeterna/index.html#/clientFile?clientId=5')
+    expect(change).toEqual({ action: 'screen.print', entity: 'screen', entityId: 'clientFile', summary: 'Printed the clientFile screen with File → Print…' })
+    expect(JSON.stringify(change)).not.toContain('5')
+    expect(screenPrintChange('app://aeterna/index.html').summary).toBe('Printed a screen with File → Print…')
+  })
+
+  it('records it as the person signed in on the window, and nothing for a signed-out window', () => {
+    const recorded: unknown[] = []
+    const deps = (signedIn: boolean): ScreenPrintDeps => ({
+      resolveActor: ((_db, senderId) => (signedIn && senderId === 7 ? actor : null)) as ScreenPrintDeps['resolveActor'],
+      recordChange: ((_db, who, change, at) => (recorded.push([who, change, at]), 1)) as ScreenPrintDeps['recordChange']
+    })
+    expect(recordScreenPrint(db, { senderId: 7, url: 'app://aeterna/index.html#/risk' }, now, deps(false))).toBe(false)
+    expect(recorded).toEqual([])
+    expect(recordScreenPrint(db, { senderId: 7, url: 'app://aeterna/index.html#/risk' }, now, deps(true))).toBe(true)
+    expect(recorded).toEqual([[actor, { action: 'screen.print', entity: 'screen', entityId: 'risk', summary: 'Printed the risk screen with File → Print…' }, now]])
   })
 })
 

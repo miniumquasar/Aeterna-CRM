@@ -79,7 +79,7 @@ import { dataPathsFor, ensureDataFolders, findLegacyData, resolveDataRoot, setDa
 import { pcFolderFor } from './app/pc-folder'
 import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { answerStartupProbe } from './app/startup-probe'
-import { installAppMenu } from './app/menu'
+import { installAppMenu, recordScreenPrint } from './app/menu'
 import { goToFromDock, installDockMenu, reopenFromDock } from './app/dock'
 import { bringToFront } from './app/front'
 import { followAppActive } from './app/app-active'
@@ -474,7 +474,8 @@ async function start(): Promise<void> {
       session.defaultSession,
       (message) => log().warn(message)
     )
-    installAppMenu(installed)
+    // A screen printed with the Mac's File → Print… goes in the audit log, as the person signed in on its window (P9.71n).
+    installAppMenu(installed, (printed) => recordScreenPrint(getDb(), printed, new Date()))
     const deny = (_wc: unknown, permission: string): boolean => permission === 'clipboard-sanitized-write'
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback(deny(wc, permission)))
     session.defaultSession.setPermissionCheckHandler((wc, permission) => deny(wc, permission))
