@@ -451,3 +451,109 @@ describe('P9.74a: half-point hairlines and squircle corners', () => {
     expect(source('Dialog.tsx')).toContain('aria-modal="true"')
   })
 })
+
+/** Tailwind's config as written, for the keyframes the Mac's springs start from. */
+const TAILWIND = Object.values(import.meta.glob<string>('/tailwind.config.ts', { query: '?raw', import: 'default', eager: true }))[0] ?? ''
+
+/** The damped spring the Mac's motion follows (damping ratio 0.8, natural frequency 8.7 over the transition, time 0 to 1). */
+function spring(t: number): number {
+  const zeta = 0.8
+  const omega = 8.7
+  const damped = omega * Math.sqrt(1 - zeta * zeta)
+  return 1 - Math.exp(-zeta * omega * t) * (Math.cos(damped * t) + ((zeta * omega) / damped) * Math.sin(damped * t))
+}
+
+/** A linear() easing's points as [time 0 to 1, progress]; a point with no position is the first (0) or the last (1). */
+function linearPoints(easing: string): [number, number][] {
+  const inner = /^linear\(([\s\S]*)\)$/.exec(easing.trim())?.[1] ?? ''
+  const parts = inner.split(',').map((part) => part.trim().split(/\s+/))
+  return parts.map(([value, at], i) => [at === undefined ? (i === 0 ? 0 : 1) : Number(at.replace('%', '')) / 100, Number(value)])
+}
+
+describe('P9.74b: spring motion for dialogs and a header that frosts only when content scrolls under', () => {
+  const mac = parsed('mac.css')
+  const MOVING = "html[data-platform='darwin']:not([data-motion='reduce'])"
+  const springRule = declsOf(mac, MOVING)
+
+  it('samples the spring closely enough: each point on the curve, and the straight lines between them within 1%', () => {
+    const points = linearPoints(springRule['--spring'])
+    expect(points[0]).toEqual([0, 0])
+    expect(points[points.length - 1]).toEqual([1, 1])
+    for (const [t, y] of points) expect(Math.abs(y - spring(t))).toBeLessThan(1e-3)
+    let worst = 0
+    for (let i = 0; i <= 1000; i++) {
+      const t = i / 1000
+      const k = points.findIndex(([at]) => at >= t)
+      const [[t0, y0], [t1, y1]] = k <= 0 ? [points[0], points[0]] : [points[k - 1], points[k]]
+      const y = t1 === t0 ? y1 : y0 + ((y1 - y0) * (t - t0)) / (t1 - t0)
+      worst = Math.max(worst, Math.abs(y - spring(t)))
+    }
+    expect(worst).toBeLessThan(0.01)
+    // Gentle: it overshoots, by under 2%, then settles.
+    const peak = Math.max(...points.map(([, y]) => y))
+    expect(peak).toBeGreaterThan(1)
+    expect(peak).toBeLessThan(1.02)
+  })
+
+  it('moves a dialog, a toast and a tooltip on the spring, from where Tailwind’s keyframes start them', () => {
+    expect(declsOf(mac, `${MOVING} :is(.animate-dialog-in, .animate-toast-in, [role='tooltip'].animate-fade-in)`)).toEqual({
+      animation: 'none',
+      transition: 'opacity 160ms ease-out allow-discrete, translate 420ms var(--spring) allow-discrete, scale 420ms var(--spring) allow-discrete'
+    })
+    const starts: Record<string, Record<string, string>> = {}
+    mac.walkAtRules('starting-style', (atRule) => {
+      atRule.walkRules((rule) => {
+        starts[rule.selector] = Object.fromEntries(rule.nodes.flatMap((node) => (node.type === 'decl' ? [[node.prop, node.value]] : [])))
+      })
+    })
+    const from = (name: string): RegExpExecArray | null => new RegExp(`'${name}': \\{ from: \\{ opacity: '0', transform: 'translateY\\((\\d+)px\\) scale\\(([\\d.]+)\\)' \\}`).exec(TAILWIND)
+    const dialog = from('dialog-in')
+    const toast = from('toast-in')
+    expect(dialog && toast).toBeTruthy()
+    expect(starts).toEqual({
+      [`${MOVING} .animate-dialog-in`]: { opacity: '0', translate: `0 ${dialog?.[1]}px`, scale: dialog?.[2] },
+      [`${MOVING} .animate-toast-in`]: { opacity: '0', translate: `0 ${toast?.[1]}px`, scale: toast?.[2] },
+      [`${MOVING} [role='tooltip'].animate-fade-in`]: { opacity: '0', scale: '0.96' }
+    })
+    // Only translate, scale and opacity move: the tooltip keeps its own centring transform.
+    mac.walkDecls('transform', (decl) => {
+      throw new Error(`mac.css sets transform in “${(decl.parent as Rule).selector}”`)
+    })
+  })
+
+  it('frosts a sticky header only once rows are under it, with glass.css’s own fill and blur', () => {
+    const CLEAR = "html[data-platform='darwin']:not([data-motion='reduce'], [data-transparency='reduce']) .glass-header"
+    expect(declsOf(mac, CLEAR)).toEqual({ 'container-type': 'scroll-state', 'background-color': 'transparent', '-webkit-backdrop-filter': 'none', 'backdrop-filter': 'none' })
+    const frosts: Rule[] = []
+    mac.walkRules(`${CLEAR}::before`, (rule) => {
+      frosts.push(rule)
+    })
+    expect(frosts).toHaveLength(1)
+    expect(atRulesAround(frosts[0]).map((a) => `@${a.name} ${a.params}`)[0]).toBe('@container scroll-state(stuck: top)')
+    const base = declsOf(parsed('glass.css'), '.glass-header')
+    expect(declsOf(mac, `${CLEAR}::before`)).toEqual({
+      content: "''",
+      position: 'absolute',
+      inset: '0',
+      'z-index': '-1',
+      'background-color': base['background-color'],
+      '-webkit-backdrop-filter': base['-webkit-backdrop-filter'],
+      'backdrop-filter': base['backdrop-filter']
+    })
+  })
+
+  it('does none of it under reduced motion, the computer’s or the app’s', () => {
+    const moving: string[] = []
+    mac.walkRules((rule) => {
+      const motion = /--spring|transition|animation|translate|scale/.test(rule.toString()) || rule.selector.includes('.glass-header')
+      const inStart = atRulesAround(rule).some((a) => a.name === 'starting-style')
+      if (!motion && !inStart) return
+      const media = atRulesAround(rule).filter((a) => a.name === 'media').map((a) => a.params)
+      // On a Mac whose app setting isn't Reduce motion (the :not list may name more), and when the computer asks for none either.
+      const ok = media.some((params) => params.includes('(prefers-reduced-motion: no-preference)')) && /^html\[data-platform='darwin'\]:not\(\[data-motion='reduce'\][,)]/.test(rule.selector)
+      moving.push(`${ok ? 'off under reduced motion' : 'RUNS UNDER REDUCED MOTION'}: ${rule.selector}`)
+    })
+    expect(moving.length).toBe(7)
+    expect(moving.filter((line) => !line.startsWith('off under reduced motion'))).toEqual([])
+  })
+})

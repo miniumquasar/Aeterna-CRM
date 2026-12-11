@@ -67,3 +67,90 @@ html[data-platform='darwin'] .btn > span:not(.truncate) {
 html[data-platform='darwin'] :is(.glass, .glass-panel, .btn, [aria-modal='true']):not(.rounded-full) {
   corner-shape: squircle;
 }
+
+/*
+ * M-155: a dialog, a toast or a tooltip arrives on a gentle spring instead of Tailwind's keyframes:
+ * a damped spring (damping ratio 0.8) sampled into linear(), which overshoots by about 1.5% and
+ * settles. Each starts from @starting-style when it is first drawn, and moves only translate,
+ * scale and opacity, so the tooltip's own centring transform is left alone. allow-discrete is on
+ * each transition so that a discrete property added later (display, for a way out) animates
+ * rather than jumps; today each of the three is removed, not hidden. Under reduced motion (the
+ * computer's or the app's own) none of this applies and Tailwind's keyframes run, cut short as on
+ * Windows.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-platform='darwin']:not([data-motion='reduce']) {
+    --spring: linear(
+      0,
+      0.021 2.5%,
+      0.075 5%,
+      0.15 7.5%,
+      0.236 10%,
+      0.328 12.5%,
+      0.419 15%,
+      0.589 20%,
+      0.728 25%,
+      0.834 30%,
+      0.909 35%,
+      0.959 40%,
+      0.989 45%,
+      1.006 50%,
+      1.013 55%,
+      1.015 60%,
+      1.014 65%,
+      1.012 70%,
+      1.006 80%,
+      1.003 90%,
+      1
+    );
+  }
+  html[data-platform='darwin']:not([data-motion='reduce']) :is(.animate-dialog-in, .animate-toast-in, [role='tooltip'].animate-fade-in) {
+    animation: none;
+    transition:
+      opacity 160ms ease-out allow-discrete,
+      translate 420ms var(--spring) allow-discrete,
+      scale 420ms var(--spring) allow-discrete;
+  }
+  @starting-style {
+    html[data-platform='darwin']:not([data-motion='reduce']) .animate-dialog-in {
+      opacity: 0;
+      translate: 0 8px;
+      scale: 0.98;
+    }
+    html[data-platform='darwin']:not([data-motion='reduce']) .animate-toast-in {
+      opacity: 0;
+      translate: 0 10px;
+      scale: 0.98;
+    }
+    html[data-platform='darwin']:not([data-motion='reduce']) [role='tooltip'].animate-fade-in {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+}
+
+/*
+ * M-156: a sticky table header is clear while the table is at its top and frosts once rows scroll
+ * under it (scroll-state(stuck: top)); the frost is a layer behind the header's own content, the
+ * same fill and blur glass.css gives the header. Not under reduced motion or reduced transparency,
+ * where the header stays as on Windows.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-platform='darwin']:not([data-motion='reduce'], [data-transparency='reduce']) .glass-header {
+    container-type: scroll-state;
+    background-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @container scroll-state(stuck: top) {
+    html[data-platform='darwin']:not([data-motion='reduce'], [data-transparency='reduce']) .glass-header::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-color: var(--header-fill);
+      -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturate));
+      backdrop-filter: blur(14px) saturate(var(--glass-saturate));
+    }
+  }
+}
