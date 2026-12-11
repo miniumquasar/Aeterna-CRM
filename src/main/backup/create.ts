@@ -30,11 +30,14 @@
  * changes, and no other system writes the lines. A Mac is also kept from
  * idle sleep while a backup runs (P9.75d, system/keep-awake.ts).
  *
- * On a Mac a backup folder under /Volumes/ is on a card or a drive the Mac
- * mounted (P9.75f, M-105): a full drive, one pulled out or gone quiet, and a
- * read-only one get words of their own, and a finished backup there carries
- * a reminder to eject the drive first. Every other system, and every other
- * folder on a Mac, keeps today's words.
+ * On a Mac, /Volumes/ holds cards, external drives, disk images and network
+ * shares, and an alias of the Mac's own disk. A backup folder there that is
+ * not on the Mac's own disk counts as a card or drive (P9.75f, M-105; P9.75o):
+ * a full one, one pulled out or gone quiet, and a read-only one get words of
+ * their own, worded to fit a network folder too, since a share can't be told
+ * from a drive without a macOS tool; a finished backup there carries a
+ * reminder to eject a card or drive before unplugging it. Every other
+ * system, and every other folder on a Mac, keeps today's words.
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, type Dirent } from 'node:fs'
@@ -147,11 +150,23 @@ function hashCache(db: Db): Map<string, CachedHash> {
   return cache
 }
 
-/** Where a Mac mounts cards, external drives and disk images (P9.75f). */
+/** Where a Mac mounts cards, external drives, disk images and network shares, and keeps an alias of its own disk (P9.75f, P9.75o). */
 export const MAC_DRIVES = '/Volumes'
 
-/** What a finished backup on a Mac's card or drive adds (P9.75f). */
-export const EJECT_REMINDER = 'Eject the drive in Finder before you unplug it.'
+/** What a finished backup on a Mac's card, drive or network folder adds (P9.75f, P9.75o). */
+export const EJECT_REMINDER = 'Before you unplug a card or drive, eject it in Finder.'
+
+/** The device a folder is on, or null when it can't be read (P9.75o). */
+export type DeviceOf = (path: string) => number | null
+
+/** The folder's device number, through any alias; null when it can't be read. */
+function deviceOf(path: string): number | null {
+  try {
+    return statSync(path).dev
+  } catch {
+    return null
+  }
+}
 
 /** True when `path` is `folder` or inside it. */
 function isWithin(path: string, folder: string): boolean {
@@ -160,18 +175,31 @@ function isWithin(path: string, folder: string): boolean {
 }
 
 /**
- * Whether a backup folder is on a card or drive a Mac mounted: on darwin, a
- * folder under /Volumes/ (P9.75f, M-105); never on any other system.
- * `drives` is where the Mac mounts them (tests give a folder of their own).
+ * Whether a backup folder is on a card, drive or network share a Mac mounted:
+ * on darwin, a folder under /Volumes/ (P9.75f, M-105) that isn't on the Mac's
+ * own disk (P9.75o); never on any other system. /Volumes/ also holds an alias
+ * of the Mac's own disk, so the folder's mount point (its first folder there),
+ * or the nearest folder of it that exists, on the same device as `/` is left
+ * out. One whose device can't be read (a drive already pulled out) still
+ * counts. `drives` is where the Mac mounts them and `device` reads a folder's
+ * device (tests give their own).
  */
-export function onMacDrive(store: string, platform: NodeJS.Platform, drives = MAC_DRIVES): boolean {
-  return platform === 'darwin' && resolve(store) !== resolve(drives) && isWithin(store, drives)
+export function onMacDrive(store: string, platform: NodeJS.Platform, drives = MAC_DRIVES, device: DeviceOf = deviceOf): boolean {
+  if (platform !== 'darwin' || resolve(store) === resolve(drives) || !isWithin(store, drives)) return false
+  const own = device('/')
+  if (own === null) return true
+  const mount = join(resolve(drives), relative(resolve(drives), resolve(store)).split(sep)[0])
+  for (let at = resolve(store); ; at = dirname(at)) {
+    const here = device(at)
+    if (here !== null) return here !== own
+    if (at === mount) return true
+  }
 }
 
-/** The Mac's words for a card or drive that failed (P9.75f), by the error's code; null keeps today's words. */
+/** The Mac's words for a card, drive or network folder that failed (P9.75f, P9.75o), by the error's code; null keeps today's words. */
 function driveProblem(code: string | undefined): string | null {
   if (code === 'ENOSPC') return 'The drive is full, so no backup was made. Free some space on it, or choose another folder.'
-  if (code === 'ENOENT' || code === 'EIO') return 'The drive was removed or stopped answering, so no backup was made. Plug it back in and try again, or choose another folder.'
+  if (code === 'ENOENT' || code === 'EIO') return 'The drive or network folder was removed or stopped answering, so no backup was made. Reconnect it and try again, or choose another folder.'
   if (code === 'EROFS') return 'The drive is read-only, so no backup was made. Choose a folder on a drive the Mac can write to.'
   return null
 }
@@ -316,8 +344,10 @@ export interface MakeBackupOptions {
   log?: Logger
   /** The system this runs on; only darwin writes the timing lines, keeps the Mac awake (P9.75d) and words a card or drive's problems (P9.75f). This one's when left out. */
   platform?: NodeJS.Platform
-  /** Where a Mac mounts cards and drives (P9.75f): /Volumes when left out; tests give a folder of their own. */
+  /** Where a Mac mounts cards, drives and shares (P9.75f): /Volumes when left out; tests give a folder of their own. */
   macDrives?: string
+  /** Reads a folder's device, to leave the Mac's own disk out (P9.75o): the file system's own when left out; tests give their own. */
+  macDevice?: DeviceOf
 }
 
 /**
@@ -338,8 +368,8 @@ async function backUpNow(src: BackupSource, store: string, opts: MakeBackupOptio
   const platform = opts.platform ?? process.platform
   // On a Mac only (P9.75): Windows writes no timing line.
   const timing = platform === 'darwin' ? (opts.log ?? log().child('backup')) : null
-  // A Mac's card or drive (P9.75f): its own words for a failure, and a reminder to eject it. Never on Windows.
-  const drive = onMacDrive(store, platform, opts.macDrives) ? store : null
+  // A Mac's card, drive or network share, not its own disk (P9.75f, P9.75o): its own words for a failure, and a reminder to eject it. Never on Windows.
+  const drive = onMacDrive(store, platform, opts.macDrives, opts.macDevice) ? store : null
   let partial: string | null = null
   try {
     ensureStore(store, fingerprint)

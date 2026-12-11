@@ -809,7 +809,7 @@ describe('backups to a card or external drive on a Mac (P9.75f)', () => {
   }
   const MAC = {
     full: 'The drive is full, so no backup was made. Free some space on it, or choose another folder.',
-    away: 'The drive was removed or stopped answering, so no backup was made. Plug it back in and try again, or choose another folder.',
+    away: 'The drive or network folder was removed or stopped answering, so no backup was made. Reconnect it and try again, or choose another folder.',
     readOnly: 'The drive is read-only, so no backup was made. Choose a folder on a drive the Mac can write to.'
   }
 
@@ -875,7 +875,7 @@ describe('backups to a card or external drive on a Mac (P9.75f)', () => {
     const { made } = backupToDrive('darwin')
     const done = await made
     expect(done.ejectReminder).toBe(EJECT_REMINDER)
-    expect(EJECT_REMINDER).toBe('Eject the drive in Finder before you unplug it.')
+    expect(EJECT_REMINDER).toBe('Before you unplug a card or drive, eject it in Finder.')
     expect(done.header.documents).toMatchObject({ listed: 1, stored: 1, missing: 0 })
     const p = practice()
     const ordinary = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null, platform: 'darwin', macDrives: scratch('aeterna-volumes-') })
@@ -888,6 +888,60 @@ describe('backups to a card or external drive on a Mac (P9.75f)', () => {
       await expect(made).rejects.toThrow(MAC.away)
       expect(p.db.prepare('SELECT COUNT(*) AS n FROM backups').get()).toEqual({ n: 0 })
     }
+  })
+
+  /** Devices as a Mac sees them (P9.75o): the Mac's own disk is 1, and so is its alias under /Volumes; a share and a card are on others; anything else can't be read. */
+  function macDevices(): { device: (path: string) => number | null; asked: string[] } {
+    const known: Record<string, number> = {
+      '/': 1,
+      '/Users/pat': 1,
+      '/Volumes': 1,
+      '/Volumes/Macintosh HD': 1,
+      '/Volumes/Macintosh HD/Users/pat/Backups': 1,
+      '/Volumes/OfficeNAS': 7,
+      '/Volumes/OfficeNAS/Backups': 7,
+      '/Volumes/SD Card': 9
+    }
+    const asked: string[] = []
+    return { asked, device: (path) => (asked.push(path), known[path] ?? null) }
+  }
+
+  it('leaves the Mac’s own disk under /Volumes out, and keeps a share, a card and a pulled-out drive in (P9.75o)', () => {
+    const { device, asked } = macDevices()
+    // The alias of the Mac's own disk, and a folder not made yet on it (its nearest folder that exists is read).
+    expect(onMacDrive('/Volumes/Macintosh HD/Users/pat/Backups', 'darwin', MAC_DRIVES, device)).toBe(false)
+    expect(onMacDrive('/Volumes/Macintosh HD/Users/pat/Backups/New', 'darwin', MAC_DRIVES, device)).toBe(false)
+    // A network share and a card are on devices of their own; a share can't be told from a drive, so both count.
+    expect(onMacDrive('/Volumes/OfficeNAS/Backups', 'darwin', MAC_DRIVES, device)).toBe(true)
+    expect(onMacDrive('/Volumes/SD Card/AETERNA backups', 'darwin', MAC_DRIVES, device)).toBe(true)
+    // A drive already pulled out: nothing of it can be read, and /Volumes itself (the Mac's own disk) is never asked.
+    asked.length = 0
+    expect(onMacDrive('/Volumes/Gone Drive/AETERNA backups', 'darwin', MAC_DRIVES, device)).toBe(true)
+    expect(asked).toEqual(['/', '/Volumes/Gone Drive/AETERNA backups', '/Volumes/Gone Drive'])
+    // The Mac's own disk unreadable: P9.75f's rule, a folder under /Volumes/ counts.
+    expect(onMacDrive('/Volumes/Macintosh HD/Users/pat/Backups', 'darwin', MAC_DRIVES, () => null)).toBe(true)
+    // Off /Volumes/, and on every other system, no device is read.
+    asked.length = 0
+    expect(onMacDrive('/Users/pat/Backups', 'darwin', MAC_DRIVES, device)).toBe(false)
+    expect(onMacDrive('/Volumes', 'darwin', MAC_DRIVES, device)).toBe(false)
+    for (const platform of ['win32', 'linux'] as const) {
+      expect(onMacDrive('/Volumes/OfficeNAS/Backups', platform, MAC_DRIVES, device)).toBe(false)
+      expect(onMacDrive('/Volumes/SD Card/AETERNA backups', platform, MAC_DRIVES, device)).toBe(false)
+    }
+    expect(asked).toEqual([])
+  })
+
+  it('on a Mac, a backup to its own disk through /Volumes carries no reminder; one to a share does (P9.75o)', async () => {
+    const p = practice()
+    const drives = scratch('aeterna-volumes-')
+    const store = join(drives, 'Macintosh HD', 'AETERNA backups')
+    const ownDisk = () => 1
+    const done = await makeBackup(source(p), store, { kind: 'manual', actor: partner, note: null, platform: 'darwin', macDrives: drives, macDevice: ownDisk })
+    expect('ejectReminder' in done).toBe(false)
+    // A folder there on another device (a share or a drive) carries it.
+    const other = (path: string) => (path === '/' ? 1 : 2)
+    const onShare = await makeBackup(source(p), join(drives, 'OfficeNAS', 'AETERNA backups'), { kind: 'manual', actor: partner, note: null, platform: 'darwin', macDrives: drives, macDevice: other })
+    expect(onShare.ejectReminder).toBe(EJECT_REMINDER)
   })
 
   it('on Windows (and Linux), the same backups keep today’s result and today’s words', async () => {
