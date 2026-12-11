@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-9i-performance`, from the integration branch at `9930b14`; the app's code is as at `23c3c97` · **Last recorded pass:** 356, on `f5fadc3` (the review of `docs/mac-9i-records`, which files block 9I, recorded before its repair, whose twenty-one findings were fixed on that branch, `8bcd6d0` to `1db45e1`, documents only; passes 354 and 355 are held by other unmerged branches; the last full check, 353 on `4ac5a96`, fails until OD-134; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-9i-performance`, from the integration branch at `9930b14`; the app's code is as at `23c3c97` · **Last recorded pass:** 360, on `2bff893` (review 1 of `feat/mac-9i-performance`, lane D of block 9I, reviewed chunk by chunk, recorded before its repair on this branch; passes 357 to 359 and 361 are the other 9I lanes' reviews, 354 and 355 are held by other unmerged branches; the last full check, 353 on `4ac5a96`, fails until OD-134; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
