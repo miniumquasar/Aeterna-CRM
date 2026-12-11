@@ -27,9 +27,14 @@
  * in the app, it is logged as an error and raised as a data issue, one per
  * channel; the handler ran outside any transaction of the registry's, so the
  * write can't be rolled back and the call still returns its result.
+ *
+ * On a Mac (P9.76c, OD-142; M-133) a refused action plays the Mac's alert
+ * sound once before the answer goes back: a handler's UserFacingError with
+ * the code 'forbidden' or 'read_only', and step 4's licence refusal (the
+ * one place a 'read_only' answer is made today). Off a Mac nothing sounds.
  */
 import { CHANNELS, isChannel, type Channel, type Req, type Res } from '@shared/ipc/contract'
-import { fail, ok, type Result } from '@shared/ipc/result'
+import { fail, ok, type ErrorCode, type Result } from '@shared/ipc/result'
 import { INVOKE_CHANNEL } from '@shared/ipc/transport'
 import { raiseIssue } from '../access/issues'
 import { log as appLog, type Logger } from '../app/logger'
@@ -71,6 +76,10 @@ export interface RegistryDeps {
   onUnauditedWrite?: (channel: Channel) => void
   /** Asked before each call, ahead of the database (07 §53.8). Without one, every call runs as it always has. */
   gate?: DispatchGate
+  /** The Mac's alert sound (Electron's shell.beep), for a refused action (P9.76c). Without it nothing sounds. */
+  beep?: () => void | Promise<void>
+  /** The platform the alert sound is for: only 'darwin' plays it. Without it, this process's. */
+  platform?: NodeJS.Platform
 }
 
 /**
@@ -139,8 +148,27 @@ function reportUnauditedWrite(deps: RegistryDeps, db: Db, channel: Channel, now:
   }
 }
 
+/** Electron's shell.beep, loaded when first played so the registry stays importable under plain Node. */
+async function electronBeep(): Promise<void> {
+  const { shell } = await import('electron')
+  shell.beep()
+}
+
 export function defaultRegistryDeps(): RegistryDeps {
-  return { getDb, log: appLog(), now: () => new Date(), emit: emitEvent, isReadOnly: licenceIsReadOnly }
+  return { getDb, log: appLog(), now: () => new Date(), emit: emitEvent, isReadOnly: licenceIsReadOnly, beep: electronBeep, platform: process.platform }
+}
+
+/** The refusals that play the alert sound on a Mac. */
+const ALERTED: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['forbidden', 'read_only'])
+
+/** On a Mac, plays the alert sound once for a refused action (forbidden or read-only). Never throws. */
+async function alertRefusal(deps: RegistryDeps, code: ErrorCode): Promise<void> {
+  if ((deps.platform ?? process.platform) !== 'darwin' || !deps.beep || !ALERTED.has(code)) return
+  try {
+    await deps.beep()
+  } catch (err) {
+    deps.log.warn('The alert sound for a refused action couldn’t be played', err)
+  }
 }
 
 const MESSAGES = {
@@ -204,7 +232,10 @@ async function runCall(deps: RegistryDeps, senderId: number, channel: Channel, r
     // 3. Signed in, unless the channel is public.
     if (!actor && flags.auth !== 'public') return fail('unauthenticated', MESSAGES.signIn)
     // 4. The licence's read-only gate.
-    if (flags.kind === 'write' && !flags.allowWhenReadOnly && deps.isReadOnly()) return fail('read_only', MESSAGES.readOnly)
+    if (flags.kind === 'write' && !flags.allowWhenReadOnly && deps.isReadOnly()) {
+      await alertRefusal(deps, 'read_only')
+      return fail('read_only', MESSAGES.readOnly)
+    }
     // 5. The handler.
     const handler = handlers.get(channel)
     if (!handler) {
@@ -223,7 +254,10 @@ async function runCall(deps: RegistryDeps, senderId: number, channel: Channel, r
     }
     return ok(data)
   } catch (err) {
-    if (isUserFacingError(err)) return fail(err.code, err.message, err.field)
+    if (isUserFacingError(err)) {
+      await alertRefusal(deps, err.code)
+      return fail(err.code, err.message, err.field)
+    }
     deps.log.error(`${channel} failed`, err)
     return fail('internal', MESSAGES.internal)
   }

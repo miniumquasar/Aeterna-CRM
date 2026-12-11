@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearHandlers, handle, dispatch, unauditedWriteKey, type DispatchGate, type RegistryDeps } from '@main/ipc/registry'
+import { clearHandlers, defaultRegistryDeps, handle, dispatch, unauditedWriteKey, type DispatchGate, type RegistryDeps } from '@main/ipc/registry'
 import { UserFacingError } from '@main/ipc/errors'
 import { createTestDb } from '../helpers/db'
 import { createTestIpc } from '../helpers/ipc'
@@ -404,5 +404,127 @@ describe('the database gate in dispatch', () => {
     expect(r).toEqual({ ok: true, data: { pong: true, at: 'done' } })
     expect(leave).toHaveBeenCalledTimes(1)
     expect(ipc.log.lines.join('\n')).toMatch(/couldn’t be left after system\.ping[\s\S]*leave_detail_here/)
+  })
+})
+
+describe('the Mac’s alert sound for a refused action (P9.76c)', () => {
+  const writesRefusedWhenReadOnly = (Object.keys(CHANNELS) as Channel[]).filter((c) => CHANNELS[c].kind === 'write' && !CHANNELS[c].allowWhenReadOnly)
+
+  /** The test IPC's deps with a beep that records each sound, on the given platform. */
+  function withBeep(deps: RegistryDeps, platform: NodeJS.Platform): { deps: RegistryDeps; beeps: string[] } {
+    const beeps: string[] = []
+    return { deps: { ...deps, platform, beep: () => void beeps.push('beep') }, beeps }
+  }
+
+  /** A public channel whose handler throws a person-facing error with this code. */
+  function throwing(code: 'forbidden' | 'read_only' | 'invalid' | 'not_found' | 'conflict'): void {
+    clearHandlers()
+    handle('system.ping', () => {
+      throw new UserFacingError(code, `Refused: ${code}.`)
+    })
+  }
+
+  it('on a Mac sounds once when a handler refuses with forbidden or read_only, and the answer is unchanged', async () => {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db)
+    const { deps, beeps } = withBeep(ipc.deps, 'darwin')
+    for (const code of ['forbidden', 'read_only'] as const) {
+      throwing(code)
+      beeps.length = 0
+      expect(await dispatch(deps, ipc.senderId, 'system.ping', undefined)).toEqual({ ok: false, error: { code, message: `Refused: ${code}.` } })
+      expect(beeps, code).toEqual(['beep'])
+    }
+  })
+
+  it('on a Mac sounds once when a staff member opens Security', async () => {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db)
+    ipc.signInAs('staff')
+    const { deps, beeps } = withBeep(ipc.deps, 'darwin')
+    expect(await dispatch(deps, ipc.senderId, 'security.overview', undefined)).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    expect(beeps).toEqual(['beep'])
+  })
+
+  it('on a Mac sounds once when a write is refused because the licence made the app read-only', async () => {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db, { readOnly: true })
+    ipc.signInAs('partner')
+    const { deps, beeps } = withBeep(ipc.deps, 'darwin')
+    expect(await dispatch(deps, ipc.senderId, writesRefusedWhenReadOnly[0], {})).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    expect(beeps).toEqual(['beep'])
+  })
+
+  it('on a Mac plays it before the answer goes back', async () => {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db)
+    throwing('forbidden')
+    const order: string[] = []
+    const deps: RegistryDeps = {
+      ...ipc.deps,
+      platform: 'darwin',
+      beep: async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+        order.push('beep')
+      }
+    }
+    await dispatch(deps, ipc.senderId, 'system.ping', undefined).then(() => order.push('answer'))
+    expect(order).toEqual(['beep', 'answer'])
+  })
+
+  it('on a Mac is silent for every other answer: invalid, not found, conflict, internal, signed out, and success', async () => {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db)
+    const { deps, beeps } = withBeep(ipc.deps, 'darwin')
+    for (const code of ['invalid', 'not_found', 'conflict'] as const) {
+      throwing(code)
+      expect(await dispatch(deps, ipc.senderId, 'system.ping', undefined)).toMatchObject({ ok: false, error: { code } })
+    }
+    clearHandlers()
+    handle('system.ping', () => {
+      throw new Error('boom')
+    })
+    expect(await dispatch(deps, ipc.senderId, 'system.ping', undefined)).toMatchObject({ ok: false, error: { code: 'internal' } })
+    clearHandlers()
+    handle('system.ping', () => ({ pong: true, at: 'now' }) as never)
+    expect(await dispatch(deps, ipc.senderId, 'system.ping', undefined)).toMatchObject({ ok: true })
+    expect(await dispatch(deps, ipc.senderId, 'clients.dropEverything', {})).toMatchObject({ ok: false, error: { code: 'not_found' } })
+    expect(await dispatch(deps, ipc.senderId, 'setup.finish', undefined)).toMatchObject({ ok: false, error: { code: 'unauthenticated' } })
+    expect(beeps).toEqual([])
+  })
+
+  it('keeps the answer when the sound can’t be played, and logs why', async () => {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db)
+    throwing('forbidden')
+    const deps: RegistryDeps = {
+      ...ipc.deps,
+      platform: 'darwin',
+      beep: () => {
+        throw new Error('no sound')
+      }
+    }
+    expect(await dispatch(deps, ipc.senderId, 'system.ping', undefined)).toEqual({ ok: false, error: { code: 'forbidden', message: 'Refused: forbidden.' } })
+    expect(ipc.log.lines.some((l) => l.includes('The alert sound for a refused action couldn’t be played'))).toBe(true)
+  })
+
+  it('on Windows never sounds: forbidden, read_only from a handler, and the licence’s read-only refusal answer as before', async () => {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db, { readOnly: true })
+    ipc.signInAs('partner')
+    const { deps, beeps } = withBeep(ipc.deps, 'win32')
+    for (const code of ['forbidden', 'read_only'] as const) {
+      throwing(code)
+      expect(await dispatch(deps, ipc.senderId, 'system.ping', undefined)).toEqual(await dispatch(ipc.deps, ipc.senderId, 'system.ping', undefined))
+    }
+    const write = writesRefusedWhenReadOnly[0]
+    expect(await dispatch(deps, ipc.senderId, write, {})).toEqual(await dispatch(ipc.deps, ipc.senderId, write, {}))
+    expect(beeps).toEqual([])
+  })
+
+  it('in the app, plays Electron’s shell.beep only on this process’s platform', () => {
+    const deps = defaultRegistryDeps()
+    expect(deps.platform).toBe(process.platform)
+    expect(typeof deps.beep).toBe('function')
   })
 })
