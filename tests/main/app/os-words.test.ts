@@ -185,3 +185,65 @@ describe('the audit key’s locked notice', () => {
     expect(readFileSync(file).equals(before)).toBe(true)
   })
 })
+
+/**
+ * The two messages as a Mac's start-up gives them (pass 350, C2): the cases
+ * above compare with process.platform, which is not darwin where these tests
+ * run, so a call site pinned to the Windows words would pass them. Here the
+ * running platform is darwin for one case at a time, and the real descriptor
+ * goes back afterwards.
+ */
+describe('the locked messages from their call sites, with darwin as the running platform', () => {
+  const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', realPlatform)
+  })
+  const runOnAMac = (): void => {
+    Object.defineProperty(process, 'platform', { ...realPlatform, value: 'darwin' })
+  }
+
+  it('throws the Mac’s sentence for a database key file another account sealed', () => {
+    const file = join(tempDir(), 'database-key.json')
+    useKeyProtector(fakeKeyStore('anna'))
+    createDatabaseKey(file)
+    useKeyProtector(fakeKeyStore('ben')) // another account's key store
+    runOnAMac()
+
+    let thrown: unknown = null
+    try {
+      readDatabaseKey(file)
+    } catch (err) {
+      thrown = err
+    }
+    expect(thrown).toBeInstanceOf(KeyFileError)
+    expect((thrown as KeyFileError).reason).toBe('locked')
+    expect((thrown as KeyFileError).message).toBe(lockedKeyMessage(file, 'darwin'))
+    expect((thrown as KeyFileError).message).not.toBe(windowsLockedKeyMessage(file))
+  })
+
+  it('warns with the Mac’s notice for an audit key another account sealed, in a local data folder and on a network folder', () => {
+    const { db } = createTestDb()
+    const file = join(tempDir(), AUDIT_KEY_FILE)
+    const notices: Array<[string, string]> = []
+    const deps: AuditKeyStartup = {
+      db,
+      file,
+      protector: fakeKeyStore('anna'),
+      now: new Date('2026-12-10T10:00:00Z'),
+      notice: (level, message) => notices.push([level, message]),
+      line: () => {}
+    }
+    expect(startAuditKey(deps)).toMatchObject({ state: 'keyed', created: true })
+    runOnAMac()
+
+    const ben = fakeKeyStore('ben') // another account's key store
+    expect(startAuditKey({ ...deps, protector: ben })).toEqual({ state: 'locked' })
+    expect(startAuditKey({ ...deps, protector: ben, network: { pc: { pcId: 'A'.repeat(26), pc: 'PC-A' }, newLease: true } })).toEqual({ state: 'locked' })
+
+    expect(notices).toEqual([
+      ['warning', lockedNotice('darwin')],
+      ['warning', lockedNotice('darwin')]
+    ])
+    expect(lockedNotice('darwin')).not.toBe(WINDOWS_LOCKED_NOTICE)
+  })
+})
