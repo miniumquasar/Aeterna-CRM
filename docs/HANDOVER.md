@@ -214,7 +214,10 @@ OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Tou
 
 - **What 9G is:** one app for Apple silicon (arm64), with no Intel and no universal build, signed ad hoc until A13. It recognises the Mac and its displays at run time through Electron
   (`screen.getAllDisplays()`, `screen.getDisplayNearestPoint()`, `process.getSystemVersion()`), never through a table of models: the owner's MacBook Pro with M4 Max,
-  its built-in Liquid Retina XDR panel (ProMotion, Display P3, the notch) and an external Pro Display XDR. 28 tasks, P9.60 to P9.69 with their letters (`06_Plan.md` Phase 9, *9G*).
+  its built-in Liquid Retina XDR panel (ProMotion, Display P3, the notch) and an external Pro Display XDR. *(11 Dec 2026, P9.68f)* The owner's update of 10 Dec 2026: the owner's words stay as quoted, but the Pro Display XDR is no longer the target.
+  Apple replaced it with the Studio Display XDR and refreshed the Studio Display on 3 March 2026 (both 27-inch 5K); he is not known to own any external display; 9G recognises displays at run time (OD-132 (6)),
+  so P9.67f's tests and wording cover the displays sold now, and the Pro Display XDR stays one display among others. His M4 Max drives up to four external displays; macOS 27 Golden Gate is current since 14 Sep 2026.
+  P9.62d, P9.67f, P9.67g, P9.68f and P9.68g were filed and built on `chore/merge-9g` for it. 28 tasks, P9.60 to P9.69 with their letters (`06_Plan.md` Phase 9, *9G*).
   Way 1 on a Mac is proved by P9.69; way 2 by P9.59's Installer pass with the Mac on A14's NAS, so P9.59 now depends on P9.69; way 3 after 9E and 9F. No buyer gets the Mac app before A13 (07 §42.4).
 - **Windows stays exactly as it is.** Every change is Mac-only packaging configuration or scripts, run-time code behind `process.platform === 'darwin'` or `html[data-platform='darwin']`,
   or a change on every platform whose Windows output a test pins; each task's *Acceptance* gives its Windows proof. 9G's code still ships in the Windows `app.asar`,
@@ -252,7 +255,7 @@ OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Tou
   the session sends him." and "No session downloads, builds or runs a signing tool, or runs a Mac binary."
 - **What the owner does for 9G:** take the app one of those two ways; on a downloaded copy's first open, System Settings → Privacy & Security → Open Anyway, once; after each update, Always Allow
   when macOS asks for "AETERNA CRM Safe Storage" (denying it locks the database until its recovery sheet is used); allow notifications and say whether they appear; run P9.69's checklist
-  on the built-in panel and the Pro Display XDR; send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; OD-133 when he chooses.
+  on the built-in panel and the Pro Display XDR (*(11 Dec 2026, P9.68f)* on the built-in panel and any external display connected, lines needing one "not run" without it; was "and the Pro Display XDR"); send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; OD-133 when he chooses.
   Optional, and his decision alone: allow a signing tool in a Claude Code session's permissions on the Mac if he wants that session to run `npm run dist:mac`, which signs;
   until then, that build and the tarball's `codesign` step stay his (9 Dec 2026, pass 347, R1).
 - **Drift in `CLAUDE.md` and `.cursorrules`:** neither has P9.40d's 9D wording. P9.40d's commit `3aeee38` widened their third exception to 9D ("decided by the owner on 16 November 2026 and widened on 24 November 2026"),

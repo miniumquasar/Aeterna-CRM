@@ -196,7 +196,7 @@ Afterwards, uninstall with *Also remove my data* ticked in every account used, d
 
 ## 3b. The Mac checklist (the Apple-silicon app)
 
-The Mac app is proven only as an installed app on a Mac (`07_Onboarding_Corrections.md` §56.5). A test on Linux can't show the Keychain, Gatekeeper, notifications, the panel's colours or the size the window opens at. This checklist is the Mac *Installer* pass (P9.69 in `06_Plan.md`). It has two halves: what the agent checks on Linux against the built app, and what the owner checks on his own MacBook Pro (M4 Max), on its built-in panel and on the Pro Display XDR. Every line gets **pass**, **fail** or **not run**, with the reason for anything but a pass.
+The Mac app is proven only as an installed app on a Mac (`07_Onboarding_Corrections.md` §56.5). A test on Linux can't show the Keychain, Gatekeeper, notifications, the panel's colours or the size the window opens at. This checklist is the Mac *Installer* pass (P9.69 in `06_Plan.md`). It has two halves: what the agent checks on Linux against the built app, and what the owner checks on his own MacBook Pro (M4 Max), on its built-in panel and on the Pro Display XDR. *(11 Dec 2026, P9.68f)* On its built-in panel, and on each external display connected if there is one (a Studio Display or Studio Display XDR, sold since 3 March 2026, or a Pro Display XDR); a line that needs an external display is *not run* without one, and doesn't hold GAP-28 open. Was: "on its built-in panel and on the Pro Display XDR". Every line gets **pass**, **fail** or **not run**, with the reason for anything but a pass.
 
 Use made-up data only, and never record a secret, as in §3a.
 
@@ -222,7 +222,7 @@ One of three ways, in this order of preference; record which was used.
 
 ### C. The owner's checks, on the Mac
 
-Record first: the Mac's model and its macOS version (Apple menu → About This Mac), which displays are connected, which of B's ways brought the app, and the SHA-256 of the tarball or the disk image.
+Record first: the Mac's model and its macOS version (Apple menu → About This Mac; macOS 26.x Tahoe, or 27 Golden Gate, current since 14 Sep 2026 *(11 Dec 2026, P9.68f)*), which displays are connected, with each one's name, which of B's ways brought the app, and the SHA-256 of the tarball or the disk image.
 
 1. **The checksum** (the tarball only). `shasum -a 256 -c "AETERNA CRM <version> arm64 unsigned.tar.gz.sha256"`.
    *Pass if:* it answers `OK`.
@@ -243,24 +243,48 @@ Record first: the Mac's model and its macOS version (Apple menu → About This M
 9. **The quarantine flag.** Open a stored document, then run `xattr -p com.apple.quarantine <the opened copy>`.
    *Pass if:* it shows a value that begins `0081;`.
 10. **Displays.**
-    *Pass if:* the app's log has one `display:` line for each display, and each is right: the built-in panel internal, 120 Hz, P3; the Pro Display XDR 60 Hz, P3.
-11. **The opening size.** On the built-in panel at *Default*, *More Space* and *Larger Text* (System Settings → Displays), and on the XDR.
+    *Pass if:* the app's log has one `display:` line for each display, and each is right: the built-in panel internal, with its name, 120 Hz, P3; each external display connected with its own name and rate (a Studio Display 60 Hz; a Studio Display XDR up to 120 Hz) and its colour range: `P3`, or Chromium's own colour-space text for anything else (P9.67f). It passes on the built-in panel alone. *(11 Dec 2026, P9.68f)* Was: "the built-in panel internal, 120 Hz, P3; the Pro Display XDR 60 Hz, P3."
+11. **The opening size.** On the built-in panel at *Default*, *More Space* and *Larger Text* (System Settings → Displays), and on an external display if one is connected (not run otherwise). *(11 Dec 2026, P9.68f)* Was: "and on the XDR".
     *Pass if:* the window opens centred on the display the pointer is on, at `03_UI_Spec.md` §6.1's sizes, and whole on screen at *Larger Text*.
 12. **Full screen.** View → Full screen, on the built-in panel (beside the notch).
     *Pass if:* there is no gap at the left of the title bar; leaving full screen brings the 78-point inset back.
 13. **The Dock.** Minimise the window and click the app's icon in the Dock.
     *Pass if:* the window comes back.
 14. **Colour.** Open Digital Colour Meter (Applications → Utilities), choose *Display in P3* and View → Display Values → as Decimal. Measure danger text and a danger button, on the built-in panel and on the XDR.
-    *Pass if:* both read the P3 values in the table below, and the two reds match.
+    *Pass if:* both read the P3 values in the table below, and the two reds match. *(11 Dec 2026, P9.68f)* Now: on the built-in panel, and on any external display connected, with its preset recorded (System Settings → Displays → Presets) and the measurement made in the display's default preset. Chromium answers P3 for an Adobe RGB mode too, so in an Adobe RGB reference mode (a Studio Display XDR has them) the table's numbers are not expected; in an sRGB preset the sRGB values are. Not run on an external display without one.
 15. **Dates.** Set the Mac's region to United States (System Settings → General → Language & Region).
     *Record:* whether the date boxes still show the day first.
 16. **The icon.**
-    *Pass if:* the Dock and Finder show the app's icon. Record the macOS version.
+    *Pass if:* the Dock and Finder show the app's icon. Record the macOS version. *(11 Dec 2026, P9.68f)* On macOS 26 or 27, also look at it with the icon style (System Settings → Appearance) set to Default, Dark, Clear and Tinted, and record how each looks: macOS makes the styles an `.icns` doesn't supply, and the result decides the parked layered-icon row.
 17. **HMRC**, only if the sandbox secrets are set.
     *Pass if:* HMRC's Test Fraud Prevention Headers API reports no errors for os-family, os-version or the device model.
 18. **From a source checkout only** (a build made on the Mac). `npm run release:tamper-check -- release/mac-arm64`, then `npm test` once.
     *Pass if:* the tamper check ends with a line beginning `PASS:` (the edited archive was refused). *Record:* what `npm test` gave; it is a record, not a gate, because the suite has never run on a Mac.
-19. **Optional.** `npm run dev` on the built-in panel: DevTools' frame rendering stats show up to 120 frames a second while scrolling (ProMotion). Also Activity Monitor's Energy Impact, on battery, while scrolling a long table.
+19. **Optional.** `npm run dev` on the built-in panel: DevTools' frame rendering stats show up to 120 frames a second while scrolling (ProMotion). Also Activity Monitor's Energy Impact, on battery, while scrolling a long table. *(11 Dec 2026, P9.68f)* Also on a 120 Hz external display (a Studio Display XDR) if one is connected.
+20. **What 9G's main-process fixes assume of macOS** (P9.69's line (20) in `06_Plan.md`), each read by hand in Terminal: the quarantine value's form on the opened copy, and a stored `.command` file opened through the app stopped or warned about by Finder; `/usr/sbin/ioreg -rd1 -c IOPlatformExpertDevice | grep IOPlatformUUID` prints an `"IOPlatformUUID" = "<uuid>"` line and the machine code stays the same after a restart; `/usr/sbin/sysctl -n hw.model` prints the model and `/usr/bin/xattr` exists; a Dock click brings a minimised window back. *(11 Dec 2026, P9.68f)* Was: no line 20 here, though the plan's checklist had it.
+
+Lines 21 to 30 *(11 Dec 2026, P9.68f)*, for the owner's update of 10 Dec 2026, hold GAP-28 open in none; a line that needs a second display is *not run* without one.
+
+21. **Several displays, with the app open.** Unplug an external display; then, with one connected, close the lid.
+    *Pass if:* each time the window comes back whole on a remaining screen (P9.67f).
+22. **The text size changed with the app open** (System Settings → Displays).
+    *Pass if:* the window stays whole on screen, and the log has a `display changed` line.
+23. **Full screen on an external display.**
+    *Pass if:* the app goes full screen there, and the built-in panel stays usable.
+24. **Split View and tiling** on the built-in panel (left and right halves).
+    *Record:* what macOS does with the 1024-point minimum.
+25. **The unlock window at Larger Text** (a test database only, as line 5).
+    *Pass if:* it opens on the display under the pointer, whole on screen (P9.67g).
+26. **The title bar under Liquid Glass** (macOS 26 or 27; the app records the macOS 26.2 SDK, line A1).
+    *Pass if:* the three window buttons sit centred in the 40-point title bar, the 78-point gap clears them, and the window's rounder corners meet the app's panels cleanly.
+27. **Memory.** Activity Monitor → Memory, for AETERNA CRM after sign-in, and again after visiting Clients, Deadlines and Settings.
+    *Record:* both figures (no budget exists yet).
+28. **Writing Tools.**
+    *Record:* whether Edit → Writing Tools appears and whether it acts on the app's text boxes; the app itself sends no client text to it.
+29. **Shortcuts' Open App.** In Shortcuts, a personal automation "When my display connects" → Open App, AETERNA CRM; with the app minimised, connect a display.
+    *Pass if:* the window comes back (P9.63c).
+30. **HMRC with two screens**, only if the sandbox secrets are set: the Test Fraud Prevention Headers API once with two screens attached.
+    *Pass if:* no errors, and the screens header lists both.
 
 ### The P3 values the colour check expects
 
@@ -279,7 +303,7 @@ In Day the danger button's fill is the danger colour; in Night its label is. The
 
 ### Recording the pass
 
-One *Installer* row in `docs/PASSES.md`, numbered by its rule: the Mac and its macOS version, the displays, how the app reached the Mac and its SHA-256, and a result for A1 to A3 and for each of the 19 lines. Each failure becomes a lettered task after P9.69 in `06_Plan.md`. GAP-28 closes when lines 1 to 7 and 9 to 13 pass; a failure in another line is filed and does not hold it open.
+One *Installer* row in `docs/PASSES.md`, numbered by its rule: the Mac and its macOS version, the displays, how the app reached the Mac and its SHA-256, and a result for A1 to A3 and for each of the 30 lines *(11 Dec 2026, P9.68f)* (was: "each of the 19 lines"). Each failure becomes a lettered task after P9.69 in `06_Plan.md`. GAP-28 closes when lines 1 to 7 and 9 to 13 pass; a failure in another line is filed and does not hold it open.
 
 ## 4. Publishing
 
