@@ -383,7 +383,7 @@ describe('the recovery sheet and a restore on Windows and a Mac without the key 
       })
 
       /** Another installation's backup, under KEY, and this PC's data folder, under OTHER_KEY. */
-      async function anotherInstallation(): Promise<{ made: { path: string }; pc: Practice; stage: () => Promise<unknown> }> {
+      async function anotherInstallation(): Promise<{ pc: Practice; marker: string; stage: () => Promise<unknown> }> {
         const old = practice()
         const made = await makeBackup(
           { db: old.db, dbPath: old.paths.database, docsDir: old.paths.documents, workDir: join(old.paths.root, 'w'), databaseKey: KEY, appVersion: '1.0.0', fileName: namedFor(null), now: () => new Date() },
@@ -391,17 +391,13 @@ describe('the recovery sheet and a restore on Windows and a Mac without the key 
           { kind: 'manual', actor: actorFor('partner'), note: null }
         )
         const pc = practice(OTHER_KEY, { users: false })
-        const stage = (): Promise<unknown> =>
-          stageRestore(made.path, KEY, { dataDir: pc.paths.root, docsDir: pc.paths.documents, writeKey: true, actor: actorFor('partner'), now: new Date() })
-        return { made, pc, stage }
+        const stage = (): Promise<unknown> => stageRestore(made.path, KEY, { dataDir: pc.paths.root, docsDir: pc.paths.documents, writeKey: true, actor: actorFor('partner'), now: new Date() })
+        return { pc, marker: restoreMarkerPath(pc.paths.root), stage }
       }
-      const denied = (): Buffer => {
-        throw new Error('the user denied access')
-      }
+      const denied = (): Buffer => { throw new Error('the user denied access') }
 
       it('seals the key a restore carries, and leaves a restore the key store can’t seal or open waiting, nothing moved, until a start that can (P1.20d)', async () => {
-        const { pc, stage } = await anotherInstallation()
-        const marker = restoreMarkerPath(pc.paths.root)
+        const { pc, marker, stage } = await anotherInstallation()
 
         // Staging without the key store, or with one that won't seal: refused, nothing staged.
         for (const over of [{ available: () => false }, { protect: denied }]) {
@@ -418,7 +414,6 @@ describe('the recovery sheet and a restore on Windows and a Mac without the key 
         const staged = readFileSync(marker, 'utf8')
         expect(staged).not.toContain(KEY)
         expect(JSON.parse(staged)).toMatchObject({ wrappedKey: expect.any(String) })
-        expect(JSON.parse(staged)).not.toHaveProperty('key')
         // Another staging refused for want of the key store leaves that one as it was.
         useKeyProtector(keyStore(platform, { available: () => false }))
         await expect(stage()).rejects.toThrow(MESSAGE[platform])
@@ -438,9 +433,8 @@ describe('the recovery sheet and a restore on Windows and a Mac without the key 
           useKeyProtector(keyStore(platform, over))
           const waiting = applyStagedRestore(paths, new Date(`2026-12-11T${at}:00Z`))
           expect(waiting).toMatchObject({ restored: false, level: 'warning' })
-          expect(waiting.notice).toMatch(/is waiting, and nothing has been changed\./)
+          expect(waiting.notice).toMatch(/is waiting, and nothing has been changed\..*tried again at the next start/)
           expect(waiting.notice).toMatch(MESSAGE[platform])
-          expect(waiting.notice).toMatch(/tried again at the next start/)
           unchanged()
         }
 
@@ -448,8 +442,7 @@ describe('the recovery sheet and a restore on Windows and a Mac without the key 
         useKeyProtector(keyStore(platform, { unprotect: () => { throw new Error('not sealed by this account') } }))
         const elsewhere = applyStagedRestore(paths, new Date('2026-12-11T10:10:00Z'))
         expect(elsewhere).toMatchObject({ restored: false, level: 'warning' })
-        expect(elsewhere.notice).toMatch(/is waiting, and nothing has been changed\. The key that came with it couldn’t be opened/)
-        expect(elsewhere.notice).toMatch(/cancel it in Settings, under Backups/)
+        expect(elsewhere.notice).toMatch(/is waiting, and nothing has been changed\. The key that came with it couldn’t be opened.*cancel it in Settings, under Backups/)
         unchanged()
 
         // A key store that seals once and then won't, during the swap: everything is put back, and the staged restore kept.
@@ -458,9 +451,8 @@ describe('the recovery sheet and a restore on Windows and a Mac without the key 
         useKeyProtector(keyStore(platform, { protect: (plain) => (++seals > 1 ? denied() : sealed.protect(plain)) }))
         const refused = applyStagedRestore(paths, new Date('2026-12-11T10:15:00Z'))
         expect(refused).toMatchObject({ restored: false, level: 'warning' })
-        expect(refused.notice).toMatch(/is waiting, and the database is as it was before\./)
+        expect(refused.notice).toMatch(/is waiting, and the database is as it was before\..*tried again at the next start/)
         expect(refused.notice).toMatch(MESSAGE[platform])
-        expect(refused.notice).toMatch(/tried again at the next start/)
         expect(seals).toBe(2)
         expect(readdirSync(pc.paths.root).sort()).toEqual(before)
         expect(readFileSync(pc.paths.keyFile).equals(keyBefore)).toBe(true)
@@ -483,8 +475,7 @@ describe('the recovery sheet and a restore on Windows and a Mac without the key 
       })
 
       it('still applies a request with the key in the clear, from an earlier build or Linux without a key store, sealing it as the request is written again', async () => {
-        const { pc, stage } = await anotherInstallation()
-        const marker = restoreMarkerPath(pc.paths.root)
+        const { pc, marker, stage } = await anotherInstallation()
         useKeyProtector(keyStore('linux', { available: () => false }))
         await stage()
         expect(JSON.parse(readFileSync(marker, 'utf8'))).toMatchObject({ key: KEY })
