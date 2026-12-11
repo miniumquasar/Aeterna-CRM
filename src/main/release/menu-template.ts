@@ -4,6 +4,14 @@
  * never ships: a packaged build has File, Edit, View (zoom, full screen) and
  * Help; a build run from source adds Reload and the developer tools.
  *
+ * On a Mac (P9.71c, OD-142's M-088) the app's own menu comes first, then File
+ * with Print… (⌘P: the screen, through the Mac's print dialog, which can also
+ * save it as a PDF), and Edit adds Substitutions (smart quotes and dashes, text
+ * replacement). Nothing on a Mac's menu hands the selected client text to
+ * another program (OD-137 (a)): no Services, Look Up, Share or Speech
+ * (Speech waits for OD-143, M-143). macOS adds Start Dictation and Emoji &
+ * Symbols to Edit by itself. Windows' menu is unchanged.
+ *
  * Items that belong to the screens (About and help, Settings, Go to…) are
  * handed to the window through the hooks. Go to… shows Ctrl K beside it but
  * leaves the key itself to the screens, which already answer it.
@@ -21,6 +29,8 @@ export interface MenuHooks {
   openGoTo: () => void
   /** Opens a link in the browser or mail app (only the allow-listed places). */
   openExternal: (url: string) => void
+  /** Prints the screen in the main window through the system's print dialog (the Mac's File → Print…). */
+  print: () => void
 }
 
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${PRODUCT_NAME} support`)}`
@@ -36,8 +46,6 @@ export function menuTemplate(platform: NodeJS.Platform, packaged: boolean, hooks
       sep,
       { label: 'Settings…', accelerator: 'Cmd+,', click: () => hooks.goTo('settings') },
       sep,
-      { role: 'services' },
-      sep,
       { role: 'hide' },
       { role: 'hideOthers' },
       { role: 'unhide' },
@@ -49,6 +57,18 @@ export function menuTemplate(platform: NodeJS.Platform, packaged: boolean, hooks
   const file: MenuItemConstructorOptions = {
     label: '&File',
     submenu: [{ label: 'Settings', accelerator: 'Ctrl+,', click: () => hooks.goTo('settings') }, sep, { role: 'quit', label: 'E&xit' }]
+  }
+
+  // The Mac's File menu: Print… alone (Settings and Quit are in the app's own menu, and the one window has no Close item).
+  const macFile: MenuItemConstructorOptions = {
+    label: 'File',
+    submenu: [{ label: 'Print…', accelerator: 'Cmd+P', click: () => hooks.print() }]
+  }
+
+  // Edit → Substitutions on a Mac: the system's own switches for the text box being typed in.
+  const substitutions: MenuItemConstructorOptions = {
+    label: 'Substitutions',
+    submenu: [{ role: 'showSubstitutions' }, sep, { role: 'toggleSmartQuotes' }, { role: 'toggleSmartDashes' }, { role: 'toggleTextReplacement' }]
   }
 
   const edit: MenuItemConstructorOptions = {
@@ -63,7 +83,8 @@ export function menuTemplate(platform: NodeJS.Platform, packaged: boolean, hooks
       ...(mac ? ([{ role: 'pasteAndMatchStyle' }] as MenuItemConstructorOptions[]) : []),
       { role: 'delete' },
       sep,
-      { role: 'selectAll' }
+      { role: 'selectAll' },
+      ...(mac ? [sep, substitutions] : [])
     ]
   }
 
@@ -94,5 +115,5 @@ export function menuTemplate(platform: NodeJS.Platform, packaged: boolean, hooks
     ]
   }
 
-  return mac ? [appMenu, edit, view, windowMenu, help] : [file, edit, view, help]
+  return mac ? [appMenu, macFile, edit, view, windowMenu, help] : [file, edit, view, help]
 }

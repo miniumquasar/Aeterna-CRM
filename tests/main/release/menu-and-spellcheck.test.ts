@@ -1,6 +1,11 @@
 /**
  * The app's menu (plain data), how its actions reach the screens, and the
  * offline spelling checker.
+ *
+ * P9.71c: the Mac's menu bar gains File → Print… and Edit → Substitutions and
+ * loses Services, and nothing on it hands selected text to another program
+ * (OD-137 (a)); Windows' menu is pinned by a snapshot of its labels, roles and
+ * accelerators taken before that change.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,12 +17,14 @@ import { SUPPORT_MAILTO, menuTemplate, type MenuRoute } from '@main/release/menu
 import { DICTIONARY_FILE, OFFLINE_DOWNLOAD_URL, dictionaryPlan, installDictionary, installOfflineSpellCheck, type SpellCheckSession } from '@main/release/spellcheck'
 import { isAllowedExternalUrl } from '@main/app/external-links'
 import { installAppMenu } from '@main/app/menu'
+import { createMemoryLogger, log, setAppLogger } from '@main/app/logger'
 import { tapEvents } from '@main/events'
 
 /** A stand-in main window and menu: installAppMenu hands its template to Menu. */
 const fake = vi.hoisted(() => ({
   template: [] as MenuItemConstructorOptions[],
   calls: [] as string[],
+  printed: [] as Array<{ options: unknown; done: (printed: boolean, reason: string) => void }>,
   window: {
     isDestroyed: () => false,
     show: () => fake.calls.push('show'),
@@ -25,7 +32,8 @@ const fake = vi.hoisted(() => ({
       getURL: () => 'app://aeterna/index.html',
       focus: () => fake.calls.push('focus'),
       executeJavaScript: () => fake.calls.push('executeJavaScript'),
-      sendInputEvent: () => fake.calls.push('sendInputEvent')
+      sendInputEvent: () => fake.calls.push('sendInputEvent'),
+      print: (options: unknown, done: (printed: boolean, reason: string) => void) => fake.printed.push({ options, done })
     }
   }
 }))
@@ -40,11 +48,39 @@ function items(menu: MenuItemConstructorOptions[]): MenuItemConstructorOptions[]
   return menu.flatMap((m) => [m, ...(Array.isArray(m.submenu) ? items(m.submenu) : [])])
 }
 
+/** A menu's labels, roles, accelerators and separators, in order: what a person sees and the keys that work. */
+function projection(menu: MenuItemConstructorOptions[]): unknown[] {
+  return menu.map((i) => {
+    const o: Record<string, unknown> = {}
+    for (const key of ['label', 'role', 'accelerator', 'type', 'registerAccelerator'] as const) if (i[key] !== undefined) o[key] = i[key]
+    if (Array.isArray(i.submenu)) o.submenu = projection(i.submenu)
+    return o
+  })
+}
+
+/** Windows' menu as it was before P9.71c (packaged, and run from source), taken from 3fe6939's menuTemplate('win32', …). */
+const WINDOWS_MENU_BEFORE = {
+  packaged: '[{"label":"&File","submenu":[{"label":"Settings","accelerator":"Ctrl+,"},{"type":"separator"},{"label":"E&xit","role":"quit"}]},{"label":"&Edit","submenu":[{"role":"undo"},{"role":"redo"},{"type":"separator"},{"role":"cut"},{"role":"copy"},{"role":"paste"},{"role":"delete"},{"type":"separator"},{"role":"selectAll"}]},{"label":"&View","submenu":[{"label":"Go to…","accelerator":"CmdOrCtrl+K","registerAccelerator":false},{"type":"separator"},{"label":"Actual size","role":"resetZoom"},{"label":"Zoom in","role":"zoomIn"},{"label":"Zoom out","role":"zoomOut"},{"type":"separator"},{"label":"Full screen","role":"togglefullscreen"}]},{"label":"&Help","role":"help","submenu":[{"label":"Guides and help"},{"label":"Contact support…"},{"label":"Download page"},{"type":"separator"},{"label":"About AETERNA CRM"}]}]',
+  fromSource: '[{"label":"&File","submenu":[{"label":"Settings","accelerator":"Ctrl+,"},{"type":"separator"},{"label":"E&xit","role":"quit"}]},{"label":"&Edit","submenu":[{"role":"undo"},{"role":"redo"},{"type":"separator"},{"role":"cut"},{"role":"copy"},{"role":"paste"},{"role":"delete"},{"type":"separator"},{"role":"selectAll"}]},{"label":"&View","submenu":[{"label":"Go to…","accelerator":"CmdOrCtrl+K","registerAccelerator":false},{"type":"separator"},{"label":"Actual size","role":"resetZoom"},{"label":"Zoom in","role":"zoomIn"},{"label":"Zoom out","role":"zoomOut"},{"type":"separator"},{"label":"Full screen","role":"togglefullscreen"},{"type":"separator"},{"role":"reload"},{"role":"toggleDevTools"}]},{"label":"&Help","role":"help","submenu":[{"label":"Guides and help"},{"label":"Contact support…"},{"label":"Download page"},{"type":"separator"},{"label":"About AETERNA CRM"}]}]'
+}
+
+/** Runs `fn` with process.platform reading as `platform`. */
+function onPlatform<T>(platform: NodeJS.Platform, fn: () => T): T {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+  Object.defineProperty(process, 'platform', { ...real, value: platform })
+  try {
+    return fn()
+  } finally {
+    Object.defineProperty(process, 'platform', real)
+  }
+}
+
 describe('the app’s menu', () => {
   const went: MenuRoute[] = []
   const opened: string[] = []
   let goTos = 0
-  const hooks = { goTo: (r: MenuRoute) => went.push(r), openGoTo: () => (goTos += 1), openExternal: (u: string) => opened.push(u) }
+  let prints = 0
+  const hooks = { goTo: (r: MenuRoute) => went.push(r), openGoTo: () => (goTos += 1), openExternal: (u: string) => opened.push(u), print: () => (prints += 1) }
 
   it('has no reload or developer tools in a packaged build, on any platform', () => {
     for (const platform of ['win32', 'darwin', 'linux'] as const) {
@@ -80,6 +116,48 @@ describe('the app’s menu', () => {
     expect(isAllowedExternalUrl(SUPPORT_MAILTO)).toBe(true)
     expect(isAllowedExternalUrl(DOWNLOAD_PAGE)).toBe(true)
   })
+
+  it('is on Windows exactly what it was before the Mac’s menu changed (P9.71c)', () => {
+    expect(JSON.stringify(projection(menuTemplate('win32', true, hooks)))).toBe(WINDOWS_MENU_BEFORE.packaged)
+    expect(JSON.stringify(projection(menuTemplate('win32', false, hooks)))).toBe(WINDOWS_MENU_BEFORE.fromSource)
+    expect(items(menuTemplate('win32', true, hooks)).map((i) => i.label)).not.toContain('Print…')
+  })
+
+  it('on a Mac is the app’s menu, File, Edit, View, Window and Help, with Print… alone in File (P9.71c)', () => {
+    const menu = menuTemplate('darwin', true, hooks)
+    expect(menu.map((m) => m.label ?? m.role)).toEqual([PRODUCT_NAME, 'File', 'Edit', 'View', 'windowMenu', 'Help'])
+    expect(projection(menu[1].submenu as MenuItemConstructorOptions[])).toEqual([{ label: 'Print…', accelerator: 'Cmd+P' }])
+    const print = items(menu).find((i) => i.label === 'Print…')
+    ;(print?.click as unknown as () => void)()
+    expect(prints).toBe(1)
+    // The one window has no Close item on ⌘W.
+    expect(items(menu).map((i) => i.accelerator).filter((a) => a && /W$/i.test(a))).toEqual([])
+  })
+
+  it('on a Mac has Edit → Substitutions with the system’s own switches, and no Speech (P9.71c)', () => {
+    const edit = menuTemplate('darwin', true, hooks)[2]
+    expect(edit.label).toBe('Edit')
+    const subs = (edit.submenu as MenuItemConstructorOptions[]).find((i) => i.label === 'Substitutions')
+    expect(projection(subs?.submenu as MenuItemConstructorOptions[])).toEqual([
+      { role: 'showSubstitutions' },
+      { type: 'separator' },
+      { role: 'toggleSmartQuotes' },
+      { role: 'toggleSmartDashes' },
+      { role: 'toggleTextReplacement' }
+    ])
+    expect((edit.submenu as MenuItemConstructorOptions[]).map((i) => i.label)).not.toContain('Speech')
+  })
+
+  it('on a Mac hands selected text to no other program: no Services, Look Up, Share or Speech anywhere (P9.71c, OD-137 (a))', () => {
+    for (const packaged of [true, false]) {
+      const menu = menuTemplate('darwin', packaged, hooks)
+      const roles = items(menu).map((i) => i.role)
+      for (const role of ['services', 'lookUp', 'shareMenu', 'startSpeaking', 'stopSpeaking']) expect(roles).not.toContain(role)
+      // The app's own menu keeps Hide, Hide Others, Show All and Quit, with no separator left doubled where Services was.
+      const app = menu[0].submenu as MenuItemConstructorOptions[]
+      expect(app.map((i) => i.role ?? i.label ?? i.type)).toEqual([`About ${PRODUCT_NAME}`, 'separator', 'Settings…', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'])
+    }
+  })
 })
 
 describe('the menu’s actions reach the screens as typed events', () => {
@@ -104,6 +182,27 @@ describe('the menu’s actions reach the screens as typed events', () => {
     expect(seen[1][1]).toEqual({ route: 'about' })
     expect(typeof (seen[2][1] as { at: unknown }).at).toBe('string')
     expect(fake.calls).toEqual(['show', 'show', 'show', 'focus'])
+  })
+
+  it('on a Mac prints the main window’s screen through the system’s dialog, and logs a print that fails but not one cancelled (P9.71c)', () => {
+    onPlatform('darwin', () => installAppMenu(true))
+    const before = log()
+    const memory = createMemoryLogger()
+    setAppLogger(memory)
+    try {
+      const print = items(fake.template).find((i) => i.label === 'Print…')
+      ;(print?.click as unknown as () => void)()
+      expect(fake.printed.map((p) => p.options)).toEqual([{ silent: false, printBackground: true }])
+      fake.printed[0].done(true, '')
+      fake.printed[0].done(false, 'cancelled')
+      expect(memory.lines).toEqual([])
+      fake.printed[0].done(false, 'failed')
+      expect(memory.lines).toHaveLength(1)
+      expect(memory.lines[0]).toMatch(/ WARN The screen couldn’t be printed: failed\.$/)
+    } finally {
+      setAppLogger(before)
+      fake.printed.length = 0
+    }
   })
 })
 

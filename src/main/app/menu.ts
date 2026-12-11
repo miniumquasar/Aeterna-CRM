@@ -26,6 +26,9 @@ function appWindow(): BrowserWindow | null {
 /**
  * The menu's actions reach the screens as typed events (src/shared/ipc/events.ts,
  * menu.goTo and menu.openGoTo); the shell opens the screen or Go to… (D-08).
+ * The Mac's File → Print… prints the main window's screen through the
+ * system's print dialog (P9.71c); a print that fails, rather than one the
+ * person cancels, is logged.
  */
 export function installAppMenu(isPackaged: boolean): void {
   const template = menuTemplate(process.platform, isPackaged, {
@@ -42,7 +45,14 @@ export function installAppMenu(isPackaged: boolean): void {
       win.webContents.focus()
       emitEvent('menu.openGoTo', { at: new Date().toISOString() })
     },
-    openExternal: (url) => openExternalIfAllowed(url, log())
+    openExternal: (url) => openExternalIfAllowed(url, log()),
+    print: () => {
+      const win = appWindow()
+      if (!win) return
+      win.webContents.print({ silent: false, printBackground: true }, (printed, reason) => {
+        if (!printed && !/cancel/i.test(reason)) log().warn(`The screen couldn’t be printed: ${reason}.`)
+      })
+    }
   })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
