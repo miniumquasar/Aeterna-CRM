@@ -1,6 +1,7 @@
 /**
  * Entering a licence key, drawn: the box to paste it into, with its sentence
- * under it, Check key and Paste key, the footnote for a copy run from source,
+ * under it, Check key and Paste key (not on a Mac, where the hint says to
+ * press ⌘V instead), the footnote for a copy run from source,
  * and the key once checked (who it names, the days it covers, whether it is
  * for this PC only, a firm name that differs or a development key) with
  * Enter key and Cancel. Visual only (CLAUDE.md, State Separation; 03_UI_Spec
@@ -15,6 +16,10 @@ import { Field, GlassButton, GlassPanel, Reference, TextArea } from '@renderer/c
 import { cx } from '@renderer/lib/cx'
 import type { KeyEntryState } from './useKeyEntry'
 import { covers } from './words'
+
+/** The box's hint where Paste key is offered (everywhere but a Mac), and on a Mac, where ⌘V pastes into the box. */
+const KEY_HINT = 'Paste the whole key from Bitopi’s email. Capitals, spaces, dashes and line breaks don’t matter.'
+const KEY_HINT_MAC = 'Copy the whole key from Bitopi’s email. Press ⌘V to paste the key. Capitals, spaces, dashes and line breaks don’t matter.'
 
 export function KeyEntryView({
   boxRef,
@@ -32,6 +37,7 @@ export function KeyEntryView({
   rightLength,
   check,
   checking,
+  pasteOffered,
   paste,
   pasting,
   preview,
@@ -41,7 +47,7 @@ export function KeyEntryView({
 }: KeyEntryState): JSX.Element {
   return (
     <div className={cx('flex flex-col gap-4', className)}>
-      <Field label="Licence key" hint="Paste the whole key from Bitopi’s email. Capitals, spaces, dashes and line breaks don’t matter." error={error}>
+      <Field label="Licence key" hint={pasteOffered ? KEY_HINT : KEY_HINT_MAC} error={error}>
         <TextArea
           ref={boxRef}
           value={text}
@@ -63,9 +69,11 @@ export function KeyEntryView({
           <GlassButton variant="primary" icon={KeyRound} onClick={check} loading={checking} data-testid="licence-check">
             Check key
           </GlassButton>
-          <GlassButton icon={ClipboardPaste} onClick={paste} loading={pasting}>
-            Paste key
-          </GlassButton>
+          {pasteOffered && (
+            <GlassButton icon={ClipboardPaste} onClick={paste} loading={pasting}>
+              Paste key
+            </GlassButton>
+          )}
           {rightLength && <span className="text-xs text-fg-subtle">The right length for a key. Check it to see who it names.</span>}
         </div>
       )}

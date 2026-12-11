@@ -9,7 +9,9 @@
  * the checked key. Its channels:
  *  - `licence.clipboardKey` (Paste key) reads a key off the clipboard, even
  *    out of a whole email, puts it in the box and checks it at once; with no
- *    key there it says so under the box;
+ *    key there it says so under the box. Not offered on a Mac (P9.76h,
+ *    M-029): the main process reading the clipboard raises macOS's paste
+ *    alert, so the box's hint says to press ⌘V into it instead;
  *  - `licence.check` (Check key, or Enter in the box once the key's
  *    characters and length could be a whole key) shows who the key names and
  *    the days it covers before anything changes, and moves the focus to
@@ -32,6 +34,7 @@ import { formatCivilDate } from '@shared/domain/dates'
 import { keyShape, keyShapeProblem } from '@shared/domain/licence-keys'
 import { toast } from '@renderer/stores/toast'
 import { useApiMutation, type ApiCallError } from '@renderer/lib/api'
+import { isMac } from '@renderer/lib/platform'
 import { useReducedMotion } from '@renderer/theme'
 
 /** What entering a key changes: the licence's status, its keys, and the title bar's details. */
@@ -75,6 +78,8 @@ export interface KeyEntryState {
   /** Check key. */
   check: () => void
   checking: boolean
+  /** Whether Paste key is offered: not on a Mac, where the main process reading the clipboard raises macOS's paste alert; there the hint says to press ⌘V. */
+  pasteOffered: boolean
   /** Paste key. */
   paste: () => void
   pasting: boolean
@@ -192,6 +197,7 @@ export function useKeyEntry({ onEntered, firstFocus = false, development = false
     rightLength: shape.kind === 'complete' && !error,
     check,
     checking: checkKey.isPending,
+    pasteOffered: !isMac(),
     paste: () => clipboard.mutate(undefined),
     pasting: clipboard.isPending,
     preview,
