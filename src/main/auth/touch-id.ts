@@ -196,11 +196,16 @@ export async function touchIdSetting(db: Db, actor: Actor): Promise<TouchIdSetti
   return { available, on: available && touchIdChosen(db, actor.id) }
 }
 
-/** The person turns it on (where macOS can ask) or off, for themselves, on this Mac; audited. */
-export async function setTouchIdChoice(db: Db, actor: Actor, input: unknown, now: Date): Promise<TouchIdSetting> {
+/**
+ * The person turns it on (where macOS can ask) or off, for themselves, on this
+ * Mac; audited. `available` is the caller's own reading of touchIdAvailable(),
+ * the one it asked for the password on, so a single reading decides both
+ * (P9.68p); without it, it is read here.
+ */
+export async function setTouchIdChoice(db: Db, actor: Actor, input: unknown, now: Date, reading?: boolean): Promise<TouchIdSetting> {
   const on = record(input).on
   if (typeof on !== 'boolean') throw invalid('Choose whether Touch ID signs you back in.', 'on')
-  const available = await touchIdAvailable()
+  const available = reading ?? (await touchIdAvailable())
   if (on && !available) throw new UserFacingError('unavailable', TOUCH_ID_UNAVAILABLE)
   if (!onMac()) return { available: false, on: false }
   const was = touchIdChosen(db, actor.id)
@@ -287,6 +292,14 @@ export interface TouchIdSignedIn extends SignedIn {
   at: Date
 }
 
+/** The calling window, as a sign-in by Touch ID needs it (src/main/ipc/auth.ts; P9.68p). */
+export interface TouchIdWindow {
+  /** True while the window has a session: someone signed in on it by another route while macOS asked. */
+  signedIn(): boolean
+  /** Binds the new session to the window; called as soon as it starts, with nothing awaited between. */
+  bind(signed: TouchIdSignedIn): void
+}
+
 /**
  * Asks macOS for Touch ID and, when the person is recognised, starts a new
  * session for the same person, recorded with TOUCH_ID_SIGN_IN_DETAIL. Refused
@@ -294,8 +307,11 @@ export interface TouchIdSignedIn extends SignedIn {
  * and with TOUCH_ID_FAILED when the prompt fails; neither counts towards the lock.
  * `clock` is read before macOS asks and again when it answers: everything after
  * the prompt (the re-check and the new session) uses the second reading.
+ * With `window`, a session that appeared on it while macOS asked keeps its
+ * place and nothing is recorded, and the new session is bound to it at once,
+ * so a second call at the same time finds it signed in (P9.68p).
  */
-export async function signInWithTouchId(db: Db, senderId: number, clock: () => Date): Promise<TouchIdSignedIn> {
+export async function signInWithTouchId(db: Db, senderId: number, clock: () => Date, window?: TouchIdWindow): Promise<TouchIdSignedIn> {
   if (!(await touchIdOffer(db, senderId, clock()))) throw invalid(TOUCH_ID_NOT_OFFERED)
   try {
     await current().prompt(TOUCH_ID_REASON)
@@ -307,7 +323,10 @@ export async function signInWithTouchId(db: Db, senderId: number, clock: () => D
   const at = clock()
   const person = idleSignedOutPerson(db, senderId, at)
   if (!person || !touchIdChosen(db, person.id)) throw invalid(TOUCH_ID_NOT_OFFERED)
+  if (window?.signedIn()) throw invalid(TOUCH_ID_NOT_OFFERED)
   const sessionId = db.transaction(() => startSession(db, person, at, TOUCH_ID_SIGN_IN_DETAIL))()
   const actor: Actor = { id: person.id, username: person.username, name: person.name, role: person.role }
-  return { actor, sessionId, at }
+  const signed: TouchIdSignedIn = { actor, sessionId, at }
+  window?.bind(signed)
+  return signed
 }

@@ -140,14 +140,13 @@ export function registerAuthHandlers(): void {
 
   handle('touchId.signIn', async (_req, ctx) => {
     if (ctx.session.id) throw invalid(TOUCH_ID_NOT_OFFERED)
-    // The time is read again when macOS answers (P9.68m): the new session starts then.
-    const { actor, sessionId, at } = await signInWithTouchId(ctx.db, ctx.senderId, () => ctx.now())
-    // Someone signed in on this window by another route while macOS asked: theirs stands.
-    if (ctx.session.id) {
-      finishSession(ctx.db, sessionId, 'signed_out', at)
-      throw invalid(TOUCH_ID_NOT_OFFERED)
-    }
-    bindNewSession(ctx, sessionId, actor.id, at, false)
+    // The time is read again when macOS answers (P9.68m): the new session starts then. The window is bound
+    // as it starts, with nothing awaited between (P9.68p): a session that appeared on the window while macOS
+    // asked keeps its place, and a second call at the same time is refused before anything is recorded.
+    const { actor } = await signInWithTouchId(ctx.db, ctx.senderId, () => ctx.now(), {
+      signedIn: () => !!ctx.session.id,
+      bind: ({ actor: person, sessionId, at }) => bindNewSession(ctx, sessionId, person.id, at, false)
+    })
     return authStatus(ctx.db, actor)
   })
 
@@ -198,9 +197,11 @@ export function registerAuthHandlers(): void {
 
   handle('touchId.setChoice', async (req, ctx) => {
     const actor = ctx.requireActor()
-    // Turning it on asks for the password first, where it can be turned on at all.
-    if (record(req).on === true && (await touchIdAvailable())) requireRecentReauth(ctx, 'turn on Touch ID')
-    return setTouchIdChoice(ctx.db, actor, req, ctx.now())
+    // Turning it on asks for the password first, where it can be turned on at all. One reading of whether
+    // macOS can ask decides both the password step and the save (P9.68p).
+    const available = await touchIdAvailable()
+    if (record(req).on === true && available) requireRecentReauth(ctx, 'turn on Touch ID')
+    return setTouchIdChoice(ctx.db, actor, req, ctx.now(), available)
   })
 
   // The second factor at sign-in (src/main/auth/totp.ts): the secret leaves the main process only in beginSecondFactor's answer.

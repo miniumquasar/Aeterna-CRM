@@ -5,7 +5,9 @@
  * ID opens no protected action; turning it on asks for the password first;
  * read-only refuses it (and the offer answers no, P9.68n); a window signed
  * in never asks macOS (P9.68n); the choice belongs to the person, so a
- * newcomer given a removed person's id inherits nothing (P9.68o); and on
+ * newcomer given a removed person's id inherits nothing (P9.68o); one
+ * reading of whether macOS can ask decides both the password step and the
+ * save, and two sign-ins at once on one window sign in once (P9.68p); and on
  * Windows every channel answers no without asking anything.
  */
 import { afterEach, describe, expect, it } from 'vitest'
@@ -23,14 +25,16 @@ afterEach(() => {
   setLicenceService(null)
 })
 
-function fakeSystem(o: { platform?: NodeJS.Platform; recognised?: boolean } = {}): TouchIdSystem & { asked: number; prompts: string[] } {
+/** A Mac (or, with platform, another system); `canPrompt` gives macOS's answers in turn, then yes. */
+function fakeSystem(o: { platform?: NodeJS.Platform; recognised?: boolean; canPrompt?: boolean[] } = {}): TouchIdSystem & { asked: number; prompts: string[] } {
+  const answers = [...(o.canPrompt ?? [])]
   const s = {
     platform: o.platform ?? 'darwin',
     asked: 0,
     prompts: [] as string[],
     async canPrompt() {
       s.asked += 1
-      return true
+      return answers.shift() ?? true
     },
     async prompt(reason: string) {
       s.prompts.push(reason)
@@ -162,6 +166,36 @@ describe('Touch ID’s channels on a Mac', () => {
     setLicenceService({ isReadOnly: () => true } as unknown as Parameters<typeof setLicenceService>[0])
     expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: false })
     expect(mac.prompts).toEqual([])
+  })
+
+  it('reads once whether macOS can ask when it is turned on: no, then yes, saves nothing without the password (P9.68p, pass 356 S-R2)', async () => {
+    const p = practice()
+    const mac = fakeSystem({ canPrompt: [false, true] })
+    await p.signIn('staff')
+    p.clock.advance(minutes(REAUTH_MINUTES) + 1000)
+    expect(await p.ipc.call('touchId.setChoice', { on: true })).toMatchObject({ ok: false, error: { code: 'unavailable' } })
+    expect(mac.asked).toBe(1)
+    expect(p.count(TOUCH_ID_ROWS)).toBe(0)
+    // Once macOS can ask, the password comes first.
+    expect(await p.ipc.call('touchId.setChoice', { on: true })).toMatchObject({ ok: false, error: { code: 'forbidden', field: REAUTH_REQUIRED_FIELD } })
+    expect(p.count(TOUCH_ID_ROWS)).toBe(0)
+  })
+
+  it('signs in once when asked twice at once on one window (P9.68p, pass 356 S-R3)', async () => {
+    const p = practice()
+    const mac = fakeSystem()
+    await p.signIn('staff')
+    await p.ipc.ok('touchId.setChoice', { on: true })
+    await goIdle(p)
+    const answers = await Promise.all([p.ipc.call('touchId.signIn', undefined), p.ipc.call('touchId.signIn', undefined)])
+    expect(answers.filter((a) => a.ok)).toHaveLength(1)
+    expect(answers.filter((a) => !a.ok)).toEqual([expect.objectContaining({ error: expect.objectContaining({ code: 'invalid', message: TOUCH_ID_NOT_OFFERED }) })])
+    expect(mac.prompts).toHaveLength(2)
+    // The one that lost wrote nothing: one Touch ID sign-in, one open session, none ended at once.
+    expect(p.count('SELECT count(*) AS n FROM sign_in_events WHERE detail = ?', TOUCH_ID_SIGN_IN_DETAIL)).toBe(1)
+    expect(p.count('SELECT count(*) AS n FROM sessions WHERE ended_at IS NULL')).toBe(1)
+    expect(p.count("SELECT count(*) AS n FROM sessions WHERE end_reason = 'signed_out'")).toBe(0)
+    expect(await p.ipc.ok('auth.status', undefined)).toMatchObject({ signedIn: true, actor: { id: p.users.staff.id } })
   })
 
   it('belongs to the person: a newcomer given a removed person’s id inherits nothing (P9.68o, pass 356 S-R1, T-R3)', async () => {
