@@ -192,7 +192,7 @@ Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/
 - **P9.59**, the network folder switched on: waits on A14 (an x86-64 Synology "Plus" NAS) and A15 (a spare Windows PC and a Mac).
   Its branch `feat/network-folders-on` merges only after the owner's Installer pass with two PCs on that NAS.
   (9 Dec 2026, OD-132.) It also waits on P9.69, the Mac Installer pass, and its pass includes the owner's Mac on the same share (way 2 on a Mac; 07 §62 row 13).
-- **P9.61 to P9.69**, block 9G, the Mac app: P9.61 to P9.68r, with their letters, need no one and are all ticked (P9.68h to P9.68r, Touch ID, on `feat/mac-touch-id`); P9.69, the Mac Installer pass, waits on 9G's Close and the owner's Mac (*Block 9G*). *(11 Dec 2026, pass 363, R-2)* Was: "P9.61 to P9.68c are code tasks that need no one".
+- **P9.61 to P9.69**, block 9G, the Mac app: P9.61 to P9.68s, with their letters, need no one and are all ticked (P9.68h to P9.68s, Touch ID, on `feat/mac-touch-id`; *(11 Dec 2026, P9.68s)* was "P9.68r"); P9.69, the Mac Installer pass, waits on 9G's Close and the owner's Mac (*Block 9G*). *(11 Dec 2026, pass 363, R-2)* Was: "P9.61 to P9.68c are code tasks that need no one".
   P9.60, the records, is ticked (`88f591f`). (9 Dec 2026, pass 347, R2.) Was: "**P9.60 to P9.69**, block 9G, the Mac app: P9.60 is the records;".
 
 The open stage steps (*Build order* → *Owner actions and stage steps*):
@@ -218,7 +218,7 @@ OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Tou
   its built-in Liquid Retina XDR panel (ProMotion, Display P3, the notch) and an external Pro Display XDR. *(11 Dec 2026, P9.68f)* The owner's update of 10 Dec 2026: the owner's words stay as quoted, but the Pro Display XDR is no longer the target.
   Apple replaced it with the Studio Display XDR and refreshed the Studio Display on 3 March 2026 (both 27-inch 5K); he is not known to own any external display; 9G recognises displays at run time (OD-132 (6)),
   so P9.67f's tests and wording cover the displays sold now, and the Pro Display XDR stays one display among others. His M4 Max drives up to four external displays; macOS 27 Golden Gate is current since 14 Sep 2026.
-  P9.62d, P9.67f, P9.67g, P9.68f and P9.68g were filed and built on `chore/merge-9g` for it. 52 tasks, P9.60 to P9.69 with their letters (`06_Plan.md` Phase 9, *9G*): 41 on `chore/merge-9g` and Touch ID's 11 on `feat/mac-touch-id`. *(11 Dec 2026, pass 363, R-2)* Was: "28 tasks", the count when P9.60 filed the block.
+  P9.62d, P9.67f, P9.67g, P9.68f and P9.68g were filed and built on `chore/merge-9g` for it. 53 tasks, P9.60 to P9.69 with their letters (`06_Plan.md` Phase 9, *9G*): 41 on `chore/merge-9g` and Touch ID's 12 on `feat/mac-touch-id` (*(11 Dec 2026, P9.68s)* was "52 tasks" and "Touch ID's 11"). *(11 Dec 2026, pass 363, R-2)* Was: "28 tasks", the count when P9.60 filed the block.
   Way 1 on a Mac is proved by P9.69; way 2 by P9.59's Installer pass with the Mac on A14's NAS, so P9.59 now depends on P9.69; way 3 after 9E and 9F. No buyer gets the Mac app before A13 (07 §42.4).
 - **Windows stays exactly as it is.** Every change is Mac-only packaging configuration or scripts, run-time code behind `process.platform === 'darwin'` or `html[data-platform='darwin']`,
   or a change on every platform whose Windows output a test pins; each task's *Acceptance* gives its Windows proof. 9G's code still ships in the Windows `app.asar`,
