@@ -683,6 +683,32 @@ describe('stored documents on a Mac (P9.73)', () => {
     expect(readFileSync(p.platform.openedPaths[0], 'utf8')).toBe('the accounts')
   })
 
+  it('drags a plain document from an earlier version out as a read-only copy too, never the stored file (P9.73u)', async () => {
+    setDocumentsKey(null)
+    const id = await stored('Old letter.pdf', 'stored in plain')
+    const storedFile = join(p.paths.documents, (p.db.prepare('SELECT rel_path FROM documents WHERE id = ?').get(id) as { rel_path: string }).rel_path)
+    expect(readFileSync(storedFile, 'utf8')).toBe('stored in plain')
+    await dragStoredDocument(p.db, staff, { id }, deps, 7)
+    expect(mac.drags).toHaveLength(1)
+    const [drag] = mac.drags
+    expect(drag.file).not.toBe(storedFile)
+    expect(basename(drag.file)).toBe('Old letter.pdf')
+    expect(basename(dirname(drag.file)).startsWith('aeterna-opened-')).toBe(true)
+    expect(isInside(p.paths.root, drag.file)).toBe(false)
+    expect(readFileSync(drag.file, 'utf8')).toBe('stored in plain')
+    if (process.platform !== 'win32') {
+      expect(statSync(drag.file).mode & 0o222).toBe(0)
+      expect(statSync(dirname(drag.file)).mode & 0o077).toBe(0)
+    }
+    // Removed with the opened copies after its half hour; the stored file stays as it was.
+    expect(removeOpenedCopies(OPENED_COPY_LIFETIME_MS, Date.now() + OPENED_COPY_LIFETIME_MS)).toBe(1)
+    expect(existsSync(drag.file)).toBe(false)
+    expect(readFileSync(storedFile, 'utf8')).toBe('stored in plain')
+    // documents.open still hands a plain file over where it is, as before.
+    expect(await p.ok('staff', 'documents.open', { id })).toEqual({ shownInFolder: false })
+    expect(p.platform.openedPaths).toEqual([storedFile])
+  })
+
   it('drags only a document the person may see, still in the documents folder, from a window still open', async () => {
     const theirs = await stored('Cedar budget.xlsx', 'cells', cedar)
     await expect(dragStoredDocument(p.db, staff, { id: theirs }, deps, 7)).rejects.toMatchObject({ code: 'forbidden' })

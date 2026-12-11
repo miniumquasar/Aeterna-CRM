@@ -268,12 +268,15 @@ export function markFailedMessage(fileName: string, platform: NodeJS.Platform): 
  * The file to hand to its app: a stored document decrypted into a private
  * temporary folder, marked as from the internet, read-only, under its own
  * name (so it opens in the right app); a plain file from an earlier version
- * is used where it is.
+ * is used where it is, unless `copyPlain` asks for a copy of it, which is
+ * then copied, marked and made read-only the same way (P9.73u: a drag out
+ * never hands over the stored file).
  */
-async function readableCopy(db: Db, row: DocRow, path: string): Promise<string> {
-  const keys = atRestKeys(db)
-  if (!(await isEncryptedAtRest(path))) return path
-  if (!keys) throw new UserFacingError('unavailable', KEY_UNREADABLE)
+async function readableCopy(db: Db, row: DocRow, path: string, copyPlain = false): Promise<string> {
+  const encrypted = await isEncryptedAtRest(path)
+  if (!encrypted && !copyPlain) return path
+  const keys = encrypted ? atRestKeys(db) : null
+  if (encrypted && !keys) throw new UserFacingError('unavailable', KEY_UNREADABLE)
   removeOpenedCopies(OPENED_COPY_LIFETIME_MS)
   const dir = mkdtempSync(join(tmpdir(), OPENED_PREFIX))
   const target = join(dir, safeFileName(row.file_name))
@@ -281,9 +284,13 @@ async function readableCopy(db: Db, row: DocRow, path: string): Promise<string> 
   try {
     const out = await open(target, 'wx', 0o600)
     try {
-      await decryptFile(keys, 'stored', path, async (plain) => {
-        await out.write(plain)
-      })
+      if (keys) {
+        await decryptFile(keys, 'stored', path, async (plain) => {
+          await out.write(plain)
+        })
+      } else {
+        await out.writeFile(await readFile(path))
+      }
     } finally {
       await out.close()
     }
@@ -535,14 +542,16 @@ export async function showDocumentInFolder(db: Db, actor: Actor, req: unknown, d
  * The copy documents.open hands to a document's app, for a document the
  * person may see: decrypted into a private temporary folder, marked as from
  * the internet, read-only, and removed half an hour later (readableCopy). A
- * Mac's drag out of the window hands over this copy (P9.73,
- * mac-documents.ts); opening and showing in the folder call readableCopy
- * themselves, as before.
+ * plain file from an earlier version, which documents.open hands over where
+ * it is, is copied here the same way, so this is always a copy, never the
+ * stored file (P9.73u). A Mac's drag out of the window hands over this copy
+ * (P9.73, mac-documents.ts); opening and showing in the folder call
+ * readableCopy themselves, as before.
  */
 export async function openedCopyFor(db: Db, actor: Actor, id: number, deps: DocumentDeps): Promise<{ path: string; fileName: string }> {
   const { row, path } = documentFor(db, actor, id, deps)
   if (!existsSync(path)) throw new UserFacingError('not_found', `“${row.file_name}” is missing from the documents folder. It may have been moved or deleted outside the app.`)
-  return { path: await readableCopy(db, row, path), fileName: row.file_name }
+  return { path: await readableCopy(db, row, path, true), fileName: row.file_name }
 }
 
 /** A stored document's client, name and category, for a person who may see that client (P9.73b). */
