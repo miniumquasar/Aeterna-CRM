@@ -449,7 +449,7 @@ A18 is closed: the checks run in the session (OD-131), and the account's billing
 - **A8:** keep the research bundle outside the repository.
 - **A11:** the two-PC part: two PCs sharing one OneDrive folder, for the cloud gate and 9F. The single-PC part ran for 9B on GitHub's Windows machine (pass 265) and for 9A on a real Windows 11 PC (pass 304, 23 November 2026).
 - **A12:** a solicitor confirms the privacy notice's wording for each way, the position on iCloud Drive, and the business cloud account with a data-processing agreement.
-- **A13:** an Apple Developer ID, for a signed, notarised Mac release, before any buyer gets the Mac app (07 §42.4); 9G's app, signed ad hoc, doesn't wait for it (OD-132).
+- **A13:** dropped on 11 Dec 2026 (OD-136): the owner won't buy it, and the Mac app ships ad hoc only. Was: an Apple Developer ID, for a signed, notarised Mac release, before any buyer gets the Mac app (07 §42.4); 9G's app, signed ad hoc, doesn't wait for it (OD-132).
   (9 Dec 2026.) Was: "an Apple Developer ID, before 9G."
 - **A14** and **A15:** a NAS (an x86-64 Synology "Plus", DS224+ class) and a spare Windows PC and a Mac, for P9.59's Installer pass.
   (9 Dec 2026, OD-132.) A15's Mac is the owner's MacBook Pro (M4 Max): first for P9.69's Mac Installer pass, then on the share in P9.59's.
