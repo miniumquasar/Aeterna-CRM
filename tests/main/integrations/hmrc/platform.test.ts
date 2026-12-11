@@ -37,6 +37,7 @@ vi.mock('electron', () => ({
 import {
   DEVICE_ID_REGISTRY_VALUE,
   DeviceIdUnavailable,
+  deviceIdMachinePath,
   deviceIdPath,
   electronHmrcPlatform,
   HmrcBrowserRefused,
@@ -50,6 +51,7 @@ import {
   readOrMakeDeviceId,
   regValue,
   setHmrcPlatform,
+  thisMacUuid,
   utcOffsetMinutes,
   type DeviceIdFiles
 } from '@main/integrations/hmrc/platform'
@@ -316,6 +318,127 @@ describe('the device id', () => {
   it('throws, rather than send an id that would change, when nothing can be kept', () => {
     expect(() => readOrMakeDeviceId({ platform: 'win32', env: WIN_ENV, home: 'C:\\Users\\jo', files: memoryFiles({}, { unwritable: true }), reg: fakeRegistry(null, { failWrite: true }), newId: () => ID_A })).toThrow(DeviceIdUnavailable)
     expect(() => readOrMakeDeviceId({ platform: 'darwin', env: {}, home: '/Users/jo', files: memoryFiles({}, { unwritable: true }), newId: () => ID_A })).toThrow(DeviceIdUnavailable)
+  })
+
+  describe('on a Mac moved to another (P9.76k)', () => {
+    const MAC_OLD = '0a1b2c3d-1111-4222-8333-444455556666'
+    const MAC_NEW = '9f8e7d6c-aaaa-4bbb-8ccc-ddddeeeeffff'
+    const HOME = '/Users/jo'
+    const PATH = deviceIdPath('darwin', {}, HOME)
+    const MACHINE = deviceIdMachinePath(PATH)
+    const onMac = (files: DeviceIdFiles, uuid: string | null | (() => string | null), o: { log?: { warn: (message: string, detail?: unknown) => void }; newId?: () => string } = {}): string =>
+      readOrMakeDeviceId({ platform: 'darwin', env: {}, home: HOME, files, machineUuid: typeof uuid === 'function' ? uuid : () => uuid, newId: o.newId ?? (() => ID_B), log: o.log })
+
+    it('notes the Mac beside the id it makes', () => {
+      const files = memoryFiles()
+      expect(onMac(files, MAC_OLD.toUpperCase(), { newId: () => ID_A })).toBe(ID_A)
+      expect(MACHINE).toBe(`${PATH}.machine`)
+      expect(files.held).toEqual({ [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` })
+    })
+
+    it('keeps the id on the same Mac, as after a macOS update, which keeps the UUID', () => {
+      const files = memoryFiles({ [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` })
+      const log = { warn: vi.fn() }
+      const newId = vi.fn(() => ID_B)
+      expect(onMac(files, MAC_OLD, { log, newId })).toBe(ID_A)
+      expect(onMac(files, MAC_OLD, { log, newId })).toBe(ID_A)
+      expect(newId).not.toHaveBeenCalled()
+      expect(log.warn).not.toHaveBeenCalled()
+      expect(files.held).toEqual({ [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` })
+    })
+
+    it('makes a fresh id, logged, when the id came from another Mac, and keeps it from then on', () => {
+      const files = memoryFiles({ [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` })
+      const log = { warn: vi.fn() }
+      expect(onMac(files, MAC_NEW, { log, newId: () => ID_B })).toBe(ID_B)
+      expect(files.held).toEqual({ [PATH]: `${ID_B}\n`, [MACHINE]: `${MAC_NEW}\n` })
+      expect(log.warn).toHaveBeenCalledTimes(1)
+      expect(log.warn.mock.calls[0][0]).toMatch(/made afresh: the one kept here was made on another Mac/)
+      // The next start on the new Mac keeps the new id.
+      expect(onMac(files, MAC_NEW, { log, newId: () => ID_A })).toBe(ID_B)
+      expect(log.warn).toHaveBeenCalledTimes(1)
+    })
+
+    it('notes this Mac and keeps an id made before the check, since it can’t be told where that was made', () => {
+      const files = memoryFiles({ [PATH]: `${ID_A}\n` })
+      expect(onMac(files, MAC_NEW)).toBe(ID_A)
+      expect(files.held[MACHINE]).toBe(`${MAC_NEW}\n`)
+    })
+
+    it('keeps the id and changes nothing when the Mac’s UUID can’t be read', () => {
+      for (const uuid of [null, '', () => { throw new Error('ioreg timed out') }] as const) {
+        const files = memoryFiles({ [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` })
+        expect(onMac(files, uuid)).toBe(ID_A)
+        expect(files.held).toEqual({ [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` })
+      }
+      const fresh = memoryFiles()
+      expect(onMac(fresh, null, { newId: () => ID_A })).toBe(ID_A)
+      expect(fresh.held).toEqual({ [PATH]: `${ID_A}\n` })
+    })
+
+    it('keeps the id, logged, when this Mac can’t be noted, so it never changes at every start', () => {
+      const held: Record<string, string> = { [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` }
+      const files: DeviceIdFiles = {
+        read: (path) => held[path] ?? null,
+        write: (path, text) => {
+          if (path === MACHINE) throw Object.assign(new Error('access denied'), { code: 'EACCES' })
+          held[path] = text
+        }
+      }
+      const log = { warn: vi.fn() }
+      expect(onMac(files, MAC_NEW, { log })).toBe(ID_A)
+      expect(onMac(files, MAC_NEW, { log })).toBe(ID_A)
+      expect(held).toEqual({ [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` })
+      expect(log.warn.mock.calls.map((c) => c[0])).toEqual([expect.stringMatching(/couldn’t be noted/), expect.stringMatching(/couldn’t be noted/)])
+    })
+
+    it('throws when the fresh id can’t be kept, and puts the other Mac back so the next start tries again', () => {
+      const held: Record<string, string> = { [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` }
+      const files: DeviceIdFiles = {
+        read: (path) => held[path] ?? null,
+        write: (path, text) => {
+          if (path === PATH) throw Object.assign(new Error('access denied'), { code: 'EACCES' })
+          held[path] = text
+        }
+      }
+      const newId = vi.fn(() => ID_B)
+      expect(() => onMac(files, MAC_NEW, { newId })).toThrow(DeviceIdUnavailable)
+      expect(newId).toHaveBeenCalledTimes(1)
+      expect(held).toEqual({ [PATH]: `${ID_A}\n`, [MACHINE]: `${MAC_OLD}\n` })
+    })
+
+    it('reads the UUID through licence/machine.ts’s ioreg reader, fed a fixture here', () => {
+      const runs: Array<[string, string[]]> = []
+      const exec = (file: string, args: string[]): string => {
+        runs.push([file, args])
+        return `+-o J616sAP  <class IOPlatformExpertDevice, id 0x100000110>\n    {\n      "IOPlatformUUID" = "${MAC_NEW.toUpperCase()}"\n    }\n`
+      }
+      expect(thisMacUuid({ exec })).toBe(MAC_NEW)
+      expect(runs).toEqual([['/usr/sbin/ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']]])
+      // An answer without the UUID is no UUID, not the reader's fallback of names.
+      expect(thisMacUuid({ exec: () => 'nothing here', names: () => ({ host: 'mac', user: 'jo' }) })).toBeNull()
+    })
+
+    it('Windows proof: on win32 (and Linux) the device id behaves as today, and no Mac is asked or noted', () => {
+      const machineUuid = vi.fn(() => MAC_NEW)
+      const files = memoryFiles()
+      const reg = fakeRegistry()
+      const log = { warn: vi.fn() }
+      expect(readOrMakeDeviceId({ platform: 'win32', env: WIN_ENV, home: 'C:\\Users\\jo', files, reg, log, newId: () => ID_A, machineUuid })).toBe(ID_A)
+      expect(readOrMakeDeviceId({ platform: 'win32', env: WIN_ENV, home: 'C:\\Users\\jo', files, reg, log, newId: () => ID_B, machineUuid })).toBe(ID_A)
+      expect(Object.keys(files.held).map((k) => k.replace(/\\/g, '/'))).toEqual([WIN_PATH.replace(/\\/g, '/')])
+      // A device id file and a stray .machine file naming another computer change nothing off a Mac.
+      const winPath = deviceIdPath('win32', WIN_ENV, 'C:\\Users\\jo')
+      const moved = memoryFiles({ [winPath]: `${ID_A}\n`, [deviceIdMachinePath(winPath)]: `${MAC_OLD}\n` })
+      expect(readOrMakeDeviceId({ platform: 'win32', env: WIN_ENV, home: 'C:\\Users\\jo', files: moved, reg, newId: () => ID_B, machineUuid })).toBe(ID_A)
+      const linuxPath = deviceIdPath('linux', {}, '/home/jo')
+      const linux = memoryFiles({ [linuxPath]: `${ID_A}\n`, [deviceIdMachinePath(linuxPath)]: `${MAC_OLD}\n` })
+      expect(readOrMakeDeviceId({ platform: 'linux', env: {}, home: '/home/jo', files: linux, newId: () => ID_B, machineUuid })).toBe(ID_A)
+      expect(machineUuid).not.toHaveBeenCalled()
+      expect(reg.value).toBeNull()
+      expect(log.warn).not.toHaveBeenCalled()
+      expect(deviceIdPath('win32', WIN_ENV, 'C:\\Users\\jo').replace(/\\/g, '/')).toBe('C:/ProgramData/Bitopi/AETERNA CRM/device-id')
+    })
   })
 
   it('is never the database’s install_id, and is made once per platform object', () => {

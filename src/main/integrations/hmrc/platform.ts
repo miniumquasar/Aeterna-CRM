@@ -37,6 +37,7 @@ import { dirname, posix, win32 } from 'node:path'
 import type * as ElectronApi from 'electron'
 import type { Logger } from '../../app/logger'
 import { isAllowedExternalUrl } from '../../app/external-links'
+import { readMachineIdentity, type MachineIdSources } from '../../licence/machine'
 import { REGISTRY_KEY, registrySink, runRegExe, type RegRunner } from '../../licence/store'
 import { HMRC_ENVIRONMENTS, HMRC_PROFILES } from './config'
 
@@ -270,6 +271,12 @@ export interface DeviceIdOptions {
   reg?: RegRunner
   log?: Pick<Logger, 'warn'>
   newId?: () => string
+  /**
+   * macOS only: this Mac's IOPlatformUUID, lower case, or null when it can't
+   * be read (P9.76k). Defaults to thisMacUuid(), licence/machine.ts's reader;
+   * tests hand in their own. Never asked on any other platform.
+   */
+  machineUuid?: () => string | null
 }
 
 /** The registry value of the per-user fallback, under the licence store's key. */
@@ -287,7 +294,9 @@ const asDeviceId = (text: string | null): string | null => {
  * Where the device id lives on this platform. Windows:
  * `%ProgramData%\Bitopi\AETERNA CRM\device-id`, readable by every Windows
  * user of the PC; macOS and Linux (development and test machines): a file
- * beside the licence store's outside copy (store.ts, `outsideCopy`).
+ * beside the licence store's outside copy (store.ts, `outsideCopy`). On a Mac
+ * a second file beside it names the Mac the id was made on
+ * (deviceIdMachinePath, P9.76k).
  */
 export function deviceIdPath(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string): string {
   if (platform === 'win32') return win32.join(env.ProgramData ?? env.PROGRAMDATA ?? 'C:\\ProgramData', 'Bitopi', 'AETERNA CRM', 'device-id')
@@ -297,6 +306,79 @@ export function deviceIdPath(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, 
 
 /** No device id could be read or kept on this PC; the collector decides what that means (§26.4). */
 export class DeviceIdUnavailable extends Error {}
+
+/** macOS: the file beside the device id that names the Mac it was made on (its IOPlatformUUID; P9.76k). */
+export const deviceIdMachinePath = (deviceIdFile: string): string => `${deviceIdFile}.machine`
+
+/**
+ * This Mac's IOPlatformUUID, lower case, through licence/machine.ts's reader
+ * (`/usr/sbin/ioreg` by its absolute path, fixed arguments and a timeout), or
+ * null when it can't be read and the reader falls back to the computer's and
+ * user's names. Run on a Mac only; tests give `exec` an ioreg fixture.
+ */
+export function thisMacUuid(sources: MachineIdSources = {}): string | null {
+  const identity = readMachineIdentity('darwin', sources)
+  return identity.source === 'os' ? identity.id.slice('darwin:'.length) : null
+}
+
+/** This Mac's UUID from the options' reader, or null when it can't be read (a passing failure changes nothing). */
+function macUuid(o: DeviceIdOptions): string | null {
+  try {
+    const uuid = (o.machineUuid ?? thisMacUuid)()?.trim().toLowerCase()
+    return uuid || null
+  } catch {
+    return null
+  }
+}
+
+/** Writes the Mac's UUID beside the device id; false, logged, when it can't. */
+function noteMac(files: DeviceIdFiles, path: string, uuid: string, log: DeviceIdOptions['log']): boolean {
+  try {
+    files.write(deviceIdMachinePath(path), `${uuid}\n`)
+    return true
+  } catch (err) {
+    log?.warn(`The Mac HMRC’s device id was made on couldn’t be noted beside ${path}.`, err)
+    return false
+  }
+}
+
+/**
+ * macOS (P9.76k, M-184): the device id file sits in ~/Library, which moves to
+ * a new Mac with Migration Assistant or a Time Machine restore, so the new Mac
+ * would send the old one's id. The IOPlatformUUID of the Mac it was made on is
+ * kept beside it ('<device-id path>.machine'): the same UUID keeps the id (a
+ * macOS update doesn't change it), and another Mac's makes a fresh id for
+ * this one, logged. With no UUID noted yet (an id made before this check) this
+ * Mac's is noted and the id kept; when the UUID can't be read or noted, the id
+ * is kept and nothing changes, so it never changes on every start.
+ */
+function keptOnThisMac(o: DeviceIdOptions, files: DeviceIdFiles, path: string, held: string, newId: () => string): string {
+  const mac = macUuid(o)
+  if (!mac) return held
+  let noted: string | null
+  try {
+    noted = files.read(deviceIdMachinePath(path))?.trim().toLowerCase() || null
+  } catch {
+    return held
+  }
+  if (noted === mac) return held
+  if (!noted) {
+    noteMac(files, path, mac, o.log)
+    return held
+  }
+  // Another Mac's id. This Mac is noted first: if it can't be, the id is kept rather than made again at every start.
+  if (!noteMac(files, path, mac, o.log)) return held
+  const id = newId()
+  try {
+    files.write(path, `${id}\n`)
+  } catch (err) {
+    // Put the other Mac back, so the next start tries again.
+    noteMac(files, path, noted, o.log)
+    throw new DeviceIdUnavailable(`The device id couldn’t be kept at ${path}.`, { cause: err })
+  }
+  o.log?.warn('HMRC’s device id was made afresh: the one kept here was made on another Mac (moved with this account’s files), and each device sends its own.')
+  return id
+}
 
 /**
  * The device id: read from its file; if there is none, made once and
@@ -312,12 +394,14 @@ export function readOrMakeDeviceId(o: DeviceIdOptions): string {
   const newId = o.newId ?? randomUUID
   const path = deviceIdPath(o.platform, o.env, o.home)
   let primaryError: unknown = null
+  let held: string | null = null
   try {
-    const held = asDeviceId(files.read(path))
-    if (held) return held
+    held = asDeviceId(files.read(path))
   } catch (err) {
     primaryError = err
   }
+  // macOS: checked outside the read's try, so a failure to keep a fresh id is thrown as it is (P9.76k).
+  if (held) return o.platform === 'darwin' ? keptOnThisMac(o, files, path, held, newId) : held
   const fallback = o.platform === 'win32' ? registrySink(REGISTRY_KEY, DEVICE_ID_REGISTRY_VALUE, o.reg ?? runRegExe) : null
   const inFallback = (() => {
     try {
@@ -330,9 +414,14 @@ export function readOrMakeDeviceId(o: DeviceIdOptions): string {
   if (primaryError === null) {
     try {
       files.write(path, `${id}\n`)
-      return id
     } catch (err) {
       primaryError = err
+    }
+    if (primaryError === null) {
+      // macOS: the Mac it is made on is noted beside it (P9.76k); a Mac whose UUID can't be read notes nothing.
+      const mac = o.platform === 'darwin' ? macUuid(o) : null
+      if (mac) noteMac(files, path, mac, o.log)
+      return id
     }
   }
   if (!fallback) throw new DeviceIdUnavailable(`The device id couldn’t be kept at ${path}.`, { cause: primaryError })
