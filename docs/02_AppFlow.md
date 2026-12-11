@@ -520,7 +520,7 @@ Source: `src/renderer/src/components/layout/AppShell.tsx`, `TitleBar.tsx`, `Side
 
 | Shortcut | Effect | Where |
 |---|---|---|
-| Ctrl K | Open or close Go to…. *(10 Dec 2026, P9.65, OD-132)* On a Mac the key is ⌘K; a chord with Ctrl fires no shortcut there, so Ctrl+K stays the Mac's own key | `AppShell.tsx`; since P9.65 `lib/hooks.ts`, `lib/platform.ts` |
+| Ctrl K | Open or close Go to…. *(10 Dec 2026, P9.65, OD-132)* On a Mac the key is ⌘K; a chord with Ctrl fires no shortcut there, so Ctrl+K stays the Mac's own key. *(10 Dec 2026, P9.65c, pass 350)* On a Mac ⌘K belongs to the View menu's Go to… (macOS ignores the item's `registerAccelerator: false`), so the page leaves the key to the menu and the menu's `menu.openGoTo` opens or closes Go to… there; on Windows and Linux the menu's item only opens it and the page's Ctrl+K toggles it, as before | `AppShell.tsx`; since P9.65 `lib/hooks.ts`, `lib/platform.ts` |
 | Alt ← / Alt → ; mouse buttons 3 / 4 | Back / forward (not while a dialog is open). *(10 Dec 2026, P9.65a, OD-132)* On a Mac ⌘[ and ⌘] do the same, except while typing in a field; off a Mac they are not bound | `AppShell.tsx`; the keys are in `useAppShell.ts` |
 | `/` | Focus the search box | Clients, Tasks, Deadlines |
 | `n` | Clients: open Add a client; Tasks: focus the quick-add box (not in read-only, not in a dialog) | `ClientsScreen.tsx`, `TasksScreen.tsx` |

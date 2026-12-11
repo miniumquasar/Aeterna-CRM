@@ -11,8 +11,8 @@
  * button opens the Assistant screen.
  *
  * It also gives Go to…'s shortcut as this platform shows it (lib/platform.ts,
- * asked at each draw): Ctrl and K, or ⌘ and K on a Mac, where ⌘K is the key
- * that opens it (lib/hooks.ts).
+ * asked at each draw): Ctrl and K, or ⌘ and K on a Mac, where ⌘K is the View
+ * menu's key for Go to…, which opens and closes it (useAppShell.ts, P9.65c).
  *
  *   <TitleBarView {...useTitleBar(firmName)} onOpenPalette={onOpenPalette} />
  */

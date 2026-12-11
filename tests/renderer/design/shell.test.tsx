@@ -17,7 +17,7 @@
  * — and back and forward by keyboard: ⌘[ and ⌘] on a Mac only, never from a
  * field or under a dialog, and Alt+← / Alt+→ everywhere (block 9G) — and the
  * key the title bar shows for Go to…: Ctrl K, or ⌘K on a Mac, each the key
- * that opens it there.
+ * that opens and closes it there (on a Mac through the View menu, P9.65c).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -368,7 +368,8 @@ describe('back and forward by keyboard', () => {
     press({ key: '[', metaKey: true })
     expect(at()).toBe('settings')
 
-    press({ key: 'k', metaKey: true }) // Go to… is a dialog
+    // Go to… is a dialog; on a Mac ⌘K reaches it through the View menu (P9.65c), so the title bar's button opens it here.
+    fireEvent.click(within(screen.getByTestId('title-bar')).getByRole('button', { name: 'Go to a client or a screen' }))
     await screen.findByRole('dialog', { name: 'Go to a client or a screen' })
     press({ key: '[', metaKey: true })
     press({ key: ']', metaKey: true })
@@ -400,9 +401,25 @@ describe('Go to…’s shortcut in the title bar', () => {
   const GO_TO = 'Go to a client or a screen'
 
   /** The title bar's Go to… on a platform (undefined: none set, as in the tests above): its button, the keys its hint shows, and its markup. */
+  /** The menu's events as the main process sends them (src/main/app/menu.ts), for the cases below. */
+  const listeners = new Map<string, Set<(payload: unknown) => void>>()
+  const menuOpensGoTo = (): void => {
+    act(() => {
+      for (const l of listeners.get('menu.openGoTo') ?? []) l({ at: '2026-12-10T09:00:00Z' })
+    })
+  }
+
   function goToOn(platform: 'darwin' | 'win32' | 'linux' | undefined): { button: HTMLElement; keys: Array<string | null>; html: string } {
     if (platform) document.documentElement.dataset.platform = platform
-    window.aeterna = bridge()
+    const fake = bridge()
+    listeners.clear()
+    fake.on = ((event: string, listener: (payload: unknown) => void) => {
+      const set = listeners.get(event) ?? new Set()
+      set.add(listener)
+      listeners.set(event, set)
+      return () => set.delete(listener)
+    }) as AeternaBridge['on']
+    window.aeterna = fake
     render(withTheme(<AppShell actor={actor} firmName="Test Practice" />))
     const button = within(screen.getByTestId('title-bar')).getByRole('button', { name: GO_TO })
     const box = button.parentElement as HTMLElement
@@ -426,11 +443,29 @@ describe('Go to…’s shortcut in the title bar', () => {
     expect(mac.html.replace('aria-keyshortcuts="Meta+K"', 'aria-keyshortcuts="Control+K"').replace('>⌘</kbd>', '>Ctrl</kbd>')).toBe(win.html)
   })
 
-  it('opens Go to… with the key it shows: ⌘K on a Mac, where Ctrl+K is left to the Mac', async () => {
+  it('leaves ⌘K to the View menu on a Mac, whose Go to… opens it and then closes it, and Ctrl+K to the Mac', async () => {
     goToOn('darwin')
-    // Had Ctrl+K opened it, ⌘K would now close it again.
+    // macOS ignores the menu item's registerAccelerator: false, so the menu holds ⌘K; the page acts on neither key.
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     fireEvent.keyDown(window, { key: 'k', metaKey: true })
+    await waitFor(() => expect(listeners.get('menu.openGoTo')?.size).toBe(1))
+    expect(screen.queryByRole('dialog', { name: GO_TO })).toBeNull()
+    menuOpensGoTo()
+    await screen.findByRole('dialog', { name: GO_TO })
+    menuOpensGoTo()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: GO_TO })).toBeNull())
+  })
+
+  it('on Windows the menu’s Go to… only opens it, and Ctrl+K opens and closes it, as before', async () => {
+    goToOn('win32')
+    await waitFor(() => expect(listeners.get('menu.openGoTo')?.size).toBe(1))
+    menuOpensGoTo()
+    await screen.findByRole('dialog', { name: GO_TO })
+    menuOpensGoTo()
+    expect(screen.getByRole('dialog', { name: GO_TO })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: GO_TO })).toBeNull())
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     await screen.findByRole('dialog', { name: GO_TO })
   })
 
