@@ -22,6 +22,10 @@
  * (P2.2); P2.3 emptied it, and it stays empty (docs/06_Plan.md, rule 8): a
  * new channel must pass from the start, with the helpers in
  * src/main/ipc/input.ts.
+ *
+ * Security → Overview's Mac tile asks fileVaultState(), which on a Mac runs
+ * /usr/bin/fdesetup; this sweep tests input handling, not the tile, so it
+ * stands in as 'not-mac' and nothing is run on any machine (P9.76m, pass 361).
  */
 import { mkdtempSync, rmSync } from 'node:fs'
 import net from 'node:net'
@@ -29,6 +33,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type * as FileVault from '@main/app/filevault'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import { dataPathsFor, ensureDataFolders, setDataPaths } from '@main/app/paths'
 import { clearAllReauth, grantReauth } from '@main/auth/reauth'
@@ -45,6 +50,8 @@ import { setCommsPlatform, type CommsPlatform } from '@main/records/comms/platfo
 import { setNotifierPlatform } from '@main/services/notifier'
 import { actorFor, addClient, createTestDb } from '../helpers/db'
 import { createTestIpc, registerAllForTest } from '../helpers/ipc'
+
+vi.mock('@main/app/filevault', async (importOriginal) => ({ ...(await importOriginal<typeof FileVault>()), fileVaultState: () => 'not-mac' }))
 
 /**
  * The channels that answer some malformed input with `internal` (or throw)

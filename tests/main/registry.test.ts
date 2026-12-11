@@ -462,11 +462,15 @@ describe('the Mac’s alert sound for a refused action (P9.76c)', () => {
     const deps: RegistryDeps = {
       ...ipc.deps,
       platform: 'darwin',
-      beep: async () => {
-        await Promise.resolve()
-        await Promise.resolve()
-        order.push('beep')
-      }
+      // Finishes on a macrotask, as the real beep (which first awaits import('electron')) may: only an awaited beep
+      // comes before the answer (P9.76m, pass 361).
+      beep: () =>
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            order.push('beep')
+            resolve()
+          }, 0)
+        )
     }
     await dispatch(deps, ipc.senderId, 'system.ping', undefined).then(() => order.push('answer'))
     expect(order).toEqual(['beep', 'answer'])
