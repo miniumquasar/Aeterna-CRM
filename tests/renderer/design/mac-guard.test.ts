@@ -449,7 +449,7 @@ describe('P9.74a: half-point hairlines and squircle corners', () => {
       })
     }
     expect(shapes).toEqual(["mac.css: html[data-platform='darwin'] :is(.glass, .glass-panel, .btn, [aria-modal='true']):not(.rounded-full) → corner-shape: squircle"])
-    // What the selector hangs on: every button is a .btn, and a dialog's panel says it is modal.
+    // What the selector hangs on: every GlassButton is a .btn, and a dialog's panel says it is modal.
     expect(source('GlassButton.tsx')).toMatch(/primary: 'btn btn-primary'/)
     expect(source('Dialog.tsx')).toContain('aria-modal="true"')
   })

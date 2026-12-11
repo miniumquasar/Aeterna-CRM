@@ -9,10 +9,13 @@
  * without colour setting (P9.74d). It is kept beside the preferences, never
  * among them, so it never reaches the cache, the context or appearance.set,
  * and each appearance.osChanged asks for it again, so a change in System
- * Settings shows without a restart (P9.74e). Off a Mac the answer is the
- * preferences alone and the event asks for nothing.
+ * Settings shows without a restart if nativeTheme's 'updated' fires for it,
+ * which P9.69 line (57) checks (P9.74e). A sign-in asks again too (P9.74w):
+ * while the data was closed, appearance.get was answered from the copy taken
+ * at closing (07 §53), so the flag was as at closing. Off a Mac the answer is
+ * the preferences alone, and neither the event nor a sign-in asks for anything.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { MotionConfig } from 'framer-motion'
 import type { AppearanceAnswer } from '@shared/contracts/appearance'
@@ -35,6 +38,7 @@ function splitAnswer(answer: AppearanceAnswer | undefined): { stored: Appearance
 
 export function ThemeProvider({ children }: { children: ReactNode }): JSX.Element {
   const saved = useApiQuery('appearance.get', undefined, { staleTime: Infinity })
+  const { refetch } = saved
   const { stored, differentiateWithoutColor } = useMemo(() => splitAnswer(saved.data), [saved.data])
   const [local, setLocal] = useState<AppearancePrefs | null>(null)
   const prefs = local ?? stored ?? (saved.isError ? fallbackAppearance() : readCachedAppearance())
@@ -43,9 +47,18 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
   const [eventDark, setEventDark] = useState<boolean | null>(null)
   useApiEvent('appearance.osChanged', ({ dark }) => {
     setEventDark(dark)
-    // On a Mac the event also follows the Mac's accessibility settings, which appearance.get carries: ask again.
-    if (isMac()) void saved.refetch()
+    // On a Mac, ask again for the Mac's accessibility settings, which appearance.get carries, in case 'updated' fired for them (P9.69 line (57)).
+    if (isMac()) void refetch()
   })
+
+  // auth.status as the sign-in gate keeps it, read from the cache and never asked for here: undefined until known.
+  const signedIn = useApiQuery('auth.status', undefined, { enabled: false }).data?.signedIn
+  const wasSignedIn = useRef(signedIn)
+  useEffect(() => {
+    // On a Mac, a sign-in (signed out before, signed in now) asks again: the flag may be the closed data's copy (P9.74w).
+    if (signedIn === true && wasSignedIn.current === false && isMac()) void refetch()
+    wasSignedIn.current = signedIn
+  }, [signedIn, refetch])
   const osDark = eventDark ?? mediaDark
   const systemReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const systemReducedTransparency = useMediaQuery('(prefers-reduced-transparency: reduce)')

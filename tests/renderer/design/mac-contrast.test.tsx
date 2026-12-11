@@ -6,11 +6,13 @@
  * so it never reaches the context, the cache or appearance.set; apply.ts puts
  * it on <html data-differentiate="true">; and each appearance.osChanged asks
  * for appearance.get again, so a change in System Settings shows without a
- * restart.
+ * restart if nativeTheme's 'updated' fires for it (P9.69 line (57)). A
+ * sign-in asks again too (P9.74w): while the data was closed, appearance.get
+ * was answered from the copy taken at closing.
  *
  * Off a Mac (Windows, Linux, or a page whose platform isn't set yet) the
- * attribute is never set and the event asks for nothing: the requests are
- * exactly one appearance.get, and <html> carries exactly the attributes it
+ * attribute is never set and neither the event nor a sign-in asks for
+ * anything: the requests are exactly one appearance.get, and <html> carries exactly the attributes it
  * carried before (src at 3fe6939), so the Windows render is unchanged.
  */
 import { useEffect } from 'react'
@@ -90,9 +92,8 @@ function Probe(): null {
 }
 
 /** Draws the theme on a platform set before the first draw, as main.tsx sets it; undefined is a page it has not run on. */
-function draw(platform: Platform): void {
+function draw(platform: Platform, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })): void {
   if (platform) document.documentElement.dataset.platform = platform
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>
@@ -107,6 +108,15 @@ const calls = (main: Main, channel: string): unknown[] => main.requests.filter((
 const cached = (): unknown => JSON.parse(window.localStorage.getItem('aeterna.appearance') ?? 'null')
 /** Lets any request a render would send go out. */
 const settle = (): Promise<void> => act(() => new Promise<void>((done) => setTimeout(done, 20)))
+/** auth.status's answer as the sign-in gate (App.tsx) keeps it in the query cache; ThemeProvider only reads it. */
+const status = (signedIn: boolean): unknown => ({ signedIn, actor: signedIn ? { id: 1 } : null })
+const AUTH_KEY = ['auth.status', null]
+/** A query client holding auth.status signed out, as the sign-in screen has it, or with nothing yet. */
+function signedOutClient(known = true): QueryClient {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (known) client.setQueryData(AUTH_KEY, status(false))
+  return client
+}
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -169,6 +179,41 @@ describe('on a Mac', () => {
     expect(root().dataset.differentiate).toBe('true')
     expect(calls(main, 'appearance.get')).toHaveLength(1)
   })
+
+  it('asks again at a sign-in, so a change made while the data was closed shows (P9.74w)', async () => {
+    const main = fakeMain(false, { palette: 'onyx' })
+    const client = signedOutClient()
+    draw('darwin', client)
+    await waitFor(() => expect(root().dataset.palette).toBe('onyx'))
+    expect(root().hasAttribute('data-differentiate')).toBe(false)
+
+    // Switched on in System Settings while signed out: no osChanged reached the page with the live flag.
+    main.differentiate = true
+    act(() => client.setQueryData(AUTH_KEY, status(true)))
+    await waitFor(() => expect(root().dataset.differentiate).toBe('true'))
+    expect(calls(main, 'appearance.get')).toHaveLength(2)
+    // ThemeProvider reads auth.status; it never asks for it.
+    expect(calls(main, 'auth.status')).toHaveLength(0)
+
+    // Signing out asks for nothing; the next sign-in asks again.
+    act(() => client.setQueryData(AUTH_KEY, status(false)))
+    await settle()
+    expect(calls(main, 'appearance.get')).toHaveLength(2)
+    main.differentiate = false
+    act(() => client.setQueryData(AUTH_KEY, status(true)))
+    await waitFor(() => expect(root().hasAttribute('data-differentiate')).toBe(false))
+    expect(calls(main, 'appearance.get')).toHaveLength(3)
+  })
+
+  it('asks nothing more when the page starts signed in (a reload), with no sign-in seen', async () => {
+    const main = fakeMain(true)
+    const client = signedOutClient(false)
+    draw('darwin', client)
+    await waitFor(() => expect(root().dataset.differentiate).toBe('true'))
+    act(() => client.setQueryData(AUTH_KEY, status(true)))
+    await settle()
+    expect(calls(main, 'appearance.get')).toHaveLength(1)
+  })
 })
 
 describe('off a Mac, as before', () => {
@@ -183,14 +228,17 @@ describe('off a Mac, as before', () => {
     ['linux', true],
     [undefined, undefined],
     [undefined, true]
-  ] as const)('on %s (mac block %s), never sets data-differentiate, and osChanged asks for nothing', async (platform, differentiate) => {
+  ] as const)('on %s (mac block %s), never sets data-differentiate, and neither osChanged nor a sign-in asks for anything', async (platform, differentiate) => {
     const main = fakeMain(differentiate, { palette: 'onyx' })
-    draw(platform)
+    const client = signedOutClient()
+    draw(platform, client)
     await waitFor(() => expect(root().dataset.palette).toBe('onyx'))
     expect(root().hasAttribute('data-differentiate')).toBe(false)
 
     act(() => main.emit('appearance.osChanged', { dark: true }))
     await waitFor(() => expect(seen?.osDark).toBe(true))
+    // A sign-in asks for nothing either (P9.74w).
+    act(() => client.setQueryData(AUTH_KEY, status(true)))
     await settle()
     expect(main.requests).toStrictEqual([{ channel: 'appearance.get', req: undefined }])
     expect(root().hasAttribute('data-differentiate')).toBe(false)
