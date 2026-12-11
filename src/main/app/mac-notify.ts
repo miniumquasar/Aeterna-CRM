@@ -2,9 +2,14 @@
  * How AETERNA CRM's desktop notifications behave on a Mac (P9.76, OD-142;
  * the Mac enhancements catalogue's M-133 and M-135).
  *
- *  - A clear rule for when a notice makes a sound (M-133): on a Mac every
- *    desktop notification is silent except a 'danger' one (an overdue
- *    deadline, a failed backup). No new setting.
+ *  - A clear rule for when a notice makes a sound (M-133): on a Mac a
+ *    desktop notice that goes through macNotificationOptions is silent
+ *    unless it is 'danger'. The notifier's notices (services/notifier.ts:
+ *    deadlines and the others the bell announces) and the licence's
+ *    (licence/startup.ts) go through it: an overdue deadline and the
+ *    licence's grace reminder sound, the rest are quiet. The backup notices
+ *    (backup/platform.ts) don't use it yet and keep Electron's default. No
+ *    new setting.
  *  - Missed notices are not lost (M-135, OD-136's graceful degradation): an
  *    app signed ad hoc may never be allowed to show notifications, so the
  *    first time in a run that macOS refuses one (Electron's Notification

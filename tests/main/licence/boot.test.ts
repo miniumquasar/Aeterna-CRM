@@ -264,6 +264,26 @@ describe('the licence’s desktop notifier (licenceDesktopNotifier)', () => {
     expect(clicked).toBe(1)
   })
 
+  it('on a Mac sounds for a danger notice (the grace reminder) and is silent for the rest (P9.76o)', () => {
+    const show = licenceDesktopNotifier(FakeNotification, 'darwin')
+    show({ title: 'The AETERNA CRM licence has ended', body: 'Renew it.', severity: 'danger' })
+    show({ title: 'The free trial ends in 6 days', body: '', severity: 'warning' })
+    show({ title: 'The free trial ends in 29 days', body: '', severity: 'info' })
+    show({ title: 'Success', body: '', severity: 'success' })
+    show({ title: 'None', body: '' })
+    expect(FakeNotification.made.map((n) => n.options.silent)).toEqual([false, true, true, true, true])
+  })
+
+  it('on a Mac says once that notices aren’t shown when they aren’t supported from the start (P9.76o)', () => {
+    FakeNotification.supported = false
+    const show = licenceDesktopNotifier(FakeNotification, 'darwin')
+    expect(show({ title: 'The AETERNA CRM licence has ended', body: '', severity: 'danger' })).toBe(false)
+    expect(FakeNotification.made).toEqual([])
+    expect(startupNotices()).toEqual([{ level: 'info', message: NOTIFICATIONS_MISSING_NOTICE, at: expect.any(String) }])
+    expect(show({ title: 'Again', body: '' })).toBe(false)
+    expect(startupNotices()).toHaveLength(1)
+  })
+
   it('on a Mac leaves the one start-up notice it shares with the deadline notices', () => {
     const show = licenceDesktopNotifier(FakeNotification, 'darwin')
     show({ title: 'A', body: '' })
@@ -299,5 +319,11 @@ describe('the licence’s desktop notifier (licenceDesktopNotifier)', () => {
     expect(show({ title: 'C', body: '' })).toBe(false)
     expect(FakeNotification.made).toHaveLength(2)
     expect(startupNotices()).toEqual([])
+  })
+
+  it('on Windows makes exactly { title, body } whatever the severity (P9.76o)', () => {
+    const show = licenceDesktopNotifier(FakeNotification, 'win32')
+    for (const severity of ['danger', 'warning', 'info', 'success', undefined] as const) show({ title: 'T', body: 'B', severity })
+    expect(FakeNotification.made.map((n) => n.options)).toStrictEqual(Array.from({ length: 5 }, () => ({ title: 'T', body: 'B' })))
   })
 })

@@ -6,8 +6,9 @@
  * button the clipboard. Keep the signature: src/main/index.ts calls it.
  *
  * On a Mac the licence's desktop notices follow app/mac-notify.ts the way
- * the deadline notices do (P9.76b, OD-142; M-133, M-135): silent, and the
- * first one macOS doesn't show leaves the one start-up notice the two share.
+ * the deadline notices do (P9.76b, OD-142; M-133, M-135): silent unless
+ * 'danger' (the grace reminder; P9.76o, pass 361), and the first one macOS
+ * doesn't show leaves the one start-up notice the two share.
  */
 import { homedir } from 'node:os'
 import type { Logger } from '../app/logger'
@@ -40,11 +41,12 @@ export interface LicenceNotificationClass {
 
 /**
  * The licence's desktop notifier. On a Mac a notice adds
- * macNotificationOptions(): the licence's notices carry no severity
- * (licence/runtime.ts), so each is silent; a 'failed' notice or
- * isSupported() false calls notificationsMissing(), whose one flag the
- * deadline notices share. Elsewhere the options are exactly { title, body }
- * and nothing else is listened to.
+ * macNotificationOptions() for its severity (licence/runtime.ts; the
+ * reminder passes the bell's, P9.76n), so only a 'danger' one, the grace
+ * reminder, makes a sound; a 'failed' notice or isSupported() false calls
+ * notificationsMissing(), whose one flag the deadline notices share.
+ * Elsewhere the options are exactly { title, body } and nothing else is
+ * listened to.
  */
 export function licenceDesktopNotifier(Notification: LicenceNotificationClass, platform: NodeJS.Platform = process.platform): DesktopNotifier {
   return (notice) => {
@@ -52,7 +54,7 @@ export function licenceDesktopNotifier(Notification: LicenceNotificationClass, p
       notificationsMissing(platform)
       return false
     }
-    const n = new Notification({ title: notice.title, body: notice.body, ...macNotificationOptions(undefined, platform) })
+    const n = new Notification({ title: notice.title, body: notice.body, ...macNotificationOptions(notice.severity, platform) })
     if (notice.onClick) n.on('click', notice.onClick)
     if (platform === 'darwin') n.on('failed', () => notificationsMissing(platform))
     n.show()
