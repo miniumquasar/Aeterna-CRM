@@ -3,6 +3,8 @@
  * records and the domains that protect them:
  *
  *   database     the backup domain's health check (locked, not saving, low on space)
+ *   disk         on a Mac only, whether FileVault is on (app/filevault.ts; P9.76e,
+ *                OD-142, M-026 with M-024's advice): advice, never a block
  *   licence      the licence service's status
  *   backups      the backup domain's overview (partners and managers)
  *   recovery     whether the key's recovery sheet is saved or printed
@@ -18,13 +20,24 @@
  * needs a look, in each tile's own words.
  */
 import type { AuditChainReport } from '@shared/contracts/aml'
-import { SIGN_IN_DAY_CHOICES, type SecurityOverview, type SecurityPeople, type SecurityTone, type SignInHistory, type SignInHistoryEvent, type SignInKind, type SignInQuery } from '@shared/contracts/analytics'
+import {
+  SIGN_IN_DAY_CHOICES,
+  type SecurityOverview,
+  type SecurityPeople,
+  type SecurityTile,
+  type SecurityTone,
+  type SignInHistory,
+  type SignInHistoryEvent,
+  type SignInKind,
+  type SignInQuery
+} from '@shared/contracts/analytics'
 import { signInFailureLabel, signInFailureNote } from '@shared/domain/auth'
 import type { PersonRef } from '@shared/contracts/clients'
 import { formatCivilDate, formatInstant } from '@shared/domain/dates'
 import type { Role } from '@shared/domain/roles'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { seesAllClients } from '../../access/policy'
+import { fileVaultState, type FileVaultState } from '../../app/filevault'
 import { listInvites } from '../../auth/invites'
 import { idleMinutesFor } from '../../auth/sessions'
 import { backupEnvironment } from '../../backup/environment'
@@ -50,6 +63,29 @@ function databaseTile(db: Db, manager: boolean, now: Date): SecurityOverview['da
   const free = s.freeBytes !== null ? ` ${bytes(s.freeBytes)} free on its drive.` : ''
   if (s.health === 'ok') return { tone: 'ok', text: `Encrypted on this PC and saving normally.${free}`, freeBytes: s.freeBytes }
   return { tone: s.health === 'low_space' ? 'attention' : 'problem', text: s.healthMessage ?? 'The database needs a look.', freeBytes: s.freeBytes }
+}
+
+/**
+ * The Mac's disk-encryption tile, from whether FileVault is on: in order when
+ * it is, a look when it is off, 'Not in use' when it couldn't be read (a
+ * standard account may get no answer), and none off a Mac. The Mac's internal
+ * disk is always encrypted; FileVault is what locks it with a password
+ * (M-024's advice). Advice only: it never blocks anything.
+ */
+function diskTile(state: FileVaultState): SecurityTile | null {
+  switch (state) {
+    case 'on':
+      return { tone: 'ok', text: 'FileVault is on: the Mac’s internal disk is encrypted, and stays locked until someone signs in to the Mac.' }
+    case 'off':
+      return {
+        tone: 'attention',
+        text: 'FileVault is off. The Mac’s internal disk is encrypted, but only FileVault locks it with a password, so whoever has the Mac may be able to read files kept outside the practice’s encrypted database. Turn on FileVault in System Settings → Privacy & Security.'
+      }
+    case 'unknown':
+      return { tone: 'off', text: 'Whether FileVault is on couldn’t be read on this Mac; a standard account may not be told. Look in System Settings → Privacy & Security → FileVault.' }
+    case 'not-mac':
+      return null
+  }
 }
 
 function licenceTile(now: Date): SecurityOverview['licence'] {
@@ -217,9 +253,15 @@ export function needsALook(tiles: ReadonlyArray<{ name: string; tone: SecurityTo
   return { text: parts.join(' '), worst: now.length ? 'problem' : 'attention' }
 }
 
-export function securityOverview(db: Db, actor: Actor, now: Date = new Date()): SecurityOverview {
+/**
+ * Security → Overview. `disk` is whether FileVault is on, read once a run on a
+ * Mac (fileVaultState, synchronous, so this stays synchronous); off a Mac it
+ * is 'not-mac' and the answer has no disk tile, exactly as before.
+ */
+export function securityOverview(db: Db, actor: Actor, now: Date = new Date(), disk: FileVaultState = fileVaultState()): SecurityOverview {
   const manager = seesAllClients(actor)
   const database = databaseTile(db, manager, now)
+  const diskEncryption = diskTile(disk)
   const licence = licenceTile(now)
   const backups = manager ? backupsTile(db, actor, now) : null
   const recovery = manager ? recoveryTile(db, actor) : null
@@ -227,6 +269,7 @@ export function securityOverview(db: Db, actor: Actor, now: Date = new Date()): 
   const audit = manager ? auditTile(db, actor, now) : null
   const tiles: Array<{ name: string; tone: SecurityTone }> = [
     { name: 'the database', tone: database.tone },
+    ...(diskEncryption ? [{ name: 'disk encryption', tone: diskEncryption.tone }] : []),
     { name: 'the licence', tone: licence.tone },
     ...(backups ? [{ name: 'backups', tone: backups.tone }] : []),
     ...(recovery ? [{ name: 'the recovery sheet', tone: recovery.tone }] : []),
@@ -238,6 +281,7 @@ export function securityOverview(db: Db, actor: Actor, now: Date = new Date()): 
     attention: look.text,
     worst: look.worst,
     database,
+    ...(diskEncryption ? { disk: diskEncryption } : {}),
     licence,
     backups,
     recovery,

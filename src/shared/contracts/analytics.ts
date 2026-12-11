@@ -331,6 +331,11 @@ export interface SecurityOverview {
   attention: string
   worst: SecurityTone
   database: SecurityTile & { freeBytes: number | null }
+  /**
+   * Whether FileVault is on (P9.76e, OD-142; M-026 with M-024's advice): on a
+   * Mac only, so it is absent on Windows. Advice only; it never blocks.
+   */
+  disk?: SecurityTile
   licence: SecurityTile & { state: string | null; validUntil: CivilDate | null; licensedTo: string | null }
   /** Partners and managers. */
   backups: (SecurityTile & { lastBackupAt: string | null; nextDue: string | null; count: number }) | null

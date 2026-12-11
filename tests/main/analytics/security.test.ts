@@ -5,6 +5,10 @@
  * for staff; the vault tile until a source is registered. Through the
  * registry both are for managers and partners, as the Security route is, and
  * a member of staff is refused (OD-3 (a), GAP-05). Made-up people only.
+ *
+ * P9.76e: on a Mac the overview gains a disk-encryption tile from whether
+ * FileVault is on (given here, as fileVaultState would read it); advice only.
+ * Off a Mac ('not-mac') the answer has no disk key and is as it was.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { needsALook, registerVaultStatusSource, securityOverview, signInHistory } from '@main/records/analytics'
@@ -116,6 +120,68 @@ describe('the overview', () => {
     expect(o.backups).not.toBeNull()
     expect((await p.ok('partner', 'security.overview', undefined)).people).not.toBeNull()
     expect(await p.refused('staff', 'security.overview', undefined)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can see the Security overview.' })
+  })
+})
+
+describe('the Mac’s disk-encryption tile (P9.76e)', () => {
+  let p: Practice
+  beforeEach(() => {
+    p = practice()
+  })
+  afterEach(() => registerVaultStatusSource(null))
+
+  /** The overview's keys, in order, as they were before the disk tile (3fe6939). */
+  const TODAY_KEYS = ['attention', 'worst', 'database', 'licence', 'backups', 'recovery', 'vault', 'audit', 'signIns', 'you', 'people', 'checkedAt']
+
+  it('is in order when FileVault is on, beside the database, and the sentence at the top is as before', () => {
+    const o = securityOverview(p.db, partner, NOW, 'on')
+    expect(o.disk).toEqual({ tone: 'ok', text: 'FileVault is on: the Mac’s internal disk is encrypted, and stays locked until someone signs in to the Mac.' })
+    expect(Object.keys(o)).toEqual(['attention', 'worst', 'database', 'disk', ...TODAY_KEYS.slice(3)])
+    expect(o.attention).toBe('Everything here is in order.')
+    expect(o.worst).toBe('ok')
+  })
+
+  it('needs a look when FileVault is off, says where to turn it on, and changes nothing else', () => {
+    const on = securityOverview(p.db, partner, NOW, 'on')
+    const off = securityOverview(p.db, partner, NOW, 'off')
+    expect(off.disk?.tone).toBe('attention')
+    expect(off.disk?.text).toContain('The Mac’s internal disk is encrypted, but only FileVault locks it with a password')
+    expect(off.disk?.text).toMatch(/Turn on FileVault in System Settings → Privacy & Security\.$/)
+    expect(off.attention).toBe('One thing needs a look: disk encryption.')
+    expect(off.worst).toBe('attention')
+    // Advice only: every other tile is as it is with FileVault on.
+    const rest = ({ disk: _d, attention: _a, worst: _w, ...others }: typeof on): object => others
+    expect(rest(off)).toEqual(rest(on))
+  })
+
+  it('says it couldn’t be read when fdesetup gave no answer, without asking for a look', () => {
+    const o = securityOverview(p.db, partner, NOW, 'unknown')
+    expect(o.disk).toEqual({ tone: 'off', text: 'Whether FileVault is on couldn’t be read on this Mac; a standard account may not be told. Look in System Settings → Privacy & Security → FileVault.' })
+    expect(o.attention).toBe('Everything here is in order.')
+  })
+
+  it('is named in its place in the sentence at the top, after the database', () => {
+    registerVaultStatusSource(() => ({ tone: 'attention', text: 'Locked.', setUp: true, unlocked: false, locksAt: null, logins: 1, noUserId: 0, noPassword: 0 }))
+    expect(securityOverview(p.db, partner, NOW, 'off').attention).toBe('2 things need a look: disk encryption and the vault.')
+  })
+
+  it('stays synchronous, as start-up’s cross-domain check calls it', () => {
+    const o = securityOverview(p.db, partner, NOW, 'on')
+    expect(o).not.toBeInstanceOf(Promise)
+    expect(o.disk).toBeDefined()
+  })
+
+  it('on Windows (not a Mac) is left out: no disk key, and the answer is today’s', () => {
+    const notMac = securityOverview(p.db, partner, NOW, 'not-mac')
+    expect('disk' in notMac).toBe(false)
+    expect(Object.keys(notMac)).toEqual(TODAY_KEYS)
+    expect(notMac.attention).toBe('Everything here is in order.')
+    // The same as the Mac's answer with the disk tile taken out, and as the default off a Mac (this test runs on Linux).
+    const { disk: _disk, ...withoutDisk } = securityOverview(p.db, partner, NOW, 'on')
+    expect(notMac).toStrictEqual(withoutDisk)
+    expect(securityOverview(p.db, partner, NOW)).toStrictEqual(notMac)
+    // Staff's answer has no disk key either.
+    expect('disk' in securityOverview(p.db, staff, NOW, 'not-mac')).toBe(false)
   })
 })
 
