@@ -23,6 +23,11 @@
  * still being written into the documents folder (its ".partial" working file)
  * is left out of the list. Only the database and the documents folder are
  * read: never the key file, never Electron's own data.
+ *
+ * On a Mac the log gets how long the two heavy steps took, the documents loop
+ * and the copy's quick_check (P9.75, M-074): measured first, so a step over
+ * 2 s can be moved off the main thread as a task of its own. Nothing else
+ * changes, and no other system writes the lines.
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, type Dirent } from 'node:fs'
@@ -31,6 +36,7 @@ import { dirname, join } from 'node:path'
 import type { BackupKind } from '@shared/contracts/backup'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../access/audit'
+import { log, type Logger } from '../app/logger'
 import type { Db } from '../db/connection'
 import { keyFingerprint } from '../security/recovery-sheet'
 import { renameWithRetry } from '../system/atomic-write'
@@ -216,6 +222,14 @@ async function storeDocument(
   return { entry: { rel, size: written.bytes, sha256: sha, blob: name }, added: true }
 }
 
+/** The seconds since `started` (a performance.now() reading), to a tenth: '4.2'. */
+const secondsSince = (started: number): string => ((performance.now() - started) / 1000).toFixed(1)
+
+/** The Mac's timing line for the documents loop (P9.75): 'timing: backup documents 1,234 files in 4.2 s'. */
+export function documentsTimingLine(files: number, seconds: string): string {
+  return `timing: backup documents ${files.toLocaleString('en-GB')} file${files === 1 ? '' : 's'} in ${seconds} s`
+}
+
 /** Re-reads a written backup file: header genuine, both parts' checksums right. */
 export async function checkWrittenBackup(path: string, keys: BackupKeys): Promise<BackupHeader> {
   const { header, dataStart } = await readBackupHeader(path)
@@ -248,6 +262,10 @@ export interface MakeBackupOptions {
   actor: Actor | SystemActor
   note: string | null
   onProgress?: (p: BackupProgress) => void
+  /** Where a Mac's timing lines go (P9.75): the app's log when left out. */
+  log?: Logger
+  /** The system this runs on; only darwin writes the timing lines. This one's when left out. */
+  platform?: NodeJS.Platform
 }
 
 export async function makeBackup(src: BackupSource, store: string, opts: MakeBackupOptions): Promise<BackupMadeFile> {
@@ -256,6 +274,8 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
   const keys = backupKeys(src.databaseKey)
   const fingerprint = keyFingerprint(src.databaseKey)
   const snapshot = join(src.workDir, `snapshot-${process.pid}-${now.getTime()}.db`)
+  // On a Mac only (P9.75): Windows writes no timing line.
+  const timing = (opts.platform ?? process.platform) === 'darwin' ? (opts.log ?? log().child('backup')) : null
   let partial: string | null = null
   try {
     ensureStore(store, fingerprint)
@@ -271,7 +291,9 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
     try {
       // A self-contained file: it opens read-only on any PC, with no log beside it.
       copy.pragma('journal_mode = DELETE')
+      const checkStarted = performance.now()
       const check = String(copy.pragma('quick_check', { simple: true }))
+      timing?.info(`timing: quick_check ${secondsSince(checkStarted)} s`)
       if (check !== 'ok') throw new BackupError('The database failed its check, so no backup was made. Restore the latest good backup, or contact support.')
       counts = countsIn(copy)
       migration = migrationsIn(copy).at(-1) ?? null
@@ -287,12 +309,14 @@ export async function makeBackup(src: BackupSource, store: string, opts: MakeBac
     const fresh = new Map<string, CachedHash>()
     const entries: IndexEntry[] = []
     let newDocuments = 0
+    const documentsStarted = performance.now()
     for (let i = 0; i < files.length; i++) {
       progress('documents', i, files.length)
       const { entry, added } = await storeDocument(keys, store, src.docsDir, files[i], cache, fresh)
       entries.push(entry)
       if (added) newDocuments++
     }
+    timing?.info(documentsTimingLine(files.length, secondsSince(documentsStarted)))
     progress('documents', files.length, files.length)
     const stored = entries.filter((e) => e.blob)
     const index: BackupIndex = { version: 1, entries }

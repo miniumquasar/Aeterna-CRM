@@ -14,13 +14,14 @@ import { MIGRATIONS } from '@main/db/migrations'
 import { recordChange } from '@main/access/audit'
 import { namedFor, blobPath, blobsIn, storeFolderIn } from '@main/backup/store'
 import { backupKeys, CHUNK, decryptFile, encryptFile, openBuffer, sealBuffer } from '@main/backup/crypto'
-import { checkWrittenBackup, makeBackup, removeWorkLeftovers, type BackupSource } from '@main/backup/create'
+import { checkWrittenBackup, documentsTimingLine, makeBackup, removeWorkLeftovers, type BackupSource } from '@main/backup/create'
 import { openCopy, opensWithKey } from '@main/backup/database-copy'
 import { anchoredHeadProblem, auditHeadIn, extractDatabase, headerIsGenuine, MAGIC, readBackupHeader, readIndex, sealIndex, writeBackupFile, type AuditAnchor, type BackupHeader } from '@main/backup/file'
 import { cleanUpStore } from '@main/backup/maintain'
 import { applyPendingRestore, inspectBackup, readPendingRestore, restoreMarkerPath, stageRestore, testBackup } from '@main/backup/restore'
 import { AUTOMATIC_ACTOR, tidyStoredDocuments } from '@main/backup/service'
 import type { SyncProbe } from '@main/app/sync-folders'
+import { createMemoryLogger } from '@main/app/logger'
 import { keyFingerprint, keyFromSheet } from '@main/security/recovery-sheet'
 import { actorFor } from '../../helpers/db'
 import { KEY, OTHER_KEY, cleanUp, practice, scratch, type Practice } from './helpers'
@@ -673,6 +674,49 @@ describe('the backup folder in a folder a sync program keeps (07 §40.6)', () =>
     expect(await tidyStoredDocuments(plain, keys(), fingerprint, dayLater(), { enabled: true, probe })).toEqual({ removed: 1, kept: 1, skipped: null })
     expect(probe.calls).not.toContain('registryRoots')
     expect(blobsIn(plain)).toHaveLength(1)
+  })
+})
+
+describe('the Mac’s timing lines for the heavy backup steps (P9.75)', () => {
+  /** A logged line without its time: 'INFO [scope] message'. */
+  const untimed = (lines: string[]): string[] => lines.map((l) => l.slice(l.indexOf(' ') + 1))
+
+  async function backupOn(platform: NodeJS.Platform): Promise<{ lines: string[]; entries: unknown; stored: number }> {
+    const p = practice()
+    p.addDocument('CL0001/letter.pdf', 'A MADE UP LETTER')
+    p.addDocument('CL0002/accounts.pdf', Buffer.alloc(CHUNK + 9, 2))
+    p.addDocument('CL0002/notes.txt', 'MADE UP NOTES')
+    const log = createMemoryLogger()
+    const made = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null, log, platform })
+    // The read-back check still runs and passes, and the list of documents is in the documents folder's order.
+    const keys = backupKeys(KEY)
+    expect(headerIsGenuine(keys, await checkWrittenBackup(made.path, keys))).toBe(true)
+    const { header, dataStart } = await readBackupHeader(made.path)
+    const index = await readIndex(made.path, keys, header, dataStart)
+    return { lines: untimed(log.lines), entries: index.entries.map((e) => ({ rel: e.rel, size: e.size, sha256: e.sha256 })), stored: made.header.documents.stored }
+  }
+
+  it('on a Mac, logs how long the quick_check and the documents loop took, and the backup is the same', async () => {
+    const mac = await backupOn('darwin')
+    expect(mac.lines).toHaveLength(2)
+    expect(mac.lines[0]).toMatch(/^INFO timing: quick_check \d+\.\d s$/)
+    expect(mac.lines[1]).toMatch(/^INFO timing: backup documents 3 files in \d+\.\d s$/)
+    expect(mac.stored).toBe(3)
+    // Windows' backup of the same folder lists the same documents in the same order.
+    const windows = await backupOn('win32')
+    expect(windows.entries).toEqual(mac.entries)
+    expect((mac.entries as Array<{ rel: string }>).map((e) => e.rel)).toEqual(['CL0001/letter.pdf', 'CL0002/accounts.pdf', 'CL0002/notes.txt'])
+  })
+
+  it('on Windows (and Linux) writes no timing line at all', async () => {
+    expect((await backupOn('win32')).lines).toEqual([])
+    expect((await backupOn('linux')).lines).toEqual([])
+  })
+
+  it('words the documents line with thousands marked, one decimal place, and one file as one', () => {
+    expect(documentsTimingLine(1234, '4.2')).toBe('timing: backup documents 1,234 files in 4.2 s')
+    expect(documentsTimingLine(1, '0.0')).toBe('timing: backup documents 1 file in 0.0 s')
+    expect(documentsTimingLine(0, '0.0')).toBe('timing: backup documents 0 files in 0.0 s')
   })
 })
 
