@@ -13,8 +13,10 @@
  * so Windows' platform is the object it always was (electronCommsPlatformFor).
  * A Mac's also brings the app back in front of the browser once a Microsoft
  * sign-in finishes there (bringToFront, P9.71i).
- * A Mac's open panel shows no title, so its dialogs also carry the title as
- * their message line; Windows' options are today's (addDocumentsDialog).
+ * On a Mac its dialogs also carry the title as their message line
+ * (OpenDialogOptions' message, which electron.d.ts gives as macOS-only;
+ * whether a Mac's open panel shows the title itself is checked on the Mac,
+ * P9.69); Windows' options are today's (addDocumentsDialog).
  */
 import { fileURLToPath } from 'node:url'
 import type * as ElectronApi from 'electron'
@@ -126,7 +128,7 @@ export function pathOfFileUrl(url: string): string | null {
 const macOnly: Pick<CommsPlatform, 'readClipboardItem' | 'chooseFolder' | 'trashItem' | 'bringToFront'> = {
   async readClipboardItem() {
     const { clipboard } = await electron()
-    // A file copied in Finder: its file URL (the first, when several were copied).
+    // A file copied in Finder: the clipboard's public.file-url (which one, when several were copied, is checked on the Mac, P9.69).
     const path = pathOfFileUrl(clipboard.readBuffer('public.file-url').toString('utf8'))
     if (path) return { kind: 'file', path }
     const image = clipboard.readImage()

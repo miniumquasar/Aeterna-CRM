@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -65,6 +65,26 @@ async function asOnWindows<T>(fn: () => Promise<T>): Promise<T> {
     Object.defineProperty(process, 'platform', real)
   }
 }
+
+/** The temporary folder's variables before each test gave it a private one (TMPDIR here, TEMP and TMP on Windows). */
+let tempEnv: Record<'TMPDIR' | 'TEMP' | 'TMP', string | undefined>
+let privateTemp: string
+// Each test gets a private temporary folder, so removeOpenedCopies and removeStaleEditedCopies,
+// which also sweep copies an earlier run left in the temporary folder, count and remove only this
+// file's own, not those of test files running beside it at the same time (P9.73w's gate counted
+// 7 opened copies for 3, and 5 for 1).
+beforeEach(() => {
+  tempEnv = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP }
+  privateTemp = mkdtempSync(join(tmpdir(), 'aeterna-documents-test-'))
+  for (const name of ['TMPDIR', 'TEMP', 'TMP'] as const) process.env[name] = privateTemp
+})
+afterEach(() => {
+  for (const name of ['TMPDIR', 'TEMP', 'TMP'] as const) {
+    if (tempEnv[name] === undefined) delete process.env[name]
+    else process.env[name] = tempEnv[name]
+  }
+  rmSync(privateTemp, { recursive: true, force: true })
+})
 
 describe('the internet zone mark', () => {
   let dir: string
@@ -576,6 +596,55 @@ describe('the start-up step holds the database (P9.25a; 07 §53.9, §53.11)', ()
     expect(stepLines()).toHaveLength(2)
     expect(said('INFO', 'Built-in templates added: 1.')).toBe(true)
     expect(said('WARN', 'Documents from an earlier build couldn’t be looked for. Error: appData isn’t known')).toBe(true)
+  })
+
+  /** A copy folder left by an earlier run, with no note, last changed more than a day ago (P9.73w). */
+  const staleCopy = (): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'aeterna-edit-'))
+    writeFileSync(join(dir, 'Left open.docx'), 'old')
+    const then = new Date(Date.now() - EDITED_COPY_LIFETIME_MS - 60_000)
+    utimesSync(dir, then, then)
+    return dir
+  }
+  /** Runs the step with process.platform as `platform`. */
+  const runStepOn = async (platform: NodeJS.Platform): Promise<void> => {
+    const real = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+    Object.defineProperty(process, 'platform', { ...real, value: platform })
+    try {
+      vi.advanceTimersByTime(STARTUP_STEP.runAfterMs)
+      await vi.waitFor(() => expect(holdCount()).toBe(0))
+    } finally {
+      Object.defineProperty(process, 'platform', real)
+    }
+  }
+
+  it('on a Mac also removes the copies opened to edit more than a day ago (P9.73w)', async () => {
+    const stale = staleCopy()
+    try {
+      installed()
+      await runStepOn('darwin')
+      expect(existsSync(stale)).toBe(false)
+      expect(log.lines.some((line) => /INFO \[comms\.startup\] Copies opened to edit more than a day ago removed: [1-9]\d*\.$/.test(line))).toBe(true)
+      expect(log.lines.filter((line) => line.includes(' ERROR ') || line.includes(' WARN '))).toEqual([])
+    } finally {
+      rmSync(stale, { recursive: true, force: true })
+      forgetEditedCopies()
+    }
+  })
+
+  it('on Windows leaves the copies opened to edit alone and logs as before (P9.73w)', async () => {
+    const stale = staleCopy()
+    try {
+      installed()
+      await runStepOn('win32')
+      expect(existsSync(stale)).toBe(true)
+      expect(stepLines().map((line) => line.replace(/^\S+ /, ''))).toEqual([
+        `INFO [${STARTUP_STEP.name}] Built-in templates added: 1.`,
+        `INFO [${STARTUP_STEP.name}] Documents: 0 in place, 1 brought in from an earlier folder, 0 missing, 0 left out.`
+      ])
+    } finally {
+      rmSync(stale, { recursive: true, force: true })
+    }
   })
 
   it('is cancelled by a stop before its 5 seconds, and takes no hold', () => {

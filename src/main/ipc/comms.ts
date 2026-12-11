@@ -27,7 +27,7 @@ import { registerClientDeleteCheck } from '../records/clients'
 import { clientTimeline, commsSummary, completeFollowUp, countByAuthor, countFollowUpsDoneBy, deleteCommunication, followUpNotices, getCommunication, listConversations, logCommunication, setFollowUp, updateCommunication } from '../records/comms/communications'
 import { bringDocumentsIn } from '../records/comms/documents-folder'
 import { addDocuments, countDocuments, countDocumentsBy, deleteDocument, listDocuments, openClientFolder, openDocument, showDocumentInFolder, updateDocument, type DocumentDeps } from '../records/comms/documents'
-import { discardEditedCopy, dragStoredDocument, editedCopies, fileEditedCopy, iconFor, openToEdit, pasteFromClipboard } from '../records/comms/mac-documents'
+import { discardEditedCopy, dragStoredDocument, editedCopies, fileEditedCopy, iconFor, openToEdit, pasteFromClipboard, removeStaleEditedCopies } from '../records/comms/mac-documents'
 import { commsPlatform } from '../records/comms/platform'
 import { chooseInboxFolder, fileFromInbox, listInbox, scanInboxState } from '../records/comms/scan-inbox'
 import { deleteTemplate, ensureDefaultTemplates, getTemplate, listTemplates, mergeTemplate, resetTemplate, saveTemplate, suggestTemplates } from '../records/comms/templates'
@@ -50,7 +50,8 @@ export const STARTUP_STEP = { name: 'comms.startup', runAfterMs: 5_000 } as cons
  * The start-up step: adds any built-in template a newer version brought, then
  * brings documents left by an earlier build into the documents folder. Both
  * are safe to repeat (07 §53.9). A failure is logged and ends the step; it is
- * tried again at the next start.
+ * tried again at the next start. On a Mac it then removes the copies opened
+ * to edit that are more than a day old (P9.73w); elsewhere nothing more.
  */
 async function startupStep(ctx: JobContext): Promise<void> {
   let p: DataPaths
@@ -71,6 +72,13 @@ async function startupStep(ctx: JobContext): Promise<void> {
     for (const f of r.failed) ctx.log.warn(`The document “${f.fileName}” (${f.id}) wasn’t brought in from an earlier folder: ${f.reason}. It is tried again at the next start.`)
   } catch (err) {
     ctx.log.warn('Documents from an earlier build couldn’t be looked for.', err)
+  }
+  if (process.platform !== 'darwin') return
+  try {
+    const removed = removeStaleEditedCopies(p.root)
+    if (removed) ctx.log.info(`Copies opened to edit more than a day ago removed: ${removed}.`)
+  } catch (err) {
+    ctx.log.warn('Copies opened to edit couldn’t be looked for.', err)
   }
 }
 
