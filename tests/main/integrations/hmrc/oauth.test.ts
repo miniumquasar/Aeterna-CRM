@@ -4,10 +4,15 @@
  * listener on 127.0.0.1 and ::1 at /hmrc-callback. The listener is real but
  * bound to loopback only; the "browser" is a plain HTTP request from the
  * test. Nothing reaches HMRC.
+ *
+ * P9.71h (OD-142, M-089): once the browser hands the code back, and before
+ * the exchange, the sign-in calls `onReturned`; by default, on a Mac only,
+ * that brings the main window to the front (app/front.ts, a stand-in here).
  */
 import { createHash } from 'node:crypto'
 import { createServer, request, type Server } from 'node:http'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryLogger, log, setAppLogger } from '../../../../src/main/app/logger'
 import { FALLBACK_REDIRECTS_REGISTERED, REDIRECT_URI, profileFor } from '../../../../src/main/integrations/hmrc/config'
 import {
   CALLBACK_PATH,
@@ -27,6 +32,7 @@ import {
   authorizeUrl,
   exchangeCode,
   postToTokenEndpoint,
+  returnedFor,
   signInToHmrc,
   type HmrcRequest
 } from '../../../../src/main/integrations/hmrc/oauth/authorize'
@@ -34,6 +40,19 @@ import { EXPIRY_MARGIN_MS, HmrcApplicationTokens, requestApplicationToken } from
 import type { HmrcRequestInit } from '../../../../src/main/integrations/hmrc/platform'
 
 const B64URL = /^[A-Za-z0-9_-]+$/
+
+/**
+ * app/front.ts's bringMainToFront, as the sign-in's default lazily imports it (P9.71h): a stand-in that counts its
+ * calls, so no Electron window is needed. Each call is also written to `front.order`.
+ */
+const front = vi.hoisted(() => ({ calls: 0, order: [] as string[] }))
+vi.mock('../../../../src/main/app/front', () => ({
+  bringMainToFront: () => {
+    front.calls += 1
+    front.order.push('front')
+    return Promise.resolve(true)
+  }
+}))
 
 describe('PKCE and state', () => {
   it('makes an S256 verifier of 43 unreserved characters and its challenge', () => {
@@ -540,6 +559,148 @@ describe('the whole sign-in', () => {
       })
     ).rejects.toThrow('no browser')
     expect(await released(port)).toBe(true)
+  })
+})
+
+describe('coming back to the front after the sign-in (P9.71h)', () => {
+  afterEach(() => {
+    front.calls = 0
+    front.order = []
+  })
+
+  /** A sign-in on a free port whose browser hands back `callback` (with the right state unless the path holds one). */
+  async function signIn(o: {
+    callback: (state: string) => string
+    onReturned?: () => void | Promise<void>
+    platform?: NodeJS.Platform
+    order: string[]
+    timeoutMs?: number
+  }): Promise<{ tokens: Promise<unknown>; port: number; sent: unknown[] }> {
+    const port = await freePort()
+    const fake = fakeTokenEndpoint(() => ({ status: 200, body: userTokenBody(3) }))
+    const tokens = signInToHmrc({
+      environment: 'sandbox',
+      clientId: CLIENT,
+      clientSecret: SECRET,
+      profile: { ...profileFor('sandbox'), redirectUris: [uri(port)] },
+      request: (url, init) => {
+        o.order.push('exchange')
+        return fake.request(url, init)
+      },
+      ...(o.onReturned ? { onReturned: o.onReturned } : {}),
+      ...(o.platform ? { platform: o.platform } : {}),
+      ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}),
+      openBrowser: async (url) => {
+        o.order.push('browser')
+        const path = o.callback(encodeURIComponent(new URL(url).searchParams.get('state') ?? ''))
+        if (path) await browse(port, path)
+      }
+    })
+    return { tokens, port, sent: fake.sent }
+  }
+
+  it('calls onReturned once, after the browser hands the code back and before the exchange', async () => {
+    const order: string[] = []
+    let returned = 0
+    const run = await signIn({
+      callback: (state) => `${CALLBACK_PATH}?code=granted&state=${state}`,
+      onReturned: () => {
+        returned += 1
+        order.push('returned')
+      },
+      order
+    })
+    await expect(run.tokens).resolves.toMatchObject({ accessToken: 'access-3' })
+    expect(returned).toBe(1)
+    expect(order).toEqual(['browser', 'returned', 'exchange'])
+    expect(await released(run.port)).toBe(true)
+  })
+
+  it('waits for an onReturned that takes a moment before the exchange', async () => {
+    const order: string[] = []
+    const run = await signIn({
+      callback: (state) => `${CALLBACK_PATH}?code=granted&state=${state}`,
+      onReturned: async () => {
+        await new Promise((done) => setTimeout(done, 5))
+        order.push('returned')
+      },
+      order
+    })
+    await run.tokens
+    expect(order).toEqual(['browser', 'returned', 'exchange'])
+  })
+
+  it('never calls it when the sign-in is cancelled, refused or times out, and nothing reaches the token endpoint', async () => {
+    for (const callback of [
+      (state: string) => `${CALLBACK_PATH}?error=access_denied&state=${state}`,
+      (state: string) => `${CALLBACK_PATH}?error=invalid_scope&state=${state}`
+    ]) {
+      const order: string[] = []
+      let returned = 0
+      const run = await signIn({ callback, onReturned: () => void (returned += 1), order })
+      const err = await failure(run.tokens)
+      expect(['cancelled', 'refused']).toContain(err.kind)
+      expect(returned).toBe(0)
+      expect(order).toEqual(['browser'])
+      expect(run.sent).toHaveLength(0)
+    }
+    const order: string[] = []
+    let returned = 0
+    // A callback with a mismatched state is refused and the wait goes on, here until it times out.
+    const run = await signIn({ callback: () => `${CALLBACK_PATH}?code=forged&state=${createState()}`, onReturned: () => void (returned += 1), order, timeoutMs: 200 })
+    const err = await failure(run.tokens)
+    expect(err.kind).toBe('timed-out')
+    expect(returned).toBe(0)
+    expect(order).toEqual(['browser'])
+    expect(run.sent).toHaveLength(0)
+  })
+
+  it('connects all the same when the app can’t be brought to the front, and logs it', async () => {
+    const before = log()
+    const memory = createMemoryLogger()
+    setAppLogger(memory)
+    try {
+      const order: string[] = []
+      const run = await signIn({
+        callback: (state) => `${CALLBACK_PATH}?code=granted&state=${state}`,
+        onReturned: () => Promise.reject(new Error('no window')),
+        order
+      })
+      await expect(run.tokens).resolves.toMatchObject({ refreshToken: 'refresh-3' })
+      expect(order).toEqual(['browser', 'exchange'])
+      expect(memory.lines).toHaveLength(1)
+      expect(memory.lines[0]).toMatch(/ WARN The app couldn’t be brought to the front after the HMRC sign-in\. Error: no window/)
+    } finally {
+      setAppLogger(before)
+    }
+  })
+
+  it('on a Mac, by default brings the main window to the front (app/front.ts) before the exchange', async () => {
+    const run = await signIn({ callback: (state) => `${CALLBACK_PATH}?code=granted&state=${state}`, platform: 'darwin', order: front.order })
+    await run.tokens
+    expect(front.calls).toBe(1)
+    expect(front.order).toEqual(['browser', 'front', 'exchange'])
+  })
+
+  it.each(['win32', 'linux'] as const)('on %s, by default brings nothing to the front', async (platform) => {
+    const run = await signIn({ callback: (state) => `${CALLBACK_PATH}?code=granted&state=${state}`, platform, order: front.order })
+    await run.tokens
+    expect(front.calls).toBe(0)
+    expect(front.order).toEqual(['browser', 'exchange'])
+  })
+
+  it('returnedFor: on a Mac calls what brings the window back; on Windows and Linux a no-op that calls (and so imports) nothing', async () => {
+    let brought = 0
+    const bring = (): Promise<void> => {
+      brought += 1
+      return Promise.resolve()
+    }
+    await returnedFor('darwin', bring)()
+    expect(brought).toBe(1)
+    for (const platform of ['win32', 'linux'] as const) {
+      await expect(returnedFor(platform, bring)()).resolves.toBeUndefined()
+    }
+    expect(brought).toBe(1)
   })
 })
 

@@ -14,6 +14,8 @@
  *   sign-in     `signInToHmrc()` puts the steps together: PKCE and `state`
  *               (pkce.ts), the loopback listener (loopback.ts), the system
  *               browser at HMRC (HmrcPlatform.openBrowser), then the exchange.
+ *               Between the code and the exchange, on a Mac, the app comes
+ *               back to the front from the browser (`returnedFor()`, P9.71h).
  *
  * `postToTokenEndpoint()` is the one way to HMRC's `/oauth/token`, shared
  * with the client-credentials token (client-credentials.ts) and the refresh
@@ -23,6 +25,7 @@
  * Nothing here talks to HMRC except through the `request` given, so the
  * whole flow is tested against a fake token endpoint.
  */
+import { log } from '../../../app/logger'
 import { profileFor, type HmrcEnvironment, type HmrcProfile } from '../config'
 import { hmrcPlatform, type HmrcRequestInit, type HmrcResponse } from '../platform'
 import { openHmrcLoopback, type HmrcLoopback, type OpenLoopbackOptions } from './loopback'
@@ -226,15 +229,39 @@ export interface SignInInput {
   profile?: HmrcProfile
   timeoutMs?: number
   now?: () => Date
+  /**
+   * Called once, when the browser has handed the code back and before the exchange: a refused, timed-out or
+   * mismatched callback rejects first, so it is never called then. Default: `returnedFor(platform)`.
+   */
+  onReturned?: () => void | Promise<void>
+  /** Which platform the default `onReturned` is for; process.platform when not given. */
+  platform?: NodeJS.Platform
+}
+
+/** Brings the main window to the front (app/front.ts, P9.71g), imported only when it is called. */
+async function bringMainToFrontLazily(): Promise<void> {
+  const { bringMainToFront } = await import('../../../app/front')
+  await bringMainToFront()
+}
+
+/**
+ * What the sign-in does when the browser hands the code back (P9.71h; OD-142, the catalogue's M-089): on a Mac it
+ * brings the app back to the front from the browser, where the person has just approved the connection, so the app
+ * shows "Connected" without a click; elsewhere nothing, and nothing is imported.
+ */
+export function returnedFor(platform: NodeJS.Platform = process.platform, bring: () => Promise<void> = bringMainToFrontLazily): () => Promise<void> {
+  if (platform !== 'darwin') return () => Promise.resolve()
+  return () => bring()
 }
 
 /**
  * Connects: makes the PKCE pair and `state`, starts the loopback on the
  * first free registered redirect URI, opens the system browser at HMRC's
- * authorise URL, waits for the code (10 minutes at most) and exchanges it
- * at once. Rejects with the loopback's HmrcSignInError (cancelled, refused,
- * port busy, timed out) or an HmrcTokenError; the listener has stopped
- * either way.
+ * authorise URL, waits for the code (10 minutes at most), calls `onReturned`
+ * (on a Mac the app comes back to the front) and exchanges the code at once.
+ * Rejects with the loopback's HmrcSignInError (cancelled, refused, port busy,
+ * timed out) or an HmrcTokenError; the listener has stopped either way. Coming
+ * back to the front is a courtesy: if it fails, the exchange goes ahead.
  */
 export async function signInToHmrc(i: SignInInput): Promise<HmrcUserTokens> {
   const profile = i.profile ?? profileFor(i.environment)
@@ -248,6 +275,12 @@ export async function signInToHmrc(i: SignInInput): Promise<HmrcUserTokens> {
     code = await loopback.code
   } finally {
     loopback.close()
+  }
+  try {
+    await (i.onReturned ?? returnedFor(i.platform ?? process.platform))()
+  } catch (err) {
+    // The app stays where it is; the connection is made all the same.
+    log().warn('The app couldn’t be brought to the front after the HMRC sign-in.', err)
   }
   return exchangeCode({ profile, clientId: i.clientId, clientSecret: i.clientSecret, code, verifier: pkce.verifier, redirectUri: loopback.redirectUri, request: i.request, now: i.now })
 }
