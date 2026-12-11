@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryLogger } from '@main/app/logger'
 import { LEGACY_DATA_FOLDERS } from '@main/app/paths'
@@ -14,9 +15,9 @@ import { STARTUP_STEP, registerCommsHandlers } from '@main/ipc/comms'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs, startJobs, stopJobs } from '@main/jobs'
 import { bringDocumentsIn } from '@main/records/comms/documents-folder'
-import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFailedMessage, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument, type DocumentDeps } from '@main/records/comms/documents'
-import { NOT_ON_THIS_COMPUTER, dragDocument, dragStoredDocument, forgetIcons, iconFor, setMacDocumentsShell, type DragSource, type MacDocumentsShell, type MacIcon } from '@main/records/comms/mac-documents'
-import { setCommsPlatform } from '@main/records/comms/platform'
+import { MAX_DOCUMENT_BYTES, OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFailedMessage, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument, type DocumentDeps } from '@main/records/comms/documents'
+import { NOT_ON_THIS_COMPUTER, dragDocument, dragStoredDocument, forgetIcons, iconFor, pasteFromClipboard, setMacDocumentsShell, type DragSource, type MacDocumentsShell, type MacIcon } from '@main/records/comms/mac-documents'
+import { electronCommsPlatform, electronCommsPlatformFor, pathOfFileUrl, setCommsPlatform, type ClipboardItem } from '@main/records/comms/platform'
 import { TEST_DB_KEY, actorFor } from '../../helpers/db'
 import { KEY, cleanUp, practice as installation } from '../backup/helpers'
 import { manager, partner, practice, staff, type Practice } from './helpers'
@@ -710,5 +711,164 @@ describe('stored documents on a Mac (P9.73)', () => {
     }
     expect(mac.calls).toEqual([])
     expect(mac.drags).toEqual([])
+  })
+})
+
+describe('pasting into a client’s documents on a Mac (P9.73a)', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  let inbox: string
+  let mac: MacStandIn
+  let clipboard: ClipboardItem
+  let reads: number
+  let deps: DocumentDeps
+  const file = (name: string, text = 'contents'): string => {
+    const path = join(inbox, name)
+    writeFileSync(path, text)
+    return path
+  }
+  const paste = (req: unknown, actor = staff): Promise<{ id: number; fileName: string }> => pasteFromClipboard(p.db, actor, req, deps, new Date())
+  const storedPath = (id: number): string => join(p.paths.documents, (p.db.prepare('SELECT rel_path FROM documents WHERE id = ?').get(id) as { rel_path: string }).rel_path)
+  const counts = (): unknown => p.db.prepare("SELECT (SELECT COUNT(*) FROM documents) AS documents, (SELECT COUNT(*) FROM audit_log WHERE action = 'documents.add') AS audited").get()
+  /** Filing folders still holding a file of this name (a folder another test is using holds its own). */
+  const leftBehind = (name: string): string[] =>
+    readdirSync(tmpdir())
+      .filter((d) => d.startsWith('aeterna-filing-'))
+      .filter((d) => {
+        try {
+          return readdirSync(join(tmpdir(), d)).includes(name)
+        } catch {
+          return false
+        }
+      })
+  beforeEach(async () => {
+    setDocumentsKey(TEST_DB_KEY)
+    p = practice()
+    inbox = mkdtempSync(join(tmpdir(), 'aeterna-inbox-'))
+    alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
+    cedar = await p.client('Cedar Consulting Ltd', { assignedToId: manager.id })
+    mac = macStandIn()
+    setMacDocumentsShell(mac, 'darwin')
+    clipboard = { kind: 'none' }
+    reads = 0
+    deps = {
+      documentsRoot: p.paths.documents,
+      dataRoot: p.paths.root,
+      platform: {
+        ...p.platform,
+        readClipboardItem: async () => {
+          reads += 1
+          return clipboard
+        }
+      }
+    }
+  })
+  afterEach(() => {
+    setMacDocumentsShell(null)
+    p.close()
+    rmSync(inbox, { recursive: true, force: true })
+    setCommsPlatform(null)
+    setDocumentsKey(undefined)
+  })
+
+  it('files a file copied in Finder under the name given, copied in and encrypted like an added one, leaving the original where it was', async () => {
+    const source = file('scan 0412.pdf', 'the statement')
+    clipboard = { kind: 'file', path: source }
+    const doc = await paste({ clientId: alder, name: 'Bank statement March' })
+    expect(doc.fileName).toBe('Bank statement March.pdf')
+    expect(await storedText(storedPath(doc.id))).toBe('the statement')
+    expect(readFileSync(storedPath(doc.id)).includes(Buffer.from('the statement'))).toBe(false)
+    expect(readFileSync(source, 'utf8')).toBe('the statement')
+    expect(p.db.prepare("SELECT client_id, category, added_by FROM documents WHERE id = ?").get(doc.id)).toEqual({ client_id: alder, category: 'general', added_by: staff.id })
+    expect(p.db.prepare("SELECT action, entity_id, client_id FROM audit_log WHERE action = 'documents.add'").all()).toEqual([{ action: 'documents.add', entity_id: String(doc.id), client_id: alder }])
+    expect(leftBehind('Bank statement March.pdf')).toEqual([])
+    // The same name again is numbered, as the store numbers any name already used.
+    expect((await paste({ clientId: alder, name: 'Bank statement March' })).fileName).toBe('Bank statement March (2).pdf')
+    // A name that already ends in the file's extension, in any case, keeps it once.
+    expect((await paste({ clientId: alder, name: 'Bank statement April.PDF' })).fileName).toBe('Bank statement April.PDF')
+    expect(reads).toBe(3)
+    expect(mac.calls).toEqual([])
+  })
+
+  it('files a picture, such as a screenshot, as PNG', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+    clipboard = { kind: 'image', png }
+    const doc = await paste({ clientId: alder, name: '  Letter from HMRC  ' })
+    expect(doc.fileName).toBe('Letter from HMRC.png')
+    const parts: Buffer[] = []
+    await decryptFile(documentKeys(TEST_DB_KEY), 'stored', storedPath(doc.id), (plain) => {
+      parts.push(plain)
+    })
+    expect(Buffer.concat(parts).equals(png)).toBe(true)
+    expect(leftBehind('Letter from HMRC.png')).toEqual([])
+  })
+
+  it('reads the clipboard only for a client the person may work on, and refuses in the store’s words what the store would', async () => {
+    file('kept.pdf', 'x')
+    clipboard = { kind: 'file', path: join(inbox, 'kept.pdf') }
+    await expect(paste({ clientId: cedar, name: 'Theirs' })).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(paste({ clientId: cedar + 99, name: 'Nobody’s' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(paste({ name: 'No client' })).rejects.toMatchObject({ code: 'invalid', field: 'clientId' })
+    await expect(paste({ clientId: alder })).rejects.toMatchObject({ code: 'invalid', field: 'name' })
+    await expect(paste({ clientId: alder, name: 'x'.repeat(161) })).rejects.toMatchObject({ code: 'invalid', field: 'name' })
+    await expect(paste(null)).rejects.toMatchObject({ code: 'invalid' })
+    expect(reads).toBe(0)
+    for (const name of ['/', 'CON']) await expect(paste({ clientId: alder, name })).rejects.toMatchObject({ code: 'invalid', field: 'name', message: 'That name can’t be used for a file.' })
+    clipboard = { kind: 'none' }
+    await expect(paste({ clientId: alder, name: 'Nothing' })).rejects.toMatchObject({ code: 'invalid', message: expect.stringMatching(/^There’s nothing to paste/) })
+    const folder = join(inbox, 'a folder')
+    mkdirSync(folder)
+    const big = file('big.pdf', '')
+    truncateSync(big, MAX_DOCUMENT_BYTES + 1)
+    const own = join(p.paths.root, 'own.pdf')
+    writeFileSync(own, 'the app’s')
+    const refusals: Array<[ClipboardItem, string]> = [
+      [{ kind: 'file', path: join(inbox, 'gone.pdf') }, 'The file can’t be found.'],
+      [{ kind: 'file', path: folder }, 'Only files can be stored, not folders or shortcuts.'],
+      [{ kind: 'file', path: big }, 'The file is larger than 200 MB.'],
+      [{ kind: 'file', path: own }, 'The file is part of the app’s own data, so it can’t be stored as a document.']
+    ]
+    if (process.platform !== 'win32') {
+      const link = join(inbox, 'link.pdf')
+      symlinkSync(join(inbox, 'kept.pdf'), link)
+      refusals.push([{ kind: 'file', path: link }, 'Only files can be stored, not folders or shortcuts.'])
+    }
+    for (const [item, message] of refusals) {
+      clipboard = item
+      await expect(paste({ clientId: alder, name: 'Refused' })).rejects.toMatchObject({ code: 'invalid', message })
+    }
+    expect(counts()).toEqual({ documents: 0, audited: 0 })
+    expect(leftBehind('Refused.pdf')).toEqual([])
+    // A platform without the Mac's clipboard reader (any but a Mac's) can't paste.
+    deps = { ...deps, platform: p.platform }
+    await expect(paste({ clientId: alder, name: 'No reader' })).rejects.toMatchObject({ code: 'unavailable', message: NOT_ON_THIS_COMPUTER })
+  })
+
+  it('refuses on Windows before the clipboard is read, and leaves Windows’ platform the object it was', async () => {
+    clipboard = { kind: 'file', path: file('a.pdf') }
+    setMacDocumentsShell(mac, 'win32')
+    await expect(paste({ clientId: alder, name: 'A' })).rejects.toMatchObject({ code: 'unavailable', message: NOT_ON_THIS_COMPUTER })
+    if (process.platform !== 'darwin') {
+      setMacDocumentsShell(null)
+      await expect(paste({ clientId: alder, name: 'A' })).rejects.toMatchObject({ code: 'unavailable', message: NOT_ON_THIS_COMPUTER })
+      expect(electronCommsPlatform).toBe(electronCommsPlatformFor('win32'))
+    }
+    expect(reads).toBe(0)
+    expect(counts()).toEqual({ documents: 0, audited: 0 })
+    const windows = electronCommsPlatformFor('win32')
+    expect(electronCommsPlatformFor('win32')).toBe(windows)
+    expect(Object.keys(windows).sort()).toEqual(['chooseDocuments', 'copyToClipboard', 'fetch', 'openBrowser', 'openExternal', 'openPath', 'showInFolder'])
+    expect(windows.readClipboardItem).toBeUndefined()
+    const macPlatform = electronCommsPlatformFor('darwin')
+    expect(typeof macPlatform.readClipboardItem).toBe('function')
+    for (const key of Object.keys(windows) as Array<keyof typeof windows>) expect(macPlatform[key]).toBe(windows[key])
+  })
+
+  it('reads a copied file’s URL as its path, and nothing else as one', () => {
+    const path = join(inbox, 'Bank statement #3 (March).pdf')
+    expect(pathOfFileUrl(pathToFileURL(path).href)).toBe(path)
+    expect(pathOfFileUrl(`${pathToFileURL(path).href}\0\0`)).toBe(path)
+    for (const url of ['', 'https://example.com/a.pdf', 'Users/a.pdf', '/Users/a.pdf', 'file:a.pdf']) expect(pathOfFileUrl(url)).toBeNull()
   })
 })

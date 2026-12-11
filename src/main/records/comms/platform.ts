@@ -6,13 +6,21 @@
  * one interface, so the rest of the domain runs (and is tested) under plain
  * Node. The default loads Electron only when a call needs it; tests install
  * their own with setCommsPlatform().
+ *
+ * On a Mac (block 9I, OD-142) it also reads what the clipboard holds to file
+ * as a document (P9.73a). That member is absent on every other platform, so
+ * Windows' platform is the object it always was (electronCommsPlatformFor).
  */
+import { fileURLToPath } from 'node:url'
 import type * as ElectronApi from 'electron'
 import { isAllowedExternalUrl } from '../../app/external-links'
 import { backupPlatform } from '../../backup/platform'
 import type { FetchLike } from '../../email/microsoft'
 
 type ElectronModule = typeof ElectronApi
+
+/** What the clipboard holds to file as a document: a file copied in Finder, a picture as PNG, or nothing that can be. */
+export type ClipboardItem = { kind: 'file'; path: string } | { kind: 'image'; png: Buffer } | { kind: 'none' }
 
 export interface CommsPlatform {
   /** Files to copy in, or null when the person cancelled. */
@@ -28,6 +36,12 @@ export interface CommsPlatform {
   copyToClipboard(text: string): void
   /** Chromium's network stack, so the PC's proxy settings apply. */
   fetch: FetchLike
+  /**
+   * A Mac only (P9.73a): what the clipboard holds to file as a document, read
+   * here in the main process (a screen never sends it): a file copied in
+   * Finder, by its public.file-url, or a picture, as PNG. Absent elsewhere.
+   */
+  readClipboardItem?(): Promise<ClipboardItem>
 }
 
 async function electron(): Promise<ElectronModule> {
@@ -36,7 +50,8 @@ async function electron(): Promise<ElectronModule> {
 
 const MICROSOFT_SIGN_IN = /^https:\/\/login\.microsoftonline\.com\//i
 
-export const electronCommsPlatform: CommsPlatform = {
+/** The platform every computer has: today's, unchanged, and all of Windows'. */
+const everywhere: CommsPlatform = {
   async chooseDocuments(title) {
     const { dialog } = await electron()
     const { getMainWindow } = await import('../../app/window')
@@ -73,6 +88,36 @@ export const electronCommsPlatform: CommsPlatform = {
     return { status: res.status, headers: { get: (name) => res.headers.get(name) }, text: () => res.text() }
   }
 }
+
+/** A file URL as a path, or null when it isn't one (anything but file:, or not a whole path). */
+export function pathOfFileUrl(url: string): string | null {
+  const text = url.replace(/\0+$/, '').trim()
+  if (!/^file:\/\//i.test(text)) return null
+  try {
+    return fileURLToPath(text)
+  } catch {
+    return null
+  }
+}
+
+/** What only a Mac adds. */
+const macOnly: Pick<CommsPlatform, 'readClipboardItem'> = {
+  async readClipboardItem() {
+    const { clipboard } = await electron()
+    // A file copied in Finder: its file URL (the first, when several were copied).
+    const path = pathOfFileUrl(clipboard.readBuffer('public.file-url').toString('utf8'))
+    if (path) return { kind: 'file', path }
+    const image = clipboard.readImage()
+    return image.isEmpty() ? { kind: 'none' } : { kind: 'image', png: image.toPNG() }
+  }
+}
+
+/** Electron's platform for a computer: on a Mac, today's with the Mac's additions; everywhere else, today's object itself. */
+export function electronCommsPlatformFor(platform: NodeJS.Platform): CommsPlatform {
+  return platform === 'darwin' ? { ...everywhere, ...macOnly } : everywhere
+}
+
+export const electronCommsPlatform: CommsPlatform = electronCommsPlatformFor(process.platform)
 
 let current: CommsPlatform = electronCommsPlatform
 

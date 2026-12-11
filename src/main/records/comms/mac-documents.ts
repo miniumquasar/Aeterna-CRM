@@ -9,6 +9,13 @@
  *              an hour later), with the Mac's own icon for its kind of file
  *   icons      the Mac's icon for a kind of file (M-117), by its extension
  *              only, so nothing is decrypted; kept for the run
+ *   paste      what the clipboard holds — a file copied in Finder, or a
+ *              picture such as a screenshot — filed as one of a client's
+ *              documents under the name the person gives (M-114). The main
+ *              process reads the clipboard itself (CommsPlatform's
+ *              readClipboardItem, a Mac's only), once the person may work on
+ *              the client, and the item goes through the store's own route
+ *              (addDocuments: its checks, the encryption at rest, the audit)
  *
  * The page never names a path: it names a document by its id, and the copy is
  * made here. There is no Preview (Quick Look) and no Share menu: both wait for
@@ -20,11 +27,16 @@
  * replace with a stand-in (setMacDocumentsShell) to run the Mac's path here.
  * Owned by the comms domain.
  */
+import { copyFileSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { extname, join, resolve } from 'node:path'
+import type { ClientDocument } from '@shared/contracts/comms'
 import type { Actor } from '@shared/domain/roles'
 import type { Db } from '../../db/connection'
 import { UserFacingError, invalid } from '../../ipc/errors'
-import { record, requiredId } from '../../ipc/input'
-import { openedCopyFor, type DocumentDeps } from './documents'
+import { record, requiredId, requiredText } from '../../ipc/input'
+import { clientFor } from './common'
+import { MAX_DOCUMENT_BYTES, addDocuments, isInside, openedCopyFor, safeFileName, type DocumentDeps } from './documents'
 
 /** A picture as Electron gives it (a NativeImage); only what this file uses of it. */
 export interface MacIcon {
@@ -125,4 +137,95 @@ export async function iconFor(ext: unknown): Promise<string> {
 /** Forgets the icons kept for the run (tests). */
 export function forgetIcons(): void {
   icons.clear()
+}
+
+// ── Paste ───────────────────────────────────────────────────────────────────
+
+/** The prefix of the private folders a file is copied into, under its new name, while it is stored. */
+const FILING_PREFIX = 'aeterna-filing-'
+
+/** The name a file is stored under: the person's, cleaned as a stored name is, ending in the source's extension. */
+export function storedNameFor(name: string, ext: string): string {
+  const safe = safeFileName(name, '')
+  if (!safe) throw invalid('That name can’t be used for a file.', 'name')
+  if (!ext || safe.toLowerCase().endsWith(ext.toLowerCase())) return safe
+  return `${safe}${ext}`
+}
+
+/** A file to store: one on disk, or bytes made here (a pasted picture). */
+export type FilingSource = { path: string } | { bytes: Buffer }
+
+/**
+ * The store's own checks on a file, in its words (addDocuments), before it is
+ * copied anywhere: a file, not a folder or a link; at most 200 MB; not part of
+ * the app's own data.
+ */
+function checkSource(source: FilingSource, deps: DocumentDeps): void {
+  if ('bytes' in source) {
+    if (source.bytes.length > MAX_DOCUMENT_BYTES) throw invalid('The file is larger than 200 MB.')
+    return
+  }
+  let info
+  try {
+    info = lstatSync(source.path)
+  } catch {
+    throw invalid('The file can’t be found.')
+  }
+  if (!info.isFile()) throw invalid('Only files can be stored, not folders or shortcuts.')
+  if (info.size > MAX_DOCUMENT_BYTES) throw invalid('The file is larger than 200 MB.')
+  if (isInside(deps.dataRoot, source.path) || resolve(source.path) === resolve(deps.dataRoot)) throw invalid('The file is part of the app’s own data, so it can’t be stored as a document.')
+}
+
+/**
+ * Stores one file as a client's document under the name given, through the
+ * store's own route (addDocuments: its checks, the encryption at rest, a
+ * number added to a name already used, and the audit entry). The file is
+ * first copied under that name into a private temporary folder (0700), which
+ * the route is handed as if chosen in its dialog; the folder is removed
+ * afterwards, stored or not. The source is never moved or changed.
+ */
+export async function storeFileAs(
+  db: Db,
+  actor: Actor,
+  clientId: number,
+  source: FilingSource,
+  fileName: string,
+  deps: DocumentDeps,
+  now: Date,
+  category?: string
+): Promise<ClientDocument> {
+  checkSource(source, deps)
+  const dir = mkdtempSync(join(tmpdir(), FILING_PREFIX))
+  try {
+    const staged = join(dir, fileName)
+    if ('bytes' in source) writeFileSync(staged, source.bytes, { flag: 'wx', mode: 0o600 })
+    else copyFileSync(source.path, staged)
+    const route: DocumentDeps = { ...deps, platform: { ...deps.platform, chooseDocuments: async () => [staged] } }
+    const r = await addDocuments(db, actor, category === undefined ? { clientId } : { clientId, category }, route, now)
+    const [added] = r.added
+    if (!added) throw new UserFacingError('unavailable', r.skipped[0]?.reason ?? 'The file couldn’t be stored.')
+    return added
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Files what the clipboard holds as one of a client's documents, under the
+ * name the person gives: a file copied in Finder (copied in, never moved) or
+ * a picture, such as a screenshot, as PNG. The clipboard is read here, and
+ * only once the person may work on the client.
+ */
+export async function pasteFromClipboard(db: Db, actor: Actor, req: unknown, deps: DocumentDeps, now: Date): Promise<ClientDocument> {
+  macOnly()
+  const body = record(req)
+  const clientId = requiredId(body.clientId, 'clientId', 'The client')
+  const name = requiredText(body.name, 'name', 'A name for the document', { max: 160 })
+  clientFor(db, actor, clientId)
+  const read = deps.platform.readClipboardItem
+  if (!read) throw new UserFacingError('unavailable', NOT_ON_THIS_COMPUTER)
+  const item = await read()
+  if (item.kind === 'none') throw invalid('There’s nothing to paste: copy a file in Finder, or a picture or a screenshot, first.')
+  if (item.kind === 'image') return storeFileAs(db, actor, clientId, { bytes: item.png }, storedNameFor(name, '.png'), deps, now)
+  return storeFileAs(db, actor, clientId, { path: item.path }, storedNameFor(name, extname(item.path)), deps, now)
 }
