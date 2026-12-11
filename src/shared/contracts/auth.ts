@@ -195,6 +195,27 @@ export interface SetOwnIdleInput {
   minutes: number | null
 }
 
+/**
+ * Touch ID on a Mac (OD-133 (b), P9.68i): signing back in after the idle
+ * sign-out, for the same person, if they turned it on for themselves on this
+ * Mac. Off a Mac `available` is always false (src/main/auth/touch-id.ts).
+ */
+export interface TouchIdSetting {
+  /** A Mac whose macOS can ask for Touch ID now. */
+  available: boolean
+  /** The person's own choice on this Mac (off by default). */
+  on: boolean
+}
+
+export interface SetTouchIdInput {
+  on: boolean
+}
+
+/** Whether the sign-in card offers Use Touch ID beside the password. */
+export interface TouchIdOffer {
+  offer: boolean
+}
+
 // ── The second factor (an authenticator app's code at sign-in) ─────────────
 
 export interface SecondFactorStatus {
@@ -410,6 +431,10 @@ export interface AuthContract {
   'auth.acceptInvite': ChannelSpec<AcceptInviteInput, AuthStatus>
   /** Development builds only (refused in an installed copy): the first partner, to fill in the sign-in screen. */
   'dev.firstUser': ChannelSpec<void, DevFirstUser | null>
+  /** Mac only: whether this window may sign its person back in with Touch ID after the idle sign-out. False everywhere else. */
+  'touchId.offer': ChannelSpec<void, TouchIdOffer>
+  /** Mac only: asks macOS for Touch ID and signs the same person back in; refused where touchId.offer is false, or when the prompt fails. */
+  'touchId.signIn': ChannelSpec<void, AuthStatus>
 
   'account.get': ChannelSpec<void, Account>
   'account.changePassword': ChannelSpec<ChangePasswordInput, Account>
@@ -422,6 +447,10 @@ export interface AuthContract {
   'account.confirmSecondFactor': ChannelSpec<SecondFactorCodeInput, SecondFactorStatus>
   /** Turns the person's own second factor off, or stops a setup. Needs the password confirmed (auth.reauth). */
   'account.turnOffSecondFactor': ChannelSpec<void, SecondFactorStatus>
+  /** Touch ID after the idle sign-out on this Mac: whether it can be offered, and the person's own choice. */
+  'touchId.setting': ChannelSpec<void, TouchIdSetting>
+  /** Turns it on (needs the password confirmed, auth.reauth; a Mac where macOS can ask) or off, on this Mac. */
+  'touchId.setChoice': ChannelSpec<SetTouchIdInput, TouchIdSetting>
 
   'people.list': ChannelSpec<void, PeopleOverview>
   /** Active people by name, for choosing who does something (any signed-in person). */
@@ -467,6 +496,8 @@ export const authChannels = {
   'auth.checkInvite': { kind: 'read', auth: 'public' },
   'auth.acceptInvite': { kind: 'write', auth: 'public', allowWhenReadOnly: true },
   'dev.firstUser': { kind: 'read', auth: 'public' },
+  'touchId.offer': { kind: 'read', auth: 'public' },
+  'touchId.signIn': { kind: 'write', auth: 'public', audited: false },
 
   'account.get': { kind: 'read' },
   'account.changePassword': { kind: 'write', allowWhenReadOnly: true },
@@ -475,6 +506,8 @@ export const authChannels = {
   'account.beginSecondFactor': { kind: 'write', allowWhenReadOnly: true },
   'account.confirmSecondFactor': { kind: 'write', allowWhenReadOnly: true },
   'account.turnOffSecondFactor': { kind: 'write', allowWhenReadOnly: true },
+  'touchId.setting': { kind: 'read' },
+  'touchId.setChoice': { kind: 'write' },
 
   'people.list': { kind: 'read' },
   'people.directory': { kind: 'read' },

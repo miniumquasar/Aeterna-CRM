@@ -100,6 +100,8 @@ const ACCESS = {
   'auth.checkInvite': 'public',
   'auth.acceptInvite': 'public',
   'dev.firstUser': 'public',
+  'touchId.offer': 'public', // Mac only: whether this window's own idle-ended session may be resumed, a yes or no
+  'touchId.signIn': 'public', // Mac only: the window's own person, after the idle sign-out
   'account.get': 'no client data',
   'account.changePassword': 'no client data',
   'account.setIdle': 'no client data',
@@ -107,6 +109,8 @@ const ACCESS = {
   'account.beginSecondFactor': 'no client data', // the person's own secret, shown once
   'account.confirmSecondFactor': 'no client data',
   'account.turnOffSecondFactor': 'no client data',
+  'touchId.setting': 'no client data',
+  'touchId.setChoice': 'no client data',
   'people.list': 'no client data',
   'people.directory': 'no client data',
   'people.invite': 'no client data',

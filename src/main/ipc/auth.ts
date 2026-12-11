@@ -19,6 +19,7 @@ import { grantReauth, requireRecentReauth } from '../auth/reauth'
 import { authStatus, createFirstPartner, finishSetup } from '../auth/service'
 import { finishSession, registerIdleJob, resolveSession, sessionInfo, touchSession, trackWindowSession } from '../auth/sessions'
 import { recordSetupProgress, saveFirmDuringSetup, setupStatus } from '../auth/setup'
+import { forgetWindowSession, rememberWindowSession, setTouchIdChoice, signInWithTouchId, touchIdAvailable, touchIdOffer, touchIdSetting, TOUCH_ID_NOT_OFFERED } from '../auth/touch-id'
 import {
   beginSecondFactor,
   completePasswordChangeWithSecondFactor,
@@ -29,19 +30,27 @@ import {
   turnOffSecondFactorFor
 } from '../auth/totp'
 import type { Db } from '../db/connection'
+import { isReadOnly } from '../licence/gate'
 import { pauseVaultIdleLock } from '../references/vault'
 import { setSessionResolver, type HandlerContext } from './context'
-import { UserFacingError, isUserFacingError } from './errors'
+import { UserFacingError, invalid, isUserFacingError } from './errors'
+import { record } from './input'
 import { handle } from './registry'
 
-/** Binds a session that just began to the calling window, ending any other it had. */
-function bindNewSession(ctx: HandlerContext, sessionId: string, now: Date): void {
+/**
+ * Binds a session that just began to the calling window, ending any other it
+ * had, and remembers it as the window's last session (Touch ID after the idle
+ * sign-out, src/main/auth/touch-id.ts). `typedPassword` is false only for a
+ * sign-in by Touch ID, which opens no protected action.
+ */
+function bindNewSession(ctx: HandlerContext, sessionId: string, userId: number, now: Date, typedPassword = true): void {
   const previous = ctx.session.id
   if (previous && previous !== sessionId) finishSession(ctx.db, previous, 'signed_out', now)
   ctx.session.bind(sessionId)
   trackWindowSession(sessionId)
+  rememberWindowSession(ctx.senderId, sessionId, userId)
   // The password was typed just now, so protected actions are open for a few minutes.
-  grantReauth(sessionId, now)
+  if (typedPassword) grantReauth(sessionId, now)
 }
 
 /** The calling window's session (signed-in channels always have one). */
@@ -100,14 +109,14 @@ export function registerAuthHandlers(): void {
     const answer = await signInWithSecondFactor(ctx.db, req, now)
     if (answer.kind === 'passwordChange') return { ...authStatus(ctx.db, ctx.actor), passwordChange: answer.person }
     if (answer.kind === 'secondFactor') return { ...authStatus(ctx.db, ctx.actor), secondFactor: answer.person }
-    bindNewSession(ctx, answer.sessionId, now)
+    bindNewSession(ctx, answer.sessionId, answer.actor.id, now)
     return authStatus(ctx.db, answer.actor)
   })
 
   handle('auth.completePasswordChange', async (req, ctx) => {
     const now = ctx.now()
     const { actor, sessionId } = await completePasswordChangeWithSecondFactor(ctx.db, req, now)
-    bindNewSession(ctx, sessionId, now)
+    bindNewSession(ctx, sessionId, actor.id, now)
     return authStatus(ctx.db, actor)
   })
 
@@ -118,7 +127,28 @@ export function registerAuthHandlers(): void {
       finishSession(ctx.db, id, reason, ctx.now())
       ctx.session.unbind()
     }
+    // A sign-out the person chose leaves nothing for Touch ID to sign back in to.
+    if (reason !== 'idle') forgetWindowSession(ctx.senderId)
     return authStatus(ctx.db, null)
+  })
+
+  // ── Touch ID after the idle sign-out (a Mac only; OD-133 (b)) ────────────
+  // Off a Mac both answer no without asking anything. Never while the licence leaves the app read-only.
+  handle('touchId.offer', async (_req, ctx) => ({
+    offer: !ctx.actor && !isReadOnly() && (await touchIdOffer(ctx.db, ctx.senderId, ctx.now()))
+  }))
+
+  handle('touchId.signIn', async (_req, ctx) => {
+    if (ctx.session.id) throw invalid(TOUCH_ID_NOT_OFFERED)
+    const now = ctx.now()
+    const { actor, sessionId } = await signInWithTouchId(ctx.db, ctx.senderId, now)
+    // Someone signed in on this window by another route while macOS asked: theirs stands.
+    if (ctx.session.id) {
+      finishSession(ctx.db, sessionId, 'signed_out', now)
+      throw invalid(TOUCH_ID_NOT_OFFERED)
+    }
+    bindNewSession(ctx, sessionId, actor.id, now, false)
+    return authStatus(ctx.db, actor)
   })
 
   handle('auth.activity', (_req, ctx) => {
@@ -148,7 +178,7 @@ export function registerAuthHandlers(): void {
   handle('auth.acceptInvite', async (req, ctx) => {
     const now = ctx.now()
     const { actor, sessionId } = await acceptInvite(ctx.db, req, inviteKey(ctx), now)
-    bindNewSession(ctx, sessionId, now)
+    bindNewSession(ctx, sessionId, actor.id, now)
     return authStatus(ctx.db, actor)
   })
 
@@ -163,6 +193,15 @@ export function registerAuthHandlers(): void {
   })
 
   handle('account.setIdle', (req, ctx) => setOwnIdle(ctx.db, ctx.requireActor(), req, ctx.now()))
+
+  handle('touchId.setting', (_req, ctx) => touchIdSetting(ctx.db, ctx.requireActor()))
+
+  handle('touchId.setChoice', async (req, ctx) => {
+    const actor = ctx.requireActor()
+    // Turning it on asks for the password first, where it can be turned on at all.
+    if (record(req).on === true && (await touchIdAvailable())) requireRecentReauth(ctx, 'turn on Touch ID')
+    return setTouchIdChoice(ctx.db, actor, req, ctx.now())
+  })
 
   // The second factor at sign-in (src/main/auth/totp.ts): the secret leaves the main process only in beginSecondFactor's answer.
   handle('account.secondFactor', (_req, ctx) => secondFactorStatus(ctx.db, ctx.requireActor()))
@@ -244,7 +283,7 @@ export function registerAuthHandlers(): void {
   handle('setup.createFirstPartner', async (req, ctx) => {
     const now = ctx.now()
     const { actor, sessionId } = await createFirstPartner(ctx.db, req, now)
-    bindNewSession(ctx, sessionId, now)
+    bindNewSession(ctx, sessionId, actor.id, now)
     return authStatus(ctx.db, actor)
   })
 
