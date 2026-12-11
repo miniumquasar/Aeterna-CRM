@@ -34,11 +34,12 @@
  *   9. Settings → Appearance: the Sapphire palette chosen and shown from the
  *      top for a screenshot, then Burgundy chosen again.
  *  10. Mac wide colour (renderer only): hidden probes drawn with .text-danger
- *      and .bg-success keep their computed colours when html is given
- *      data-platform='darwin' (this display is sRGB, so the Display P3 rules,
- *      which need color-gamut: p3 too, don't apply), html's inline style has
- *      no --*-p3 property off a Mac, and the page's own platform is put back
- *      (P9.68b).
+ *      and .bg-success (P9.68b), .btn-danger (its label and fill) and an
+ *      invalid .field-control (its border, P9.68c) keep their computed
+ *      colours when html is given data-platform='darwin' (this display is
+ *      sRGB, so the Display P3 rules, which need color-gamut: p3 too, don't
+ *      apply), html's inline style has no --*-p3 property off a Mac, and the
+ *      page's own platform is put back.
  *
  * It fails on any of these: a console error or uncaught page error; a screen,
  * tab or section still Loading (a role=status in main) 8 seconds after it
@@ -393,19 +394,28 @@ try {
   // This display is sRGB, so putting the darwin attribute on html must change no probe's colour; and off a Mac,
   // theme/apply.ts puts no --*-p3 property on html (P9.68a). The attribute is put on and taken off in one go.
   step('Mac wide colour (renderer only)')
-  /** The probes: a status class and the computed property it colours. @type {[string, 'color' | 'backgroundColor'][]} */
+  /**
+   * The probes: a class, the computed property it colours, and an attribute to set ('' for none): status text and
+   * fills (P9.68b), the danger button's label and fill, and an invalid field's border (P9.68c).
+   * @type {[string, 'color' | 'backgroundColor' | 'borderTopColor', string][]}
+   */
   const PROBES = [
-    ['text-danger', 'color'],
-    ['bg-success', 'backgroundColor']
+    ['text-danger', 'color', ''],
+    ['bg-success', 'backgroundColor', ''],
+    ['btn-danger', 'color', ''],
+    ['btn-danger', 'backgroundColor', ''],
+    ['field-control', 'borderTopColor', 'aria-invalid']
   ]
   const wide = await page.evaluate((probes) => {
     const html = document.documentElement
     const was = html.getAttribute('data-platform')
     const own = was === 'darwin' ? 'win32' : was
-    const els = probes.map(([cls]) => {
+    const els = probes.map(([cls, , attr]) => {
       const el = document.createElement('span')
       el.className = cls
       el.setAttribute('aria-hidden', 'true')
+      el.setAttribute('data-wide-probe', '')
+      if (attr) el.setAttribute(attr, 'true')
       el.style.position = 'fixed'
       el.style.visibility = 'hidden'
       el.textContent = 'probe'
@@ -422,14 +432,14 @@ try {
     else html.setAttribute('data-platform', was)
     for (const el of els) el.remove()
     const p3 = Array.from({ length: html.style.length }, (_, i) => html.style.item(i)).filter((n) => n.endsWith('-p3'))
-    return { off, on, p3, wideGamut: matchMedia('(color-gamut: p3)').matches, was, now: html.getAttribute('data-platform'), left: document.querySelectorAll('body > span[aria-hidden="true"].' + probes[0][0]).length }
+    return { off, on, p3, wideGamut: matchMedia('(color-gamut: p3)').matches, was, now: html.getAttribute('data-platform'), left: document.querySelectorAll('[data-wide-probe]').length }
   }, PROBES)
-  PROBES.forEach(([cls, prop], i) => {
-    if (wide.off[i] !== wide.on[i]) problems.push(`Mac wide colour: .${cls}’s ${prop} was ${wide.off[i]} off a Mac but ${wide.on[i]} under data-platform='darwin' on this sRGB display`)
+  PROBES.forEach(([cls, prop, attr], i) => {
+    if (wide.off[i] !== wide.on[i]) problems.push(`Mac wide colour: .${cls}${attr ? `[${attr}='true']` : ''}’s ${prop} was ${wide.off[i]} off a Mac but ${wide.on[i]} under data-platform='darwin' on this sRGB display`)
   })
   if (wide.was !== 'darwin' && wide.p3.length) problems.push(`Mac wide colour: html carries ${wide.p3.join(', ')} off a Mac`)
   if (wide.now !== wide.was || wide.left) problems.push(`Mac wide colour: html was left with data-platform ${wide.now}, not ${wide.was}, or a probe was left on the page`)
-  step(`Mac wide colour: ${PROBES.map(([cls], i) => `.${cls} ${wide.off[i]}`).join(', ')}; color-gamut: p3 ${wide.wideGamut ? 'matches' : 'doesn’t match'} here`)
+  step(`Mac wide colour: ${PROBES.map(([cls, prop], i) => `.${cls} ${prop} ${wide.off[i]}`).join(', ')}; color-gamut: p3 ${wide.wideGamut ? 'matches' : 'doesn’t match'} here`)
 } catch (err) {
   problems.push(`the run stopped: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
   try {

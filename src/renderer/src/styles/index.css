@@ -339,4 +339,28 @@ html[data-motion='reduce'] *::after {
   :where(html[data-platform='darwin']) .bg-info {
     background-color: var(--info-p3, rgb(var(--info) / var(--tw-bg-opacity, 1)));
   }
+
+  /*
+   * The danger button and an invalid field's border take the same P3 red as
+   * danger text beside them (P9.68c): Day's solid fill, Night's label, and the
+   * border at 0.85. Each scheme rule names html itself and any scope, so a
+   * ThemeScope preview computes them from its own --danger-p3. The tint
+   * borders and soft tints stay sRGB; glass.css isn't touched.
+   */
+  :where(html[data-platform='darwin'])[data-scheme='light'],
+  :where(html[data-platform='darwin']) [data-scheme='light'] {
+    --danger-fill: var(--danger-p3, rgb(var(--danger)));
+    --danger-ink-p3: initial;
+  }
+  :where(html[data-platform='darwin'])[data-scheme='dark'],
+  :where(html[data-platform='darwin']) [data-scheme='dark'] {
+    --danger-ink-p3: var(--danger-p3, rgb(var(--danger)));
+  }
+  :where(html[data-platform='darwin']) .btn-danger {
+    color: var(--danger-ink-p3, rgb(var(--danger-ink)));
+  }
+  :where(html[data-platform='darwin']) .field-control[aria-invalid='true'],
+  :where(html[data-platform='darwin']) .field-control[data-invalid='true'] {
+    border-color: color-mix(in display-p3, var(--danger-p3, rgb(var(--danger))) 85%, transparent);
+  }
 }

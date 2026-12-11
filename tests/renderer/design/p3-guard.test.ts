@@ -52,6 +52,61 @@ function wideRuleProblems(file: string, root: Root): { selector: string; problem
   return found
 }
 
+/**
+ * glass.css's danger rules exactly as they were before 9G (its lines 21 to 44, 240 to 243 and 317 to 327): the
+ * scheme variables (--danger-fill, --danger-ink, --danger-edge), the invalid field's border and the danger button.
+ * P9.68c overrides them in index.css on a wide-gamut Mac only, so Windows keeps these, byte for byte.
+ */
+const GLASS_DANGER = [
+  [
+    "[data-scheme='light'] {",
+    "  --hover-lift: 0px;",
+    "  --hover-shade: 0.08;",
+    "  --press-shade: 0.14;",
+    "  --danger-fill: rgb(var(--danger));",
+    "  --danger-ink: 255 255 255;",
+    "  --danger-edge: transparent;",
+    "  --grain-blend: soft-light;",
+    "  --segment-on: rgb(var(--solid-raised));",
+    "  --header-fill: rgb(var(--surface-raised) / min(0.9, calc(var(--surface-raised-alpha) + 0.5)));",
+    "  --track-off: rgb(var(--text) / 0.16);",
+    "}"
+  ].join('\n'),
+  [
+    "[data-scheme='dark'] {",
+    "  --hover-lift: -1px;",
+    "  --hover-shade: 0;",
+    "  --press-shade: 0.12;",
+    "  --danger-fill: rgb(var(--danger-soft) / var(--danger-soft-alpha));",
+    "  --danger-ink: var(--danger);",
+    "  --danger-edge: rgb(var(--danger) / 0.45);",
+    "  --grain-blend: overlay;",
+    "  --segment-on: rgb(var(--text) / 0.11);",
+    "  --header-fill: rgb(var(--solid-raised) / 0.82);",
+    "  --track-off: rgb(var(--text) / 0.18);",
+    "}"
+  ].join('\n'),
+  [
+    "  .field-control[aria-invalid='true'],",
+    "  .field-control[data-invalid='true'] {",
+    "    border-color: rgb(var(--danger) / 0.85);",
+    "  }"
+  ].join('\n'),
+  [
+    "  .btn-danger {",
+    "    color: rgb(var(--danger-ink));",
+    "    background-color: var(--danger-fill);",
+    "    border: 1px solid var(--danger-edge);",
+    "    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.16), var(--elev-1);",
+    "  }",
+    "  .btn-danger:hover:not(:disabled) {",
+    "    transform: translateY(var(--hover-lift));",
+    "    background-image: linear-gradient(rgb(var(--shadow) / var(--hover-shade)), rgb(var(--shadow) / var(--hover-shade)));",
+    "    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.22), var(--elev-1), 0 10px 24px -14px rgb(var(--danger) / 0.6);",
+    "  }"
+  ].join('\n')
+]
+
 const sheets = fs
   .readdirSync(STYLES)
   .filter((f) => f.endsWith('.css'))
@@ -77,6 +132,24 @@ describe('the Display P3 rules stay behind the darwin gate and color-gamut: p3',
     }
     // Opacity-modified classes and the -soft tints stay sRGB.
     for (const s of selectors) expect(s).not.toMatch(/\\\/|-soft/)
+  })
+
+  it('index.css gives the danger button and an invalid field the same P3 red, in Day and Night, on the page and in scopes', () => {
+    const index = sheets.find(([f]) => f === 'index.css')![1]
+    const selectors = wideRuleProblems('index.css', index).map((r) => r.selector.replace(/\s+/g, ' '))
+    expect(selectors).toEqual(
+      expect.arrayContaining([
+        ":where(html[data-platform='darwin'])[data-scheme='light'], :where(html[data-platform='darwin']) [data-scheme='light']",
+        ":where(html[data-platform='darwin'])[data-scheme='dark'], :where(html[data-platform='darwin']) [data-scheme='dark']",
+        ":where(html[data-platform='darwin']) .btn-danger",
+        ":where(html[data-platform='darwin']) .field-control[aria-invalid='true'], :where(html[data-platform='darwin']) .field-control[data-invalid='true']"
+      ])
+    )
+  })
+
+  it('leaves glass.css’s danger rules byte-identical, so Windows keeps them', () => {
+    const glass = fs.readFileSync(new URL('glass.css', STYLES), 'utf8')
+    for (const block of GLASS_DANGER) expect(glass.includes(block), block.split('\n')[0]).toBe(true)
   })
 
   it('catches a rule that breaks any of the three', () => {
