@@ -1,5 +1,6 @@
 /**
- * The Mac's Dock icon brings the main window back (P9.63c, OD-132).
+ * The Mac's Dock icon brings the main window back (P9.63c, OD-132), and its
+ * menu opens the main screens (P9.71e; OD-142, the catalogue's M-095).
  *
  * Electron answers macOS's "reopen" with whether a window is visible, so
  * with the main window minimised a click on the Dock icon did nothing: the
@@ -7,9 +8,19 @@
  * (index.ts, `window-all-closed`), so there is never a missing window to
  * make: this only shows the one there is.
  *
- * Off a Mac nothing is added: Windows never emits `activate`, and the
- * second-instance handler in index.ts stays the way back there.
+ * The Dock icon's menu (a right-click, or a long press, on the icon) has
+ * Home, Clients, Deadlines and Calendar. Each brings the main window back as
+ * a click on the icon does and then asks the shell for that screen through
+ * the menu's own event, 'menu.goTo', so the router's sign-in and role rules
+ * apply: signed out, the sign-in stays.
+ *
+ * Off a Mac nothing is added: Windows never emits `activate`, the
+ * second-instance handler in index.ts stays the way back there, and Electron's
+ * `app.dock`, which Windows doesn't have, is never read.
  */
+import { Menu, type MenuItemConstructorOptions } from 'electron'
+import type { MenuRoute } from '../release/menu-template'
+import { log } from './logger'
 
 /** The part of Electron's app this needs. */
 export interface DockApp {
@@ -35,11 +46,69 @@ export interface DockWindow {
  */
 export function reopenFromDock(app: DockApp, getWindow: () => DockWindow | null, platform: NodeJS.Platform = process.platform): void {
   if (platform !== 'darwin') return
-  app.on('activate', () => {
-    const win = getWindow()
-    if (!win || win.isDestroyed() || win.webContents.isLoading()) return
-    if (win.isMinimized()) win.restore()
-    win.show()
-    win.focus()
-  })
+  app.on('activate', () => void bringBack(getWindow()))
+}
+
+/**
+ * Restores the main window if it is minimised, then shows and focuses it;
+ * false, doing nothing, when there is none, it has gone, or its page is still
+ * loading (as reopenFromDock).
+ */
+function bringBack(win: DockWindow | null): boolean {
+  if (!win || win.isDestroyed() || win.webContents.isLoading()) return false
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  return true
+}
+
+/** The screens the Dock icon's menu opens, in its order. */
+export const DOCK_SCREENS = [
+  { label: 'Home', route: 'home' },
+  { label: 'Clients', route: 'clients' },
+  { label: 'Deadlines', route: 'deadlines' },
+  { label: 'Calendar', route: 'calendar' }
+] as const satisfies ReadonlyArray<{ label: string; route: MenuRoute }>
+
+/** A screen the Dock icon's menu opens. */
+export type DockRoute = (typeof DOCK_SCREENS)[number]['route']
+
+/** The Dock icon's menu, as plain data: one item for each screen, which asks `goTo` for it. */
+export function dockMenuTemplate(goTo: (route: DockRoute) => void): MenuItemConstructorOptions[] {
+  return DOCK_SCREENS.map(({ label, route }) => ({ label, click: () => goTo(route) }))
+}
+
+/**
+ * What a Dock menu item does: brings the main window back (as a click on the
+ * icon does) and then sends the screen it names; nothing while there is no
+ * window to show it in.
+ */
+export function goToFromDock(getWindow: () => DockWindow | null, send: (route: DockRoute) => void): (route: DockRoute) => void {
+  return (route) => {
+    if (bringBack(getWindow())) send(route)
+  }
+}
+
+/** The part of Electron's app the Dock menu needs; `dock` is there on a Mac only. */
+export interface DockMenuApp {
+  whenReady(): Promise<unknown>
+  readonly dock: { setMenu(menu: Menu): void } | undefined
+}
+
+/**
+ * On a Mac, gives the Dock icon its menu once the app is ready (Electron
+ * builds menus and sets the Dock's only then). Off a Mac it does nothing at
+ * all: `app.dock` is never read and the app's readiness never waited on.
+ */
+export function installDockMenu(
+  app: DockMenuApp,
+  goTo: (route: DockRoute) => void,
+  platform: NodeJS.Platform = process.platform,
+  build: (template: MenuItemConstructorOptions[]) => Menu = (template) => Menu.buildFromTemplate(template)
+): void {
+  if (platform !== 'darwin') return
+  app
+    .whenReady()
+    .then(() => app.dock?.setMenu(build(dockMenuTemplate(goTo))))
+    .catch((err: unknown) => log().warn('The Dock icon’s menu couldn’t be set.', err))
 }

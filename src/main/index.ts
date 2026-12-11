@@ -74,7 +74,7 @@ import { pcFolderFor } from './app/pc-folder'
 import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { answerStartupProbe } from './app/startup-probe'
 import { installAppMenu } from './app/menu'
-import { reopenFromDock } from './app/dock'
+import { goToFromDock, installDockMenu, reopenFromDock } from './app/dock'
 import { installOfflineSpellCheck } from './release/spellcheck'
 import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
 import { applyPendingRestore, recoverDatabaseKey } from './backup/startup'
@@ -213,6 +213,7 @@ async function start(): Promise<void> {
       win.focus()
     })
     reopenFromDock(app, getMainWindow)
+    installDockMenu(app, goToFromDock(getMainWindow, (route) => emit('menu.goTo', { route })))
     return true
   })
   if (!first) {
