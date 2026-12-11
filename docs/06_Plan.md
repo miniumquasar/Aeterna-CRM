@@ -18932,17 +18932,31 @@ Risks:
 
 - [ ] P9.74j Animated changes between screens on the Mac
   - Why: OD-142 builds the Mac enhancements catalogue's M-151 (Animated changes between screens). document.startViewTransition around route changes in the router store, darwin only and off under reduced motion; theme/apply.ts already uses it for the theme (apply.ts:73-89).
-  - Files: `src/renderer/src/stores/router.ts`, `src/renderer/src/styles/mac.css`, `tests/renderer/router.test.ts`
+  - Files: `src/renderer/src/stores/router.ts`, `tests/renderer/router.test.ts` *(11 Dec 2026, plan rule 2)* mac.css's cross-fade moved to P9.74v, split from this task: P9.74b's guard in `tests/renderer/design/mac-guard.test.ts` counts mac.css's rules that move, so the cross-fade changes the guard too, a fourth code file. Was: `src/renderer/src/stores/router.ts`, `src/renderer/src/styles/mac.css`, `tests/renderer/router.test.ts`
   - Depends on: P9.74i
   - Change:
-    - navigate() wraps the state change in document.startViewTransition on a Mac when reduced motion is off and the API exists; mac.css gives the page area a 180 ms cross-fade.
+    - navigate() wraps the state change in document.startViewTransition on a Mac when reduced motion is off and the API exists; P9.74v gives the cross-fade its 180 ms. *(11 Dec 2026, plan rule 2)* Was: "…; mac.css gives the page area a 180 ms cross-fade."
   - Acceptance:
     - The change works as described, proved by `tests/renderer/router.test.ts` (a new file where it doesn't exist yet).
     - Windows unchanged: Off a Mac navigate() sets state directly as before (tested).
-    - At most three code files (this task: 3), none owned by another 9I lane.
+    - At most three code files (this task: 2), none owned by another 9I lane. *(11 Dec 2026, plan rule 2)* Was: "(this task: 3)"
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/router.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
   - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
   - Commit: `feat(navigation): animated screen changes on the Mac`
+
+- [ ] P9.74v The 180 ms cross-fade between screens on the Mac
+  - Why: split from P9.74j (plan rule 2). P9.74j's row gave mac.css the page area's 180 ms cross-fade, but P9.74b's guard in `tests/renderer/design/mac-guard.test.ts` counts mac.css's rules that move (seven) and holds each to a darwin selector that is off under reduced motion, so the cross-fade changes the guard too, a fourth code file for P9.74j. OD-142 builds the Mac enhancements catalogue's M-151 (Animated changes between screens); M-151's reason is under P9.74j.
+  - Files: `src/renderer/src/styles/mac.css`, `tests/renderer/design/mac-guard.test.ts`
+  - Depends on: P9.74j
+  - Change:
+    - mac.css times the transition P9.74j starts (typed `route`) at 180 ms: `::view-transition-old(root)` and `::view-transition-new(root)` under `html[data-platform='darwin']:not([data-motion='reduce']):active-view-transition-type(route)`, inside `@media (prefers-reduced-motion: no-preference)`; index.css's 240 ms for the theme's cross-fade is unchanged. The guard counts eight moving rules and holds the new one as it holds the others.
+  - Acceptance:
+    - The guard proves the rule: darwin-first, typed `route` as the router starts it, 180 ms, off under reduced motion (the app's and the computer's), and index.css's 240 ms unchanged.
+    - Windows unchanged: mac.css with its darwin rules taken out is still empty (the guard's check), and off a Mac the router starts no transition (P9.74j, tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/mac-guard.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): a 180 ms cross-fade between screens on the Mac`
 
 - [ ] P9.74k Presenting mode: the state and the prompt
   - Why: OD-142 builds the Mac enhancements catalogue's M-031 (Presenting mode that hides other clients). Renderer-only: a session-only presenting state, CSS that blurs [data-private] content, a title-bar toggle, and a prompt when window.screen.isExtended turns true (no main event needed). It hides; it does not protect.
