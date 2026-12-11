@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 52 of 52 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), 9I, the Mac enhancements, now (OD-142), the later blocks when the owner says yes | 113 of 212 done |
-| **All** | | **1612 of 1721 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), 9I, the Mac enhancements, now (OD-142), the later blocks when the owner says yes | 113 of 214 done |
+| **All** | | **1612 of 1723 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -249,7 +249,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (83 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 423 (423 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A, 9B, 9D, 9G and 9I** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G; then 9I, the Mac enhancements (OD-142). *(11 Dec 2026)* Was: "blocks 9A, 9B, 9D and 9G", without 9I | 236 (137 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132; 9I's of 11 Dec 2026, OD-142) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
+| **9. Phase 9, blocks 9A, 9B, 9D, 9G and 9I** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G; then 9I, the Mac enhancements (OD-142). *(11 Dec 2026)* Was: "blocks 9A, 9B, 9D and 9G", without 9I | 238 (137 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132; 9I's of 11 Dec 2026, OD-142) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 168 (168 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 285 (285 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -17843,7 +17843,7 @@ Five branches in three worktrees, each cut from the integration branch after P9.
       - (43) Install a second build: the 'after each update' note appears once before the Keychain question; record which permissions macOS asks for again (P9.72a, M-188).
       - (44) Choosing a backup folder on a USB drive, a network share, Documents, Desktop and Downloads shows macOS's question with the app's own reason (P9.72b). Record whether the app's menus and dates are British English with the Mac set to English (UK) and to English (US) (M-153).
       - (45) The disk image opens with the app on the left and Applications on the right; a backup file shows the backup icon in Finder; double-clicking it opens Settings → Backups offering 'Restore the backup you opened'; going to Settings → Backups normally offers nothing new (P9.72c, P9.72g to P9.72i).
-      - (46) A link aeterna-crm://client/<an existing client number> in Notes opens that client after sign-in; signed out it opens nothing; aeterna-crm://client/abc does nothing and the log says refused (P9.72e, P9.72f). A Shortcuts automation can open the app on such a link (M-129).
+      - (46) A link aeterna-crm://client/<an existing client number> in Notes opens that client after sign-in, and aeterna-crm://deadline/<an existing deadline number> opens that deadline's details with the Deadlines filters unchanged; signed out neither opens anything; aeterna-crm://client/abc does nothing and the log says refused (P9.72e, P9.72f, P9.72fa, P9.72fb). A Shortcuts automation can open the app on such a link (M-129). *(11 Dec 2026, pass 356, AR2, AR3)* Was: "in Notes opens that client after sign-in; signed out it opens nothing; aeterna-crm://client/abc does nothing and the log says refused (P9.72e, P9.72f)", with no deadline case.
       - (47) On battery below 20 % and not charging, the backup, the restore and the workbook import show the low-battery note (P9.72j to P9.72m).
       - (48) A backup to an SD card on a test database: pull the card mid-backup and the message says the drive was removed; a full card says the drive is full; a finished one reminds you to eject (P9.75f). The Mac doesn't idle-sleep during a long backup or import with the lid open (P9.75d, P9.75e).
       - (49) Documents tab: Preview opens Quick Look; there is no Share button (OD-143); dragging a document onto the Desktop and into a Mail message makes a read-only copy carrying the quarantine flag; each type shows its own icon (P9.73i). Record whether Quick Look leaves a thumbnail in ~/Library/Caches (M-025).
@@ -18270,27 +18270,58 @@ Risks:
   - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
   - Commit: `feat(app): parse links that open a client or a deadline on the Mac`
 
-- [ ] P9.72f Links open the client or deadline after sign-in
-  - Why: OD-142 builds the Mac enhancements catalogue's M-109 (Links that open a client or deadline). M-109's reason is under P9.72b.
-  - Files: `src/main/index.ts`, `src/renderer/src/components/layout/useAppShell.ts`, `tests/renderer/design/app-links.test.tsx`
-  - Depends on: P9.72e, P9.71m
+- [ ] P9.72f Links reach the main process on the Mac: the open-url listener
+  - Why: OD-142 builds the Mac enhancements catalogue's M-109 (Links that open a client or deadline). M-109's reason is under P9.72b. *(11 Dec 2026, pass 356, AR2)* Split in two: this task is the main process's half, in app-links.ts, where its test can reach it (no test imports index.ts; `dock.test.ts` and `startup-auto-close.test.ts` only read its text); P9.72fa is the page's half. Was: the title "Links open the client or deadline after sign-in", the files `src/main/index.ts`, `src/renderer/src/components/layout/useAppShell.ts` and `tests/renderer/design/app-links.test.tsx`, *Depends on* P9.72e, P9.71m, and both halves in this one task, proved by the renderer test alone.
+  - Files: `src/main/app/app-links.ts`, `src/main/index.ts`, `tests/main/app/app-links.test.ts`
+  - Depends on: P9.72e
   - Change:
-    - index.ts registers app 'open-url' inside 'will-finish-launching' on darwin; a parsed link shows the window and emits 'app.openRequested' once the main window exists (held until then, the newest only).
-    - useAppShell answers 'app.openRequested' with navigate(route, params) only when someone is signed in; otherwise it drops it.
+    - followAppLinks(app, { emit, showWindow }, platform) in app-links.ts registers app 'open-url' inside 'will-finish-launching', on darwin only. Each URL goes through parseAppLink (P9.72e); a parsed link shows the window and emits 'app.openRequested', a client link as { route: 'clientFile', params: { clientId } } and a deadline link as { route: 'deadlines', params: { deadlineId } }. It returns windowReady(): until index.ts calls it, once the main window exists, the newest link is held and older ones are dropped. *(11 Dec 2026, pass 356, AR2)* Was: "index.ts registers app 'open-url' inside 'will-finish-launching' on darwin; a parsed link shows the window and emits 'app.openRequested' once the main window exists (held until then, the newest only)."
+    - index.ts calls followAppLinks(app, …, process.platform) once at the top level, before 'ready', and windowReady() once the main window is created: two lines.
+    - The page's half, useAppShell answering the event, is P9.72fa's.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/app-links.test.ts`: a stub app records the listeners; a link that comes before windowReady() is held, the newest only, and emitted once after it; a refused link emits nothing.
+    - Windows unchanged: followAppLinks(stubApp, deps, 'win32') records no 'on' call on the stub and emits nothing (tested); index.ts's diff is the two lines. *(11 Dec 2026, pass 356, AR2)* Was: "On win32 index.ts registers no 'open-url' (the listener sits inside the darwin branch) and the renderer test shows no navigation without the event."
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/app-links.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(app): follow links that open a client or a deadline on the Mac` *(11 Dec 2026, pass 356, AR2)* Was: `feat(app): links open a client or a deadline on the Mac`, now P9.72fa's
+
+- [ ] P9.72fa Links open the client or deadline after sign-in
+  - Why: OD-142 builds the Mac enhancements catalogue's M-109 (Links that open a client or deadline). M-109's reason is under P9.72b. *(11 Dec 2026, pass 356, AR2)* Filed by pass 356: the page's half of the first P9.72f, which put both halves in one task that only a renderer test proved.
+  - Files: `src/renderer/src/components/layout/useAppShell.ts`, `tests/renderer/design/app-links.test.tsx`
+  - Depends on: P9.72f, P9.71m
+  - Change:
+    - useAppShell answers 'app.openRequested' with navigate(route, params) only when someone is signed in; otherwise it drops it. It subscribes only when isMac() (src/renderer/src/lib/platform.ts:21).
   - Acceptance:
     - The change works as described, proved by `tests/renderer/design/app-links.test.tsx` (a new file where it doesn't exist yet).
-    - Windows unchanged: On win32 index.ts registers no 'open-url' (the listener sits inside the darwin branch) and the renderer test shows no navigation without the event.
-    - At most three code files (this task: 3), none owned by another 9I lane.
+    - Windows unchanged: with data-platform win32 the hook subscribes to no new event and navigates nowhere (tested); the main process never emits the event off darwin (P9.72f).
+    - At most three code files (this task: 2), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/app-links.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
   - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
-  - Commit: `feat(app): links open a client or a deadline on the Mac`
+  - Commit: `feat(app): links open a client or a deadline after sign-in on the Mac`
+
+- [ ] P9.72fb A deadline link opens that deadline's details on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-109 (Links that open a client or deadline). M-109's reason is under P9.72b. *(11 Dec 2026, pass 356, AR3)* Filed by pass 356: the Deadlines route reads only view, due, kind, assignee and search (deadlinesState.ts:42-53), any other key starts the filters from the defaults, and the screen then replaces the route with none (useDeadlinesScreen.ts:114-120), so without this task aeterna-crm://deadline/<n> would open the list, not the deadline.
+  - Files: `src/renderer/src/screens/compliance/useDeadlinesScreen.ts`, `tests/renderer/compliance/deadline-link.test.tsx`
+  - Depends on: P9.72fa
+  - Change:
+    - On a Mac (isMac()), when the route's params hold a positive whole deadlineId, useDeadlinesScreen takes it out before calling stateFromParams (deadlinesState.ts:42, unchanged), so the filters stay as they are; it reads that deadline with 'deadlines.get' { id } (contracts/compliance.ts:1091, client-scoped in the access matrix) and opens its dialog in 'details' mode (setOpen, useDeadlinesScreen.ts:110), then replaces the route with {} as today. A refused or missing deadline opens nothing, and the list shows as it is.
+    - The view is untouched: it renders the dialog from open, as today.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/compliance/deadline-link.test.tsx` (a new file): on a Mac a deadlineId opens that deadline's details and keeps the filters; a refused one opens nothing; params without deadlineId behave as today.
+    - Windows unchanged: with data-platform win32 the hook passes the params to stateFromParams exactly as today, deadlineId included, and never calls 'deadlines.get' for it (tested); the main process never sends such a link off darwin (P9.72f).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/compliance/deadline-link.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(deadlines): a deadline link opens that deadline on the Mac`
 
 - [ ] P9.72g Open a backup file from Finder: the main process holds it
   - Why: OD-142 builds the Mac enhancements catalogue's M-112 (Open a backup from Finder or the Dock). M-112's reason is under P9.72b.
   - Files: `src/main/app/app-links.ts`, `src/main/backup/platform.ts`, `tests/main/app/app-links.test.ts`
-  - Depends on: P9.72f
+  - Depends on: P9.72fb (*(11 Dec 2026, pass 356, AR2)* was P9.72f, which now holds followAppLinks; the lane runs in order)
   - Change:
-    - app 'open-file' (darwin, registered with 'open-url') for a '.aeterna' path keeps it in the main process for ten minutes (openedBackup(): { path, name } | null) and emits 'app.openRequested' { route: 'settings', params: { section: 'backups' } }.
+    - app 'open-file' (darwin, registered inside followAppLinks beside 'open-url', P9.72f, and held the same way until windowReady()) for a '.aeterna' path keeps it in the main process for ten minutes (openedBackup(): { path, name } | null) and emits 'app.openRequested' { route: 'settings', params: { section: 'backups' } }.
+    - *(11 Dec 2026, pass 356, AR2)* Was: "(darwin, registered with 'open-url')", when the 'open-url' listener sat in index.ts, which isn't among this task's files.
     - backup/platform.ts's chooseBackupFile returns that path instead of showing the dialog while it is fresh, then forgets it; the restore still needs the partner's sign-in, the password check and the restart.
   - Acceptance:
     - The change works as described, proved by `tests/main/app/app-links.test.ts` (a new file where it doesn't exist yet).
