@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { ArrowRight, Search } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
 import { cx } from '../../lib/cx'
+import { isMac } from '../../lib/platform'
 import { SEARCH_PROVIDERS, SearchFailed, type SearchContext, type SearchResult } from '../../navigation/searchProviders'
 import { navigate } from '../../stores/router'
 import { Dialog, Kbd } from '../ui'
@@ -85,6 +86,9 @@ function PaletteBody({ onClose, role }: { onClose: () => void; role: Role }): JS
 
   const offsets = groups.reduce<number[]>((acc, g, i) => [...acc, i === 0 ? 0 : acc[i - 1] + groups[i - 1].results.length], [])
   const activeId = flat[active] ? `${listId}-${flat[active].id}` : undefined
+  // Presenting mode (P9.74m, M-031): on a Mac every result but a screen's is a client's or their work's, marked private
+  // so it is blurred while presenting (mac.css). Off a Mac nothing is marked.
+  const mac = isMac()
   return (
     <>
       <div className="hairline flex items-center gap-3 border-b px-5">
@@ -137,6 +141,7 @@ function PaletteBody({ onClose, role }: { onClose: () => void; role: Role }): JS
                   aria-selected={selected}
                   onMouseMove={() => setActive(i)}
                   onClick={() => choose(r)}
+                  data-private={mac && !r.id.startsWith('screens:') ? '' : undefined}
                   className={cx('flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-100', selected ? 'is-selected' : 'text-fg-muted')}
                 >
                   <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]', selected ? 'bg-accent-soft text-accent-text' : 'bg-fg/[0.06] text-fg-subtle')} aria-hidden>

@@ -5,6 +5,8 @@
  *
  * P9.74l: the title bar's toggle (and ⇧⌘P) on a Mac, and the bell, whose count carries data-private. Off a Mac the
  * title bar renders exactly as it did before (the inline snapshot below was taken from the base's code, 3fe6939).
+ *
+ * P9.74m: Go to…'s results (but a screen's) and GlassTable's rows carry data-private on a Mac; off a Mac nothing does.
  */
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import postcss, { type AtRule, type Rule } from 'postcss'
@@ -12,9 +14,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PRESENTING_OFFER, isPresenting, setPresenting, togglePresenting, usePresenting, watchDisplays } from '@renderer/lib/presenting'
 import { useToasts } from '@renderer/stores/toast'
 import { TitleBar } from '@renderer/components/layout/TitleBar'
+import { CommandPalette } from '@renderer/components/layout/CommandPalette'
+import { GlassTable } from '@renderer/components/ui/GlassTable'
 
 // The title bar's own reads: the licence holder from system.info, and the bell, a container of its own (drawn as a stub).
 vi.mock('@renderer/lib/api', () => ({ useApiQuery: () => ({ data: { licenceHolder: 'Holder & Co' } }) }))
+// Go to…'s search: a client and a screen.
+vi.mock('@renderer/navigation/searchProviders', () => {
+  class SearchFailed extends Error {
+    partial = []
+  }
+  const provider = (id: string, heading: string, title: string) => ({
+    id,
+    heading,
+    minQueryLength: 0,
+    search: async () => [{ id: `${id}:1`, title, perform: () => undefined }]
+  })
+  return { SearchFailed, SEARCH_PROVIDERS: [provider('clients', 'Clients', 'Acme Trading Ltd'), provider('screens', 'Screens', 'Settings')] }
+})
 vi.mock('@renderer/components/notifications/NotificationBell', () => ({
   NotificationBell: (): JSX.Element => (
     <button type="button" data-testid="notification-bell" aria-label="Notifications">
@@ -295,5 +312,66 @@ describe('the title bar on a Mac (P9.74l)', () => {
     expect(toasts().map((t) => t.message)).toEqual([PRESENTING_OFFER])
     unmount()
     expect(removed).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** Go to… open, once its results have come. */
+async function palette(): Promise<{ client: HTMLElement; screenResult: HTMLElement }> {
+  render(<CommandPalette open onClose={() => undefined} role="partner" />)
+  const client = (await screen.findByText('Acme Trading Ltd')).closest<HTMLElement>('[role="option"]')
+  const screenResult = (await screen.findByText('Settings')).closest<HTMLElement>('[role="option"]')
+  if (!client || !screenResult) throw new Error('no results')
+  return { client, screenResult }
+}
+
+interface Row {
+  id: number
+  name: string
+}
+
+function table(): HTMLElement {
+  const { container } = render(
+    <GlassTable<Row>
+      caption="Clients"
+      columns={[{ id: 'name', header: 'Name', cell: (r: Row) => r.name }]}
+      rows={[
+        { id: 1, name: 'Acme Trading Ltd' },
+        { id: 2, name: 'Birch & Sons' }
+      ]}
+      rowKey={(r) => r.id}
+    />
+  )
+  return container
+}
+
+describe('Go to… and table rows off a Mac (P9.74m)', () => {
+  it.each([['win32'], ['linux'], [undefined]])('carry no data-private (%s)', async (platform) => {
+    if (platform) root.dataset.platform = platform
+    await palette()
+    expect(document.querySelector('[data-private]')).toBeNull()
+    cleanup()
+    expect(table().querySelector('[data-private]')).toBeNull()
+  })
+})
+
+describe('Go to… and table rows on a Mac (P9.74m)', () => {
+  beforeEach(() => {
+    root.dataset.platform = 'darwin'
+  })
+
+  it('marks a client’s result private, and leaves a screen’s readable', async () => {
+    const { client, screenResult } = await palette()
+    expect(client.getAttribute('data-private')).toBe('')
+    expect(screenResult.hasAttribute('data-private')).toBe(false)
+    // The search box and the keys' hints are not private.
+    expect(screen.getByTestId('palette-input').closest('[data-private]')).toBeNull()
+  })
+
+  it('marks every body row of a table private, and not its headings', () => {
+    const container = table()
+    const rows = [...container.querySelectorAll('tbody tr')]
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row.getAttribute('data-private')).toBe('')
+    expect(container.querySelector('thead [data-private], thead[data-private]')).toBeNull()
   })
 })

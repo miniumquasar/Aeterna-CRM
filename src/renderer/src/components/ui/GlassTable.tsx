@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { cx } from '../../lib/cx'
 import { useGlassTable } from '../../lib/design/glassTable'
+import { isMac } from '../../lib/platform'
 import { Checkbox } from './Checkbox'
 import { Loading } from './Loading'
 
@@ -128,6 +129,9 @@ export function GlassTable<T>({
   const allKeys = sorted.map(rowKey)
   const selectedCount = selectable ? allKeys.filter((k) => selectedKeys.has(k)).length : 0
   const cellPad = dense ? 'px-3 py-1' : 'px-4 py-1.5'
+  // Presenting mode (P9.74m, M-031): on a Mac each row is marked private, so it is blurred while presenting unless it
+  // sits inside data-presenting-show (the client file, P9.74n). Off a Mac nothing is marked.
+  const privateRow = isMac() ? '' : undefined
   const rowHeight = dense ? 'h-8' : 'h-row'
   const headerCell = cx('border-b hairline', stickyHeader && 'glass-header sticky top-0 z-10')
 
@@ -214,6 +218,7 @@ export function GlassTable<T>({
                     key={key}
                     ref={highlighted ? bringIntoView : undefined}
                     data-row
+                    data-private={privateRow}
                     tabIndex={index === activeIndex ? 0 : -1}
                     aria-selected={selectable ? selected : undefined}
                     aria-current={highlighted ? 'true' : undefined}
