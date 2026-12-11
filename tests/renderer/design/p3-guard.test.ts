@@ -114,8 +114,9 @@ const sheets = fs
   .map((f) => [f, postcss.parse(fs.readFileSync(new URL(f, STYLES), 'utf8'), { from: f })] as const)
 
 describe('the Display P3 rules stay behind the darwin gate and color-gamut: p3', () => {
-  it('reads the four style sheets, each with something in it', () => {
-    expect(sheets.map(([f]) => f)).toEqual(['fonts.css', 'glass.css', 'index.css', 'print.css'])
+  it('reads the five style sheets, each with something in it', () => {
+    // mac.css (P9.74) holds the Mac's own look; like every sheet but index.css, it may hold no P3 value.
+    expect(sheets.map(([f]) => f)).toEqual(['fonts.css', 'glass.css', 'index.css', 'mac.css', 'print.css'])
     for (const [, root] of sheets) expect(root.nodes.length).toBeGreaterThan(0)
   })
 
