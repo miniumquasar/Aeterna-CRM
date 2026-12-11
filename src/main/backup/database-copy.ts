@@ -7,12 +7,14 @@
  * holds changes; never SQLite's backup API, which would write the copy
  * without its encryption.
  *
- * On a Mac the copy is an APFS clone, made by `/bin/cp -c` (clonefile(2)):
- * near-instant, and it takes no more space until one of the two files
- * changes (P9.75c, M-061). Not Node's COPYFILE_FICLONE: libuv 1.52.1 defines
- * FICLONE only under __linux__, so on a Mac that flag copies the whole file.
- * When the clone can't be made (another file system, cp refused), the file
- * is copied as on every other system. Windows copies as before.
+ * On a Mac the copy is an APFS clone, made by `/bin/cp -c` (clonefile(2))
+ * (P9.75c, M-061). That it is near-instant and takes no more space until one
+ * of the two files changes is expected, not measured; P9.69 line (66) checks
+ * it. Not Node's COPYFILE_FICLONE: libuv 1.52.1 defines FICLONE only under
+ * __linux__, so on a Mac that flag copies the whole file. On another file
+ * system, or one that can't clone, cp copies the whole file itself with
+ * copyfile(2) (cp(1)); if cp fails, the file is copied with copyFileSync as
+ * on every other system. Windows copies as before.
  */
 import { execFileSync } from 'node:child_process'
 import { closeSync, copyFileSync, existsSync, openSync, readSync, statSync } from 'node:fs'

@@ -1,10 +1,12 @@
 /**
  * Keeping the Mac awake through a long job (P9.75d, M-063): Electron's
  * powerSaveBlocker in its 'prevent-app-suspension' mode, started before the
- * job and always stopped after it, whether the job finished or failed. It
- * holds off idle sleep only, while the screen may still go dark: closing the
- * lid, locking the screen, the screen saver and choosing Sleep work as they
- * always have, and nothing new happens on any of them (OD-139).
+ * job and always stopped after it, whether the job finished or failed. It is
+ * meant to hold off idle sleep only. The app adds nothing of its own on lock,
+ * sleep, lid close or the screen saver (OD-139). That macOS still sleeps on
+ * lid close, and still lets the screen turn off, while this blocker is held
+ * is assumed from Electron's documentation, not tested; P9.69 line (48)
+ * checks it on the owner's Mac.
  *
  * Only on a Mac. On Windows (and Linux) the job runs exactly as before and
  * Electron's blocker is never touched. Keeping the Mac awake is a help, never
