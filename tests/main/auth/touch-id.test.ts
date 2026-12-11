@@ -41,7 +41,7 @@ interface FakeSystem extends TouchIdSystem {
 }
 
 /** A Mac (or, with platform, another system) whose Touch ID answers as told. */
-function fakeSystem(o: { platform?: NodeJS.Platform; canPrompt?: boolean | 'throws'; recognised?: boolean; key?: string } = {}): FakeSystem {
+function fakeSystem(o: { platform?: NodeJS.Platform; canPrompt?: boolean | 'throws'; recognised?: boolean; key?: string; whileAsking?: () => void } = {}): FakeSystem {
   const s: FakeSystem = {
     platform: o.platform ?? 'darwin',
     asked: 0,
@@ -53,6 +53,7 @@ function fakeSystem(o: { platform?: NodeJS.Platform; canPrompt?: boolean | 'thro
     },
     async prompt(reason) {
       s.prompts.push(reason)
+      o.whileAsking?.()
       if (o.recognised === false) throw new Error('User canceled')
     },
     macKey: () => o.key ?? macKeyFor('darwin:test-mac', 'tester')
@@ -88,7 +89,7 @@ describe('on Windows, nothing changes', () => {
     await expect(setTouchIdChoice(p.db, p.users.staff, { on: true }, p.clock.now)).rejects.toMatchObject({ code: 'unavailable', message: TOUCH_ID_UNAVAILABLE })
     expect(await setTouchIdChoice(p.db, p.users.staff, { on: false }, p.clock.now)).toEqual({ available: false, on: false })
     expect(await touchIdOffer(p.db, p.ipc.senderId, p.clock.now)).toBe(false)
-    await expect(signInWithTouchId(p.db, p.ipc.senderId, p.clock.now)).rejects.toMatchObject({ code: 'invalid', message: TOUCH_ID_NOT_OFFERED })
+    await expect(signInWithTouchId(p.db, p.ipc.senderId, () => p.clock.now)).rejects.toMatchObject({ code: 'invalid', message: TOUCH_ID_NOT_OFFERED })
     expect(win.asked).toBe(0)
     expect(win.prompts).toEqual([])
     expect(p.count('SELECT count(*) AS n FROM settings WHERE "group" = ?', TOUCH_ID_GROUP)).toBe(0)
@@ -127,7 +128,7 @@ describe('on a Mac', () => {
     const mac = fakeSystem()
     await turnOn(p)
     await idleSignedOut(p)
-    const signed = await signInWithTouchId(p.db, p.ipc.senderId, p.clock.now)
+    const signed = await signInWithTouchId(p.db, p.ipc.senderId, () => p.clock.now)
     expect(signed.actor).toEqual(p.users.staff)
     expect(mac.prompts).toEqual([TOUCH_ID_REASON])
     expect(p.db.prepare('SELECT user_id, ended_at FROM sessions WHERE id = ?').get(signed.sessionId)).toEqual({ user_id: p.users.staff.id, ended_at: null })
@@ -167,7 +168,7 @@ describe('on a Mac', () => {
     fakeSystem({ recognised: false })
     await turnOn(p)
     await idleSignedOut(p)
-    await expect(signInWithTouchId(p.db, p.ipc.senderId, p.clock.now)).rejects.toMatchObject({ code: 'invalid', message: TOUCH_ID_FAILED })
+    await expect(signInWithTouchId(p.db, p.ipc.senderId, () => p.clock.now)).rejects.toMatchObject({ code: 'invalid', message: TOUCH_ID_FAILED })
     expect(p.count('SELECT count(*) AS n FROM sessions WHERE ended_at IS NULL')).toBe(0)
     expect(p.db.prepare('SELECT failed_sign_ins, locked_at FROM users WHERE id = 3').get()).toEqual({ failed_sign_ins: 0, locked_at: null })
     // The password still works.
@@ -182,7 +183,7 @@ describe('on a Mac', () => {
       const mac = fakeSystem({ canPrompt })
       await idleSignedOut(p)
       expect(await touchIdOffer(p.db, p.ipc.senderId, p.clock.now)).toBe(false)
-      await expect(signInWithTouchId(p.db, p.ipc.senderId, p.clock.now)).rejects.toMatchObject({ message: TOUCH_ID_NOT_OFFERED })
+      await expect(signInWithTouchId(p.db, p.ipc.senderId, () => p.clock.now)).rejects.toMatchObject({ message: TOUCH_ID_NOT_OFFERED })
       expect(mac.prompts).toEqual([])
       expect(await touchIdSetting(p.db, p.users.staff)).toEqual({ available: false, on: false })
       clearTouchIdState()
@@ -208,6 +209,72 @@ describe('on a Mac', () => {
       expect(await touchIdOffer(p.db, p.ipc.senderId, p.clock.now), why).toBe(false)
       clearTouchIdState()
     }
+  })
+
+  it('is never for a remembered session that ended any other way than the idle sign-out (P9.68m)', async () => {
+    for (const reason of ['signed_out', 'expired', 'window_closed', 'access_removed', 'app_restarted']) {
+      const p = practice()
+      fakeSystem()
+      await turnOn(p)
+      await p.signIn('staff')
+      const { id } = p.db.prepare('SELECT id FROM sessions ORDER BY rowid DESC LIMIT 1').get() as { id: string }
+      rememberWindowSession(p.ipc.senderId, id, p.users.staff.id)
+      // Ended behind the window's back: the window still remembers the session.
+      p.db.prepare('UPDATE sessions SET ended_at = ?, end_reason = ? WHERE id = ?').run(p.clock.now.toISOString(), reason, id)
+      p.clock.advance(1000)
+      expect(await touchIdOffer(p.db, p.ipc.senderId, p.clock.now), reason).toBe(false)
+      clearTouchIdState()
+    }
+  })
+
+  it('reads the time again when macOS answers: the session starts then, and the time allowed can run out while it asks (P9.68m)', async () => {
+    const p = practice()
+    let wait = minutes(DEFAULT_IDLE_MINUTES) + grace + 60_000
+    fakeSystem({ whileAsking: () => p.clock.advance(wait) })
+    await turnOn(p)
+    await idleSignedOut(p)
+    const signed = await signInWithTouchId(p.db, p.ipc.senderId, () => p.clock.now)
+    const at = p.clock.now.toISOString()
+    expect(signed.at.toISOString()).toBe(at)
+    expect(p.db.prepare('SELECT started_at, last_seen_at FROM sessions WHERE id = ?').get(signed.sessionId)).toEqual({ started_at: at, last_seen_at: at })
+    expect(p.db.prepare('SELECT last_sign_in_at FROM users WHERE id = 3').get()).toEqual({ last_sign_in_at: at })
+
+    // Asked a minute before the time allowed ends, answered two minutes later: the password instead.
+    const q = practice()
+    wait = 120_000
+    fakeSystem({ whileAsking: () => q.clock.advance(wait) })
+    await turnOn(q)
+    await idleSignedOut(q)
+    q.clock.advance(TOUCH_ID_RESUME_HOURS * 3_600_000 - 60_000)
+    expect(await touchIdOffer(q.db, q.ipc.senderId, q.clock.now)).toBe(true)
+    await expect(signInWithTouchId(q.db, q.ipc.senderId, () => q.clock.now)).rejects.toMatchObject({ code: 'invalid', message: TOUCH_ID_NOT_OFFERED })
+    expect(q.count('SELECT count(*) AS n FROM sessions WHERE ended_at IS NULL')).toBe(0)
+  })
+
+  it('refuses when the person turns it off while macOS asks (P9.68m)', async () => {
+    const p = practice()
+    fakeSystem({ whileAsking: () => p.db.prepare('DELETE FROM settings WHERE "group" = ?').run(TOUCH_ID_GROUP) })
+    await turnOn(p)
+    await idleSignedOut(p)
+    await expect(signInWithTouchId(p.db, p.ipc.senderId, () => p.clock.now)).rejects.toMatchObject({ code: 'invalid', message: TOUCH_ID_NOT_OFFERED })
+    expect(p.count('SELECT count(*) AS n FROM sessions WHERE ended_at IS NULL')).toBe(0)
+  })
+
+  it('with a second factor on, only resumes a session that proved it (P9.68m)', async () => {
+    const p = practice()
+    fakeSystem()
+    await turnOn(p)
+    const id = await idleSignedOut(p)
+    // The second factor was turned on (say, on another PC) after that session proved nothing.
+    p.db.prepare("INSERT INTO user_totp (user_id, secret_enc, confirmed_at, reference) VALUES (3, 'v1:abc', ?, ?)").run(p.clock.now.toISOString(), 'r'.repeat(32))
+    expect(await touchIdOffer(p.db, p.ipc.senderId, p.clock.now)).toBe(false)
+    await expect(signInWithTouchId(p.db, p.ipc.senderId, () => p.clock.now)).rejects.toMatchObject({ message: TOUCH_ID_NOT_OFFERED })
+    // A session that signed in with the code may be resumed.
+    p.db.prepare('UPDATE sessions SET second_factor_at = started_at WHERE id = ?').run(id)
+    expect(await touchIdOffer(p.db, p.ipc.senderId, p.clock.now)).toBe(true)
+    const signed = await signInWithTouchId(p.db, p.ipc.senderId, () => p.clock.now)
+    // The new session claims no second factor of its own (HMRC's multi-factor header).
+    expect(p.db.prepare('SELECT second_factor_at FROM sessions WHERE id = ?').get(signed.sessionId)).toEqual({ second_factor_at: null })
   })
 
   it('turns off, audited, and refuses a choice that isn’t on or off', async () => {

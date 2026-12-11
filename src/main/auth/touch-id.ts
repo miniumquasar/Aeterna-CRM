@@ -17,7 +17,12 @@
  *    where `<this Mac>` is a hash of the Mac's own identifier and the macOS
  *    account. Another Mac that opens the same data never finds it.
  *  - Never while the account is locked, its access is off, its password is
- *    temporary, or its password changed after the session ended.
+ *    temporary, or its password changed after the session ended; and, for a
+ *    person whose second factor is on, only when the session that ended had
+ *    proved it (Touch ID stands in for the password and the code only as the
+ *    resumption of a session that had both; P9.68m).
+ *  - Read again when macOS answers, at the time it answers: the sheet may
+ *    stay open for minutes, and the new session starts then (P9.68m).
  *  - Touch ID only says the person is there. It never reads, derives or
  *    stores the database key or a password, and doesn't touch the Keychain.
  *    A failed or cancelled prompt, or one macOS can't show, changes nothing:
@@ -43,6 +48,7 @@ import { record } from '../ipc/input'
 import { readMachineIdentity } from '../licence/machine'
 import { lockInfo } from './lockout'
 import { startSession, type SignedIn } from './service'
+import { secondFactorOn } from './totp'
 
 /** How long after the idle sign-out Touch ID may sign the same person back in. After that, the password. */
 export const TOUCH_ID_RESUME_HOURS = 8
@@ -219,8 +225,8 @@ type Person = Pick<UsersRow, 'id' | 'username' | 'name' | 'password_hash' | 'act
 function idleSignedOutPerson(db: Db, senderId: number, now: Date): Person | null {
   const last = lastSessions.get(senderId)
   if (!last) return null
-  const session = db.prepare('SELECT user_id, ended_at, end_reason FROM sessions WHERE id = ?').get(last.sessionId) as
-    | Pick<SessionsRow, 'user_id' | 'ended_at' | 'end_reason'>
+  const session = db.prepare('SELECT user_id, ended_at, end_reason, second_factor_at FROM sessions WHERE id = ?').get(last.sessionId) as
+    | Pick<SessionsRow, 'user_id' | 'ended_at' | 'end_reason' | 'second_factor_at'>
     | undefined
   if (!session || session.user_id !== last.userId || session.end_reason !== 'idle' || !session.ended_at) return null
   const ended = Date.parse(session.ended_at)
@@ -231,6 +237,8 @@ function idleSignedOutPerson(db: Db, senderId: number, now: Date): Person | null
   if (!person || !person.password_hash || person.active !== 1 || person.must_change_password) return null
   if (person.password_changed_at && Date.parse(person.password_changed_at) > ended) return null
   if (lockInfo(db, person, now).locked) return null
+  // A second factor that is on must have been proved by the session that ended (P9.68m).
+  if (!session.second_factor_at && secondFactorOn(db, person.id)) return null
   return person
 }
 
@@ -246,23 +254,32 @@ export async function touchIdOffer(db: Db, senderId: number, now: Date): Promise
   return touchIdAvailable()
 }
 
+/** A sign-in by Touch ID, with the time macOS answered (the session's start). */
+export interface TouchIdSignedIn extends SignedIn {
+  at: Date
+}
+
 /**
  * Asks macOS for Touch ID and, when the person is recognised, starts a new
  * session for the same person, recorded with TOUCH_ID_SIGN_IN_DETAIL. Refused
  * with TOUCH_ID_NOT_OFFERED where touchIdOffer() is false (macOS isn't asked),
  * and with TOUCH_ID_FAILED when the prompt fails; neither counts towards the lock.
+ * `clock` is read before macOS asks and again when it answers: everything after
+ * the prompt (the re-check and the new session) uses the second reading.
  */
-export async function signInWithTouchId(db: Db, senderId: number, now: Date): Promise<SignedIn> {
-  if (!(await touchIdOffer(db, senderId, now))) throw invalid(TOUCH_ID_NOT_OFFERED)
+export async function signInWithTouchId(db: Db, senderId: number, clock: () => Date): Promise<TouchIdSignedIn> {
+  if (!(await touchIdOffer(db, senderId, clock()))) throw invalid(TOUCH_ID_NOT_OFFERED)
   try {
     await current().prompt(TOUCH_ID_REASON)
   } catch {
     throw invalid(TOUCH_ID_FAILED)
   }
-  // Read again: the account may have been locked, turned off or reset while macOS asked.
-  const person = idleSignedOutPerson(db, senderId, now)
+  // Read again, at the time macOS answered: the account may have been locked, turned off or reset,
+  // the choice turned off, or the time allowed passed while the sheet was open.
+  const at = clock()
+  const person = idleSignedOutPerson(db, senderId, at)
   if (!person || !touchIdChosen(db, person.id)) throw invalid(TOUCH_ID_NOT_OFFERED)
-  const sessionId = db.transaction(() => startSession(db, person, now, TOUCH_ID_SIGN_IN_DETAIL))()
+  const sessionId = db.transaction(() => startSession(db, person, at, TOUCH_ID_SIGN_IN_DETAIL))()
   const actor: Actor = { id: person.id, username: person.username, name: person.name, role: person.role }
-  return { actor, sessionId }
+  return { actor, sessionId, at }
 }
