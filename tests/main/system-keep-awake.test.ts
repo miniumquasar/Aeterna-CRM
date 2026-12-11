@@ -3,7 +3,9 @@
  * Electron's powerSaveBlocker in its 'prevent-app-suspension' mode for the
  * job and always lets go after it, a job that fails included; a blocker that
  * can't start leaves the job to run; and off a Mac the blocker is never
- * touched. A backup runs inside it. A stand-in replaces Electron's blocker.
+ * touched. A backup runs inside it, and so do a workbook's preview and its
+ * import through their channels (P9.75e). A stand-in replaces Electron's
+ * blocker.
  */
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,9 +13,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryLogger } from '@main/app/logger'
 import { makeBackup, type BackupSource } from '@main/backup/create'
 import { namedFor } from '@main/backup/store'
+import { setImportPlatform } from '@main/import/platform'
 import { setAwakeBlocker, whileAwake, type AwakeBlocker } from '@main/system/keep-awake'
-import { actorFor } from '../helpers/db'
+import { actorFor, createTestDb } from '../helpers/db'
+import { createTestIpc } from '../helpers/ipc'
 import { cleanUp, practice, type Practice } from './backup/helpers'
+import { count, fixtureFile, NOW } from './import/helpers'
 
 afterEach(() => {
   setAwakeBlocker(null)
@@ -155,5 +160,53 @@ describe('a backup keeps the Mac awake (P9.75d)', () => {
     await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null, platform: 'win32' })
     expect(blocker.calls).toEqual([])
     expect(backups(p)).toBe(1)
+  })
+})
+
+describe('a workbook import keeps the Mac awake (P9.75e)', () => {
+  const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', realPlatform)
+    setImportPlatform(null)
+  })
+
+  /** Chooses, previews and imports the fabricated workbook through the real channels, the preview and the import on `platform`. */
+  async function importOn(platform: NodeJS.Platform): Promise<{ calls: string[]; clients: number }> {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db, { now: () => NOW })
+    ipc.signInAs('partner')
+    const workbook = (await fixtureFile()).path
+    setImportPlatform({ chooseWorkbook: async () => workbook })
+    const clients = (): number => count(db, 'clients')
+    const blocker = standIn((event) => blocker.calls.push(`${event}: ${clients()} clients`))
+    setAwakeBlocker(blocker)
+    const chosen = await ipc.ok('import.chooseFile', undefined)
+    Object.defineProperty(process, 'platform', { ...realPlatform, value: platform })
+    const preview = await ipc.ok('import.preview', { token: chosen!.token })
+    blocker.calls.push('previewed')
+    await ipc.ok('import.commit', { token: chosen!.token, fingerprint: preview.fingerprint })
+    return { calls: blocker.calls, clients: clients() }
+  }
+
+  it('on a Mac the preview and the import each run inside whileAwake, let go once each is done', async () => {
+    const mac = await importOn('darwin')
+    expect(mac.calls).toEqual([
+      'start 42: 0 clients',
+      'start prevent-app-suspension 42',
+      'stop 42: 0 clients',
+      'stop 42',
+      'previewed',
+      'start 43: 0 clients',
+      'start prevent-app-suspension 43',
+      'stop 43: 7 clients',
+      'stop 43'
+    ])
+    expect(mac.clients).toBe(7)
+  })
+
+  it('on Windows the preview and the import never touch the blocker, and import the same', async () => {
+    const windows = await importOn('win32')
+    expect(windows.calls).toEqual(['previewed'])
+    expect(windows.clients).toBe(7)
   })
 })

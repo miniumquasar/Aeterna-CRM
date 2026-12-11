@@ -9,6 +9,9 @@
  * Registering also tells the setup wizard whether an import has been made,
  * tells auth which imports name a person, and starts the job that deletes
  * the value of every held row past its retention date (OD-20; 07 §7.4).
+ *
+ * On a Mac a workbook's preview and its import each run with the Mac kept
+ * from idle sleep, let go once each is done or has failed (P9.75e).
  */
 import { HELD_REVEAL_ACTIONS, type HeldRowKind } from '@shared/contracts/import'
 import { requireRole } from '../access/policy'
@@ -20,6 +23,7 @@ import { lastPasswordsCounts } from '../import/selections'
 import { chooseFile, commit, countImportsBy, importDone, importStatus, loadPasswords, preview, previewPasswords, saveReport, undo } from '../import/service'
 import { companiesHouseWatch } from '../integrations'
 import { intervalJob, registerJob } from '../jobs'
+import { whileAwake } from '../system/keep-awake'
 import { handle } from './registry'
 
 /**
@@ -67,12 +71,15 @@ export function registerImportHandlers(): void {
 
   handle('import.status', (_req, ctx) => importStatus(ctx.db, ctx.requireActor()))
   handle('import.chooseFile', (_req, ctx) => chooseFile(ctx.requireActor(), ctx.now()))
-  handle('import.preview', (req, ctx) => preview(ctx.db, ctx.requireActor(), req, ctx.now()))
-  handle('import.commit', (req, ctx) => {
-    const done = commit(ctx.db, ctx.requireActor(), req, ctx.now())
-    companiesChanged()
-    return done
-  })
+  // The workbook is read and checked, then imported, each with a Mac kept awake (P9.75e).
+  handle('import.preview', (req, ctx) => whileAwake(() => preview(ctx.db, ctx.requireActor(), req, ctx.now())))
+  handle('import.commit', (req, ctx) =>
+    whileAwake(async () => {
+      const done = commit(ctx.db, ctx.requireActor(), req, ctx.now())
+      companiesChanged()
+      return done
+    })
+  )
   handle('import.undo', (req, ctx) => {
     const done = undo(ctx.db, ctx.requireActor(), req, ctx.now())
     companiesChanged()
