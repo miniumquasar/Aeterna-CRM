@@ -45,7 +45,9 @@
  *      and for a network folder's strict lease the lease gate after it
  *      (alone with `keep-open`), which checks the lease before a write.
  *   7. Wiring report: any contract channel without a handler.
- *   8. Main window, its page served from the app scheme (aeterna://app/).
+ *   8. Main window, its page served from the app scheme (aeterna://app/). On a
+ *      Mac the Dock icon then follows the app's progress and the unread count
+ *      (app/dock-feedback.ts, P9.71f).
  *   9. Background jobs: started by the controller, as before while nobody is
  *      on record; otherwise the theme job alone, the practice's data closes
  *      three seconds on, and the first sign-in starts the rest. For a network
@@ -75,6 +77,7 @@ import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { answerStartupProbe } from './app/startup-probe'
 import { installAppMenu } from './app/menu'
 import { goToFromDock, installDockMenu, reopenFromDock } from './app/dock'
+import { installDockFeedback } from './app/dock-feedback'
 import { installOfflineSpellCheck } from './release/spellcheck'
 import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
 import { applyPendingRestore, recoverDatabaseKey } from './backup/startup'
@@ -82,8 +85,8 @@ import { closeDb, getDb, setDb } from './db/connection'
 import { migrate } from './db/migrate'
 import { markSendingReturnsUnknown } from './integrations/hmrc/vat-return'
 import { MIGRATIONS } from './db/migrations'
-import { emit, setEventTarget } from './events'
-import { clearSessionBindings, closeAbandonedSessions, endSessionForSender } from './ipc/context'
+import { emit, setEventTarget, tapEvents } from './events'
+import { clearSessionBindings, closeAbandonedSessions, endSessionForSender, onSessionEnd } from './ipc/context'
 import { registerAllHandlers } from './ipc/register-all'
 import { defaultRegistryDeps, installIpc, wiringReport } from './ipc/registry'
 import { startJobs, stopJobs } from './jobs'
@@ -485,6 +488,9 @@ async function start(): Promise<void> {
       }
     })
     setEventTarget(() => (win.isDestroyed() ? null : win.webContents))
+    // On a Mac the Dock icon shows the progress of a backup, the HMRC sync or the Companies House check, bounces once
+    // when a backup ends in the background, and carries the unread count, cleared whenever a session ends (P9.71f).
+    installDockFeedback({ tap: tapEvents, getWindow: getMainWindow, app, onSessionEnded: (cleared) => onSessionEnd('app.dockBadge', cleared) })
   })
 
   // 9 ─ Background jobs.
