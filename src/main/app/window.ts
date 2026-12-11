@@ -37,6 +37,7 @@ import { PRODUCT_NAME } from '@shared/product'
 import { emit } from '../events'
 import type { WindowColours } from '../preferences/appearance'
 import { plainPageHtml } from '../startup/error-window'
+import { installContextMenu } from './context-menu'
 import { displayLine, followDisplays, windowGeometry } from './displays'
 import { isAllowedExternalUrl } from './external-links'
 import type { Logger } from './logger'
@@ -396,6 +397,7 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
     followDisplays(win, screen, o.log)
   }
   followFullScreen(win)
+  installContextMenu(win.webContents)
   const wc = win.webContents
   const id = wc.id
 
