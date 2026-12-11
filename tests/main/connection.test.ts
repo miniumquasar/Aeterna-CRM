@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3-multiple-ciphers'
-import { DatabaseOpenError, openDatabase, openMemoryDatabase, type Db } from '@main/db/connection'
+import { openCopy, opensWithKey } from '@main/backup/database-copy'
+import { DatabaseOpenError, openDatabase, openMemoryDatabase, reopenDatabase, type Db } from '@main/db/connection'
 import { searchWords, wordsMatchSql } from '@main/db/sql'
 import { matches, words } from '@main/records/work/common'
 
@@ -164,6 +165,58 @@ describe('opening the practice database', () => {
   })
 })
 
+
+describe('SQLite’s temporary storage on every connection to the encrypted database (OD-141)', () => {
+  /** SQLite's temp_store: 0 the build's default (SQLITE_TEMP_STORE), 1 files, 2 memory. */
+  const tempStore = (db: Db): unknown => db.pragma('temp_store', { simple: true })
+
+  it('is MEMORY on the probe and the connection start-up opens, on a new database and an existing one', () => {
+    const file = join(tempDir(), 'aeterna.db')
+    const created = openDatabase({ file, key: KEY })
+    expect(tempStore(created.db)).toBe(2)
+    created.db.exec('CREATE TABLE t (x INTEGER); INSERT INTO t VALUES (42);')
+    created.db.close()
+
+    const probed: unknown[] = []
+    const reopened = openDatabase({ file, key: KEY, journal: 'delete', quickCheck: (probe) => (probed.push(tempStore(probe)), 'ok') })
+    expect(probed).toEqual([2])
+    expect(tempStore(reopened.db)).toBe(2)
+    reopened.db.close()
+  })
+
+  it('is MEMORY on the database opened again after the last sign-out, and on the copies backups and restores open', () => {
+    const file = join(tempDir(), 'aeterna.db')
+    makeDatabase(file, KEY)
+    const again = reopenDatabase({ file, key: KEY })
+    expect(tempStore(again)).toBe(2)
+    again.close()
+    for (const readonly of [true, false]) {
+      const copy = openCopy(file, KEY, { readonly })
+      expect(tempStore(copy)).toBe(2)
+      copy.close()
+    }
+    expect(opensWithKey(file, KEY)).toBe(true)
+  })
+
+  it('would otherwise be the build’s default, which is not memory', () => {
+    const file = join(tempDir(), 'aeterna.db')
+    makeDatabase(file, KEY)
+    const raw = new Database(file, { readonly: true })
+    try {
+      expect(tempStore(raw)).toBe(0)
+      const built = (raw.pragma('compile_options') as Array<{ compile_options: string }>).map((r) => r.compile_options)
+      expect(built.filter((o) => o.startsWith('TEMP_STORE='))).toEqual(['TEMP_STORE=1'])
+    } finally {
+      raw.close()
+    }
+  })
+
+  it('leaves the tests’ unencrypted in-memory database as it was', () => {
+    const db = openMemoryDatabase()
+    expect(tempStore(db)).toBe(0)
+    db.close()
+  })
+})
 
 describe('the lists’ word search in SQL', () => {
   const dbs: Db[] = []

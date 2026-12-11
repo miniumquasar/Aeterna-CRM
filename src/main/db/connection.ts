@@ -17,6 +17,10 @@
  *    database (SQLite would replay it into the new file): start-up stops.
  *  - Every app connection (this one and the tests' in-memory one) has the
  *    lists' word search as a SQL function, `aeterna_words(…)` (sql.ts).
+ *  - Every connection to an encrypted database keeps SQLite's temporary
+ *    tables and indexes in memory (`temp_store = MEMORY`, set by applyKey(),
+ *    OD-141): the bundled SQLite3MultipleCiphers would otherwise put them
+ *    in temporary files, which may be written unencrypted.
  *  - A database the app closed while running (07 §53) is opened again with
  *    `reopenDatabase`: an existing file only, never created, set aside,
  *    checked or migrated; start-up does those.
@@ -55,12 +59,22 @@ export class DatabaseOpenError extends PlainError {
   }
 }
 
-/** Applies the cipher settings and key. Must run before anything reads the file. */
+/**
+ * Applies the cipher settings and key. Must run before anything reads the
+ * file. Every connection to an encrypted database goes through it (start-up's
+ * probe and its connection, reopenDatabase(), and openCopy() in
+ * backup/database-copy.ts), so it also keeps that connection's temporary
+ * storage in memory (OD-141): the bundled SQLite3MultipleCiphers is built
+ * with SQLite's default SQLITE_TEMP_STORE of 1, under which a large sort,
+ * a GROUP BY or a VACUUM spills to temporary files that may be written
+ * unencrypted.
+ */
 export function applyKey(db: Db, keyHex: string): void {
   if (!isDatabaseKey(keyHex)) throw new DatabaseOpenError('invalid_key', 'The database key isn’t in the expected form (64 hexadecimal characters).')
   db.pragma("cipher = 'sqlcipher'")
   db.pragma('legacy = 4')
   db.pragma(`key = "x'${keyHex}'"`)
+  db.pragma('temp_store = MEMORY')
 }
 
 /** How long a connection waits for another's lock before giving up. */
