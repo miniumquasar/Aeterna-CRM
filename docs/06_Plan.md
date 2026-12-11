@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-displays`, from the integration branch at `28392e8`; the app's code is as at `d22d01b` · **Last recorded pass:** 347, on `e32000c` (the review of `docs/mac-9g-records`, which files block 9G (P9.60), before its merge, recorded before its repair, whose eight findings were fixed on that branch, documents only; the last full check is 346, on `b21820d`, of `fix/p1-16m-close`, before its merge into the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-displays`, from the integration branch at `28392e8`; the app's code is as at `d22d01b` · **Last recorded pass:** 351, on `ae4ad6b` (the review of `feat/mac-displays`, lane C1 of block 9G (P9.67 to P9.67d), before its merge, recorded before its repair, whose two minor findings are fixed on that branch; the last full check is 346, on `b21820d`, of `fix/p1-16m-close`, before its merge into the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
