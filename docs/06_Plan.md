@@ -17585,7 +17585,7 @@ Five branches in three worktrees, each cut from the integration branch after P9.
   - Files: `src/main/backup/unlock-window.ts`, `src/main/startup/in-use-window.ts`, `tests/main/app/small-windows.test.ts`
   - Depends on: P9.67f
   - Change:
-    - Each window takes `screen` from its existing `import('electron')` and spreads `...(macWindowAt(process.platform, <its four sizes>, screen) ?? {})` straight after its four size literals, which stay as they are. On a Mac that is the display under the pointer, cut to its work area where smaller and centred; off a Mac it is null and `screen` isn't read.
+    - Each window works out `placed = process.platform === 'darwin' ? macWindowAt('darwin', <its four sizes>, (await import('electron')).screen) : null` before it is made, and spreads `...(placed ?? {})` straight after its four size literals, which stay as they are. On a Mac that is the display under the pointer, cut to its work area where smaller and centred; off a Mac it is null and `screen` isn't even looked up (the existing tests' Electron mocks have no `screen`, and vitest refuses a lookup of an export a mock lacks). *(11 Dec 2026, while building)* Was: "Each window takes `screen` from its existing `import('electron')` and spreads `...(macWindowAt(process.platform, <its four sizes>, screen) ?? {})`".
     - New small-windows.test.ts opens both windows with Electron mocked: on win32 and linux the four sizes as before, no x or y, and no use of `screen`; on a Mac at Larger Text 820 × 558 (minimum 640 × 558) and 720 × 558, centred; on a 27-inch 5K display the sizes asked for, centred; every other option the same on a Mac as on Windows.
   - Acceptance:
     - small-windows.test.ts passes, and the existing unlock and in-use tests are unchanged and pass.
