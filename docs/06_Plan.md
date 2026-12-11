@@ -18746,19 +18746,19 @@ Risks:
   - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
   - Commit: `feat(settings): a block to remove AETERNA from this Mac`
 
-- [ ] P9.73t Remove AETERNA from this Mac: shown under the data folder
-  - Why: OD-142 builds the Mac enhancements catalogue's M-187 (Remove AETERNA from this Mac). M-187's reason is under P9.73m.
-  - Files: `src/renderer/src/screens/settings/DataFolderBlock.tsx`, `tests/renderer/design/remove-mac.test.tsx`
+- [ ] P9.73t Remove AETERNA from this Mac: shown in Settings → Backups
+  - Why: OD-142 builds the Mac enhancements catalogue's M-187 (Remove AETERNA from this Mac). M-187's reason is under P9.73m. *(11 Dec 2026, pass 356, AR5)* Title was "Remove AETERNA from this Mac: shown under the data folder": DataFolderBlock.tsx is mounted only while the `networkFolders` switch is on (BackupsSection.tsx:47 returns `<Backups />` alone otherwise; several-pcs.ts:38 keeps it off until P9.59), so the block would never have shown on a Mac, and DataFolderBlock is a view, which may not call a hook.
+  - Files: `src/renderer/src/screens/settings/BackupsSection.tsx`, `tests/renderer/design/remove-mac.test.tsx` *(11 Dec 2026, pass 356, AR5)* Was: `src/renderer/src/screens/settings/DataFolderBlock.tsx` in place of BackupsSection.tsx.
   - Depends on: P9.73s
   - Change:
-    - DataFolderBlock renders RemoveMacBlock after its own content for partners on a Mac.
+    - BackupsSection.tsx, the container, gains `RemoveMac()` beside `DataFolder()`: it calls useRemoveMac() (P9.73s) and returns null when the hook says hidden (anyone but a partner, or off a Mac), else RemoveMacBlockView with what the hook returns. It is mounted whatever `networkFolders` says: with the switch off the section returns `<><Backups /><RemoveMac spaced /></>` (`spaced` wraps the view in `<div className="mt-6">`), and with it on `<RemoveMac />` follows `<DataFolder />` in the existing gap-6 column. The file's header comment says so. *(11 Dec 2026, pass 356, AR5)* Was: "DataFolderBlock renders RemoveMacBlock after its own content for partners on a Mac."
   - Acceptance:
     - The change works as described, proved by `tests/renderer/design/remove-mac.test.tsx` (a new file where it doesn't exist yet).
-    - Windows unchanged: A win32 render of DataFolderBlock is unchanged (snapshot).
+    - Windows unchanged: on win32 RemoveMac() renders nothing, so BackupsSection's DOM is today's with the switch off and on (snapshots of both, taken in remove-mac.test.tsx), and tests/renderer/backup/screens.test.tsx passes unchanged. *(11 Dec 2026, pass 356, AR5)* Was: "A win32 render of DataFolderBlock is unchanged (snapshot)."
     - At most three code files (this task: 2), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/remove-mac.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
   - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
-  - Commit: `feat(settings): show the Mac removal block under the data folder`
+  - Commit: `feat(settings): show the Mac removal block in Settings → Backups` *(11 Dec 2026, pass 356, AR5)* Was: `feat(settings): show the Mac removal block under the data folder`.
 
 - [ ] P9.74 mac.css: an HDR limit, smoother colour washes and better line endings
   - Why: OD-142 builds the Mac enhancements catalogue's M-005 (Brightness guard for HDR pictures); M-010 (Smoother background colour washes); M-152 (Better line endings and truly centred labels). Mac-only CSS (dynamic-range-limit: standard on the page root) behind html[data-platform=darwin]; Chromium 148 in Electron 42 has it. Mac-only override of .app-backdrop's gradients (glass.css:53-57) with 'in oklch' / 'in oklab' interpolation; the grain layer stays. text-wrap: pretty for body text and text-box trim on buttons and chips, darwin only.
