@@ -7,7 +7,9 @@
  *
  *   1. Single-instance lock and the Windows app ID. On a Mac, once the app is
  *      ready, an installed copy outside /Applications offers to move itself
- *      there, and relaunches from there if moved (startup/mac-start.ts, P9.72).
+ *      there, and relaunches from there if moved (startup/mac-start.ts, P9.72);
+ *      then the first start of a new build says macOS will ask again for the
+ *      keychain item, notifications and folders (P9.72a).
  *   2. Data folder (AETERNA_DATA_DIR for tests and smoke runs), and its
  *      lease: one PC at a time on a shared folder (app/lease.ts), today's or,
  *      for a network folder with the networkFolders switch on, the strict
@@ -113,7 +115,7 @@ import { takeStartupLease, type StartupLeaseHeld } from './startup/data-folder'
 import { showStartupError } from './startup/error-window'
 import { StartupFailure, StartupRunner } from './startup/steps'
 import { hostGuardHost, messageBoxQuestion, runSyncGuard } from './startup/sync-guard'
-import { offerMoveToApplications } from './startup/mac-start'
+import { noteNewBuild, offerMoveToApplications } from './startup/mac-start'
 
 // The release tamper check's probe: answered before anything else, and the app
 // stops here. Start-up below never begins, so no data folder is opened.
@@ -245,6 +247,17 @@ async function start(): Promise<void> {
     log: { info: (message) => runner.line(message), warn: (message, err) => runner.line(`${message} ${String(err)}`) }
   })
   if (moved === 'moved') return
+  // On a Mac, the first start of a new build says that macOS will ask again for the keychain item, notifications and
+  // folders, before anything here touches the key (step 2's guard, step 3's read; startup/mac-start.ts, P9.72a).
+  noteNewBuild({
+    platform: process.platform,
+    installed,
+    version: app.getVersion(),
+    programFile: process.execPath,
+    userData: app.getPath('userData'),
+    ask: (box) => dialog.showMessageBoxSync(box),
+    log: { info: (message) => runner.line(message), warn: (message, err) => runner.line(`${message} ${String(err)}`) }
+  })
 
   // The app's own page and bridge, for the in-use window (step 2), the unlock window (step 3) and the main window (step 8).
   const windowFiles = {

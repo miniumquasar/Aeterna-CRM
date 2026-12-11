@@ -5,11 +5,28 @@
  * 'Move to Applications' or 'Not now'; Move calls app.moveToApplicationsFolder with a conflict
  * handler that asks before replacing a copy already there. A run from source never asks, and off
  * a Mac nothing is shown (Windows unchanged).
+ *
+ * P9.72a (M-188): on the first start of each new build (its version and its program file's
+ * modified time, kept in userData/last-build.json), an installed Mac copy says that macOS will ask
+ * again for 'AETERNA CRM Safe Storage', notifications and folders, at every update (OD-136 (c)),
+ * before start-up touches the key; the stamp is written once the note is closed. On win32 nothing
+ * is read, written or shown.
  */
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { MOVE_QUESTION, offerMoveToApplications, replaceQuestion, type MacStartBox, type MoveApp } from '../../src/main/startup/mac-start'
+import {
+  buildStamp,
+  LAST_BUILD_FILE,
+  MOVE_QUESTION,
+  NEW_BUILD_NOTE,
+  noteNewBuild,
+  offerMoveToApplications,
+  replaceQuestion,
+  type BuildNoteFs,
+  type MacStartBox,
+  type MoveApp
+} from '../../src/main/startup/mac-start'
 
 /** A stand-in for Electron's app: where it runs from, and what a move does. */
 function fakeApp(inApplications: boolean, move: MoveApp['moveToApplicationsFolder'] = () => true) {
@@ -109,5 +126,107 @@ describe('offering to move the Mac app into Applications (P9.72)', () => {
     expect(step2).toBeGreaterThan(offer)
     expect(text.slice(offer, step2)).toMatch(/platform: process\.platform,\s+installed,/)
     expect(text.slice(offer, step2)).toContain("if (moved === 'moved') return")
+  })
+})
+
+/** A stand-in file system: the program file's time, and the files kept, recording every read and write. */
+function fakeFs(mtimeMs: number, files: Record<string, string> = {}) {
+  const calls: string[] = []
+  const fs: BuildNoteFs = {
+    mtimeMs: (path) => (calls.push(`stat ${path}`), mtimeMs),
+    read: (path) => {
+      calls.push(`read ${path}`)
+      if (!(path in files)) throw new Error('ENOENT')
+      return files[path]
+    },
+    write: (path, text) => {
+      calls.push(`write ${path}`)
+      files[path] = text
+    }
+  }
+  return { fs, files, calls }
+}
+
+const USER_DATA = '/Users/someone/Library/Application Support/AETERNA CRM'
+const KEPT = join(USER_DATA, LAST_BUILD_FILE)
+const base = { platform: 'darwin', installed: true, version: '5.1.0', programFile: '/Applications/AETERNA CRM.app/Contents/MacOS/AETERNA CRM', userData: USER_DATA }
+
+describe('the note on the first start of a new Mac build (P9.72a)', () => {
+  it('shows the note on a first start, then keeps the stamp once it is closed; the same build starts quietly', () => {
+    const { fs, files, calls } = fakeFs(1_700_000_000_123)
+    const order: string[] = []
+    const ask = vi.fn((box: MacStartBox) => (order.push(`ask ${box.message}`, ...calls.splice(0)), 0))
+    expect(noteNewBuild({ ...base, ask, fs })).toBe('noted')
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(ask.mock.calls[0][0]).toEqual(NEW_BUILD_NOTE)
+    // Written after the note is closed, not before.
+    expect(order.some((line) => line.startsWith('write'))).toBe(false)
+    expect(calls).toEqual([`write ${KEPT}`])
+    expect(JSON.parse(files[KEPT])).toEqual({ stamp: buildStamp('5.1.0', 1_700_000_000_123) })
+    // The same build again: nothing shown.
+    const again = vi.fn(() => 0)
+    expect(noteNewBuild({ ...base, ask: again, fs })).toBe('same-build')
+    expect(again).not.toHaveBeenCalled()
+  })
+
+  it('shows it again for a new version or a new program file of the same version', () => {
+    const files = { [KEPT]: JSON.stringify({ stamp: buildStamp('5.1.0', 1000) }) }
+    const newVersion = fakeFs(1000, { ...files })
+    const ask1 = vi.fn(() => 0)
+    expect(noteNewBuild({ ...base, version: '5.2.0', ask: ask1, fs: newVersion.fs })).toBe('noted')
+    expect(ask1).toHaveBeenCalledTimes(1)
+    const rebuilt = fakeFs(2000, { ...files })
+    const ask2 = vi.fn(() => 0)
+    expect(noteNewBuild({ ...base, ask: ask2, fs: rebuilt.fs })).toBe('noted')
+    expect(ask2).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(rebuilt.files[KEPT])).toEqual({ stamp: buildStamp('5.1.0', 2000) })
+  })
+
+  it('says what macOS will ask, what to choose, what Deny does, and that it happens at every update (OD-136 (c))', () => {
+    const text = `${NEW_BUILD_NOTE.message} ${NEW_BUILD_NOTE.detail}`
+    expect(text).toContain('“AETERNA CRM Safe Storage”')
+    expect(text).toContain('Always Allow')
+    expect(text).toMatch(/Deny, your data stays locked until you use the recovery sheet/)
+    expect(text).toMatch(/notifications/)
+    expect(text).toMatch(/folders/)
+    expect(text).toMatch(/after every update/)
+    // No promise that a Developer ID will end it (A13 is dropped).
+    expect(text).not.toMatch(/A13|will (end|stop)|ends this/)
+  })
+
+  it('a stamp file that cannot be read or written shows the note and lets start-up go on', () => {
+    const { fs } = fakeFs(5, { [KEPT]: 'not json' })
+    const failing: BuildNoteFs = { ...fs, write: () => { throw new Error('read-only') } }
+    const warn = vi.fn()
+    expect(noteNewBuild({ ...base, ask: vi.fn(() => 0), fs: failing, log: { info: vi.fn(), warn } })).toBe('noted')
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('a run from source reads, writes and shows nothing', () => {
+    const { fs, calls } = fakeFs(5)
+    const ask = vi.fn(() => 0)
+    expect(noteNewBuild({ ...base, installed: false, ask, fs })).toBe('from-source')
+    expect(calls).toEqual([])
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  it.each(['win32', 'linux'])('on %s nothing is read, written or shown (Windows unchanged)', (platform) => {
+    const { fs, calls } = fakeFs(5)
+    const ask = vi.fn(() => 0)
+    expect(noteNewBuild({ ...base, platform, ask, fs })).toBe('not-mac')
+    expect(calls).toEqual([])
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  it('start-up shows it after the move offer and before step 2 and step 3 touch the key', () => {
+    const text = readFileSync(resolve('src/main/index.ts'), 'utf8')
+    const offer = text.indexOf('offerMoveToApplications({')
+    const note = text.indexOf('noteNewBuild({')
+    const step2 = text.indexOf("runner.run(2, 'Data folder'")
+    const step3 = text.indexOf("runner.run(3, 'Database'")
+    expect(note).toBeGreaterThan(offer)
+    expect(step2).toBeGreaterThan(note)
+    expect(step3).toBeGreaterThan(step2)
+    expect(text.slice(note, step2)).toMatch(/platform: process\.platform,\s+installed,/)
   })
 })

@@ -11,9 +11,23 @@
  * copy of the same name is already there, the app asks before replacing it.
  * A run from source never asks, and off a Mac nothing is shown.
  *
+ * noteNewBuild (P9.72a, the catalogue's M-188): the first start of each new
+ * build on a Mac, before start-up first touches the key, tells the person
+ * that macOS will ask again whether the app may use 'AETERNA CRM Safe
+ * Storage' in the keychain (choose Always Allow; Deny keeps the data locked
+ * until the recovery sheet is used), and may ask again about notifications
+ * and folders, and that this happens at every update: the app is signed ad
+ * hoc, so macOS sees each build as a new app (OD-136 (c)). The build is
+ * known by its version and its program file's modified time (buildStamp),
+ * kept in userData/last-build.json, written once the note is closed. A run
+ * from source and every other platform read, write and show nothing.
+ *
  *   const outcome = offerMoveToApplications({ platform: process.platform, installed, app, ask, log })
  *   if (outcome === 'moved') return // the app is relaunching from /Applications
+ *   noteNewBuild({ platform: process.platform, installed, version, programFile, userData, ask, log })
  */
+import { readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /** The message-box options this file uses: a subset of Electron's MessageBoxSyncOptions. */
 export interface MacStartBox {
@@ -105,4 +119,95 @@ export function offerMoveToApplications(deps: MoveToApplicationsDeps): MoveOutco
     deps.log?.warn('Could not move AETERNA CRM to Applications.', err)
     return 'failed'
   }
+}
+
+/** The file in userData that keeps the stamp of the build that last started. */
+export const LAST_BUILD_FILE = 'last-build.json'
+
+/** A build's stamp: its version and its program file's modified time, which a new build changes. */
+export function buildStamp(version: string, programMtimeMs: number): string {
+  return `${version}+${Math.round(programMtimeMs)}`
+}
+
+/** The note shown on the first start of a new build. */
+export const NEW_BUILD_NOTE: MacStartBox = {
+  type: 'info',
+  title: PRODUCT,
+  message: 'This is a new build of AETERNA CRM: macOS will ask again',
+  detail:
+    'macOS is about to ask whether AETERNA CRM may use “AETERNA CRM Safe Storage” in your keychain. ' +
+    'Enter your Mac’s password and choose Always Allow. If you choose Deny, your data stays locked until you use the recovery sheet. ' +
+    'macOS may also ask again about notifications and about the folders AETERNA CRM uses. ' +
+    'This happens after every update, because this copy of AETERNA CRM is not signed with an Apple Developer ID.',
+  buttons: ['OK'],
+  defaultId: 0,
+  noLink: true
+}
+
+/** The file system noteNewBuild uses: node:fs, or a stand-in in tests. */
+export interface BuildNoteFs {
+  mtimeMs(path: string): number
+  read(path: string): string
+  write(path: string, text: string): void
+}
+
+const nodeFs: BuildNoteFs = {
+  mtimeMs: (path) => statSync(path).mtimeMs,
+  read: (path) => readFileSync(path, 'utf8'),
+  write: (path, text) => writeFileSync(path, text, 'utf8')
+}
+
+export interface BuildNoteDeps {
+  platform: string
+  installed: boolean
+  /** app.getVersion() */
+  version: string
+  /** The program file (process.execPath). */
+  programFile: string
+  /** app.getPath('userData') */
+  userData: string
+  ask(box: MacStartBox): number
+  log?: { info(message: string): void; warn(message: string, err?: unknown): void }
+  fs?: BuildNoteFs
+}
+
+/** What noteNewBuild did. */
+export type BuildNoteOutcome = 'not-mac' | 'from-source' | 'same-build' | 'noted'
+
+/** The stamp kept in last-build.json, or null when there is none or it can't be read. */
+function lastStamp(fs: BuildNoteFs, file: string): string | null {
+  try {
+    const kept = JSON.parse(fs.read(file)) as { stamp?: unknown }
+    return typeof kept.stamp === 'string' ? kept.stamp : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * On an installed Mac copy whose build differs from the one that last started, shows NEW_BUILD_NOTE,
+ * then keeps this build's stamp. Call it before start-up first touches the key.
+ */
+export function noteNewBuild(deps: BuildNoteDeps): BuildNoteOutcome {
+  if (deps.platform !== 'darwin') return 'not-mac'
+  if (!deps.installed) return 'from-source'
+  const fs = deps.fs ?? nodeFs
+  let stamp: string
+  try {
+    stamp = buildStamp(deps.version, fs.mtimeMs(deps.programFile))
+  } catch (err) {
+    // Without the program file's time the build can't be told apart: the version alone stands for it.
+    deps.log?.warn('Could not read the program file’s time for the build stamp.', err)
+    stamp = buildStamp(deps.version, 0)
+  }
+  const file = join(deps.userData, LAST_BUILD_FILE)
+  if (lastStamp(fs, file) === stamp) return 'same-build'
+  deps.ask(NEW_BUILD_NOTE)
+  try {
+    fs.write(file, JSON.stringify({ stamp }) + '\n')
+    deps.log?.info(`A new build started (${stamp}); the note was shown.`)
+  } catch (err) {
+    deps.log?.warn('Could not keep the build stamp; the note shows again at the next start.', err)
+  }
+  return 'noted'
 }
