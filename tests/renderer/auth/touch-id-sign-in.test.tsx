@@ -4,12 +4,14 @@
  * (html[data-platform='darwin']), only after the idle sign-out, and only when
  * the main process offers it for this window's person; the password stays
  * beside it and a refusal falls back to it. On Windows the card is as it was:
- * no button, and neither Touch ID channel is called. Made-up people only.
+ * no button, and neither Touch ID channel is called. The "not offered" case
+ * waits for the answer before it looks (P9.68r). Made-up people only.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AuthStatus } from '@shared/contracts/auth'
+import { apiQueryKey } from '@renderer/lib/api'
 import { SignInScreen } from '@renderer/screens/auth/SignInScreen'
 import { setSignOutNotice, useSignOutNotice } from '@renderer/stores/session'
 import { callsTo, installBridge, ok, refuse, renderWithApp, type FakeBridge } from './kit'
@@ -56,9 +58,11 @@ describe('Use Touch ID on the sign-in card', () => {
     cleanup()
     setSignOutNotice({ kind: 'idle', minutes: 30 })
     const notOffered = bridge(false)
-    renderWithApp(<SignInScreen status={signedOut} />)
+    const { client } = renderWithApp(<SignInScreen status={signedOut} />)
     await waitFor(() => expect(callsTo(notOffered, 'touchId.offer')).toHaveLength(1))
-    expect(screen.queryByRole('button', { name: 'Use Touch ID' })).toBeNull()
+    // The answer has arrived, and given time to render it still shows no button (P9.68r, pass 356 T-T3).
+    await waitFor(() => expect(client.getQueryData(apiQueryKey('touchId.offer', undefined))).toEqual({ offer: false }))
+    await expect(screen.findByRole('button', { name: 'Use Touch ID' }, { timeout: 250 })).rejects.toThrow()
   })
 
   it('signs the person back in on a Mac after the idle sign-out, with the password beside it', async () => {
