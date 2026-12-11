@@ -206,7 +206,7 @@ Against the app `npm run dist:mac:linux` made at the merge, which that merge rec
 
 | | Check | Pass if |
 |---|---|---|
-| A1 | The app check: the build's own line, or `npm run release:mac-check` afterwards | It says `Mac app: no problems` |
+| A1 | The app check: the build's own line, or `npm run release:mac-check` afterwards | It says `Mac app: no problems`. *Record:* the line after it, the macOS SDK the program files record beside Info.plist's `DTSDKName` (P9.62d; 26.2 and macosx15.5 for Electron 42.11.18, read on 11 Dec 2026): the SDK the files record is the one macOS goes by |
 | A2 | The SBOM from the app: `node scripts/release/sbom.mjs release/mac-arm64 release` | It ends with a line beginning `SBOM: <n> packages (<n> packed in app.asar, Electron, <n> bundled into out/) in <the file>` (11 Dec 2026, pass 348. Was: "It ends `SBOM: <n> packages (<n> packed in app.asar, Electron, <n> bundled into out/)`"), and the file it writes lists Electron and the packed packages. Run it in a checkout with its own `node_modules`: where `node_modules` is a link to another checkout's, `npm sbom` stops with exit 1 (seen on 10 December 2026) |
 | A3 | The tarball's checksum: in `release/`, `sha256sum -c "AETERNA CRM <version> arm64 unsigned.tar.gz.sha256"` | It answers `OK` |
 

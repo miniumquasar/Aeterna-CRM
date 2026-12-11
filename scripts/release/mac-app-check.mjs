@@ -20,6 +20,14 @@
  *   integrity fuse is on, so with any other the app quits as it starts;
  * - the third-party notices are there and not empty.
  *
+ * With no problems it also says which macOS SDK the app was built with, as
+ * the program and the Electron Framework record it in their own load
+ * commands (LC_BUILD_VERSION), beside the DTSDKName Info.plist gives (P9.62d).
+ * The two differ: Electron 42's files record the macOS 26.2 SDK while its
+ * Info.plist says macosx15.5, and it is the files' SDK that macOS goes by
+ * (the window macOS 26 and 27 draw). The line is a record, not a check, so the
+ * day an Electron upgrade moves to the next SDK shows in the build's output.
+ *
  * On a Mac it also asks Apple's own codesign whether the signature holds
  * (/usr/bin/codesign --verify --deep --strict). It never signs and never
  * starts the app. Anywhere else nothing is run: every check reads a file, so
@@ -201,6 +209,74 @@ export function macAppProblems(appPath, want, { platform = process.platform, run
   return problems
 }
 
+/** LC_BUILD_VERSION and LC_VERSION_MIN_MACOSX, the load commands that record the SDK a Mac program was built with. */
+const LC_BUILD_VERSION = 0x32
+const LC_VERSION_MIN_MACOSX = 0x24
+/** The CPU type of arm64 in a Mach-O header. */
+const CPU_ARM64 = 0x0100000c
+
+/** A version as Mach-O packs it, xxxx.yy.zz in nibbles, as text: 0x001a0200 is "26.2". @param {number} v */
+function packedVersion(v) {
+  const parts = [v >>> 16, (v >>> 8) & 0xff, v & 0xff]
+  return (parts[2] ? parts : parts.slice(0, 2)).join('.')
+}
+
+/**
+ * The macOS SDK and minimum a Mac program records in its load commands, read from its bytes (never run):
+ * a 64-bit Mach-O file, or the arm64 part of a file holding several. Null when it isn't one or records neither.
+ * @param {Buffer} buf
+ * @returns {{ sdk: string, minimum: string } | null}
+ */
+export function machoSdk(buf) {
+  let start = 0
+  if (buf.length >= 8 && (buf.readUInt32BE(0) === 0xcafebabe || buf.readUInt32BE(0) === 0xcafebabf)) {
+    const wide = buf.readUInt32BE(0) === 0xcafebabf
+    const size = wide ? 32 : 20
+    const n = buf.readUInt32BE(4)
+    let found = -1
+    for (let i = 0; i < n && 8 + (i + 1) * size <= buf.length; i += 1) {
+      const at = 8 + i * size
+      if (buf.readUInt32BE(at) === CPU_ARM64) found = wide ? Number(buf.readBigUInt64BE(at + 8)) : buf.readUInt32BE(at + 8)
+    }
+    if (found < 0) return null
+    start = found
+  }
+  if (start + 32 > buf.length || buf.readUInt32LE(start) !== 0xfeedfacf) return null
+  const count = buf.readUInt32LE(start + 16)
+  let at = start + 32
+  for (let i = 0; i < count && at + 8 <= buf.length; i += 1) {
+    const cmd = buf.readUInt32LE(at)
+    const size = buf.readUInt32LE(at + 4)
+    if (cmd === LC_BUILD_VERSION && at + 20 <= buf.length) return { minimum: packedVersion(buf.readUInt32LE(at + 12)), sdk: packedVersion(buf.readUInt32LE(at + 16)) }
+    if (cmd === LC_VERSION_MIN_MACOSX && at + 16 <= buf.length) return { minimum: packedVersion(buf.readUInt32LE(at + 8)), sdk: packedVersion(buf.readUInt32LE(at + 12)) }
+    if (size < 8) return null
+    at += size
+  }
+  return null
+}
+
+/**
+ * The line that says which macOS SDK a built Mac app records: its program's and the Electron Framework's
+ * load commands beside Info.plist's DTSDKName (P9.62d). A record, not a check: it never fails the app.
+ * @param {string} appPath  the .app folder
+ * @param {string} productName
+ * @returns {string}
+ */
+export function macSdkLine(appPath, productName) {
+  const contents = join(appPath, 'Contents')
+  const sdkOf = (/** @type {string} */ path) => {
+    const buf = bytesOf(path)
+    const found = buf ? machoSdk(buf) : null
+    return found ? `the macOS ${found.sdk} SDK (minimum ${found.minimum})` : 'no SDK'
+  }
+  const program = sdkOf(join(contents, 'MacOS', productName))
+  const framework = sdkOf(join(contents, 'Frameworks', 'Electron Framework.framework', 'Electron Framework'))
+  const plist = bytesOf(join(contents, 'Info.plist'))?.toString('utf8')
+  const named = plist === undefined ? undefined : plistValue(plist, 'DTSDKName')
+  const recorded = program === framework ? `the program files record ${program}` : `the program records ${program} and the Electron Framework ${framework}`
+  return `Mac app: ${recorded}; Info.plist's DTSDKName says ${shown(named)}`
+}
+
 function main() {
   /** @type {{ version: string, productName: string }} */
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
@@ -221,6 +297,7 @@ function main() {
     process.exit(1)
   }
   console.log('Mac app: no problems')
+  console.log(macSdkLine(app, pkg.productName))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main()

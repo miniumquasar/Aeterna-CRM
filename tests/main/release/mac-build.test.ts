@@ -19,7 +19,7 @@ import { builderArgs, fetchedModuleProblem, machOFiles, ownerSteps, prebuildArgs
 // @ts-expect-error — a plain .mjs script
 import { SENTINEL } from '../../../scripts/release/fuses.mjs'
 // @ts-expect-error — a plain .mjs script
-import { asarHeaderHash, macAppProblems, plistProblems } from '../../../scripts/release/mac-app-check.mjs'
+import { asarHeaderHash, macAppProblems, machoSdk, macSdkLine, plistProblems } from '../../../scripts/release/mac-app-check.mjs'
 // @ts-expect-error — a plain .mjs script
 import { asarPathIn } from '../../../scripts/release/sbom.mjs'
 
@@ -344,6 +344,71 @@ describe('the archive’s hash', () => {
   })
 })
 
+/** A 64-bit arm64 Mach-O header with one load command: LC_BUILD_VERSION (0x32) or LC_VERSION_MIN_MACOSX (0x24). */
+function machoWithSdk(sdk: number, minimum: number, cmd = 0x32): Buffer {
+  const head = macho('arm64')
+  head.writeUInt32LE(1, 16)
+  const command = Buffer.alloc(cmd === 0x32 ? 24 : 16)
+  command.writeUInt32LE(cmd, 0)
+  command.writeUInt32LE(command.length, 4)
+  if (cmd === 0x32) {
+    command.writeUInt32LE(1, 8) // platform: macOS
+    command.writeUInt32LE(minimum, 12)
+    command.writeUInt32LE(sdk, 16)
+  } else {
+    command.writeUInt32LE(minimum, 8)
+    command.writeUInt32LE(sdk, 12)
+  }
+  head.writeUInt32LE(command.length, 20)
+  return Buffer.concat([head, command])
+}
+
+describe('the macOS SDK the app records (machoSdk, macSdkLine; P9.62d)', () => {
+  const SDK_26_2 = 0x001a0200
+  const MAC_12 = 0x000c0000
+
+  it('reads the SDK and minimum from a program’s LC_BUILD_VERSION, or from LC_VERSION_MIN_MACOSX', () => {
+    expect(machoSdk(machoWithSdk(SDK_26_2, MAC_12))).toEqual({ sdk: '26.2', minimum: '12.0' })
+    expect(machoSdk(machoWithSdk(0x000f0500, 0x000b0000, 0x24))).toEqual({ sdk: '15.5', minimum: '11.0' })
+    expect(machoSdk(machoWithSdk(0x001b0001, MAC_12))).toEqual({ sdk: '27.0.1', minimum: '12.0' })
+  })
+
+  it('reads the arm64 part of a file holding several, and nothing from a file that isn’t a Mac program or records none', () => {
+    const slice = machoWithSdk(SDK_26_2, MAC_12)
+    const fat = Buffer.alloc(48)
+    fat.writeUInt32BE(0xcafebabe, 0)
+    fat.writeUInt32BE(2, 4)
+    fat.writeUInt32BE(0x01000007, 8) // x64, at an offset holding nothing
+    fat.writeUInt32BE(4000, 16)
+    fat.writeUInt32BE(0x0100000c, 28) // arm64
+    fat.writeUInt32BE(48, 36)
+    expect(machoSdk(Buffer.concat([fat, slice]))).toEqual({ sdk: '26.2', minimum: '12.0' })
+    expect(machoSdk(macho('arm64'))).toBeNull()
+    expect(machoSdk(Buffer.from('not a program at all, just text'))).toBeNull()
+    expect(machoSdk(machoWithSdk(SDK_26_2, MAC_12).subarray(0, 40))).toBeNull()
+  })
+
+  it('says what the program files record beside Info.plist’s DTSDKName, and which file says what when they differ', () => {
+    const app = fakeApp()
+    writeFileSync(join(app, PROGRAM), machoWithSdk(SDK_26_2, MAC_12))
+    writeFileSync(join(app, 'Contents/Frameworks/Electron Framework.framework/Electron Framework'), Buffer.concat([machoWithSdk(SDK_26_2, MAC_12), withFuses('00001100')]))
+    const info = join(app, 'Contents/Info.plist')
+    writeFileSync(info, readFileSync(info, 'utf8').replace('  <dict>', '  <dict>\n    <key>DTSDKName</key>\n    <string>macosx15.5</string>'))
+    expect(macSdkLine(app, PRODUCT_NAME)).toBe("Mac app: the program files record the macOS 26.2 SDK (minimum 12.0); Info.plist's DTSDKName says macosx15.5")
+    writeFileSync(join(app, 'Contents/Frameworks/Electron Framework.framework/Electron Framework'), Buffer.concat([machoWithSdk(0x001b0000, MAC_12), withFuses('00001100')]))
+    expect(macSdkLine(app, PRODUCT_NAME)).toBe(
+      "Mac app: the program records the macOS 26.2 SDK (minimum 12.0) and the Electron Framework the macOS 27.0 SDK (minimum 12.0); Info.plist's DTSDKName says macosx15.5"
+    )
+    // A record, not a check: the app's problems are the same either way.
+    expect(problems(app)).toEqual([])
+  })
+
+  it('is printed by both builds after "no problems"', () => {
+    expect(read('scripts/release/mac-app-check.mjs')).toContain("  console.log('Mac app: no problems')\n  console.log(macSdkLine(app, pkg.productName))")
+    expect(read('scripts/release/build-mac-on-linux.mjs')).toContain('console.log(macSdkLine(app, pkg.productName))')
+  })
+})
+
 describe('the check from the command line', () => {
   const script = join(ROOT, 'scripts/release/mac-app-check.mjs')
   const run = (...args: string[]): { status: number | null; out: string } => {
@@ -353,7 +418,8 @@ describe('the check from the command line', () => {
 
   // On a Mac the command line runs the real codesign, which a made-up app of plain files can't pass.
   it.skipIf(process.platform === 'darwin')('says so when the app has no problems, by the names in electron-builder.yml and package.json', () => {
-    expect(run(fakeApp())).toEqual({ status: 0, out: 'Mac app: no problems\n' })
+    // P9.62d: then the SDK line, a record that never fails the check (the made-up program records none).
+    expect(run(fakeApp())).toEqual({ status: 0, out: "Mac app: no problems\nMac app: the program files record no SDK; Info.plist's DTSDKName says missing\n" })
   })
 
   it.skipIf(process.platform === 'darwin')('prints each problem under the app’s path and fails', () => {

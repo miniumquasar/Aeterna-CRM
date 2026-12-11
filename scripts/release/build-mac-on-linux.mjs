@@ -48,7 +48,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describeBinary } from './binary-arch.mjs'
 import { sha256 } from './checksums.mjs'
-import { macAppProblems } from './mac-app-check.mjs'
+import { macAppProblems, macSdkLine } from './mac-app-check.mjs'
 
 // Under Electron's own Node (as the tests run), fs treats .asar files as folders; read them as plain files.
 process.noAsar = true
@@ -334,6 +334,8 @@ async function main() {
   const appFiles = filesIn(app)
   console.log(`Mac app: no problems (${app}, ${megabytes(appFiles.reduce((sum, file) => sum + statSync(file).size, 0))} in ${appFiles.length.toLocaleString('en-GB')} files)`)
   console.log(`Mach-O files: ${machO.length}, each for arm64 alone`)
+  // Which macOS SDK the program files record, beside Info.plist's DTSDKName (P9.62d): a record, not a check.
+  console.log(macSdkLine(app, pkg.productName))
   console.log(`node_modules still holds the Linux build of ${MODULE} (untouched, SHA-256 ${realAfter})`)
 
   say('Packing the app')
