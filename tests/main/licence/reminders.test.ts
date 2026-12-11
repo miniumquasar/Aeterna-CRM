@@ -107,6 +107,25 @@ describe('the reminder job', () => {
     expect(notifications(kit).every((n) => n.done_at !== null)).toBe(true)
   })
 
+  it('gives the desktop notice the reminder’s severity, as the bell has it (P9.76n)', () => {
+    const v = vendor()
+    const kit = makeService({ trusted: { 0: v.publicKey } })
+    const { ctx, shown } = running(kit)
+    kit.clock.days(31) // the trial: 29 days left
+    reminderTick(ctx)
+    kit.clock.days(23) // 6 days left
+    reminderTick(ctx)
+    kit.service.activate(v.key({ serial: 1, issuedOn: '2026-10-02' }), actorFor('partner'))
+    kit.clock.set('2027-10-02') // the licence has ended: grace
+    reminderTick(ctx)
+    expect(shown.map((n) => [n.title, n.severity])).toEqual([
+      ['The free trial ends in 29 days', 'info'],
+      ['The free trial ends in 6 days', 'warning'],
+      ['The AETERNA CRM licence has ended', 'danger']
+    ])
+    expect(notifications(kit).at(-1)).toMatchObject({ title: 'The licence ended on 1 Oct 2027', severity: 'danger' })
+  })
+
   it('carries on without a desktop when the system can’t show notifications', () => {
     const kit = makeService()
     const { ctx } = running(kit)

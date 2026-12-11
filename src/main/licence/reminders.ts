@@ -100,6 +100,7 @@ export function reminderTick(ctx: JobContext): void {
     desktopNotifier()?.({
       title: words.title,
       body: words.body,
+      severity: words.severity,
       onClick: () => {
         appFocuser()?.()
         ctx.emit('licence.reminderOpened', { at: new Date().toISOString() })

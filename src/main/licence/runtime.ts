@@ -4,6 +4,7 @@
  * Kept apart from Electron so handlers, jobs and tests can import it under
  * plain Node: tests install their own service with setLicenceService().
  */
+import type { NotificationSeverity } from '@shared/contracts/insights'
 import type { LicenceService } from './service'
 
 let current: LicenceService | null = null
@@ -22,6 +23,11 @@ export interface DesktopNotice {
   body: string
   /** Called when the person clicks the notification. */
   onClick?: () => void
+  /**
+   * How urgent it is, as the bell shows it: on a Mac only a 'danger' notice
+   * makes a sound (app/mac-notify.ts, M-133; P9.76n, pass 361). None is quiet.
+   */
+  severity?: NotificationSeverity
 }
 
 /** Shows a desktop notification; false when the system can't show one. */
