@@ -21,6 +21,13 @@
  * skipped and logged without holding the database. Start-up passes one for a
  * network folder's strict lease, which reads the lease again first; without
  * it every run goes ahead, as before.
+ *
+ * On a Mac the database health check (`system.health`, every 60 seconds)
+ * rests while the main window is minimised or hidden (P9.75j, M-070): its
+ * runs are skipped, unlogged and holding nothing, and the next one after the
+ * window is back runs as before. Only the screen shows its answer. Every
+ * other job runs as before, the idle sign-out and the lease's refresh among
+ * them, and on Windows (and Linux) every job runs as before.
  */
 import type { Db } from './db/connection'
 import { heldWhile } from './db/gate'
@@ -38,6 +45,10 @@ export interface JobContext {
    * that run, logged, and nothing is held. Without it every run goes ahead.
    */
   mayRun?(name: string): boolean
+  /** The system the jobs run on (tests); this one's when left out. Only darwin rests the health check (P9.75j). */
+  platform?: NodeJS.Platform
+  /** Whether the main window is minimised or hidden (tests); on a Mac, app/window.ts's main window when left out (P9.75j). */
+  windowHidden?(): boolean
 }
 
 export interface Job {
@@ -59,8 +70,55 @@ export function registeredJobs(): string[] {
   return [...jobs.keys()]
 }
 
-/** Whether a run may go ahead: always without `mayRun`; a refusal, or a throw from it, is logged and skips the run. */
+/** The jobs a Mac rests while its main window is minimised or hidden (P9.75j, M-070). */
+const RESTS_WHILE_HIDDEN: ReadonlySet<string> = new Set(['system.health'])
+
+/** app/window.ts's answer, once loaded; null until then. */
+let mainWindowHidden: (() => boolean) | null = null
+let windowLoading: Promise<void> | null = null
+
+/**
+ * Whether the app's main window is minimised or hidden (the app hidden with
+ * Command-H included), read through app/window.ts, which is loaded the first
+ * time a Mac asks, as backup/platform.ts does, so index.ts isn't touched and
+ * the jobs still run under plain Node. False until it has loaded, and while
+ * there is no window.
+ */
+function macWindowHidden(): boolean {
+  if (mainWindowHidden) return mainWindowHidden()
+  windowLoading ??= import('./app/window')
+    .then(({ getMainWindow }) => {
+      mainWindowHidden = () => {
+        const win = getMainWindow()
+        return win !== null && (win.isMinimized() || !win.isVisible())
+      }
+    })
+    .catch(() => undefined)
+  return false
+}
+
+/** Settles once app/window.ts, when a Mac started loading it, has loaded or failed to (tests wait on it). */
+export function macWindowCheckLoaded(): Promise<void> {
+  return windowLoading ?? Promise.resolve()
+}
+
+/** Whether this run rests (P9.75j): only on a Mac, only a job that rests while hidden, only while the main window is minimised or hidden; a check that throws rests nothing. */
+function restsNow(ctx: JobContext, name: string): boolean {
+  if ((ctx.platform ?? process.platform) !== 'darwin' || !RESTS_WHILE_HIDDEN.has(name)) return false
+  try {
+    return ctx.windowHidden ? ctx.windowHidden() : macWindowHidden()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether a run may go ahead: on a Mac the health check rests, unlogged,
+ * while the window is minimised or hidden (P9.75j); then always without
+ * `mayRun`; a refusal, or a throw from it, is logged and skips the run.
+ */
 function mayRunNow(ctx: JobContext, name: string): boolean {
+  if (restsNow(ctx, name)) return false
   if (!ctx.mayRun) return true
   let allowed: boolean
   try {
@@ -152,8 +210,10 @@ export function stopJobs(keep: Iterable<string> = []): void {
   }
 }
 
-/** Forgets every registered job (tests). */
+/** Forgets every registered job, and the Mac's window check (tests). */
 export function clearJobs(): void {
   stopJobs()
   jobs.clear()
+  mainWindowHidden = null
+  windowLoading = null
 }

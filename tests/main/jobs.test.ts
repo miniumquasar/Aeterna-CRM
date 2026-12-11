@@ -12,7 +12,7 @@ import { leaseGate, lostLeaseMessage, type LeaseGate } from '@main/app/lease-gat
 import { createMemoryLogger } from '@main/app/logger'
 import type { Db } from '@main/db/connection'
 import { createDatabaseGate, holdCount, holdNames } from '@main/db/gate'
-import { clearJobs, intervalJob, registerJob, startJobs, stopJobs, type Job, type JobContext } from '@main/jobs'
+import { clearJobs, intervalJob, macWindowCheckLoaded, registerJob, startJobs, stopJobs, type Job, type JobContext } from '@main/jobs'
 
 const TIMING = { firstRunAfterMs: 1_000, everyMs: 5_000 }
 
@@ -389,5 +389,115 @@ describe('asking whether a run may go ahead (P9.51; 07 §56.8, §58.2 item 5)', 
       expect([h.closes, h.jobsStopped, h.shown.length]).toEqual([1, 1, 1])
       expect(holdCount()).toBe(0)
     })
+  })
+})
+
+describe('on a Mac the health check rests while the main window is minimised or hidden (P9.75j, M-070)', () => {
+  /** Stand-ins for the idle sign-out and other jobs that must keep running. */
+  const OTHERS = ['auth.idleSignOut', 'backup.daily', 'licence.clock', 'compliance.deadlines']
+  const HEALTH = 'system.health'
+
+  /** The health check and the others, each counting its runs, started under `ctx`. */
+  function jobsUnder(ctx: Partial<JobContext>): Map<string, number> {
+    const runs = new Map<string, number>()
+    for (const name of [HEALTH, ...OTHERS]) registerJob(intervalJob(name, TIMING, () => void runs.set(name, (runs.get(name) ?? 0) + 1)))
+    startJobs({ ...context(), ...ctx })
+    return runs
+  }
+  const count = (runs: Map<string, number>, name: string): number => runs.get(name) ?? 0
+
+  it('skips its runs while the window is hidden, unlogged and holding nothing, while every other job runs; it runs again once the window is back', async () => {
+    const hidden = { now: true }
+    const held: string[][] = []
+    const runs = jobsUnder({
+      platform: 'darwin',
+      windowHidden: () => {
+        held.push(holdNames())
+        return hidden.now
+      }
+    })
+    await vi.advanceTimersByTimeAsync(TIMING.firstRunAfterMs + 2 * TIMING.everyMs)
+    expect(count(runs, HEALTH)).toBe(0)
+    for (const name of OTHERS) expect(count(runs, name)).toBe(3)
+    expect(log.lines).toEqual([])
+    // Asked only for the health check, and before anything is held.
+    expect(held).toEqual([[], [], []])
+    hidden.now = false
+    await vi.advanceTimersByTimeAsync(TIMING.everyMs)
+    expect(count(runs, HEALTH)).toBe(1)
+    for (const name of OTHERS) expect(count(runs, name)).toBe(4)
+  })
+
+  it('asks the lease (mayRun) for every other job as before, and nothing for a resting health check', async () => {
+    const mayRun = vi.fn((_name: string) => true)
+    jobsUnder({ platform: 'darwin', windowHidden: () => true, mayRun })
+    await vi.advanceTimersByTimeAsync(TIMING.firstRunAfterMs)
+    expect(mayRun.mock.calls.map(([name]) => name).sort()).toEqual([...OTHERS].sort())
+  })
+
+  it('rests nothing when the window can’t be read', async () => {
+    const runs = jobsUnder({
+      platform: 'darwin',
+      windowHidden: () => {
+        throw new Error('made up: the window is closing')
+      }
+    })
+    await vi.advanceTimersByTimeAsync(TIMING.firstRunAfterMs)
+    expect(count(runs, HEALTH)).toBe(1)
+    expect(log.lines).toEqual([])
+  })
+
+  it('reads app/window.ts’s main window when no check is given: minimised or hidden rests it, no window rests nothing', async () => {
+    const win = { minimised: false, visible: true, exists: true }
+    const getMainWindow = vi.fn(() => (win.exists ? { isMinimized: () => win.minimised, isVisible: () => win.visible } : null))
+    vi.doMock('@main/app/window', () => ({ getMainWindow }))
+    try {
+      const runs = jobsUnder({ platform: 'darwin' })
+      // The first ask starts loading the window module; until it has loaded the check runs.
+      await vi.advanceTimersByTimeAsync(TIMING.firstRunAfterMs)
+      expect(count(runs, HEALTH)).toBe(1)
+      await macWindowCheckLoaded()
+      const step = async (): Promise<number> => {
+        await vi.advanceTimersByTimeAsync(TIMING.everyMs)
+        return count(runs, HEALTH)
+      }
+      win.minimised = true
+      expect(await step()).toBe(1)
+      win.minimised = false
+      win.visible = false
+      expect(await step()).toBe(1)
+      win.visible = true
+      expect(await step()).toBe(2)
+      win.exists = false
+      expect(await step()).toBe(3)
+      expect(getMainWindow).toHaveBeenCalled()
+      for (const name of OTHERS) expect(count(runs, name)).toBe(5)
+    } finally {
+      vi.doUnmock('@main/app/window')
+    }
+  })
+
+  it('on Windows (and Linux) every job runs as today, the window hidden or not, and the window is never asked', async () => {
+    const getMainWindow = vi.fn(() => ({ isMinimized: () => true, isVisible: () => false }))
+    vi.doMock('@main/app/window', () => ({ getMainWindow }))
+    try {
+      for (const platform of ['win32', 'linux'] as const) {
+        clearJobs()
+        const asked = vi.fn(() => true)
+        const runs = jobsUnder({ platform, windowHidden: asked })
+        await vi.advanceTimersByTimeAsync(TIMING.firstRunAfterMs + TIMING.everyMs)
+        for (const name of [HEALTH, ...OTHERS]) expect(count(runs, name)).toBe(2)
+        expect(asked).not.toHaveBeenCalled()
+        clearJobs()
+        const unasked = jobsUnder({ platform })
+        await vi.advanceTimersByTimeAsync(TIMING.firstRunAfterMs + TIMING.everyMs)
+        for (const name of [HEALTH, ...OTHERS]) expect(count(unasked, name)).toBe(2)
+        await macWindowCheckLoaded()
+      }
+      expect(getMainWindow).not.toHaveBeenCalled()
+      expect(log.lines).toEqual([])
+    } finally {
+      vi.doUnmock('@main/app/window')
+    }
   })
 })
