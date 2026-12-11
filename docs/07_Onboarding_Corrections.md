@@ -3649,7 +3649,7 @@ How the riskiest parts are proved:
 |---|---|
 | **Kept** | P9.1 to P9.4, P9.6, P9.8 to P9.8b, P9.9, P9.10, P6.9a to P6.9h; P9.20 to P9.32; P6.3; P6.8 (rewritten as P9.58) |
 | **Changed** | P9.6 (two choices), P9.10 (no copy), P6.9a (the workbook choice), P6.4 to P6.7 |
-| **Added** | P9.40 to P9.59 (9A's additions and 9D); H0 from P9.70; 9G as P9.60 to P9.69 with their letters (28 tasks), the free ids between 9D and H0, filed by P9.60 on the owner's yes of 9 Dec 2026 (OD-132), a departure from "after H0"; 9C, 9E, 9F and 9H when each is filed, from the next free id after H0; Phase 10 as P10.x when H1 is filed. *(9 Dec 2026)* Was: "9C and 9E to 9H when each is filed", without 9G's ids |
+| **Added** | P9.40 to P9.59 (9A's additions and 9D); H0 from P9.80; 9G as P9.60 to P9.69 with their letters (28 tasks), the free ids between 9D and H0, filed by P9.60 on the owner's yes of 9 Dec 2026 (OD-132), a departure from "after H0"; 9C, 9E, 9F and 9H when each is filed, from the next free id after H0; Phase 10 as P10.x when H1 is filed. *(9 Dec 2026)* Was: "9C and 9E to 9H when each is filed", without 9G's ids. *(11 Dec 2026, OD-142)* 9I takes P9.70 to P9.77 with their letters (block 9I, filed by P9.70), so H0, not yet filed, moves to P9.80, and 9I, like 9G, departs from "after H0". Was: "H0 from P9.70" |
 | **Dropped** | P9.5, P9.7, P9.7a, Part D's waiver, Part D stage 6, `data.relocate` |
 | **Renumbered** | The architect's P9.11 and P9.12 become P9.41 and P9.42; Part D's P6.10 becomes P9.57; P6.2b to P6.2d become P9.43, P9.44, P9.46 and P9.50 |
 

@@ -264,6 +264,47 @@ OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Tou
   `dec03bc` lacks it in both. No agent edits either file: the main session prepares the patch from `a1f43ce`'s text for the owner to apply or approve. The drift changes nothing for 9G:
   with Phases 1 and 2 fully ticked, the freeze that exception lifts no longer holds back new features, and OD-113's own rule, the owner's yes, is what OD-132 records.
 
+## Block 9I: Mac enhancements (from 11 December 2026)
+
+On 11 December 2026, after answering the eight questions on the Mac enhancements page (OD-133 (b), clarified, and OD-135 to OD-141), the owner wrote: "I have answered every question on the artifact file, take the answer from there and start building".
+OD-142 records it as his yes to block 9I under OD-113; OD-143, what no answer settles, is open (`06_Plan.md`, *Owner decisions needed*).
+
+- **What 9I is:** 98 tasks, P9.70 to P9.77 with their letters (`06_Plan.md` Phase 9, *9I*), built from the research's catalogue: the right-click menu with local entries only, the Mac menus, the Dock, coming back to the front, links that open a client or a deadline, opening a backup from Finder, preview, drag out, paste and open-to-edit for stored documents, a scan inbox, secure typing, the look on a Mac (hairlines, springs, contrast, text size, presenting mode), page numbers, table copies, timings, APFS copies, keeping awake, quieter notices, a FileVault tile and more. The Share menu, the battery and heat hold, grouped notices and eleven other items wait for OD-143.
+- **Windows stays exactly as it is,** as in 9G: every run-time change is behind `process.platform === 'darwin'` or the renderer's darwin gate, with a test pinning Windows; no dependency, native module, migration or Electron change.
+- **The records first:** P9.70 on `docs/mac-9i-records`, cut from `origin/chore/merge-9g` (`991ba2e`) with the integration branch's documents merged in (OD-133 to OD-140); documents only, pushed for review and not merged. The lanes are cut from its head.
+- **Five code lanes and the records lane**, each code lane in its own worktree:
+
+  | Lane | Branch | Tasks | Worktree |
+  |---|---|---|---|
+  | F | `docs/mac-9i-records`, then `docs/mac-9i-guides` | P9.70, then P9.77 | the scratchpad (records); /home/user/mac-9i-f (guides) |
+  | A | `feat/mac-9i-shell` | P9.71 to P9.71h, P9.71j to P9.72n | /home/user/mac-9i-a |
+  | B | `feat/mac-9i-documents` | P9.73 to P9.73c, P9.71i, P9.73d to P9.73t | /home/user/mac-9i-b |
+  | C | `feat/mac-9i-look` | P9.74 to P9.74t | /home/user/mac-9i-c |
+  | D | `feat/mac-9i-performance` | P9.75 to P9.75l | /home/user/mac-9i-d |
+  | E | `feat/mac-9i-notices` | P9.76 to P9.76k | /home/user/mac-9i-e |
+
+  The worktrees, once `docs/mac-9i-records` is reviewed:
+
+  ```
+  git -C /home/user/aterna-crm fetch origin
+  git -C /home/user/aterna-crm worktree add -b feat/mac-9i-shell /home/user/mac-9i-a origin/docs/mac-9i-records
+  ln -s /home/user/aterna-crm/node_modules /home/user/mac-9i-a/node_modules
+  git -C /home/user/aterna-crm worktree add -b feat/mac-9i-documents /home/user/mac-9i-b origin/docs/mac-9i-records
+  ln -s /home/user/aterna-crm/node_modules /home/user/mac-9i-b/node_modules
+  git -C /home/user/aterna-crm worktree add -b feat/mac-9i-look /home/user/mac-9i-c origin/docs/mac-9i-records
+  ln -s /home/user/aterna-crm/node_modules /home/user/mac-9i-c/node_modules
+  git -C /home/user/aterna-crm worktree add -b feat/mac-9i-performance /home/user/mac-9i-d origin/docs/mac-9i-records
+  ln -s /home/user/aterna-crm/node_modules /home/user/mac-9i-d/node_modules
+  git -C /home/user/aterna-crm worktree add -b feat/mac-9i-notices /home/user/mac-9i-e origin/docs/mac-9i-records
+  ln -s /home/user/aterna-crm/node_modules /home/user/mac-9i-e/node_modules
+  ```
+
+  Never run `npm install` or `npm ci` in a worktree whose `node_modules` is a link (*Starting a batch*, step 6).
+- **The lanes never edit `docs/PASSES.md`.** Each task's gate results go in its note; the Close records every pass in one commit.
+- **The Close**, on `chore/merge-9i`: merge the six branches with `--no-ff`, recount the plan (as for 9G's *Plan-tick conflicts*), run the *Full check*, the smoke with `--flows`, `dist:win:linux` and `dist:mac:linux`. **It waits for OD-134, like `chore/merge-9g`:** no 9I code merges until a fixed exceljs lets the *Full check* pass. Then P9.69's lines (31) to (80) on the owner's Mac.
+- **Branches 9I leaves alone:** `chore/merge-9g` (9G, waiting for OD-134), `feat/mac-touch-id` (OD-133 (b)) and `fix/key-and-temp-store` (OD-141). Lane D's P9.75k (`backup/restore.ts`) and P9.75l (`db/connection.ts`) start only after `fix/key-and-temp-store` reaches the integration branch and the integration branch is merged into lane D. `feat/mac-touch-id` and lane B both add to the access matrix's `ACCESS` list: whichever merges second keeps both sides' entries and reruns `tests/main/access-matrix.test.ts`.
+- **What the owner does for 9I:** answer OD-143 when he wishes (nothing in 9I waits for it); after 9I's Close, run P9.69's lines (31) to (80), and on line (80) say yes or no to each look-and-feel idea (OD-140 (b)).
+
 ## Questions for the owner
 
 Each open question, and where it is recorded:
@@ -286,6 +327,7 @@ Each open question, and where it is recorded:
   Since pass 329 each is named as open in the documents its row gives under *Record in*, and OD-128 and OD-129 cite `04_TRD.md` §10.4 and US-BAK-02 as what asks for them.
 - **OD-133**, Touch ID on the Mac (9 December 2026, from 9G's design): whether it may unlock the app after the idle lock, or also confirm a partner's action, and how it falls back to the password.
   The row recommends (a), not now, until A13, because an ad hoc signature changes with every build. Nothing waits on it; the parked Touch ID row in `06_Plan.md` waits for his answer.
+- **OD-143**, the Mac enhancements no answer settles (11 December 2026, from 9I's design): the Share menu for stored documents, holding background jobs on battery or heat, grouped notices and the words they carry, the second-factor code in Apple Passwords, the Keychain refusal's wording, the look on battery and the Mac's panels following the app's theme, a second window, dropping files in, the camera, addresses to Maps, Calendar and Contacts, a quiet start after a restart, and the bare day numbers of 1904 workbooks. Each has its options in the row; nothing in 9I waits on it, and each yes is filed as a lettered 9I task.
 
 ## The public interval (6 December 2026)
 

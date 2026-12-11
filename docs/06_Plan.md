@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 52 of 52 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes | 112 of 114 done |
-| **All** | | **1611 of 1623 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), 9I, the Mac enhancements, now (OD-142), the later blocks when the owner says yes | 112 of 212 done |
+| **All** | | **1611 of 1721 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -191,7 +191,7 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-110 | The host: no automatic Windows sign-in; disk encryption; the listener in a utility process; switched on only once Electron is back inside its support window; pairing proved both ways; HMRC actions a person starts made at the host's screen until A4's answer; the NAS host gated; the vendor never hosts | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (he may accept automatic sign-in for convenience, against the advice). Replaces or changes: The host draft's §1 and §3 | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs Phase 10 |
 | OD-111 | Way 4: one open session per person across PCs; `sessions` records the PC; five kinds of record refuse a save from an out-of-date copy, and elsewhere the last save wins | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** He may want to overturn it (every record checked (about 20 more tasks), or none). Replaces or changes: — | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs Phase 10 |
 | OD-112 | Data protection per way (§56.9): OneDrive for Business recommended; iCloud Drive after a partner's confirmation; every shared file encrypted; retention and erasure; a notice and a DPIA template per way; disk encryption checked or confirmed when a PC joins | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** A solicitor confirms the wording (A12). Replaces or changes: Refines OD-88 and OD-92 | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40; governs P9.8, 9C, 9E |
-| OD-113 | Phases 9 and 10 are built ahead of Phases 1 and 2 on the owner's request of 16 Nov 2026, as a further exception in `CLAUDE.md`, no longer on the ground of data loss in an app already in use | **Decided (owner, 16 Nov 2026: "Yes, 9A and 9B now"), for blocks 9A and 9B (A10). Owner, 24 Nov 2026: yes to 9D now** ("Yes, build 9D now."): block 9D, the network folder (way 2), is built ahead of 9C and the cloud gate (07 §61.1: it doesn't depend on the gate's outcome), behind `networkFolders`, which stays off until P9.59's Installer pass with two PCs on A14's NAS (A14, A15); P6.3, P6.3a and P6.3b, built on 23 Nov 2026 before this yes, are 9D's and are covered by it. **9C, the cloud gate and 9E onward, and Phase 10, still each wait for his yes.** Replaces or changes: OD-90, OD-98; `CLAUDE.md`. **Owner, 9 Dec 2026, his yes to 9G now** ("keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements"): block 9G, the Mac app for Apple silicon, is built now, ahead of A13, 9C and the cloud gate (OD-132). **9C, the cloud gate, 9E, 9F and 9H, and Phase 10, still each wait for his yes.** *(9 Dec 2026)* Was: "9C, the cloud gate and 9E onward, and Phase 10, still each wait for his yes", which no longer holds for 9G. This note is the record under OD-113 that `CLAUDE.md`'s third exception asks for ("Each later block (9C onward, and Phase 10's host) waits for the owner's own yes, recorded under OD-113"); with Phases 1 and 2 fully ticked, the freeze that exception lifts no longer holds back new features | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40, P9.40d, P9.60; governs the code tasks of 9A and 9B now, of 9D from 24 Nov 2026 (P9.40d widens `CLAUDE.md`) and of 9G from 9 Dec 2026 (OD-132); each later block when he says yes |
+| OD-113 | Phases 9 and 10 are built ahead of Phases 1 and 2 on the owner's request of 16 Nov 2026, as a further exception in `CLAUDE.md`, no longer on the ground of data loss in an app already in use | **Decided (owner, 16 Nov 2026: "Yes, 9A and 9B now"), for blocks 9A and 9B (A10). Owner, 24 Nov 2026: yes to 9D now** ("Yes, build 9D now."): block 9D, the network folder (way 2), is built ahead of 9C and the cloud gate (07 §61.1: it doesn't depend on the gate's outcome), behind `networkFolders`, which stays off until P9.59's Installer pass with two PCs on A14's NAS (A14, A15); P6.3, P6.3a and P6.3b, built on 23 Nov 2026 before this yes, are 9D's and are covered by it. **9C, the cloud gate and 9E onward, and Phase 10, still each wait for his yes.** Replaces or changes: OD-90, OD-98; `CLAUDE.md`. **Owner, 9 Dec 2026, his yes to 9G now** ("keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements"): block 9G, the Mac app for Apple silicon, is built now, ahead of A13, 9C and the cloud gate (OD-132). **9C, the cloud gate, 9E, 9F and 9H, and Phase 10, still each wait for his yes.** *(9 Dec 2026)* Was: "9C, the cloud gate and 9E onward, and Phase 10, still each wait for his yes", which no longer holds for 9G. **Owner, 11 Dec 2026, his yes to 9I** ("I have answered every question on the artifact file, take the answer from there and start building"): block 9I, the Mac enhancements, is built now (OD-142), scoped by his answers OD-133 and OD-135 to OD-141; 9C, the cloud gate, 9E, 9F and 9H, and Phase 10 still each wait for his yes. This note is the record under OD-113 that `CLAUDE.md`'s third exception asks for ("Each later block (9C onward, and Phase 10's host) waits for the owner's own yes, recorded under OD-113"); with Phases 1 and 2 fully ticked, the freeze that exception lifts no longer holds back new features | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40, P9.40d, P9.60, P9.70; governs the code tasks of 9A and 9B now, of 9D from 24 Nov 2026 (P9.40d widens `CLAUDE.md`) of 9G from 9 Dec 2026 (OD-132) and of 9I from 11 Dec 2026 (OD-142); each later block when he says yes |
 | OD-114 | P9.40 files a review of the plan's premise "the practice already uses the app" (OD-29 (a), OD-55 (a), S2 to S4, *Why this order*). It is not decided here | **Decided (owner's instruction of 16 Nov 2026, "use your best judgement and take necessary actions without breaking the app"), as recommended.** Replaces or changes: `06_Plan.md` | 07 §63 | the owner's request of 16 Nov 2026 | —; cited in P9.40, P9.40a |
 | OD-115 | Backups beyond the newest 14 automatic copies (the security audit's F9, pass 203, re-checked in pass 214): keep weekly and monthly automatic backups as well, show a banner while backups share the data's drive, and remind a partner to test-restore a backup now and then | **Decided (owner, 22 Nov 2026: "accept the recommended ones"): after Phases 1 and 2, which are done (P2.53): its tasks are filed by a lettered task before Stage 6A.** Options were: after Phases 1 and 2 (recommended): it changes US-BAK-02's specified retention (`01_PRD.md` §4.4: "the newest 14 automatic backups are kept") and adds screens, which CLAUDE.md's freeze covers; Settings → Backups and the Security tile already say when backups share the data's drive, and every backup is reopened and checked when it is made; now; never | `01_PRD.md` §4.4 | F9 (pass 203) | — |
 | OD-116 | The ground for building OD-29's and OD-55's deadline corrections before Phases 1 and 2. `CLAUDE.md`, `.cursorrules`, Phase 7's *Gate* and both rows' recommendations rest them on a practice that is already using the app. No practice uses it (07 §54.2), but the defects are in the code as it is, and every practice meets them on its first import. 11 of the 38 tasks are built (P7.7, P7.7a, P7.7b, P7.18, P7.18a, P7.21, P7.22, P7.23, P7.23a, P7.25, P7.25a); 27 are open (P7.1, P7.2, P7.3, P7.4, P7.4a, P7.5, P7.6, P7.8, P7.8a, P7.9, P7.10, P7.10a, P7.11, P7.14, P7.14a, P7.14b, P7.17, P7.18d, P7.19, P7.23b, P7.23c, P7.24, P7.25b, P7.26, P7.26a, P7.27, P7.33) | **Decided (owner, 22 Nov 2026): (a)**, in his words: "user should be able to control, edit for a period, but later automation should resume". That is OD-46's design (07 §36.6): a manager's override fixes one period's due date, with a reason; the rules never touch it, later periods are still worked out by them, and *Undo the override* returns the period to the rules. The open tasks go on, and `CLAUDE.md` and `.cursorrules` give the new ground (P9.40b). Was: Options: (a) keep the exception and its tasks, on the ground that they correct what the app does today, before any practice imports its workbook; `CLAUDE.md` and `.cursorrules` change only that sentence, from a patch the main session applies (a build agent may not edit them), and the OD-29 and OD-55 rows, Phase 7's *Gate* and *Why this order* say the same. Recommended: they correct existing behaviour whoever meets it first, P7.22's planner and the built fixes are written around them, and the owner asked for the finishing line as soon as possible (OD-64); (b) withdraw it for the 27 open tasks, which then wait for P2.53 and open 4B in the same order (rule 6's *OD-29 (b)*, for the open tasks only); the 11 built stay, and the exception comes out of `CLAUDE.md` and `.cursorrules` | `CLAUDE.md`; this file (OD-29, OD-55, Phase 7's *Gate*, *Why this order*) | GAP-19 | —; cited in P9.40a |
@@ -219,6 +219,8 @@ A task naming `OD-n` cannot start until the owner's choice is recorded in the do
 | OD-138 | Whether the app is made ready for touchscreen Macs nobody here owns (DEC-5) | **Decided by the owner, 11 Dec 2026: (a) do nothing**; the app relies on macOS turning touches into clicks. The other options were (b) Mac-only larger tap areas now, untested, and (c) waiting to try it on an iPad through Sidecar or on a touch MacBook Pro (the session's recommendation) | the owner's comment on the Mac enhancements page, 11 Dec 2026 | the Mac enhancements research | —; governs the catalogue's touch items |
 | OD-139 | What happens when the Mac locks, sleeps, its lid closes or another user switches in (DEC-6) | **Decided by the owner, 11 Dec 2026: (a) keep today's behaviour**: only the app's own idle sign-out (`src/main/auth/sessions.ts`); nothing new happens on the Mac's lock, sleep, lid close or user switch. The other options were (b) ending the session at once and (c) covering the window and starting the idle timer (the session's recommendation). The app has no lock screen: the idle time signs the person out, which bears on how OD-133 (b)'s "after the idle lock" is built | the owner's comment on the Mac enhancements page, 11 Dec 2026 | the Mac enhancements research | —; bears on OD-133 |
 | OD-140 | Whether to reopen the look-and-feel ideas block 9G rejected (Mac glass behind the sidebar, wide colour for the brand colour and charts, remembering the window's place, the Mac's own font and scrollbars, its font smoothing) (DEC-7) | **Decided by the owner, 11 Dec 2026: (b)** look at the 9G build on his Mac in P9.69 first, then choose item by item. Nothing is built until he chooses | the owner's comment on the Mac enhancements page, 11 Dec 2026 | the Mac enhancements research | —; cited by P9.69's checklist |
+| OD-142 | The owner's yes to building the Mac enhancements from the research catalogue (block 9I) | **Decided by the owner, 11 Dec 2026: build them.** His words: "I have answered every question on the artifact file, take the answer from there and start building". It answers his request of 10 Dec 2026 (paraphrased here: a dedicated Mac app that makes full use of the MacBook's features and hardware) and the eight questions the Mac enhancements page put to him. Scoped by those eight answers: OD-133 (b), clarified (Touch ID only to sign back in after an idle sign-out, the same person, opt-in; built on `feat/mac-touch-id`, not in 9I); OD-135 (a), no native code (tier D stays out); OD-136 (c), no Apple Developer account and ad hoc signing only (A13 dropped; tier E stays out; anything that needs a signed identity, such as notifications, is built only if it degrades gracefully); OD-137 (a), no Apple intelligence near client text (the right-click menu has local entries only; Writing Tools, Look Up and Services stay out; the Assistant stays on Ollama); OD-138 (a), no touch work; OD-139 (a), nothing new on lock, sleep, lid close or user switch; OD-140 (b), the look-and-feel ideas 9G turned down wait for his choice in P9.69 line (80); OD-141 (b), the two security corrections on both platforms, `tel:` links stay off (OD-14) and the Electron move is planned only (its row arrives with `fix/key-and-temp-store`, which 9I doesn't touch). What 9I does with the catalogue's 131 tier B and C items (of 194): builds 79, folds 13 into the item that builds them, holds 14 for OD-143, and drops 25: ruled out by his answers: M-014, M-015, M-021, M-028, M-035, M-038, M-040, M-099, M-162, M-164, M-165, M-166; built or planned by 9G: M-009, M-013, M-091, M-092, M-093; duplicates of Touch ID (feat/mac-touch-id) or OD-141 (fix/key-and-temp-store): M-036, M-039, M-041, M-042; refuted by the code: M-012, M-067; nothing to build: M-055; would change Windows: M-064. Windows stays exactly as it is: every run-time change sits behind `process.platform === 'darwin'` in the main process or the renderer's darwin gate, with a test pinning Windows; no dependency, native module, Electron or schema change; at most three code files a task. Block 9I is P9.70 to P9.77 with their letters (98 tasks, 96 of them code), in five code lanes and a records lane; H0 moves to P9.80 (07 §60.4). It merges after 9G and, like 9G, waits for OD-134 | `06_Plan.md` (OD-113's note; the Phase 9 intro; block 9I; the Stage 9 bullet; P9.69's lines (31) to (80) and risk note; the parked list); `07_Onboarding_Corrections.md` §60.4; `HANDOVER.md` | — (enhancements, not a gap: the Mac enhancements research, a catalogue of 194 items of 10 Dec 2026) | —; governs block 9I (P9.70–P9.77); settles the parked link-scheme row (built, with P9.72e's security review) and the Writing Tools row (kept out, OD-137 (a)); cited by P9.69's lines (31) to (80) |
+| OD-143 | The Mac enhancements no answer settles: what 9I holds back until he rules | **Open: awaits the owner** (raised by 9I's design, 11 Dec 2026). Nothing on this list is built until he answers; each yes is filed as a lettered 9I task. M-110, the Mac's Share menu for stored documents: (a) not at all (the session's recommendation, since a shared copy leaves the encrypted store and the Communications log can't record where it went), (b) Mail only, (c) every service macOS offers; M-060, holding background jobs on battery or heat: (a) no hold (today), (b) the HMRC sync and the Companies House watch wait up to two hours on battery below 20 % or when the Mac is hot, never a backup, (c) (b) with backups too; M-134, grouped Mac notifications with a second line: (a) no (today's plain notices), (b) groups only, (c) groups and a second line; decide after P9.69 shows whether notices appear at all, and with M-136; M-136, which words a Mac notification may carry: (a) as today (the client's name may appear), (b) no client names ("A deadline is due today"), (c) a choice in Settings; M-034, adding the second-factor code to Apple Passwords: (a) no (the session's recommendation: the code would sit on the same Mac as the password), (b) yes, as an option per person; M-037, telling the person to reopen and choose Allow when the Keychain refuses the key: (a) no, the recovery sheet as today, (b) yes, Mac only, filed after `fix/key-and-temp-store` merges (it edits `db/key-file.ts`); M-078, lighter glass on battery, heat or a huge screen: (a) no, (b) yes with an off switch; looked at on P9.69 line (80); M-163, Mac panels and menus following the app's theme rather than the Mac's: (a) no (9G's choice), (b) yes; looked at on P9.69 line (80); M-098, a second window or Mac window tabs: (a) no (one session, one window), (b) a read-only second window, (c) full tabs; M-122, dropping files from Finder or Mail onto a client to file them: (a) no (04_TRD's rule that file paths never come from the page stands), (b) yes, with that rule changed first; M-123, photographing a document with the Mac's camera: (a) no (9G's refusal stands; an iPhone scan into the scan inbox works without it), (b) yes; M-130, sending a client's address to Apple Maps (calls stay off under OD-141 (b) and OD-14): (a) no, (b) yes; M-131, sending deadlines to Calendar and contacts to Contacts: (a) no, (b) deadlines without client names, (c) with names, after a warning that they usually sync to iCloud; M-186, a quiet start when macOS reopens the app after a restart: (a) no (today), (b) yes, once a P9.69 line shows how macOS reports such a start (it changes when the lease is taken, which touches 9D and Windows); M-111, workbook columns that hold bare day numbers in a 1904-mode workbook: (a) leave them as today, (b) correct them on every platform (a change to Windows' reading too, so a correction under GAP-19 if P9.69 line (65) finds one) | `06_Plan.md` (block 9I's intro; P9.69 line (80)); `HANDOVER.md` (*Questions for the owner*) | — | —; holds M-110, M-060, M-134, M-136, M-034, M-037, M-078, M-163, M-098, M-122, M-123, M-130 (the Maps half), M-131, M-186 and M-111's bare day numbers |
 
 ## Build order
 
@@ -247,7 +249,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (83 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 423 (423 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A, 9B, 9D and 9G** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G | 138 (136 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
+| **9. Phase 9, blocks 9A, 9B, 9D, 9G and 9I** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G; then 9I, the Mac enhancements (OD-142). *(11 Dec 2026)* Was: "blocks 9A, 9B, 9D and 9G", without 9I | 236 (136 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132; 9I's of 11 Dec 2026, OD-142) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 168 (168 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 285 (285 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -263,7 +265,7 @@ Only the code spans are the order; the words around them say what each group is.
 - **Stage 1.** No tasks; the owner's A9.
 - **Stage 2.** Done, by group: the import-report corrections (P3.94a, P1.2a, P3.94b, P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c); pass 43's and pass 46's (P3.94t to P3.94y); HMRC and AML as two screens (P3.175a, P3.175 to P3.180a). The import-report corrections: first P1.2a, which fixes two tests that pass only on 27 Oct 2026, so that the full test run ("How to use this plan" rule 5) passes for P3.94b and every task after it; then P3.94b on P3.94a's branch, so that the two ship together; then P3.94c, which merges the stacked branches and runs the first full check since pass 18. Then the fixes, each group under the pass that found it: pass 34's, the plan's rules after the merge (P3.94d) and the smoke script and the screens pass 33 looked at, on one branch (P3.94e to P3.94k, OD-58); then pass 43's six, which the owner asked for next, on a branch of their own (P3.94t to P3.94v, OD-62), with pass 46's after them on that branch (P3.94w to P3.94y); then HMRC and AML as two screens, which the owner also asked for next, on a branch of their own (P3.175 to P3.180a, OD-63): `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`. Then the shortest path to HMRC (OD-65, the next bullet), and after it the rest of this stage (*Stage 2, continued*): the rest of pass 34's fixes, the import's read (P3.94l) and two tests that depend on their order (P1.2b, P1.2c); then pass 40's, on a branch started once HMRC and AML's has merged (P3.94m's *Branch*): the plan's lists (P3.94m), four screen fixes (P3.94n to P3.94q, OD-58), the smoke run's description and the documents (P3.94r, P3.94s).
 - **The shortest path to HMRC (OD-65), taken now.** OD-64 lifts the freeze for the HMRC integration and the Companies House watch, so these come straight after HMRC and AML's split: the tasks HMRC's tasks name (the foundation's schema, row types, value rules and permissions, the IPC errors and proxy, the records services in SQL, the deadline planner HMRC's dates feed, Part A's history flag and the data folder's lease), each as early as it is needed, with HMRC's foundation, agent authorisation, VAT and the sync (8A to 8D); then the Companies House watch, with OD-66's schedule (6B, P6.17a); then Income Tax read-only, the second factor and the HMRC guide (8E to 8G). Stage 0's HMRC documents (P8.101 to P8.104, P8.107) come before the code that names them. What waits for HMRC or the owner stays in Stages 5 to 7 (P8.91 to P8.94, P8.96 to P8.100, P8.1b, and P8.65c, which records from the sandbox the fixtures P8.65 builds from HMRC's published examples). The follow-ups batch 7's build agents reported (P1.40c and P1.40d, P8.1e to P8.1g, P8.16d, P8.17b, P8.18f, P8.29b to P8.29e) are the first of the path still to do: the two date-check fixes first, as data-integrity fixes, then the HMRC ones in their places. Batch 8's (P8.1h and P8.1i, which re-cut P8.1f; P8.41a, P8.42b, P8.46b and P8.47a) sit in their places too, and so do batch 9's (P8.47c, P8.56c, P8.56d, P8.58a, P8.58b and P8.59b), on one branch before the sync's notifications, previews and shadow mode. Batch 10's (P8.61b to P8.61d, P8.62d, P8.62e, P8.64c and P8.66b, on one branch before the verification suites; P6.16a and P6.16b before the Companies House schedule) sit in their places too; P8.65 was re-cut to HMRC's published examples, with P8.65c off the path. Batch 11's (P8.61e; P8.62f to P8.62h; P8.65e to P8.65k; P8.80a and P8.81a) sit in their places too, on `fix/hmrc-batch11-followups`. Batch 12's and 13's (P8.65m to P8.65s, after P8.65k; P8.95i and P8.95j, after P8.95d) sit in their places too, on `fix/hmrc-batch12-followups`. Pass 142's deviations (the clean-slate review since pass 46) sit in their places too: P7.18e, P1.28a to P1.28e, P1.51b and P1.16g (whose entry sits in 1C) on `fix/review-142-foundation`; P8.11b, P8.16e, P8.18g, P8.28c, P8.29g, P8.29h, P8.38a, P8.42c and P8.45d on `fix/review-142-hmrc`; P8.55a, P8.58c, P8.59c to P8.59h, P8.60c, P8.60d, P8.61f, P8.63f to P8.63m, P8.64d, P8.65t to P8.65w and P8.80b on `fix/review-142-hmrc-sync` (P8.80b comes after the Income Tax planner it needs, so that branch is met again there); P6.17c and P6.17d on `fix/review-142-screens`; and the documents, P8.105a to P8.105i, last, on `fix/review-142-docs`. The tasks the owner's ruling on OD-68 to OD-80 needs (10 Nov 2026) sit in their places too, each decision on its own branch: P8.45e to P8.45i on `feat/od-68-vat-drafts`; P8.59i to P8.59k on `fix/od-72-identity-column`; P8.62i to P8.62p, which let a VAT client be confirmed and fed in production, on `fix/od-78-vat-identity`; P8.63n to P8.63q on `fix/od-71-rejected-held`; P8.65x and P8.65y on `fix/od-80-withdrawn-accept`; P8.83b to P8.83d on `feat/od-74-itsa-identity`; P8.83e to P8.83i on `feat/od-73-biss`; P8.95k and P8.95l on `fix/od-75-wrong-code-label`; and P8.105j on `docs/od-76-migration-pairs`. Pass 142 also found Stage 0's P8.102 to P8.104 still open behind the code they describe, so the next batch takes them first, as its prelude. One branch is open at a time: when the next task's branch differs, the open one merges with its *Full check* (OD-64), and a branch name met again starts again from the integration branch, as rule 7 allows: `P7.21–P7.23, P7.25, P7.25a, P7.7–P7.7b, P7.18, P7.18a, P7.18e, P1.25, P1.26, P1.28, P1.28a, P1.28b, P1.28c, P1.28d, P1.28e, P1.33–P1.39, P1.40a, P1.40, P1.40b, P1.40c, P1.40d, P1.40e, P1.42–P1.47a, P1.51–P1.55, P1.16g, P1.16h, P1.16ha, P2.6–P2.8b, P2.13–P2.19, P5.2, P5.2a, P7.25c, P7.25d, P7.28, P7.28a, P7.20, P7.29, P7.29c, P6.1, P6.2, P6.2a, P8.20, P8.1, P8.1a, P8.1aa, P8.1c, P8.1ca, P8.1d, P8.2–P8.14b, P8.1e, P8.1h, P8.1i, P8.1f, P8.1g, P8.15–P8.19, P8.21–P8.41a, P8.46–P8.47, P8.47b, P8.47a, P8.47c, P8.48, P8.42–P8.45i, P8.51–P8.59g, P8.59ha, P8.59hc, P8.59h, P8.59hb, P8.59i, P8.59j, P8.59k, P8.60a, P8.60, P8.60b, P8.60c, P8.60ca, P8.60d, P8.61–P8.62p, P8.64, P8.63–P8.63q, P8.64a, P8.64b, P8.64c, P8.64d, P8.66, P8.66a, P8.66b, P8.65–P8.65b, P6.11–P6.12a, P6.14–P6.16b, P6.13, P6.17, P6.17a, P6.17b, P6.17c, P6.17d, P8.71–P8.83i, P8.95–P8.95l, P8.105, P8.105a, P8.105b, P8.105c, P8.105d, P8.105e, P8.105f, P8.105g, P8.105h, P8.105i, P8.105j`.
-- **Stage 9. Phase 9's blocks 9A, 9B, 9D and 9G (OD-113, OD-132), taken now.** The owner's yes of 16 Nov 2026 (A10) lifts the freeze for 9A and 9B, his yes of 24 Nov 2026 for 9D, and his yes of 9 Dec 2026 for 9G, so they come straight after the HMRC path. First the records, then 9A's guard, audit fix and first-run question, the PC's mode file and identity, and 9A's switch: `P9.1, P9.20, P9.40, P9.40a, P9.40b, P9.40c, P9.40d, P9.2, P9.3, P9.4, P9.6, P9.8–P9.8b, P9.9, P9.9a, P6.9a–P6.9h, P9.41, P9.42, P9.10, P9.10b, P9.9b, P9.9c`. Then 9B, P2.50a (done) before the controller that relies on it: `P9.21–P9.28, P2.50a, P9.29–P9.32`. The Installer passes of P9.10 and P9.32 are A11. Then 9D, on the owner's yes of 24 Nov 2026 (OD-113), once P9.40d (with the records above) names it in `CLAUDE.md`: the safe lease, the key on each PC and the licence's shared copies; start-up's choices, the in-use window (P6.3 to P6.3b, done) with its *Checking…* state, and the strict lease at start-up; losing the folder (the lease gate, wake and job checks, an I/O error); the audit log in stretches and older data refused; letting the folder go at the last sign-out, and the second lock; the network-folder channels, question 2, the first run's network folder and the Settings block; the NAS guide, the way-2 privacy notice and the records: `P9.43, P9.44, P9.45, P9.45a, P9.46, P9.47, P9.47a, P9.48, P6.3, P6.3a, P6.3b, P6.3c, P6.3d, P9.49, P9.49a, P9.49b, P9.50, P9.50a, P9.51, P9.51a, P9.54, P9.54a, P9.54b, P9.52, P9.52a, P9.52b, P9.52c, P9.53, P9.55, P9.55a, P9.55b, P9.55c, P9.55d, P9.55e, P9.56, P6.4, P6.4a, P6.5, P6.5a, P6.6, P6.6a, P9.57, P9.57a, P6.7, P6.7a, P6.8, P9.58, P6.33`. Then 9G, on the owner's yes of 9 Dec 2026 (OD-132): the records; the Apple-silicon disk image, its builds and checks on a Mac and here; the Mac's run-time fixes; the words and keys a Mac user expects; the window for the Pro Display XDR and the Mac's scalings, and full screen; Display P3 for the status tones; then the Mac Installer pass on the owner's M4 Max: `P9.60, P9.61, P9.61a, P9.62, P9.62a, P9.62b, P9.62c, P9.62d, P9.63, P9.63a, P9.63b, P9.63c, P9.63d, P9.63e, P9.64, P9.64a, P9.64b, P9.65, P9.65a, P9.65b, P9.65c, P9.66, P9.66a, P9.66b, P9.67, P9.67a, P9.67b, P9.67c, P9.67d, P9.67e, P9.67f, P9.67g, P9.68, P9.68a, P9.68b, P9.68c, P9.68d, P9.68e, P9.68f, P9.68g, P9.69`. Then 9D's switch, whose Installer pass with two PCs and the owner's Mac on A14's NAS waits for A14, A15 and P9.69: `P9.59`. *(9 Dec 2026)* Was: "Phase 9's blocks 9A, 9B and 9D (OD-113), taken now.", without 9G, and 9D's last sentence ended "and the records; then the switch, whose Installer pass with two PCs on A14's NAS waits for A14 and A15", its list ending with P9.59 straight after P6.33.
+- **Stage 9. Phase 9's blocks 9A, 9B, 9D, 9G and 9I (OD-113, OD-132, OD-142), taken now.** The owner's yes of 16 Nov 2026 (A10) lifts the freeze for 9A and 9B, his yes of 24 Nov 2026 for 9D, his yes of 9 Dec 2026 for 9G, and his yes of 11 Dec 2026 for 9I, so they come straight after the HMRC path. First the records, then 9A's guard, audit fix and first-run question, the PC's mode file and identity, and 9A's switch: `P9.1, P9.20, P9.40, P9.40a, P9.40b, P9.40c, P9.40d, P9.2, P9.3, P9.4, P9.6, P9.8–P9.8b, P9.9, P9.9a, P6.9a–P6.9h, P9.41, P9.42, P9.10, P9.10b, P9.9b, P9.9c`. Then 9B, P2.50a (done) before the controller that relies on it: `P9.21–P9.28, P2.50a, P9.29–P9.32`. The Installer passes of P9.10 and P9.32 are A11. Then 9D, on the owner's yes of 24 Nov 2026 (OD-113), once P9.40d (with the records above) names it in `CLAUDE.md`: the safe lease, the key on each PC and the licence's shared copies; start-up's choices, the in-use window (P6.3 to P6.3b, done) with its *Checking…* state, and the strict lease at start-up; losing the folder (the lease gate, wake and job checks, an I/O error); the audit log in stretches and older data refused; letting the folder go at the last sign-out, and the second lock; the network-folder channels, question 2, the first run's network folder and the Settings block; the NAS guide, the way-2 privacy notice and the records: `P9.43, P9.44, P9.45, P9.45a, P9.46, P9.47, P9.47a, P9.48, P6.3, P6.3a, P6.3b, P6.3c, P6.3d, P9.49, P9.49a, P9.49b, P9.50, P9.50a, P9.51, P9.51a, P9.54, P9.54a, P9.54b, P9.52, P9.52a, P9.52b, P9.52c, P9.53, P9.55, P9.55a, P9.55b, P9.55c, P9.55d, P9.55e, P9.56, P6.4, P6.4a, P6.5, P6.5a, P6.6, P6.6a, P9.57, P9.57a, P6.7, P6.7a, P6.8, P9.58, P6.33`. Then 9G, on the owner's yes of 9 Dec 2026 (OD-132): the records; the Apple-silicon disk image, its builds and checks on a Mac and here; the Mac's run-time fixes; the words and keys a Mac user expects; the window for the Pro Display XDR and the Mac's scalings, and full screen; Display P3 for the status tones; then the Mac Installer pass on the owner's M4 Max: `P9.60, P9.61, P9.61a, P9.62, P9.62a, P9.62b, P9.62c, P9.62d, P9.63, P9.63a, P9.63b, P9.63c, P9.63d, P9.63e, P9.64, P9.64a, P9.64b, P9.65, P9.65a, P9.65b, P9.65c, P9.66, P9.66a, P9.66b, P9.67, P9.67a, P9.67b, P9.67c, P9.67d, P9.67e, P9.67f, P9.67g, P9.68, P9.68a, P9.68b, P9.68c, P9.68d, P9.68e, P9.68f, P9.68g, P9.69`. Then 9I, on the owner's yes of 11 Dec 2026 (OD-142), its five code lanes side by side after the records, listed here lane by lane: the records, `P9.70`; lane A, the shell (the right-click menu, the window, the menus, the Dock, start-up, links and the Backups screen), `P9.71–P9.71h`, `P9.71j–P9.72n`; lane B, documents and the new channels, with the Microsoft sign-in's return to the front, `P9.73–P9.73c`, `P9.71i`, `P9.73d–P9.73t`; lane C, the look, `P9.74–P9.74t`; lane D, performance and power, `P9.75–P9.75l`; lane E, notices and security, `P9.76–P9.76k`; then the guides, `P9.77`. Then 9D's switch, whose Installer pass with two PCs and the owner's Mac on A14's NAS waits for A14, A15 and P9.69: `P9.59`. *(9 Dec 2026)* Was: "Phase 9's blocks 9A, 9B and 9D (OD-113), taken now.", without 9G, and 9D's last sentence ended "and the records; then the switch, whose Installer pass with two PCs on A14's NAS waits for A14 and A15", its list ending with P9.59 straight after P6.33. *(11 Dec 2026)* Was: "Phase 9's blocks 9A, 9B, 9D and 9G (OD-113, OD-132), taken now.", without 9I, and 9G's list was followed straight by 9D's switch.
 - **Stage 2, continued.** The import's read, the two tests and pass 40's fixes, as above: `P3.94l, P1.2b, P1.2c, P3.94m–P3.94s, P3.111a, P3.111b`. P7.6, the one correction that changes a decision of the deadline engine, so that the single planner's golden output includes it: `P7.6, P7.6a`. OD-55's first fixes, so that every later change retires a touched deadline instead of deleting it: `P7.23a–P7.24, P7.25b`. The rest of OD-29's deadline set: `P7.1, P7.2, P7.2a, P7.3, P7.3a, P7.4–P7.5, P7.8–P7.11, P7.14–P7.14b, P7.17, P7.18d, P7.18da, P7.19`. OD-55's period fixes: `P7.26, P7.26a, P7.26c, P7.27, P7.33`. Then S2.1 to S2.4.
 - **Stage 3.** Phases 1 and 2 (P1.2 and P1.3 are done; P1.1, P1.16a and P1.16b are in Stage 0, P1.2a in Stage 2, P1.3b to P1.3g in 6A after P4.1, whose test of the scan they extend), with the one Phase 3 ratchet that waits only for Phase 2's contract-logic move: `P1.2, P1.3, P1.3a, P1.4–P1.16, P1.16i–P1.16r, P1.17–P1.24, P1.27, P1.29–P1.32, P1.41, P1.41a, P1.41b, P1.41c, P1.41d, P1.41e, P1.41f, P1.41g, P1.50, P1.48, P1.49, P1.56–P2.5, P2.9–P2.12c, P2.20–P2.40b, P3.171, P3.171a, P2.41–P2.50, P2.50b–P2.50e, P2.51–P2.53` (P2.50a is in Stage 9). Then S3.1.
 - **Stage 4.**
@@ -15840,7 +15842,7 @@ Part C of `docs/07_Onboarding_Corrections.md` (§25–§35) covers:
 
 ## Phase 9 — The four ways to keep the practice's data, and the closed database (owner requests of 15 and 16 Nov 2026)
 
-`07_Onboarding_Corrections.md` Parts D (§37 to §52), E (§53) and F (§54 to §68). One installer serves four kinds of buyer: this PC only, a shared network folder on a NAS (one PC at a time), OneDrive or iCloud Drive (encrypted snapshots, one PC editing at a time) and everyone at once through the practice's host (07 §55). Blocks 9A and 9B are built now, ahead of Phases 1 and 2, under the third exception in `CLAUDE.md` (OD-113, the owner's yes of 16 Nov 2026, A10), and block 9D, the network folder, on his yes of 24 Nov 2026, ahead of 9C and the cloud gate (07 §61.1: 9D doesn't depend on the gate's outcome; P9.40d widens the exception). Block 9G, the Mac app for Apple silicon, is built on his yes of 9 Dec 2026, ahead of A13, 9C and the cloud gate (OD-132): way 1 on a Mac now, way 2 with P9.59, way 3 after 9E and 9F. The other later blocks, in 07 §61's order (9C snapshots, the cloud gate, H0, 9E, 9F and 9H, then Phase 10's host), are filed here when the owner says yes to each. *(9 Dec 2026)* Was: "(9C snapshots, the cloud gate, H0, 9E to 9H, then Phase 10's host)", without 9G's sentence.
+`07_Onboarding_Corrections.md` Parts D (§37 to §52), E (§53) and F (§54 to §68). One installer serves four kinds of buyer: this PC only, a shared network folder on a NAS (one PC at a time), OneDrive or iCloud Drive (encrypted snapshots, one PC editing at a time) and everyone at once through the practice's host (07 §55). Blocks 9A and 9B are built now, ahead of Phases 1 and 2, under the third exception in `CLAUDE.md` (OD-113, the owner's yes of 16 Nov 2026, A10), and block 9D, the network folder, on his yes of 24 Nov 2026, ahead of 9C and the cloud gate (07 §61.1: 9D doesn't depend on the gate's outcome; P9.40d widens the exception). Block 9G, the Mac app for Apple silicon, is built on his yes of 9 Dec 2026, ahead of A13, 9C and the cloud gate (OD-132): way 1 on a Mac now, way 2 with P9.59, way 3 after 9E and 9F. Block 9I, the Mac enhancements, is built on his yes of 11 Dec 2026, after 9G (OD-142). The other later blocks, in 07 §61's order (9C snapshots, the cloud gate, H0, 9E, 9F and 9H, then Phase 10's host), are filed here when the owner says yes to each. *(9 Dec 2026)* Was: "(9C snapshots, the cloud gate, H0, 9E to 9H, then Phase 10's host)", without 9G's sentence. *(11 Dec 2026)* Was: without 9I's sentence.
 
 Every code task changes at most three code files, tests counted (plan rule 2), and runs `npm run gate` (typecheck, lint and the related tests); the full `npm test` and `npx electron-vite build` run in the *Full check* at each branch's merge. Each stage stays switched off until its switch-on task, whose Installer pass is the owner's (A11).
 
@@ -17825,6 +17827,57 @@ Five branches in three worktrees, each cut from the integration branch after P9.
       - (28) Writing Tools: record whether Edit → Writing Tools appears, and whether it acts on the app's text boxes; client text must not be sent to it by the app (record what macOS offers).
       - (29) Shortcuts: a personal automation "When my display connects, Open App AETERNA CRM" with the app minimised brings the window back (P9.63c).
       - (30) HMRC, only if the sandbox secrets are set: run the Test Fraud Prevention Headers API once with two screens attached; the screens header lists both.
+      - *(11 Dec 2026, P9.70, OD-142)* Lines (31) to (80), for block 9I. They need 9I's Close (`chore/merge-9i`): taken before it, they are "not run" here and are run in the first Mac Installer pass after it, recorded the same way. None holds GAP-28 open. Was: the checklist ended at (30).
+      - (31) Right-click in a note: spelling suggestions, Learn Spelling, Cut, Copy, Paste and Select All only; no Look Up, Services, Share or Writing Tools (OD-137 (a)). Right-click on read-only text: Copy only (P9.71).
+      - (32) Edit menu: Substitutions and Speech are there, and the app menu has no Services (P9.71c). Record whether macOS adds Writing Tools, AutoFill, Start Dictation or Emoji & Symbols to it by itself; Writing Tools or AutoFill appearing is a failure to file (OD-137 (a)).
+      - (33) Force click (or a three-finger tap, if set) on a word in a note: record whether macOS's own Look Up opens. Stopping it would need native code (OD-135), so if it opens it goes to the owner under OD-137 (a).
+      - (34) Scrolling a long client list bounces at the ends and the title bar stays put; pinch zooms in and Cmd+0 returns; a save dialog drops below the app's own title bar (P9.71a). Keep or drop pinch: his choice.
+      - (35) File → Print… prints the screen through the Mac's print dialog; Edit → Speech reads selected text aloud; Edit → Substitutions shows smart quotes off (P9.71c).
+      - (36) The Go menu and Cmd+1 to Cmd+6 open Home, Clients, Deadlines, Calendar, Tasks and Activity; signed out, they open nothing but the sign-in (P9.71d).
+      - (37) Dock icon: right-click shows Home, Clients, Deadlines and Calendar (P9.71e); during a backup the icon shows a progress bar; with the app in the background it bounces once when the backup ends; the unread count shows on the icon and clears at sign-out (P9.71f).
+      - (38) With the app minimised, open it again from Applications: it comes to the front (P9.71g). After the HMRC sandbox sign-in (P9.71h) and the Microsoft sign-in (P9.71i) in the browser, the app comes to the front.
+      - (39) Switch to another app and back after a minute: the status banner refreshes; on the network folder the lease line appears in the log (P9.71j).
+      - (40) The app log has one 'mac:' line (arm64, not translated, GPU acceleration on, memory) and a metrics line a minute after start and at quit (P9.71k). Record the start-up step times from logs/startup.log, step 3 above all (M-075), and whether the code cache changes them (M-056).
+      - (41) Two-finger swipe left or right goes back or forward, starting on the first screen after sign-in; not while typing and not inside a table that scrolls sideways; with 'Swipe between pages' off in System Settings → Trackpad nothing happens (P9.71l, P9.71m).
+      - (42) Run the app from Downloads: it offers Move to Applications, and the moved copy starts (P9.72).
+      - (43) Install a second build: the 'after each update' note appears once before the Keychain question; record which permissions macOS asks for again (P9.72a, M-188).
+      - (44) Choosing a backup folder on a USB drive, a network share, Documents, Desktop and Downloads shows macOS's question with the app's own reason (P9.72b). Record whether the app's menus and dates are British English with the Mac set to English (UK) and to English (US) (M-153).
+      - (45) The disk image opens with the app on the left and Applications on the right; a backup file shows the backup icon in Finder; double-clicking it opens Settings → Backups offering 'Restore the backup you opened'; going to Settings → Backups normally offers nothing new (P9.72c, P9.72g to P9.72i).
+      - (46) A link aeterna-crm://client/<an existing client number> in Notes opens that client after sign-in; signed out it opens nothing; aeterna-crm://client/abc does nothing and the log says refused (P9.72e, P9.72f). A Shortcuts automation can open the app on such a link (M-129).
+      - (47) On battery below 20 % and not charging, the backup, the restore and the workbook import show the low-battery note (P9.72j to P9.72m).
+      - (48) A backup to an SD card on a test database: pull the card mid-backup and the message says the drive was removed; a full card says the drive is full; a finished one reminds you to eject (P9.75f). The Mac doesn't idle-sleep during a long backup or import with the lid open (P9.75d, P9.75e).
+      - (49) Documents tab: Preview opens Quick Look; there is no Share button (OD-143); dragging a document onto the Desktop and into a Mail message makes a read-only copy carrying the quarantine flag; each type shows its own icon (P9.73i). Record whether Quick Look leaves a thumbnail in ~/Library/Caches (M-025).
+      - (50) Take a screenshot to the clipboard (Shift-Ctrl-Cmd-4) and press Cmd+V on the Documents tab: it asks for a name and files it; copy a PDF in Finder and paste: it files it; record whether macOS shows a paste alert (P9.73j).
+      - (51) Open to edit a PDF, sign it in Preview and save: the tab offers 'File as a new version'; filing adds it, discarding removes the copy (P9.73k).
+      - (52) Point the scanner or Image Capture at the scan inbox: the tab shows 'File from scan inbox (n)'; filing one moves the original to the Bin (P9.73l). Scan a page with an iPhone through Finder → Import from iPhone → Scan Documents, then add it (M-119).
+      - (53) Type the recovery key on a test database while watching Terminal's Secure Keyboard Entry indicator: it is on while the box has the cursor and off after (P9.73o, P9.73p).
+      - (54) Change a field in Settings → Firm or a VAT return draft: the red close button shows its dot; save and it clears (P9.73q, P9.73r).
+      - (55) On a test Mac account only: Remove AETERNA from this Mac lists what it deletes, asks for the password and REMOVE, deletes and quits; the Keychain item and the app remain, as it says (P9.73s, P9.73t).
+      - (56) Look: colour washes, half-point hairlines and squircle corners on the built-in panel; on a 1x external display hairlines stay 1px; dialogs spring and headers frost only when content scrolls under; text endings in long notes; HDR pictures are no brighter than white (P9.74 to P9.74b).
+      - (57) System Settings → Accessibility → Display: Increase Contrast makes panels opaque and lines firm (P9.74c); Differentiate Without Colour adds the status shapes, and switching it on and off with the app open changes them at once (P9.74d to P9.74f; this records whether nativeTheme's 'updated' fires for it). Reduce Motion stops springs and screen transitions (P9.74b, P9.74j).
+      - (58) Settings → Appearance → Text size: each choice applies at once and survives a restart; at Largest the 1024-point layouts still fit (P9.74g, P9.74h).
+      - (59) Tooltips stay on screen at every window edge and on a second display (P9.74i).
+      - (60) Plug in a display or projector: the app offers presenting mode; with it on, other clients' names, Go to results and the bell are blurred while the open client stays readable; the toggle turns it off (P9.74k to P9.74n).
+      - (61) Turn Wi-Fi off: the title bar says Offline and the log shows the HMRC sync and the Companies House watch waiting; a check started by hand still runs and fails plainly; back online, the next background run goes ahead (P9.74o, P9.75g to P9.75i).
+      - (62) Save an invoice PDF, the practice report, the recovery sheet and a vault sheet from the Mac: each page's foot reads 'Page n of m'; a screen printed with File → Print has no page numbers (P9.74q, P9.74r).
+      - (63) Copy a page in the Data explorer and the onboarding gaps list, and paste into Mail and Numbers: it arrives as a table; pasted into a plain-text TextEdit document it is the same tab-separated text as before (P9.74s, P9.74t).
+      - (64) Record the log's timing lines for a backup, a backup test, a restore on a test database and a workbook import (P9.75, P9.75a, P9.75k). A step over 2 s is filed as a lettered task for workers or a utility process (M-074).
+      - (65) Import a workbook saved on the Mac in 1904 date mode: the dates in date-formatted cells are right; record whether any column holds bare numbers that come out four years and a day early (OD-143); choosing the '~$' lock file or a .numbers file gives the plain message (P9.75b).
+      - (66) A backup's 'database' step is near-instant on the internal SSD, and `df` shows no drop in free space by the database's size while the snapshot exists (an APFS clone); a pre-upgrade copy appears beside the database at the next build with a migration (P9.75c).
+      - (67) Minimise the app for ten minutes: the log has no health-check lines while minimised, and the idle sign-out still happens on time (P9.75j).
+      - (68) Deadline notices are silent except urgent ones; a click brings the app forward; if none appear, the status banner says once that macOS isn't showing them and the bell still lists them (P9.76 to P9.76b). Record either way (OD-136).
+      - (69) A refused action (a staff member opening Security) plays the Mac's alert sound once (P9.76c).
+      - (70) Security → Overview shows Disk encryption on with FileVault on; record what a standard (non-administrator) account shows (P9.76d to P9.76f).
+      - (71) Copy the authenticator set-up link: after 30 seconds the clipboard no longer holds it (P9.76g). The licence key box has no Paste key button, and Cmd+V pastes without a macOS alert (P9.76h).
+      - (72) Settings → Assistant names the Mac's memory and suggests a larger model (P9.76i, P9.76j).
+      - (73) Only if he moves to a new Mac: the HMRC device id changes once on the new Mac and not after a macOS update (P9.76k); the guide page matches what happened.
+      - (74) Lockdown Mode on: the app starts, opens a client and backs up to a USB drive (M-027).
+      - (75) A non-Apple sRGB monitor: status colours and hairlines look right; on a Studio Display XDR, record its reference mode and whether the status tones still read; True Tone and Night Shift on: the four tones stay distinct (M-006, M-011).
+      - (76) HMRC sandbox: the Test Fraud Prevention Headers API reports no errors for all 14 headers from the Mac, with Private Wi-Fi Address on (M-022).
+      - (77) Shut down and log out with the app open: the next start finds no lease left behind, and the log has the quit lines (M-057).
+      - (78) VoiceOver and Voice Control: Clients, Deadlines, a letter and Settings can be reached and named (M-161).
+      - (79) If any system part (scroll bars, menus, window buttons) is hard to read under Liquid Glass, say which: the compatibility key is then a one-line lettered task (M-154).
+      - (80) His choices, after looking at the build: yes or no to each idea OD-140 lists (Mac glass behind the sidebar, M-162; wide colour for the brand colour and charts, M-015; remembering the window's place, M-099; the Mac's own font, M-164, and scrollbars, M-165; its font smoothing, M-166), and to lighter glass on battery, heat or huge screens (M-078) and Mac panels and menus following the app's theme (M-163), both on OD-143's list. Each yes is filed as a lettered task (OD-140 (b)).
     - D. Record the pass in PASSES.md as an Installer pass, numbered by the rule, with each line's result. *(11 Dec 2026, P9.68f)* With the macOS version (26.x or 27) and each display connected. File each failure as a lettered task after P9.69, and file the parked Mac wording sweep as P9.69a onward. GAP-28 closes when lines 1–7 and 9–13 pass; a failure elsewhere is filed and doesn't hold it open. 07 §56.5 and HANDOVER record where the Mac app stands. Tick P9.69.
   - Acceptance:
     - Every checklist line has a result in PASSES.md.
@@ -17835,7 +17888,1502 @@ Five branches in three worktrees, each cut from the integration branch after P9.
   - Verify: RELEASING §3b's checklist. Before the pass, run `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` (CLAUDE.md, Passes). An empty result is expected after the Close's record: this is the first Mac Installer pass of that state of the code, not a repeat. Then `python3 tools/plan-runner/order.py`.
   - Branch: integration branch (record only), `claude/aeterna-crm-build`, in /home/user/aterna-crm
   - Commit: `docs(passes): record the Mac Installer pass of 9G (P9.69)`
-  - Risk: notifications may not appear for an ad hoc signed app (Electron's documentation says a code-signed app is needed); Electron 42 on the installed macOS release (15 or 26) is not yet proven with this app; *(11 Dec 2026, P9.68f)* macOS 27 Golden Gate shipped on 14 Sep 2026 (27.2.1 on 9 Nov 2026) and is the current system for this Mac; the pass records the version, and a 2026 Studio Display needs macOS 26.3.1 or later. Was: "(15 or 26)" alone; the --lang en-GB switch has no effect on macOS, so a Mac set to a US region may show month-first date boxes. Each is a checklist line, and a failure is filed as a lettered task.
+  - Risk: notifications may not appear for an ad hoc signed app (Electron's documentation says a code-signed app is needed); Electron 42 on the installed macOS release (15 or 26) is not yet proven with this app; *(11 Dec 2026, P9.68f)* macOS 27 Golden Gate shipped on 14 Sep 2026 (27.2.1 on 9 Nov 2026) and is the current system for this Mac; the pass records the version, and a 2026 Studio Display needs macOS 26.3.1 or later. Was: "(15 or 26)" alone; the --lang en-GB switch has no effect on macOS, so a Mac set to a US region may show month-first date boxes. *(11 Dec 2026, P9.70, M-153)* That is not so: Electron 42 reads the `--lang` switch on macOS too (it falls back to the Mac's own language only when the switch is empty), and the app sets it on every platform (`src/main/index.ts:174`); P9.72b adds `CFBundleDevelopmentRegion` en_GB, and line (15) and line (44) record what the date boxes and menus show. Was: the sentence before this note. Each is a checklist line, and a failure is filed as a lettered task.
+
+### 9I. Mac enhancements
+
+Block 9I is built now, on the owner's yes of 11 Dec 2026 (OD-142): "I have answered every question on the artifact file, take the answer from there and start building". It answers his request of 10 Dec 2026 (paraphrased: a dedicated Mac app that makes full use of the MacBook's features and hardware) through the Mac enhancements research, a catalogue of 194 items, scoped by his eight answers of the same day: OD-133 (b), clarified; OD-135 (a); OD-136 (c); OD-137 (a); OD-138 (a); OD-139 (a); OD-140 (b); and OD-141 (b), whose row arrives with `fix/key-and-temp-store`. Of the catalogue's 131 tier B and C items, 9I builds 79, folds 13 into the item that builds them, holds 14 until the owner rules on OD-143, and drops 25, each with its reason in OD-142. The rows below were checked against the code at `991ba2e` by a critique of the design, whose findings are folded in.
+
+Windows stays exactly as it is. Every run-time change sits behind `process.platform === 'darwin'` in the main process or the renderer's darwin gate (`isMac()`, `appInfo().platform`, `html[data-platform='darwin']`), and each task's *Acceptance* gives the test that pins Windows. 9I adds no dependency, no native module, no migration and no Electron change, and no task has more than three code files. Its code still ships in the Windows `app.asar`, so the Close runs the smoke and a `dist:win:linux` Build pass, and the next Windows release takes a new Installer pass (A11).
+
+98 tasks (96 of them code) in five code lanes and a records lane, each code lane in its own worktree with `node_modules` linked to the main checkout's, cut from `docs/mac-9i-records`' head after P9.70's review. No code file belongs to two lanes. The lanes never edit `docs/PASSES.md`; each task's gate results go in its note.
+
+| Lane | Branch | Tasks | Worktree | What |
+|---|---|---|---|---|
+| F | `docs/mac-9i-records`, then `docs/mac-9i-guides` | P9.70, then P9.77 | the session's scratchpad (records); /home/user/mac-9i-f (guides) | The records first; the guides last |
+| A | `feat/mac-9i-shell` | P9.71 to P9.71h, P9.71j to P9.72n | /home/user/mac-9i-a | Shell: right-click menu, window, menus, Dock, start-up, links, backups screen |
+| B | `feat/mac-9i-documents` | P9.73 to P9.73c, P9.71i, P9.73d to P9.73t | /home/user/mac-9i-b | Documents and the new channels (the only lane that edits the access matrix, the access fixtures and the preload), and the email sign-in focus |
+| C | `feat/mac-9i-look` | P9.74 to P9.74t | /home/user/mac-9i-c | Look and input in the page: mac.css, appearance, title bar, presenting mode, tooltips, printed page numbers, table copies |
+| D | `feat/mac-9i-performance` | P9.75 to P9.75l | /home/user/mac-9i-d | Performance and power: backup engine, import, jobs, background schedulers, database pragmas |
+| E | `feat/mac-9i-notices` | P9.76 to P9.76k | /home/user/mac-9i-e | Notifications, security tiles, licence and second-factor screens, Assistant advice, HMRC device id |
+
+The Close, on `chore/merge-9i`: merge the six branches with `--no-ff` (only the progress rows, the **All** line and the stage table should conflict; recount with `tools/plan-runner`), then run the *Full check* (`npm run gate -- --full`), the smoke with `--flows`, `dist:win:linux` and `dist:mac:linux`. Like `chore/merge-9g`, it waits for OD-134. P9.69 then runs lines (1) to (80) on the owner's Mac.
+
+Overlaps with branches 9I leaves alone. `fix/key-and-temp-store` (OD-141) changes `backup/restore.ts` and `db/connection.ts`, so P9.75k and P9.75l start only after it reaches the integration branch and the integration branch is merged into lane D; 9I never merges it itself. `feat/mac-touch-id` (OD-133 (b)) edits the access matrix's `ACCESS` list, as P9.73h and P9.73n do: whichever merges second keeps both sides' entries and reruns `tests/main/access-matrix.test.ts`. No other 9I task edits a file either branch changes.
+
+07 §60.4 reserved P9.70 onward for H0. H0 isn't filed, so P9.70 moves it to P9.80 (dated note there).
+
+Risks:
+- Ids: 07 §60.4 reserves 'H0 from P9.70'. H0 isn't filed, so P9.70 moves it to P9.80 with a dated note; order.py must stay clean after the move.
+- Merge order: 9I's lanes are cut from docs/mac-9i-records, which is 9G's head (origin/chore/merge-9g, 991ba2e) plus the integration branch's documents (OD-133 to OD-140). The Close (chore/merge-9i) needs a Full check, so like chore/merge-9g it waits for OD-134 (a fixed exceljs).
+- fix/key-and-temp-store (OD-141; P1.20b, P1.20c and P6.2b built and reviewed) is cut from the integration branch at 9930b14 (its merge-base with 9G is 28392e8) and is not pushed. 9I never merges it: P9.75k (backup/restore.ts) and P9.75l (db/connection.ts) wait until it reaches the integration branch and the integration branch is merged into lane D. No other 9I task edits a file that branch changes (app/key-store.ts, backup/restore.ts, backup/unlock.ts, db/connection.ts, db/key-file.ts and their tests); lane A's dialog tests are a new file. A check in the design's generator proves it.
+- feat/mac-touch-id (OD-133 (b); P9.68h to P9.68m built, not pushed) edits tests/main/access-matrix.test.ts's ACCESS, as lane B's P9.73h and P9.73n do. Whichever merges second keeps both sides' entries and runs the matrix test. 9I edits none of that branch's other files (checked by the generator).
+- OD-136 (c): Mac notifications may never show for an ad hoc app; P9.76's one fallback adds a start-up notice and the bell keeps the list, so nothing is lost (line (68)).
+- OD-137 (a): macOS may add Writing Tools or AutoFill to the Edit menu, and a force click may open Look Up, by itself; Electron 42 has no switch for either, and native code is out (OD-135). Lines (32) and (33) record it; removing them would be his ruling.
+- OD-143 holds fourteen items and the bare day numbers of 1904 workbooks; nothing is filed for them, so the Share button, the battery and heat hold, grouped notices and the rest are absent from 9I until he answers.
+- M-109's links are the parked 'link scheme': P9.72e's acceptance includes the security review in its note; the scheme is distinct from aeterna://app/, carries record numbers only, and does nothing while nobody is signed in.
+- M-112's open-file keeps a path in the main process for ten minutes and answers backup.chooseFile with it; backup.status's one-shot marker tells the Backups section an arrival from Finder from a normal visit; the restore keeps every existing gate (partner, password, restart).
+- M-187 is destructive: partner only, re-authentication, a backup within the hour, refused on a network folder; built and tested against a stand-in file system; line (55) runs it on a test Mac account only.
+- M-063 holds off idle sleep during a job only; nothing new happens on lock, sleep or lid close (OD-139). That a lid close still sleeps is assumed from Electron's documentation, not tested (line (48)).
+- M-074 and the items merged into it (M-058, M-071, M-073, M-075) are measure-first: 9I logs timings, and workers, a utility process or a change to the start-up order are filed only for a step P9.69 shows over 2 s.
+- Page numbers use @page margin boxes, which Chromium renders since version 131 (Electron 42 has 148) when printToPDF draws no header or footer of its own, as backup/platform.ts:114 doesn't. A Mac-made PDF carries them; Windows' documents are byte-identical.
+- P9.71i sits in lane B although it is numbered with lane A's P9.71 series, because it edits records/comms/platform.ts, which lane B owns; the order lists it after P9.73c by name.
+- Several renderer tasks read isMac() in views to add attributes (data-private, data-secure-entry); a view reading the platform is visual, but the presenter ratchet (tests/renderer/presenter-ratchet.test.ts) must stay clean.
+- Lane A holds 28 tasks, because index.ts, window.ts, events.ts, useAppShell.ts and backup/platform.ts can each belong to one lane only; it is the critical path.
+- Tests named but not yet existing are new files (listed in each task); a task that finds a better existing test file may use it if no other lane owns it.
+- Untested on a Mac here: everything. The Linux gates prove Windows unchanged and the Mac logic with stand-ins; P9.69's lines (31) to (80) are the proof.
+
+- [ ] P9.70 Record the owner's yes to the Mac enhancements (OD-142), raise OD-143, and file block 9I
+  - Why: OD-113 holds every block after 9B for the owner's own yes. The Mac enhancements research put a catalogue of 194 items and eight questions to him on 10 Dec 2026; on 11 Dec 2026 he answered the questions (OD-133 (b), clarified, and OD-135 to OD-141) and wrote "I have answered every question on the artifact file, take the answer from there and start building". OD-142 records that yes with the scope his answers give, and OD-143 lists what no answer settles. Filing OD-142, OD-143 and every 9I row in one documents-only branch before any lane is cut means the five feature branches touch `06_Plan.md` only through their ticks.
+  - Files: `docs/06_Plan.md`, `docs/07_Onboarding_Corrections.md`, `docs/HANDOVER.md` — documentation only
+  - Depends on: none (OD-113's rule asks for the owner's yes, and OD-142 records it)
+  - Change:
+    - The branch first merges `origin/claude/aeterna-crm-build` (`9930b14`, documents only since `28392e8`) with `--no-ff`, so OD-133 (clarified) to OD-140 are in the plan it cites. OD-141's row arrives with `fix/key-and-temp-store`, which 9I doesn't touch.
+    - `06_Plan.md`:
+      - OD-142 (decided) and OD-143 (open) after OD-140; a dated note on OD-113 recording his yes to 9I;
+      - the Phase 9 intro; this block's heading and intro, and its rows, P9.70 to P9.77 with their letters (98 tasks);
+      - the Stage 9 bullet lists 9I after 9G's P9.69 and before 9D's switch (each list's first task placed by hand, the rest with `tools/plan-runner/place_task.py`), and the stage row and progress row 9 name 9I; `recount()` sets progress row 9, the **All** line and the stage figures;
+      - P9.69: checklist lines (31) to (80), dated, and its risk note on `--lang en-GB` corrected (M-153);
+      - the parked list: the link scheme (built, P9.72e and P9.72f), Writing Tools (kept out, OD-137 (a)), `prefers-contrast: more` (built on a Mac, P9.74c), the window material and remembering the window's place (P9.69 line (80), OD-140 (b)), each with a dated note.
+    - `07_Onboarding_Corrections.md` §60.4: H0 moves from P9.70 to P9.80, because 9I takes P9.70 to P9.77 and H0 isn't filed.
+    - `HANDOVER.md`: Block 9I (the lanes, their worktrees and the commands that cut them; the Close on `chore/merge-9i`, which waits for OD-134; the overlaps with `fix/key-and-temp-store` and `feat/mac-touch-id`); OD-143 under *Questions for the owner*.
+  - Acceptance:
+    - `python3 tools/plan-runner/order.py` prints `tasks 1721 in order 1721 dups [] missing [] unknown []` and `dependency after task: []`.
+    - Every 9I row has the house fields and at most three code files, and no code file is in two lanes (the design's generator checks both, and that no 9I task edits a file `feat/mac-touch-id` or `fix/key-and-temp-store` changes, except the access matrix's union and the two tasks that wait).
+    - OD-142 governs block 9I; OD-143 is present; every OD that 9I's added lines cite exists in the plan, except OD-141, named as arriving with `fix/key-and-temp-store`.
+    - No real practice, owner or workbook name appears in anything the branch adds.
+    - `CLAUDE.md` and `.cursorrules` are byte-identical to the base; `git diff --name-only origin/chore/merge-9g` lists only `docs/**` files.
+    - Windows unchanged: documents only.
+  - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs --all`; `npx vitest run tests/docs`. The branch is documents only, so it takes no *Full check*.
+  - Branch: `docs/mac-9i-records`, cut from `origin/chore/merge-9g` at `991ba2e` in a worktree under the session's scratchpad; pushed for review, not merged; the lanes are cut from its head
+  - Commit: `docs(plan): record OD-142 and OD-143 and file block 9I, the Mac enhancements`
+
+- [ ] P9.71 A right-click menu on the Mac with local entries only
+  - Why: OD-142 builds the Mac enhancements catalogue's M-144 (Right-click menu: spelling fixes and Look Up); M-174 (Writing Tools in text boxes: allow or keep out, folded into M-144). No 'context-menu' handler exists today (grep), so the Mac gets a right-click menu: spelling suggestions, Learn Spelling, Cut, Copy, Paste, Select All; Menu.popup without 'frame', so no Writing Tools, Look Up or Services (OD-137 (a)). A force click may still open Look Up from macOS itself: a P9.69 line records it, and stopping it would need native code (OD-135), so that is his ruling.
+  - Files: `src/main/app/context-menu.ts`, `src/main/app/window.ts`, `tests/main/app/context-menu.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - contextMenuTemplate(params) is a pure function: up to five dictionarySuggestions (each replaceMisspelling), 'Learn Spelling' (session.addWordToSpellCheckerDictionary) when misspelledWord is set, then Cut, Copy, Paste, Select All from params.editFlags; a read-only selection gets Copy only; nothing at all when there is no selection and the field isn't editable.
+    - No item has role lookUp, services, shareMenu or startSpeaking, and the test asserts it; Menu.popup is called with { window } only, never 'frame' (OD-137 (a)).
+    - installContextMenu(webContents, platform) is called once in createMainWindow after followFullScreen(win).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/context-menu.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: installContextMenu(wc, 'win32') registers no listener (the test's stand-in records zero 'on' calls), so Windows keeps having no right-click menu; window.ts's diff is the import and one call line.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/context-menu.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(window): a right-click menu on the Mac with spelling, cut, copy and paste only`
+
+- [ ] P9.71a Rubber-band scrolling, pinch zoom, the code cache and sheets below the title bar, on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-141 (Elastic rubber-band scrolling); M-142 (Pinch to zoom on the trackpad); M-056 (Cache compiled screen code from first use); M-096 (Sheets that drop below the app's title bar). webPreferences.scrollBounce: true on darwin (electron.d.ts:19332). webContents.setVisualZoomLevelLimits(1, 3) on darwin; kept or removed after P9.69. webPreferences.v8CacheOptions 'bypassHeatCheck' (electron.d.ts:19358) on darwin only; the app scheme already has codeCache: true (index.ts:180). Kept only if P9.69's start-up line shows no regression. win.setSheetOffset(TITLE_BAR_HEIGHT) (window.ts:45, 40 points) so sheets drop below the app's own title bar; the dialogs gain a message line (M-120).
+  - Files: `src/main/app/mac-window.ts`, `src/main/app/window.ts`, `tests/main/app/mac-window.test.ts`
+  - Depends on: P9.71
+  - Change:
+    - macWebPreferences(platform) returns { scrollBounce: true, v8CacheOptions: 'bypassHeatCheck' } on darwin and {} elsewhere; it is spread after the existing webPreferences keys, which stay unchanged lines.
+    - applyMacWindow(win, platform) on darwin calls win.setSheetOffset(TITLE_BAR_HEIGHT) and, on every 'did-finish-load', webContents.setVisualZoomLevelLimits(1, 3).
+    - The test checks both functions for darwin with stand-ins.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/mac-window.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: macWebPreferences('win32') deep-equals {} and applyMacWindow(stub, 'win32') makes no call on the stub (both tested); the Linux smoke opens the window as before.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/mac-window.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(window): rubber-band scrolling, pinch zoom and sheets below the title bar on the Mac`
+
+- [ ] P9.71b The display log stays quiet when only a display's brightness changes
+  - Why: OD-142 builds the Mac enhancements catalogue's M-008 (Name each display in the log and keep HDR changes quiet). Part already built: P9.67f puts each display's name in the log line. What is left: followDisplays' 'changed' listener (displays.ts:229-232, registered at 235) logs and refits on every 'display-metrics-changed', including ones with no geometry metric; filter those.
+  - Files: `src/main/app/displays.ts`, `tests/main/app/displays.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - followDisplays' 'changed' listener (displays.ts:229-232, registered for 'display-metrics-changed' at line 235) neither logs nor refits when changedMetrics has none of bounds, workArea, scaleFactor, rotation (an HDR headroom change arrives with an empty list).
+    - A geometry change still logs its display line and refits (existing cases pass).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/displays.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: followDisplays is called on darwin only (window.ts:396); windowGeometry('win32', …) still returns the fixed four (existing test).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/displays.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `fix(window): keep the display log quiet on brightness-only changes`
+
+- [ ] P9.71c The Mac menu bar gains File → Print…, and Edit → Substitutions and Speech, and loses Services
+  - Why: OD-142 builds the Mac enhancements catalogue's M-088 (A full Mac menu bar); M-115 (Print any screen, or save as PDF, folded into M-088); M-143 (Read text aloud with the Mac's voices, folded into M-088); M-140 (Dictation and the emoji picker in text boxes, folded into M-088). Mac half of menu-template.ts: File (Print...), Edit's Substitutions and Speech, and a Go menu; 'menu.goTo' reaches only about/settings today (events.ts:36). The darwin app menu also loses role 'services' (menu-template.ts:39), which hands selected client text to system services (OD-137 (a)).
+  - Files: `src/main/release/menu-template.ts`, `src/main/app/menu.ts`, `tests/main/release/menu-and-spellcheck.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - On darwin: a File menu after the app menu with 'Print…' (Cmd+P) calling hooks.print(); menu.ts's print hook calls webContents.print({ silent: false, printBackground: true }) on the app window (appWindow()).
+    - Edit gains Substitutions (showSubstitutions, toggleSmartQuotes, toggleSmartDashes, toggleTextReplacement) and Speech (startSpeaking, stopSpeaking). No Cmd+W item. No Look Up.
+    - The darwin app menu drops { role: 'services' } (menu-template.ts:39) and the separator after it: Services hands the selected client text to other programs (OD-137 (a)); the test asserts no item anywhere in the darwin template has role services or lookUp.
+    - Start Dictation and Emoji & Symbols are left to macOS (P9.69 line).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/release/menu-and-spellcheck.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: menuTemplate('win32', true|false, hooks) is pinned by a JSON snapshot of labels, roles and accelerators taken before the change; it is byte-identical after (the Windows File menu never had Services).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/release/menu-and-spellcheck.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(menu): Print, Substitutions and Speech in the Mac menu bar, and no Services`
+
+- [ ] P9.71d A Go menu on the Mac that opens the main screens
+  - Why: OD-142 builds the Mac enhancements catalogue's M-088 (A full Mac menu bar). M-088's reason is under P9.71c.
+  - Files: `src/shared/ipc/events.ts`, `src/main/release/menu-template.ts`, `tests/main/release/menu-and-spellcheck.test.ts`
+  - Depends on: P9.71c
+  - Change:
+    - 'menu.goTo' route widens to 'about' | 'settings' | 'home' | 'clients' | 'deadlines' | 'calendar' | 'tasks' | 'activity'; MenuRoute follows it.
+    - On darwin a Go menu between View and Window: Home (Cmd+1) … Activity (Cmd+6); useAppShell.ts:81 already navigates to the route it is given, and the router keeps its sign-in and role rules.
+    - tests/contract.test.ts still passes.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/release/menu-and-spellcheck.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The Windows template snapshot from P9.71c is unchanged; Windows never sends the new routes.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/release/menu-and-spellcheck.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(menu): a Go menu on the Mac`
+
+- [ ] P9.71e Quick actions in the Dock icon's menu
+  - Why: OD-142 builds the Mac enhancements catalogue's M-095 (Quick actions in the Dock icon's menu). app.dock.setMenu with Home, Clients, Deadlines and Calendar, sending the widened 'menu.goTo'.
+  - Files: `src/main/app/dock.ts`, `src/main/index.ts`, `tests/main/app/dock.test.ts`
+  - Depends on: P9.71d
+  - Change:
+    - installDockMenu(app, goTo, platform): on darwin app.dock.setMenu with Home, Clients, Deadlines and Calendar, each showing the window and emitting 'menu.goTo'.
+    - index.ts calls it beside reopenFromDock (step 1).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/dock.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: installDockMenu(stub, goTo, 'win32') never reads app.dock (the stub throws if it does).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/dock.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(dock): quick actions in the Dock icon's menu`
+
+- [ ] P9.71f A Dock progress bar, a bounce when a backup ends, and the unread count on the icon
+  - Why: OD-142 builds the Mac enhancements catalogue's M-090 (Dock progress bar and a bounce when done); M-094 (Overdue count on the Dock icon). A Mac-only tap on the main process's events (events.ts tapEvents) drives win.setProgressBar from 'backup.progressed', 'hmrcSync.progressed' and 'companiesHouse.checkProgressed', with one informational bounce when a backup ends in the background. app.setBadgeCount from 'notifications.changed' (the unread count the notifier already sends; it is not an overdue count), cleared on 'session.ended'; a number only.
+  - Files: `src/main/app/dock-feedback.ts`, `src/main/index.ts`, `tests/main/app/dock-feedback.test.ts`
+  - Depends on: P9.71e
+  - Change:
+    - installDockFeedback({ tap: tapEvents, getWindow, app, platform }): 'backup.progressed' sets setProgressBar(done/total) (2, indeterminate, when total is 0) and null clears it (-1) with one app.dock.bounce('informational') if the app isn't focused; 'hmrcSync.progressed' and 'companiesHouse.checkProgressed' drive the bar without a bounce.
+    - 'notifications.changed' sets app.setBadgeCount(unread); 'session.ended' sets 0. The badge is a number only.
+    - index.ts installs it after setEventTarget in step 8.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/dock-feedback.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: installDockFeedback({ platform: 'win32' }) never calls tap (tested), so the Windows taskbar shows no progress or badge, as today.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/dock-feedback.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(dock): progress, a finished bounce and the unread count on the Dock icon`
+
+- [ ] P9.71g Come back to the front on a second launch
+  - Why: OD-142 builds the Mac enhancements catalogue's M-089 (Come back to the front after browser sign-in). app.focus({ steal: true }) (FocusOptions.steal, electron.d.ts:21680) on a Mac in the second-instance handler, after the HMRC sign-in returns (signInToHmrc, authorize.ts:244-249) and after Microsoft sign-in (email/service.ts:316, through CommsPlatform, lane B); notification clicks in P9.76a.
+  - Files: `src/main/app/mac-window.ts`, `src/main/index.ts`, `tests/main/app/mac-window.test.ts`
+  - Depends on: P9.71a
+  - Change:
+    - bringToFront(win, app, platform): restore if minimised, then on darwin app.focus({ steal: true }) before win.show() and win.focus(); elsewhere win.focus() only.
+    - bringMainToFront(platform = process.platform) imports electron's app and getMainWindow lazily (as backup/platform.ts:55 does) and calls bringToFront; off darwin it does nothing.
+    - index.ts's second-instance handler (index.ts:209-214) calls bringToFront.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/mac-window.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: bringToFront(stub, app, 'win32') calls restore (if minimised) and focus only, exactly as index.ts did; app.focus is never called; bringMainToFront('win32') imports nothing (all tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/mac-window.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(window): come back to the front on a second launch on the Mac`
+
+- [ ] P9.71h Come back to the front after signing in to HMRC in the browser
+  - Why: OD-142 builds the Mac enhancements catalogue's M-089 (Come back to the front after browser sign-in). M-089's reason is under P9.71g.
+  - Files: `src/main/integrations/hmrc/oauth/authorize.ts`, `tests/main/integrations/hmrc/oauth.test.ts`
+  - Depends on: P9.71g
+  - Change:
+    - SignInInput (authorize.ts:218) gains onReturned?: () => void | Promise<void>; signInToHmrc calls it once, after `code = await loopback.code` resolves (authorize.ts:244-249) and before the exchange; a refused, timed-out or mismatched callback rejects first, so it is never called.
+    - Its default is returnedFor(process.platform): on darwin it calls bringMainToFront() (P9.71g), lazily imported; elsewhere a no-op. ipc/hmrc.ts's wiring (2118) is unchanged, so lane D's file is not touched.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/integrations/hmrc/oauth.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: returnedFor('win32') is a no-op that imports nothing, and a sign-in run with a win32 platform calls no focus (tested with stand-ins).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/integrations/hmrc/oauth.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(hmrc): come back to the front after signing in to HMRC on the Mac`
+
+- [ ] P9.71i Come back to the front after Microsoft sign-in in the browser
+  - Why: OD-142 builds the Mac enhancements catalogue's M-089 (Come back to the front after browser sign-in). M-089's reason is under P9.71g.
+  - Files: `src/main/records/comms/platform.ts`, `src/main/email/service.ts`, `tests/main/comms/email.test.ts`
+  - Depends on: P9.73c
+  - Change:
+    - CommsPlatform (records/comms/platform.ts:17) gains optional bringToFront(); electronCommsPlatform implements it on darwin only, importing electron and getMainWindow (window.ts:203) lazily, so nothing imports lane A's files.
+    - microsoftSignIn (email/service.ts:310-316) calls deps.platform.bringToFront?.() once the browser hands the code back, before the token exchange; a cancelled or failed sign-in calls nothing.
+    - ipc/comms.ts:74's emailDeps is unchanged.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/comms/email.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 electronCommsPlatform has no bringToFront, so the sign-in path makes no new call (tested with a win32 stand-in).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/email.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(email): come back to the front after Microsoft sign-in on the Mac`
+
+- [ ] P9.71j Refresh when the app returns to the front
+  - Why: OD-142 builds the Mac enhancements catalogue's M-072 (Refresh when the app returns to the front). app 'did-become-active' (electron.d.ts:460) runs the existing strict-lease check and refreshes the status banner, at most once a minute, darwin only.
+  - Files: `src/main/app/app-active.ts`, `src/main/index.ts`, `tests/main/app/app-active.test.ts`
+  - Depends on: P9.71f, P9.71h
+  - Change:
+    - followAppActive(app, { leaseCheck, emit, now }, platform): on darwin 'did-become-active' runs the strict-lease check (strictLeaseCheckNow, when one is held) and emits 'system.statusChanged', at most once a minute.
+    - Nothing on did-resign-active (OD-139).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/app-active.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: followAppActive(stub, deps, 'win32') registers no listener (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/app-active.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(app): refresh the lease check and status when the Mac app comes to the front`
+
+- [ ] P9.71k The Mac's chip, graphics and memory facts in the log
+  - Why: OD-142 builds the Mac enhancements catalogue's M-065 (Mac chip and graphics facts in the log); M-069 (Processor, memory and wake-up readout). One 'mac:' log line after 'gpu-info-update' (GPU feature status, hardware acceleration, ARM64 translation, memory), darwin only. app.getAppMetrics CPU, idle wake-ups and memory written to the log a minute after start and at quit, darwin only; with M-065.
+  - Files: `src/main/app/mac-facts.ts`, `src/main/index.ts`, `tests/main/app/mac-facts.test.ts`
+  - Depends on: P9.71j
+  - Change:
+    - macFactsLine(input) is pure: 'mac: arm64 (not translated), GPU acceleration on, 64 GB, metal: enabled …'; logged once after the first 'gpu-info-update'.
+    - metricsLine(app.getAppMetrics()) (CPU %, idle wake-ups a second, working set per process type) logged 60 s after start and at will-quit.
+    - No client data, no paths.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/mac-facts.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: installMacFacts(app, log, 'win32') registers nothing (tested); Windows logs are unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/mac-facts.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(log): the Mac's chip, graphics and memory facts in the app log`
+
+- [ ] P9.71l Tell the page whether two-finger swipes go back and forward
+  - Why: OD-142 builds the Mac enhancements catalogue's M-145 (Two-finger swipe to go back and forward). The main process sends systemPreferences.isSwipeTrackingFromScrollEventsEnabled (electron.d.ts:14125) at each page load; a small store in useSwipeNavigation.ts subscribes when the module loads (on a Mac, through App's static imports, before did-finish-load), so the hook that mounts after sign-in still has the value; a horizontal two-finger swipe runs the existing Back/Forward (P9.65a).
+  - Files: `src/main/app/mac-window.ts`, `src/shared/ipc/events.ts`, `tests/main/app/mac-window.test.ts`
+  - Depends on: P9.71g, P9.71d
+  - Change:
+    - New event 'window.macInput': { swipeNavigates: boolean }, sent on darwin at each 'did-finish-load' from systemPreferences.isSwipeTrackingFromScrollEventsEnabled() (like followFullScreen).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/mac-window.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 the event is never sent (tested: the stand-in's send is never called).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/mac-window.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(window): tell the page whether swipes navigate on the Mac`
+
+- [ ] P9.71m Two-finger swipe goes back and forward on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-145 (Two-finger swipe to go back and forward). M-145's reason is under P9.71l.
+  - Files: `src/renderer/src/components/layout/useSwipeNavigation.ts`, `src/renderer/src/components/layout/useAppShell.ts`, `tests/renderer/design/swipe.test.tsx`
+  - Depends on: P9.71l
+  - Change:
+    - useSwipeNavigation.ts holds a small store: when the module loads and appInfo().platform is 'darwin' (App.tsx imports AppShell statically, so this is at start-up, before 'did-finish-load'), it subscribes to 'window.macInput' with onEvent and keeps the latest value; the hook reads it with useSyncExternalStore. The preload keeps no buffer, so a listener added at mount, after sign-in (App.tsx:103-110), would miss the event.
+    - useSwipeNavigation(): on a Mac with swipeNavigates true, a wheel gesture with |deltaX| > 3·|deltaY| summing past 120 px, outside any element that can scroll sideways and not in a text box, calls the same Back/Forward as Cmd+[ / Cmd+] (P9.65a), once per gesture.
+    - useAppShell mounts it. The test sends the event before the hook mounts and finds swipes on.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/swipe.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: With appInfo().platform other than darwin the module subscribes to nothing and the hook adds no wheel listener (tested), so Windows scrolling is unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/swipe.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(shell): two-finger swipe goes back and forward on the Mac`
+
+- [ ] P9.72 Offer to move the app into Applications
+  - Why: OD-142 builds the Mac enhancements catalogue's M-185 (Offer to move the app into Applications). app.isInApplicationsFolder / moveToApplicationsFolder (electron.d.ts:1451, 1503) offered at start on a packaged Mac build.
+  - Files: `src/main/startup/mac-start.ts`, `src/main/index.ts`, `tests/main/startup-mac.test.ts`
+  - Depends on: P9.71k
+  - Change:
+    - offerMoveToApplications(deps): on a packaged darwin build outside /Applications, a dialog 'Move to Applications' / 'Not now'; Move calls app.moveToApplicationsFolder with a conflictHandler that asks before replacing; runs in step 1 after whenReady.
+    - Not run from source (installedCopy false).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/startup-mac.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: offerMoveToApplications({ platform: 'win32' }) returns 'not-mac' without showing anything (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/startup-mac.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(startup): offer to move the Mac app into Applications`
+
+- [ ] P9.72a A note on the first start of each new build: the Keychain will ask again
+  - Why: OD-142 builds the Mac enhancements catalogue's M-188 (What to expect at every update). A stored build stamp; on the first start of a new build, before the key is read, a note that macOS will ask again for 'AETERNA CRM Safe Storage' (Always Allow), notifications and folders. Under OD-136 (c) it says this happens at every update (no 'A13 ends this').
+  - Files: `src/main/startup/mac-start.ts`, `src/main/index.ts`, `tests/main/startup-mac.test.ts`
+  - Depends on: P9.72
+  - Change:
+    - buildStamp = app.getVersion() + the program file's mtime; kept in userData/last-build.json. On darwin, packaged, when it differs, before step 3 reads the key: a message that macOS will ask for 'AETERNA CRM Safe Storage' (choose Always Allow; Deny locks the data until the recovery sheet is used), and may ask again for notifications and folders, at every update (OD-136 (c)).
+    - Written after the note is closed.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/startup-mac.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 nothing is read, written or shown (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/startup-mac.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(startup): tell the Mac user what macOS asks after each update`
+
+- [ ] P9.72b The Mac app's Info.plist: folder reasons, British English, the link name and the backup file type
+  - Why: OD-142 builds the Mac enhancements catalogue's M-030 (Plain reasons on macOS folder permission questions); M-153 (British English spelling and wording on the Mac); M-109 (Links that open a client or deadline); M-112 (Open a backup from Finder or the Dock); M-104 (Backup file icon and a tidy disk image). electron-builder mac.extendInfo usage strings (Documents, Desktop, Downloads, network and removable volumes); Mac packaging only. M-153's reason is under P9.70. A link scheme 'aeterna-crm://client/<n>' and 'aeterna-crm://deadline/<n>' (digits only, navigation only, nothing when signed out), separate from the internal aeterna://app/ scheme. It settles the parked 'link scheme' row on his yes to the tier-B items (OD-142 names it); the row's security review is part of P9.72e's acceptance. app 'open-file' (electron.d.ts:586) for .aeterna files: the path stays in the main process for ten minutes and 'backup.chooseFile' returns it without a dialog; backup.status's answer carries a one-shot 'opened from Finder' marker on a Mac, so the Backups section can tell an arrival from Finder from a normal visit; the restore still needs the partner's sign-in and the password check. mac.fileAssociations for .aeterna with its own icon, and a tidy disk-image window (dmg contents, window, iconSize); make-icons.mjs draws the document icon in a mode that writes nothing else.
+  - Files: `electron-builder.yml`, `build/mac-unsigned.yml`, `tests/main/release/packaging.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - mac.extendInfo: NSDocumentsFolderUsageDescription, NSDesktopFolderUsageDescription, NSDownloadsFolderUsageDescription, NSNetworkVolumesUsageDescription, NSRemovableVolumesUsageDescription (one plain sentence each), CFBundleDevelopmentRegion en_GB.
+    - mac.protocols: { name: 'AETERNA CRM link', schemes: ['aeterna-crm'] }; mac.fileAssociations: { ext: aeterna, name: 'AETERNA CRM backup', role: Viewer }. build/mac-unsigned.yml carries the same.
+    - packaging.test.ts checks each key under mac only, with the file's existing regex section() reader (packaging.test.ts:51); no YAML parser is imported, since js-yaml is not in package.json.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/release/packaging.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The win and nsis sections are untouched: the test compares section('win') and section('nsis') with the base's text, and `npm run dist:win:linux` at the Close is a Build pass.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/release/packaging.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `chore(release): the Mac app's folder reasons, region, link name and backup type`
+
+- [ ] P9.72c A backup document icon and a tidy disk image
+  - Why: OD-142 builds the Mac enhancements catalogue's M-104 (Backup file icon and a tidy disk image). M-104's reason is under P9.72b.
+  - Files: `scripts/release/make-icons.mjs`, `electron-builder.yml`, `tests/main/release/packaging.test.ts`
+  - Depends on: P9.72b
+  - Change:
+    - make-icons.mjs gains a mode, `node scripts/release/make-icons.mjs --backup-icon`, that draws build/backup.icns from icon.svg with a document fold and writes nothing else; run without it, the script does exactly what it does today (make-icons.mjs:218-226 writes icon.png, icon.ico, icon.icns and the installer bitmaps). fileAssociations' icon names backup.icns.
+    - dmg: window 540×380, iconSize 96, contents with the app at left and /Applications at right.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/release/packaging.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The test pins the SHA-256 of build/icon.ico, installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp at the base, and the --backup-icon mode is run only into a scratch folder in the test, so the Windows icons stay byte-identical.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/release/packaging.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `chore(release): a backup document icon and a tidy Mac disk image`
+
+- [ ] P9.72d The Mac app check: every program file is Apple silicon
+  - Why: OD-142 builds the Mac enhancements catalogue's M-182 (Check every program file is Apple silicon and print the SDK). Part built: P9.62d prints the SDK of the program and the framework (mac-app-check.mjs:267-273). Left: every Mach-O in the bundle (helpers, dylibs, .node) checked arm64-only with binary-arch.mjs's reader.
+  - Files: `scripts/release/mac-app-check.mjs`, `tests/main/release/mac-build.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - mac-app-check.mjs walks Contents/ for Mach-O files (helpers, frameworks, dylibs, .node) and fails on any whose describeBinary() is not exactly arm64; the SDK lines of P9.62d stay.
+    - Tests: a fixture tree with one x64 dylib fails; all arm64 passes.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/release/mac-build.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: A release script for the Mac build only; no Windows file is read (tested: the walk starts at Contents/).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/release/mac-build.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `chore(release): check every program file in the Mac app is Apple silicon`
+
+- [ ] P9.72e Links that open a client or a deadline: the parser and its review
+  - Why: OD-142 builds the Mac enhancements catalogue's M-109 (Links that open a client or deadline); M-129 (Open AETERNA when the office display is plugged in, folded into M-109). M-109's reason is under P9.72b.
+  - Files: `src/main/app/app-links.ts`, `src/shared/ipc/events.ts`, `tests/main/app/app-links.test.ts`
+  - Depends on: P9.71l, P9.72b
+  - Change:
+    - parseAppLink(url) accepts only 'aeterna-crm://client/<1-9 digits>' and 'aeterna-crm://deadline/<1-9 digits>', no query, user, port or fragment; anything else is null and logged as refused.
+    - New event 'app.openRequested': { route: 'clientFile' | 'deadlines' | 'settings'; params: Record<string, string | number> | null }.
+    - A security review of the parser and the event (who can fire it, what it can reach) is written into the task's note; it never reads data, never writes, and does nothing while nobody is signed in. This review is the one the parked 'link scheme' row asked for (OD-142).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/app-links.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Nothing in this task runs on Windows; parseAppLink is pure (tested), and nothing registers the scheme on Windows.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/app-links.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(app): parse links that open a client or a deadline on the Mac`
+
+- [ ] P9.72f Links open the client or deadline after sign-in
+  - Why: OD-142 builds the Mac enhancements catalogue's M-109 (Links that open a client or deadline). M-109's reason is under P9.72b.
+  - Files: `src/main/index.ts`, `src/renderer/src/components/layout/useAppShell.ts`, `tests/renderer/design/app-links.test.tsx`
+  - Depends on: P9.72e, P9.71m
+  - Change:
+    - index.ts registers app 'open-url' inside 'will-finish-launching' on darwin; a parsed link shows the window and emits 'app.openRequested' once the main window exists (held until then, the newest only).
+    - useAppShell answers 'app.openRequested' with navigate(route, params) only when someone is signed in; otherwise it drops it.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/app-links.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 index.ts registers no 'open-url' (the listener sits inside the darwin branch) and the renderer test shows no navigation without the event.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/app-links.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(app): links open a client or a deadline on the Mac`
+
+- [ ] P9.72g Open a backup file from Finder: the main process holds it
+  - Why: OD-142 builds the Mac enhancements catalogue's M-112 (Open a backup from Finder or the Dock). M-112's reason is under P9.72b.
+  - Files: `src/main/app/app-links.ts`, `src/main/backup/platform.ts`, `tests/main/app/app-links.test.ts`
+  - Depends on: P9.72f
+  - Change:
+    - app 'open-file' (darwin, registered with 'open-url') for a '.aeterna' path keeps it in the main process for ten minutes (openedBackup(): { path, name } | null) and emits 'app.openRequested' { route: 'settings', params: { section: 'backups' } }.
+    - backup/platform.ts's chooseBackupFile returns that path instead of showing the dialog while it is fresh, then forgets it; the restore still needs the partner's sign-in, the password check and the restart.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/app-links.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 nothing is held and chooseBackupFile always shows the dialog (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/app-links.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): hold a backup file opened from Finder on the Mac`
+
+- [ ] P9.72h Open a backup file from Finder: backup.status says one is waiting
+  - Why: OD-142 builds the Mac enhancements catalogue's M-112 (Open a backup from Finder or the Dock). M-112's reason is under P9.72b.
+  - Files: `src/shared/contracts/backup.ts`, `src/main/ipc/backup.ts`, `tests/main/backup/handlers.test.ts`
+  - Depends on: P9.72g
+  - Change:
+    - backup.status's answer gains optional openedFromFinder: { name: string }, present on darwin only while a file opened from Finder is held (P9.72g); it is a one-shot marker the Backups section reads on mount, so an arrival from Finder is told from a normal visit without relying on the 'menu.goTo' or 'app.openRequested' event, which is handled before the section mounts.
+    - No new channel, so the access matrix is unchanged.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/backup/handlers.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 backup.status's answer deep-equals today's (tested through the registry).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/backup/handlers.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): say when a backup opened from Finder is waiting, on the Mac`
+
+- [ ] P9.72i Open a backup file from Finder: the Backups section offers it
+  - Why: OD-142 builds the Mac enhancements catalogue's M-112 (Open a backup from Finder or the Dock). M-112's reason is under P9.72b.
+  - Files: `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/screens/settings/BackupsSectionView.tsx`, `tests/renderer/backup/screens.test.tsx`
+  - Depends on: P9.72h
+  - Change:
+    - When backup.status carries openedFromFinder, the section shows 'Restore the backup you opened (<name>)', which opens the existing restore dialog; its backup.chooseFile is answered without a dialog (P9.72g). A normal visit shows nothing new.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/backup/screens.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Without the marker the section renders as before; a win32 render is unchanged (snapshot of the section).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/backup/screens.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): offer the backup opened from Finder`
+
+- [ ] P9.72j A battery hook for long jobs
+  - Why: OD-142 builds the Mac enhancements catalogue's M-077 (Warn before a long job on low battery). navigator.getBattery() in a renderer hook, darwin only; a note in the backup, restore and import dialogs below 20 % and not charging.
+  - Files: `src/renderer/src/lib/useBattery.ts`, `tests/renderer/design/battery.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - useBattery() on a Mac reads navigator.getBattery() once and on its levelchange/chargingchange; returns { low: level < 0.2 && !charging }. Unsupported or refused: { low: false }.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/battery.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac it never calls navigator.getBattery and returns { low: false } (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/battery.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(renderer): a battery hook for long jobs on the Mac`
+
+- [ ] P9.72k A low-battery note before a backup
+  - Why: OD-142 builds the Mac enhancements catalogue's M-077 (Warn before a long job on low battery); M-105 (Backups to SD card or external drive). M-077's reason is under P9.72j. On a Mac, a backup written under /Volumes/ maps ENOSPC, ENOENT, EIO and EROFS to plain sentences and adds an eject reminder; the stay-awake part is M-063.
+  - Files: `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/screens/settings/BackupsSectionView.tsx`, `tests/renderer/backup/screens.test.tsx`
+  - Depends on: P9.72j, P9.72i
+  - Change:
+    - When useBattery().low, the backup panel shows 'Your Mac's battery is low. Connect the charger before a long backup.' Nothing is blocked.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/backup/screens.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac the note never renders (tested with data-platform win32).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/backup/screens.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): a low-battery note before a backup on the Mac`
+
+- [ ] P9.72l A low-battery note before a restore
+  - Why: OD-142 builds the Mac enhancements catalogue's M-077 (Warn before a long job on low battery). M-077's reason is under P9.72j.
+  - Files: `src/renderer/src/components/recovery/useRestoreDialog.ts`, `src/renderer/src/components/recovery/RestoreDialogView.tsx`, `tests/renderer/backup/screens.test.tsx`
+  - Depends on: P9.72k
+  - Change:
+    - The same note in the restore dialog.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/backup/screens.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac the note never renders (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/backup/screens.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): a low-battery note before a restore on the Mac`
+
+- [ ] P9.72m A low-battery note before a workbook import
+  - Why: OD-142 builds the Mac enhancements catalogue's M-077 (Warn before a long job on low battery). M-077's reason is under P9.72j.
+  - Files: `src/renderer/src/screens/import/useImportFlow.ts`, `src/renderer/src/screens/import/ImportFlowView.tsx`, `tests/renderer/import/screens.test.tsx`
+  - Depends on: P9.72j
+  - Change:
+    - The same note on the import flow before the read starts.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/import/screens.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac the note never renders (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/import/screens.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(import): a low-battery note before an import on the Mac`
+
+- [ ] P9.72n Backup dialogs on the Mac: a message line and a synced-folder warning on save
+  - Why: OD-142 builds the Mac enhancements catalogue's M-096 (Sheets that drop below the app's title bar); M-120 (The Mac's own open and save windows, folded into M-096); M-025 (Fewer traces of opened client documents). M-096's reason is under P9.71a. Partly refuted: the opened copy's folder is already neutral (mkdtemp 'aeterna-opened-', documents.ts:172, 268). What is left: the backup save dialog's result checked with syncFolderOf (backup/platform.ts:104) on a Mac, and the guide's paragraph on Recents, Quick Look and Preview traces.
+  - Files: `src/main/backup/platform.ts`, `tests/main/backup/mac-dialogs.test.ts`
+  - Depends on: P9.72g
+  - Change:
+    - On darwin the open and save dialogs (platform.ts:85-104) get a 'message' line saying what is chosen; a saved file inside a synced folder (syncFolderOf) gets a warning that a copy leaves the Mac.
+    - No notification fallback here: the one fallback, with one flag a run, is mac-notify.ts's (P9.76, lane E), and backup/platform.ts:133-136 keeps its isSupported() check as it is.
+    - The test is a new file, so tests/main/backup/startup-and-system.test.ts, which fix/key-and-temp-store's P1.20c changes, is not touched.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/backup/mac-dialogs.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 the dialog options are exactly as before (the test deep-equals the options object built for win32).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/backup/mac-dialogs.test.ts
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): Mac dialog wording and a synced-folder warning`
+
+- [ ] P9.73 Preview, drag out and file-type icons for stored documents: the main process
+  - Why: OD-142 builds the Mac enhancements catalogue's M-116 (Quick Look preview of a stored document); M-107 (Drag a document out to Finder or Mail); M-117 (Real file-type icons in document lists). BrowserWindow.previewFile (electron.d.ts:3104) on the read-only decrypted copy, darwin only. webContents.startDrag (electron.d.ts:18521) with app.getFileIcon (1183) on the read-only decrypted copy readableCopy already makes (documents.ts:270), darwin only. app.getFileIcon by extension (Chromium's Mac icon loader uses the extension), cached per extension; no decryption.
+  - Files: `src/main/records/comms/mac-documents.ts`, `src/main/records/comms/documents.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - documents.ts exports openedCopyFor(db, id) (the existing readableCopy, documents.ts:270, read-only and quarantine-marked by P9.63b); the open path keeps calling it unchanged.
+    - mac-documents.ts: previewDocument(win, path, name) → win.previewFile; dragDocument(wc, path) → app.getFileIcon then wc.startDrag({ file, icon }); iconFor(ext) a cached data URL of app.getFileIcon('x.' + ext) (no decryption). No Share: it waits for OD-143 (M-110).
+    - mac-documents.ts keeps its Electron calls behind a MacDocumentsShell seam (setMacDocumentsShell(shell, platform), null restores Electron and process.platform), so the access fixtures and the tests run the darwin path on Linux with a stand-in that records calls.
+    - Every function refuses with UserFacingError unavailable off darwin.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/comms/documents.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Each function refuses on win32 without touching the seam (tested); openedCopyFor is the code readableCopy ran, so Windows' open path is unchanged (existing documents tests).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/documents.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): preview, drag and icons for stored documents on the Mac`
+
+- [ ] P9.73a Paste a screenshot or a file into a client's documents: the main process
+  - Why: OD-142 builds the Mac enhancements catalogue's M-114 (Paste a screenshot or file into Documents). Main reads the clipboard itself (clipboard.availableFormats, readImage, readBuffer('public.file-url')) and files the item through the existing add route; capped by the store's limits; darwin only.
+  - Files: `src/main/records/comms/mac-documents.ts`, `src/main/records/comms/platform.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.73
+  - Change:
+    - pasteFromClipboard(db, clientId, name): the main process reads the clipboard itself (a public.file-url naming one regular file, or an image as PNG via readImage().toPNG()); size and type checked by the store's existing rules; written to the private temp folder and added through the existing add route with the name the person gives.
+    - platform.ts's CommsPlatform gains the clipboard reader (as licence/startup.ts's setClipboardReader does).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/comms/documents.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Refused on win32 before the clipboard is read (tested); the Windows clipboard is never read.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/documents.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): paste a screenshot or a file into a client's documents on the Mac`
+
+- [ ] P9.73b Open a document to edit, and file the edited copy back: the main process
+  - Why: OD-142 builds the Mac enhancements catalogue's M-108 (File back a document edited in Preview). A read-only note now, then 'Open to edit': a writable copy in the private folder watched with fs.watch, offered back as a new version through the existing add route.
+  - Files: `src/main/records/comms/mac-documents.ts`, `src/main/records/comms/documents.ts`, `tests/main/comms/documents.test.ts`
+  - Depends on: P9.73a
+  - Change:
+    - openToEdit(db, id): a writable decrypted copy in a private 0700 folder, opened with shell.openPath and watched with fs.watch; a change marks it 'edited'.
+    - editedCopies(), fileEditedCopy(db, id) (adds it as a new document through the existing add route, encrypted and logged, then removes the copy) and discardEditedCopy(id); copies older than a day are removed at start.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/comms/documents.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Refused on win32 (tested); Windows' read-only open is unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/documents.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): open a document to edit and file the edited copy back on the Mac`
+
+- [ ] P9.73c A scan inbox folder: the main process
+  - Why: OD-142 builds the Mac enhancements catalogue's M-118 (Scan inbox folder for the desk scanner); M-096 (Sheets that drop below the app's title bar); M-120 (The Mac's own open and save windows, folded into M-096). A per-OS-user scan inbox folder kept in the settings table (no migration), listed and filed from the Documents tab, the original moved to the Bin with shell.trashItem; warns when the folder is synced. M-096's reason is under P9.71a.
+  - Files: `src/main/records/comms/scan-inbox.ts`, `src/main/records/comms/platform.ts`, `tests/main/comms/scan-inbox.test.ts`
+  - Depends on: P9.73b
+  - Change:
+    - The folder is kept per OS user in the settings table (group 'mac.scanInbox'; no migration). listInbox() gives name, size and age of PDF and image files; fileFromInbox(db, name, clientId, title) adds through the existing route and moves the original to the Bin (shell.trashItem).
+    - A folder inside a synced folder (syncFolderOf) is accepted with a warning. platform.ts's folder chooser and the add-documents dialog get a 'message' line on darwin.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/comms/scan-inbox.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Every function refuses on win32, and the add-documents dialog options deep-equal today's on win32 (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/comms/scan-inbox.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): a scan inbox folder on the Mac`
+
+- [ ] P9.73d Channels: preview and drag out a document
+  - Why: OD-142 builds the Mac enhancements catalogue's M-116 (Quick Look preview of a stored document); M-107 (Drag a document out to Finder or Mail). M-116's reason is under P9.73. M-107's reason is under P9.73.
+  - Files: `src/shared/contracts/comms.ts`, `src/main/ipc/comms.ts`, `tests/main/access/comms-references.test.ts`
+  - Depends on: P9.71i
+  - Change:
+    - documents.preview { id } and documents.startDrag { id } ('read'); startDrag uses the sender's webContents.
+    - Each new channel is client-scoped: its handler reads the document's or the client's row first and checks the person may see that client (the existing policy), and a proveClientScoping() fixture in tests/main/access/comms-references.test.ts proves it, with the seam set to darwin so the allowed roles succeed (checkClientScoping, tests/helpers/access.ts:148-172). The access matrix itself is not edited.
+    - 04_TRD §IPC lists them.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/access/comms-references.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The handlers call P9.73 to P9.73c's functions, which refuse on win32 before reading anything (their tests); the existing documents.* channels and their fixtures are unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/access/comms-references.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): channels to preview and drag out a document on the Mac`
+
+- [ ] P9.73e Channels: paste into a client, and open to edit
+  - Why: OD-142 builds the Mac enhancements catalogue's M-114 (Paste a screenshot or file into Documents); M-108 (File back a document edited in Preview). M-114's reason is under P9.73a. M-108's reason is under P9.73b.
+  - Files: `src/shared/contracts/comms.ts`, `src/main/ipc/comms.ts`, `tests/main/access/comms-references.test.ts`
+  - Depends on: P9.73d
+  - Change:
+    - documents.pasteFromClipboard { clientId, name } and documents.openToEdit { id } ('write').
+    - Each new channel is client-scoped: its handler reads the document's or the client's row first and checks the person may see that client (the existing policy), and a proveClientScoping() fixture in tests/main/access/comms-references.test.ts proves it, with the seam set to darwin so the allowed roles succeed (checkClientScoping, tests/helpers/access.ts:148-172). The access matrix itself is not edited.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/access/comms-references.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The handlers call P9.73 to P9.73c's functions, which refuse on win32 before reading anything (their tests); the existing documents.* channels and their fixtures are unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/access/comms-references.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): channels to paste into a client and open to edit on the Mac`
+
+- [ ] P9.73f Channels: the edited copies
+  - Why: OD-142 builds the Mac enhancements catalogue's M-108 (File back a document edited in Preview). M-108's reason is under P9.73b.
+  - Files: `src/shared/contracts/comms.ts`, `src/main/ipc/comms.ts`, `tests/main/access/comms-references.test.ts`
+  - Depends on: P9.73e
+  - Change:
+    - documents.editedCopies { clientId } ('read'), documents.fileEditedCopy { id } and documents.discardEditedCopy { id } ('write').
+    - Each new channel is client-scoped: its handler reads the document's or the client's row first and checks the person may see that client (the existing policy), and a proveClientScoping() fixture in tests/main/access/comms-references.test.ts proves it, with the seam set to darwin so the allowed roles succeed (checkClientScoping, tests/helpers/access.ts:148-172). The access matrix itself is not edited.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/access/comms-references.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The handlers call P9.73 to P9.73c's functions, which refuse on win32 before reading anything (their tests); the existing documents.* channels and their fixtures are unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/access/comms-references.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): channels for edited copies on the Mac`
+
+- [ ] P9.73g Channel: file a scan from the inbox to a client
+  - Why: OD-142 builds the Mac enhancements catalogue's M-118 (Scan inbox folder for the desk scanner). M-118's reason is under P9.73c.
+  - Files: `src/shared/contracts/comms.ts`, `src/main/ipc/comms.ts`, `tests/main/access/comms-references.test.ts`
+  - Depends on: P9.73f
+  - Change:
+    - scanInbox.file { name, clientId, title } ('write').
+    - Each new channel is client-scoped: its handler reads the document's or the client's row first and checks the person may see that client (the existing policy), and a proveClientScoping() fixture in tests/main/access/comms-references.test.ts proves it, with the seam set to darwin so the allowed roles succeed (checkClientScoping, tests/helpers/access.ts:148-172). The access matrix itself is not edited.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/access/comms-references.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The handlers call P9.73 to P9.73c's functions, which refuse on win32 before reading anything (their tests); the existing documents.* channels and their fixtures are unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/access/comms-references.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): a channel to file a scan to a client on the Mac`
+
+- [ ] P9.73h Channels with no client data: file icons and the scan inbox folder
+  - Why: OD-142 builds the Mac enhancements catalogue's M-117 (Real file-type icons in document lists); M-118 (Scan inbox folder for the desk scanner). M-117's reason is under P9.73. M-118's reason is under P9.73c.
+  - Files: `src/shared/contracts/comms.ts`, `src/main/ipc/comms.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P9.73g
+  - Change:
+    - documents.fileIcons { exts } ('read'; extensions in, data URLs out), scanInbox.get, scanInbox.chooseFolder and scanInbox.list ('read', for the roles that may add documents; the list is the scanner's own file names, sizes and ages, tied to no client). Each is listed as no-client-data in the access matrix's ACCESS.
+    - feat/mac-touch-id also edits ACCESS: whichever of lane B and that branch merges second keeps both sides' entries (the union) and runs the matrix test.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/access-matrix.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 each handler answers unavailable before reading anything (tested through the registry).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/access-matrix.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): channels for file icons and the scan inbox folder on the Mac`
+
+- [ ] P9.73i The Documents tab: Preview, drag out, file-type icons and a read-only note
+  - Why: OD-142 builds the Mac enhancements catalogue's M-116 (Quick Look preview of a stored document); M-107 (Drag a document out to Finder or Mail); M-117 (Real file-type icons in document lists); M-108 (File back a document edited in Preview). M-116's reason is under P9.73. M-107's reason is under P9.73. M-117's reason is under P9.73. M-108's reason is under P9.73b.
+  - Files: `src/renderer/src/screens/comms/useClientDocumentsTab.ts`, `src/renderer/src/screens/comms/ClientDocumentsTabView.tsx`, `tests/renderer/comms/screens.test.tsx`
+  - Depends on: P9.73h
+  - Change:
+    - On a Mac each row gains Preview, a drag handle (dragstart → documents.startDrag) and its type icon (documents.fileIcons); a line says 'Opened copies are read-only; use Open to edit to change one.' No Share button (OD-143).
+    - The view only renders what the hook gives it.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/comms/screens.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: With data-platform win32 the tab's rows render exactly as before (snapshot) and none of the new channels is called.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/comms/screens.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): Mac preview, drag and icons in the Documents tab`
+
+- [ ] P9.73j The Documents tab: paste to file
+  - Why: OD-142 builds the Mac enhancements catalogue's M-114 (Paste a screenshot or file into Documents). M-114's reason is under P9.73a.
+  - Files: `src/renderer/src/screens/comms/useClientDocumentsTab.ts`, `src/renderer/src/screens/comms/ClientDocumentsTabView.tsx`, `tests/renderer/comms/screens.test.tsx`
+  - Depends on: P9.73i
+  - Change:
+    - Cmd+V on the tab outside a text box asks for a name, then documents.pasteFromClipboard; the result is listed.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/comms/screens.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: No paste listener off a Mac (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/comms/screens.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): paste to file in the Documents tab on the Mac`
+
+- [ ] P9.73k The Documents tab: Open to edit and file back
+  - Why: OD-142 builds the Mac enhancements catalogue's M-108 (File back a document edited in Preview). M-108's reason is under P9.73b.
+  - Files: `src/renderer/src/screens/comms/useClientDocumentsTab.ts`, `src/renderer/src/screens/comms/ClientDocumentsTabView.tsx`, `tests/renderer/comms/screens.test.tsx`
+  - Depends on: P9.73j
+  - Change:
+    - 'Open to edit' per row; edited copies show a banner 'Edited copy of <name>: File as a new version / Discard'.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/comms/screens.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Not rendered off a Mac (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/comms/screens.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): open to edit and file back in the Documents tab on the Mac`
+
+- [ ] P9.73l The Documents tab: File from scan inbox
+  - Why: OD-142 builds the Mac enhancements catalogue's M-118 (Scan inbox folder for the desk scanner). M-118's reason is under P9.73c.
+  - Files: `src/renderer/src/screens/comms/useClientDocumentsTab.ts`, `src/renderer/src/screens/comms/ClientDocumentsTabView.tsx`, `tests/renderer/comms/screens.test.tsx`
+  - Depends on: P9.73k
+  - Change:
+    - 'File from scan inbox (n)' with the oldest scan's age; choosing the folder from the same menu; filing asks for the name.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/comms/screens.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Not rendered off a Mac (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/comms/screens.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(documents): file from the scan inbox on the Mac`
+
+- [ ] P9.73m Remove AETERNA from this Mac: the plan of what is deleted
+  - Why: OD-142 builds the Mac enhancements catalogue's M-187 (Remove AETERNA from this Mac). Partner only, password re-entry, a backup within the hour; refuses on a network folder; deletes the data folder, logs and hidden files, says what only he can remove (the app, the Keychain item).
+  - Files: `src/main/app/remove-data.ts`, `tests/main/app/remove-data.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - removalPlan(paths) lists the data folder (local only), logs, the Chromium profile, the licence outside copy and the HMRC device-id file; refuses when the data folder is a network folder or another PC holds the lease; never lists backup folders.
+    - removeThisMac(): closes the database, deletes with fs.rm, then app.quit(); the Keychain item and the app itself are named as what only the person can remove. Tested against a stand-in file system.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/remove-data.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: removalPlan on win32 returns 'unavailable' (tested); Windows keeps its uninstaller's 'Also remove my data'.
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/remove-data.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(app): plan the removal of AETERNA from a Mac`
+
+- [ ] P9.73n The system channels for the Mac: secure typing, the unsaved-changes dot and removal
+  - Why: OD-142 builds the Mac enhancements catalogue's M-032 (Secure typing for recovery keys and shown passwords); M-097 (Unsaved-changes dot in the close button); M-187 (Remove AETERNA from this Mac). app.setSecureKeyboardEntryEnabled (electron.d.ts:1819) switched on while a field marked data-secure-entry has the cursor, by a focus listener in the sandboxed preload, off on blur and when the window loses focus. A Mac-only channel sets win.setDocumentEdited (electron.d.ts:3288) from the dirty state the firm settings and the VAT return already keep. M-187's reason is under P9.73m.
+  - Files: `src/shared/contracts/system.ts`, `src/main/ipc/system.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P9.73m, P9.73h
+  - Change:
+    - system.secureEntry { on } → app.setSecureKeyboardEntryEnabled(on) (public: the sign-in screen uses it); also off on the window's 'blur'.
+    - system.documentEdited { edited } → BrowserWindow.fromWebContents(sender).setDocumentEdited(edited) (no-client-data).
+    - system.removeThisMac → partner only, recent re-authentication, a backup within the hour, then removeThisMac() (no-client-data).
+    - The three are listed in ACCESS; the union rule with feat/mac-touch-id applies as in P9.73h.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/access-matrix.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 secureEntry and documentEdited return without an Electron call, and removeThisMac refuses (tested through the registry).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/access-matrix.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(system): Mac channels for secure typing, the unsaved dot and removal`
+
+- [ ] P9.73o Secure typing switches on in fields marked for it
+  - Why: OD-142 builds the Mac enhancements catalogue's M-032 (Secure typing for recovery keys and shown passwords). M-032's reason is under P9.73n.
+  - Files: `src/preload/index.ts`, `tests/main/preload-secure-entry.test.ts`
+  - Depends on: P9.73n
+  - Change:
+    - On darwin the preload listens for focusin/focusout on the document; an element matching [data-secure-entry] turns system.secureEntry on, leaving it turns it off; window blur turns it off.
+    - The test loads the preload with vi.stubGlobal('__APP_VERSION__', …) (preload/index.ts:49 reads it and vitest.config.ts doesn't define it) and vi.mock('electron') for contextBridge and ipcRenderer.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/preload-secure-entry.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Loaded with process.platform stubbed to win32, the preload adds no listener (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/preload-secure-entry.test.ts
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(preload): secure typing in marked fields on the Mac`
+
+- [ ] P9.73p Mark the recovery key and shown passwords for secure typing
+  - Why: OD-142 builds the Mac enhancements catalogue's M-032 (Secure typing for recovery keys and shown passwords). M-032's reason is under P9.73n.
+  - Files: `src/renderer/src/components/session/PasswordField.tsx`, `src/renderer/src/components/recovery/RecoveryKeyInput.tsx`, `tests/renderer/design/secure-entry.test.tsx`
+  - Depends on: P9.73o
+  - Change:
+    - PasswordField and RecoveryKeyInput put data-secure-entry on their input on a Mac (isMac()); the attribute carries no behaviour in the page.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/secure-entry.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: With data-platform win32 the inputs carry no new attribute (tested), so the Windows DOM is unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/secure-entry.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(security): mark secret fields for secure typing on the Mac`
+
+- [ ] P9.73q The unsaved-changes dot: the hook and the VAT return
+  - Why: OD-142 builds the Mac enhancements catalogue's M-097 (Unsaved-changes dot in the close button). M-097's reason is under P9.73n.
+  - Files: `src/renderer/src/lib/useDocumentEdited.ts`, `src/renderer/src/screens/hmrc/vat/useVatReturn.ts`, `tests/renderer/design/document-edited.test.tsx`
+  - Depends on: P9.73n
+  - Change:
+    - useDocumentEdited(dirty) calls system.documentEdited on change and false on unmount, on a Mac only; useVatReturn passes its dirty state.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/document-edited.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac the hook never calls the channel (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/document-edited.test.tsx
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(hmrc): the unsaved-changes dot for the VAT return on the Mac`
+
+- [ ] P9.73r The unsaved-changes dot for the firm settings
+  - Why: OD-142 builds the Mac enhancements catalogue's M-097 (Unsaved-changes dot in the close button). M-097's reason is under P9.73n.
+  - Files: `src/renderer/src/screens/settings/useFirmSection.ts`, `tests/renderer/design/document-edited.test.tsx`
+  - Depends on: P9.73q
+  - Change:
+    - useFirmSection passes its dirty state to useDocumentEdited.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/document-edited.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac nothing is called (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/document-edited.test.tsx
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(settings): the unsaved-changes dot for the firm settings on the Mac`
+
+- [ ] P9.73s Remove AETERNA from this Mac: the block
+  - Why: OD-142 builds the Mac enhancements catalogue's M-187 (Remove AETERNA from this Mac). M-187's reason is under P9.73m.
+  - Files: `src/renderer/src/screens/settings/useRemoveMac.ts`, `src/renderer/src/screens/settings/RemoveMacBlockView.tsx`, `tests/renderer/design/remove-mac.test.tsx`
+  - Depends on: P9.73n
+  - Change:
+    - A partner-only block that lists what will be deleted and what only the person can remove, asks for the password and a typed REMOVE, then calls system.removeThisMac.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/remove-mac.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: The hook returns hidden off a Mac (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/remove-mac.test.tsx
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(settings): a block to remove AETERNA from this Mac`
+
+- [ ] P9.73t Remove AETERNA from this Mac: shown under the data folder
+  - Why: OD-142 builds the Mac enhancements catalogue's M-187 (Remove AETERNA from this Mac). M-187's reason is under P9.73m.
+  - Files: `src/renderer/src/screens/settings/DataFolderBlock.tsx`, `tests/renderer/design/remove-mac.test.tsx`
+  - Depends on: P9.73s
+  - Change:
+    - DataFolderBlock renders RemoveMacBlock after its own content for partners on a Mac.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/remove-mac.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: A win32 render of DataFolderBlock is unchanged (snapshot).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/remove-mac.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-documents`, in /home/user/mac-9i-b, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(settings): show the Mac removal block under the data folder`
+
+- [ ] P9.74 mac.css: an HDR limit, smoother colour washes and better line endings
+  - Why: OD-142 builds the Mac enhancements catalogue's M-005 (Brightness guard for HDR pictures); M-010 (Smoother background colour washes); M-152 (Better line endings and truly centred labels). Mac-only CSS (dynamic-range-limit: standard on the page root) behind html[data-platform=darwin]; Chromium 148 in Electron 42 has it. Mac-only override of .app-backdrop's gradients (glass.css:53-57) with 'in oklch' / 'in oklab' interpolation; the grain layer stays. text-wrap: pretty for body text and text-box trim on buttons and chips, darwin only.
+  - Files: `src/renderer/src/styles/mac.css`, `src/renderer/src/styles/index.css`, `tests/renderer/design/mac-guard.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - New mac.css, imported by index.css after glass.css; every rule under html[data-platform='darwin']: dynamic-range-limit: standard on html; .app-backdrop gradients 'in oklch' / 'in oklab'; text-wrap: pretty on body text; text-box: trim-both cap alphabetic on buttons and chips.
+    - P9.67a's mac-guard test is extended to read mac.css too and fail on any rule not under the darwin selector.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/mac-guard.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The extended guard fails on any mac.css rule outside the darwin selector; nothing outside mac.css changes but one @import line, so Windows' computed styles are unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/mac-guard.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): Mac HDR limit, oklch washes and better line endings`
+
+- [ ] P9.74a Half-point hairlines and squircle corners on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-007 (Hairline borders on Retina screens); M-159 (Smooth Mac-style squircle corners). Half-point hairlines through a --hairline-width variable defined only under darwin at >= 2dppx; glass.css keeps 1px as the fallback. corner-shape: squircle beside the existing radii, darwin only.
+  - Files: `src/renderer/src/styles/glass.css`, `src/renderer/src/styles/mac.css`, `tests/renderer/design/mac-guard.test.ts`
+  - Depends on: P9.74
+  - Change:
+    - glass.css borders use var(--hairline-width, 1px); mac.css sets it to 0.5px only under darwin and (resolution >= 2dppx), and 1px under prefers-contrast: more; corner-shape: squircle on .glass, .glass-panel, buttons and dialogs under darwin.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/mac-guard.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: --hairline-width is defined nowhere outside the darwin rule (guard test), so Windows draws 1px as before.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/mac-guard.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): half-point hairlines and squircle corners on the Mac`
+
+- [ ] P9.74b Spring motion for dialogs and a header that frosts only when content scrolls under
+  - Why: OD-142 builds the Mac enhancements catalogue's M-155 (Gentle spring motion for dialogs and panels); M-156 (Header frosts only when content scrolls under). linear() spring timing, @starting-style and allow-discrete for dialogs, toasts and tooltips, darwin only, off under reduced motion. @container scroll-state(stuck: top) for .glass-header, darwin only.
+  - Files: `src/renderer/src/styles/mac.css`, `tests/renderer/design/mac-guard.test.ts`
+  - Depends on: P9.74a
+  - Change:
+    - Dialogs, toasts and tooltips use linear() springs with @starting-style and allow-discrete; .glass-header frosts under @container scroll-state(stuck: top); all off under prefers-reduced-motion.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/mac-guard.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: mac.css only, under darwin (guard test).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/mac-guard.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): spring motion and scroll-aware headers on the Mac`
+
+- [ ] P9.74c Increase Contrast on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-157 (Honour Increase Contrast and Differentiate Without Colour). prefers-contrast: more styles (a parked 03 §8.2 target) and nativeTheme.shouldDifferentiateWithoutColor (electron.d.ts:10005) in a darwin-only 'mac' block of appearance.get's answer. ThemeProvider keeps it outside normaliseAppearance (shared/theme/appearance.ts:113, which drops unknown keys) and, on a Mac, asks appearance.get again on each 'appearance.osChanged', which the main process already sends on nativeTheme 'updated' (ipc/appearance.ts:61-71), so no event changes. Whether 'updated' fires for this setting is a P9.69 line.
+  - Files: `src/renderer/src/styles/mac.css`, `tests/renderer/design/mac-guard.test.ts`
+  - Depends on: P9.74b
+  - Change:
+    - @media (prefers-contrast: more) under darwin: opaque glass, 1px hairlines, darker status text.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/mac-guard.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: mac.css only, under darwin (guard test).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/mac-guard.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): honour Increase Contrast on the Mac`
+
+- [ ] P9.74d Differentiate Without Colour: the main process tells the page
+  - Why: OD-142 builds the Mac enhancements catalogue's M-157 (Honour Increase Contrast and Differentiate Without Colour). M-157's reason is under P9.74c.
+  - Files: `src/shared/contracts/appearance.ts`, `src/main/ipc/appearance.ts`, `tests/main/design/appearance.test.ts`
+  - Depends on: P9.74c
+  - Change:
+    - appearance.get answers { ...prefs, mac?: { differentiateWithoutColor: boolean } }; the mac block is present on darwin only (nativeTheme.shouldDifferentiateWithoutColor, electron.d.ts:10005).
+    - No new event: the job at ipc/appearance.ts:61-71 already emits 'appearance.osChanged' on nativeTheme 'updated'; whether 'updated' fires for this setting is P9.69 line (57).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/design/appearance.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 appearance.get's answer deep-equals today's (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/design/appearance.test.ts
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): tell the page when the Mac asks to differentiate without colour`
+
+- [ ] P9.74e Differentiate Without Colour: the page keeps the flag and follows changes
+  - Why: OD-142 builds the Mac enhancements catalogue's M-157 (Honour Increase Contrast and Differentiate Without Colour). M-157's reason is under P9.74c.
+  - Files: `src/renderer/src/theme/ThemeProvider.tsx`, `src/renderer/src/theme/apply.ts`, `tests/renderer/design/mac-contrast.test.tsx`
+  - Depends on: P9.74d
+  - Change:
+    - ThemeProvider keeps appearance.get's mac block beside the prefs, outside normaliseAppearance (shared/theme/appearance.ts:113-124 drops unknown keys) and outside setPrefs (ThemeProvider.tsx:44-47), so saving a preference never writes it back.
+    - On a Mac, each 'appearance.osChanged' (ThemeProvider.tsx:27) also refetches appearance.get (whose query keeps staleTime: Infinity, line 21), so a change in System Settings reaches the page without a restart.
+    - apply.ts sets html[data-differentiate='true'] from the flag.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/mac-contrast.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac the attribute is never set and osChanged triggers no refetch (tested), so the Windows render and requests are unchanged.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/mac-contrast.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): keep and follow the Mac's differentiate-without-colour setting`
+
+- [ ] P9.74f Differentiate Without Colour: status shapes
+  - Why: OD-142 builds the Mac enhancements catalogue's M-157 (Honour Increase Contrast and Differentiate Without Colour). M-157's reason is under P9.74c.
+  - Files: `src/renderer/src/styles/mac.css`, `tests/renderer/design/mac-guard.test.ts`
+  - Depends on: P9.74e
+  - Change:
+    - Under darwin and [data-differentiate='true'], mac.css underlines warning text, double-underlines danger, and adds the tone's glyph to status chips.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/mac-guard.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: mac.css only, under darwin (guard test).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/mac-guard.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): status shapes when the Mac asks to differentiate without colour`
+
+- [ ] P9.74g A remembered text size on the Mac: stored and applied
+  - Why: OD-142 builds the Mac enhancements catalogue's M-158 (Remembered text size setting in Appearance). An optional textSize in the appearance preferences (settings table, no migration), applied with webContents.setZoomFactor on a Mac only; absent on Windows so its stored JSON and answers don't change.
+  - Files: `src/shared/theme/appearance.ts`, `src/main/ipc/appearance.ts`, `tests/main/design/appearance.test.ts`
+  - Depends on: P9.74f
+  - Change:
+    - AppearancePrefs gains optional textSize 'smaller' | 'default' | 'larger' | 'largest', kept by normaliseAppearance only when valid and absent otherwise.
+    - On darwin appearance.set applies webContents.setZoomFactor(0.9 / 1 / 1.15 / 1.3) on the sender, and appearance.get applies the stored size to the sender too (the page asks for it at start), so it survives a restart.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/design/appearance.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: normaliseAppearance on today's stored JSON returns today's object (no textSize key), and on win32 setZoomFactor is never called (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/design/appearance.test.ts
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): a remembered text size on the Mac`
+
+- [ ] P9.74h A remembered text size on the Mac: the Appearance choice
+  - Why: OD-142 builds the Mac enhancements catalogue's M-158 (Remembered text size setting in Appearance). M-158's reason is under P9.74g.
+  - Files: `src/renderer/src/screens/settings/AppearanceSection.tsx`, `tests/renderer/design/mac-words.test.tsx`
+  - Depends on: P9.74g
+  - Change:
+    - Settings → Appearance shows 'Text size' (four choices) on a Mac only, through useTheme()'s setPrefs as the section's other choices do.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/mac-words.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Not rendered with data-platform win32 (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/mac-words.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(settings): a Text size choice in Appearance on the Mac`
+
+- [ ] P9.74i Tooltips that place themselves on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-160 (Tooltips and pop-ups that place themselves). CSS anchor positioning for Tooltip.tsx on a Mac, with popover='hint' set through a ref (React 18.3 and @types/react 18.3.31 have no popover attribute); Windows keeps the script positioning (lib/design/tooltip.ts).
+  - Files: `src/renderer/src/components/ui/Tooltip.tsx`, `src/renderer/src/lib/design/tooltip.ts`, `tests/renderer/design/components.test.tsx`
+  - Depends on: P9.74h
+  - Change:
+    - On a Mac the tooltip uses anchor-name / position-anchor / position-try-fallbacks, and popover='hint' is set through a ref (element.setAttribute in an effect), since React 18.3.1 and @types/react 18.3.31 have no popover attribute; tooltip.ts's script placement stays for other platforms.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/components.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: With data-platform win32 Tooltip renders the same DOM and calls the same placement (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/components.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): tooltips placed by CSS anchor positioning on the Mac`
+
+- [ ] P9.74j Animated changes between screens on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-151 (Animated changes between screens). document.startViewTransition around route changes in the router store, darwin only and off under reduced motion; theme/apply.ts already uses it for the theme (apply.ts:73-89).
+  - Files: `src/renderer/src/stores/router.ts`, `src/renderer/src/styles/mac.css`, `tests/renderer/router.test.ts`
+  - Depends on: P9.74i
+  - Change:
+    - navigate() wraps the state change in document.startViewTransition on a Mac when reduced motion is off and the API exists; mac.css gives the page area a 180 ms cross-fade.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/router.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac navigate() sets state directly as before (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/router.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(navigation): animated screen changes on the Mac`
+
+- [ ] P9.74k Presenting mode: the state and the prompt
+  - Why: OD-142 builds the Mac enhancements catalogue's M-031 (Presenting mode that hides other clients). Renderer-only: a session-only presenting state, CSS that blurs [data-private] content, a title-bar toggle, and a prompt when window.screen.isExtended turns true (no main event needed). It hides; it does not protect.
+  - Files: `src/renderer/src/lib/presenting.ts`, `src/renderer/src/styles/mac.css`, `tests/renderer/design/presenting.test.tsx`
+  - Depends on: P9.74j
+  - Change:
+    - A session-only store sets html[data-presenting]; mac.css blurs [data-private] under darwin and data-presenting, unblurring inside [data-presenting-show]. When window.screen.isExtended turns true, a toast offers 'Hide other clients while presenting'. It is never stored. It hides; it does not protect.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/presenting.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac the store never sets the attribute and adds no screen listener (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/presenting.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): presenting mode state and prompt on the Mac`
+
+- [ ] P9.74l Presenting mode: the title bar toggle and the bell
+  - Why: OD-142 builds the Mac enhancements catalogue's M-031 (Presenting mode that hides other clients). M-031's reason is under P9.74k.
+  - Files: `src/renderer/src/components/layout/useTitleBar.ts`, `src/renderer/src/components/layout/TitleBarView.tsx`, `tests/renderer/design/presenting.test.tsx`
+  - Depends on: P9.74k
+  - Change:
+    - A title-bar toggle (with Shift-Cmd-P) on a Mac; the notification count and bell list carry data-private.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/presenting.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: With data-platform win32 the title bar renders exactly as before (snapshot).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/presenting.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(shell): a presenting toggle in the Mac title bar`
+
+- [ ] P9.74m Presenting mode: Go to results and table rows
+  - Why: OD-142 builds the Mac enhancements catalogue's M-031 (Presenting mode that hides other clients). M-031's reason is under P9.74k.
+  - Files: `src/renderer/src/components/layout/CommandPalette.tsx`, `src/renderer/src/components/ui/GlassTable.tsx`, `tests/renderer/design/presenting.test.tsx`
+  - Depends on: P9.74l
+  - Change:
+    - Go to results and GlassTable rows carry data-private on a Mac.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/presenting.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: No attribute off a Mac (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/presenting.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(design): presenting mode hides Go to results and table rows on the Mac`
+
+- [ ] P9.74n Presenting mode: the open client stays visible
+  - Why: OD-142 builds the Mac enhancements catalogue's M-031 (Presenting mode that hides other clients). M-031's reason is under P9.74k.
+  - Files: `src/renderer/src/screens/clients/ClientFileScreenView.tsx`, `tests/renderer/design/presenting.test.tsx`
+  - Depends on: P9.74m
+  - Change:
+    - The client file's root carries data-presenting-show on a Mac, so its own tables stay readable.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/presenting.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: No attribute off a Mac (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/presenting.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(clients): the open client stays visible in presenting mode on the Mac`
+
+- [ ] P9.74o An Offline badge in the Mac title bar
+  - Why: OD-142 builds the Mac enhancements catalogue's M-068 (Offline badge and held online checks). Main: the HMRC sync and the Companies House watch skip a background run while net.isOnline() is false on a Mac. Renderer: an 'Offline' badge in the title bar from navigator.onLine, darwin only, which says those checks wait, so the hold is visible. The battery and heat hold (M-060) waits for OD-143.
+  - Files: `src/renderer/src/components/layout/useTitleBar.ts`, `src/renderer/src/components/layout/TitleBarView.tsx`, `tests/renderer/design/offline.test.tsx`
+  - Depends on: P9.74n
+  - Change:
+    - navigator.onLine and the online/offline events drive an 'Offline' badge on a Mac; it says HMRC and Companies House checks wait until the Mac is back online (P9.75h, P9.75i), so the hold is visible.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/offline.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Not rendered off a Mac (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/offline.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(shell): an Offline badge in the Mac title bar`
+
+- [ ] P9.74p Development builds watch for stutters at 120 Hz
+  - Why: OD-142 builds the Mac enhancements catalogue's M-059 (Find and remove stutters at 120 Hz). Development builds only: PerformanceObserver long-animation-frame lines in the console on a Mac.
+  - Files: `src/renderer/src/lib/long-frames.ts`, `src/renderer/src/main.tsx`, `tests/renderer/design/long-frames.test.ts`
+  - Depends on: P9.74o
+  - Change:
+    - In development on a Mac only, a PerformanceObserver on long-animation-frame and event entries logs frames over 16 ms to the console with their script source.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/long-frames.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Not started in a packaged build or off a Mac (tested); main.tsx's diff is one guarded call.
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/long-frames.test.ts
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `chore(renderer): watch for long frames in Mac development builds`
+
+- [ ] P9.74q Page numbers on the invoice and the practice report printed from the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-113 (Page numbers and footer on printed packs). Page numbers go in the main-process documents' own @page rules (invoice-html.ts:47, practice-report.ts:147, recovery-sheet.ts:68, vault-sheet.ts:55, all with bottom margins and rendered by printToPDF with preferCSSPageSize, backup/platform.ts:114), darwin only. The renderer's print.css keeps margin: 0 (print.css:13-15, chosen so a PDF has white margins), so screen prints stay unnumbered.
+  - Files: `src/main/records/work/invoice-html.ts`, `src/main/records/analytics/practice-report.ts`, `tests/main/print/mac-page-numbers.test.ts`
+  - Depends on: P9.74p
+  - Change:
+    - invoiceHtml (invoice-html.ts:47) and practiceReportHtml (practice-report.ts:147): the document's own @page rule (which already keeps a bottom margin) gains @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages) } when its new optional platform argument (default process.platform) is 'darwin'; printToPDF already honours the page's CSS (preferCSSPageSize, backup/platform.ts:114). The renderer's print.css (margin: 0, print.css:13-15, chosen so a PDF has white margins) is untouched, so screen prints stay unnumbered.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/print/mac-page-numbers.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Called with platform 'win32', both return byte-identical HTML to today's (tested against the base's output).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/print/mac-page-numbers.test.ts
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(print): page numbers on the invoice and practice report from the Mac`
+
+- [ ] P9.74r Page numbers on the recovery and vault sheets printed from the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-113 (Page numbers and footer on printed packs). M-113's reason is under P9.74q.
+  - Files: `src/main/security/recovery-sheet.ts`, `src/main/references/vault-sheet.ts`, `tests/main/print/mac-page-numbers.test.ts`
+  - Depends on: P9.74q
+  - Change:
+    - recovery-sheet.ts:68 and vault-sheet.ts:55: the document's own @page rule (which already keeps a bottom margin) gains @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages) } when its new optional platform argument (default process.platform) is 'darwin'; printToPDF already honours the page's CSS (preferCSSPageSize, backup/platform.ts:114). The renderer's print.css (margin: 0, print.css:13-15, chosen so a PDF has white margins) is untouched, so screen prints stay unnumbered.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/print/mac-page-numbers.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Called with platform 'win32', both return byte-identical HTML to today's (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/print/mac-page-numbers.test.ts
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(print): page numbers on the recovery and vault sheets from the Mac`
+
+- [ ] P9.74s Copied tables paste as tables into Mail, Pages and Numbers: the helper and the Data explorer
+  - Why: OD-142 builds the Mac enhancements catalogue's M-106 (Copy tables as real tables). Brought back: two copies are tables. useDataExplorer.ts:155-157 copies pageAsTsv(p) 'with headings, for a spreadsheet', and useOnboardingGapsScreen.ts:140-146 copies tab-separated rows with a heading line 'as a table'. On a Mac both also write a text/html table through ClipboardItem (a sanitized write, which index.ts:465-468 allows); the text/plain stays byte-identical, and off a Mac they call the same copy as today.
+  - Files: `src/renderer/src/lib/copy-table.ts`, `src/renderer/src/screens/data/useDataExplorer.ts`, `tests/renderer/design/copy-table.test.ts`
+  - Depends on: P9.74r
+  - Change:
+    - copyTable(tsv, rows): on a Mac writes a ClipboardItem with text/plain (the same TSV as today, byte for byte) and text/html (a <table> built with textContent, so nothing in a cell is read as markup); off a Mac it calls the same copy as today.
+    - useDataExplorer.ts:155-157 copies pageAsTsv(p) through copyTable.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/copy-table.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac copyTable calls the existing text copy with the same string and never builds a ClipboardItem (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/copy-table.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(data): copied tables paste as tables on the Mac`
+
+- [ ] P9.74t Copied tables paste as tables: the onboarding gaps
+  - Why: OD-142 builds the Mac enhancements catalogue's M-106 (Copy tables as real tables). M-106's reason is under P9.74s.
+  - Files: `src/renderer/src/screens/compliance/useOnboardingGapsScreen.ts`, `tests/renderer/design/copy-table.test.ts`
+  - Depends on: P9.74s
+  - Change:
+    - useOnboardingGapsScreen.ts:140-146 copies its tab-separated rows (with the heading line) through copyTable.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/design/copy-table.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac the copied text is byte-identical to today (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/design/copy-table.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-look`, in /home/user/mac-9i-c, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(compliance): the onboarding gaps copy as a table on the Mac`
+
+- [ ] P9.75 Time the heavy backup steps on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-074 (Run heavy jobs on spare processor cores); M-058 (Encrypt new backup documents on several cores, folded into M-074); M-073 (Run backup and restore checks in the background, folded into M-074). Measure first, as the item says: on a Mac the backup's documents loop, quick_check, the restore's integrity_check and the workbook read write their durations to the log; P9.69 records them; workers or a utility process are filed as lettered tasks only for a step over 2 s.
+  - Files: `src/main/backup/create.ts`, `tests/main/backup/engine.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - On darwin the log gets 'timing: backup documents 1,234 files in 4.2 s' (the documents loop) and 'timing: quick_check 0.8 s' (create.ts:274); the order of entries and the read-back check are untouched.
+    - The restore's integrity checks (restore.ts:156, 346) are timed by P9.75k, after fix/key-and-temp-store's P1.20c, which changes restore.ts, reaches the integration branch.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/backup/engine.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 no timing line is written (tested with a log stand-in).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/backup/engine.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `chore(backup): time the heavy backup steps on the Mac`
+
+- [ ] P9.75a Time the workbook read on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-074 (Run heavy jobs on spare processor cores); M-071 (Read imported workbooks in a background process, folded into M-074). M-074's reason is under P9.75.
+  - Files: `src/main/import/core/xlsx.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P9.75
+  - Change:
+    - readWorkbook logs 'timing: workbook read <n> sheets in <s> s' on darwin.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/import/workbook.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: No line on win32 (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/import/workbook.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `chore(import): time the workbook read on the Mac`
+
+- [ ] P9.75b Mac workbooks: 1904 dates in date cells, Excel lock files and Numbers files
+  - Why: OD-142 builds the Mac enhancements catalogue's M-111 (Mac workbooks: 1904 dates, lock files, Numbers); M-096 (Sheets that drop below the app's title bar); M-120 (The Mac's own open and save windows, folded into M-096). Narrowed: a made-up 1904-date workbook proves the date-formatted cells, which exceljs corrects for date1904; bare numeric serials still go through normalise.ts:37-40's fixed 1899-12-30 epoch on every platform, and correcting them is a Windows change too, so it is on OD-143's list. On a Mac the import refuses '~$' Excel lock files and .numbers files with plain sentences. M-096's reason is under P9.71a.
+  - Files: `src/main/import/platform.ts`, `tests/main/import/workbook.test.ts`
+  - Depends on: P9.75a
+  - Change:
+    - A workbook made in the test with date1904 reads the same dates in its date-formatted cells as its 1900 twin (exceljs corrects those). Bare numeric serials still go through normalise.ts:37-40's fixed 1899-12-30 epoch on every platform; correcting them changes Windows too, so it is on OD-143's list.
+    - On darwin a chosen '~$…' file is refused ('That is Excel's lock file; choose the workbook itself') and a .numbers file ('Export it from Numbers as an Excel workbook first'); the open dialog (import/platform.ts:33) gets a message line.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/import/workbook.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The 1904 test runs everywhere and pins today's reading; the refusals and the message line are darwin only (win32 cases deep-equal today's dialog options).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/import/workbook.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(import): Mac workbooks: 1904 date cells, lock files and Numbers`
+
+- [ ] P9.75c Instant APFS copies of the database
+  - Why: OD-142 builds the Mac enhancements catalogue's M-061 (Instant APFS clone copies of the database). On darwin snapshotDatabase (backup/database-copy.ts:92-99) copies with execFileSync('/bin/cp', ['-c', source, target]) (clonefile(2)), falling back to copyFileSync on any error; copyBeforeMigrations (startup/database.ts:122-133) already calls snapshotDatabase, so it needs no change. Node's COPYFILE_FICLONE would do nothing on macOS: libuv 1.52.1 defines FICLONE only under __linux__ (fs.c:58-63, 1357).
+  - Files: `src/main/backup/database-copy.ts`, `tests/main/backup/engine.test.ts`
+  - Depends on: P9.75b
+  - Change:
+    - On darwin snapshotDatabase (database-copy.ts:92-99) copies with execFileSync('/bin/cp', ['-c', source, target]) (clonefile(2)); any error falls back to copyFileSync, and the encryption check after the copy stays. copyBeforeMigrations (startup/database.ts:122-133) already calls snapshotDatabase, so that file is not touched.
+    - Not COPYFILE_FICLONE: libuv 1.52.1 defines FICLONE only under __linux__, so Node's flag would copy normally on macOS.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/backup/engine.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 copyFileSync is called with the same two arguments as today and no process is started (tested with spies).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/backup/engine.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `perf(backup): instant APFS copies of the database on the Mac`
+
+- [ ] P9.75d Keep the Mac awake during a backup
+  - Why: OD-142 builds the Mac enhancements catalogue's M-063 (Keep the Mac awake during long jobs). powerSaveBlocker 'prevent-app-suspension' (electron.d.ts:11110) around backup, restore and import, darwin only, stopped in finally. It holds off idle sleep only; it adds no behaviour on lock, sleep or lid close (OD-139).
+  - Files: `src/main/system/keep-awake.ts`, `src/main/backup/create.ts`, `tests/main/system-keep-awake.test.ts`
+  - Depends on: P9.75c
+  - Change:
+    - whileAwake(fn, platform): powerSaveBlocker.start('prevent-app-suspension') before, stop(id) in finally (errors included); makeBackup runs inside it. It holds off idle sleep only; nothing new on lock, sleep or lid close (OD-139).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/system-keep-awake.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 whileAwake runs fn without touching powerSaveBlocker (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/system-keep-awake.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): keep the Mac awake during a backup`
+
+- [ ] P9.75e Keep the Mac awake during a workbook import
+  - Why: OD-142 builds the Mac enhancements catalogue's M-063 (Keep the Mac awake during long jobs). M-063's reason is under P9.75d.
+  - Files: `src/main/ipc/import.ts`, `tests/main/system-keep-awake.test.ts`
+  - Depends on: P9.75d
+  - Change:
+    - The workbook import runs inside whileAwake. The restore follows in P9.75k.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/system-keep-awake.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Same win32 proof as P9.75d.
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/system-keep-awake.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(import): keep the Mac awake during a workbook import`
+
+- [ ] P9.75f Plain messages for backups to a card or external drive
+  - Why: OD-142 builds the Mac enhancements catalogue's M-105 (Backups to SD card or external drive). M-105's reason is under P9.72k.
+  - Files: `src/main/backup/create.ts`, `tests/main/backup/engine.test.ts`
+  - Depends on: P9.75e
+  - Change:
+    - On darwin, for a target under /Volumes/, ENOSPC → 'The drive is full', ENOENT/EIO → 'The drive was removed or stopped answering', EROFS → 'The drive is read-only'; a finished backup there adds 'Eject the drive in Finder before you unplug it.'
+  - Acceptance:
+    - The change works as described, proved by `tests/main/backup/engine.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 errors keep today's messages (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/backup/engine.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): plain messages for backups to removable drives on the Mac`
+
+- [ ] P9.75g When background checks wait on a Mac: offline
+  - Why: OD-142 builds the Mac enhancements catalogue's M-068 (Offline badge and held online checks). M-068's reason is under P9.74o.
+  - Files: `src/main/system/mac-conditions.ts`, `tests/main/system-mac-conditions.test.ts`
+  - Depends on: P9.75f
+  - Change:
+    - holdBackground(facts, platform): 'offline' on darwin when net.isOnline() is false, otherwise null. The battery and heat hold waits for OD-143 (M-060). Backups never use it.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/system-mac-conditions.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: holdBackground on win32 is always null (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/system-mac-conditions.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(jobs): background checks wait while the Mac is offline`
+
+- [ ] P9.75h The HMRC background sync waits while the Mac is offline
+  - Why: OD-142 builds the Mac enhancements catalogue's M-068 (Offline badge and held online checks). M-068's reason is under P9.74o.
+  - Files: `src/main/integrations/hmrc/sync/schedule.ts`, `src/main/ipc/hmrc.ts`, `tests/main/integrations/hmrc/schedule.test.ts`
+  - Depends on: P9.75g
+  - Change:
+    - ScheduleDeps (schedule.ts:453) gains mayRunNow?: () => boolean, defaulting to true; a held run logs one line and retries at the next tick; a sync started by hand never waits.
+    - ipc/hmrc.ts passes () => holdBackground(…) === null to the schedule it makes.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/integrations/hmrc/schedule.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: Without mayRunNow the schedule runs exactly as today, and on win32 holdBackground is null (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/integrations/hmrc/schedule.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(hmrc): the background sync waits while the Mac is offline`
+
+- [ ] P9.75i The Companies House watch waits while the Mac is offline
+  - Why: OD-142 builds the Mac enhancements catalogue's M-068 (Offline badge and held online checks). M-068's reason is under P9.74o.
+  - Files: `src/main/integrations/companies-house/service.ts`, `tests/main/integrations/service.test.ts`
+  - Depends on: P9.75h
+  - Change:
+    - The watch's background look() (service.ts:189-191, runCheck(false)) asks holdBackground first through an optional deps.mayRunNow defaulting to true; a held look logs one line and the next one tries again; a check started by hand (runCheck(true)) never waits.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/integrations/service.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 the run is unchanged (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/integrations/service.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(companies-house): the watch waits while the Mac is offline`
+
+- [ ] P9.75j The health check rests while the Mac window is hidden
+  - Why: OD-142 builds the Mac enhancements catalogue's M-070 (Quieter background timers while hidden or locked). Only the hidden/minimised half: on a Mac the 60-second 'system.health' job skips ticks while the main window is minimised or hidden (jobs.ts mayRunNow); the idle sign-out and the lease refresh stay exact. The lock-screen half is dropped by OD-139 (a).
+  - Files: `src/main/jobs.ts`, `tests/main/jobs.test.ts`
+  - Depends on: P9.75i
+  - Change:
+    - On darwin mayRunNow (jobs.ts:63) skips 'system.health' ticks while the main window is minimised or hidden (getMainWindow imported lazily, as backup/platform.ts:55 does, so index.ts is not touched); every other job, the idle sign-out and the lease refresh run as today.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/jobs.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 mayRunNow's answer is unchanged for every job (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/jobs.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `perf(jobs): rest the health check while the Mac window is hidden`
+
+- [ ] P9.75k Time the restore and keep the Mac awake during it
+  - Why: OD-142 builds the Mac enhancements catalogue's M-074 (Run heavy jobs on spare processor cores); M-073 (Run backup and restore checks in the background, folded into M-074); M-063 (Keep the Mac awake during long jobs). M-074's reason is under P9.75. M-063's reason is under P9.75d.
+  - Files: `src/main/backup/restore.ts`, `tests/main/backup/restore-mac.test.ts`
+  - Depends on: P9.75j, fix/key-and-temp-store (OD-141) merged into the integration branch, and the integration branch then merged into this lane (never that branch itself): P1.20c changes restore.ts (OD-141)
+  - Change:
+    - On darwin the restore's integrity checks (restore.ts:156, 346) write 'timing: integrity_check <s> s' lines, and the restore runs inside whileAwake.
+    - A new test file, so tests/main/backup/startup-and-system.test.ts, which P1.20c changes, is not touched.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/backup/restore-mac.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 no timing line is written and powerSaveBlocker is never touched (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/backup/restore-mac.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(backup): time the restore and keep the Mac awake during it`
+
+- [ ] P9.75l Database saves reach the Mac's SSD, and query statistics stay fresh
+  - Why: OD-142 builds the Mac enhancements catalogue's M-066 (Make database saves truly reach the SSD); M-062 (Keep database query statistics fresh). PRAGMA checkpoint_fullfsync = ON (and fullfsync in network-folder mode), darwin only, in applyConnectionPragmas; after fix/key-and-temp-store lands. PRAGMA optimize=0x10002 after migrations and plain optimize at close, darwin only, in connection.ts, proved off darwin by a statement log that shows no optimize. Built after fix/key-and-temp-store's P6.2b (OD-141) reaches the integration branch, since it edits the same applyConnectionPragmas.
+  - Files: `src/main/db/connection.ts`, `tests/main/connection.test.ts`
+  - Depends on: P9.75k, fix/key-and-temp-store (OD-141) merged into the integration branch, and the integration branch then merged into this lane (never that branch itself): P6.2b adds temp_store = MEMORY to applyConnectionPragmas (OD-141)
+  - Change:
+    - On darwin applyConnectionPragmas sets checkpoint_fullfsync = ON (and fullfsync = ON in network-folder mode); after migrations PRAGMA optimize=0x10002; at close PRAGMA optimize.
+    - The test records every statement run on the connection: on win32 the log has no optimize and no fullfsync statement, and the pragma list is exactly the one P6.2b leaves.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/connection.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: The statement log on win32 equals the base's (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/connection.test.ts
+  - Branch: `feat/mac-9i-performance`, in /home/user/mac-9i-d, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `perf(db): full fsync and fresh statistics on the Mac`
+
+- [ ] P9.76 A Mac notification helper: quiet unless urgent, and one fallback
+  - Why: OD-142 builds the Mac enhancements catalogue's M-133 (A clear rule for when sounds play); M-135 (Show missed notifications inside the app). On a Mac, shell.beep() when an IPC handler refuses an action (forbidden or read-only), and notifications silent except danger ones; no new setting. Notification 'failed' (electron.d.ts:10367) and isSupported() false lead, once a run, to one notice in the status banner, from one flag in mac-notify.ts that the deadline and licence notices share; the bell already lists deadline notices in the app. OD-136's graceful-degradation rule.
+  - Files: `src/main/app/mac-notify.ts`, `tests/main/app/mac-notify.test.ts`
+  - Depends on: P9.70
+  - Change:
+    - macNotificationOptions(severity, platform): on darwin { silent: severity !== 'danger' }; elsewhere {}. No groups and no second line: they wait for OD-143 (M-134, M-136).
+    - notificationsMissing(platform): on darwin, the first 'failed' event or isSupported() false in a run sets one module flag and adds one start-up notice (app/notices.ts addStartupNotice) saying macOS isn't showing AETERNA CRM's notices and the bell still lists them; later calls do nothing.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/mac-notify.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: macNotificationOptions(…, 'win32') deep-equals {} and notificationsMissing('win32') adds nothing (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/mac-notify.test.ts
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(notifications): a Mac notification helper with one fallback`
+
+- [ ] P9.76a Deadline notices use the Mac helper, and a click brings the app forward
+  - Why: OD-142 builds the Mac enhancements catalogue's M-133 (A clear rule for when sounds play); M-135 (Show missed notifications inside the app); M-089 (Come back to the front after browser sign-in). M-133's reason is under P9.76. M-135's reason is under P9.76. M-089's reason is under P9.71g.
+  - Files: `src/main/services/notifier.ts`, `tests/main/insights/notifier.test.ts`
+  - Depends on: P9.76
+  - Change:
+    - notifier.ts:68 builds new Notification({ title, body, ...macNotificationOptions(notice.severity) }) and calls notificationsMissing on 'failed' or when isSupported() is false; a click on darwin calls app.focus({ steal: true }) before the existing restore, show and focus (notifier.ts:58).
+  - Acceptance:
+    - The change works as described, proved by `tests/main/insights/notifier.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 the Notification options are exactly { title, body } and the click path is unchanged (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/insights/notifier.test.ts
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(notifications): quiet deadline notices and the fallback on the Mac`
+
+- [ ] P9.76b Licence notices use the Mac helper
+  - Why: OD-142 builds the Mac enhancements catalogue's M-133 (A clear rule for when sounds play); M-135 (Show missed notifications inside the app). M-133's reason is under P9.76. M-135's reason is under P9.76.
+  - Files: `src/main/licence/startup.ts`, `tests/main/licence/boot.test.ts`
+  - Depends on: P9.76a
+  - Change:
+    - The desktop notifier set at licence/startup.ts:49 uses the helper the same way, sharing the one flag. The backup notice (backup/platform.ts:133-136, lane A) keeps its isSupported() check and no fallback.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/licence/boot.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 the options are exactly { title, body } (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/licence/boot.test.ts
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(licence): quiet licence notices and the fallback on the Mac`
+
+- [ ] P9.76c The Mac alert sound when an action is refused
+  - Why: OD-142 builds the Mac enhancements catalogue's M-133 (A clear rule for when sounds play). M-133's reason is under P9.76.
+  - Files: `src/main/ipc/registry.ts`, `tests/main/registry.test.ts`
+  - Depends on: P9.76b
+  - Change:
+    - On darwin, when a handler throws UserFacingError with kind forbidden or read_only, the registry calls shell.beep() once before answering.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/registry.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 shell.beep is never called (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/registry.test.ts
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(ipc): the Mac alert sound for a refused action`
+
+- [ ] P9.76d Read whether FileVault is on
+  - Why: OD-142 builds the Mac enhancements catalogue's M-026 (FileVault reminder in the health check). Security -> Overview gains a Mac-only disk-encryption tile from /usr/bin/fdesetup status, read once with execFileSync and a short timeout and cached, so securityOverview (records/analytics/security.ts:220) stays synchronous. SecurityOverview has fixed tiles (contracts/analytics.ts:329), so an optional field. Advice only.
+  - Files: `src/main/app/filevault.ts`, `tests/main/app/filevault.test.ts`
+  - Depends on: P9.76c
+  - Change:
+    - fileVaultState(run = execFileSync): '/usr/bin/fdesetup status' once with a 2-second timeout, cached for the run; 'on' for 'FileVault is On.', 'off' for 'FileVault is Off.', 'unknown' otherwise (a standard account may get no answer). Synchronous, so securityOverview stays synchronous.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/filevault.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 it returns 'not-mac' without running anything (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/filevault.test.ts
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(security): read whether FileVault is on`
+
+- [ ] P9.76e A disk-encryption tile in Security → Overview on the Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-026 (FileVault reminder in the health check). M-026's reason is under P9.76d.
+  - Files: `src/shared/contracts/analytics.ts`, `src/main/records/analytics/security.ts`, `tests/main/analytics/security.test.ts`
+  - Depends on: P9.76d
+  - Change:
+    - SecurityOverview (contracts/analytics.ts:329) gains optional disk: SecurityTile, present on darwin only: good when on; 'needs a look' when off ('Turn on FileVault in System Settings → Privacy & Security'); unknown says it couldn't be read. Advice only; it never blocks.
+    - securityOverview (security.ts:220) stays synchronous; tests/main/app/cross-domain.test.ts:66,69 still call it that way.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/analytics/security.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 securityOverview's answer has no disk key and deep-equals today's (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/analytics/security.test.ts
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(security): a disk-encryption tile on the Mac`
+
+- [ ] P9.76f Show the disk-encryption tile
+  - Why: OD-142 builds the Mac enhancements catalogue's M-026 (FileVault reminder in the health check). M-026's reason is under P9.76d.
+  - Files: `src/renderer/src/screens/security/OverviewTabView.tsx`, `tests/renderer/analytics/reports-security.test.tsx`
+  - Depends on: P9.76e
+  - Change:
+    - OverviewTabView renders the disk tile when present, beside the database tile.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/analytics/reports-security.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Without the key the view renders as before (snapshot).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/analytics/reports-security.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(security): show the disk-encryption tile`
+
+- [ ] P9.76g Clear the authenticator set-up link from the clipboard after copying
+  - Why: OD-142 builds the Mac enhancements catalogue's M-023 (Clear the authenticator set-up link after copying). useTotpSetup.ts:147 copies the otpauth link and never clears it. On a Mac a timer clears the clipboard after CLIPBOARD_CLEAR_SECONDS (30) unconditionally: the page can't read the clipboard (index.ts:465-468 allows only clipboard-sanitized-write), so usePracticeKit's copySecret (135-145) already ends in its unconditional clear. Mac-only so Windows keeps today's copy.
+  - Files: `src/renderer/src/screens/security/useTotpSetup.ts`, `tests/renderer/auth/totp.test.tsx`
+  - Depends on: P9.76f
+  - Change:
+    - On a Mac, after copying the otpauth link (copyLink, useTotpSetup.ts:144-150), the clipboard is cleared after CLIPBOARD_CLEAR_SECONDS (30) unconditionally, as usePracticeKit's copySecret ends (usePracticeKit.ts:135-145): the page can't read the clipboard to compare (index.ts:465-468 allows only clipboard-sanitized-write). The toast says 'The clipboard is cleared in 30 seconds'.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/auth/totp.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Off a Mac the copy and its toast are exactly as today and no timer is set (tested).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/auth/totp.test.tsx
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(security): clear the copied authenticator link on the Mac`
+
+- [ ] P9.76h Enter a licence key on the Mac without macOS's paste alert
+  - Why: OD-142 builds the Mac enhancements catalogue's M-029 (Paste a licence key without a paste alert). The licence 'Paste key' button reads the clipboard in the main process (ipc/licence.ts:94-97), which raises macOS's paste alert; on a Mac the button is left out and the box says Press Command-V.
+  - Files: `src/renderer/src/components/licence/useKeyEntry.ts`, `src/renderer/src/components/licence/KeyEntryView.tsx`, `tests/renderer/licence/key-entry.test.tsx`
+  - Depends on: P9.76g
+  - Change:
+    - On a Mac the 'Paste key' button isn't offered (it reads the clipboard in the main process, ipc/licence.ts:94-97); the box's hint says 'Press ⌘V to paste the key.'
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/licence/key-entry.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: With data-platform win32 the button and its words are unchanged (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/licence/key-entry.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(licence): no paste alert when entering a key on the Mac`
+
+- [ ] P9.76i Tell the Assistant settings how much memory the Mac has
+  - Why: OD-142 builds the Mac enhancements catalogue's M-173 (Suggest a larger Assistant model by memory); M-170 (Faster, larger local Assistant on Apple silicon, folded into M-173); M-076 (Size caches and workers from the Mac's memory, folded into M-173). assistant.settings gains the Mac's memory (os.totalmem) on darwin, and Settings -> Assistant suggests a larger local model above 32 GB as advice; the practice keeps one model name.
+  - Files: `src/shared/contracts/integrations.ts`, `src/main/ipc/integrations.ts`, `tests/main/integrations/assistant.test.ts`
+  - Depends on: P9.76h
+  - Change:
+    - AssistantSettings gains optional macMemoryGb (os.totalmem, rounded), present on darwin only.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/integrations/assistant.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: On win32 assistant.settings' answer deep-equals today's (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/integrations/assistant.test.ts
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(assistant): the Mac's memory in the Assistant settings`
+
+- [ ] P9.76j Suggest a larger local model on a Mac with plenty of memory
+  - Why: OD-142 builds the Mac enhancements catalogue's M-173 (Suggest a larger Assistant model by memory). M-173's reason is under P9.76i.
+  - Files: `src/renderer/src/screens/settings/useAssistantSection.ts`, `src/renderer/src/screens/settings/AssistantSectionView.tsx`, `tests/renderer/integrations/assistant.test.tsx`
+  - Depends on: P9.76i
+  - Change:
+    - Above 32 GB a line under the model field suggests a larger model by name as advice; the practice keeps one model name, and nothing is pulled without the person's click.
+  - Acceptance:
+    - The change works as described, proved by `tests/renderer/integrations/assistant.test.tsx` (a new file where it doesn't exist yet).
+    - Windows unchanged: Without macMemoryGb nothing is rendered (tested).
+    - At most three code files (this task: 3), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/renderer/integrations/assistant.test.tsx; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `feat(assistant): suggest a larger local model on a Mac with plenty of memory`
+
+- [ ] P9.76k A fresh HMRC device id after moving to a new Mac
+  - Why: OD-142 builds the Mac enhancements catalogue's M-184 (Moving to a new Mac safely). The HMRC device id file (hmrc/platform.ts:294) moves with ~/Library to a new Mac; on darwin the ioreg UUID is stored beside it and a mismatch makes a fresh device id (never on a macOS update, which keeps the UUID); guide page.
+  - Files: `src/main/integrations/hmrc/platform.ts`, `tests/main/integrations/hmrc/platform.test.ts`
+  - Depends on: P9.76j
+  - Change:
+    - On darwin readOrMakeDeviceId (hmrc/platform.ts:294) keeps the ioreg IOPlatformUUID (licence/machine.ts's reader) in '<device-id path>.machine'; when it differs from this Mac's, a new device id is made and logged; a macOS update keeps the UUID, so it keeps the id.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/integrations/hmrc/platform.test.ts` (a new file where it doesn't exist yet).
+    - Windows unchanged: deviceIdPath and readOrMakeDeviceId on win32 behave exactly as today (existing cases plus one win32 pin).
+    - At most three code files (this task: 2), none owned by another 9I lane.
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/integrations/hmrc/platform.test.ts
+  - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `fix(hmrc): a fresh device id after moving to a new Mac`
+
+- [ ] P9.77 The Mac guide pages for 9I
+  - Why: OD-142 builds the Mac enhancements catalogue's M-025 (Fewer traces of opened client documents); M-033 (Stronger login Keychain from macOS 26.4); M-103 (A Mac beside Windows on the shared folder); M-119 (Scan papers with an iPhone into Finder); M-121 (Time Machine copies of the data folder); M-129 (Open AETERNA when the office display is plugged in, folded into M-109); M-171 (Keep AETERNA out of Siri and suggestions (Excluded Apps)); M-172 (Say in the guide what Apple Intelligence can see); M-183 (First-open instructions for the unsigned build); M-184 (Moving to a new Mac safely); M-188 (What to expect at every update). M-025's reason is under P9.72n. Guide sentence only (moving Mac goes through the recovery sheet or a backup). Guide (DSDontWriteNetworkStores) and a P9.59 line; no code until P9.59's pass with the Mac on the NAS (A14) shows stray '.DS_Store'/'._' files or NFC name trouble. M-119's reason is under P9.70. Guide words only (Time Machine copies ~/Library/Application Support; the key stays wrapped). Guide text only (Excluded Apps in Siri settings). Guide text only, consistent with OD-137 (a). Guide only: first open of the ad hoc app (Open Anyway), now permanent under OD-136 (c). M-184's reason is under P9.76k. M-188's reason is under P9.72a.
+  - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md`, `docs/INSTALLING.md`, `docs/RELEASING.md` — documentation only
+  - Depends on: P9.70
+  - Change:
+    - USER-GUIDE: a Mac chapter: right-click menu, Go menu, Dock, swipe, links, opening a backup from Finder, scanning with an iPhone (Continuity Camera) and the scan inbox, presenting mode, text size, copied tables.
+    - ADMIN-GUIDE: FileVault, where opened documents leave traces (Recents, Quick Look, Preview), what Apple Intelligence can see and Excluded Apps (OD-137 (a)), Time Machine, moving to a new Mac (the recovery sheet or a backup; the HMRC device id), removing AETERNA from a Mac, the network folder from a Mac (DSDontWriteNetworkStores).
+    - INSTALLING: first open of the ad hoc app (Open Anyway) and 'After each update' (Keychain Always Allow, notifications, folders), permanent under OD-136 (c).
+    - RELEASING §3b: the checklist lines (31) onward.
+  - Acceptance:
+    - Windows unchanged: Documents only.
+  - Verify: npm run gate (typecheck, lint and the related tests)
+  - Branch: `docs/mac-9i-guides`, cut from `docs/mac-9i-records`' head after P9.70's review
+  - Commit: `docs(guides): the Mac guide pages for block 9I`
 
 ## Parked until Phases 1 and 2 are complete
 
@@ -17853,12 +19401,12 @@ New capabilities. None may start before P2.53 is ticked (`CLAUDE.md`); each then
 | Full-text search (FTS5) for the lists | R-05 (offered as an alternative to `LIKE`) | P2.13–P2.19 keep today's word search; FTS5 would change matching |
 | Client fee on the client itself, if OD-8 chooses (b) | GAP-07 | Only if the owner wants a fee outside services |
 | Mica or Acrylic window material | `03_UI_Spec.md` §10 (minor list); `PALETTES.md` §8.3 | A refinement, not a defect |
-| The Mac window material (vibrancy, Liquid Glass's materials) | 9G's design (turned down); the owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | The glass's contrast is validated over the in-app backdrop (03 §2.9); a system material would change it. The owner's yes or no |
+| The Mac window material (vibrancy, Liquid Glass's materials) | 9G's design (turned down); the owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | The glass's contrast is validated over the in-app backdrop (03 §2.9); a system material would change it. The owner's yes or no *(11 Dec 2026, OD-140 (b))* P9.69 line (80) asks for his yes or no |
 | A layered Mac icon (Icon Composer) for macOS 26 and 27's icon styles | 9G's design (turned down); the owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | P9.69 line 16 shows how the .icns looks in Default, Dark, Clear and Tinted first; the owner's yes or no |
-| A link scheme (`aeterna://` opened from outside the app, Shortcuts or another app) | The owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | The app scheme answers only the app's own page today; opening it from outside needs a design and a security review. The owner's yes or no |
-| Writing Tools in the app's text boxes | The owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | P9.69 line 28 records what macOS offers; whether client text may reach it is the owner's decision |
-| Remembering the window's size and place | 9G's design (turned down: new stored state); the owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | Reopened as the owner's decision: his Mac drives up to four external displays, and Electron 44 (25 Aug 2026) has it built in, experimental, not in the installed 42.11.18 |
-| `prefers-contrast: more` styles | `03_UI_Spec.md` §8.2 (target) | |
+| A link scheme (`aeterna://` opened from outside the app, Shortcuts or another app) | The owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | The app scheme answers only the app's own page today; opening it from outside needs a design and a security review. The owner's yes or no *(11 Dec 2026, OD-142)* Built for a Mac as its own scheme, `aeterna-crm://client/<n>` and `aeterna-crm://deadline/<n>`, navigation only and nothing while signed out (P9.72e, P9.72f), with the security review in P9.72e's note; this row is no longer parked |
+| Writing Tools in the app's text boxes | The owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | P9.69 line 28 records what macOS offers; whether client text may reach it is the owner's decision *(11 Dec 2026, OD-137 (a), OD-142)* Kept out: the owner said no; the right-click menu never passes the frame Writing Tools needs (P9.71), and lines (28) and (32) record what macOS offers by itself |
+| Remembering the window's size and place | 9G's design (turned down: new stored state); the owner's update of 10 Dec 2026 *(11 Dec 2026, P9.68f)* | Reopened as the owner's decision: his Mac drives up to four external displays, and Electron 44 (25 Aug 2026) has it built in, experimental, not in the installed 42.11.18 *(11 Dec 2026, OD-140 (b))* The owner chooses after looking at the 9G build: P9.69 line (80) |
+| `prefers-contrast: more` styles | `03_UI_Spec.md` §8.2 (target) || *(11 Dec 2026, OD-142)* Built on a Mac only (P9.74c, with Differentiate Without Colour in P9.74d to P9.74f); still parked for Windows, which stays as it is. Was: empty |
 | A consumer for the diverging chart tokens | `03_UI_Spec.md` §10 (minor list) | |
 | Signed, notarised macOS release | `electron-builder.yml` `mac:` (`hardenedRuntime`, `notarize`); `build.yml` `mac` job (`if: false`) | Needs A13. Block 9G builds the Apple-silicon app now, signed ad hoc for the owner's own Mac (OD-132); a buyer gets it only once signed and notarised (07 §42.4). *(9 Dec 2026)* Was: "macOS release", "`electron-builder.yml`; `build.yml` `mac` job (`if: false`)", "Needs a Mac release decision and Apple credentials" |
 | Touch ID on the Mac | OD-133 ((b), 11 Dec 2026: unlock after the idle lock only, opt-in, built in 9G; this row is no longer parked; was "OD-133 (open)"); `systemPreferences.canPromptTouchID()` and `promptTouchID()`, on a Mac only | Waits for the owner's answer to OD-133, and, if (b) or (c), for A13, so that the signature, and with it the Keychain's trust, stays the same across updates |
