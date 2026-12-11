@@ -14,7 +14,9 @@
  * client present. Stored logins and the client's permission are for
  * managers and partners only, so staff, assigned or not, are refused them.
  * The follow-up check reminds whoever looks after the client, not an author
- * it has moved from (P1.46a). Made-up data only.
+ * it has moved from (P1.46a). A Mac's drag out of the window
+ * (documents.startDrag, P9.73d) runs with mac-documents.ts's seam set to a
+ * Mac and a stand-in for Electron. Made-up data only.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -28,6 +30,7 @@ import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { followUpNotices } from '@main/records/comms/communications'
+import { NOT_ON_THIS_COMPUTER, setMacDocumentsShell, type MacDocumentsShell } from '@main/records/comms/mac-documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { resetVault, setVaultKdf } from '@main/references/vault'
 import { OUTSIDER, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
@@ -47,6 +50,7 @@ afterEach(() => {
   clearJobs()
   clearSessionBindings()
   setCommsPlatform(null)
+  setMacDocumentsShell(null)
   resetVault()
 })
 
@@ -109,6 +113,12 @@ async function stored(k: ScopeKit, d: Desk = desk()): Promise<number> {
   const { added } = await seed(k, 'documents.add', { clientId: k.clientId, category: 'accounts' })
   if (added.length !== 1) throw new Error('The document wasn’t stored.')
   return added[0].id
+}
+
+/** A Mac's Electron for a drag out of the window (P9.73d): an icon for any file, and a window that takes the drag. */
+const macDrag: MacDocumentsShell = {
+  fileIcon: async () => ({ isEmpty: () => false, toDataURL: () => 'data:image/png;base64,' }),
+  sender: async () => ({ startDrag: () => undefined })
 }
 
 /** An EORI number in the client's further references. */
@@ -222,6 +232,14 @@ proveClientScoping({
   'documents.update': { arrange: async (k) => ({ id: await stored(k), values: { note: 'Made-up note: signed copy to follow' } }), shows: 'refused' },
   // A record the practice must keep: partners only.
   'documents.delete': { arrange: async (k) => ({ id: await stored(k) }), shows: 'refused', minRole: 'partner' },
+  // A Mac only (P9.73d): run as on a Mac, so the roles that may see the client drag it out.
+  'documents.startDrag': {
+    arrange: async (k) => {
+      setMacDocumentsShell(macDrag, 'darwin')
+      return { id: await stored(k) }
+    },
+    shows: 'refused'
+  },
 
   // ── The practice page: staff see only their own clients' authorisations waiting ──
   'practice.overview': {
@@ -463,5 +481,48 @@ describe('a member of staff turned away', () => {
     expect(await bodies('manager')).toEqual(['A meeting with Alder Scoping Ltd on 2 Nov 2026 — follow-up due today.'])
     expect(await bodies('outsider')).toEqual(['A call with Alder Scoping Ltd on 2 Nov 2026 — follow-up 1 day overdue.'])
     expect(await bodies('staff')).toEqual([])
+  })
+})
+
+describe('dragging a document out on a Mac (P9.73d)', () => {
+  it('drags the document’s copy from the calling window for those who may see the client, and answers unavailable on Windows before looking it up', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const d = desk()
+    const id = await stored(k, d)
+    const asked: string[] = []
+    const dragged: Array<{ senderId: number; file: string }> = []
+    const mac: MacDocumentsShell = {
+      fileIcon: async (path) => {
+        asked.push(`icon ${path}`)
+        return { isEmpty: () => false, toDataURL: () => 'data:image/png;base64,' }
+      },
+      sender: async (senderId) => {
+        asked.push(`sender ${senderId}`)
+        return { startDrag: (item) => void dragged.push({ senderId, file: item.file }) }
+      }
+    }
+    const call = async (who: Caller, req: Req<'documents.startDrag'>): Promise<string> => {
+      k.signInAs(who)
+      const r = await k.ipc.call('documents.startDrag', req)
+      return r.ok ? 'dragged' : `${r.error.code}: ${r.error.message}`
+    }
+    setMacDocumentsShell(mac, 'darwin')
+    expect(await call('outsider', { id })).toMatch(/^forbidden/)
+    expect(asked).toEqual([])
+    expect(await call('staff', { id })).toBe('dragged')
+    expect(dragged).toEqual([{ senderId: k.ipc.senderId, file: dragged[0].file }])
+    expect(asked).toEqual([`sender ${k.ipc.senderId}`, `icon ${dragged[0].file}`])
+    // On Windows the channel answers unavailable before the document is looked up, even one that doesn't exist.
+    asked.length = 0
+    setMacDocumentsShell(mac, 'win32')
+    for (const req of [{ id }, { id: id + 999 }]) expect(await call('partner', req)).toBe(`unavailable: ${NOT_ON_THIS_COMPUTER}`)
+    if (process.platform !== 'darwin') {
+      setMacDocumentsShell(null)
+      expect(await call('partner', { id })).toBe(`unavailable: ${NOT_ON_THIS_COMPUTER}`)
+    }
+    expect(asked).toEqual([])
+    expect(dragged).toHaveLength(1)
+    expect({ opened: d.platform.openedPaths, shown: d.platform.shown }).toEqual({ opened: [], shown: [] })
   })
 })

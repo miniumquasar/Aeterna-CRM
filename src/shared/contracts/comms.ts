@@ -615,6 +615,12 @@ export interface CommsContract {
   'documents.update': ChannelSpec<{ id: number; values: DocumentInput }, ClientDocument>
   /** Partners only: documents are records the practice must keep. */
   'documents.delete': ChannelSpec<{ id: number }, void>
+  /**
+   * A Mac only (P9.73d, M-107): starts dragging the document's read-only
+   * opened copy out of the calling window, to Finder or Mail. Refused as
+   * unavailable anywhere else, before anything is read.
+   */
+  'documents.startDrag': ChannelSpec<{ id: number }, void>
 }
 
 export const commsChannels = {
@@ -651,5 +657,6 @@ export const commsChannels = {
   'documents.showInFolder': { kind: 'read' },
   'documents.openFolder': { kind: 'read' },
   'documents.update': { kind: 'write' },
-  'documents.delete': { kind: 'write' }
+  'documents.delete': { kind: 'write' },
+  'documents.startDrag': { kind: 'read' }
 } as const satisfies ChannelTable<CommsContract>
