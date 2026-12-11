@@ -5,7 +5,8 @@
  * tile's once-per-session count-up (and none under reduced motion) and the
  * subgrid that keeps a row of tiles in line, a card's actions on its title's line, money and
  * references for screen readers, the table's Space to tick, a hint that stays open while the
- * pointer is on it and hides on Escape, and
+ * pointer is on it and hides on Escape, on a Mac a hint placed by CSS anchor positioning in the
+ * top layer and off a Mac the hint exactly as before (P9.74i), and
  * the clear-search and toast-dismiss buttons' 24 px targets.
  */
 import { useState } from 'react'
@@ -412,6 +413,143 @@ describe('Tooltip', () => {
     await user.unhover(screen.getByRole('button', { name: 'Open' }))
     await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
+describe('Tooltip on a Mac and off it (P9.74i)', () => {
+  type Side = 'top' | 'bottom' | 'left' | 'right'
+  const SIDES: Side[] = ['top', 'bottom', 'left', 'right']
+  /**
+   * Each element the page asked the browser to show as a popover; jsdom has no popover API, so this stands in for it. It
+   * can't make :popover-open match, so jsdom's own [popover]:not(:popover-open) rule (the browser's too) keeps a Mac's
+   * hint display: none here, and the Mac's cases find it with `hidden: true`; that it is shown is what `shown` records.
+   */
+  const shown: HTMLElement[] = []
+  beforeEach(() => {
+    shown.length = 0
+    HTMLElement.prototype.showPopover = function showPopover(this: HTMLElement) {
+      shown.push(this)
+    }
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+    delete document.documentElement.dataset.platform
+  })
+
+  /** Draws a hint on `side` around a plain button, on `platform` (undefined: a page main.tsx has not run on), and opens it by focus. */
+  async function opened(platform: string | undefined, side: Side): Promise<{ wrapper: HTMLElement; tip: HTMLElement; button: HTMLElement }> {
+    if (platform) document.documentElement.dataset.platform = platform
+    const user = userEvent.setup()
+    const { container } = render(
+      <Tooltip content="Opens the client file" side={side}>
+        <button type="button">Open</button>
+      </Tooltip>
+    )
+    await user.tab()
+    const tip = screen.getByRole('tooltip', { hidden: platform === 'darwin' })
+    return { wrapper: container.firstElementChild as HTMLElement, tip, button: screen.getByRole('button', { name: 'Open' }) }
+  }
+
+  /** The hint as drawn at 3fe6939, before P9.74i, for each side (Tooltip.tsx's SIDE), with its id written as ID. */
+  const BEFORE: Record<Side, string> = {
+    top: 'absolute z-[80] block w-max animate-fade-in bottom-full left-1/2 pb-2 -translate-x-1/2',
+    bottom: 'absolute z-[80] block w-max animate-fade-in top-full left-1/2 pt-2 -translate-x-1/2',
+    left: 'absolute z-[80] block w-max animate-fade-in right-full top-1/2 pr-2 -translate-y-1/2',
+    right: 'absolute z-[80] block w-max animate-fade-in left-full top-1/2 pl-2 -translate-y-1/2'
+  }
+  const BUBBLE = '<span class="glass-raised block max-w-xs rounded-[10px] px-2.5 py-1.5 text-xs font-medium leading-4 text-fg">Opens the client file</span>'
+
+  describe.each([['win32'], ['linux'], [undefined]])('off a Mac (%s), as before', (platform) => {
+    it.each(SIDES)('draws the %s hint and its wrapper exactly as before, placed by its classes, with no popover', async (side) => {
+      const { wrapper, tip, button } = await opened(platform, side)
+      expect(wrapper.outerHTML.replaceAll(tip.id, 'ID')).toBe(
+        `<span class="relative inline-flex"><button type="button" aria-describedby="ID">Open</button><span id="ID" role="tooltip" class="${BEFORE[side]}">${BUBBLE}</span></span>`
+      )
+      expect(button.getAttribute('aria-describedby')).toBe(tip.id)
+      expect(document.querySelector('[popover]')).toBeNull()
+      expect(shown).toEqual([])
+    })
+  })
+
+  describe('on a Mac', () => {
+    const PLACED: Record<Side, string> = {
+      top: '[position-area:top] [position-try-fallbacks:flip-block] py-2',
+      bottom: '[position-area:bottom] [position-try-fallbacks:flip-block] py-2',
+      left: '[position-area:left] [position-try-fallbacks:flip-inline] px-2',
+      right: '[position-area:right] [position-try-fallbacks:flip-inline] px-2'
+    }
+
+    it.each(SIDES)('anchors the %s hint to its wrapper and shows it as a popover="hint", flipping to the other side when there is no room', async (side) => {
+      const { wrapper, tip, button } = await opened('darwin', side)
+      expect(wrapper.className).toBe('relative inline-flex [anchor-name:--tooltip] [anchor-scope:--tooltip]')
+      expect(tip.getAttribute('popover')).toBe('hint')
+      expect(tip.className).toBe(`inset-auto m-0 w-max overflow-visible border-0 bg-transparent p-0 text-inherit [position-anchor:--tooltip] animate-fade-in ${PLACED[side]}`)
+      // Not placed by classes: no absolute position, offset, centring transform or stacking of its own.
+      expect(tip.className).not.toMatch(/(^|\s)(absolute|fixed|z-|-?translate-|top-|bottom-|left-|right-)/)
+      expect(shown).toEqual([tip])
+      // The same hint inside, the same description and the same element as off a Mac.
+      expect(tip.innerHTML).toBe(BUBBLE)
+      expect(button.getAttribute('aria-describedby')).toBe(tip.id)
+      expect([...wrapper.children]).toEqual([button, tip])
+    })
+
+    it('shows it once while it stays open, and again when it opens again', async () => {
+      const user = userEvent.setup()
+      document.documentElement.dataset.platform = 'darwin'
+      render(
+        <Tooltip content="Opens the client file" delayMs={0}>
+          <button type="button">Open</button>
+        </Tooltip>
+      )
+      await user.hover(screen.getByRole('button', { name: 'Open' }))
+      const first = await screen.findByRole('tooltip', { hidden: true })
+      await user.hover(first)
+      expect(shown).toEqual([first])
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull()
+      await user.unhover(first)
+      await user.hover(screen.getByRole('button', { name: 'Open' }))
+      const second = await screen.findByRole('tooltip', { hidden: true })
+      expect(shown).toEqual([first, second])
+    })
+
+    it('closes when the browser closes the popover itself, and forgets its description', async () => {
+      const { tip, button } = await opened('darwin', 'bottom')
+      const closing = new Event('toggle')
+      Object.defineProperty(closing, 'newState', { value: 'closed' })
+      act(() => {
+        tip.dispatchEvent(closing)
+      })
+      expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull()
+      expect(button.getAttribute('aria-describedby')).toBeNull()
+    })
+
+    it('stays open for a popover that opens', async () => {
+      const { tip } = await opened('darwin', 'top')
+      const opening = new Event('toggle')
+      Object.defineProperty(opening, 'newState', { value: 'open' })
+      act(() => {
+        tip.dispatchEvent(opening)
+      })
+      expect(screen.getByRole('tooltip', { hidden: true })).toBe(tip)
+    })
+
+    it('leaves the hint an ordinary element, shown, where the browser has no popover API', async () => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+      document.documentElement.dataset.platform = 'darwin'
+      const user = userEvent.setup()
+      render(
+        <Tooltip content="Opens the client file" side="right">
+          <button type="button">Open</button>
+        </Tooltip>
+      )
+      await user.tab()
+      // A popover that is never shown would stay hidden: without the API it is no popover, and is shown as any element is.
+      const tip = screen.getByRole('tooltip')
+      expect(tip.hasAttribute('popover')).toBe(false)
+      expect(tip.textContent).toBe('Opens the client file')
+      expect(shown).toEqual([])
+    })
   })
 })
 

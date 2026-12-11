@@ -13,6 +13,14 @@ import { useTooltip } from '../../lib/design/tooltip'
  * accessible name. The open state, its timer and Escape live in useTooltip
  * (lib/design/tooltip.ts).
  *
+ * On a Mac (P9.74i, M-160) the hint places itself: the wrapper is its anchor
+ * (anchor-name, scoped to the wrapper so a hint inside another hint's element
+ * finds its own), and the hint is a popover="hint" in the top layer, put on
+ * `side` by position-area and flipped to the opposite side when the window
+ * has no room there (position-try-fallbacks). Its gap is padding on both
+ * sides of its axis, so it stays between the element and the hint whichever
+ * side it lands on. Everywhere else the hint is drawn exactly as before.
+ *
  * @prop content   The hint.
  * @prop children  One element that can take focus (a button); hover and focus inside it show the hint.
  * @prop side      'top' | 'bottom' (default) | 'left' | 'right'.
@@ -40,9 +48,21 @@ const SIDE: Record<NonNullable<TooltipProps['side']>, string> = {
   right: 'left-full top-1/2 pl-2 -translate-y-1/2'
 }
 
+/** On a Mac: the wrapper is the anchor, by a name only its own hint can see (anchor-scope). */
+const ANCHOR = '[anchor-name:--tooltip] [anchor-scope:--tooltip]'
+/** On a Mac: the popover's own box made plain (the browser gives it a border, padding, a fill and centring), tied to its anchor. */
+const ANCHORED = 'inset-auto m-0 w-max overflow-visible border-0 bg-transparent p-0 text-inherit [position-anchor:--tooltip] animate-fade-in'
+/** On a Mac: the side, the flip to the opposite one when there is no room, and the gap on both ends of that axis. */
+const ANCHORED_SIDE: Record<NonNullable<TooltipProps['side']>, string> = {
+  top: '[position-area:top] [position-try-fallbacks:flip-block] py-2',
+  bottom: '[position-area:bottom] [position-try-fallbacks:flip-block] py-2',
+  left: '[position-area:left] [position-try-fallbacks:flip-inline] px-2',
+  right: '[position-area:right] [position-try-fallbacks:flip-inline] px-2'
+}
+
 export function Tooltip({ content, children, side = 'bottom', delayMs = 350, describe = true, disabled = false, className }: TooltipProps): JSX.Element {
   const id = useId()
-  const { open, show, hide, leave, clear } = useTooltip(delayMs)
+  const { open, show, hide, leave, clear, anchored, hintRef } = useTooltip(delayMs)
 
   if (disabled) return children
   const child = describe
@@ -50,12 +70,25 @@ export function Tooltip({ content, children, side = 'bottom', delayMs = 350, des
         'aria-describedby': open ? [children.props['aria-describedby'], id].filter(Boolean).join(' ') : children.props['aria-describedby']
       })
     : children
+  const bubble = <span className="glass-raised block max-w-xs rounded-[10px] px-2.5 py-1.5 text-xs font-medium leading-4 text-fg">{content}</span>
+  if (anchored) {
+    return (
+      <span className={cx('relative inline-flex', ANCHOR, className)} onMouseEnter={() => (open ? clear() : show(false))} onMouseLeave={leave} onFocus={() => show(true)} onBlur={hide}>
+        {child}
+        {open && (
+          <span ref={hintRef} id={id} role="tooltip" className={cx(ANCHORED, ANCHORED_SIDE[side])}>
+            {bubble}
+          </span>
+        )}
+      </span>
+    )
+  }
   return (
     <span className={cx('relative inline-flex', className)} onMouseEnter={() => (open ? clear() : show(false))} onMouseLeave={leave} onFocus={() => show(true)} onBlur={hide}>
       {child}
       {open && (
         <span id={id} role="tooltip" className={cx('absolute z-[80] block w-max animate-fade-in', SIDE[side])}>
-          <span className="glass-raised block max-w-xs rounded-[10px] px-2.5 py-1.5 text-xs font-medium leading-4 text-fg">{content}</span>
+          {bubble}
         </span>
       )}
     </span>
