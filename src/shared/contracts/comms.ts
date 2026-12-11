@@ -570,6 +570,39 @@ export interface PasteDocumentInput {
   name: string
 }
 
+/**
+ * The Mac's icon for each kind of file asked for (P9.73h, M-117), keyed by
+ * its extension in lower case without the dot ('pdf'), as a PNG data URL, or
+ * '' when the Mac gives none. Chosen by the extension alone: no document is
+ * read.
+ */
+export type FileIcons = Record<string, string>
+
+/** A Mac's scan inbox (P9.73h, M-118): the folder the desk scanner saves into, chosen for the person at this Mac. */
+export interface ScanInboxState {
+  /** The folder, or null before one is chosen. */
+  folder: string | null
+  /** The sync program that keeps the folder ('iCloud Drive', 'Dropbox'…), if one is recognised. */
+  syncedBy: string | null
+  /** Why a synced folder is worth moving; null when there's nothing to say. */
+  warning: string | null
+}
+
+/** The scan inbox after its folder was asked for in the Mac's own panel. */
+export interface ScanInboxChoice extends ScanInboxState {
+  /** The panel was closed without choosing; nothing was saved. */
+  cancelled: boolean
+}
+
+/** A scan waiting in the scan inbox: the scanner's own file name, tied to no client. */
+export interface InboxScan {
+  name: string
+  sizeBytes: number
+  /** When the scanner saved it (ISO 8601 UTC). */
+  modifiedAt: string
+  ageMs: number
+}
+
 /** A scan to file from a Mac's scan inbox (P9.73g, M-118). */
 export interface FileScanInput {
   /** The scan's file name in the scan inbox, as the inbox lists it: a name, never a path. */
@@ -702,6 +735,22 @@ export interface CommsContract {
    * anything is read.
    */
   'scanInbox.file': ChannelSpec<FileScanInput, FiledScan>
+  /**
+   * A Mac only (P9.73h, M-117): the Mac's icon for each kind of file, by its
+   * extension alone (at most 50 at a time); kept for the run. Refused as
+   * unavailable anywhere else, before anything is read.
+   */
+  'documents.fileIcons': ChannelSpec<{ exts: string[] }, FileIcons>
+  /** A Mac only (P9.73h, M-118): the scan inbox folder chosen for the person at this Mac, with a warning when a sync program keeps it. */
+  'scanInbox.get': ChannelSpec<void, ScanInboxState>
+  /** A Mac only (P9.73h, M-118): the PDFs and pictures waiting in the scan inbox, newest first; empty before a folder is chosen. */
+  'scanInbox.list': ChannelSpec<void, InboxScan[]>
+  /**
+   * A Mac only (P9.73h, M-118): asks for the scan inbox folder in the Mac's
+   * own panel and saves it for the person at this Mac, with one audit entry.
+   * The folder must be outside the app's data folder.
+   */
+  'scanInbox.chooseFolder': ChannelSpec<void, ScanInboxChoice>
 }
 
 export const commsChannels = {
@@ -745,5 +794,10 @@ export const commsChannels = {
   'documents.editedCopies': { kind: 'read' },
   'documents.fileEditedCopy': { kind: 'write' },
   'documents.discardEditedCopy': { kind: 'write' },
-  'scanInbox.file': { kind: 'write' }
+  'scanInbox.file': { kind: 'write' },
+  'documents.fileIcons': { kind: 'read' },
+  'scanInbox.get': { kind: 'read' },
+  'scanInbox.list': { kind: 'read' },
+  // It saves the folder with an audit entry, so the read-only gate and the audit check apply (as backup.chooseFolder).
+  'scanInbox.chooseFolder': { kind: 'write' }
 } as const satisfies ChannelTable<CommsContract>

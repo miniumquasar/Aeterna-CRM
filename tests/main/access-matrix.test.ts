@@ -43,18 +43,36 @@
  * only, both members of staff refused them. The client's periods are worked
  * out from a made-up year end and incorporation date set through the
  * channels; the change is 07 §36.7's shortened year.
+ *
+ * A Mac's four channels that carry no client data (P9.73h) are tested at the
+ * end, through the registry: the Mac's icon for a kind of file
+ * (documents.fileIcons, by extension only) and the scan inbox (its folder,
+ * the scanner's own file names, and choosing the folder, a write with one
+ * audit entry), for every role that may add documents, with mac-documents.ts's
+ * and scan-inbox.ts's seams set to a made-up Mac; with them set to Windows,
+ * and off a Mac with the computer's own, each answers unavailable before
+ * anything is read.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
+import { ROLES, type Role } from '@shared/domain/roles'
+import { dataPathsFor, setDataPaths } from '@main/app/paths'
 import { setBackupPlatform } from '@main/backup/platform'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
 import { clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers, handle } from '@main/ipc/registry'
+import { getSetting } from '@main/db/settings'
 import { clearJobs } from '@main/jobs'
+import { NOT_ON_THIS_COMPUTER, forgetIcons, setMacDocumentsShell } from '@main/records/comms/mac-documents'
+import { setCommsPlatform } from '@main/records/comms/platform'
+import { SCAN_INBOX_GROUP, setScanInboxSeam } from '@main/records/comms/scan-inbox'
 import { CHANNEL_ACCESS, checkClientScoping, proveClientScoping, provedChannels, provedInSource, type ChannelAccess, type ScopeFixture, type ScopeKit } from '../helpers/access'
+import { createTestDb } from '../helpers/db'
+import { createTestIpc } from '../helpers/ipc'
+import { fakePlatform } from './comms/helpers'
 
 const exportsDir = mkdtempSync(join(tmpdir(), 'aeterna-access-matrix-'))
 let exported = 0
@@ -299,6 +317,10 @@ const ACCESS = {
   'documents.openFolder': 'client-scoped',
   'documents.update': 'client-scoped',
   'documents.delete': 'client-scoped',
+  'documents.fileIcons': 'no client data', // a kind of file's icon, by its extension alone (P9.73h)
+  'scanInbox.get': 'no client data', // the scanner's folder on this Mac
+  'scanInbox.list': 'no client data', // the scanner's own file names, sizes and ages, tied to no client
+  'scanInbox.chooseFolder': 'no client data',
   // references
   'practice.overview': 'client-scoped', // lists clients’ authorisations still waiting
   'practice.saveIdentifier': 'no client data',
@@ -761,4 +783,112 @@ proveClientScoping({
     shows: 'refused',
     minRole: 'manager'
   }
+})
+
+describe('a Mac’s channels with no client data (P9.73h)', () => {
+  const MAC_ONLY = ['documents.fileIcons', 'scanInbox.get', 'scanInbox.list', 'scanInbox.chooseFolder'] as const
+
+  afterEach(() => {
+    setMacDocumentsShell(null)
+    forgetIcons()
+    setScanInboxSeam(null)
+    setCommsPlatform(null)
+  })
+
+  /**
+   * A practice on a made-up computer of `platform`, through the registry: a
+   * data folder and a scan inbox folder beside it, the Mac's icons (each an
+   * extension's made-up data URL) and its folder panel (choosing the scan
+   * inbox) as stand-ins that record what they are asked.
+   */
+  function computer(platform: NodeJS.Platform, options: { readOnly?: boolean } = {}) {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db, { readOnly: options.readOnly })
+    const root = realpathSync(mkdtempSync(join(exportsDir, 'mac-')))
+    setDataPaths(dataPathsFor(join(root, 'data')))
+    const scans = join(root, 'Scans')
+    mkdirSync(scans)
+    const asked: string[] = []
+    setMacDocumentsShell(
+      {
+        fileIcon: async (path) => {
+          asked.push(`icon ${path}`)
+          return { isEmpty: () => false, toDataURL: () => `data:image/png;base64,${path.slice(2)}` }
+        },
+        sender: async () => null
+      },
+      platform
+    )
+    setScanInboxSeam({ platform, user: 'made-up-mac-user', probe: { platform: 'darwin', home: join(root, 'home'), env: {}, realPath: () => null, readText: () => null, registryRoots: () => [] } })
+    const panel = fakePlatform()
+    panel.chooseFolder = async (title) => {
+      asked.push(`panel ${title}`)
+      return scans
+    }
+    const saved = () => getSetting<{ folder: string }>(db, SCAN_INBOX_GROUP, 'made-up-mac-user') ?? null
+    return { db, ipc, scans, asked, saved }
+  }
+
+  it('declares the folder choice a write, so the read-only gate and the audit check apply, and the three others reads', () => {
+    expect(MAC_ONLY.map((c) => CHANNELS[c].kind)).toEqual(['read', 'read', 'read', 'write'])
+  })
+
+  it('serves every role that may add documents on a Mac: icons by extension, the scan inbox folder chosen with one audit entry, and the scanner’s own files', async () => {
+    for (const role of ROLES as readonly Role[]) {
+      forgetIcons()
+      const m = computer('darwin')
+      m.ipc.signInAs(role)
+      expect(await m.ipc.ok('documents.fileIcons', { exts: ['pdf', '.PNG', 'pdf'] })).toEqual({ pdf: 'data:image/png;base64,pdf', png: 'data:image/png;base64,png' })
+      expect(await m.ipc.ok('scanInbox.get', undefined)).toEqual({ folder: null, syncedBy: null, warning: null })
+      expect(await m.ipc.ok('scanInbox.list', undefined)).toEqual([])
+      const audited = m.ipc.auditCount()
+      expect(await m.ipc.ok('scanInbox.chooseFolder', undefined)).toEqual({ folder: m.scans, syncedBy: null, warning: null, cancelled: false })
+      expect({ audit: m.ipc.auditCount() - audited, saved: m.saved() }).toEqual({ audit: 1, saved: { folder: m.scans } })
+      writeFileSync(join(m.scans, 'Scan 0001.pdf'), 'Made-up scanned pages')
+      writeFileSync(join(m.scans, 'notes.txt'), 'Not a scan')
+      expect((await m.ipc.ok('scanInbox.list', undefined)).map((s) => ({ name: s.name, sizeBytes: s.sizeBytes }))).toEqual([{ name: 'Scan 0001.pdf', sizeBytes: 21 }])
+      // Icons are kept for the run: each kind is asked of the Mac once.
+      expect(m.asked).toEqual(['icon x.pdf', 'icon x.png', 'panel Choose the folder your scanner saves into'])
+    }
+  })
+
+  it('refuses choosing the folder under a read-only licence, saving nothing, and still answers the reads', async () => {
+    const m = computer('darwin', { readOnly: true })
+    m.ipc.signInAs('partner')
+    const r = await m.ipc.call('scanInbox.chooseFolder', undefined)
+    expect(r.ok ? 'served' : r.error.code).toBe('read_only')
+    expect({ asked: m.asked, saved: m.saved() }).toEqual({ asked: [], saved: null })
+    expect(await m.ipc.ok('scanInbox.get', undefined)).toEqual({ folder: null, syncedBy: null, warning: null })
+  })
+
+  it('answers unavailable on Windows before anything is read, and off a Mac with the computer’s own platform', async () => {
+    const onWindows = async (m: ReturnType<typeof computer>): Promise<string[]> => {
+      const answers: string[] = []
+      for (const [channel, req] of [
+        ['documents.fileIcons', { exts: ['pdf'] }],
+        ['documents.fileIcons', { exts: [] }],
+        ['documents.fileIcons', { exts: ['../x'] }],
+        ['scanInbox.get', undefined],
+        ['scanInbox.list', undefined],
+        ['scanInbox.chooseFolder', undefined]
+      ] as const) {
+        const r = await m.ipc.call(channel, req as never)
+        answers.push(r.ok ? 'served' : `${r.error.code}: ${r.error.message}`)
+      }
+      return answers
+    }
+    const unavailable = `unavailable: ${NOT_ON_THIS_COMPUTER}`
+    const m = computer('win32')
+    m.ipc.signInAs('partner')
+    // A scan waits in the folder beside the data folder; nothing of it is read, and no folder is saved.
+    writeFileSync(join(m.scans, 'Scan 0001.pdf'), 'Made-up scanned pages')
+    const audited = m.ipc.auditCount()
+    expect(await onWindows(m)).toEqual(Array.from({ length: 6 }, () => unavailable))
+    if (process.platform !== 'darwin') {
+      setMacDocumentsShell(null)
+      setScanInboxSeam(null)
+      expect(await onWindows(m)).toEqual(Array.from({ length: 6 }, () => unavailable))
+    }
+    expect({ asked: m.asked, saved: m.saved(), audit: m.ipc.auditCount() - audited }).toEqual({ asked: [], saved: null, audit: 0 })
+  })
 })

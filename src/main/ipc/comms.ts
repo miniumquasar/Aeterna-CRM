@@ -27,11 +27,12 @@ import { registerClientDeleteCheck } from '../records/clients'
 import { clientTimeline, commsSummary, completeFollowUp, countByAuthor, countFollowUpsDoneBy, deleteCommunication, followUpNotices, getCommunication, listConversations, logCommunication, setFollowUp, updateCommunication } from '../records/comms/communications'
 import { bringDocumentsIn } from '../records/comms/documents-folder'
 import { addDocuments, countDocuments, countDocumentsBy, deleteDocument, listDocuments, openClientFolder, openDocument, showDocumentInFolder, updateDocument, type DocumentDeps } from '../records/comms/documents'
-import { discardEditedCopy, dragStoredDocument, editedCopies, fileEditedCopy, openToEdit, pasteFromClipboard } from '../records/comms/mac-documents'
+import { discardEditedCopy, dragStoredDocument, editedCopies, fileEditedCopy, iconFor, openToEdit, pasteFromClipboard } from '../records/comms/mac-documents'
 import { commsPlatform } from '../records/comms/platform'
-import { fileFromInbox } from '../records/comms/scan-inbox'
+import { chooseInboxFolder, fileFromInbox, listInbox, scanInboxState } from '../records/comms/scan-inbox'
 import { deleteTemplate, ensureDefaultTemplates, getTemplate, listTemplates, mergeTemplate, resetTemplate, saveTemplate, suggestTemplates } from '../records/comms/templates'
 import { openWhatsApp } from '../records/comms/whatsapp'
+import { invalid } from './errors'
 import { record, requiredId } from './input'
 import { handle } from './registry'
 
@@ -71,6 +72,30 @@ async function startupStep(ctx: JobContext): Promise<void> {
   } catch (err) {
     ctx.log.warn('Documents from an earlier build couldn’t be looked for.', err)
   }
+}
+
+/** At most this many kinds of file in one documents.fileIcons call. */
+export const MAX_ICON_KINDS = 50
+
+/**
+ * documents.fileIcons (P9.73h): the Mac's icon for each kind of file asked
+ * for, keyed by its extension in lower case without the dot. iconFor refuses
+ * anywhere but on a Mac before it looks at what it is given, and the first
+ * extension (undefined for an empty list, which a Mac refuses as invalid) is
+ * asked for before anything else, so off a Mac every request answers
+ * unavailable before anything is read.
+ */
+async function fileIcons(req: unknown): Promise<Record<string, string>> {
+  const asked = req !== null && typeof req === 'object' ? (req as { exts?: unknown }).exts : undefined
+  const exts: unknown[] = Array.isArray(asked) ? asked : []
+  await iconFor(exts[0])
+  if (exts.length > MAX_ICON_KINDS) throw invalid(`Ask for at most ${MAX_ICON_KINDS} kinds of file at a time.`, 'exts')
+  const icons: Record<string, string> = {}
+  for (const ext of exts) {
+    const url = await iconFor(ext)
+    icons[String(ext).trim().replace(/^\./, '').toLowerCase()] = url
+  }
+  return icons
 }
 
 const emailDeps = (): EmailDeps => ({ platform: commsPlatform() })
@@ -175,4 +200,19 @@ export function registerCommsHandlers(): void {
   // ── A Mac's scan inbox (P9.73g) ───────────────────────────────────────────
   // The scan is named by its file name and looked for only in this Mac's scan inbox folder, once the person may work on the client.
   handle('scanInbox.file', (req, ctx) => fileFromInbox(ctx.db, ctx.requireActor(), req, documentDeps(), ctx.now()))
+  // No client data (P9.73h): every role that may add documents. The scans' ages are wall-clock time on this Mac.
+  handle('scanInbox.get', (_req, ctx) => {
+    ctx.requireActor()
+    return scanInboxState(ctx.db)
+  })
+  handle('scanInbox.list', (_req, ctx) => {
+    ctx.requireActor()
+    return listInbox(ctx.db)
+  })
+  handle('scanInbox.chooseFolder', (_req, ctx) => chooseInboxFolder(ctx.db, ctx.requireActor(), ctx.now()))
+  // No client data (P9.73h): icons by extension only, so no document is read.
+  handle('documents.fileIcons', (req, ctx) => {
+    ctx.requireActor()
+    return fileIcons(req)
+  })
 }
