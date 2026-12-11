@@ -32,8 +32,12 @@ export interface ApiEvents {
   // ── end licence ───────────────────────────────────────────────────────────
 
   // ── menu (release domain) ─────────────────────────────────────────────────
-  /** A menu item asked for a screen (About and help, Settings): the shell opens it. */
-  'menu.goTo': { route: 'about' | 'settings' }
+  /**
+   * A menu item asked for a screen: About and help or Settings, or on a Mac one of the main
+   * screens from the Go menu (P9.71d) or the Dock icon's menu (P9.71e). The shell opens it, its
+   * sign-in and role rules applying as for any other way there.
+   */
+  'menu.goTo': { route: 'about' | 'settings' | 'home' | 'clients' | 'deadlines' | 'calendar' | 'tasks' | 'activity' }
   /** The menu's Go to… item was chosen: the shell opens the command palette. */
   'menu.openGoTo': { at: string }
   // ── end menu ──────────────────────────────────────────────────────────────

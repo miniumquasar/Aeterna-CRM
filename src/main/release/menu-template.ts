@@ -10,17 +10,33 @@
  * replacement). Nothing on a Mac's menu hands the selected client text to
  * another program (OD-137 (a)): no Services, Look Up, Share or Speech
  * (Speech waits for OD-143, M-143). macOS adds Start Dictation and Emoji &
- * Symbols to Edit by itself. Windows' menu is unchanged.
+ * Symbols to Edit by itself. A Go menu (P9.71d) opens the main screens with
+ * ⌘1 to ⌘6; the shell still applies its sign-in and role rules to each.
+ * Windows' menu is unchanged.
  *
  * Items that belong to the screens (About and help, Settings, Go to…) are
  * handed to the window through the hooks. Go to… shows Ctrl K beside it but
  * leaves the key itself to the screens, which already answer it.
  */
 import type { MenuItemConstructorOptions } from 'electron'
+import type { ApiEvents } from '@shared/ipc/events'
 import { DOWNLOAD_PAGE, PRODUCT_NAME, SUPPORT_EMAIL } from '@shared/product'
 
-/** A screen the menu opens, by its route id (src/renderer/src/navigation/routes.ts). */
-export type MenuRoute = 'about' | 'settings'
+/**
+ * A screen the menu opens, by its route id (src/renderer/src/navigation/routes.ts): the route
+ * 'menu.goTo' carries (P9.71d), so the two can't drift apart.
+ */
+export type MenuRoute = ApiEvents['menu.goTo']['route']
+
+/** The Mac's Go menu (P9.71d): the main screens, in this order, on ⌘1 to ⌘6. */
+export const GO_MENU: readonly { label: string; route: MenuRoute }[] = [
+  { label: 'Home', route: 'home' },
+  { label: 'Clients', route: 'clients' },
+  { label: 'Deadlines', route: 'deadlines' },
+  { label: 'Calendar', route: 'calendar' },
+  { label: 'Tasks', route: 'tasks' },
+  { label: 'Activity', route: 'activity' }
+]
 
 export interface MenuHooks {
   /** Opens a screen in the main window. */
@@ -102,6 +118,12 @@ export function menuTemplate(platform: NodeJS.Platform, packaged: boolean, hooks
     ]
   }
 
+  // The Mac's Go menu, between View and Window (P9.71d).
+  const go: MenuItemConstructorOptions = {
+    label: 'Go',
+    submenu: GO_MENU.map(({ label, route }, i) => ({ label, accelerator: `Cmd+${i + 1}`, click: () => hooks.goTo(route) }))
+  }
+
   const windowMenu: MenuItemConstructorOptions = { role: 'windowMenu' }
 
   const help: MenuItemConstructorOptions = {
@@ -115,5 +137,5 @@ export function menuTemplate(platform: NodeJS.Platform, packaged: boolean, hooks
     ]
   }
 
-  return mac ? [appMenu, macFile, edit, view, windowMenu, help] : [file, edit, view, help]
+  return mac ? [appMenu, macFile, edit, view, go, windowMenu, help] : [file, edit, view, help]
 }

@@ -6,6 +6,10 @@
  * loses Services, and nothing on it hands selected text to another program
  * (OD-137 (a)); Windows' menu is pinned by a snapshot of its labels, roles and
  * accelerators taken before that change.
+ *
+ * P9.71d: a Go menu between View and Window opens the main screens on ⌘1 to
+ * ⌘6 through 'menu.goTo', whose route now names them; Windows' menu is the
+ * same snapshot and never sends them.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,7 +17,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { MenuItemConstructorOptions } from 'electron'
 import { DOWNLOAD_PAGE, PRODUCT_NAME, SUPPORT_EMAIL } from '@shared/product'
-import { SUPPORT_MAILTO, menuTemplate, type MenuRoute } from '@main/release/menu-template'
+import { GO_MENU, SUPPORT_MAILTO, menuTemplate, type MenuRoute } from '@main/release/menu-template'
 import { DICTIONARY_FILE, OFFLINE_DOWNLOAD_URL, dictionaryPlan, installDictionary, installOfflineSpellCheck, type SpellCheckSession } from '@main/release/spellcheck'
 import { isAllowedExternalUrl } from '@main/app/external-links'
 import { installAppMenu } from '@main/app/menu'
@@ -123,9 +127,10 @@ describe('the app’s menu', () => {
     expect(items(menuTemplate('win32', true, hooks)).map((i) => i.label)).not.toContain('Print…')
   })
 
-  it('on a Mac is the app’s menu, File, Edit, View, Window and Help, with Print… alone in File (P9.71c)', () => {
+  it('on a Mac is the app’s menu, File, Edit, View, Go, Window and Help, with Print… alone in File (P9.71c, P9.71d)', () => {
     const menu = menuTemplate('darwin', true, hooks)
-    expect(menu.map((m) => m.label ?? m.role)).toEqual([PRODUCT_NAME, 'File', 'Edit', 'View', 'windowMenu', 'Help'])
+    // P9.71d adds Go between View and Window. Was (P9.71c): [PRODUCT_NAME, 'File', 'Edit', 'View', 'windowMenu', 'Help'].
+    expect(menu.map((m) => m.label ?? m.role)).toEqual([PRODUCT_NAME, 'File', 'Edit', 'View', 'Go', 'windowMenu', 'Help'])
     expect(projection(menu[1].submenu as MenuItemConstructorOptions[])).toEqual([{ label: 'Print…', accelerator: 'Cmd+P' }])
     const print = items(menu).find((i) => i.label === 'Print…')
     ;(print?.click as unknown as () => void)()
@@ -146,6 +151,41 @@ describe('the app’s menu', () => {
       { role: 'toggleTextReplacement' }
     ])
     expect((edit.submenu as MenuItemConstructorOptions[]).map((i) => i.label)).not.toContain('Speech')
+  })
+
+  it('on a Mac has a Go menu opening Home, Clients, Deadlines, Calendar, Tasks and Activity on ⌘1 to ⌘6 (P9.71d)', () => {
+    went.length = 0
+    const go = menuTemplate('darwin', true, hooks).find((m) => m.label === 'Go')
+    expect(projection(go?.submenu as MenuItemConstructorOptions[])).toEqual([
+      { label: 'Home', accelerator: 'Cmd+1' },
+      { label: 'Clients', accelerator: 'Cmd+2' },
+      { label: 'Deadlines', accelerator: 'Cmd+3' },
+      { label: 'Calendar', accelerator: 'Cmd+4' },
+      { label: 'Tasks', accelerator: 'Cmd+5' },
+      { label: 'Activity', accelerator: 'Cmd+6' }
+    ])
+    for (const item of go?.submenu as MenuItemConstructorOptions[]) (item.click as unknown as () => void)()
+    expect(went).toEqual(['home', 'clients', 'deadlines', 'calendar', 'tasks', 'activity'])
+    went.length = 0
+  })
+
+  it('names in the Go menu only screens the app has, by their route ids (P9.71d)', () => {
+    const routes = readFileSync(join(__dirname, '../../../src/renderer/src/navigation/routes.ts'), 'utf8')
+    for (const { route } of GO_MENU) expect(routes, route).toContain(`{ id: '${route}', `)
+    // Every route 'menu.goTo' may carry, checked by the compiler against the event's own type.
+    const all: MenuRoute[] = ['about', 'settings', 'home', 'clients', 'deadlines', 'calendar', 'tasks', 'activity']
+    expect(new Set([...GO_MENU.map((g) => g.route), 'about', 'settings'])).toEqual(new Set(all))
+  })
+
+  it('on Windows has no Go menu and never sends its routes (P9.71d)', () => {
+    went.length = 0
+    for (const packaged of [true, false]) {
+      const menu = menuTemplate('win32', packaged, hooks)
+      expect(menu.map((m) => m.label)).not.toContain('Go')
+      for (const item of items(menu)) if (typeof item.click === 'function') (item.click as unknown as () => void)()
+    }
+    expect(new Set(went)).toEqual(new Set(['about', 'settings']))
+    went.length = 0
   })
 
   it('on a Mac hands selected text to no other program: no Services, Look Up, Share or Speech anywhere (P9.71c, OD-137 (a))', () => {
@@ -203,6 +243,19 @@ describe('the menu’s actions reach the screens as typed events', () => {
       setAppLogger(before)
       fake.printed.length = 0
     }
+  })
+
+  it('on a Mac opens a main screen from the Go menu through menu.goTo (P9.71d)', () => {
+    onPlatform('darwin', () => installAppMenu(true))
+    const seen: Array<[string, unknown]> = []
+    const stop = tapEvents((event, payload) => seen.push([event, payload]))
+    try {
+      const clients = items(fake.template).find((i) => i.label === 'Clients')
+      ;(clients?.click as unknown as () => void)()
+    } finally {
+      stop()
+    }
+    expect(seen).toEqual([['menu.goTo', { route: 'clients' }]])
   })
 })
 
