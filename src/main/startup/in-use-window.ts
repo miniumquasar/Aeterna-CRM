@@ -44,6 +44,11 @@
  * Take over, after the page's confirmation, sets aside only the lock that was
  * shown, unchanged, and creates it again; one that moved since is shown
  * instead. Quit, or closing the window, ends start-up as today.
+ *
+ * On a Mac only (P9.67g, OD-132 (7)) the window opens on the display under
+ * the pointer, as the main window does, cut to that display's work area where
+ * it is smaller (macWindowAt in app/displays.ts). Off a Mac `screen` isn't
+ * read and the window is asked for exactly as before.
  */
 import { dirname } from 'node:path'
 import { inUseHash, mayTakeOver, readInUseChoice, type InUseChoice, type InUseView } from '@shared/in-use'
@@ -61,6 +66,7 @@ import {
   type LeaseWatch,
   type LeaseWatchReading
 } from '../app/lease'
+import { macWindowAt } from '../app/displays'
 import type { Logger } from '../app/logger'
 import { installedCopy } from '../app/runtime'
 import { answerAppScheme, APP_PAGE_URL, APP_SCHEME, appPageFor, fetchPageFile, isUrlOfAppPage } from '../app/window'
@@ -141,6 +147,9 @@ const aborted = (err: unknown): boolean => (err as { code?: unknown } | null)?.c
 export function electronInUsePage(files: InUseWindowFiles, log: Logger): OpenInUsePage {
   return async (first, on) => {
     const { BrowserWindow, ipcMain, app, protocol } = await import('electron')
+    // On a Mac only (P9.67g): the display under the pointer, and no larger than its work area (displays.ts).
+    // Off a Mac Electron's `screen` isn't even looked up.
+    const placed = process.platform === 'darwin' ? macWindowAt('darwin', { width: 720, height: 600, minWidth: 560, minHeight: 520 }, (await import('electron')).screen) : null
     let closed = false
     // The built page comes from the app scheme; the dev server serves itself.
     const servesScheme = !files.devServerUrl && !protocol.isProtocolHandled(APP_SCHEME)
@@ -158,6 +167,7 @@ export function electronInUsePage(files: InUseWindowFiles, log: Logger): OpenInU
       height: 600,
       minWidth: 560,
       minHeight: 520,
+      ...(placed ?? {}),
       show: false,
       autoHideMenuBar: true,
       backgroundColor: '#f4f1ee',

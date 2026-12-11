@@ -10,12 +10,20 @@
  * channels, only from this window — and removes the handler before it
  * resolves. Closing the window, or choosing Quit, resolves null: start-up
  * then stops with its plain explanation.
+ *
+ * On a Mac only (P9.67g, OD-132 (7)) the window opens on the display under
+ * the pointer, as the main window does, and its size and minimum are cut to
+ * that display's work area where it is smaller (macWindowAt): on the 14-inch
+ * panel at Larger Text the work area is about 558 points tall, under the
+ * 620-point minimum. Off a Mac `screen` isn't read and the window is asked for
+ * exactly as before.
  */
 import { dirname } from 'node:path'
 import { fail, ok, type Result } from '@shared/ipc/result'
 import { INVOKE_CHANNEL } from '@shared/ipc/transport'
 import { PRODUCT_NAME } from '@shared/product'
 import type { UnlockStatus } from '@shared/contracts/backup'
+import { macWindowAt } from '../app/displays'
 import { installedCopy } from '../app/runtime'
 import { answerAppScheme, APP_PAGE_URL, APP_SCHEME, fetchPageFile } from '../app/window'
 import type { KeyRecovery } from './startup'
@@ -23,6 +31,9 @@ import { UnlockRefused, unlockWithSheet } from './unlock'
 
 export async function openUnlockWindow(ctx: KeyRecovery): Promise<string | null> {
   const { BrowserWindow, ipcMain, app, protocol } = await import('electron')
+  // On a Mac only: the display under the pointer, and no larger than its work area (displays.ts). Off a Mac
+  // Electron's `screen` isn't even looked up.
+  const placed = process.platform === 'darwin' ? macWindowAt('darwin', { width: 820, height: 760, minWidth: 640, minHeight: 620 }, (await import('electron')).screen) : null
   return new Promise<string | null>((resolve) => {
     let settled = false
     // The built page comes from the app scheme; the dev server serves itself.
@@ -42,6 +53,7 @@ export async function openUnlockWindow(ctx: KeyRecovery): Promise<string | null>
       height: 760,
       minWidth: 640,
       minHeight: 620,
+      ...(placed ?? {}),
       show: false,
       autoHideMenuBar: true,
       backgroundColor: '#f4f1ee',
