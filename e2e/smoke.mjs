@@ -19,11 +19,11 @@
  *      it sends on is checked where it goes), each scanned with axe for WCAG
  *      2.0, 2.1 and 2.2 at A and AA (P4.13), plus Go to… (Ctrl+K), and the
  *      Mac title bar inset (renderer only): the title bar's left padding is
- *      20px as opened, 78px (the room for the Mac's traffic lights) while
- *      html carries data-platform='darwin', 20px there in full screen
- *      (data-fullscreen='true', where the traffic lights are hidden), 78px
- *      out of it again, and 20px once the page's own platform is put back
- *      (P9.67a, P9.67d);
+ *      20px as opened, 78px (the room for the Mac's traffic lights) while html
+ *      carries data-platform='darwin', 20px there in full screen
+ *      (data-fullscreen='true', where the traffic lights are hidden), 78px out
+ *      of it again, 20px off a Mac even with data-fullscreen='true', and 20px
+ *      once the page's own platform is put back (P9.67a, P9.67d);
  *   5. the client file's tabs by keyboard: ArrowRight from Overview moves the
  *      focus to Contacts and the address to its tab;
  *   6. every client-file tab, then Show more tabs pressed on the tab strip,
