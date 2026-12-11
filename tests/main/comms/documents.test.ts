@@ -1061,6 +1061,26 @@ describe('opening a document to edit, and filing the edited copy back, on a Mac 
     expect(listed().map((c) => c.fileName)).toEqual([])
   })
 
+  it('keeps a saved copy it fails to open again, even before the save is noticed (P9.73v)', async () => {
+    const id = await stored('Board minutes.docx', 'first draft')
+    await openToEdit(p.db, staff, { id }, deps)
+    const [copy] = p.platform.openedPaths
+    const failing: DocumentDeps = { ...deps, platform: { ...p.platform, openPath: async () => 'No application knows how to open it.' } }
+    // Saved, and opened again in the same tick, before any watch event can arrive.
+    writeFileSync(copy, 'second draft, with changes')
+    await expect(openToEdit(p.db, staff, { id }, failing)).rejects.toMatchObject({ code: 'unavailable', message: expect.stringMatching(/^“Board minutes.docx” couldn’t be opened/) })
+    expect(readFileSync(copy, 'utf8')).toBe('second draft, with changes')
+    expect(listed()).toEqual([expect.objectContaining({ documentId: id, edited: true })])
+    // Unsaved, it is kept too: only a copy the failing call made itself is removed.
+    const other = await stored('Agenda.docx', 'agenda')
+    await openToEdit(p.db, staff, { id: other }, deps)
+    await expect(openToEdit(p.db, staff, { id: other }, failing)).rejects.toMatchObject({ code: 'unavailable' })
+    expect(editFolders('Agenda.docx')).toHaveLength(1)
+    const fresh = await stored('Fresh.docx', 'fresh')
+    await expect(openToEdit(p.db, staff, { id: fresh }, failing)).rejects.toMatchObject({ code: 'unavailable' })
+    expect(editFolders('Fresh.docx')).toEqual([])
+  })
+
   it('refuses on Windows, and anywhere but a Mac, before anything is read; documents.open keeps its read-only copy', async () => {
     const id = await stored('Accounts 2026.pdf', 'the accounts')
     const tries = (): Array<Promise<unknown>> => [

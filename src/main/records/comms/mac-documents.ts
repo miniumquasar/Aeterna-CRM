@@ -28,9 +28,12 @@
  * made here. There is no Preview (Quick Look) and no Share menu: both wait for
  * the owner (OD-143, M-116 and M-110).
  *
- * Every function refuses with `unavailable` anywhere but on a Mac, before it
- * reads anything, so Windows is exactly as it was. Electron is reached only
- * through the MacDocumentsShell seam, which tests and the access fixtures
+ * Every function a channel calls refuses with `unavailable` anywhere but on a
+ * Mac, before it reads anything, so Windows is exactly as it was; the two
+ * exported helpers without that check, storeFileAs and
+ * removeStaleEditedCopies, are reached only through such a function or a
+ * caller that checks process.platform itself (P9.73v). Electron is reached
+ * only through the MacDocumentsShell seam, which tests and the access fixtures
  * replace with a stand-in (setMacDocumentsShell) to run the Mac's path here.
  * Owned by the comms domain.
  */
@@ -59,7 +62,12 @@ export interface DragSource {
 
 /** What this file needs from Electron, behind one seam. */
 export interface MacDocumentsShell {
-  /** The Mac's icon for a file, chosen by its extension (app.getFileIcon). */
+  /**
+   * The Mac's icon for a file (app.getFileIcon; on macOS, electron.d.ts says,
+   * the icon depends on the app associated with the file's type). Whether a
+   * path that doesn't exist, such as iconFor's `x.pdf`, gives its kind's icon
+   * is checked on the Mac (P9.69).
+   */
   fileIcon(path: string): Promise<MacIcon>
   /** The window that sent a call (webContents.fromId), or null once it has gone. */
   sender(senderId: number): Promise<DragSource | null>
@@ -423,6 +431,8 @@ export async function openToEdit(db: Db, actor: Actor, req: unknown, deps: Docum
   const id = requiredId(record(req).id, 'id', 'The document')
   const owner = documentOwner(db, actor, id)
   let copy = heldCopy(id, deps)
+  // Only a copy this call made is removed when it can't be opened; one opened again may hold a save not yet noticed (P9.73v).
+  let madeHere = false
   if (!copy) {
     const dir = mkdtempSync(join(tmpdir(), EDIT_PREFIX))
     try {
@@ -433,6 +443,7 @@ export async function openToEdit(db: Db, actor: Actor, req: unknown, deps: Docum
       copy = { ...note, dir, path: made.path, edited: false, watcher: null }
       copy.watcher = watchCopy(copy)
       editing.set(id, copy)
+      madeHere = true
     } catch (err) {
       rmSync(dir, { recursive: true, force: true })
       throw err
@@ -440,7 +451,7 @@ export async function openToEdit(db: Db, actor: Actor, req: unknown, deps: Docum
   }
   const problem = await deps.platform.openPath(copy.path)
   if (problem) {
-    if (!copy.edited) removeEditedCopy(copy)
+    if (madeHere) removeEditedCopy(copy)
     throw new UserFacingError('unavailable', `“${owner.fileName}” couldn’t be opened: ${problem}`)
   }
   return viewOf(copy)
