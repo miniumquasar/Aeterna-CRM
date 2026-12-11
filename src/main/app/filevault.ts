@@ -3,17 +3,18 @@
  * Overview (P9.76d, OD-142; the Mac enhancements catalogue's M-026, with
  * M-024 folded in).
  *
- * A Mac's internal disk is always encrypted by its hardware; FileVault is
- * what ties that encryption to a password, so the practice's data stays
- * locked while the Mac is off or its disk is taken out (M-024's advice, in
- * the tile's words, P9.76e, and the guide, P9.77). The tile is advice only:
- * nothing here ever blocks the app.
+ * A Mac's internal disk is always encrypted by its hardware; with FileVault
+ * on, the disk also needs the Mac's login password to unlock (M-024's
+ * advice, in the tile's words, P9.76e, and the guide, P9.77). The tile is
+ * advice only: nothing here ever blocks the app.
  *
  * The answer comes from `/usr/bin/fdesetup status`, by its absolute path,
  * with exactly that one argument and a 2-second timeout, run once a run and
  * kept, so securityOverview (records/analytics/security.ts) stays
  * synchronous. Its output is read by parseFileVaultStatus, a pure function
- * the tests feed fixtures to. A standard (non-administrator) account may get
+ * the tests feed fixtures to. Only the two lines it looks for are relied on;
+ * the other forms the tests use are assumed until P9.69 line (70) checks
+ * them on a Mac (P9.76q). A standard (non-administrator) account may get
  * no answer, an error or a timeout: that is 'unknown'. Off a Mac nothing is
  * run and the answer is 'not-mac'.
  */
@@ -41,9 +42,10 @@ export type RunFile = (file: string, args: readonly string[], options: FdesetupO
 
 /**
  * What `fdesetup status` printed, read: 'on' when a line is exactly
- * "FileVault is On.", 'off' when one is exactly "FileVault is Off.", and
- * 'unknown' for anything else (encryption still in progress, off until the
- * next restart, an empty answer).
+ * "FileVault is On." (whatever follows it, an in-progress line too), 'off'
+ * when one is exactly "FileVault is Off.", and 'unknown' for anything else
+ * (an in-progress line on its own, off until the next restart, an empty
+ * answer).
  */
 export function parseFileVaultStatus(output: string): 'on' | 'off' | 'unknown' {
   const lines = output.split(/\r?\n/).map((line) => line.trim())

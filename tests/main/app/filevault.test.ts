@@ -9,13 +9,22 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FDESETUP, FDESETUP_ARGS, FDESETUP_TIMEOUT_MS, fileVaultState, parseFileVaultStatus, resetFileVaultState, type FdesetupOptions, type RunFile } from '@main/app/filevault'
 
-/** What fdesetup prints, as macOS gives it. */
+/**
+ * What fdesetup may print. The code relies on two lines only, 'FileVault is
+ * On.' and 'FileVault is Off.' (catalogue M-026 gives the command); the
+ * keychain, in-progress and deferred forms below are assumed, not taken from a
+ * source here, until P9.69 line (70) checks them on the owner's Mac (P9.76q,
+ * pass 361). Whatever their exact words, anything without one of the two
+ * lines is 'unknown'.
+ */
 const ON = 'FileVault is On.\n'
 const OFF = 'FileVault is Off.\n'
 const ON_WITH_KEYCHAIN = 'FileVault is On.\nFileVault master keychain appears to be installed.\n'
 const ENCRYPTING = 'Encryption in progress: Percent completed = 34\n'
 const DECRYPTING = 'Decryption in progress: Percent completed = 12\n'
 const DEFERRED = 'FileVault is Off, but will be enabled after the next restart.\n'
+/** An 'On.' line above an in-progress line (assumed): the 'On.' line wins. */
+const ON_ENCRYPTING = 'FileVault is On.\nEncryption in progress: Percent completed = 34\n'
 
 /** A stand-in for execFileSync: records each run and answers with the given output, or throws. */
 function stub(answer: string | Error): { run: RunFile; runs: Array<[string, readonly string[], FdesetupOptions]> } {
@@ -39,6 +48,11 @@ describe('reading fdesetup’s answer (parseFileVaultStatus)', () => {
     expect(parseFileVaultStatus(ON_WITH_KEYCHAIN)).toBe('on')
     expect(parseFileVaultStatus('FileVault is On.\r\n')).toBe('on')
     expect(parseFileVaultStatus(OFF)).toBe('off')
+  })
+
+  it('reads an On. line as on even with encryption still in progress below it (P9.76q)', () => {
+    expect(parseFileVaultStatus(ON_ENCRYPTING)).toBe('on')
+    expect(parseFileVaultStatus(ENCRYPTING)).toBe('unknown')
   })
 
   it('calls anything else unknown: in progress, off until a restart, empty, or something unexpected', () => {
