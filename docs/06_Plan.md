@@ -18107,7 +18107,7 @@ Risks:
   - Depends on: P9.73c
   - Change:
     - CommsPlatform (records/comms/platform.ts:17) gains optional bringToFront(); electronCommsPlatform implements it on darwin only, importing electron and getMainWindow (window.ts:203) lazily, so nothing imports lane A's files.
-    - microsoftSignIn (email/service.ts:310-316) calls deps.platform.bringToFront?.() once the browser hands the code back, before the token exchange; a cancelled or failed sign-in calls nothing.
+    - microsoftSignIn (email/service.ts:310-320) calls deps.platform.bringToFront?.() once signIn resolves (the browser has handed the code back, the code is exchanged and the account read), before the settings are written; when signIn rejects (cancelled, timed out or refused) it calls nothing. *(11 Dec 2026, pass 356, AR6)* Was: "once the browser hands the code back, before the token exchange": signIn (email/microsoft.ts:200) waits for the code (266), exchanges it (275) and reads the account in one call with no hook, and microsoft.ts is not among this task's files.
     - ipc/comms.ts:74's emailDeps is unchanged.
   - Acceptance:
     - The change works as described, proved by `tests/main/comms/email.test.ts` (a new file where it doesn't exist yet).
@@ -18500,7 +18500,7 @@ Risks:
   - Files: `src/main/records/comms/scan-inbox.ts`, `src/main/records/comms/platform.ts`, `tests/main/comms/scan-inbox.test.ts`
   - Depends on: P9.73b
   - Change:
-    - The folder is kept per OS user in the settings table (group 'mac.scanInbox'; no migration). listInbox() gives name, size and age of PDF and image files; fileFromInbox(db, name, clientId, title) adds through the existing route and moves the original to the Bin (shell.trashItem).
+    - The folder is kept per OS user in the settings table (group 'mac.scanInbox'; no migration). setInboxFolder(db, actor, folder, now) writes the setting and one audit entry (auditChange, records/comms/common.ts:115, entity 'setting', clientId null) in one transaction. listInbox() gives name, size and age of PDF and image files; fileFromInbox(db, name, clientId, title) adds through the existing route and moves the original to the Bin (shell.trashItem). *(11 Dec 2026, pass 356, AR11)* The setter and its audit entry are added: P9.73h's scanInbox.chooseFolder is a write channel.
     - A folder inside a synced folder (syncFolderOf) is accepted with a warning. platform.ts's folder chooser and the add-documents dialog get a 'message' line on darwin.
   - Acceptance:
     - The change works as described, proved by `tests/main/comms/scan-inbox.test.ts` (a new file where it doesn't exist yet).
@@ -18576,7 +18576,7 @@ Risks:
   - Files: `src/shared/contracts/comms.ts`, `src/main/ipc/comms.ts`, `tests/main/access-matrix.test.ts`
   - Depends on: P9.73g
   - Change:
-    - documents.fileIcons { exts } ('read'; extensions in, data URLs out), scanInbox.get, scanInbox.chooseFolder and scanInbox.list ('read', for the roles that may add documents; the list is the scanner's own file names, sizes and ages, tied to no client). Each is listed as no-client-data in the access matrix's ACCESS.
+    - documents.fileIcons { exts } ('read'; extensions in, data URLs out), scanInbox.get and scanInbox.list ('read', for the roles that may add documents; the list is the scanner's own file names, sizes and ages, tied to no client), and scanInbox.chooseFolder (`{ kind: 'write' }`, for the same roles: it saves the folder through P9.73c's setter, which writes one audit entry, as backup.chooseFolder is a write, contracts/backup.ts:288). Each is listed as no-client-data in the access matrix's ACCESS. *(11 Dec 2026, pass 356, AR11)* Was: "scanInbox.get, scanInbox.chooseFolder and scanInbox.list ('read', …)": a 'read' channel that saves a setting skips the registry's read-only gate (registry.ts:207) and its unaudited-write check (215).
     - feat/mac-touch-id also edits ACCESS: whichever of lane B and that branch merges second keeps both sides' entries (the union) and runs the matrix test.
   - Acceptance:
     - The change works as described, proved by `tests/main/access-matrix.test.ts` (a new file where it doesn't exist yet).
@@ -19268,10 +19268,11 @@ Risks:
   - Files: `src/main/services/notifier.ts`, `tests/main/insights/notifier.test.ts`
   - Depends on: P9.76
   - Change:
+    - DesktopNotice (notifier.ts:23-27) gains `severity?: NotificationSeverity`; announce() (notifier.ts:150-160) passes each item's n.severity, and the summary notice for more than three takes the most severe of its items (danger, then warning, then info and success). *(11 Dec 2026, pass 356, AR10)* Added: DesktopNotice had no severity and announce() passed none, so `notice.severity` below was always undefined.
     - notifier.ts:68 builds new Notification({ title, body, ...macNotificationOptions(notice.severity) }) and calls notificationsMissing on 'failed' or when isSupported() is false; a click on darwin calls app.focus({ steal: true }) before the existing restore, show and focus (notifier.ts:58).
   - Acceptance:
     - The change works as described, proved by `tests/main/insights/notifier.test.ts` (a new file where it doesn't exist yet).
-    - Windows unchanged: On win32 the Notification options are exactly { title, body } and the click path is unchanged (tested).
+    - Windows unchanged: On win32 the Notification options are exactly { title, body } whatever the severity, and the click path is unchanged (tested). *(11 Dec 2026, pass 356, AR10)* Was: "exactly { title, body } and the click path".
     - At most three code files (this task: 2), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/insights/notifier.test.ts
   - Branch: `feat/mac-9i-notices`, in /home/user/mac-9i-e, cut from `docs/mac-9i-records`' head after P9.70's review
@@ -19405,11 +19406,11 @@ Risks:
   - Commit: `feat(assistant): suggest a larger local model on a Mac with plenty of memory`
 
 - [ ] P9.76k A fresh HMRC device id after moving to a new Mac
-  - Why: OD-142 builds the Mac enhancements catalogue's M-184 (Moving to a new Mac safely). The HMRC device id file (hmrc/platform.ts:294) moves with ~/Library to a new Mac; on darwin the ioreg UUID is stored beside it and a mismatch makes a fresh device id (never on a macOS update, which keeps the UUID); guide page.
+  - Why: OD-142 builds the Mac enhancements catalogue's M-184 (Moving to a new Mac safely). The HMRC device id file (deviceIdPath, hmrc/platform.ts:292; *(11 Dec 2026, pass 356, AR12)* was "hmrc/platform.ts:294") moves with ~/Library to a new Mac; on darwin the ioreg UUID is stored beside it and a mismatch makes a fresh device id (never on a macOS update, which keeps the UUID); guide page.
   - Files: `src/main/integrations/hmrc/platform.ts`, `tests/main/integrations/hmrc/platform.test.ts`
   - Depends on: P9.76j
   - Change:
-    - On darwin readOrMakeDeviceId (hmrc/platform.ts:294) keeps the ioreg IOPlatformUUID (licence/machine.ts's reader) in '<device-id path>.machine'; when it differs from this Mac's, a new device id is made and logged; a macOS update keeps the UUID, so it keeps the id.
+    - On darwin readOrMakeDeviceId (hmrc/platform.ts:310; *(11 Dec 2026, pass 356, AR12)* was ":294") keeps the ioreg IOPlatformUUID (licence/machine.ts's reader) in '<device-id path>.machine'; when it differs from this Mac's, a new device id is made and logged; a macOS update keeps the UUID, so it keeps the id.
   - Acceptance:
     - The change works as described, proved by `tests/main/integrations/hmrc/platform.test.ts` (a new file where it doesn't exist yet).
     - Windows unchanged: deviceIdPath and readOrMakeDeviceId on win32 behave exactly as today (existing cases plus one win32 pin).
