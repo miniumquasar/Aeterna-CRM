@@ -408,3 +408,57 @@ describe('AssistantSection', () => {
     expect(useRouter.getState().location.id).toBe('assistant')
   })
 })
+
+describe('AssistantSection: a larger model on a Mac with plenty of memory (P9.76j)', () => {
+  function settings(over: Partial<AssistantSettings> = {}): AssistantSettings {
+    return { model: 'llama3.1:8b', defaultModel: 'llama3.1:8b', models: ['llama3.1:8b', 'mistral:7b'], running: true, canChange: true, ...over }
+  }
+
+  it('suggests a larger model by name under the model field, as advice, and chooses or downloads nothing', async () => {
+    const bridge = installBridge({ 'assistant.status': () => ok(status()), 'assistant.settings': () => ok(settings({ macMemoryGb: 36 })) })
+    renderWithApp(<AssistantSection />)
+    const advice = await screen.findByTestId('assistant-larger-model')
+    expect(advice.textContent).toBe(
+      'This Mac has 36 GB of memory, enough for a larger model such as qwen2.5:32b (about 20 GB), which gives fuller answers but answers more slowly. Every PC in the practice uses the model chosen here, so choose it only if each one has the memory. Nothing is downloaded until someone asks.'
+    )
+    // It comes after the model field and before Use this model.
+    const field = screen.getByLabelText('Model')
+    const use = screen.getByRole('button', { name: 'Use this model' }) as HTMLButtonElement
+    expect(field.compareDocumentPosition(advice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(advice.compareDocumentPosition(use) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Advice only: the practice's model stays as it is, and nothing is saved or downloaded.
+    expect((field as HTMLSelectElement).value).toBe('llama3.1:8b')
+    expect(use.disabled).toBe(true)
+    expect(within(advice).queryAllByRole('button')).toHaveLength(0)
+    expect(callsTo(bridge, 'assistant.saveSettings')).toEqual([])
+    expect(callsTo(bridge, 'assistant.pullModel')).toEqual([])
+  })
+
+  it('says nothing at 32 GB or less, when the larger model is already in use, or to someone who may not choose', async () => {
+    installBridge({ 'assistant.status': () => ok(status()), 'assistant.settings': () => ok(settings({ macMemoryGb: 32 })) })
+    const { unmount } = renderWithApp(<AssistantSection />)
+    await screen.findByRole('button', { name: 'Use this model' })
+    expect(screen.queryByTestId('assistant-larger-model')).toBeNull()
+    unmount()
+
+    installBridge({ 'assistant.status': () => ok(status()), 'assistant.settings': () => ok(settings({ macMemoryGb: 64, model: 'qwen2.5:32b', models: ['qwen2.5:32b'] })) })
+    const second = renderWithApp(<AssistantSection />)
+    await screen.findByRole('button', { name: 'Use this model' })
+    expect(screen.queryByTestId('assistant-larger-model')).toBeNull()
+    second.unmount()
+
+    installBridge({ 'assistant.status': () => ok(status()), 'assistant.settings': () => ok(settings({ macMemoryGb: 64, canChange: false })) })
+    renderWithApp(<AssistantSection />)
+    await screen.findByText(/A partner or manager chooses the model\./)
+    expect(screen.queryByTestId('assistant-larger-model')).toBeNull()
+  })
+
+  it('Windows proof: without macMemoryGb nothing is drawn', async () => {
+    installBridge({ 'assistant.status': () => ok(status()), 'assistant.settings': () => ok(settings()) })
+    renderWithApp(<AssistantSection />)
+    await screen.findByRole('button', { name: 'Use this model' })
+    expect(screen.queryByTestId('assistant-larger-model')).toBeNull()
+    expect(screen.queryByText(/GB of memory/)).toBeNull()
+    expect(screen.queryByText(/qwen2\.5:32b/)).toBeNull()
+  })
+})

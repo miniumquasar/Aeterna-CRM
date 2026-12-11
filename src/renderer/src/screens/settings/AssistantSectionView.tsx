@@ -2,7 +2,8 @@
  * Settings → Assistant, drawn: whether the assistant can run on this PC
  * (Ollama installed, running, the model downloaded) with the set-up panel's
  * place if not, the model the practice uses (managers and partners choose;
- * any model on this PC, or another by name), and the way to the Assistant
+ * any model on this PC, or another by name; on a Mac with plenty of memory, a
+ * larger model suggested under the field), and the way to the Assistant
  * screen. Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1):
  * everything it shows and does comes from useAssistantSection(); the
  * container fills the set-up panel, which reads for itself. Owned by the
@@ -53,7 +54,7 @@ export function AssistantSectionView(props: AssistantSectionViewProps): JSX.Elem
   )
 }
 
-function ModelPanel({ model, isDefault, canChange, modelHint, choice, setChoice, options, typing, customName, setCustomName, problem, canSave, save, saving }: AssistantSectionViewProps): JSX.Element {
+function ModelPanel({ model, isDefault, canChange, modelHint, choice, setChoice, options, typing, customName, setCustomName, problem, canSave, save, saving, largerModel }: AssistantSectionViewProps): JSX.Element {
   return (
     <section aria-labelledby="assistant-model-heading" className="hairline flex flex-col gap-4 border-t pt-6">
       <div>
@@ -81,6 +82,11 @@ function ModelPanel({ model, isDefault, canChange, modelHint, choice, setChoice,
               </Field>
             )}
           </div>
+          {largerModel && (
+            <p className="max-w-xl text-[13px] leading-5 text-fg-muted" data-testid="assistant-larger-model">
+              This Mac has {largerModel.memoryGb} GB of memory, enough for a larger model such as <span className="font-medium text-fg">{largerModel.model}</span> (about {largerModel.aboutGb} GB), which gives fuller answers but answers more slowly. Every PC in the practice uses the model chosen here, so choose it only if each one has the memory. Nothing is downloaded until someone asks.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <WriteButton variant="primary" size="sm" icon={Check} onClick={save} disabled={!canSave} loading={saving}>
               Use this model

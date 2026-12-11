@@ -15,6 +15,10 @@
  *  - `assistant.saveSettings` for Use this model, with its toasts; it
  *    invalidates through ASSISTANT_QUERIES, so the status is read again for
  *    the new model;
+ *  - on a Mac with more than 32 GB of memory (the settings' `macMemoryGb`,
+ *    sent on a Mac only), a larger model suggested by name, as advice under
+ *    the model field (P9.76j, M-173): the practice keeps one model name, and
+ *    nothing is chosen or downloaded without the person's click;
  *  - the way to the Assistant screen.
  *
  *   const a = useAssistantSection()
@@ -30,6 +34,22 @@ import { aiStateText, ASSISTANT_QUERIES, useAiStatus } from '@renderer/screens/a
 
 /** The list's last choice: another model, typed by name. */
 export const CUSTOM_MODEL = '__custom__'
+
+/** Above this much memory, in GB, a Mac is told of a larger local model (P9.76j, M-173). */
+export const LARGER_MODEL_ABOVE_GB = 32
+
+/** The larger model suggested, and about how much memory it takes once loaded. Advice only: model advice dates, and the owner judges it on his Mac (P9.69). */
+export const LARGER_MODEL = { name: 'qwen2.5:32b', aboutGb: 20 } as const
+
+/** The advice under the model field on a Mac with plenty of memory. */
+export interface LargerModelAdvice {
+  /** The Mac's memory, in GB. */
+  memoryGb: number
+  /** The model suggested, by name. */
+  model: string
+  /** About how much memory it takes, in GB. */
+  aboutGb: number
+}
 
 /** The set-up panel's props, while the assistant isn't ready on this PC (the container's AssistantSetup). */
 export interface AssistantSetupProps {
@@ -71,6 +91,8 @@ export interface AssistantSectionReady {
   problem: string | null
   /** Whether Use this model can be pressed: another model chosen, and one Ollama would know. */
   canSave: boolean
+  /** On a Mac with more than 32 GB of memory, a larger model suggested by name; null otherwise, and always off a Mac, which sends no memory. */
+  largerModel: LargerModelAdvice | null
   save: () => void
   saving: boolean
   openAssistant: () => void
@@ -147,6 +169,10 @@ export function useAssistantSection(): AssistantSectionState {
     setCustomName: setCustom,
     problem,
     canSave: chosen !== '' && chosen !== s.model && !problem,
+    largerModel:
+      s.macMemoryGb !== undefined && s.macMemoryGb > LARGER_MODEL_ABOVE_GB && s.model !== LARGER_MODEL.name
+        ? { memoryGb: s.macMemoryGb, model: LARGER_MODEL.name, aboutGb: LARGER_MODEL.aboutGb }
+        : null,
     save: () => save.mutate({ model: chosen }),
     saving: save.isPending,
     openAssistant: () => navigate('assistant')
