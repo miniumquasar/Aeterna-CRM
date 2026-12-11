@@ -10,8 +10,8 @@
  * after asking and with their own password confirmed (P8.95j). Made-up
  * people only.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AuthStatus, PeopleOverview, Person, SecondFactorStatus } from '@shared/contracts/auth'
 import { ReauthHost } from '@renderer/components/session/ReauthDialog'
@@ -21,7 +21,8 @@ import { NewPasswordForm } from '@renderer/screens/auth/NewPasswordForm'
 import { SignInScreen } from '@renderer/screens/auth/SignInScreen'
 import { TotpSetupView } from '@renderer/screens/security/TotpSetupView'
 import PeopleSection from '@renderer/screens/settings/PeopleSection'
-import { useTotpSetup } from '@renderer/screens/security/useTotpSetup'
+import { SETUP_LINK_CLEAR_SECONDS, useTotpSetup } from '@renderer/screens/security/useTotpSetup'
+import { CLIPBOARD_CLEAR_SECONDS } from '@shared/domain/reference-types'
 import { setSignOutNotice } from '@renderer/stores/session'
 import { callsTo, installBridge, ok, refuse, renderWithApp } from './kit'
 
@@ -244,6 +245,108 @@ describe('setting up the second factor in Settings → Your sign-in', () => {
     await waitFor(() => expect(within(section).getByText('Off')).toBeTruthy())
     expect(callsTo(bridge, 'account.turnOffSecondFactor')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Set up a second factor' })).toBeTruthy()
+  })
+
+  describe('copying the setup link (P9.76g)', () => {
+    const LINK = 'otpauth://totp/AETERNA%20CRM%3Asam.staff?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+
+    afterEach(() => {
+      // The spy on the fake setTimeout goes first, so the real one is what is left for the next test.
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+      delete document.documentElement.dataset.platform
+    })
+
+    /** Sets up a second factor on `platform` and copies its link: what was written, what was toasted, and the timers set. */
+    interface Copied {
+      write: MockInstance<Clipboard['writeText']>
+      success: MockInstance<typeof toast.success>
+      timers: MockInstance<typeof window.setTimeout>
+      user: ReturnType<typeof userEvent.setup>
+    }
+
+    async function copyOn(platform: 'darwin' | 'win32'): Promise<Copied> {
+      document.documentElement.dataset.platform = platform
+      let status = off
+      installBridge({
+        'account.secondFactor': () => ok(status),
+        'account.beginSecondFactor': () => {
+          status = settingUp
+          return ok({ secret: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', otpauthUri: LINK, status })
+        },
+        'account.get': () => ok({})
+      })
+      renderWithApp(<Setup />)
+      await screen.findByTestId('totp-setup')
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      // user-event installs its own clipboard, which the test reads back.
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) })
+      const write = vi.spyOn(navigator.clipboard, 'writeText')
+      const success = vi.spyOn(toast, 'success')
+      await user.click(await screen.findByRole('button', { name: 'Set up a second factor' }))
+      await screen.findByTestId('totp-secret')
+      const timers = vi.spyOn(window, 'setTimeout')
+      await user.click(screen.getByRole('button', { name: 'Copy setup link' }))
+      await waitFor(() => expect(success).toHaveBeenCalled())
+      return { write, success, timers, user }
+    }
+
+    const clearTimers = (timers: Copied['timers']): unknown[][] => timers.mock.calls.filter((call) => call[1] === 30_000)
+
+    it('waits the vault’s clipboard time, 30 seconds, kept in the hook’s own constant out of the entry chunk', () => {
+      expect(SETUP_LINK_CLEAR_SECONDS).toBe(CLIPBOARD_CLEAR_SECONDS)
+      expect(SETUP_LINK_CLEAR_SECONDS).toBe(30)
+    })
+
+    it('on a Mac clears the clipboard 30 seconds after the copy, whatever it holds, and says so', async () => {
+      const { write, success, timers } = await copyOn('darwin')
+      expect(write.mock.calls).toEqual([[LINK]])
+      expect(await navigator.clipboard.readText()).toBe(LINK)
+      expect(success.mock.calls).toEqual([['Setup link copied', { description: 'The clipboard is cleared in 30 seconds.' }]])
+      expect(clearTimers(timers)).toHaveLength(1)
+
+      await act(async () => {
+        vi.advanceTimersByTime(29_000)
+      })
+      expect(await navigator.clipboard.readText()).toBe(LINK)
+      // Unconditional: the page can't read the clipboard in the app, so it doesn't compare first.
+      await navigator.clipboard.writeText('something else copied since')
+      await act(async () => {
+        vi.advanceTimersByTime(1_000)
+      })
+      // user-event's clipboard can't be read back once it is empty, so the clear is read off the write.
+      await waitFor(() => expect(write.mock.calls.at(-1)).toEqual(['']))
+    })
+
+    it('on a Mac a second copy starts the 30 seconds again, with one clear', async () => {
+      const { write, timers, user } = await copyOn('darwin')
+      await act(async () => {
+        vi.advanceTimersByTime(20_000)
+      })
+      await user.click(screen.getByRole('button', { name: 'Copy setup link' }))
+      await waitFor(() => expect(clearTimers(timers)).toHaveLength(2))
+      await act(async () => {
+        vi.advanceTimersByTime(20_000)
+      })
+      expect(await navigator.clipboard.readText()).toBe(LINK)
+      await act(async () => {
+        vi.advanceTimersByTime(10_000)
+      })
+      await waitFor(() => expect(write.mock.calls.at(-1)).toEqual(['']))
+      expect(write.mock.calls.filter((call) => call[0] === '')).toHaveLength(1)
+    })
+
+    it('Windows proof: off a Mac the copy and its toast are as today, and no timer is set', async () => {
+      const { write, success, timers } = await copyOn('win32')
+      expect(write.mock.calls).toEqual([[LINK]])
+      expect(success.mock.calls).toStrictEqual([['Setup link copied']])
+      expect(clearTimers(timers)).toEqual([])
+      await act(async () => {
+        vi.advanceTimersByTime(60_000)
+      })
+      expect(await navigator.clipboard.readText()).toBe(LINK)
+      expect(write.mock.calls).toEqual([[LINK]])
+    })
   })
 })
 

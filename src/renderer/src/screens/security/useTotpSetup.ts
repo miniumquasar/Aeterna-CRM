@@ -15,13 +15,21 @@
  *   const totp = useTotpSetup()
  *   <TotpSetupView {...totp} />
  *
+ * On a Mac, Copy setup link clears the clipboard SETUP_LINK_CLEAR_SECONDS
+ * (30) after the last copy (P9.76g, M-023): the link holds the secret. The
+ * clear is unconditional, as copySecret's ends in practice (usePracticeKit.ts):
+ * the page may write to the clipboard but not read it (main/index.ts allows
+ * only clipboard-sanitized-write), so it can't check what is there first.
+ * Off a Mac the copy is as before, with no timer.
+ *
  * useSecondFactorSignIn() is the sign-in screen's code step: after the
  * right password, when `auth.signIn` answered that the code is needed, it
  * sends the password again with the code.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { SecondFactorNeeded, SecondFactorStatus } from '@shared/contracts/auth'
 import { formatTotpSecret, normaliseTotpCode, TOTP_DIGITS } from '@shared/domain/auth'
+import { isMac } from '@renderer/lib/platform'
 import { confirmAction } from '@renderer/stores/confirm'
 import { toast } from '@renderer/stores/toast'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
@@ -64,6 +72,15 @@ export type TotpSetupState =
 
 const INVALIDATES = ['account.secondFactor', 'account.get'] as const
 
+/**
+ * How long the Mac keeps a copied setup link on the clipboard: the vault's
+ * CLIPBOARD_CLEAR_SECONDS (shared/domain/reference-types.ts), 30, which
+ * tests/renderer/auth/totp.test.tsx holds this to. Not imported from there:
+ * the sign-in screen loads this file at start, and the import would bring
+ * every reference type into the entry chunk (about 39 KB, over its budget).
+ */
+export const SETUP_LINK_CLEAR_SECONDS = 30
+
 export function useTotpSetup(): TotpSetupState {
   const status = useApiQuery('account.secondFactor', undefined)
   const [newSecret, setNewSecret] = useState<TotpNewSecret | null>(null)
@@ -73,6 +90,8 @@ export function useTotpSetup(): TotpSetupState {
   const begin = useApiMutation('account.beginSecondFactor', { invalidates: INVALIDATES })
   const confirm = useApiMutation('account.confirmSecondFactor', { invalidates: INVALIDATES })
   const turnOff = useApiMutation('account.turnOffSecondFactor', { invalidates: INVALIDATES })
+  // The Mac's clipboard clear after the last copy. Kept when the screen closes, so the link is still cleared.
+  const clearTimer = useRef<number | null>(null)
 
   if (status.isPending) return { state: 'loading' }
   if (status.isError) return { state: 'error', error: status.error, retry: () => void status.refetch(), retrying: status.isFetching }
@@ -145,7 +164,16 @@ export function useTotpSetup(): TotpSetupState {
     if (!newSecret) return
     try {
       await navigator.clipboard.writeText(newSecret.otpauthUri)
-      toast.success('Setup link copied')
+      if (!isMac()) {
+        toast.success('Setup link copied')
+        return
+      }
+      toast.success('Setup link copied', { description: `The clipboard is cleared in ${SETUP_LINK_CLEAR_SECONDS} seconds.` })
+      if (clearTimer.current !== null) window.clearTimeout(clearTimer.current)
+      clearTimer.current = window.setTimeout(() => {
+        clearTimer.current = null
+        void navigator.clipboard.writeText('').catch(() => undefined)
+      }, SETUP_LINK_CLEAR_SECONDS * 1000)
     } catch {
       toast.error('The setup link couldn’t be copied', { description: 'Type the key into your authenticator app instead.' })
     }
