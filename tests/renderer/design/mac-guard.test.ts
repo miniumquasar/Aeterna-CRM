@@ -18,9 +18,18 @@
  * real ones. The one Mac rule the styles had before 9G, the room the title bar leaves for the
  * traffic lights, is held by name: on a Mac only and, from P9.67d, not in full screen, where the
  * traffic lights are hidden.
+ *
+ * From P9.74, mac.css holds the Mac's own look (block 9I), and everything in it is a Mac style:
+ * every rule's every selector must be darwin-first, no rule nests in another, no declaration sits
+ * outside a rule, and the only at-rules are conditions (@media, @supports, @container,
+ * @starting-style). So off a Mac the sheet contributes nothing, which is what keeps Windows as it
+ * was: the only other change P9.74 makes is index.css's one @import line.
  */
-import postcss, { type AtRule, type ChildNode, type Container, type Document, type Rule } from 'postcss'
+import postcss, { type AtRule, type ChildNode, type Container, type Document, type Root, type Rule } from 'postcss'
 import { describe, expect, it } from 'vitest'
+import { contrast, oklch, over, parseColour, scaleAlpha, type Rgba } from '@shared/theme/colour'
+import { PALETTE_IDS, tokensFor, type ModeTokens } from '@shared/theme/palettes'
+import { GLASS_ALPHA } from '@shared/theme/variables'
 
 /**
  * Each style sheet's text as it is written, before Tailwind or the build touch it. A renderer test has no Node file
@@ -74,9 +83,64 @@ function unguarded(css: string, file: string): string[] {
   return problems
 }
 
+/** The at-rules mac.css may use: conditions, which only narrow when a darwin rule applies. */
+const MAC_AT_RULES = new Set(['media', 'supports', 'container', 'starting-style'])
+
+/**
+ * Everything in a sheet of the Mac's own (mac.css) that Windows or Linux could pick up, each as `file:line what`. An
+ * @import, @font-face, @keyframes, @property or @layer reaches every platform whatever the selectors, so none is allowed.
+ */
+function strays(css: string, file: string): string[] {
+  const problems: string[] = []
+  const at = (node: { source?: { start?: { line: number } } }): string => `${file}:${node.source?.start?.line ?? 0}`
+  postcss.parse(css, { from: file }).walk((node) => {
+    if (node.type === 'atrule' && !MAC_AT_RULES.has(node.name)) problems.push(`${at(node)} @${node.name} isn’t allowed in a Mac sheet`)
+    if (node.type === 'decl' && node.parent?.type !== 'rule') problems.push(`${at(node)} “${node.prop}” is outside any rule`)
+    if (node.type !== 'rule') return
+    if (node.parent?.type === 'rule') problems.push(`${at(node)} the rule “${node.selector}” is nested in another rule`)
+    else if (!darwinOnly(node)) problems.push(`${at(node)} the rule “${node.selector}” isn’t behind html[data-platform='darwin']`)
+  })
+  return problems
+}
+
+/** What a page off a Mac can match in `css`: the sheet with every darwin-only rule, every comment and every at-rule left empty taken out. */
+function offMac(css: string): string {
+  const root = postcss.parse(css)
+  root.walkComments((comment) => {
+    comment.remove()
+  })
+  root.walkRules((rule) => {
+    if (darwinOnly(rule)) rule.remove()
+  })
+  for (let emptied = true; emptied; ) {
+    emptied = false
+    root.walkAtRules((atRule) => {
+      if (atRule.nodes && atRule.nodes.length === 0) {
+        atRule.remove()
+        emptied = true
+      }
+    })
+  }
+  return root.toString().trim()
+}
+
 const sheets = Object.entries(RAW)
   .map(([path, css]) => ({ name: path.slice(path.lastIndexOf('/') + 1), css }))
   .sort((a, b) => a.name.localeCompare(b.name))
+const sheet = (name: string): string => sheets.find((s) => s.name === name)?.css ?? ''
+const parsed = (name: string): Root => postcss.parse(sheet(name), { from: name })
+
+/** The declarations of the rule in `root` whose selector is exactly `selector` (the selectors' own spacing ignored). */
+function declsOf(root: Root, selector: string): Record<string, string> {
+  const found: Record<string, string> = {}
+  root.walkRules((rule) => {
+    if (rule.selectors.join(', ') !== selector) return
+    rule.each((node) => {
+      if (node.type === 'decl') found[node.prop] = node.value.replace(/\s+/g, ' ').trim()
+    })
+  })
+  return found
+}
 
 describe('the check itself, on made-up styles', () => {
   it.each([
@@ -116,6 +180,43 @@ describe('the check itself, on made-up styles', () => {
     ['@property --danger-p3 { syntax: "<color>"; inherits: true; initial-value: color(display-p3 1 0 0); }', /outside any rule/]
   ])('fails %s', (css, why) => {
     const problems = unguarded(css, 'made-up.css')
+    expect(problems.length).toBeGreaterThan(0)
+    expect(problems.join('\n')).toMatch(why)
+    expect(problems[0]).toMatch(/^made-up\.css:1 /)
+  })
+})
+
+describe('the check of a Mac sheet, on made-up styles (P9.74)', () => {
+  it.each([
+    ["html[data-platform='darwin'] { dynamic-range-limit: standard; }"],
+    ['html[data-platform="darwin"] .btn > span, :where(html[data-platform=\'darwin\']) .x { text-box: trim-both cap alphabetic; }'],
+    ["@media (resolution >= 2dppx) { html[data-platform='darwin'] { --hairline-width: 0.5px; } }"],
+    ["@media (prefers-reduced-motion: no-preference) { @starting-style { html[data-platform='darwin'] .x { opacity: 0; } } }"],
+    ["@container scroll-state(stuck: top) { html[data-platform='darwin'] .glass-header::before { content: ''; } }"],
+    ["@supports (corner-shape: squircle) { html[data-platform='darwin'] .glass { corner-shape: squircle; } }"]
+  ])('passes %s', (css) => {
+    expect(strays(css, 'made-up.css')).toEqual([])
+    expect(offMac(css)).toBe('')
+  })
+
+  it.each([
+    ['.app-backdrop { background: red; }', /“\.app-backdrop” isn’t behind/],
+    ["html .app-backdrop { background: red; }", /isn’t behind/],
+    ["body html[data-platform='darwin'] .x { color: red; }", /isn’t behind/],
+    ["html[data-platform='win32'] .x { color: red; }", /isn’t behind/],
+    // One selector of the list without it is enough to fail.
+    ["html[data-platform='darwin'] .x, .y { color: red; }", /isn’t behind/],
+    ['@media (prefers-contrast: more) { .glass { background: white; } }', /“\.glass” isn’t behind/],
+    ["@starting-style { [role='tooltip'] { opacity: 0; } }", /isn’t behind/],
+    ["html[data-platform='darwin'] { .x { color: red; } }", /nested in another rule/],
+    ["@import './glass.css';", /@import isn’t allowed/],
+    ["@layer components { html[data-platform='darwin'] .x { color: red; } }", /@layer isn’t allowed/],
+    ["@keyframes rise { from { opacity: 0; } }", /@keyframes isn’t allowed/],
+    ["@font-face { font-family: 'X'; }", /@font-face isn’t allowed/],
+    ["@property --spring { syntax: '*'; inherits: true; }", /@property isn’t allowed/],
+    ['@media (resolution >= 2dppx) { --hairline-width: 0.5px; }', /outside any rule/]
+  ])('fails %s', (css, why) => {
+    const problems = strays(css, 'made-up.css')
     expect(problems.length).toBeGreaterThan(0)
     expect(problems.join('\n')).toMatch(why)
     expect(problems[0]).toMatch(/^made-up\.css:1 /)
@@ -162,5 +263,134 @@ describe('the app’s styles', () => {
     const props = base[0].nodes.flatMap((node) => (node.type === 'decl' ? [node.prop] : []))
     expect(props).toContain('height')
     expect(props.filter((prop) => LEFT_PADDING.test(prop))).toEqual([])
+  })
+})
+
+describe('mac.css, the Mac’s own look (block 9I)', () => {
+  it('keeps every rule behind html[data-platform=\'darwin\'], so off a Mac it adds nothing', () => {
+    expect(postcss.parse(sheet('mac.css')).nodes.some((node) => node.type === 'rule')).toBe(true)
+    expect(strays(sheet('mac.css'), 'mac.css')).toEqual([])
+    expect(offMac(sheet('mac.css'))).toBe('')
+  })
+
+  it('is imported by index.css straight after glass.css, and by nothing else', () => {
+    const imports = (name: string): string[] => parsed(name).nodes.flatMap((node) => (node.type === 'atrule' && node.name === 'import' ? [node.params] : []))
+    expect(imports('index.css')).toEqual(["'./fonts.css'", "'./glass.css'", "'./mac.css'", "'./print.css'"])
+    for (const { name } of sheets) if (name !== 'index.css') expect(imports(name)).toEqual([])
+  })
+})
+
+/** OKLab to sRGB (Björn Ottosson's matrices, which CSS Color 4 uses; a colour outside sRGB is clipped, as Chromium paints it). */
+function fromOklab([L, a, b]: readonly number[]): Rgba {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const linear = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+  const [r, g, bl] = linear.map((v) => {
+    const c = Math.min(1, Math.max(0, v))
+    return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
+  })
+  return [r, g, bl, 1]
+}
+
+/** A colour whose chroma is below this has no hue to speak of; blending, the other end's hue is used (CSS Color 4's missing hue). */
+const GREY = 1e-4
+
+/** The point `t` of the way from `x` to `y`, blended as `linear-gradient(… in oklch …)` blends: the shorter way round the hue circle. */
+function mixOklch(x: Rgba, y: Rgba, t: number): Rgba {
+  const [L1, C1, h1] = oklch(x)
+  const [L2, C2, h2] = oklch(y)
+  const from = C1 < GREY ? h2 : h1
+  const to = C2 < GREY ? h1 : h2
+  const turn = ((to - from + 540) % 360) - 180
+  const h = ((from + turn * t) * Math.PI) / 180
+  const C = C1 + (C2 - C1) * t
+  return fromOklab([L1 + (L2 - L1) * t, C * Math.cos(h), C * Math.sin(h)])
+}
+
+type Reading = 'text' | 'textMuted' | 'textFaint' | 'success' | 'warning' | 'danger' | 'info'
+const TONES = ['success', 'warning', 'danger', 'info'] as const
+
+/**
+ * The lowest contrast each kind of text has, at one glass level, on every layer laid over `field` (each point of the
+ * colour field, and each with either glow over it at full strength), as the palette checks lay them
+ * (tests/shared/design/palette-checks.ts): text tiers on a panel, a card on it, a well and an accent tint; status words
+ * on a panel, a card and their own soft tint.
+ */
+function lowest(t: ModeTokens, k: number, field: readonly Rgba[]): Record<Reading, number> {
+  const bases = [...field, ...field.map((b) => over(t.glowA, b)), ...field.map((b) => over(t.glowB, b))]
+  const surface = bases.map((b) => over(scaleAlpha(t.surface, k), b))
+  const raised = surface.map((b) => over(scaleAlpha(t.surfaceRaised, k), b))
+  const both = [...surface, ...raised]
+  const all = [...both, ...both.map((b) => over(t.surfaceSunken, b)), ...both.map((b) => over(t.accentSoft, b))]
+  const min = (fg: string, bgs: readonly Rgba[]): number => Math.min(...bgs.map((bg) => contrast(fg, bg)))
+  const out = { text: min(t.text, all), textMuted: min(t.textMuted, all), textFaint: min(t.textFaint, all) } as Record<Reading, number>
+  for (const tone of TONES) out[tone] = min(t[tone], [...both, ...both.map((b) => over(t[`${tone}Soft`], b))])
+  return out
+}
+
+/** The floors the palette checks hold every palette to (WCAG AA: 4.5 for text, 3 for the faint tier). */
+const FLOOR: Record<Reading, number> = { text: 4.5, textMuted: 4.5, textFaint: 3, success: 4.5, warning: 4.5, danger: 4.5, info: 4.5 }
+
+describe('P9.74: an HDR limit, smoother colour washes and better line endings', () => {
+  const mac = parsed('mac.css')
+  const glass = parsed('glass.css')
+
+  it('draws an HDR picture no brighter than the page’s white, on a Mac', () => {
+    const found: string[] = []
+    for (const { name, css } of sheets) {
+      postcss.parse(css).walkDecls('dynamic-range-limit', (decl) => {
+        found.push(`${name}: ${(decl.parent as Rule).selector} → ${decl.value}`)
+      })
+    }
+    expect(found).toEqual(["mac.css: html[data-platform='darwin'] → standard"])
+  })
+
+  it.each(['.app-backdrop', '.app-backdrop.backdrop-contained'])('blends %s in OKLCH and its glows in OKLab, from glass.css’s own stops', (selector) => {
+    const base = declsOf(glass, selector).background
+    const wash = declsOf(mac, `html[data-platform='darwin'] ${selector}`).background
+    expect(base).toMatch(/^radial-gradient\(/)
+    // Each gradient names its colour space, and is otherwise glass.css's, word for word.
+    expect(wash.match(/radial-gradient\([^,]* in oklab,/g)).toHaveLength(2)
+    expect(wash.match(/linear-gradient\(145deg in oklch,/g)).toHaveLength(1)
+    expect(wash.replace(/ in ok(?:lab|lch),/g, ',')).toBe(base)
+  })
+
+  it('keeps every kind of text readable over the OKLCH colour field, nowhere worse than over its three stops', () => {
+    // Only the field's blend changes: a glow fades to transparent with its colour held in any space (premultiplied), so the
+    // glows over each point are as before. Every palette, Day and Night, at each glass level that lets the field show.
+    const worst: string[] = []
+    for (const id of PALETTE_IDS) {
+      for (const mode of ['day', 'night'] as const) {
+        const t = tokensFor(id, mode)
+        const [from, via, to] = [t.backdropFrom, t.backdropVia, t.backdropTo].map((c) => parseColour(c))
+        const field: Rgba[] = []
+        for (let i = 0; i <= 40; i++) field.push(mixOklch(from, via, i / 40), mixOklch(via, to, i / 40))
+        for (const [level, k] of Object.entries(GLASS_ALPHA)) {
+          const atStops = lowest(t, k, [from, via, to])
+          const onField = lowest(t, k, field)
+          for (const reading of Object.keys(FLOOR) as Reading[]) {
+            const at = `${id} ${mode} ${level} ${reading}`
+            if (onField[reading] < FLOOR[reading]) worst.push(`${at}: ${onField[reading].toFixed(2)} is under ${FLOOR[reading]}`)
+            if (onField[reading] < atStops[reading] - 1e-3) worst.push(`${at}: ${onField[reading].toFixed(3)} on the field, ${atStops[reading].toFixed(3)} at its stops`)
+          }
+        }
+      }
+    }
+    expect(worst).toEqual([])
+  })
+
+  it('wraps body text so no paragraph ends on a lone word, headings still balanced', () => {
+    expect(declsOf(mac, "html[data-platform='darwin'] body")).toEqual({ 'text-wrap': 'pretty' })
+    expect(declsOf(parsed('index.css'), 'h1, h2, h3, h4')['text-wrap']).toBe('balance')
+  })
+
+  it('trims a button’s own label span to its capitals and baseline, but never one that truncates', () => {
+    expect(declsOf(mac, "html[data-platform='darwin'] .btn > span:not(.truncate)")).toEqual({ 'text-box': 'trim-both cap alphabetic' })
+    const trims: string[] = []
+    mac.walkDecls(/^text-box/, (decl) => {
+      trims.push((decl.parent as Rule).selector)
+    })
+    expect(trims).toEqual(["html[data-platform='darwin'] .btn > span:not(.truncate)"])
   })
 })

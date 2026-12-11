@@ -1,0 +1,46 @@
+/*
+ * The Mac's own look (block 9I, lane C; 03_UI_Spec §2.7). Every rule here starts with
+ * html[data-platform='darwin'], which only a Mac's page carries (main.tsx sets it from the main
+ * process's own platform), so Windows and Linux match none of them (OD-132 (5)); the mac-guard
+ * test fails on any rule that doesn't. index.css imports this sheet after glass.css. It sits in
+ * no Tailwind layer, so its rules win over glass.css and the utilities by specificity (the darwin
+ * attribute on html adds 0,1,1), not by order. No wide colour here: Display P3 stays in index.css's
+ * own block (p3-guard).
+ */
+
+/* M-005: an HDR picture or video is drawn no brighter than the page's white. */
+html[data-platform='darwin'] {
+  dynamic-range-limit: standard;
+}
+
+/*
+ * M-010: the colour field blends in OKLCH and the glows fade in OKLab, so a blend between two
+ * hues keeps its brightness instead of greying in the middle. The stops are glass.css's own; the
+ * grain over them stays.
+ */
+html[data-platform='darwin'] .app-backdrop {
+  background:
+    radial-gradient(64rem 44rem at 6% -8% in oklab, rgb(var(--glow-1) / var(--glow-1-alpha)), transparent 62%),
+    radial-gradient(60rem 38rem at 50% 112% in oklab, rgb(var(--glow-2) / var(--glow-2-alpha)), transparent 66%),
+    linear-gradient(145deg in oklch, rgb(var(--backdrop-1)) 0%, rgb(var(--backdrop-2)) 50%, rgb(var(--backdrop-3)) 100%);
+}
+html[data-platform='darwin'] .app-backdrop.backdrop-contained {
+  background:
+    radial-gradient(120% 90% at 0% 0% in oklab, rgb(var(--glow-1) / var(--glow-1-alpha)), transparent 62%),
+    radial-gradient(110% 80% at 50% 115% in oklab, rgb(var(--glow-2) / var(--glow-2-alpha)), transparent 66%),
+    linear-gradient(145deg in oklch, rgb(var(--backdrop-1)) 0%, rgb(var(--backdrop-2)) 50%, rgb(var(--backdrop-3)) 100%);
+}
+
+/*
+ * M-152: paragraphs avoid a lone word on their last line (headings keep index.css's balance, and
+ * anything set not to wrap still doesn't). A label in its own span inside a button (the filter
+ * chips, the other-name chips) is trimmed to its capitals and baseline, so it sits truly centred.
+ * The button itself can't take the trim (a flex container is not a block container), and a label
+ * that truncates is left alone, as the trim would clip its descenders.
+ */
+html[data-platform='darwin'] body {
+  text-wrap: pretty;
+}
+html[data-platform='darwin'] .btn > span:not(.truncate) {
+  text-box: trim-both cap alphabetic;
+}

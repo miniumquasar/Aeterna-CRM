@@ -1,5 +1,6 @@
 @import './fonts.css';
 @import './glass.css';
+@import './mac.css';
 @import './print.css';
 
 @tailwind base;
