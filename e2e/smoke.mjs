@@ -39,6 +39,20 @@
  *      Not found; its tabs aren't route params, so each is clicked);
  *   9. Settings → Appearance: the Sapphire palette chosen and shown from the
  *      top for a screenshot, then Burgundy chosen again.
+ *  10. Mac wide colour (renderer only): hidden probes drawn with .text-danger
+ *      and .bg-success (P9.68b), .btn-danger (its label and fill) and an
+ *      invalid .field-control (its border, P9.68c) keep their computed
+ *      colours when html is given data-platform='darwin' (this display is
+ *      sRGB, so the Display P3 rules, which need color-gamut: p3 too, don't
+ *      apply), html's inline style has no --*-p3 property off a Mac, and the
+ *      page's own platform is put back; then, on a Display P3 display
+ *      emulated over CDP (color-gamut: p3, P9.68d), what those rules set:
+ *      .text-* and .bg-* for the four tones, .btn-danger's label, fill and
+ *      edge, and an invalid .field-control's border, in a scope for every
+ *      palette in Day and Night, a Day scope in a Night one and the reverse,
+ *      and on the page itself, each against a reference drawn in the colour
+ *      it should have (the WIDE_P3 entry or the sRGB token), and, under the
+ *      same emulation off a Mac, today's colours.
  *
  * It fails on any of these: a console error or uncaught page error; a screen,
  * tab or section still Loading (a role=status in main) 8 seconds after it
@@ -56,7 +70,11 @@
  * or Sandbox tools drawn by a packaged program;
  * the VAT return dialog not reached, or unable to read the VAT periods; a
  * Companies House watch tab not reached; Settings → Appearance not shown from
- * the top (no main panel scroller found); the data not closed 15 seconds
+ * the top (no main panel scroller found); a Mac wide-colour probe whose
+ * colour changes under data-platform='darwin', a --*-p3 property on html off
+ * a Mac, or the page's own platform not put back; on the emulated P3
+ * display, a probe not reading its reference colour on a Mac, or not reading
+ * today's colour off one, the emulation not matching or not turned off; the data not closed 15 seconds
  * after signing out, or the firm's name not on the sign-in page while it is
  * closed; a line in logs/app.log saying the data was "opened with nobody
  * signed in" (something touched the closed database); and a run that stops
@@ -437,6 +455,216 @@ try {
   await page.screenshot({ path: join(shots, 'appearance-sapphire.png') })
   await page.locator('[data-palette-choice="burgundy"]').click()
   await page.waitForFunction(() => document.documentElement.dataset.palette === 'burgundy')
+
+  // ── Mac wide colour ─────────────────────────────────────────────────────
+  // The status tones' Display P3 colours (P9.68b) need both html[data-platform='darwin'] and a wide-gamut display.
+  // This display is sRGB, so putting the darwin attribute on html must change no probe's colour; and off a Mac,
+  // theme/apply.ts puts no --*-p3 property on html (P9.68a). The attribute is put on and taken off in one go.
+  step('Mac wide colour (renderer only)')
+  /**
+   * The probes: a class, the computed property it colours, and an attribute to set ('' for none): status text and
+   * fills (P9.68b), the danger button's label and fill, and an invalid field's border (P9.68c).
+   * @type {[string, 'color' | 'backgroundColor' | 'borderTopColor', string][]}
+   */
+  const PROBES = [
+    ['text-danger', 'color', ''],
+    ['bg-success', 'backgroundColor', ''],
+    ['btn-danger', 'color', ''],
+    ['btn-danger', 'backgroundColor', ''],
+    ['field-control', 'borderTopColor', 'aria-invalid']
+  ]
+  const wide = await page.evaluate((probes) => {
+    const html = document.documentElement
+    const was = html.getAttribute('data-platform')
+    const own = was === 'darwin' ? 'win32' : was
+    const els = probes.map(([cls, , attr]) => {
+      const el = document.createElement('span')
+      el.className = cls
+      el.setAttribute('aria-hidden', 'true')
+      el.setAttribute('data-wide-probe', '')
+      if (attr) el.setAttribute(attr, 'true')
+      el.style.position = 'fixed'
+      el.style.visibility = 'hidden'
+      el.textContent = 'probe'
+      document.body.appendChild(el)
+      return el
+    })
+    const read = () => els.map((el, i) => getComputedStyle(el)[probes[i][1]])
+    if (own === null) html.removeAttribute('data-platform')
+    else html.setAttribute('data-platform', own)
+    const off = read()
+    html.setAttribute('data-platform', 'darwin')
+    const on = read()
+    if (was === null) html.removeAttribute('data-platform')
+    else html.setAttribute('data-platform', was)
+    for (const el of els) el.remove()
+    const p3 = Array.from({ length: html.style.length }, (_, i) => html.style.item(i)).filter((n) => n.endsWith('-p3'))
+    return { off, on, p3, wideGamut: matchMedia('(color-gamut: p3)').matches, was, now: html.getAttribute('data-platform'), left: document.querySelectorAll('[data-wide-probe]').length }
+  }, PROBES)
+  PROBES.forEach(([cls, prop, attr], i) => {
+    if (wide.off[i] !== wide.on[i]) problems.push(`Mac wide colour: .${cls}${attr ? `[${attr}='true']` : ''}’s ${prop} was ${wide.off[i]} off a Mac but ${wide.on[i]} under data-platform='darwin' on this sRGB display`)
+  })
+  if (wide.was !== 'darwin' && wide.p3.length) problems.push(`Mac wide colour: html carries ${wide.p3.join(', ')} off a Mac`)
+  if (wide.now !== wide.was || wide.left) problems.push(`Mac wide colour: html was left with data-platform ${wide.now}, not ${wide.was}, or a probe was left on the page`)
+  step(`Mac wide colour: ${PROBES.map(([cls, prop], i) => `.${cls} ${prop} ${wide.off[i]}`).join(', ')}; color-gamut: p3 ${wide.wideGamut ? 'matches' : 'doesn’t match'} here`)
+
+  // ── Mac wide colour on an emulated wide-gamut display (P9.68d) ─────────────
+  // Xvfb is sRGB, so above the P3 rules never apply. Here the page is told it has a Display P3 display (CDP's
+  // Emulation.setEmulatedMedia, color-gamut: p3), and what each rule actually sets is checked: in a scope for every
+  // palette in Day and Night, carrying the variables ThemeScope gives it (themeVariables and wideVariables), in a Day
+  // scope inside a Night one and a Night inside a Day, and on the page itself with the --*-p3 properties apply.ts sets
+  // on a Mac. Each probe's colour is compared with a reference element drawn in the colour it should have (the
+  // WIDE_P3 entry, or the sRGB token where the tone has 'initial'). Under the same emulation with data-platform off
+  // a Mac, every probe must read exactly what it reads with no emulation, so a wide-gamut Windows laptop is unchanged.
+  // The emulation, the platform and html's properties are put back afterwards.
+  step('Mac wide colour on an emulated Display P3 display')
+  const { PALETTE_IDS, tokensFor } = await tsImport('../src/shared/theme/palettes.ts', import.meta.url)
+  const { themeVariables } = await tsImport('../src/shared/theme/variables.ts', import.meta.url)
+  const { WIDE_P3, WIDE_TONES, wideVariables } = await tsImport('../src/shared/theme/wide-gamut.ts', import.meta.url)
+  /** The probes: a class, the computed property, and an attribute set to 'true' ('' for none). @type {[string, 'color' | 'backgroundColor' | 'borderTopColor', string][]} */
+  const GAMUT_PROBES = [
+    ...WIDE_TONES.map((/** @type {string} */ t) => [`text-${t}`, 'color', '']),
+    ...WIDE_TONES.map((/** @type {string} */ t) => [`bg-${t}`, 'backgroundColor', '']),
+    ['btn-danger', 'color', ''],
+    ['btn-danger', 'backgroundColor', ''],
+    ['btn-danger', 'borderTopColor', ''],
+    ['field-control', 'borderTopColor', 'aria-invalid'],
+    ['field-control', 'borderTopColor', 'data-invalid']
+  ]
+  /** '#rrggbb' → 'r g b'. */
+  const triplet = (/** @type {string} */ hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ')
+  /**
+   * What each probe should read on a Mac with a P3 display, as a CSS colour for a reference element; null where the
+   * rule must leave today's colour (the probe must then read what it reads off a Mac). And off a Mac, today's colours.
+   * @param {{ scheme: string, success: string, warning: string, danger: string, info: string }} t
+   * @param {boolean} mac
+   */
+  const expected = (t, mac) => {
+    const wide = (/** @type {'success' | 'warning' | 'danger' | 'info'} */ tone) => (mac && WIDE_P3[t[tone].toLowerCase()]) || t[tone].toLowerCase()
+    const p3 = mac ? WIDE_P3[t.danger.toLowerCase()] : undefined
+    const border = p3 ? p3.replace(/\)$/, ' / 0.85)') : mac ? `color-mix(in display-p3, ${t.danger} 85%, transparent)` : `rgb(${triplet(t.danger.toLowerCase())} / 0.85)`
+    const light = t.scheme === 'light'
+    return [
+      ...WIDE_TONES.map(wide),
+      ...WIDE_TONES.map(wide),
+      light ? '#ffffff' : wide('danger'),
+      light ? wide('danger') : null,
+      null,
+      border,
+      border
+    ]
+  }
+  /**
+   * A case: the scopes (outermost first) its probes sit in, each scope's variables and scheme; what the probes should
+   * read on a Mac and off one; and, for the page itself, the --*-p3 properties apply.ts puts on html on a Mac.
+   * @type {{ name: string, scopes: Record<string, string>[], mac: (string | null)[], win: (string | null)[], html?: Record<string, string> }[]}
+   */
+  const cases = []
+  for (const palette of PALETTE_IDS) {
+    for (const mode of ['day', 'night']) {
+      const t = tokensFor(palette, mode)
+      cases.push({ name: `${palette} ${mode}`, scopes: [{ ...themeVariables(t), ...wideVariables(t), scheme: t.scheme }], mac: expected(t, true), win: expected(t, false) })
+    }
+    // A Day scope inside a Night one keeps Day's white label and fill; a Night inside a Day keeps Night's red label.
+    const day = tokensFor(palette, 'day')
+    const night = tokensFor(palette, 'night')
+    cases.push({ name: `${palette} day in night`, scopes: [{ ...themeVariables(night), ...wideVariables(night), scheme: night.scheme }, { ...themeVariables(day), ...wideVariables(day), scheme: day.scheme }], mac: expected(day, true), win: expected(day, false) })
+    cases.push({ name: `${palette} night in day`, scopes: [{ ...themeVariables(day), ...wideVariables(day), scheme: day.scheme }, { ...themeVariables(night), ...wideVariables(night), scheme: night.scheme }], mac: expected(night, true), win: expected(night, false) })
+  }
+  const own = await page.evaluate(() => ({ palette: document.documentElement.dataset.palette, mode: document.documentElement.dataset.mode }))
+  const pageTokens = tokensFor(own.palette, own.mode)
+  // The page itself: html carries the scheme and, on a Mac, apply.ts's --*-p3 properties (an empty scope list).
+  cases.push({ name: `the page (${own.palette} ${own.mode})`, scopes: [], mac: expected(pageTokens, true), win: expected(pageTokens, false), html: wideVariables(pageTokens) })
+  const cdp = await page.context().newCDPSession(page)
+  /** Reads every case's probes and references, under the platform given (null: the page's own, with html as it is). */
+  const readGamut = (/** @type {string | null} */ platform, /** @type {boolean} */ mac) =>
+    page.evaluate(
+      ({ cases, probes, platform, mac }) => {
+        const html = document.documentElement
+        const was = html.getAttribute('data-platform')
+        if (platform !== null) html.setAttribute('data-platform', platform)
+        const out = cases.map((c) => {
+          const added = mac && c.html ? Object.entries(c.html).filter(([n]) => !html.style.getPropertyValue(n)) : []
+          for (const [n, v] of added) html.style.setProperty(n, v)
+          const holder = document.createElement('div')
+          holder.setAttribute('aria-hidden', 'true')
+          holder.setAttribute('data-wide-probe', '')
+          holder.style.position = 'fixed'
+          holder.style.visibility = 'hidden'
+          let inner = holder
+          for (const vars of c.scopes) {
+            const scope = document.createElement('div')
+            for (const [n, v] of Object.entries(vars)) if (n.startsWith('--')) scope.style.setProperty(n, v)
+            scope.setAttribute('data-scheme', vars.scheme)
+            inner.appendChild(scope)
+            inner = scope
+          }
+          const els = probes.map(([cls, , attr]) => {
+            const el = document.createElement('span')
+            el.className = cls
+            if (attr) el.setAttribute(attr, 'true')
+            el.textContent = 'probe'
+            inner.appendChild(el)
+            return el
+          })
+          const want = (mac ? c.mac : c.win).map((/** @type {string | null} */ colour) => {
+            if (colour === null) return null
+            const ref = document.createElement('span')
+            ref.style.color = colour
+            inner.appendChild(ref)
+            return ref
+          })
+          document.body.appendChild(holder)
+          const got = els.map((el, i) => getComputedStyle(el)[probes[i][1]])
+          const refs = want.map((/** @type {HTMLSpanElement | null} */ ref) => (ref ? getComputedStyle(ref).color : null))
+          holder.remove()
+          for (const [n] of added) html.style.removeProperty(n)
+          return { got, refs }
+        })
+        if (platform !== null) {
+          if (was === null) html.removeAttribute('data-platform')
+          else html.setAttribute('data-platform', was)
+        }
+        return { out, wideGamut: matchMedia('(color-gamut: p3)').matches }
+      },
+      { cases, probes: GAMUT_PROBES, platform, mac }
+    )
+  const pageOwn = await page.evaluate(() => document.documentElement.getAttribute('data-platform'))
+  const offMac = pageOwn === 'darwin' ? 'win32' : pageOwn
+  const today = await readGamut(offMac, false)
+  let wideMac, wideWin
+  try {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'color-gamut', value: 'p3' }] })
+    wideWin = await readGamut('win32', false)
+    wideMac = await readGamut('darwin', true)
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { media: '', features: [] }).catch(() => undefined)
+    await cdp.detach().catch(() => undefined)
+  }
+  const label = (/** @type {number} */ i) => `.${GAMUT_PROBES[i][0]}${GAMUT_PROBES[i][2] ? `[${GAMUT_PROBES[i][2]}='true']` : ''}’s ${GAMUT_PROBES[i][1]}`
+  if (!wideMac.wideGamut || !wideWin.wideGamut) problems.push('Mac wide colour: the emulated color-gamut: p3 didn’t match, so the Mac rules couldn’t be checked')
+  let checked = 0
+  cases.forEach((c, k) => {
+    GAMUT_PROBES.forEach((_, i) => {
+      const base = today.out[k].got[i]
+      const win = wideWin.out[k]
+      const mac = wideMac.out[k]
+      if (win.got[i] !== base) problems.push(`Mac wide colour: ${c.name}: ${label(i)} off a Mac on a P3 display was ${win.got[i]}, not today’s ${base}`)
+      if (win.refs[i] !== null && win.got[i] !== win.refs[i]) problems.push(`Mac wide colour: ${c.name}: ${label(i)} off a Mac was ${win.got[i]}, not ${win.refs[i]}`)
+      const want = mac.refs[i] ?? base
+      if (mac.got[i] !== want) problems.push(`Mac wide colour: ${c.name}: ${label(i)} on a Mac with a P3 display was ${mac.got[i]}, not ${want}`)
+      checked += 3
+    })
+  })
+  const after = await page.evaluate(() => {
+    const html = document.documentElement
+    const p3 = Array.from({ length: html.style.length }, (_, i) => html.style.item(i)).filter((n) => n.endsWith('-p3'))
+    return { now: html.getAttribute('data-platform'), p3, left: document.querySelectorAll('[data-wide-probe]').length, wideGamut: matchMedia('(color-gamut: p3)').matches }
+  })
+  if (after.now !== pageOwn || after.left || (pageOwn !== 'darwin' && after.p3.length)) problems.push(`Mac wide colour: after the emulated display, html had data-platform ${after.now} (not ${pageOwn}), ${after.p3.length} --*-p3 properties, or ${after.left} probes left`)
+  if (after.wideGamut !== wide.wideGamut) problems.push('Mac wide colour: the color-gamut emulation wasn’t turned off')
+  const danger = cases.findIndex((c) => c.name === 'burgundy night')
+  step(`Mac wide colour on an emulated P3 display: ${cases.length} cases × ${GAMUT_PROBES.length} probes, ${checked} comparisons; e.g. burgundy night .text-danger ${wideMac.out[danger].got[2]} on a Mac, ${wideWin.out[danger].got[2]} off one`)
 } catch (err) {
   problems.push(`the run stopped: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
   try {

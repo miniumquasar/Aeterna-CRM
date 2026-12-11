@@ -302,3 +302,67 @@ html[data-motion='reduce'] *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/*
+ * Display P3 status colours on a Mac's wide-gamut display (the M4 Max's
+ * Liquid Retina XDR panel, and a Pro Display XDR in a P3 reference mode; in
+ * an sRGB reference mode color-gamut: p3 may not match and the sRGB colours
+ * are used, which P9.69 checks): status text and solid
+ * status fills take --<tone>-p3, which theme/apply.ts and ThemeScope set on a
+ * Mac only, at the same luminance as the sRGB colour (03 §2.7, P9.68b). A tone
+ * that doesn't lift has 'initial', so the sRGB colour is used. Every rule
+ * here needs both html[data-platform='darwin'] and color-gamut: p3, and sits
+ * after @tailwind utilities so it wins at equal specificity
+ * (tests/renderer/design/p3-guard.test.ts). Opacity-modified classes
+ * (text-danger/80) and the -soft tints stay sRGB.
+ */
+@media screen and (color-gamut: p3) {
+  :where(html[data-platform='darwin']) .text-success {
+    color: var(--success-p3, rgb(var(--success) / var(--tw-text-opacity, 1)));
+  }
+  :where(html[data-platform='darwin']) .text-warning {
+    color: var(--warning-p3, rgb(var(--warning) / var(--tw-text-opacity, 1)));
+  }
+  :where(html[data-platform='darwin']) .text-danger {
+    color: var(--danger-p3, rgb(var(--danger) / var(--tw-text-opacity, 1)));
+  }
+  :where(html[data-platform='darwin']) .text-info {
+    color: var(--info-p3, rgb(var(--info) / var(--tw-text-opacity, 1)));
+  }
+  :where(html[data-platform='darwin']) .bg-success {
+    background-color: var(--success-p3, rgb(var(--success) / var(--tw-bg-opacity, 1)));
+  }
+  :where(html[data-platform='darwin']) .bg-warning {
+    background-color: var(--warning-p3, rgb(var(--warning) / var(--tw-bg-opacity, 1)));
+  }
+  :where(html[data-platform='darwin']) .bg-danger {
+    background-color: var(--danger-p3, rgb(var(--danger) / var(--tw-bg-opacity, 1)));
+  }
+  :where(html[data-platform='darwin']) .bg-info {
+    background-color: var(--info-p3, rgb(var(--info) / var(--tw-bg-opacity, 1)));
+  }
+
+  /*
+   * The danger button and an invalid field's border take the same P3 red as
+   * danger text beside them (P9.68c): Day's solid fill, Night's label, and the
+   * border at 0.85. Each scheme rule names html itself and any scope, so a
+   * ThemeScope preview computes them from its own --danger-p3. The tint
+   * borders and soft tints stay sRGB; glass.css isn't touched.
+   */
+  :where(html[data-platform='darwin'])[data-scheme='light'],
+  :where(html[data-platform='darwin']) [data-scheme='light'] {
+    --danger-fill: var(--danger-p3, rgb(var(--danger)));
+    --danger-ink-p3: initial;
+  }
+  :where(html[data-platform='darwin'])[data-scheme='dark'],
+  :where(html[data-platform='darwin']) [data-scheme='dark'] {
+    --danger-ink-p3: var(--danger-p3, rgb(var(--danger)));
+  }
+  :where(html[data-platform='darwin']) .btn-danger {
+    color: var(--danger-ink-p3, rgb(var(--danger-ink)));
+  }
+  :where(html[data-platform='darwin']) .field-control[aria-invalid='true'],
+  :where(html[data-platform='darwin']) .field-control[data-invalid='true'] {
+    border-color: color-mix(in display-p3, var(--danger-p3, rgb(var(--danger))) 85%, transparent);
+  }
+}
