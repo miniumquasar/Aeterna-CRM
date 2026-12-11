@@ -8,6 +8,9 @@
  * sentence is the one the app showed before the Mac build; each is written
  * out here in full, so a change to what a Windows user reads fails a test.
  *
+ * A Mac also has Settings → Appearance → Text size (P9.74h); off a Mac the
+ * section has no such choice, its headings exactly the five it had.
+ *
  * The modules below are imported before any platform is set, as in the app,
  * where main.tsx sets it after its imports have run: words read at import
  * would be the Windows ones on a Mac, and the Mac's cases here would fail.
@@ -16,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AeternaBridge } from '@shared/ipc/bridge'
-import { DEFAULT_APPEARANCE, MODE_TAGLINES, modeTaglines, osAppearanceWords } from '@shared/theme/appearance'
+import { DEFAULT_APPEARANCE, MODE_TAGLINES, modeTaglines, normaliseAppearance, osAppearanceWords, type AppearancePrefs } from '@shared/theme/appearance'
 import { ModeSwitch } from '@renderer/components/layout/ModeSwitch'
 import AppearanceSection from '@renderer/screens/settings/AppearanceSection'
 import { ThemeProvider } from '@renderer/theme'
@@ -39,11 +42,20 @@ window.matchMedia = ((query: string) => ({
   dispatchEvent: () => false
 })) as unknown as typeof window.matchMedia
 
-/** A bridge that holds the default appearance (Auto, nothing reduced by the person) and answers nothing else. */
-function bridge(): AeternaBridge {
+/** Every request the page sends, in order. */
+const sent: Array<{ channel: string; req: unknown }> = []
+
+/** A bridge that holds an appearance (the default: Auto, nothing reduced by the person), saves to it, and answers nothing else. */
+function bridge(saved: AppearancePrefs = DEFAULT_APPEARANCE): AeternaBridge {
+  let stored: AppearancePrefs = { ...saved }
   return {
-    invoke: (async (channel: string) => {
-      if (channel === 'appearance.get') return { ok: true, data: { ...DEFAULT_APPEARANCE } }
+    invoke: (async (channel: string, req: unknown) => {
+      sent.push({ channel, req })
+      if (channel === 'appearance.get') return { ok: true, data: { ...stored } }
+      if (channel === 'appearance.set') {
+        stored = normaliseAppearance({ ...stored, ...(req as Partial<AppearancePrefs>) })
+        return { ok: true, data: { ...stored } }
+      }
       return { ok: false, error: { code: 'unavailable', message: 'Not in this test.' } }
     }) as AeternaBridge['invoke'],
     on: (() => () => undefined) as AeternaBridge['on'],
@@ -52,9 +64,9 @@ function bridge(): AeternaBridge {
 }
 
 /** Draws `ui` inside the theme, on a platform set before the first draw, as main.tsx sets it; undefined is a page it has not run on. */
-function draw(ui: JSX.Element, platform: Platform): HTMLElement {
+function draw(ui: JSX.Element, platform: Platform, saved?: AppearancePrefs): HTMLElement {
   if (platform) document.documentElement.dataset.platform = platform
-  window.aeterna = bridge()
+  window.aeterna = bridge(saved)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -66,6 +78,7 @@ function draw(ui: JSX.Element, platform: Platform): HTMLElement {
 beforeEach(() => {
   window.localStorage.clear()
   computerAsks.clear()
+  sent.length = 0
 })
 
 afterEach(() => {
@@ -89,6 +102,21 @@ const MAC = {
   stillNote: 'macOS already has Reduce motion on, so the app keeps still whatever this says.',
   solidNote: 'macOS already has Reduce transparency on, so surfaces are solid whatever this says.',
   solidPlain: 'Solid surfaces instead of glass, with stronger edges. Easier on older Macs too.'
+}
+
+/** Settings → Appearance's headings before the Mac build, in order, and its three choice groups (each named by its heading's id). */
+const HEADINGS = ['Mode', 'Colour theme', 'Glass effects', 'Density', 'Comfort']
+const GROUPS = ['appearance-mode', 'appearance-theme', 'Glass effects', 'Density']
+const TEXT_SIZE_NOTE = 'Draws the app’s text and controls smaller or larger in its window on this Mac. Default is the size the app is designed at.'
+
+function headings(section: HTMLElement): string[] {
+  return [...section.querySelectorAll('h3')].map((h) => h.textContent ?? '')
+}
+
+/** The Text size choice's names, in order, and the one checked. */
+function textSizes(): { names: string[]; checked: string | undefined } {
+  const radios = within(screen.getByRole('radiogroup', { name: 'Text size' })).getAllByRole('radio')
+  return { names: radios.map((r) => r.textContent ?? ''), checked: radios.find((r) => r.getAttribute('aria-checked') === 'true')?.textContent ?? undefined }
 }
 
 describe('the appearance words for a platform', () => {
@@ -132,6 +160,16 @@ describe.each<[string, Platform]>([
     expect(screen.queryByText(WINDOWS.solidPlain)).toBeNull()
     expect(section.textContent).not.toMatch(/macOS|\bMacs?\b/)
   })
+
+  it('has no Text size choice: the five headings it had, and the same choices under them', async () => {
+    const section = draw(<AppearanceSection />, platform, { ...DEFAULT_APPEARANCE, textSize: 'largest' })
+    await screen.findByText(WINDOWS.savedNote)
+    expect(headings(section)).toEqual(HEADINGS)
+    expect(screen.queryByRole('radiogroup', { name: 'Text size' })).toBeNull()
+    expect(section.textContent).not.toMatch(/Text size|Smaller|Largest/)
+    expect(section.querySelector('#appearance-text-size')).toBeNull()
+    expect(screen.getAllByRole('radiogroup').map((group) => group.getAttribute('aria-label') ?? group.getAttribute('aria-labelledby'))).toEqual(GROUPS)
+  })
 })
 
 describe('Settings → Appearance on a Mac', () => {
@@ -160,6 +198,34 @@ describe('Settings → Appearance on a Mac', () => {
     computerAsks.add('(prefers-color-scheme: dark)')
     draw(<AppearanceSection />, 'darwin')
     await screen.findByText('Follows macOS (now Night)')
+  })
+
+  it('offers Text size after Density, four choices, Default until one is chosen', async () => {
+    const section = draw(<AppearanceSection />, 'darwin')
+    await screen.findByText(MAC.savedNote)
+    expect(headings(section)).toEqual(['Mode', 'Colour theme', 'Glass effects', 'Density', 'Text size', 'Comfort'])
+    expect(textSizes()).toEqual({ names: ['Smaller', 'Default', 'Larger', 'Largest'], checked: 'Default' })
+    expect(screen.getByText(TEXT_SIZE_NOTE)).toBeTruthy()
+    // The other choices are the ones every platform has.
+    expect(screen.getAllByRole('radiogroup').map((group) => group.getAttribute('aria-label') ?? group.getAttribute('aria-labelledby'))).toEqual([...GROUPS, 'Text size'])
+  })
+
+  it('shows the size saved', async () => {
+    draw(<AppearanceSection />, 'darwin', { ...DEFAULT_APPEARANCE, textSize: 'largest' })
+    await screen.findByRole('radio', { name: 'Largest', checked: true })
+    expect(textSizes().checked).toBe('Largest')
+  })
+
+  it('saves a choice through setPrefs, as the section’s other choices do: only the size is sent', async () => {
+    draw(<AppearanceSection />, 'darwin')
+    await screen.findByRole('radio', { name: 'Default', checked: true })
+    fireEvent.click(screen.getByRole('radio', { name: 'Larger' }))
+    await screen.findByRole('radio', { name: 'Larger', checked: true })
+    expect(sent.filter((call) => call.channel === 'appearance.set')).toEqual([{ channel: 'appearance.set', req: { textSize: 'larger' } }])
+    // The keyboard moves along the four, as in every Segmented.
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Larger' }), { key: 'ArrowRight' })
+    await screen.findByRole('radio', { name: 'Largest', checked: true })
+    expect(sent.filter((call) => call.channel === 'appearance.set').map((call) => call.req)).toEqual([{ textSize: 'larger' }, { textSize: 'largest' }])
   })
 })
 

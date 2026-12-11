@@ -7,6 +7,8 @@
  * motion is reduced), and used before anyone signs in. The sentences that
  * name the computer or its operating system are a Mac's own on a Mac
  * (osAppearanceWords() and modeTaglines() in @shared/theme/appearance).
+ * A Mac also has Text size (P9.74h, M-158), saved and applied by the main
+ * process (P9.74g); nothing else draws it, so the section off a Mac is as it was.
  */
 import type { ReactNode } from 'react'
 import {
@@ -17,6 +19,8 @@ import {
   EFFECTS_LEVELS,
   EFFECTS_TAGLINES,
   MODE_LABELS,
+  TEXT_SIZE_LABELS,
+  TEXT_SIZES,
   THEME_MODES,
   modeTaglines,
   osAppearanceWords,
@@ -33,7 +37,8 @@ export default function AppearanceSection(): JSX.Element {
   const osAsksStill = reducedMotion && !prefs.reduceMotion
   const osAsksSolid = reducedTransparency && !prefs.reduceTransparency
   // Asked at each draw, never at module scope: main.tsx sets the platform after the imports have run.
-  const platform = isMac() ? 'darwin' : 'win32'
+  const mac = isMac()
+  const platform = mac ? 'darwin' : 'win32'
   const words = osAppearanceWords(platform)
   const taglines = modeTaglines(platform)
 
@@ -77,6 +82,18 @@ export default function AppearanceSection(): JSX.Element {
         </Section>
       </div>
 
+      {mac && (
+        <Section id="appearance-text-size" title="Text size" note={TEXT_SIZE_NOTE}>
+          <Segmented
+            label="Text size"
+            value={prefs.textSize ?? 'default'}
+            onChange={(textSize) => setPrefs({ textSize })}
+            options={TEXT_SIZES.map((t) => ({ value: t, label: TEXT_SIZE_LABELS[t] }))}
+            fullWidth
+          />
+        </Section>
+      )}
+
       <Section id="appearance-comfort" title="Comfort">
         <div className="hairline flex flex-col divide-y rounded-2xl border">
           <Toggle
@@ -98,6 +115,9 @@ export default function AppearanceSection(): JSX.Element {
     </div>
   )
 }
+
+/** Under Text size, a Mac's own choice. */
+const TEXT_SIZE_NOTE = 'Draws the app’s text and controls smaller or larger in its window on this Mac. Default is the size the app is designed at.'
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1)
