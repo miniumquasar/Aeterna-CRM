@@ -100,6 +100,8 @@ Every token below exists for every palette in both modes. "TW" is the Tailwind c
 
 **Rule (current, `docs/BUILDING.md` "Domain-specific hooks", design; the `variables.ts` header itself does not state it):** the CSS variable names in `variables.ts` are a stable contract. `ModeTokens` may be extended only if every use is updated.
 
+**The wide-gamut layer (Current, P9.68, 11 Dec 2026).** `src/shared/theme/wide-gamut.ts` holds `WIDE_P3`, a frozen table from a status tone's sRGB `#rrggbb` to a `color(display-p3 r g b)` (28 colours over the eight palettes), and `wideVariables(tokens)`, which gives `--success-p3`, `--warning-p3`, `--danger-p3` and `--info-p3`: the table's colour, or `initial` where the tone doesn't lift (so `var()` falls back to the sRGB colour and a preview never inherits another palette's value). Only the four status tones are covered; the accent, the focus ring, the charts and every tint stay sRGB. `variables.ts` (`themeVariables`, `printVariables`) doesn't read it, so its output is the same on every platform; the renderer adds the four variables on a Mac only (P9.68a), and the styles use them only on a wide-gamut Mac display (P9.68b, P9.68c).
+
 ### 2.3 Variables built from the tokens
 
 Declared on `:root` and on every `[data-theme-scope]` so previews take their own palette (`styles/index.css`, `styles/glass.css`).
@@ -534,6 +536,7 @@ The Burgundy Night row equals the fallback values in `styles/index.css` (`--soli
 | Surface tints: `.tint-accent`, `.tint-success`, `.tint-warning`, `.tint-danger`, `.tint-info` lay the soft tint over glass with a hairline in the tone at 0.3 (danger 0.32) | Current | `styles/glass.css` |
 | Danger button: solid danger with white ink in Day; soft tint with danger ink and a danger edge in Night (no red holds white text at 4.5:1 on lit glass in Night) | Current | `ui/GlassButton.tsx` header; `glass.css` `--danger-*`; `combinations.test.ts` "the danger button" |
 | A status never doubles as a chart series colour; a series that *means* good or bad wears the status token | Current | `PALETTES.md` §6c; `screens/forecast/charts/Charts.tsx` header; `screens/home/DeadlinesChart.tsx` (overdue = `tokens.danger`) |
+| On a Mac's wide-gamut display (the M4 Max's Liquid Retina XDR panel, the Pro Display XDR), a status tone that sRGB's edge holds back is drawn in Display P3: at least 95% of sRGB's largest chroma at its luminance and OKLCH hue lifts it to the same share of Display P3's largest chroma there, never more than 1.25 × its chroma, luminance and hue held. 29 of the 64 status tokens lift (28 colours): danger in 14 of 16 modes (not Onyx or Petrol Day), warning in every Day mode, success in five Day modes (Burgundy, Sapphire, Emerald, Indigo, Aubergine) and info in two (Sapphire, Indigo Day); no Night success, warning or info lifts. The values ship as a checked table, not a solver, and the test recomputes each | Current (P9.68) | `src/shared/theme/wide-gamut.ts`; `tests/shared/design/wide-gamut.test.ts` |
 
 ### 2.8 Chart colours
 
@@ -569,6 +572,8 @@ The Burgundy Night row equals the fallback values in `styles/index.css` (`--soli
 | Each chart colour on surface and raised card | 3:1 | 3.15 |
 | Adjacent chart pairs, ΔE2000, normal + protan + deutan + tritan | 15 | 15.8 |
 | Accent vs each semantic colour, ΔE2000 | 10 | 11.3 |
+
+**Display P3 status colours (P9.68).** Each P3 value has the relative luminance of its sRGB token (within 1e-4), so every ratio above is unchanged by construction. `tests/shared/design/wide-gamut.test.ts` computes them anyway: each of the 28 P3 colours as text on the surface, a raised card and its own soft tint at every glass level, and white on the Day danger fill, all at least 4.5:1.
 
 Component-level pairs beyond the study (neutral pills, accent pills and selected rows, the chosen segment, frosted table headers, dialogs and toasts, the danger button, off and on switches and tick boxes) are checked in every palette, mode and glass level by `tests/shared/design/combinations.test.ts`.
 
