@@ -75,6 +75,8 @@ The rest of this guide is written for Windows. On a Mac the app works the same w
 
 The Mac app is for Apple-silicon Macs (M1 or later) with macOS 12 or later; it does not run on an Intel Mac. For now it is signed without an Apple Developer ID and Apple has not notarised it, so macOS doesn't know the publisher. Until it is signed and notarised it is built for the vendor's own Mac and is not on the download page.
 
+These steps follow Apple's documented behaviour; the vendor's Mac confirms them in the Mac checklist (RELEASING §3b, P9.69), and this part is corrected where a Mac differs. (11 Dec 2026, pass 348: added.)
+
 - **Installing.** Open `AETERNA CRM <version> arm64.dmg` and drag **AETERNA CRM** onto **Applications**. To upgrade, make a backup, close the app and do the same with the new version, choosing *Replace*. The practice's data stays.
 - **Installing from the unsigned file.** A build made on Linux comes as two files, `AETERNA CRM <version> arm64 unsigned.tar.gz` and the same name ending `.sha256`. It is not signed, and an Apple-silicon Mac runs nothing unsigned, so it is signed on the Mac before the first open. Put both files in one folder, open **Terminal** (Applications → Utilities), type `cd ` and drag that folder onto the Terminal window, press Return, then run these one at a time:
   1. `shasum -a 256 -c "AETERNA CRM <version> arm64 unsigned.tar.gz.sha256"`. It must answer `OK`. Anything else means the file is not the one that was built: stop, and ask for it again.
