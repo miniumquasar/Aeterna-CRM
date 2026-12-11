@@ -4,8 +4,12 @@
  * The current route is mirrored in the address's #hash, so a reload keeps
  * it (and the smoke test can open any route); an old address, or a
  * remembered route, naming a screen that has moved is sent to where it went.
+ * On a Mac a change of screen cross-fades (P9.74j); everywhere else it lands
+ * at once, as it always has.
  */
+import { flushSync } from 'react-dom'
 import { create } from 'zustand'
+import { isMac } from '../lib/platform'
 import { isRouteId, type RouteId, type RouteParams } from '../navigation/routes'
 
 export interface RouteLocation {
@@ -65,6 +69,44 @@ function resolveLocation(id: unknown, params: RouteParams): RouteLocation | null
   return isRouteId(id) ? { id, params } : null
 }
 
+/** Whether the app's Reduce motion or the computer's asks for less movement (applyTheme writes both to data-motion). */
+function reducedMotion(): boolean {
+  if (document.documentElement.dataset.motion === 'reduce') return true
+  try {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Makes a change of screen (P9.74j, M-151). On a Mac whose browser has view
+ * transitions, with neither the app's Reduce motion nor the computer's on,
+ * the change lands inside document.startViewTransition, typed 'route', so the
+ * old screen cross-fades into the new one (theme/apply.ts's morph does the
+ * same for a change of theme); flushSync makes React draw the new screen
+ * inside the transition's update. Off a Mac, without the API, under reduced
+ * motion, or if the transition can't start, `apply` runs at once, as before.
+ * `apply` reads the store when it runs, so changes made in quick succession
+ * land in the order they were made.
+ */
+function change(apply: () => void): void {
+  if (typeof document === 'undefined' || !isMac()) {
+    apply()
+    return
+  }
+  const doc: Partial<Pick<Document, 'startViewTransition'>> = document
+  if (typeof doc.startViewTransition !== 'function' || reducedMotion()) {
+    apply()
+    return
+  }
+  try {
+    doc.startViewTransition({ update: () => flushSync(apply), types: ['route'] }).finished.catch(() => undefined)
+  } catch {
+    apply()
+  }
+}
+
 interface RouterState {
   location: RouteLocation
   back: RouteLocation[]
@@ -86,22 +128,31 @@ export const useRouter = create<RouterState>((set, get) => ({
   forward: [],
   navigate(id, params = {}, options = {}) {
     const next: RouteLocation = { id, params }
-    const { location, back } = get()
-    if (same(location, next)) return
-    if (options.replace) set({ location: next })
-    else set({ location: next, back: [...back, location].slice(-MAX_HISTORY), forward: [] })
+    if (same(get().location, next)) return
+    change(() => {
+      const { location, back } = get()
+      if (same(location, next)) return
+      if (options.replace) set({ location: next })
+      else set({ location: next, back: [...back, location].slice(-MAX_HISTORY), forward: [] })
+    })
   },
   goBack() {
-    const { location, back, forward } = get()
-    const previous = back[back.length - 1]
-    if (!previous) return
-    set({ location: previous, back: back.slice(0, -1), forward: [location, ...forward].slice(0, MAX_HISTORY) })
+    if (get().back.length === 0) return
+    change(() => {
+      const { location, back, forward } = get()
+      const previous = back[back.length - 1]
+      if (!previous) return
+      set({ location: previous, back: back.slice(0, -1), forward: [location, ...forward].slice(0, MAX_HISTORY) })
+    })
   },
   goForward() {
-    const { location, back, forward } = get()
-    const next = forward[0]
-    if (!next) return
-    set({ location: next, back: [...back, location].slice(-MAX_HISTORY), forward: forward.slice(1) })
+    if (get().forward.length === 0) return
+    change(() => {
+      const { location, back, forward } = get()
+      const next = forward[0]
+      if (!next) return
+      set({ location: next, back: [...back, location].slice(-MAX_HISTORY), forward: forward.slice(1) })
+    })
   },
   reset(location = HOME) {
     set({ location, back: [], forward: [] })

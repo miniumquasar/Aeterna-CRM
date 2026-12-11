@@ -142,3 +142,188 @@ describe('old HMRC & AML addresses (OD-63)', () => {
     expect(recallRoute(8)).toBeNull()
   })
 })
+
+describe('changes of screen on a Mac and off it (P9.74j)', () => {
+  type Start = (options: { update: () => void; types: string[] }) => { finished: Promise<void> }
+  const root = document.documentElement
+  /** The transitions asked for, by their types. */
+  let started: string[][] = []
+  /** Updates a transition hasn't run yet (Chromium runs one once it has the old screen). */
+  let waiting: Array<() => void> = []
+  /** Like Chromium: runs the update and returns the transition. */
+  const atOnce: Start = (options) => {
+    started.push(options.types)
+    options.update()
+    return { finished: Promise.resolve() }
+  }
+  /** Holds the update until the test runs it. */
+  const later: Start = (options) => {
+    started.push(options.types)
+    waiting.push(options.update)
+    return { finished: Promise.resolve() }
+  }
+  const offer = (start: Start): void => {
+    Object.defineProperty(document, 'startViewTransition', { value: start, configurable: true, writable: true })
+  }
+  const where = (): string => useRouter.getState().location.id
+  const history = (): { back: string[]; forward: string[] } => ({
+    back: useRouter.getState().back.map((l) => l.id),
+    forward: useRouter.getState().forward.map((l) => l.id)
+  })
+
+  beforeEach(() => {
+    started = []
+    waiting = []
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'startViewTransition')
+    delete root.dataset.platform
+    delete root.dataset.motion
+    vi.unstubAllGlobals()
+  })
+
+  it.each([['win32'], ['linux'], [undefined]])('off a Mac (%s) sets the state at once, as before, and starts no transition', (platform) => {
+    if (platform) root.dataset.platform = platform
+    offer(atOnce)
+    const seen: string[] = []
+    const stop = useRouter.subscribe((s) => seen.push(`${s.location.id} ← ${s.back.map((l) => l.id).join(',')} → ${s.forward.map((l) => l.id).join(',')}`))
+    try {
+      navigate('clients')
+      expect(where()).toBe('clients')
+      navigate('clientFile', { clientId: 7 })
+      useRouter.getState().goBack()
+      expect(where()).toBe('clients')
+      useRouter.getState().goForward()
+      expect(where()).toBe('clientFile')
+      navigate('settings', { section: 'appearance' }, { replace: true })
+      navigate('settings', { section: 'appearance' })
+      useRouter.getState().goForward()
+    } finally {
+      stop()
+    }
+    // One change of state for each change of screen, each made at once; going where it is, or forward with nowhere to go, changes nothing.
+    expect(seen).toEqual([
+      'clients ← home → ',
+      'clientFile ← home,clients → ',
+      'clients ← home → clientFile',
+      'clientFile ← home,clients → ',
+      'settings ← home,clients → '
+    ])
+    expect(started).toEqual([])
+  })
+
+  it('cross-fades a change of screen on a Mac, as a transition typed route', () => {
+    root.dataset.platform = 'darwin'
+    offer(atOnce)
+    navigate('clients')
+    expect(started).toEqual([['route']])
+    expect(where()).toBe('clients')
+    useRouter.getState().goBack()
+    expect(where()).toBe('home')
+    useRouter.getState().goForward()
+    expect(where()).toBe('clients')
+    navigate('settings', { section: 'appearance' }, { replace: true })
+    expect(useRouter.getState().location).toEqual({ id: 'settings', params: { section: 'appearance' } })
+    expect(history()).toEqual({ back: ['home'], forward: [] })
+    expect(started).toEqual([['route'], ['route'], ['route'], ['route']])
+  })
+
+  it('changes the screen only when the transition runs its update, in the order the changes were made', () => {
+    root.dataset.platform = 'darwin'
+    offer(later)
+    navigate('clients')
+    // The old screen stays until Chromium has it.
+    expect(where()).toBe('home')
+    navigate('deadlines')
+    navigate('clientFile', { clientId: 7 })
+    for (const update of waiting.splice(0)) update()
+    expect(useRouter.getState().location).toEqual({ id: 'clientFile', params: { clientId: 7 } })
+    expect(history()).toEqual({ back: ['home', 'clients', 'deadlines'], forward: [] })
+    useRouter.getState().goBack()
+    useRouter.getState().goBack()
+    expect(where()).toBe('clientFile')
+    for (const update of waiting.splice(0)) update()
+    expect(where()).toBe('clients')
+    expect(history()).toEqual({ back: ['home'], forward: ['deadlines', 'clientFile'] })
+    // A change already made by the time its update runs changes nothing more.
+    navigate('home')
+    navigate('home')
+    expect(waiting).toHaveLength(2)
+    for (const update of waiting.splice(0)) update()
+    expect(where()).toBe('home')
+    expect(history()).toEqual({ back: ['home', 'clients'], forward: [] })
+  })
+
+  it('starts no transition for going where it is, back with nowhere to go back to, or forward with nowhere ahead', () => {
+    root.dataset.platform = 'darwin'
+    offer(atOnce)
+    navigate('home')
+    useRouter.getState().goBack()
+    useRouter.getState().goForward()
+    expect(started).toEqual([])
+    expect(where()).toBe('home')
+  })
+
+  it('sets the state at once on a Mac under the app’s Reduce motion', () => {
+    root.dataset.platform = 'darwin'
+    root.dataset.motion = 'reduce'
+    offer(atOnce)
+    navigate('clients')
+    useRouter.getState().goBack()
+    useRouter.getState().goForward()
+    expect(where()).toBe('clients')
+    expect(started).toEqual([])
+  })
+
+  it('and when the computer asks for less movement', () => {
+    root.dataset.platform = 'darwin'
+    root.dataset.motion = 'full'
+    const asked: string[] = []
+    vi.stubGlobal('matchMedia', (query: string) => {
+      asked.push(query)
+      return { matches: query === '(prefers-reduced-motion: reduce)' }
+    })
+    offer(atOnce)
+    navigate('clients')
+    expect(where()).toBe('clients')
+    expect(started).toEqual([])
+    expect(asked).toEqual(['(prefers-reduced-motion: reduce)'])
+    // With the computer's setting off, it cross-fades.
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    navigate('deadlines')
+    expect(started).toEqual([['route']])
+  })
+
+  it('sets the state at once on a Mac whose browser has no view transitions', () => {
+    root.dataset.platform = 'darwin'
+    expect('startViewTransition' in document).toBe(false)
+    navigate('clients')
+    expect(where()).toBe('clients')
+  })
+
+  it('sets the state at once if the transition can’t start, and lets a skipped one go', async () => {
+    root.dataset.platform = 'darwin'
+    offer(() => {
+      throw new Error('InvalidStateError')
+    })
+    navigate('clients')
+    expect(where()).toBe('clients')
+    // Chromium rejects `finished` when a transition is skipped (a newer one, or the window hidden): nothing is left unhandled.
+    offer((options) => {
+      options.update()
+      return { finished: Promise.reject(new Error('skipped')) }
+    })
+    navigate('deadlines')
+    expect(where()).toBe('deadlines')
+    await Promise.resolve()
+  })
+
+  it('leaves reset() as it was on a Mac', () => {
+    root.dataset.platform = 'darwin'
+    offer(atOnce)
+    useRouter.getState().reset({ id: 'clients', params: {} })
+    expect(where()).toBe('clients')
+    expect(started).toEqual([])
+  })
+})
