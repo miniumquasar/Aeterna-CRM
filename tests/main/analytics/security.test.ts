@@ -9,6 +9,12 @@
  * P9.76e: on a Mac the overview gains a disk-encryption tile from whether
  * FileVault is on (given here, as fileVaultState would read it); advice only.
  * Off a Mac ('not-mac') the answer has no disk key and is as it was.
+ *
+ * P9.76l (pass 361, CE1-1): no test here runs fdesetup, on any machine. A
+ * direct call passes the disk state ('not-mac' for today's answer), and the
+ * calls that take the default (the registry's security.overview and the
+ * Windows proof) run with process.platform reading 'win32', so on a Mac too
+ * the default is 'not-mac' and nothing is run.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { needsALook, registerVaultStatusSource, securityOverview, signInHistory } from '@main/records/analytics'
@@ -16,6 +22,17 @@ import { LOCK_AFTER_FAILURES, signInFailureLabel, signInFailureNote, TOTP_PERIOD
 import { base32Decode, totpCode } from '@main/auth/totp'
 import { TEST_PASSWORD } from '../../helpers/db'
 import { manager, NOW, partner, practice, staff, type Practice } from './helpers'
+
+/** Runs `fn` with process.platform reading 'win32', the real descriptor put back after (as tests/main/app/full-screen.test.ts does). */
+async function onWindows<T>(fn: () => T | Promise<T>): Promise<T> {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+  Object.defineProperty(process, 'platform', { ...real, value: 'win32' })
+  try {
+    return await fn()
+  } finally {
+    Object.defineProperty(process, 'platform', real)
+  }
+}
 
 /** Sign-ins as the app records them: through auth.signIn, with a wrong password and an unknown username on the way. */
 async function signingIn(p: Practice): Promise<void> {
@@ -55,7 +72,7 @@ describe('the overview', () => {
 
   it('describes each tile and says first what needs a look', async () => {
     await signingIn(p)
-    const o = securityOverview(p.db, partner, NOW)
+    const o = securityOverview(p.db, partner, NOW, 'not-mac')
     expect(o.database).toMatchObject({ tone: 'ok' })
     expect(o.database.text).toContain('Encrypted on this PC and saving normally.')
     // No licence service runs in tests, and an in-memory database has no file to back up or key to keep a sheet for.
@@ -79,14 +96,14 @@ describe('the overview', () => {
 
   it('shows staff the database, the licence and their own account only', async () => {
     await signingIn(p)
-    const o = securityOverview(p.db, staff, NOW)
+    const o = securityOverview(p.db, staff, NOW, 'not-mac')
     expect(o.backups).toBeNull()
     expect(o.recovery).toBeNull()
     expect(o.vault).toBeNull()
     expect(o.audit).toBeNull()
     expect(o.people).toBeNull()
     expect(o.signIns).toMatchObject({ last30Days: 1, failed30Days: 0, lastFailedAt: null })
-    const theirs = securityOverview(p.db, manager, NOW)
+    const theirs = securityOverview(p.db, manager, NOW, 'not-mac')
     expect(theirs.you.failed30Days).toBe(2)
   })
 
@@ -95,13 +112,13 @@ describe('the overview', () => {
     await p.ok('partner', 'people.setAccess', { id: manager.id, active: false })
     // A temporary password (people.resetPassword asks for the partner's password again) and a lock after wrong passwords.
     p.db.prepare('UPDATE users SET must_change_password = 1, locked_at = ? WHERE id = ?').run(NOW.toISOString(), staff.id)
-    const o = securityOverview(p.db, partner, NOW)
+    const o = securityOverview(p.db, partner, NOW, 'not-mac')
     expect(o.people).toMatchObject({ total: 2, partners: 1, managers: 0, staff: 1, accessOff: 1, locked: 1, temporaryPasswords: 1, noPassword: 0, invites: 1 })
   })
 
   it('takes the vault tile from a registered source, and the audit tile from the chain check', () => {
     registerVaultStatusSource(() => ({ tone: 'attention', text: 'Locked. 12 logins stored; 2 with no password stored.', setUp: true, unlocked: false, locksAt: null, logins: 12, noUserId: 0, noPassword: 2 }))
-    const o = securityOverview(p.db, partner, NOW)
+    const o = securityOverview(p.db, partner, NOW, 'not-mac')
     expect(o.vault).toMatchObject({ tone: 'attention', setUp: true, logins: 12 })
     expect(o.attention).toBe('One thing needs a look: the vault.')
     expect(o.worst).toBe('attention')
@@ -115,11 +132,15 @@ describe('the overview', () => {
   })
 
   it('answers managers and partners through the registry, and refuses staff, as the Security route does', async () => {
-    const o = await p.ok('manager', 'security.overview', undefined)
-    expect(o.people).not.toBeNull()
-    expect(o.backups).not.toBeNull()
-    expect((await p.ok('partner', 'security.overview', undefined)).people).not.toBeNull()
-    expect(await p.refused('staff', 'security.overview', undefined)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can see the Security overview.' })
+    // The handler takes fileVaultState()'s default: read as off a Mac, so fdesetup never runs here.
+    await onWindows(async () => {
+      const o = await p.ok('manager', 'security.overview', undefined)
+      expect(o.people).not.toBeNull()
+      expect(o.backups).not.toBeNull()
+      expect('disk' in o).toBe(false)
+      expect((await p.ok('partner', 'security.overview', undefined)).people).not.toBeNull()
+      expect(await p.refused('staff', 'security.overview', undefined)).toEqual({ code: 'forbidden', message: 'Only a manager or a partner can see the Security overview.' })
+    })
   })
 })
 
@@ -171,15 +192,15 @@ describe('the Mac’s disk-encryption tile (P9.76e)', () => {
     expect(o.disk).toBeDefined()
   })
 
-  it('on Windows (not a Mac) is left out: no disk key, and the answer is today’s', () => {
+  it('on Windows (not a Mac) is left out: no disk key, and the answer is today’s', async () => {
     const notMac = securityOverview(p.db, partner, NOW, 'not-mac')
     expect('disk' in notMac).toBe(false)
     expect(Object.keys(notMac)).toEqual(TODAY_KEYS)
     expect(notMac.attention).toBe('Everything here is in order.')
-    // The same as the Mac's answer with the disk tile taken out, and as the default off a Mac (this test runs on Linux).
+    // The same as the Mac's answer with the disk tile taken out, and as the default on Windows, whatever machine runs the test.
     const { disk: _disk, ...withoutDisk } = securityOverview(p.db, partner, NOW, 'on')
     expect(notMac).toStrictEqual(withoutDisk)
-    expect(securityOverview(p.db, partner, NOW)).toStrictEqual(notMac)
+    expect(await onWindows(() => securityOverview(p.db, partner, NOW))).toStrictEqual(notMac)
     // Staff's answer has no disk key either.
     expect('disk' in securityOverview(p.db, staff, NOW, 'not-mac')).toBe(false)
   })

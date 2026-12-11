@@ -1,7 +1,9 @@
 /**
  * Where domains built side by side meet (src/main/app/cross-domain.ts):
  * Companies House red flags and agent authorisations scored on Risk, and
- * the vault described on Security → Overview. Made-up clients only.
+ * the vault described on Security → Overview. Made-up clients only. The
+ * overview is read with the disk state given ('not-mac'), so fdesetup never
+ * runs here, on any machine (P9.76l, pass 361).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { RISK_POINTS } from '@shared/contracts/analytics'
@@ -63,10 +65,10 @@ describe('Security → Overview reads the vault', () => {
   afterEach(resetPlatform)
 
   it('says the vault isn’t set up until a partner sets it up, then describes it', async () => {
-    expect(securityOverview(p.db, partner, NOW).vault).toMatchObject({ tone: 'off', setUp: false })
+    expect(securityOverview(p.db, partner, NOW, 'not-mac').vault).toMatchObject({ tone: 'off', setUp: false })
     const passphrase = 'made up long passphrase for tests'
     await p.ok('partner', 'vault.setUp', { passphrase, confirm: passphrase })
-    const tile = securityOverview(p.db, partner, NOW).vault
+    const tile = securityOverview(p.db, partner, NOW, 'not-mac').vault
     expect(tile).toMatchObject({ setUp: true, logins: 0, noUserId: 0, noPassword: 0 })
     expect(tile?.tone).not.toBe('off')
   })

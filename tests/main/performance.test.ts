@@ -11,14 +11,21 @@
  * clients): once to warm up, then RUNS times. The middle of those timings
  * must be within BUDGET_MS; a read over it fails with its timings. Each test
  * also notes its timings, so a run shows how close each read is.
+ *
+ * Security → Overview's Mac tile asks fileVaultState(), which on a Mac runs
+ * /usr/bin/fdesetup; these reads are timed, not the tile, so it stands in as
+ * 'not-mac' here and nothing is run on any machine (P9.76l, pass 361).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type * as FileVault from '@main/app/filevault'
 import type { Channel, Req } from '@shared/ipc/contract'
 import { CLIENT_STATUSES } from '@shared/domain/client-status'
 import { CLIENT_TYPES } from '@shared/domain/clients'
 import { TEST_PASSWORD, actorFor } from '../helpers/db'
 import { createTestIpc, type TestIpc } from '../helpers/ipc'
 import { cleanUp, practice, type Practice } from './backup/helpers'
+
+vi.mock('@main/app/filevault', async (importOriginal) => ({ ...(await importOriginal<typeof FileVault>()), fileVaultState: () => 'not-mac' }))
 
 /** The budget (04_TRD.md §6.4), in milliseconds, confirmed by the owner on 3 Dec 2026 (P4.10). */
 const BUDGET_MS = 200
