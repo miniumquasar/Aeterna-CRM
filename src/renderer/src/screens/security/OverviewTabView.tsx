@@ -1,7 +1,8 @@
 /**
  * Security → Overview, drawn: what needs attention said first, then the
- * database, the licence, backups, the encryption key's recovery sheet, the
- * vault and the audit log at a glance; your own account and who can sign in;
+ * database, the Mac's disk encryption (on a Mac only), the licence, backups,
+ * the encryption key's recovery sheet, the vault and the audit log at a
+ * glance; your own account and who can sign in;
  * and the sign-in history. Staff see the database, the licence, their own
  * account and their own sign-ins. Visual only (CLAUDE.md, State Separation;
  * 03_UI_Spec §7.1): everything it shows and does comes from useOverviewTab(),
@@ -9,7 +10,7 @@
  * sign-in history). Owned by the analytics domain.
  */
 import type { ReactNode } from 'react'
-import { Database, FileKey2, HardDrive, KeyRound, LockKeyhole, RefreshCw, ScrollText, ShieldAlert, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
+import { Database, FileKey2, HardDrive, KeyRound, Lock, LockKeyhole, RefreshCw, ScrollText, ShieldAlert, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
 import { SECURITY_TONE_WORDS, type SecurityTone } from '@shared/contracts/analytics'
 import { GlassButton, GlassCard, GlassPanel, LoadProblem, Reference, Skeleton, Tooltip } from '@renderer/components/ui'
 import { cx } from '@renderer/lib/cx'
@@ -99,6 +100,9 @@ export function OverviewTabView({ manager, partner, read, links, recoveryActions
             </GlassButton>
           )}
         </Tile>
+        {/* The Mac's disk encryption (FileVault, P9.76f): the main process sends it on a Mac only, so off a Mac
+            nothing is drawn here. Advice only: its words say where to look, and it offers no button. */}
+        {o.disk && <Tile testId="security-disk" icon={Lock} title="Disk encryption" tone={o.disk.tone} text={o.disk.text} />}
         <Tile testId="security-licence" icon={KeyRound} title="Licence" tone={o.licence.tone} text={o.licence.text}>
           <GlassButton size="sm" onClick={links.openLicence}>
             Open Licence
