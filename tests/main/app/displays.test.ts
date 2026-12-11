@@ -6,6 +6,8 @@
  * 120 Hz external display, the display's name and its colour range as Chromium gives it in the log
  * line, a window refitted to its display after a display change, and fitWindow and macWindowAt for
  * the smaller windows.
+ * P9.71b: a metrics change that names no geometry metric (a brightness or HDR headroom change) is
+ * neither logged nor fitted; one that names one, or names none at all, is as before.
  *
  * The last block opens the main window itself, with Electron mocked, on Windows, Linux and a Mac:
  * on Windows and Linux the window is asked for exactly as it was before P9.67, and Electron's
@@ -16,7 +18,7 @@
 import { EventEmitter } from 'node:events'
 import type { BrowserWindowConstructorOptions, Display, Rectangle } from 'electron'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { colourRange, displayLine, fitWindow, followDisplays, macWindowAt, windowGeometry, type DisplayScreen, type DisplayWindow, type PointerScreen } from '@main/app/displays'
+import { changesGeometry, colourRange, displayLine, fitWindow, followDisplays, GEOMETRY_METRICS, macWindowAt, windowGeometry, type DisplayScreen, type DisplayWindow, type PointerScreen } from '@main/app/displays'
 import { createMemoryLogger } from '@main/app/logger'
 import { createMainWindow, type MainWindowOptions } from '@main/app/window'
 
@@ -350,9 +352,10 @@ describe('the minimum following the display the window is on (followDisplays)', 
     dragged.win.emit('moved')
     expect(dragged.state.minimum).toEqual([1024, 558])
     expect(dragged.state.placed).toEqual([])
-    // A work area that isn't a real size: nothing is placed.
+    // A work area that isn't a real size: nothing is placed. (P9.71b: the change names workArea, so it is looked at;
+    // with no metric named it would be passed over before the work area is read. Was: an empty list.)
     const none = desk([display({ size: [0, 0], workArea: [0, 0, 0, 0] })], { x: 0, y: 0, width: 1360, height: 860 })
-    none.screen.emit('display-metrics-changed', {}, MBP14, [])
+    none.screen.emit('display-metrics-changed', {}, MBP14, ['workArea'])
     expect(none.state.placed).toEqual([])
   })
 
@@ -371,11 +374,42 @@ describe('the minimum following the display the window is on (followDisplays)', 
     d.screen.emit('display-metrics-changed', {}, MBP14_LARGER_TEXT, ['bounds', 'workArea'])
     expect(d.logged()).toEqual(['INFO display changed (bounds, workArea): internal 1024x665 @2x 120Hz P3 30-bit, work area 1024x558'])
     expect(d.state.minimum).toEqual([1024, 558])
-    // And back to Default.
+    // And back to Default. (P9.71b: with the metrics macOS names for it; was an empty list, which is now a brightness change.)
     d.state.displays = [MBP14]
-    d.screen.emit('display-metrics-changed', {}, MBP14, [])
-    expect(d.logged()[1]).toBe('INFO display changed (metrics): internal 1512x982 @2x 120Hz P3 30-bit, work area 1512x875')
+    d.screen.emit('display-metrics-changed', {}, MBP14, ['bounds', 'workArea'])
+    expect(d.logged()[1]).toBe('INFO display changed (bounds, workArea): internal 1512x982 @2x 120Hz P3 30-bit, work area 1512x875')
     expect(d.state.minimum).toEqual([1024, 680])
+  })
+
+  it('keeps quiet, and leaves the window alone, when only a display’s brightness or HDR headroom changes (P9.71b)', () => {
+    // A window too big for the panel at Larger Text: a geometry change would set the minimum and fit the window.
+    const d = desk([MBP14_LARGER_TEXT], { x: 0, y: MENU_BAR, width: 1512, height: 875 })
+    for (let i = 0; i < 20; i++) d.screen.emit('display-metrics-changed', {}, MBP14_LARGER_TEXT, [])
+    expect(d.logged()).toEqual([])
+    expect(d.state.set).toEqual([])
+    expect(d.state.placed).toEqual([])
+    // A geometry change still logs its line and fits, as before.
+    d.screen.emit('display-metrics-changed', {}, MBP14_LARGER_TEXT, ['scaleFactor'])
+    expect(d.logged()).toEqual(['INFO display changed (scaleFactor): internal 1024x665 @2x 120Hz P3 30-bit, work area 1024x558'])
+    expect(d.state.minimum).toEqual([1024, 558])
+    expect(d.state.bounds).toEqual({ x: 0, y: MENU_BAR, width: 1024, height: 558 })
+  })
+
+  it('treats a change with no list of metrics as one that may move or resize, as before (P9.71b)', () => {
+    const d = desk([MBP14_LARGER_TEXT], { x: 0, y: MENU_BAR, width: 1512, height: 875 })
+    d.screen.emit('display-metrics-changed', {}, MBP14_LARGER_TEXT)
+    expect(d.logged()).toEqual(['INFO display changed (metrics): internal 1024x665 @2x 120Hz P3 30-bit, work area 1024x558'])
+    expect(d.state.minimum).toEqual([1024, 558])
+    expect(d.state.placed).toHaveLength(1)
+  })
+
+  it('counts bounds, workArea, scaleFactor and rotation as geometry, and nothing else (changesGeometry, P9.71b)', () => {
+    expect(GEOMETRY_METRICS).toEqual(['bounds', 'workArea', 'scaleFactor', 'rotation'])
+    for (const metric of GEOMETRY_METRICS) expect(changesGeometry([metric]), metric).toBe(true)
+    expect(changesGeometry(['bounds', 'workArea'])).toBe(true)
+    expect(changesGeometry(undefined)).toBe(true)
+    expect(changesGeometry([])).toBe(false)
+    expect(changesGeometry(['colorSpace'])).toBe(false)
   })
 
   it('stops listening to the screen when the window closes, and never touches a window that has gone', () => {

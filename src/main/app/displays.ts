@@ -158,6 +158,19 @@ export function displayLine(d: Display, what = 'display'): string {
 }
 
 type DisplayEvent = 'display-added' | 'display-removed' | 'display-metrics-changed'
+
+/** The metrics Electron names when a display's size, place, scaling or turn changes (its changedMetrics). */
+export const GEOMETRY_METRICS: readonly string[] = ['bounds', 'workArea', 'scaleFactor', 'rotation']
+
+/**
+ * True when a 'display-metrics-changed' moves or resizes something: its list
+ * names a geometry metric, or there is no list at all (then the change is
+ * treated as one, as before). An empty list, or one naming only other
+ * metrics, is a brightness or HDR change.
+ */
+export function changesGeometry(metrics: readonly string[] | undefined): boolean {
+  return metrics === undefined || metrics.some((m) => GEOMETRY_METRICS.includes(m))
+}
 type DisplayListener = (event: unknown, display: Display, changedMetrics?: string[]) => void
 
 /** As much of Electron's `screen` as followDisplays uses. */
@@ -195,8 +208,12 @@ export interface DisplayWindow {
  * screen is never resized, and a move alone (a drag across displays) changes
  * only the minimum: the size and place are the person's.
  *
- * Each display change is also a line in the log. When the window closes, the
- * screen's listeners are taken off again.
+ * Each display change is also a line in the log. A change that moves or
+ * resizes nothing (P9.71b, OD-142's M-008) is neither logged nor fitted: macOS
+ * reports a change of a display's brightness or HDR headroom (the XDR panel
+ * as the room's light or the content changes) as a metrics change that names
+ * none of the geometry metrics, often many times a minute. When the window
+ * closes, the screen's listeners are taken off again.
  */
 export function followDisplays(win: DisplayWindow, screen: DisplayScreen, log: Pick<Logger, 'info' | 'warn'>): void {
   const fit = (refit: boolean): void => {
@@ -227,6 +244,7 @@ export function followDisplays(win: DisplayWindow, screen: DisplayScreen, log: P
     fit(true)
   }
   const changed: DisplayListener = (_event, d, metrics) => {
+    if (!changesGeometry(metrics)) return
     log.info(displayLine(d, `display changed (${(metrics ?? []).join(', ') || 'metrics'})`))
     fit(true)
   }
