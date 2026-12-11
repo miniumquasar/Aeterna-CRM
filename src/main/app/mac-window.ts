@@ -15,7 +15,16 @@
  *    Actual size) is unchanged. P9.69 says whether pinch stays;
  *  - the Mac's sheets (a save dialog, a message box) drop from below the
  *    app's own title bar rather than from the window's top edge
- *    (win.setSheetOffset), since the window draws its own title bar.
+ *    (win.setSheetOffset), since the window draws its own title bar;
+ *  - the page is told, each time it finishes loading, whether System
+ *    Settings → Trackpad → "Swipe between pages" is on
+ *    (systemPreferences.isSwipeTrackingFromScrollEventsEnabled), as
+ *    'window.macInput', so a two-finger swipe goes back and forward only
+ *    when the person has it on (P9.71l; OD-142, the catalogue's M-145; the
+ *    page's part is P9.71m). Sent at each load, as window.ts's
+ *    followFullScreen does, so a page loaded afresh learns it too, and only
+ *    when the caller gives where it comes from: window.ts gives
+ *    systemMacInput (P9.71la).
  *
  * The title bar's height is given by the caller (window.ts's
  * TITLE_BAR_HEIGHT): this file never imports ./window, statically or lazily,
@@ -23,9 +32,12 @@
  * (tools/lint/import-cycles.mjs) counts a dynamic import() as well.
  *
  * Off a Mac nothing here does anything: macWebPreferences gives no setting
- * and applyMacWindow makes no call, so Windows opens exactly as before.
+ * and applyMacWindow makes no call, so Windows opens exactly as before and
+ * 'window.macInput' is never sent.
  */
-import type { WebPreferences } from 'electron'
+import { systemPreferences, type WebPreferences } from 'electron'
+import type { ApiEvents } from '@shared/ipc/events'
+import { emit } from '../events'
 import type { Logger } from './logger'
 
 /** How far a pinch may zoom the page in: three times its own size. */
@@ -45,16 +57,52 @@ export interface MacWindow {
   }
 }
 
+/** Where the page's trackpad facts come from and go to: the system and the page (systemMacInput), or a test's stand-ins. */
+export interface MacInputSource {
+  /** systemPreferences.isSwipeTrackingFromScrollEventsEnabled(): "Swipe between pages" is on in System Settings → Trackpad. */
+  swipeNavigates(): boolean
+  /** Sends 'window.macInput' to the page. */
+  send(payload: ApiEvents['window.macInput']): void
+}
+
+/** The system's own setting, sent to the main window's page. */
+export const systemMacInput: MacInputSource = {
+  swipeNavigates: () => systemPreferences.isSwipeTrackingFromScrollEventsEnabled(),
+  send: (payload) => emit('window.macInput', payload)
+}
+
+/**
+ * Tells the page whether a two-finger swipe goes back and forward. A setting
+ * that can't be read is logged and sent as off, so the page keeps swipes off;
+ * a send that fails is logged.
+ */
+export function sendMacInput(input: MacInputSource, log?: Pick<Logger, 'warn'>): void {
+  let swipeNavigates = false
+  try {
+    swipeNavigates = input.swipeNavigates() === true
+  } catch (err) {
+    log?.warn('Whether a two-finger swipe goes back and forward couldn’t be read, so the page keeps swipes off.', err)
+  }
+  try {
+    input.send({ swipeNavigates })
+  } catch (err) {
+    log?.warn('The page couldn’t be told whether a two-finger swipe goes back and forward.', err)
+  }
+}
+
 /**
  * On a Mac, drops the window's sheets `sheetOffset` points down, below the
- * app's own title bar, and lets a pinch zoom the page up to three times its
- * size, set again each time the page finishes loading. A limit that can't be
- * set is logged, and the page keeps its own size. Off a Mac it does nothing.
+ * app's own title bar, and, each time the page finishes loading, lets a pinch
+ * zoom it up to three times its size and, when `input` is given, tells it
+ * whether a two-finger swipe goes back and forward (window.ts gives
+ * systemMacInput, P9.71la). A limit that can't be set is logged, and the page
+ * keeps its own size. Off a Mac it does nothing.
  */
-export function applyMacWindow(win: MacWindow, platform: string, sheetOffset: number, log?: Pick<Logger, 'warn'>): void {
+export function applyMacWindow(win: MacWindow, platform: string, sheetOffset: number, log?: Pick<Logger, 'warn'>, input?: MacInputSource): void {
   if (platform !== 'darwin') return
   win.setSheetOffset(sheetOffset)
   win.webContents.on('did-finish-load', () => {
     win.webContents.setVisualZoomLevelLimits(1, MAX_PINCH_ZOOM).catch((err: unknown) => log?.warn('Pinch to zoom couldn’t be turned on for the page.', err))
+    if (input) sendMacInput(input, log)
   })
 }

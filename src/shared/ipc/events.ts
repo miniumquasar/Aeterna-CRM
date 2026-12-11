@@ -17,6 +17,11 @@ export interface ApiEvents {
   'appearance.osChanged': { dark: boolean }
   /** A Mac's window entered or left full screen, or its page finished loading; sent on a Mac only (the traffic lights are hidden in full screen). */
   'window.fullScreenChanged': { on: boolean }
+  /**
+   * Sent on a Mac only, each time the main window's page finishes loading: whether System Settings → Trackpad →
+   * "Swipe between pages" is on, so a two-finger swipe goes back and forward (P9.71l, P9.71m).
+   */
+  'window.macInput': { swipeNavigates: boolean }
   // ── end appearance ────────────────────────────────────────────────────────
 
   // ── auth ──────────────────────────────────────────────────────────────────
@@ -113,6 +118,7 @@ const EVENT_NAMES = {
   // ── appearance ──
   'appearance.osChanged': true,
   'window.fullScreenChanged': true,
+  'window.macInput': true,
   // ── end appearance ──
 
   // ── auth ──
