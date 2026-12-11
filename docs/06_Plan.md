@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-touch-id`, on `chore/merge-9g` (not yet merged; OD-134) with the integration branch at `54194ca` merged in; the app's code is as at `a316fa0` · **Last recorded pass:** 356, on `872221c` (the second review of `feat/mac-touch-id`, after pass 354's repair, recorded before its own repair; pass 355 is held by `fix/key-and-temp-store`; the last full check, 353 on `4ac5a96`, fails until OD-134; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-touch-id`, on `chore/merge-9g` (not yet merged; OD-134) with the integration branch at `54194ca` merged in; the app's code is as at `a316fa0` · **Last recorded pass:** 356, on `872221c` (the second review of `feat/mac-touch-id`, after pass 354's repair, repaired by P9.68o to P9.68r and the records; pass 355 is held by `fix/key-and-temp-store`; the last full check, 353 on `4ac5a96`, fails until OD-134; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
