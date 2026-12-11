@@ -60,7 +60,7 @@ describe('Use Touch ID on the sign-in card', () => {
     const notOffered = bridge(false)
     const { client } = renderWithApp(<SignInScreen status={signedOut} />)
     await waitFor(() => expect(callsTo(notOffered, 'touchId.offer')).toHaveLength(1))
-    // The answer has arrived, and given time to render it still shows no button (P9.68r, pass 356 T-T3).
+    // The answer has arrived, and given time to render it still shows no button (P9.68r, pass 363 T-T3).
     await waitFor(() => expect(client.getQueryData(apiQueryKey('touchId.offer', undefined))).toEqual({ offer: false }))
     await expect(screen.findByRole('button', { name: 'Use Touch ID' }, { timeout: 250 })).rejects.toThrow()
   })

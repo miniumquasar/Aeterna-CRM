@@ -81,7 +81,7 @@ describe('Touch ID on this Mac, in Settings → Your sign-in', () => {
     await waitFor(() => expect(callsTo(b, 'touchId.setChoice')).toEqual([{ on: true }, { on: false }]))
   })
 
-  it('asks for the password again when turning it on needs it, then tries once more (P9.68r, pass 356 T-T3)', async () => {
+  it('asks for the password again when turning it on needs it, then tries once more (P9.68r, pass 363 T-T3)', async () => {
     document.documentElement.dataset.platform = 'darwin'
     let confirmed = false
     let current: TouchIdSetting = { available: true, on: false }

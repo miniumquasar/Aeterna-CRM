@@ -173,7 +173,7 @@ describe('Touch ID’s channels on a Mac', () => {
     expect(mac.prompts).toEqual([])
   })
 
-  it('reads once whether macOS can ask when it is turned on: no, then yes, saves nothing without the password (P9.68p, pass 356 S-R2)', async () => {
+  it('reads once whether macOS can ask when it is turned on: no, then yes, saves nothing without the password (P9.68p, pass 363 S-R2)', async () => {
     const p = practice()
     const mac = fakeSystem({ canPrompt: [false, true] })
     await p.signIn('staff')
@@ -186,7 +186,7 @@ describe('Touch ID’s channels on a Mac', () => {
     expect(p.count(TOUCH_ID_ROWS)).toBe(0)
   })
 
-  it('signs in once when asked twice at once on one window (P9.68p, pass 356 S-R3)', async () => {
+  it('signs in once when asked twice at once on one window (P9.68p, pass 363 S-R3)', async () => {
     const p = practice()
     const mac = fakeSystem()
     await p.signIn('staff')
@@ -203,7 +203,7 @@ describe('Touch ID’s channels on a Mac', () => {
     expect(await p.ipc.ok('auth.status', undefined)).toMatchObject({ signedIn: true, actor: { id: p.users.staff.id } })
   })
 
-  it('belongs to the person: a newcomer given a removed person’s id inherits nothing (P9.68o, pass 356 S-R1, T-R3)', async () => {
+  it('belongs to the person: a newcomer given a removed person’s id inherits nothing (P9.68o, pass 363 S-R1, T-R3)', async () => {
     const p = practice()
     const mac = fakeSystem()
     await p.signIn('staff')
@@ -228,7 +228,7 @@ describe('Touch ID’s channels on a Mac', () => {
     expect(p.count("SELECT count(*) AS n FROM sign_in_events WHERE detail = ?", TOUCH_ID_SIGN_IN_DETAIL)).toBe(0)
   })
 
-  it('is offered after the renderer’s own idle sign-out, auth.signOut with the idle reason (P9.68q, pass 356 T-T2)', async () => {
+  it('is offered after the renderer’s own idle sign-out, auth.signOut with the idle reason (P9.68q, pass 363 T-T2)', async () => {
     const p = practice()
     const mac = fakeSystem()
     await p.signIn('staff')
@@ -241,7 +241,7 @@ describe('Touch ID’s channels on a Mac', () => {
     expect(mac.prompts).toEqual([TOUCH_ID_REASON])
   })
 
-  it('leaves a password sign-in made while macOS asks in its place, and records nothing (P9.68q, pass 356 T-T2)', async () => {
+  it('leaves a password sign-in made while macOS asks in its place, and records nothing (P9.68q, pass 363 T-T2)', async () => {
     for (const lagging of [false, true]) {
       const p = practice()
       let idle = ''
