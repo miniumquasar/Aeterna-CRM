@@ -2928,7 +2928,7 @@ No padlock and no "locked" until stage 2. `AuthStatus` gains one optional field 
 | `src/main/ipc/comms.ts:74-97` | The start-up step holds the database | P9.25a |
 | `src/main/security/field-crypto.ts:86-96` | `clearFieldCrypto()` | P9.26 |
 | `src/main/ipc/hmrc.ts:409-446` | `forgetHmrcAccessTokens(db)`, keeping the holder | P9.26a |
-| `src/main/ipc/appearance.ts:37-48` | The theme job works from a remembered copy when the database can't be read | P9.27 |
+| `src/main/ipc/appearance.ts:69-77` *(11 Dec 2026, pass 359, C1-RC1-R4)* Was: `:37-48`, before P9.74d and P9.74g | The theme job works from a remembered copy when the database can't be read | P9.27 |
 | `src/main/ipc/registry.ts:56-64, 117-152` | An optional gate is asked before each call | P9.28 |
 | `src/main/app/auto-close.ts` (new) | The controller: when to close and open, the channel rules, the backup check | P9.29, P9.29a |
 | `src/shared/contracts/auth.ts:20-30`, `src/renderer/src/screens/auth/SignInScreen.tsx` | The optional `practiceData` and the line | P9.30 |

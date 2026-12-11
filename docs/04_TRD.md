@@ -619,7 +619,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 | `work.creditNotes` | 150 s | 24 h (raises a data issue, source `work`, for each issued credit note whose invoice is gone; R-16, P2.30) | `src/main/ipc/work.ts` (`CREDIT_NOTE_CHECK`); `src/main/records/work/credit-note-check.ts` |
 | `comms.startup` | one-off timer | — | `src/main/ipc/comms.ts:72` |
 | `integrations.companiesHouse` | daily check 2 min after start; then looks every 60 min; at start whatever was last read over an hour ago is re-read, then every four hours while the app is open, with *Refresh now* (OD-66); stream if switched on | continuous | `src/main/ipc/integrations.ts:154`; `integrations/companies-house/service.ts` |
-| `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:61` |
+| `appearance.osTheme` | on `nativeTheme` `updated` | event-driven | `src/main/ipc/appearance.ts:106` *(11 Dec 2026, pass 359, C1-RC1-R4)* Was: `:61`, before P9.74d and P9.74g |
 
 Jobs never run in tests unless a test starts them (`src/main/jobs.ts:8-10`). A failing run is logged, and the job carries on.
 
