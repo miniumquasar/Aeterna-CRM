@@ -16,8 +16,13 @@
  *
  * A model download is the one piece of work a handler leaves running, so it
  * holds the database (07 §53.11) until its audit entry is written.
+ *
+ * On a Mac, `assistant.settings` and `assistant.saveSettings` also say how much
+ * memory the Mac has (`macMemoryGb`, P9.76i), for Settings → Assistant's
+ * advice on a larger model; everywhere else their answer is as before.
  */
-import { DEFAULT_MODEL, MODEL_NAME, type AiPullProgress, type AiStatus, type AssistantBriefing, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
+import { totalmem } from 'node:os'
+import { DEFAULT_MODEL, MODEL_NAME, type AiPullProgress, type AiStatus, type AssistantBriefing, type AssistantSettings, type BriefingSubject, type CompanyDetail, type CompanySearchResult } from '@shared/contracts/integrations'
 import { companyNumber } from '@shared/domain/companies-house'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -168,6 +173,24 @@ function standIns(): void {
   if (Number.isInteger(port) && port > 0 && port < 65536) setOllamaAddress('127.0.0.1', port)
 }
 
+/** A gigabyte as the Mac's memory is sold: 2^30 bytes (a 36 GB Mac reports 36 × 2^30). */
+const GIB = 2 ** 30
+
+/**
+ * The Mac's memory in GB, os.totalmem rounded, for Settings → Assistant's
+ * advice on a larger local model (P9.76i, M-173, with M-170 and M-076); undefined
+ * on any other platform, where nothing is read.
+ */
+export function macMemoryGb(platform: NodeJS.Platform = process.platform, memory: () => number = totalmem): number | undefined {
+  return platform === 'darwin' ? Math.round(memory() / GIB) : undefined
+}
+
+/** The assistant's settings with the Mac's memory added on a Mac; anywhere else the very answer given. */
+export function withMacMemory(settings: AssistantSettings, platform: NodeJS.Platform = process.platform, memory: () => number = totalmem): AssistantSettings {
+  const gb = macMemoryGb(platform, memory)
+  return gb === undefined ? settings : { ...settings, macMemoryGb: gb }
+}
+
 export function registerIntegrationsHandlers(): void {
   standIns()
   const writeRefusal = (): string | null => (isReadOnly() ? READ_ONLY_REFUSAL : null)
@@ -287,13 +310,13 @@ export function registerIntegrationsHandlers(): void {
   handle('assistant.settings', async (_req, ctx) => {
     const actor = ctx.requireActor()
     const models = await listModels()
-    return readAssistantSettings(ctx.db, actor, models.ok ? models.models : [], models.ok)
+    return withMacMemory(readAssistantSettings(ctx.db, actor, models.ok ? models.models : [], models.ok))
   })
   handle('assistant.saveSettings', async (req, ctx) => {
     const actor = requireRole(ctx.actor, 'manager', 'choose the assistant’s model')
     saveModel(ctx.db, actor, req, ctx.now())
     const models = await listModels()
-    return readAssistantSettings(ctx.db, actor, models.ok ? models.models : [], models.ok)
+    return withMacMemory(readAssistantSettings(ctx.db, actor, models.ok ? models.models : [], models.ok))
   })
   handle('assistant.pullModel', (req, ctx) => {
     const actor = requireRole(ctx.actor, 'manager', 'download a model for the assistant')

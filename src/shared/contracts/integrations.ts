@@ -418,6 +418,12 @@ export interface AssistantSettings {
   models: string[]
   running: boolean
   canChange: boolean
+  /**
+   * The Mac's memory in GB (os.totalmem, rounded), for Settings → Assistant's
+   * advice on a larger local model (P9.76i, M-173). Present on a Mac only:
+   * everywhere else the key is left out, so the answer is as before.
+   */
+  macMemoryGb?: number
 }
 
 export interface AssistantSettingsInput {

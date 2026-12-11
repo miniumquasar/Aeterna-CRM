@@ -11,11 +11,15 @@
  * `assistant.conversation` and `assistant.deleteConversation` for the owner,
  * for a manager or partner and for anyone else, and `assistant.cancelPull`
  * against a stand-in Ollama whose download never finishes by itself.
+ *
+ * `assistant.settings` on a Mac names the Mac's memory (P9.76i), and on
+ * Windows answers exactly as before.
  */
 import { createServer, type Server } from 'node:http'
+import { totalmem } from 'node:os'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AiPullProgress } from '@shared/contracts/integrations'
+import type { AiPullProgress, AssistantSettings } from '@shared/contracts/integrations'
 import { chat, listConversations, readConversation, deleteConversation } from '@main/integrations/assistant/chat'
 import { clientContext, forecastContext } from '@main/integrations/assistant/context'
 import { ollamaAddress, setOllamaAddress } from '@main/integrations/assistant/ollama'
@@ -24,7 +28,7 @@ import { executeTool, resolveClient, toolSummary } from '@main/integrations/assi
 import { createMemoryLogger } from '@main/app/logger'
 import { holdCount, holdNames } from '@main/db/gate'
 import { tapEvents } from '@main/events'
-import { DOWNLOAD_HOLD, stopAssistantDownloads } from '@main/ipc/integrations'
+import { DOWNLOAD_HOLD, macMemoryGb, stopAssistantDownloads, withMacMemory } from '@main/ipc/integrations'
 import { addDays } from '@shared/domain/dates'
 import { manager, NOW, partner, practice, staff, TODAY, type Practice } from './helpers'
 
@@ -412,5 +416,74 @@ describe('cancelling a model download', () => {
     // Only a finished download is recorded.
     expect(p.audit('assistant.download')).toEqual([])
     expect(await p.ok('manager', 'assistant.cancelPull', undefined)).toEqual({ cancelled: null })
+  })
+})
+
+describe('the Mac’s memory in the assistant’s settings (P9.76i)', () => {
+  const GB = 2 ** 30
+  const original = ollamaAddress()
+  let closedPort = 0
+
+  /** Runs `fn` with process.platform reading as `platform`. */
+  async function onPlatform<T>(platform: NodeJS.Platform, fn: () => Promise<T>): Promise<T> {
+    const real = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+    Object.defineProperty(process, 'platform', { ...real, value: platform })
+    try {
+      return await fn()
+    } finally {
+      Object.defineProperty(process, 'platform', real)
+    }
+  }
+
+  afterEach(() => {
+    setOllamaAddress(original.host, original.port)
+  })
+
+  /** Ollama at a port nothing listens on, so the settings say it isn't running and nothing else on this computer is asked. */
+  async function noOllama(): Promise<void> {
+    const server = createServer()
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()))
+    closedPort = (server.address() as AddressInfo).port
+    await new Promise<void>((r) => server.close(() => r()))
+    setOllamaAddress('127.0.0.1', closedPort)
+  }
+
+  it('reads the memory on a Mac only, in whole GB as the Mac is sold', () => {
+    expect(macMemoryGb('darwin', () => 36 * GB)).toBe(36)
+    expect(macMemoryGb('darwin', () => 128 * GB)).toBe(128)
+    expect(macMemoryGb('darwin', () => 16 * GB - 300 * 2 ** 20)).toBe(16)
+    expect(macMemoryGb('darwin', () => 24.4 * GB)).toBe(24)
+    const memory = vi.fn(() => 36 * GB)
+    for (const platform of ['win32', 'linux'] as const) expect(macMemoryGb(platform, memory)).toBeUndefined()
+    expect(memory).not.toHaveBeenCalled()
+  })
+
+  it('adds macMemoryGb to the answer on a Mac, and gives the very answer back anywhere else', () => {
+    const settings: AssistantSettings = { model: 'llama3.1:8b', defaultModel: 'llama3.1:8b', models: ['llama3.1:8b'], running: true, canChange: true }
+    expect(withMacMemory(settings, 'darwin', () => 64 * GB)).toEqual({ ...settings, macMemoryGb: 64 })
+    expect(Object.keys(withMacMemory(settings, 'darwin', () => 64 * GB))).toEqual(['model', 'defaultModel', 'models', 'running', 'canChange', 'macMemoryGb'])
+    expect(withMacMemory(settings, 'win32', () => 64 * GB)).toBe(settings)
+  })
+
+  it('assistant.settings and assistant.saveSettings name this Mac’s memory on a Mac', async () => {
+    const p = practice()
+    await noOllama()
+    const expected = Math.round(totalmem() / GB)
+    const read = await onPlatform('darwin', () => p.ok('staff', 'assistant.settings', undefined))
+    expect(read).toEqual({ model: 'llama3.1:8b', defaultModel: 'llama3.1:8b', models: [], running: false, canChange: false, macMemoryGb: expected })
+    const saved = await onPlatform('darwin', () => p.ok('manager', 'assistant.saveSettings', { model: 'mistral:7b' }))
+    expect(saved).toMatchObject({ model: 'mistral:7b', canChange: true, macMemoryGb: expected })
+  })
+
+  it('Windows proof: on win32 assistant.settings’ answer deep-equals today’s, with no macMemoryGb key', async () => {
+    const p = practice()
+    await noOllama()
+    // Today's answer, as readSettings gives it, with nothing added.
+    const today = { model: 'llama3.1:8b', defaultModel: 'llama3.1:8b', models: [], running: false, canChange: true }
+    const read = await onPlatform('win32', () => p.ok('manager', 'assistant.settings', undefined))
+    expect(read).toStrictEqual(today)
+    expect('macMemoryGb' in read).toBe(false)
+    const saved = await onPlatform('win32', () => p.ok('manager', 'assistant.saveSettings', { model: 'mistral:7b' }))
+    expect(saved).toStrictEqual({ ...today, model: 'mistral:7b' })
   })
 })
