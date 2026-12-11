@@ -77,6 +77,7 @@ import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { answerStartupProbe } from './app/startup-probe'
 import { installAppMenu } from './app/menu'
 import { goToFromDock, installDockMenu, reopenFromDock } from './app/dock'
+import { bringToFront } from './app/front'
 import { installDockFeedback } from './app/dock-feedback'
 import { installOfflineSpellCheck } from './release/spellcheck'
 import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
@@ -209,11 +210,11 @@ async function start(): Promise<void> {
   const first = await runner.run(1, 'Single-instance lock and app ID', () => {
     if (!app.requestSingleInstanceLock()) return false
     app.setAppUserModelId(APP_ID)
+    // A second launch brings the first copy's window to the front; on a Mac even with another app in front (P9.71g).
     app.on('second-instance', () => {
       const win = getMainWindow()
       if (!win) return
-      if (win.isMinimized()) win.restore()
-      win.focus()
+      bringToFront(win, app)
     })
     reopenFromDock(app, getMainWindow)
     installDockMenu(app, goToFromDock(getMainWindow, (route) => emit('menu.goTo', { route })))
