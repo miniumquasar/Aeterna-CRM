@@ -8,7 +8,8 @@
  * The Documents tab on a Mac (block 9I): each row's own icon and drag out,
  * and the read-only note (P9.73i); Cmd+V outside a text box asks for a
  * name and files the clipboard (P9.73j); Open to edit and the edited
- * copies' banners, filed back or thrown away (P9.73k). With
+ * copies' banners, filed back or thrown away (P9.73k); File from scan inbox,
+ * with the folder chosen in the same dialog and the name asked for (P9.73l). With
  * <html data-platform="win32"> the rows are checked against a snapshot
  * recorded before those changes, no Mac channel is called, no paste listener
  * is added and nothing offers Open to edit.
@@ -16,7 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ClientDocuments, ClientTimeline, EditedCopyView, Communication, ConversationList, EmailSettings, EmailStatus, EmailTemplate, MergeResult, SuggestResult } from '@shared/contracts/comms'
+import type { ClientDocuments, ClientTimeline, EditedCopyView, InboxScan, ScanInboxState, Communication, ConversationList, EmailSettings, EmailStatus, EmailTemplate, MergeResult, SuggestResult } from '@shared/contracts/comms'
 import { DEFAULT_TEMPLATES } from '@shared/domain/comms'
 import ClientDocumentsTab from '@renderer/screens/comms/ClientDocumentsTab'
 import CommunicationsScreen from '@renderer/screens/comms/CommunicationsScreen'
@@ -390,6 +391,68 @@ describe('the client file’s Documents tab', () => {
     await user.click(await screen.findByRole('button', { name: 'Discard copy' }))
     await waitFor(() => expect(callsTo(bridge, 'documents.discardEditedCopy')).toEqual([{ id: 1 }]))
     await waitFor(() => expect(screen.queryByTestId('edited-copy')).toBeNull())
+  })
+
+  it('on a Mac files a scan from the scan inbox under the name asked for, and chooses the folder from the same dialog (P9.73l)', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const DAY = 86_400_000
+    let state: ScanInboxState = { folder: null, syncedBy: null, warning: null }
+    let waiting: InboxScan[] = [
+      { name: 'Scan 2026-10-27.pdf', sizeBytes: 90_000, modifiedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(), ageMs: 2 * 3_600_000 },
+      { name: 'Scan 2026-10-24.pdf', sizeBytes: 80_000, modifiedAt: new Date(Date.now() - 3 * DAY).toISOString(), ageMs: 3 * DAY }
+    ]
+    const filed = { ...documents.documents[0], id: 5, fileName: 'Bank statement.pdf', category: 'general' as const, categoryLabel: 'General' }
+    const bridge = installBridge({
+      'documents.list': () => ok(documents),
+      'documents.fileIcons': () => ok({}),
+      'documents.editedCopies': () => ok([]),
+      'scanInbox.get': () => ok(state),
+      'scanInbox.list': () => ok(waiting),
+      'scanInbox.chooseFolder': () => {
+        state = { folder: '/Users/made-up/Scans', syncedBy: null, warning: null }
+        return ok({ ...state, cancelled: false })
+      },
+      'scanInbox.file': () => {
+        waiting = waiting.filter((x) => x.name !== 'Scan 2026-10-24.pdf')
+        return ok({ document: filed, movedToBin: true })
+      },
+      'licence.status': () => ok({ readOnly: false })
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ClientDocumentsTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    await screen.findByRole('table', { name: 'Documents' })
+    // Before a folder is chosen nothing is listed; the folder is chosen from the same dialog.
+    const open = await screen.findByTestId('scan-inbox-open')
+    expect(open.textContent).toBe('File from scan inbox')
+    expect(callsTo(bridge, 'scanInbox.list')).toEqual([])
+    await user.click(open)
+    expect(await screen.findByText('Choose the folder your scanner or Image Capture saves into.')).toBeTruthy()
+    await user.click(screen.getByTestId('scan-inbox-choose'))
+    await waitFor(() => expect(callsTo(bridge, 'scanInbox.chooseFolder')).toHaveLength(1))
+    // Then the count, and the oldest scan's age.
+    await waitFor(() => expect(screen.getByTestId('scan-inbox-open').textContent).toBe('File from scan inbox (2)'))
+    expect(await screen.findByText('2 scans waiting; the oldest was saved 3 days ago.')).toBeTruthy()
+    expect(screen.getByText('Folder: /Users/made-up/Scans')).toBeTruthy()
+    // Filing asks for the name, offering the scan's own.
+    await user.click(screen.getByRole('button', { name: 'File Scan 2026-10-24.pdf' }))
+    const name = (await screen.findByTestId('scan-file-name')) as HTMLInputElement
+    expect(name.value).toBe('Scan 2026-10-24')
+    await user.clear(name)
+    await user.click(screen.getByTestId('scan-file-save'))
+    expect(await screen.findByText('Give the document a name.')).toBeTruthy()
+    expect(callsTo(bridge, 'scanInbox.file')).toEqual([])
+    await user.type(name, 'Bank statement')
+    await user.click(screen.getByTestId('scan-file-save'))
+    await waitFor(() => expect(callsTo(bridge, 'scanInbox.file')).toEqual([{ name: 'Scan 2026-10-24.pdf', clientId: 1, title: 'Bank statement' }]))
+    expect(await screen.findByText('Scan filed')).toBeTruthy()
+    // Back to the list, with the filed scan gone.
+    await waitFor(() => expect(screen.getByTestId('scan-inbox-open').textContent).toBe('File from scan inbox (1)'))
+    expect(screen.queryByTestId('scan-file-name')).toBeNull()
   })
 
   it('off a Mac adds no paste listener, so Cmd+V on the tab does nothing (P9.73j)', async () => {
@@ -916,6 +979,9 @@ describe('the client file’s Documents tab', () => {
     expect(screen.queryByTestId('edited-copy')).toBeNull()
     expect(callsTo(bridge, 'documents.editedCopies')).toEqual([])
     expect(callsTo(bridge, 'documents.openToEdit')).toEqual([])
+    // The scan inbox is a Mac's only (P9.73l).
+    expect(screen.queryByTestId('scan-inbox-open')).toBeNull()
+    expect(bridge.calls.filter((c) => c.channel.startsWith('scanInbox.'))).toEqual([])
   })
 })
 

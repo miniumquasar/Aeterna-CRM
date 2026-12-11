@@ -42,19 +42,27 @@
  * been saved). Off a Mac none of the three is called and `editedCopies` is
  * empty.
  *
+ * File from scan inbox (P9.73l): on a Mac only, the tab offers 'File from
+ * scan inbox (n)', with the oldest scan's age (`scanInbox.get` and
+ * `scanInbox.list`, asked again when the window comes back to the front);
+ * its dialog lists the scans, chooses the folder (`scanInbox.chooseFolder`,
+ * the Mac's own panel) and files a scan under the name asked for
+ * (`scanInbox.file`, which moves the scan to the Bin). Off a Mac `scanInbox`
+ * is null and none of the four is called.
+ *
  *   const t = useClientDocumentsTab(clientId)
  *   if (t.state === 'ready') <ClientDocumentsTabView {...t} dialog={t.editing && <DocumentDialog doc={t.editing} onClose={t.closeEditing} />} />
  *   // where DocumentDialog draws <DocumentDialogView {...useDocumentDialog(doc, onClose)} />
  */
 import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
-import type { ClientDocument, EditedCopyView, FileIcons } from '@shared/contracts/comms'
+import type { ClientDocument, EditedCopyView, FileIcons, InboxScan } from '@shared/contracts/comms'
 import type { Channel } from '@shared/ipc/contract'
 import type { DocumentCategory } from '@shared/domain/comms'
 import { toast } from '@renderer/stores/toast'
 import { useConfirm } from '@renderer/stores/confirm'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
-import { plural } from '@renderer/lib/format'
+import { formatRelative, plural } from '@renderer/lib/format'
 import { isMac } from '@renderer/lib/platform'
 import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMMS_QUERIES } from './kit'
@@ -102,6 +110,54 @@ export interface ClientDocumentsTabReady {
   discardCopy: (copy: EditedCopyView) => Promise<void>
   /** The document whose copy is being filed or thrown away; null when none is. */
   copyBusy: number | null
+  /** On a Mac (P9.73l): the scan inbox, its scans and filing one; null off a Mac. */
+  scanInbox: ScanInboxView | null
+}
+
+/** A Mac's scan inbox on the Documents tab (P9.73l). */
+export interface ScanInboxView {
+  /** The folder the scanner saves into, or null before one is chosen. */
+  folder: string | null
+  /** Why the chosen folder is worth moving (a sync program keeps it); null when there's nothing to say. */
+  warning: string | null
+  /** The scans waiting, newest first. */
+  scans: InboxScan[]
+  /** How long ago the oldest scan was saved ('3 days ago'); null when none is waiting. */
+  oldestAge: string | null
+  /** The list of scans is open. */
+  open: boolean
+  show: () => void
+  hide: () => void
+  /** Asks for the folder in the Mac's own panel. */
+  chooseFolder: () => void
+  choosing: boolean
+  /** A refusal of the list or the folder, said in the list. */
+  problem: string | null
+  /** Asks for the name to file a scan under. */
+  startFiling: (scan: InboxScan) => void
+  /** The name dialog while a scan is being filed; null otherwise. */
+  filing: FilingScanState | null
+}
+
+/** Filing one scan (P9.73l): the name it goes under. */
+export interface FilingScanState {
+  scan: InboxScan
+  title: string
+  setTitle: (title: string) => void
+  /** The dialog's own check, or a refusal about the name. */
+  error: string | null
+  /** A refusal that isn't about the name. */
+  problem: string | null
+  /** Checks the name, then files the scan; the dialog closes once it is filed. */
+  save: () => void
+  saving: boolean
+  cancel: () => void
+}
+
+/** A scan's own name without its ending, as the name offered for filing it. */
+function scanTitle(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(0, dot) : name
 }
 
 /** The paste dialog (P9.73j): the name to file what the clipboard holds under. */
@@ -172,8 +228,19 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
   const toEdit = useApiMutation('documents.openToEdit', { invalidates: ['documents.editedCopies'] })
   const fileBack = useApiMutation('documents.fileEditedCopy', { invalidates: COPY_QUERIES })
   const discard = useApiMutation('documents.discardEditedCopy', { invalidates: ['documents.editedCopies'] })
+  // The scan inbox, a Mac only (P9.73l). The scans are asked for again when the window comes back from the scanner's app.
+  const inbox = useApiQuery('scanInbox.get', undefined, { enabled: mac })
+  const inboxFolder = inbox.data?.folder ?? null
+  const scans = useApiQuery('scanInbox.list', undefined, { enabled: mac && inboxFolder !== null, refetchOnWindowFocus: 'always' })
+  const choose = useApiMutation('scanInbox.chooseFolder', { invalidates: ['scanInbox.get', 'scanInbox.list'] })
+  const fileScan = useApiMutation('scanInbox.file', { invalidates: [...COMMS_QUERIES, 'scanInbox.list'] })
+  const [inboxOpen, setInboxOpen] = useState(false)
+  const [filingScan, setFilingScan] = useState<InboxScan | null>(null)
+  const [scanName, setScanName] = useState('')
+  const [scanError, setScanError] = useState<string | null>(null)
+  const [scanProblem, setScanProblem] = useState<string | null>(null)
   useEffect(() => {
-    pasteGate.current = { ready: q.data !== undefined, busy: pasteOpen || editing !== null }
+    pasteGate.current = { ready: q.data !== undefined, busy: pasteOpen || editing !== null || inboxOpen || filingScan !== null }
   })
   useEffect(() => {
     if (!mac) return
@@ -248,6 +315,73 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
     if (copy.edited && !(await confirm({ title: `Discard the edited copy of “${copy.fileName}”?`, body: 'The changes saved in the copy are lost. The stored document stays as it was.', confirmLabel: 'Discard copy', tone: 'danger' }))) return
     discard.mutate({ id: copy.documentId }, { onError: (err) => toast.error(`The edited copy of ${copy.fileName} couldn’t be discarded`, { description: err.message }) })
   }
+  const saveScan = (): void => {
+    if (!filingScan) return
+    setScanProblem(null)
+    const title = scanName.trim()
+    if (!title) return setScanError('Give the document a name.')
+    setScanError(null)
+    fileScan.mutate(
+      { name: filingScan.name, clientId, title },
+      {
+        onSuccess: (r) => {
+          if (r.movedToBin) toast.success('Scan filed', { description: `${r.document.fileName}. The scan went to the Bin.` })
+          else toast.warning('Scan filed, but it is still in the scan inbox', { description: `${r.document.fileName} was added; move the scan to the Bin yourself.` })
+          setFilingScan(null)
+        },
+        onError: (err) => {
+          const f = refusedField(err)
+          if (f.field === 'title') setScanError(f.message)
+          else setScanProblem(f.message)
+        }
+      }
+    )
+  }
+  const waiting = scans.data ?? []
+  const oldest = waiting.reduce<InboxScan | null>((a, x) => (a === null || x.ageMs > a.ageMs ? x : a), null)
+  const scanInbox: ScanInboxView | null = mac
+    ? {
+        folder: inboxFolder,
+        warning: inbox.data?.warning ?? null,
+        scans: waiting,
+        oldestAge: oldest ? formatRelative(oldest.modifiedAt) : null,
+        open: inboxOpen && filingScan === null,
+        show: () => setInboxOpen(true),
+        hide: () => setInboxOpen(false),
+        chooseFolder: () =>
+          choose.mutate(undefined, {
+            onSuccess: (r) => {
+              if (r.cancelled) return
+              if (r.warning) toast.warning('Scan inbox folder chosen', { description: r.warning })
+              else toast.success('Scan inbox folder chosen', { description: r.folder ?? undefined })
+            },
+            onError: (err) => toast.error('The scan inbox folder wasn’t chosen', { description: err.message })
+          }),
+        choosing: choose.isPending,
+        problem: inbox.error?.message ?? scans.error?.message ?? null,
+        startFiling: (scan) => {
+          setScanName(scanTitle(scan.name))
+          setScanError(null)
+          setScanProblem(null)
+          setFilingScan(scan)
+        },
+        filing: filingScan
+          ? {
+              scan: filingScan,
+              title: scanName,
+              setTitle: (title) => {
+                setScanName(title)
+                setScanError(null)
+              },
+              error: scanError,
+              problem: scanProblem,
+              save: saveScan,
+              saving: fileScan.isPending,
+              cancel: () => setFilingScan(null)
+            }
+          : null
+      }
+    : null
   const remove = async (doc: ClientDocument): Promise<void> => {
     if (!(await confirm({ title: `Delete “${doc.fileName}”?`, body: 'The file goes from the documents folder as well as the record. Documents are records the practice must keep, so be sure. This can’t be undone.', confirmLabel: 'Delete document', tone: 'danger' }))) return
     del.mutate({ id: doc.id }, { onSuccess: () => toast.success('Document deleted', { description: doc.fileName }), onError: (err) => toast.error('The document couldn’t be deleted', { description: err.message }) })
@@ -292,7 +426,8 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
     editedCopies: (mac && copies.data) || NO_COPIES,
     fileCopy,
     discardCopy,
-    copyBusy: fileBack.isPending ? (fileBack.variables?.id ?? null) : discard.isPending ? (discard.variables?.id ?? null) : null
+    copyBusy: fileBack.isPending ? (fileBack.variables?.id ?? null) : discard.isPending ? (discard.variables?.id ?? null) : null,
+    scanInbox
   }
 }
 
