@@ -4636,7 +4636,7 @@ The import engine seals and opens with the same contexts (`src/main/import/core/
 | Uniqueness | `hash` is UNIQUE; `prev_hash` and `hash` are exactly 64 characters | schema (§6.11) |
 | Every write audited | The registry compares `total_changes()` and the newest audit id before and after each write channel; a change without an entry is reported (`onUnauditedWrite`: a test failure under `createTestIpc`, a warning in the app's log otherwise) | `registry.ts:67`–`:71`, `:107`–`:115` |
 | Detection: `verifyAuditChain()` | Walks every entry from the genesis hash and the head, and names the first entry that is `changed` (content no longer matches its hash), `missing_before` (a gap in ids), `reordered` (`prev_hash` does not follow), `missing_at_end` (head is beyond the last row) `added_outside` (rows after the head), `unkeyed` (the app holds the audit key but the keyed part, from the switch-over on, is gone or replaced) or `key_unavailable` (the chain is keyed and the key isn't on this PC) | `audit.ts:205`; tests `audit.test.ts:50`–`:139` |
-| Who checks | Security → Audit log (`aml.*` audit channels: see, check, export CSV; manager+) and the Security overview | `src/main/records/aml/audit-log.ts`; `src/main/records/analytics/security.ts:125` |
+| Who checks | Security → Audit log (`aml.*` audit channels: see, check, export CSV; manager+) and the Security overview | `src/main/records/aml/audit-log.ts`; `src/main/records/analytics/security.ts:161` *(11 Dec 2026, pass 361, RE1-R6)* Was: `:125`. |
 
 ### 9.4 Limits (targets)
 

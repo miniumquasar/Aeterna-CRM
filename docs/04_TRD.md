@@ -606,7 +606,7 @@ Each step is timed and logged to `logs/startup.log`. A failure throws `StartupFa
 
 | Job name | First run | Every | Source |
 |---|---|---|---|
-| `insights.notifications` | 5 s | 5 min | `src/main/services/notifier.ts:95` |
+| `insights.notifications` | 5 s | 5 min | `src/main/services/notifier.ts:156` *(11 Dec 2026, pass 361, RE1-R6)* Was: `:95`. |
 | `licence.clock` | 20 s | 5 min | `src/main/ipc/licence.ts:66` |
 | `licence.reminder` | 90 s | 60 min | `src/main/ipc/licence.ts:67` |
 | `auth.idleSignOut` | 30 s | 30 s | `src/main/auth/sessions.ts:160-161` |
