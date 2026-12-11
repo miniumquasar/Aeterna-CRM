@@ -14,7 +14,7 @@ import { MIGRATIONS } from '@main/db/migrations'
 import { recordChange } from '@main/access/audit'
 import { namedFor, blobPath, blobsIn, storeFolderIn } from '@main/backup/store'
 import { backupKeys, CHUNK, decryptFile, encryptFile, openBuffer, sealBuffer } from '@main/backup/crypto'
-import { checkWrittenBackup, documentsTimingLine, makeBackup, removeWorkLeftovers, type BackupSource } from '@main/backup/create'
+import { checkWrittenBackup, documentsTimingLine, EJECT_REMINDER, MAC_DRIVES, makeBackup, onMacDrive, plainBackupError, removeWorkLeftovers, type BackupSource } from '@main/backup/create'
 import { openCopy, opensWithKey, snapshotDatabase } from '@main/backup/database-copy'
 import { anchoredHeadProblem, auditHeadIn, extractDatabase, headerIsGenuine, MAGIC, readBackupHeader, readIndex, sealIndex, writeBackupFile, type AuditAnchor, type BackupHeader } from '@main/backup/file'
 import { cleanUpStore } from '@main/backup/maintain'
@@ -773,6 +773,113 @@ describe('instant APFS copies of the database on a Mac (P9.75c)', () => {
       snapshotDatabase(p.db, p.paths.database, target, copy)
       expect(copy.calls).toEqual([`copyFile ${p.paths.database} ${target}`])
       expect(opensWithKey(target, KEY)).toBe(true)
+    }
+  })
+})
+
+describe('backups to a card or external drive on a Mac (P9.75f)', () => {
+  /** An error as Node's file calls give one: its code, and the file it names when it names one. */
+  const fsError = (code: string, path?: string): NodeJS.ErrnoException => Object.assign(new Error(`${code}: made up`), path === undefined ? { code } : { code, path })
+
+  /** Today's words, which every system but a Mac (and a Mac's other folders) keeps. */
+  const TODAY = {
+    full: 'The backup folder’s drive is full, so no backup was made. Free some space or choose another folder.',
+    unwritable: 'The backup folder can’t be written to, so no backup was made. Check files can be saved there, or choose another folder.',
+    away: 'The backup folder isn’t available (the drive may have been unplugged), so no backup was made.',
+    unexpected: 'No backup was made because something unexpected went wrong. The details are in the app’s log.'
+  }
+  const MAC = {
+    full: 'The drive is full, so no backup was made. Free some space on it, or choose another folder.',
+    away: 'The drive was removed or stopped answering, so no backup was made. Plug it back in and try again, or choose another folder.',
+    readOnly: 'The drive is read-only, so no backup was made. Choose a folder on a drive the Mac can write to.'
+  }
+
+  it('knows a folder under /Volumes/ on a Mac, and nothing anywhere else', () => {
+    expect(MAC_DRIVES).toBe('/Volumes')
+    expect(onMacDrive('/Volumes/SD Card/AETERNA backups', 'darwin')).toBe(true)
+    expect(onMacDrive('/Volumes/Backup Drive', 'darwin')).toBe(true)
+    expect(onMacDrive('/Volumes', 'darwin')).toBe(false)
+    expect(onMacDrive('/Volumes/', 'darwin')).toBe(false)
+    expect(onMacDrive('/VolumesExtra/Card', 'darwin')).toBe(false)
+    expect(onMacDrive('/Volumes/../Users/pat/Backups', 'darwin')).toBe(false)
+    expect(onMacDrive('/Users/pat/Documents/AETERNA backups', 'darwin')).toBe(false)
+    for (const platform of ['win32', 'linux'] as const) expect(onMacDrive('/Volumes/SD Card/AETERNA backups', platform)).toBe(false)
+    expect(onMacDrive('E:\\AETERNA backups', 'win32')).toBe(false)
+  })
+
+  it('words a full, removed, silent or read-only drive plainly, and keeps today’s words for the rest', () => {
+    const drive = '/Volumes/SD Card/AETERNA backups'
+    const inside = `${drive}/documents/ab/cd.partial`
+    expect(plainBackupError(fsError('ENOSPC', inside), drive).message).toBe(MAC.full)
+    expect(plainBackupError(fsError('ENOENT', inside), drive).message).toBe(MAC.away)
+    expect(plainBackupError(fsError('EIO'), drive).message).toBe(MAC.away)
+    expect(plainBackupError(fsError('ENOENT', drive), drive).message).toBe(MAC.away)
+    expect(plainBackupError(fsError('EROFS', inside), drive).message).toBe(MAC.readOnly)
+    // Other codes keep today's words on a drive too.
+    expect(plainBackupError(fsError('EACCES', inside), drive).message).toBe(TODAY.unwritable)
+    expect(plainBackupError(fsError('EPERM', inside), drive).message).toBe(TODAY.unwritable)
+    expect(plainBackupError(fsError('ENOTDIR', inside), drive).message).toBe(TODAY.away)
+    expect(plainBackupError(new Error('made up'), drive).message).toBe(TODAY.unexpected)
+    // A file the error names off the drive (the working copy on the Mac's own disk) isn't the drive's fault.
+    expect(plainBackupError(fsError('ENOSPC', '/Users/pat/Library/Application Support/AETERNA CRM/backup-work/snapshot-1-2.db'), drive).message).toBe(TODAY.full)
+    expect(plainBackupError(fsError('ENOENT', '/Volumes/SD Card/elsewhere/x'), drive).message).toBe(TODAY.away)
+    const cause = fsError('EIO')
+    expect(plainBackupError(cause, drive).cause).toBe(cause)
+  })
+
+  it('keeps today’s words for every code when no drive is named, as on Windows', () => {
+    const at = 'E:\\AETERNA backups\\x.partial'
+    expect(plainBackupError(fsError('ENOSPC', at)).message).toBe(TODAY.full)
+    for (const code of ['EACCES', 'EPERM', 'EROFS']) expect(plainBackupError(fsError(code, at)).message).toBe(TODAY.unwritable)
+    for (const code of ['ENOENT', 'ENOTDIR', 'EIO']) expect(plainBackupError(fsError(code, at)).message).toBe(TODAY.away)
+    expect(plainBackupError(fsError('EBUSY', at)).message).toBe(TODAY.unexpected)
+    expect(plainBackupError(fsError('EIO')).message).toBe(TODAY.away)
+  })
+
+  /** A practice whose backup folder sits in a stand-in for /Volumes/, a backup there on `platform`, and the drive pulled out as the backup file is written or read back, when `pullAt` is given. */
+  function backupToDrive(platform: NodeJS.Platform, pullAt?: 'writing' | 'checking') {
+    const p = practice()
+    p.addDocument('CL0001/letter.pdf', 'A MADE UP LETTER')
+    const drives = scratch('aeterna-volumes-')
+    const store = join(drives, 'SD Card', 'AETERNA backups')
+    let pulled = false
+    const onProgress = (s: { stage: string }) => {
+      if (pullAt && s.stage === pullAt && !pulled) {
+        pulled = true
+        rmSync(join(drives, 'SD Card'), { recursive: true, force: true })
+      }
+    }
+    return { p, store, made: makeBackup(source(p), store, { kind: 'manual', actor: partner, note: null, platform, macDrives: drives, onProgress }) }
+  }
+
+  it('on a Mac, a finished backup on a drive carries the reminder to eject it; one in an ordinary folder doesn’t', async () => {
+    const { made } = backupToDrive('darwin')
+    const done = await made
+    expect(done.ejectReminder).toBe(EJECT_REMINDER)
+    expect(EJECT_REMINDER).toBe('Eject the drive in Finder before you unplug it.')
+    expect(done.header.documents).toMatchObject({ listed: 1, stored: 1, missing: 0 })
+    const p = practice()
+    const ordinary = await makeBackup(source(p), join(p.paths.root, 'backups'), { kind: 'manual', actor: partner, note: null, platform: 'darwin', macDrives: scratch('aeterna-volumes-') })
+    expect('ejectReminder' in ordinary).toBe(false)
+  })
+
+  it('on a Mac, a drive pulled out part-way says so, and nothing is recorded', async () => {
+    for (const pullAt of ['writing', 'checking'] as const) {
+      const { p, made } = backupToDrive('darwin', pullAt)
+      await expect(made).rejects.toThrow(MAC.away)
+      expect(p.db.prepare('SELECT COUNT(*) AS n FROM backups').get()).toEqual({ n: 0 })
+    }
+  })
+
+  it('on Windows (and Linux), the same backups keep today’s result and today’s words', async () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      const { made } = backupToDrive(platform)
+      const done = await made
+      expect(Object.keys(done).sort()).toEqual(['bytes', 'fileName', 'header', 'id', 'newDocuments', 'path', 'store'])
+      for (const pullAt of ['writing', 'checking'] as const) {
+        const pulled = backupToDrive(platform, pullAt)
+        await expect(pulled.made).rejects.toThrow(TODAY.away)
+      }
     }
   })
 })

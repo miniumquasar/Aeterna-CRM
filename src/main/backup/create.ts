@@ -29,11 +29,17 @@
  * 2 s can be moved off the main thread as a task of its own. Nothing else
  * changes, and no other system writes the lines. A Mac is also kept from
  * idle sleep while a backup runs (P9.75d, system/keep-awake.ts).
+ *
+ * On a Mac a backup folder under /Volumes/ is on a card or a drive the Mac
+ * mounted (P9.75f, M-105): a full drive, one pulled out or gone quiet, and a
+ * read-only one get words of their own, and a finished backup there carries
+ * a reminder to eject the drive first. Every other system, and every other
+ * folder on a Mac, keeps today's words.
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, type Dirent } from 'node:fs'
 import { open } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { BackupKind } from '@shared/contracts/backup'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../access/audit'
@@ -86,6 +92,8 @@ export interface BackupMadeFile {
   /** Documents put in the backup folder for the first time by this backup. */
   newDocuments: number
   bytes: number
+  /** On a Mac, for a backup on a card or drive (P9.75f): 'Eject the drive in Finder before you unplug it.' Absent everywhere else. */
+  ejectReminder?: string
 }
 
 interface CachedHash {
@@ -139,12 +147,51 @@ function hashCache(db: Db): Map<string, CachedHash> {
   return cache
 }
 
-/** Why a backup failed, in words for the screen and the notification. */
-export function plainBackupError(err: unknown): BackupError {
+/** Where a Mac mounts cards, external drives and disk images (P9.75f). */
+export const MAC_DRIVES = '/Volumes'
+
+/** What a finished backup on a Mac's card or drive adds (P9.75f). */
+export const EJECT_REMINDER = 'Eject the drive in Finder before you unplug it.'
+
+/** True when `path` is `folder` or inside it. */
+function isWithin(path: string, folder: string): boolean {
+  const rel = relative(folder, resolve(path))
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+/**
+ * Whether a backup folder is on a card or drive a Mac mounted: on darwin, a
+ * folder under /Volumes/ (P9.75f, M-105); never on any other system.
+ * `drives` is where the Mac mounts them (tests give a folder of their own).
+ */
+export function onMacDrive(store: string, platform: NodeJS.Platform, drives = MAC_DRIVES): boolean {
+  return platform === 'darwin' && resolve(store) !== resolve(drives) && isWithin(store, drives)
+}
+
+/** The Mac's words for a card or drive that failed (P9.75f), by the error's code; null keeps today's words. */
+function driveProblem(code: string | undefined): string | null {
+  if (code === 'ENOSPC') return 'The drive is full, so no backup was made. Free some space on it, or choose another folder.'
+  if (code === 'ENOENT' || code === 'EIO') return 'The drive was removed or stopped answering, so no backup was made. Plug it back in and try again, or choose another folder.'
+  if (code === 'EROFS') return 'The drive is read-only, so no backup was made. Choose a folder on a drive the Mac can write to.'
+  return null
+}
+
+/**
+ * Why a backup failed, in words for the screen and the notification. `drive`
+ * is the backup folder when it is on a Mac's card or drive (onMacDrive): an
+ * error that names no file, or one in that folder, gets the drive's own words
+ * (P9.75f). Left out, as everywhere but a Mac, the words are today's.
+ */
+export function plainBackupError(err: unknown, drive: string | null = null): BackupError {
   if (err instanceof BackupError) return err
   const cause = { cause: err }
   if (err instanceof DatabaseCopyError) return new BackupError(err.message, cause)
   const code = (err as NodeJS.ErrnoException)?.code
+  if (drive !== null) {
+    const named = (err as NodeJS.ErrnoException)?.path
+    const words = typeof named === 'string' && !isWithin(named, drive) ? null : driveProblem(code)
+    if (words) return new BackupError(words, cause)
+  }
   if (code === 'ENOSPC') return new BackupError('The backup folder’s drive is full, so no backup was made. Free some space or choose another folder.', cause)
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') {
     return new BackupError('The backup folder can’t be written to, so no backup was made. Check files can be saved there, or choose another folder.', cause)
@@ -201,7 +248,8 @@ async function storeDocument(
     )
     if (!readable) return { entry: { rel, missing: 'unreadable' }, added: false }
     // Otherwise the backup folder is the problem (full, read-only, unplugged): no backup is better than a partial one.
-    throw plainBackupError(err)
+    // The backup stops, and its error is put in words where it stops (plainBackupError, with the drive on a Mac).
+    throw err
   }
   if (written.sha256 !== sha) {
     // The file changed between being fingerprinted and being copied: what was copied is what counts.
@@ -266,8 +314,10 @@ export interface MakeBackupOptions {
   onProgress?: (p: BackupProgress) => void
   /** Where a Mac's timing lines go (P9.75): the app's log when left out. */
   log?: Logger
-  /** The system this runs on; only darwin writes the timing lines and keeps the Mac awake (P9.75d). This one's when left out. */
+  /** The system this runs on; only darwin writes the timing lines, keeps the Mac awake (P9.75d) and words a card or drive's problems (P9.75f). This one's when left out. */
   platform?: NodeJS.Platform
+  /** Where a Mac mounts cards and drives (P9.75f): /Volumes when left out; tests give a folder of their own. */
+  macDrives?: string
 }
 
 /**
@@ -285,8 +335,11 @@ async function backUpNow(src: BackupSource, store: string, opts: MakeBackupOptio
   const keys = backupKeys(src.databaseKey)
   const fingerprint = keyFingerprint(src.databaseKey)
   const snapshot = join(src.workDir, `snapshot-${process.pid}-${now.getTime()}.db`)
+  const platform = opts.platform ?? process.platform
   // On a Mac only (P9.75): Windows writes no timing line.
-  const timing = (opts.platform ?? process.platform) === 'darwin' ? (opts.log ?? log().child('backup')) : null
+  const timing = platform === 'darwin' ? (opts.log ?? log().child('backup')) : null
+  // A Mac's card or drive (P9.75f): its own words for a failure, and a reminder to eject it. Never on Windows.
+  const drive = onMacDrive(store, platform, opts.macDrives) ? store : null
   let partial: string | null = null
   try {
     ensureStore(store, fingerprint)
@@ -413,9 +466,11 @@ async function backUpNow(src: BackupSource, store: string, opts: MakeBackupOptio
       )
       return rowId
     })()
-    return { id, fileName, path, store, header, newDocuments, bytes }
+    const made: BackupMadeFile = { id, fileName, path, store, header, newDocuments, bytes }
+    if (drive !== null) made.ejectReminder = EJECT_REMINDER
+    return made
   } catch (err) {
-    throw plainBackupError(err)
+    throw plainBackupError(err, drive)
   } finally {
     if (partial) rmSync(partial, { force: true })
     for (const s of ['', '-wal', '-shm', '-journal']) rmSync(snapshot + s, { force: true })
