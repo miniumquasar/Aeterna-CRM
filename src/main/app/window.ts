@@ -26,6 +26,11 @@
  * leaves full screen, and again each time it finishes loading
  * (followFullScreen), because the traffic lights are hidden there.
  *
+ * Also on macOS only: a right-click menu with local entries only
+ * (context-menu.ts, P9.71), and rubber-band scrolling, pinch zoom, the code
+ * cache from a screen's first run and sheets dropped below the title bar
+ * (mac-window.ts, P9.71a, P9.71aa). Windows opens exactly as before.
+ *
  * A page that stops responding (a hang, not a crash) is logged and written
  * to the PC's crash reports at once; if it is still stuck ten seconds later
  * the person is asked whether to wait or reload (watchForHang).
@@ -41,6 +46,7 @@ import { installContextMenu } from './context-menu'
 import { displayLine, followDisplays, windowGeometry } from './displays'
 import { isAllowedExternalUrl } from './external-links'
 import type { Logger } from './logger'
+import { applyMacWindow, macWebPreferences } from './mac-window'
 import { dataPaths } from './paths'
 
 export const TITLE_BAR_HEIGHT = 40
@@ -387,7 +393,8 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
       webviewTag: false,
       navigateOnDragDrop: false,
       spellcheck: true,
-      devTools: !o.isPackaged
+      devTools: !o.isPackaged,
+      ...macWebPreferences(process.platform)
     }
   })
   mainWindow = win
@@ -398,6 +405,7 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
   }
   followFullScreen(win)
   installContextMenu(win.webContents)
+  applyMacWindow(win, process.platform, TITLE_BAR_HEIGHT, o.log)
   const wc = win.webContents
   const id = wc.id
 

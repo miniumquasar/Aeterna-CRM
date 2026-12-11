@@ -136,6 +136,12 @@ vi.mock('electron', async () => {
   const { EventEmitter: Emitter } = await import('node:events')
   class WebContents extends Emitter {
     readonly id = 7
+    /** The pinch-zoom limits set on the page (P9.71aa), one pair per page load. */
+    readonly zoomLimits: number[][] = []
+    setVisualZoomLevelLimits(min: number, max: number): Promise<void> {
+      this.zoomLimits.push([min, max])
+      return Promise.resolve()
+    }
     setWindowOpenHandler(): void {}
     isDestroyed(): boolean {
       return false
@@ -164,6 +170,7 @@ vi.mock('electron', async () => {
       return [1024, 680]
     }
     setMinimumSize(): void {}
+    setSheetOffset(): void {}
   }
   const panel = { internal: true, size: { width: 1512, height: 982 }, bounds: { x: 0, y: 0, width: 1512, height: 982 }, workArea: { x: 0, y: 37, width: 1512, height: 875 } }
   const shown = { ...panel, scaleFactor: 2, displayFrequency: 120, colorSpace: '{primaries:P3}', colorDepth: 30 }
@@ -231,6 +238,11 @@ describe('the main window (createMainWindow)', () => {
       ['window.fullScreenChanged', { on: false }],
       ['window.fullScreenChanged', { on: false }]
     ])
+    // P9.71aa: and each load sets the page's pinch-zoom limits again.
+    expect((win.webContents as unknown as { zoomLimits: number[][] }).zoomLimits).toEqual([
+      [1, 3],
+      [1, 3]
+    ])
   })
 
   it.each(['win32', 'linux'] as const)('on %s listens for neither and sends nothing', (platform) => {
@@ -243,5 +255,7 @@ describe('the main window (createMainWindow)', () => {
     win.webContents.emit(PAGE_EVENT)
     win.emit('leave-full-screen')
     expect(seen).toEqual([])
+    // P9.71aa: and the page's pinch-zoom limits are never set.
+    expect((win.webContents as unknown as { zoomLimits: number[][] }).zoomLimits).toEqual([])
   })
 })

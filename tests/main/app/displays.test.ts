@@ -9,7 +9,9 @@
  *
  * The last block opens the main window itself, with Electron mocked, on Windows, Linux and a Mac:
  * on Windows and Linux the window is asked for exactly as it was before P9.67, and Electron's
- * `screen` is never touched.
+ * `screen` is never touched. P9.71aa: on a Mac its webPreferences add rubber-band scrolling and
+ * the code cache from first use, and its sheets drop 40 points, below the app's own title bar;
+ * on Windows and Linux neither happens.
  */
 import { EventEmitter } from 'node:events'
 import type { BrowserWindowConstructorOptions, Display, Rectangle } from 'electron'
@@ -404,7 +406,7 @@ describe('the minimum following the display the window is on (followDisplays)', 
 
 const electron = vi.hoisted(() => {
   /** What the app asked Electron for: each window's options, and every use of `screen`. */
-  const made: { options: Record<string, unknown>; events: string[]; minimum: number[] }[] = []
+  const made: { options: Record<string, unknown>; events: string[]; minimum: number[]; sheets: number[] }[] = []
   const screenCalls: string[] = []
   const screenState = { displays: [] as unknown[], pointer: { x: 0, y: 0 }, listeners: [] as string[] }
   return { made, screenCalls, screenState }
@@ -413,9 +415,9 @@ const electron = vi.hoisted(() => {
 vi.mock('electron', () => {
   class BrowserWindow {
     readonly record: (typeof electron.made)[number]
-    readonly webContents = { id: 7, setWindowOpenHandler: () => undefined, on: () => undefined, isDestroyed: () => false }
+    readonly webContents = { id: 7, setWindowOpenHandler: () => undefined, on: () => undefined, isDestroyed: () => false, setVisualZoomLevelLimits: () => Promise.resolve() }
     constructor(options: Record<string, unknown>) {
-      this.record = { options, events: [], minimum: [Number(options.minWidth), Number(options.minHeight)] }
+      this.record = { options, events: [], minimum: [Number(options.minWidth), Number(options.minHeight)], sheets: [] }
       electron.made.push(this.record)
     }
     on(event: string): this {
@@ -440,6 +442,9 @@ vi.mock('electron', () => {
     }
     setMinimumSize(width: number, height: number): void {
       this.record.minimum = [width, height]
+    }
+    setSheetOffset(offset: number): void {
+      this.record.sheets.push(offset)
     }
   }
   type Shown = { bounds: { x: number; y: number; width: number; height: number } }
@@ -531,6 +536,8 @@ describe('the main window’s size and place when it opens (createMainWindow)', 
     expect(electron.screenCalls).toEqual([])
     expect(record.events).not.toContain('moved')
     expect(logged).toEqual([])
+    // P9.71aa: no sheet offset either.
+    expect(record.sheets).toEqual([])
   })
 
   it('on a Mac opens on the display under the pointer, sized for it and centred, and logs each display', () => {
@@ -544,8 +551,13 @@ describe('the main window’s size and place when it opens (createMainWindow)', 
       x: 1512 + 544,
       y: 25 + 179,
       titleBarStyle: 'hiddenInset',
-      trafficLightPosition: { x: 14, y: 12 }
+      trafficLightPosition: { x: 14, y: 12 },
+      // P9.71aa: rubber-band scrolling and the code cache from a screen's first run, after the others.
+      webPreferences: { ...AS_BEFORE.webPreferences, scrollBounce: true, v8CacheOptions: 'bypassHeatCheck' }
     })
+    expect(Object.keys(options.webPreferences ?? {}).slice(-2)).toEqual(['scrollBounce', 'v8CacheOptions'])
+    // P9.71aa: sheets drop below the app's own title bar.
+    expect(record.sheets).toEqual([40])
     expect(logged).toEqual([
       'INFO display: internal 1512x982 @2x 120Hz P3 30-bit, work area 1512x875',
       'INFO display: external 3008x1692 @2x 60Hz P3 30-bit, work area 3008x1597'
