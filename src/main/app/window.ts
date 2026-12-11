@@ -17,16 +17,27 @@
  * traffic lights stay, inset ('hiddenInset'). The page reads the space the
  * controls take from the CSS env(titlebar-area-*) values.
  *
+ * Size: 1360 × 860, at least 1024 × 680, wherever the system puts it. On macOS
+ * only, the size, the minimum and the place come from the display under the
+ * pointer (displays.ts), each display is logged, and the minimum follows the
+ * display the window is on.
+ *
+ * Full screen: on macOS only, the page is told when the window enters or
+ * leaves full screen, and again each time it finishes loading
+ * (followFullScreen), because the traffic lights are hidden there.
+ *
  * A page that stops responding (a hang, not a crash) is logged and written
  * to the PC's crash reports at once; if it is still stuck ten seconds later
  * the person is asked whether to wait or reload (watchForHang).
  */
-import { BrowserWindow, dialog, net, shell } from 'electron'
+import { BrowserWindow, dialog, net, screen, shell } from 'electron'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PRODUCT_NAME } from '@shared/product'
+import { emit } from '../events'
 import type { WindowColours } from '../preferences/appearance'
 import { plainPageHtml } from '../startup/error-window'
+import { displayLine, followDisplays, windowGeometry } from './displays'
 import { isAllowedExternalUrl } from './external-links'
 import type { Logger } from './logger'
 import { dataPaths } from './paths'
@@ -321,9 +332,35 @@ export function openExternalIfAllowed(url: string, log: Logger): void {
   }
 }
 
+/** What followFullScreen needs of the window: a BrowserWindow, or a test's stand-in. */
+export interface FullScreenWindow {
+  isFullScreen(): boolean
+  on(event: 'enter-full-screen' | 'leave-full-screen', listener: () => void): unknown
+  webContents: { on(event: 'did-finish-load', listener: () => void): unknown }
+}
+
+/**
+ * Tells the page when a Mac's window enters or leaves full screen, where the traffic lights are hidden and the title
+ * bar needs no room for them. The state is sent again each time the page finishes loading, so a page loaded afresh in
+ * full screen (after a crash, or a reload when run from source) learns it too. Off a Mac nothing is listened to, so
+ * the event is never sent.
+ */
+export function followFullScreen(
+  win: FullScreenWindow,
+  platform: string = process.platform,
+  send: (on: boolean) => void = (on) => emit('window.fullScreenChanged', { on })
+): void {
+  if (platform !== 'darwin') return
+  win.on('enter-full-screen', () => send(true))
+  win.on('leave-full-screen', () => send(false))
+  win.webContents.on('did-finish-load', () => send(win.isFullScreen()))
+}
+
 export function createMainWindow(o: MainWindowOptions): BrowserWindow {
   appPage = appPageFor(o)
   const mac = process.platform === 'darwin'
+  // On a Mac the window is sized for the display under the pointer and opens in the middle of it (displays.ts, OD-132).
+  const geometry = mac ? windowGeometry('darwin', screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea) : null
 
   const win = new BrowserWindow({
     title: PRODUCT_NAME,
@@ -331,6 +368,7 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
     height: 860,
     minWidth: 1024,
     minHeight: 680,
+    ...(geometry ?? {}),
     show: false,
     backgroundColor: o.colours.background,
     autoHideMenuBar: true,
@@ -352,6 +390,12 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
     }
   })
   mainWindow = win
+  if (mac) {
+    // Which displays this Mac has, one line each, and the window's minimum kept right for the one it is on.
+    for (const display of screen.getAllDisplays()) o.log.info(displayLine(display))
+    followDisplays(win, screen, o.log)
+  }
+  followFullScreen(win)
   const wc = win.webContents
   const id = wc.id
 

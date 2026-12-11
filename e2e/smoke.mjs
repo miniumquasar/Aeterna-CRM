@@ -17,7 +17,13 @@
  *      Night (sidebar routes by clicking the sidebar, the rest by address,
  *      each waiting for the screen the router opens for it, so an old address
  *      it sends on is checked where it goes), each scanned with axe for WCAG
- *      2.0, 2.1 and 2.2 at A and AA (P4.13), plus Go to… (Ctrl+K);
+ *      2.0, 2.1 and 2.2 at A and AA (P4.13), plus Go to… (Ctrl+K), and the
+ *      Mac title bar inset (renderer only): the title bar's left padding is
+ *      20px as opened, 78px (the room for the Mac's traffic lights) while html
+ *      carries data-platform='darwin', 20px there in full screen
+ *      (data-fullscreen='true', where the traffic lights are hidden), 78px out
+ *      of it again, 20px off a Mac even with data-fullscreen='true', and 20px
+ *      once the page's own platform is put back (P9.67a, P9.67d);
  *   5. the client file's tabs by keyboard: ArrowRight from Overview moves the
  *      focus to Contacts and the address to its tab;
  *   6. every client-file tab, then Show more tabs pressed on the tab strip,
@@ -42,7 +48,10 @@
  * result undecided but colour contrast (P4.13d), one line for each such route,
  * with every scan's violations and incomplete results (what axe couldn't
  * decide, such as contrast over glass) in axe.json; the made-up
- * client or its VAT number not saved; the client file's tab
+ * client or its VAT number not saved; the title bar's left padding not 20px
+ * off a Mac, not 78px under data-platform='darwin', or not 20px there with
+ * data-fullscreen='true', or the page's own two attributes not put back; the
+ * client file's tab
  * strip with no Show more tabs to press; a view of Settings → HMRC not drawn,
  * or Sandbox tools drawn by a packaged program;
  * the VAT return dialog not reached, or unable to read the VAT periods; a
@@ -222,6 +231,55 @@ try {
   await page.screenshot({ path: join(shots, 'command-palette.png') })
   await page.keyboard.press('Enter')
   await page.locator('main[data-route="deadlines"] h1').waitFor()
+
+  // ── The Mac's title bar inset ────────────────────────────────────────────
+  // The room the title bar leaves for the Mac's traffic lights (78px, glass.css) is there only under
+  // html[data-platform='darwin'] (P9.67a), and not in the Mac's full screen, where the traffic lights are hidden and
+  // html carries data-fullscreen='true' (P9.67d). Only the page is asked: the two attributes are put on and taken off
+  // again in one go, so nothing is drawn in between and the next step meets the page as it was. A page that is a
+  // Mac's own takes its readings off a Mac under 'win32'.
+  step('Mac title bar inset (renderer only)')
+  /**
+   * The title bar's left padding under each pair of attributes on html, in this order: data-platform ('own' is the
+   * page's own, or win32 where that is darwin), data-fullscreen, the padding it must have, and the reading in words.
+   * @type {['own' | 'darwin', 'true' | null, string, string][]}
+   */
+  const INSETS = [
+    ['own', null, '20px', 'off a Mac'],
+    ['darwin', null, '78px', "under data-platform='darwin'"],
+    ['darwin', 'true', '20px', "under data-platform='darwin' with data-fullscreen='true'"],
+    ['darwin', null, '78px', "under data-platform='darwin' once data-fullscreen was taken off"],
+    ['own', 'true', '20px', "off a Mac with data-fullscreen='true'"],
+    ['own', null, '20px', 'once data-platform was put back']
+  ]
+  const inset = await page.evaluate(
+    (pairs) => {
+      const html = document.documentElement
+      const bar = document.querySelector('header.titlebar')
+      if (!bar) return null
+      const set = (/** @type {string} */ name, /** @type {string | null} */ value) => (value === null ? html.removeAttribute(name) : html.setAttribute(name, value))
+      const was = { platform: html.getAttribute('data-platform'), fullScreen: html.getAttribute('data-fullscreen') }
+      const own = was.platform === 'darwin' ? 'win32' : was.platform
+      const paddings = pairs.map(([platform, fullScreen]) => {
+        set('data-platform', platform === 'own' ? own : platform)
+        set('data-fullscreen', fullScreen)
+        return getComputedStyle(bar).paddingLeft
+      })
+      set('data-platform', was.platform)
+      set('data-fullscreen', was.fullScreen)
+      return { paddings, was, now: { platform: html.getAttribute('data-platform'), fullScreen: html.getAttribute('data-fullscreen') } }
+    },
+    INSETS.map(([platform, fullScreen]) => /** @type {[string, string | null]} */ ([platform, fullScreen]))
+  )
+  if (!inset) problems.push('Mac title bar inset: the page has no header.titlebar to read')
+  else {
+    INSETS.forEach(([, , padding, what], i) => {
+      if (inset.paddings[i] !== padding) problems.push(`Mac title bar inset: the title bar’s left padding was ${inset.paddings[i]} ${what}, not ${padding}`)
+    })
+    if (inset.now.platform !== inset.was.platform || inset.now.fullScreen !== inset.was.fullScreen) {
+      problems.push(`Mac title bar inset: html was left with data-platform ${inset.now.platform} and data-fullscreen ${inset.now.fullScreen}, not ${inset.was.platform} and ${inset.was.fullScreen} as it was`)
+    }
+  }
 
   // ── Tabs keep focus while they change the route's params ─────────────────
   step('client file tabs by keyboard')

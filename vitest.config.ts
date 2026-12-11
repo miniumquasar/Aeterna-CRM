@@ -24,6 +24,9 @@ export default defineConfig({
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     setupFiles: ['tests/helpers/renderer-setup.ts'],
     restoreMocks: true,
+    // vitest gives an empty module for a style sheet. The app's own sheets asked for as text (`?raw`) are let
+    // through, so a test can hold a rule about what they say (tests/renderer/design/mac-guard.test.ts).
+    css: { include: [/\/src\/renderer\/src\/styles\/[\w-]+\.css\?raw$/] },
     testTimeout: 20_000,
     hookTimeout: 20_000,
     // Measured only when asked: `npm test -- --coverage` (the checks job runs it so, P4.3a). A
