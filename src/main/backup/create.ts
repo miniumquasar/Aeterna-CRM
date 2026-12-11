@@ -27,7 +27,8 @@
  * On a Mac the log gets how long the two heavy steps took, the documents loop
  * and the copy's quick_check (P9.75, M-074): measured first, so a step over
  * 2 s can be moved off the main thread as a task of its own. Nothing else
- * changes, and no other system writes the lines.
+ * changes, and no other system writes the lines. A Mac is also kept from
+ * idle sleep while a backup runs (P9.75d, system/keep-awake.ts).
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, type Dirent } from 'node:fs'
@@ -40,6 +41,7 @@ import { log, type Logger } from '../app/logger'
 import type { Db } from '../db/connection'
 import { keyFingerprint } from '../security/recovery-sheet'
 import { renameWithRetry } from '../system/atomic-write'
+import { whileAwake } from '../system/keep-awake'
 import { backupKeys, blobName, decryptFile, encryptFile, hashFile, type BackupKeys } from './crypto'
 import { countsIn, DatabaseCopyError, migrationsIn, openCopy, snapshotDatabase } from './database-copy'
 import { auditHeadIn, headerIsGenuine, readBackupHeader, sealIndex, writeBackupFile, type BackupHeader, type BackupIndex, type IndexEntry } from './file'
@@ -264,11 +266,20 @@ export interface MakeBackupOptions {
   onProgress?: (p: BackupProgress) => void
   /** Where a Mac's timing lines go (P9.75): the app's log when left out. */
   log?: Logger
-  /** The system this runs on; only darwin writes the timing lines. This one's when left out. */
+  /** The system this runs on; only darwin writes the timing lines and keeps the Mac awake (P9.75d). This one's when left out. */
   platform?: NodeJS.Platform
 }
 
+/**
+ * Makes a backup (the steps above). On a Mac the whole of it runs with the
+ * Mac kept from idle sleep, let go once the backup is recorded or has failed
+ * (P9.75d); elsewhere it runs as before.
+ */
 export async function makeBackup(src: BackupSource, store: string, opts: MakeBackupOptions): Promise<BackupMadeFile> {
+  return whileAwake(() => backUpNow(src, store, opts), opts.platform ?? process.platform)
+}
+
+async function backUpNow(src: BackupSource, store: string, opts: MakeBackupOptions): Promise<BackupMadeFile> {
   const now = src.now()
   const progress = (stage: BackupStage, done: number, total: number): void => opts.onProgress?.({ stage, done, total })
   const keys = backupKeys(src.databaseKey)
