@@ -17,6 +17,8 @@
  *    a Mac on ⌘[ and ⌘] as well (never from a field, where they would take
  *    the person off a form they are filling in), each standing aside while a
  *    dialog is open (`dialogOpen()`);
+ *  - a two-finger swipe going back and forward on a Mac, when the Mac's own
+ *    setting allows it (useSwipeNavigation, P9.71m); off a Mac nothing;
  *  - the window title, `<route title> · AETERNA CRM`.
  *
  * It reads no query and runs no mutation, so it invalidates nothing.
@@ -33,6 +35,7 @@ import { canOpen } from '../../navigation/nav'
 import { ROUTE_BY_ID, type RouteDef } from '../../navigation/routes'
 import { installHashSync, recallRoute, rememberRoute, useRoute, useRouter, type RouteLocation } from '../../stores/router'
 import { dialogOpen } from '../ui'
+import { useSwipeNavigation } from './useSwipeNavigation'
 
 export interface AppShellState {
   /** Where the app is: the route and its params. */
@@ -118,6 +121,8 @@ export function useAppShell(actor: Actor): AppShellState {
     window.addEventListener('mouseup', onMouse)
     return () => window.removeEventListener('mouseup', onMouse)
   }, [])
+  // A two-finger swipe on a Mac, as ⌘[ and ⌘] (P9.71m); off a Mac it adds no listener.
+  useSwipeNavigation()
 
   const route = ROUTE_BY_ID[location.id]
   const allowed = canOpen(route, actor.role, import.meta.env.DEV)
