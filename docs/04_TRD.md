@@ -710,6 +710,17 @@ The detailed schema is `05_Schema`. Technical requirements:
 
 The practice's idle time is chosen by a partner from 5, 10, 15, 30 (default), 60, 120 or 240 minutes; a person's own choice applies if shorter. The renderer warns 60 s before and signs out. The main process allows a further 60 s grace (`IDLE_CHOICES`, `DEFAULT_IDLE_MINUTES`, `IDLE_WARNING_SECONDS`, `IDLE_GRACE_SECONDS`, `src/shared/contracts/auth.ts:453-458`). Only input counts as activity: the renderer reports it through `auth.activity` at most every 30 s (`ACTIVITY_REPORT_SECONDS`, `:460`), and background reads never keep a session open (`src/main/auth/sessions.ts:10-13`). Job `auth.idleSignOut` (every 30 s) ends idle sessions and emits `session.ended`.
 
+### 8.4a Touch ID after the idle sign-out (macOS only; OD-133 (b), P9.68h)
+
+`src/main/auth/touch-id.ts`, added 11 Dec 2026 (P9.68h; wired by P9.68i to P9.68k). On a Mac whose macOS can ask (`systemPreferences.canPromptTouchID()`), a person who turned it on for themselves on that Mac may be signed back in with Touch ID after the idle sign-out ended their session on that window, instead of typing the password. The rules:
+
+- **Only after the idle sign-out:** the window's own last session (held in memory, so a restart forgets it and the first sign-in of a run is always the password), ended with `end_reason = 'idle'` no more than `TOUCH_ID_RESUME_HOURS` = 8 hours ago; never after a sign-out someone chose, access turned off, a password reset or a closed window.
+- **Only the same person**, still active, not locked, without a temporary password and with no password change since the session ended. The request names nobody: the person comes from the window's last session.
+- **Opt-in, per person, per Mac:** settings table, group `touchId`, key `<this Mac>:<user id>` (`<this Mac>`: a SHA-256 of the Mac's own identifier and the macOS account, so neither is stored and another Mac opening the same data finds nothing). Off by default; turning it on or off is audited (`account.setTouchId`).
+- **The password always works instead.** A failed, cancelled or impossible prompt changes nothing and doesn't count towards the lock (§8.2). macOS's prompt only says the person is present: nothing reads, derives or stores the database key, a password or a Keychain item, so A13's signing doesn't affect it.
+- **Recorded as a sign-in:** `startSession` with the detail "Touch ID, after the idle sign-out" in `sign_in_events`. It grants no re-authentication proof (§8.5): protected actions still ask for the password, and the new session has no `second_factor_at`, so HMRC's multi-factor header claims nothing for it.
+- **Windows and Linux:** nothing is offered, stored or asked; Electron isn't loaded for it (`platform !== 'darwin'`).
+
 ### 8.5 Re-authentication window
 
 `auth.reauth` checks the password and stores a proof **in main-process memory only**, keyed by session id, valid for `REAUTH_MINUTES = 5` (`src/shared/contracts/auth.ts:463`; `src/main/auth/reauth.ts`). Signing in or choosing a password also grants it. The proof is cleared at sign-out, at password change and when the session ends. Without a proof, `requireRecentReauth()` refuses with `forbidden` and `field: 'reauth'`. It is required for:
