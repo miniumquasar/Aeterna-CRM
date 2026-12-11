@@ -9,7 +9,7 @@
  *    the route (on `actor.id`);
  *  - Go to…'s open state, toggled by Ctrl+K and opened by the application
  *    menu's `menu.openGoTo`; the menu's `menu.goTo` opens the route it names
- *    (src/main/app/menu.ts). On a Mac ⌘K is the View menu's key for Go to…
+ *    (src/main/app/menu.ts), on a Mac only when no dialog is open (P9.71o). On a Mac ⌘K is the View menu's key for Go to…
  *    (macOS ignores the item's `registerAccelerator: false`), so there the
  *    page leaves the key to the menu and `menu.openGoTo` toggles Go to…
  *    (P9.65c);
@@ -77,8 +77,14 @@ export function useAppShell(actor: Actor): AppShellState {
     e.preventDefault()
     setPaletteOpen((open) => !open)
   }, { mod: true, enabled: !mac })
-  // The application menu's items (src/main/app/menu.ts): open a screen, or Go to….
-  useApiEvent('menu.goTo', ({ route }) => useRouter.getState().navigate(route))
+  // The application menu's items (src/main/app/menu.ts): open a screen, or Go to…. On a Mac the Go
+  // menu's ⌘1 to ⌘6 and the Dock icon's menu send menu.goTo too, and a menu's key works while the page
+  // is inert under a dialog, so there it stands aside while one is open, as ⌘[ and ⌘] do, rather than
+  // change the screen under a form being filled in (P9.71o). Off a Mac it opens the screen as before.
+  useApiEvent('menu.goTo', ({ route }) => {
+    if (isMac() && dialogOpen()) return
+    useRouter.getState().navigate(route)
+  })
   useApiEvent('menu.openGoTo', () => setPaletteOpen((open) => (isMac() ? !open : true)))
   useHotkey('ArrowLeft', (e) => {
     if (dialogOpen()) return
