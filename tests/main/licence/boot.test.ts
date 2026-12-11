@@ -3,18 +3,23 @@
  * run keeps every one inside its own data folder; an installed copy always
  * uses the real places), which signing keys are trusted (an installed copy
  * never trusts the development key), the gate the registry asks, and a
- * network folder two PCs share (07 §56.6).
+ * network folder two PCs share (07 §56.6). And the licence's desktop
+ * notifier, set at start-up step 5 (P9.76b): silent on a Mac, with the one
+ * fallback it shares with the deadline notices; exactly as it was elsewhere.
  */
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryLogger } from '@main/app/logger'
+import { NOTIFICATIONS_MISSING_NOTICE, notificationsMissing, resetNotificationsMissing } from '@main/app/mac-notify'
+import { clearStartupNotices, startupNotices } from '@main/app/notices'
 import { BESIDE_COPY, DATA_FOLDER_COPY, ISOLATED_FOLDER, bootLicence, isolatedRun, licenceCopies, sharesDataFolder, trustedKeysFor, type LicenceEnvironment } from '@main/licence/boot'
 import { DEVELOPMENT_KEY_ID, DEVELOPMENT_PUBLIC_KEY } from '@main/licence/dev-key'
 import { isReadOnly, licenceHolder, licensedFileName } from '@main/licence/gate'
 import { readMachineIdentity } from '@main/licence/machine'
 import { setLicenceService } from '@main/licence/runtime'
+import { licenceDesktopNotifier, type LicenceNotification } from '@main/licence/startup'
 import type { MachineIdentity } from '@main/licence/machine'
 import { SEVERAL_PCS } from '@shared/several-pcs'
 import { createTestDb, actorFor } from '../../helpers/db'
@@ -211,5 +216,88 @@ describe('a network folder several PCs share (07 §56.6)', () => {
     const second = n.start(PC_2, 'pc-2').status(n.c.now)
     expect(n.log.lines.filter((l) => l.includes(TAMPER_WARNING))).toHaveLength(1)
     expect(second).toMatchObject({ state: 'trial_expired', trialForfeited: true, trialStartedOn: null })
+  })
+})
+
+/** A stand-in for Electron's Notification: what it was made with, its listeners, and how often it was shown. */
+class FakeNotification implements LicenceNotification {
+  static supported = true
+  static made: FakeNotification[] = []
+  static isSupported(): boolean {
+    return FakeNotification.supported
+  }
+  readonly listeners = new Map<string, () => void>()
+  shownCount = 0
+  constructor(readonly options: { title: string; body: string; silent?: boolean }) {
+    FakeNotification.made.push(this)
+  }
+  on(event: 'click' | 'failed', listener: () => void): this {
+    this.listeners.set(event, listener)
+    return this
+  }
+  show(): void {
+    this.shownCount += 1
+  }
+}
+
+describe('the licence’s desktop notifier (licenceDesktopNotifier)', () => {
+  beforeEach(() => {
+    FakeNotification.supported = true
+    FakeNotification.made = []
+    resetNotificationsMissing()
+    clearStartupNotices()
+  })
+
+  afterEach(() => {
+    resetNotificationsMissing()
+    clearStartupNotices()
+  })
+
+  it('on a Mac is silent, and a click still reaches the notice', () => {
+    const show = licenceDesktopNotifier(FakeNotification, 'darwin')
+    let clicked = 0
+    expect(show({ title: 'The licence ends in 12 days', body: 'Renew it.', onClick: () => (clicked += 1) })).toBe(true)
+    expect(FakeNotification.made.map((n) => n.options)).toEqual([{ title: 'The licence ends in 12 days', body: 'Renew it.', silent: true }])
+    expect(FakeNotification.made[0].shownCount).toBe(1)
+    expect([...FakeNotification.made[0].listeners.keys()]).toEqual(['click', 'failed'])
+    FakeNotification.made[0].listeners.get('click')?.()
+    expect(clicked).toBe(1)
+  })
+
+  it('on a Mac leaves the one start-up notice it shares with the deadline notices', () => {
+    const show = licenceDesktopNotifier(FakeNotification, 'darwin')
+    show({ title: 'A', body: '' })
+    FakeNotification.made[0].listeners.get('failed')?.()
+    expect(startupNotices()).toEqual([{ level: 'info', message: NOTIFICATIONS_MISSING_NOTICE, at: expect.any(String) }])
+    // Unsupported later in the run, or a deadline notice failing: still one.
+    FakeNotification.supported = false
+    expect(show({ title: 'B', body: '' })).toBe(false)
+    notificationsMissing('darwin')
+    expect(startupNotices()).toHaveLength(1)
+  })
+
+  it('on a Mac adds nothing when the deadline notices have already said it', () => {
+    notificationsMissing('darwin')
+    FakeNotification.supported = false
+    expect(licenceDesktopNotifier(FakeNotification, 'darwin')({ title: 'A', body: '' })).toBe(false)
+    expect(startupNotices()).toHaveLength(1)
+  })
+
+  it('on Windows makes exactly { title, body }, listens for the click alone, and leaves no start-up notice', () => {
+    const show = licenceDesktopNotifier(FakeNotification, 'win32')
+    let clicked = 0
+    expect(show({ title: 'The licence ends in 12 days', body: 'Renew it.', onClick: () => (clicked += 1) })).toBe(true)
+    expect(show({ title: 'No click', body: '' })).toBe(true)
+    expect(FakeNotification.made.map((n) => n.options)).toStrictEqual([
+      { title: 'The licence ends in 12 days', body: 'Renew it.' },
+      { title: 'No click', body: '' }
+    ])
+    expect(FakeNotification.made.map((n) => [...n.listeners.keys()])).toEqual([['click'], []])
+    FakeNotification.made[0].listeners.get('click')?.()
+    expect(clicked).toBe(1)
+    FakeNotification.supported = false
+    expect(show({ title: 'C', body: '' })).toBe(false)
+    expect(FakeNotification.made).toHaveLength(2)
+    expect(startupNotices()).toEqual([])
   })
 })
