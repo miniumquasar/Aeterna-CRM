@@ -394,3 +394,60 @@ describe('P9.74: an HDR limit, smoother colour washes and better line endings', 
     expect(trims).toEqual(["html[data-platform='darwin'] .btn > span:not(.truncate)"])
   })
 })
+
+/** The design system's own sources, as written: what the Mac sheet's selectors hang on. */
+const SOURCES = import.meta.glob<string>(['/src/renderer/src/components/ui/Dialog.tsx', '/src/renderer/src/components/ui/GlassButton.tsx'], {
+  query: '?raw',
+  import: 'default',
+  eager: true
+})
+const source = (file: string): string => Object.entries(SOURCES).find(([path]) => path.endsWith(`/${file}`))?.[1] ?? ''
+
+describe('P9.74a: half-point hairlines and squircle corners', () => {
+  const glass = parsed('glass.css')
+
+  it('sets --hairline-width only behind the darwin rule: half a point at 2x and up, then 1px under Increase Contrast', () => {
+    const sets: string[] = []
+    for (const { name, css } of sheets) {
+      postcss.parse(css).walkDecls('--hairline-width', (decl) => {
+        const rule = decl.parent as Rule
+        sets.push(`${name}: ${darwinOnly(rule) ? 'darwin' : 'NOT DARWIN'} @media ${atRulesAround(decl).map((a) => a.params).join(' / ')} → ${decl.value}`)
+      })
+    }
+    // In this order: at equal specificity the later wins, so Increase Contrast keeps 1px on a Retina screen too.
+    expect(sets).toEqual(['mac.css: darwin @media (resolution >= 2dppx) → 0.5px', 'mac.css: darwin @media (prefers-contrast: more) → 1px'])
+  })
+
+  it('draws each glass layer’s edge at var(--hairline-width, 1px), which off a Mac is the 1px it was', () => {
+    const reads: Record<string, string> = {}
+    for (const { name, css } of sheets) {
+      postcss.parse(css).walkDecls((decl) => {
+        if (!decl.value.includes('--hairline-width')) return
+        expect(decl.value.match(/var\([^)]*--hairline-width[^)]*\)/g)).toEqual(['var(--hairline-width, 1px)'])
+        reads[`${name}: ${(decl.parent as Rule).selectors.join(', ')} ${decl.prop}`] = decl.value.replace('var(--hairline-width, 1px)', '1px')
+      })
+    }
+    // With the variable unset, each reads its fallback: the border glass.css had before, word for word.
+    expect(reads).toEqual({
+      'glass.css: .glass, .glass-panel border': '1px solid var(--hairline)',
+      'glass.css: .glass-raised border': '1px solid var(--hairline-strong)',
+      'glass.css: .glass-sunken border': '1px solid var(--hairline)'
+    })
+    // A field's and a button's edge show where the control is, so they keep a whole point.
+    expect(declsOf(glass, '.field-control').border).toBe('1px solid var(--hairline-strong)')
+    expect(declsOf(glass, '.btn-secondary').border).toBe('1px solid var(--hairline-strong)')
+  })
+
+  it('gives panels, cards, buttons and dialogs squircle corners on a Mac, and nothing round', () => {
+    const shapes: string[] = []
+    for (const { name, css } of sheets) {
+      postcss.parse(css).walkDecls(/^corner-/, (decl) => {
+        shapes.push(`${name}: ${(decl.parent as Rule).selector} → ${decl.prop}: ${decl.value}`)
+      })
+    }
+    expect(shapes).toEqual(["mac.css: html[data-platform='darwin'] :is(.glass, .glass-panel, .btn, [aria-modal='true']):not(.rounded-full) → corner-shape: squircle"])
+    // What the selector hangs on: every button is a .btn, and a dialog's panel says it is modal.
+    expect(source('GlassButton.tsx')).toMatch(/primary: 'btn btn-primary'/)
+    expect(source('Dialog.tsx')).toContain('aria-modal="true"')
+  })
+})

@@ -44,3 +44,26 @@ html[data-platform='darwin'] body {
 html[data-platform='darwin'] .btn > span:not(.truncate) {
   text-box: trim-both cap alphabetic;
 }
+
+/*
+ * M-007: on a Retina screen (2x and up) the glass's edges are half a point, one device pixel, as
+ * the Mac draws its own windows' edges; on a 1x display, and under Increase Contrast, they stay
+ * 1px. glass.css reads var(--hairline-width, 1px) on its glass layers, so off a Mac nothing sets
+ * it and every edge is 1px as before. Fields and buttons keep their 1px border: it is what shows
+ * where a control is.
+ */
+@media (resolution >= 2dppx) {
+  html[data-platform='darwin'] {
+    --hairline-width: 0.5px;
+  }
+}
+@media (prefers-contrast: more) {
+  html[data-platform='darwin'] {
+    --hairline-width: 1px;
+  }
+}
+
+/* M-159: continuous (squircle) corners on panels, cards, buttons and dialogs, at their own radii. A round thing stays round. */
+html[data-platform='darwin'] :is(.glass, .glass-panel, .btn, [aria-modal='true']):not(.rounded-full) {
+  corner-shape: squircle;
+}

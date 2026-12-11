@@ -82,6 +82,7 @@
   }
 
   /* ── L1: panels ───────────────────────────────────────────────────────── */
+  /* The glass layers' edges are var(--hairline-width, 1px): mac.css sets it on a Mac only (half a point on a Retina screen); elsewhere it is 1px. */
   .glass,
   .glass-panel {
     --tint: transparent;
@@ -89,7 +90,7 @@
     background-image:
       linear-gradient(var(--tint), var(--tint)),
       linear-gradient(120deg, rgb(var(--sheen-colour) / var(--sheen)) 0%, transparent 40%);
-    border: 1px solid var(--hairline);
+    border: var(--hairline-width, 1px) solid var(--hairline);
     box-shadow: var(--inner-highlight), var(--glass-depth);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
@@ -136,7 +137,7 @@
   .glass-raised {
     background-color: rgb(var(--surface) / min(0.96, calc(var(--surface-alpha) * 1.3)));
     background-image: linear-gradient(rgb(var(--surface-raised) / var(--surface-raised-alpha)), rgb(var(--surface-raised) / var(--surface-raised-alpha)));
-    border: 1px solid var(--hairline-strong);
+    border: var(--hairline-width, 1px) solid var(--hairline-strong);
     box-shadow: var(--inner-highlight), var(--elev-1), var(--elev-pop);
     -webkit-backdrop-filter: blur(var(--glass-blur-pop)) saturate(var(--glass-saturate));
     backdrop-filter: blur(var(--glass-blur-pop)) saturate(var(--glass-saturate));
@@ -161,7 +162,7 @@
   /* ── Wells ────────────────────────────────────────────────────────────── */
   .glass-sunken {
     background-color: rgb(var(--surface-sunken) / var(--surface-sunken-alpha));
-    border: 1px solid var(--hairline);
+    border: var(--hairline-width, 1px) solid var(--hairline);
     box-shadow: inset 0 1px 2px 0 rgb(var(--shadow) / calc(var(--shadow-alpha) * 0.45));
   }
 
