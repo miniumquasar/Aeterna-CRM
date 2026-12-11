@@ -156,10 +156,10 @@ describe('build/installer.nsh', () => {
   })
 })
 
-describe('the Mac set-up (configured, not built)', () => {
+describe('the Mac set-up (one Apple-silicon disk image)', () => {
   const mac = section('mac')
-  it('makes a disk image for Apple silicon and for Intel', () => {
-    expect(mac).toMatch(/^\s+- target: dmg\n\s+arch:\n\s+- arm64\n\s+- x64$/m)
+  it('makes one disk image, for Apple silicon', () => {
+    expect(mac).toMatch(/^\s+- target: dmg\n\s+arch:\n\s+- arm64\n(?!\s+- )/m)
   })
 
   it('uses the hardened runtime with the entitlements file, the Mac icon, and notarisation from the environment', () => {
@@ -263,11 +263,11 @@ describe('the release workflow', () => {
 
   it('has the macOS job present and switched off', () => {
     const m = job('mac')
-    expect(m).toContain('if: ${{ false }}')
-    expect(m).toContain('runs-on: macos-15')
-    expect(m).toContain('npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --x64 --publish never')
-    expect(m).toContain('npx electron-builder --mac --arm64 --x64 --publish never')
-    expect(m).toContain('unset CSC_LINK CSC_KEY_PASSWORD')
+    for (const line of ['if: ${{ false }}', 'runs-on: macos-15', 'unset CSC_LINK CSC_KEY_PASSWORD']) expect(m).toContain(line)
+    expect(m).toContain('npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never')
+    expect(m).toContain('npx electron-builder --mac --arm64 --publish never')
+    expect(m).not.toContain('release/mac/')
+    expect(m).not.toMatch(/binary-arch\.mjs .* x64/)
   })
 
   it('signs only with the secrets', () => {

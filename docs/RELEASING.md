@@ -41,6 +41,40 @@ Since OD-131 (the owner, 6 December 2026: "Local only (Recommended)") the workfl
 
 **On Linux (a test installer, unsigned):** `npm run dist:win:linux`. The database module is native, and a Linux checkout holds its Linux build, so the script stages a copy of the project in `release/.win-stage`, fetches the module's ready-made Windows x64 build there with `prebuild-install --runtime electron --target <Electron's version> --platform win32 --arch x64`, and runs electron-builder on the copy with `npmRebuild` off. The real `node_modules` is never touched. The third-party notices are written into `release/win-unpacked` as on Windows. It then checks the packaged module is a Windows x64 build listed as unpacked in `app.asar`, reads the fuses back from the packaged exe, and writes the checksums. The result is the same installer the Windows machine makes, except that the app's exe keeps Electron's own icon and version details unless electron-builder's Wine toolset could run (see the script's notes); the installer itself has the app's icon and pages either way. Use it to try the installer; publish the Windows machine's.
 
+**Building the Mac app on a Mac** (block 9G, OD-132: one app, for Apple silicon, signed ad hoc until there is an Apple Developer ID). On the Mac itself: a cloud session can't reach a folder on the Mac.
+
+1. **What the Mac needs.** An Apple-silicon Mac with macOS 12 or later, and Node.js 22.22.2 or later for arm64 (`package.json`'s `engines`). `codesign` and `hdiutil` are part of macOS itself (`/usr/bin`). The Xcode Command Line Tools (`xcode-select --install`) give git and a compiler; the compiler is needed only if the database module's ready-made build can't be fetched.
+2. **The code.** Clone the repository, or unzip the copy of the code the session sends you (one commit of the integration branch, with its `.git`).
+3. **`npm ci`**, in that folder. It fetches Electron's Mac build and the database module's ready-made build for Electron on Apple silicon.
+4. **`npm run dist:mac`.** It runs typecheck and lint, builds the app (`electron-vite build`), packages one disk image for arm64 with `build/mac-unsigned.yml` (`electron-builder --config build/mac-unsigned.yml --mac --arm64 --publish never`), checks the app (`scripts/release/mac-app-check.mjs`: the program and the database module are arm64 builds, the fuses are set, `Info.plist` is this app's, its hash of `app.asar` is the archive's, the notices are there, and `codesign --verify --deep --strict` passes) and writes the checksums. It signs ad hoc with Apple's own `codesign` (through electron-builder), so a Claude Code session on the Mac runs it only with the owner's yes; without that yes he runs it himself (OD-132 (4)). It does not run the tests: the suite has never run on a Mac, so the *Full check* on Linux is the gate, and the Mac checklist records one `npm test` run there (P9.69).
+5. **What it makes.** `release/AETERNA CRM <version> arm64.dmg`, the app itself in `release/mac-arm64/AETERNA CRM.app`, and `release/SHA256SUMS.txt`. Open the disk image and drag the app to Applications. A copy built on the same Mac carries no quarantine flag, so it should open without the *Open Anyway* step a downloaded copy needs ([INSTALLING.md](INSTALLING.md), *On a Mac*).
+
+This is not a release: no buyer gets the Mac app until it is signed and notarised (§5; A13 in `06_Plan.md`). `npm run release:mac-check` runs the app check alone, on `release/mac-arm64/AETERNA CRM.app` or on the `.app` whose path it is given.
+
+**Building the Mac app here (on Linux, unsigned):** `npm run dist:mac:linux` (`scripts/release/build-mac-on-linux.mjs`, `04_TRD.md` §12.5). Linux can put the whole app together but can't finish it: `codesign` and `hdiutil` are parts of macOS, so the result is unsigned and there is no disk image. It is for trying the app on the vendor's own Mac before a build is made there.
+
+1. **What it needs.** About 700 MB of free disk. The first run downloads Electron's Mac build for Apple silicon (a zip of about 121 MB, kept in `~/.cache/electron`) and the database module's ready-made Mac build; both are data the script copies and reads.
+2. **What it does.** It builds the app (`electron-vite build`), stages a copy of the project in `release/.mac-stage` as the Windows script does in `release/.win-stage`, fetches the database module's Mac arm64 build into the copy, and runs `electron-builder --mac dir --arm64` there. The real `node_modules` is never touched: the script checks that its database module is still the Linux build, byte for byte. It then checks the app by its files (`mac-app-check.mjs`, and that every Mach-O file in it is for arm64 alone) and packs it.
+3. **What it never does.** It signs nothing, even if a signing tool is on the PATH; it starts no Mac program and nothing it downloaded. It starts `npx`, Node and `/usr/bin/tar`, and refuses any other program.
+4. **What it makes.** `release/mac-arm64/AETERNA CRM.app`, and the same app packed as `release/AETERNA CRM <version> arm64 unsigned.tar.gz` (about 117 MB) with `release/AETERNA CRM <version> arm64 unsigned.tar.gz.sha256` beside it. `SHA256SUMS.txt` is not touched.
+5. **Getting it to the Mac.** Send both files: as a file in the Claude app, with the SHA-256 written in the message too. If the tarball is too large to send that way, a draft pre-release on the private repository, only with the owner's yes; or build on the Mac instead (above).
+6. **On the Mac, by the owner's hand.** In Terminal, in the folder holding the two files (the script prints these lines; [INSTALLING.md](INSTALLING.md), *On a Mac*, explains each):
+
+   ```
+   shasum -a 256 -c "AETERNA CRM <version> arm64 unsigned.tar.gz.sha256"
+   tar -xzf "AETERNA CRM <version> arm64 unsigned.tar.gz"
+   xattr -cr "AETERNA CRM.app" && codesign --force --deep --sign - "AETERNA CRM.app" && codesign --verify --deep --strict "AETERNA CRM.app"
+   ```
+
+   Then move **AETERNA CRM** to Applications. Until the `codesign` line has run the app is closed by macOS as it starts: setting the fuses changes the Electron Framework after Electron's own build signed it, and Apple silicon runs nothing whose signature fails. Every new build needs the lines again. No session on Linux signs, downloads a signing tool or runs a Mac program (OD-132 (4)).
+
+Like the build on a Mac, this is not a release. The Mac checklist (§3b) is run on the app either route makes.
+
+**The tamper check and the SBOM for the Mac app.** Both run from the folder that holds the code (a source checkout or the unzipped copy), not from the installed app.
+
+- **The tamper check, on the Mac only:** `npm run release:tamper-check -- release/mac-arm64`. With no folder it looks there on a Mac; it also takes the `.app`'s own path, and it refuses a folder holding more than one `.app` rather than check one by guess. It copies the app to a temporary folder and starts the copy twice, as §3's step 6 says, so it needs the Mac: it starts the app. It never runs on Linux against a Mac build, where it stops with `No app executable in …` and starts nothing. It signs nothing.
+- **The SBOM, on any system that holds the built app and an installed `node_modules`:** `node scripts/release/sbom.mjs "release/mac-arm64/AETERNA CRM.app" release` (or `release/mac-arm64`, the folder holding the one `.app`). It only reads the app's archive.
+
 **The icons.** All come from one piece of artwork, `build/icon.svg`. After changing it, `npm run icons` draws it with Electron off screen and writes `build/icon.png` (1024 px), `build/icon.ico` (16 to 256 px, each drawn at its own size), `build/icon.icns` (the tile on Apple's grid), and the installer's sidebar and header pictures. Check them in: a normal build never runs it.
 
 ## 3. Checking a build before publishing it
@@ -160,6 +194,93 @@ Each Windows version gets its own *Installer* row in `docs/PASSES.md` (P4.31): t
 
 Afterwards, uninstall with *Also remove my data* ticked in every account used, delete the backup folder and any saved sheets, shred the printed ones, and take the Companies House keys out of anywhere they were pasted.
 
+## 3b. The Mac checklist (the Apple-silicon app)
+
+The Mac app is proven only as an installed app on a Mac (`07_Onboarding_Corrections.md` §56.5). A test on Linux can't show the Keychain, Gatekeeper, notifications, the panel's colours or the size the window opens at. This checklist is the Mac *Installer* pass (P9.69 in `06_Plan.md`). It has two halves: what the agent checks on Linux against the built app, and what the owner checks on his own MacBook Pro (M4 Max), on its built-in panel and on the Pro Display XDR. Every line gets **pass**, **fail** or **not run**, with the reason for anything but a pass.
+
+Use made-up data only, and never record a secret, as in §3a.
+
+### A. The agent's checks, on Linux
+
+Against the app `npm run dist:mac:linux` made at the merge, which that merge records as a *Build* pass.
+
+| | Check | Pass if |
+|---|---|---|
+| A1 | The app check: the build's own line, or `npm run release:mac-check` afterwards | It says `Mac app: no problems` |
+| A2 | The SBOM from the app: `node scripts/release/sbom.mjs release/mac-arm64 release` | It ends with a line beginning `SBOM: <n> packages (<n> packed in app.asar, Electron, <n> bundled into out/) in <the file>` (11 Dec 2026, pass 348. Was: "It ends `SBOM: <n> packages (<n> packed in app.asar, Electron, <n> bundled into out/)`"), and the file it writes lists Electron and the packed packages. Run it in a checkout with its own `node_modules`: where `node_modules` is a link to another checkout's, `npm sbom` stops with exit 1 (seen on 10 December 2026) |
+| A3 | The tarball's checksum: in `release/`, `sha256sum -c "AETERNA CRM <version> arm64 unsigned.tar.gz.sha256"` | It answers `OK` |
+
+The tamper check starts the app, so it is not run on Linux; it is line 18 below.
+
+### B. Getting the app to the Mac
+
+One of three ways, in this order of preference; record which was used.
+
+1. The tarball and its `.sha256` from `npm run dist:mac:linux`, sent as files in the Claude app, with the SHA-256 written in the message too.
+2. If the tarball is too large to send: a draft pre-release on the private repository, only with the owner's yes.
+3. A build on the Mac with `npm run dist:mac` (§2), from a clone or from the unzipped copy of the code the session sends: by the owner's own hand, or in a Claude Code session on the Mac only with his yes, since it signs (OD-132 (4)).
+
+### C. The owner's checks, on the Mac
+
+Record first: the Mac's model and its macOS version (Apple menu → About This Mac), which displays are connected, which of B's ways brought the app, and the SHA-256 of the tarball or the disk image.
+
+1. **The checksum** (the tarball only). `shasum -a 256 -c "AETERNA CRM <version> arm64 unsigned.tar.gz.sha256"`.
+   *Pass if:* it answers `OK`.
+2. **Signing and installing.** For the tarball, §2's lines: `tar -xzf`, `xattr -cr`, `codesign --force --deep --sign -`, `codesign --verify --deep --strict`. For a disk image built on the Mac, open it. Then move the app to Applications.
+   *Pass if:* no command gives an error, and the app is in Applications.
+3. **The first open.** Open the app; if macOS stops a downloaded copy, use *Open Anyway* once ([INSTALLING.md](INSTALLING.md), *On a Mac*).
+   *Pass if:* the app starts, the trial starts, and the Licence screen shows a machine code.
+4. **Where the data is kept (way 1).**
+   *Pass if:* the data folder is `~/Library/Application Support/AETERNA CRM`; and, with iCloud's *Desktop & Documents Folders* on, choosing a folder under `~/Documents` shows the sync-folder guard's warning.
+5. **The Keychain.** Install a second build over the first and open it.
+   *Pass if:* macOS asks for "AETERNA CRM Safe Storage", and *Always Allow* opens the data. Optional, on a test database only: *Deny* shows the locked-key message in its Mac wording (P9.64), and the recovery sheet unlocks it.
+6. **Keys.**
+   *Pass if:* ⌘K opens *Go to…*; Ctrl+K in a text box deletes to the end of the line and doesn't open *Go to…*; Ctrl+N outside a field opens nothing; ⌘[ and ⌘] go back and forward, and not while typing; ⌥← and ⌥→ still work; the title bar shows ⌘K.
+7. **Words.**
+   *Pass if:* Settings → Appearance and the mode switch say macOS, and Settings → Notifications says "Shown by macOS".
+8. **Notifications.**
+   *Pass if:* they appear. An app signed ad hoc may get none: record what happened either way.
+9. **The quarantine flag.** Open a stored document, then run `xattr -p com.apple.quarantine <the opened copy>`.
+   *Pass if:* it shows a value that begins `0081;`.
+10. **Displays.**
+    *Pass if:* the app's log has one `display:` line for each display, and each is right: the built-in panel internal, 120 Hz, P3; the Pro Display XDR 60 Hz, P3.
+11. **The opening size.** On the built-in panel at *Default*, *More Space* and *Larger Text* (System Settings → Displays), and on the XDR.
+    *Pass if:* the window opens centred on the display the pointer is on, at `03_UI_Spec.md` §6.1's sizes, and whole on screen at *Larger Text*.
+12. **Full screen.** View → Full screen, on the built-in panel (beside the notch).
+    *Pass if:* there is no gap at the left of the title bar; leaving full screen brings the 78-point inset back.
+13. **The Dock.** Minimise the window and click the app's icon in the Dock.
+    *Pass if:* the window comes back.
+14. **Colour.** Open Digital Colour Meter (Applications → Utilities), choose *Display in P3* and View → Display Values → as Decimal. Measure danger text and a danger button, on the built-in panel and on the XDR.
+    *Pass if:* both read the P3 values in the table below, and the two reds match.
+15. **Dates.** Set the Mac's region to United States (System Settings → General → Language & Region).
+    *Record:* whether the date boxes still show the day first.
+16. **The icon.**
+    *Pass if:* the Dock and Finder show the app's icon. Record the macOS version.
+17. **HMRC**, only if the sandbox secrets are set.
+    *Pass if:* HMRC's Test Fraud Prevention Headers API reports no errors for os-family, os-version or the device model.
+18. **From a source checkout only** (a build made on the Mac). `npm run release:tamper-check -- release/mac-arm64`, then `npm test` once.
+    *Pass if:* the tamper check ends with a line beginning `PASS:` (the edited archive was refused). *Record:* what `npm test` gave; it is a record, not a gate, because the suite has never run on a Mac.
+19. **Optional.** `npm run dev` on the built-in panel: DevTools' frame rendering stats show up to 120 frames a second while scrolling (ProMotion). Also Activity Monitor's Energy Impact, on battery, while scrolling a long table.
+
+### The P3 values the colour check expects
+
+On a Mac with a wide-gamut display the app shows the four status tones in Display P3 where sRGB clips them, at the same brightness and hue (OD-132 (8); `03_UI_Spec.md` §2.9). The table is for the default palette, Burgundy. "Reads" is what Digital Colour Meter shows in *Display in P3* as decimal values; "if not lifted" is what the plain sRGB colour would read there, so a reading in that column is a fail. A reading within 3 of the expected one on each channel is a match: measure a flat area (a button's fill, or the thickest stroke of large text), because the edges of small text are blended with what is behind them.
+
+| Mode | Tone | sRGB colour | The app's P3 value | Reads | If not lifted |
+|---|---|---|---|---|---|
+| Day | danger | `#b01c00` | `color(display-p3 0.6661 0.1157 0.0000)` | 170, 30, 0 | 162, 44, 22 |
+| Day | success | `#016933` | `color(display-p3 0.0895 0.4149 0.1833)` | 23, 106, 47 | 44, 103, 57 |
+| Day | warning | `#7d5302` | `color(display-p3 0.4819 0.3265 0.0074)` | 123, 83, 2 | 119, 85, 26 |
+| Day | info | `#2d5f8b` | none: it stays sRGB | 58, 94, 135 | the same |
+| Night | danger | `#ff8f79` | `color(display-p3 0.9998 0.5482 0.4450)` | 255, 140, 113 | 240, 149, 127 |
+| Night | success, warning, info | `#65ba7e`, `#daa34f`, `#7bafe0` | none: they stay sRGB | 122, 184, 131; 210, 165, 93; 134, 174, 220 | the same |
+
+In Day the danger button's fill is the danger colour; in Night its label is. The values are those of the session's table of 9 December 2026, which P9.68 builds into `src/shared/theme/wide-gamut.ts` and its test works out again; if that file differs, it is right and this table is changed to match.
+
+### Recording the pass
+
+One *Installer* row in `docs/PASSES.md`, numbered by its rule: the Mac and its macOS version, the displays, how the app reached the Mac and its SHA-256, and a result for A1 to A3 and for each of the 19 lines. Each failure becomes a lettered task after P9.69 in `06_Plan.md`. GAP-28 closes when lines 1 to 7 and 9 to 13 pass; a failure in another line is filed and does not hold it open.
+
 ## 4. Publishing
 
 1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.
@@ -176,7 +297,7 @@ Unsigned for now, as decided: Windows shows SmartScreen's warning until a certif
   - Azure Trusted Signing: `win.azureSignOptions` in `electron-builder.yml`, with its secrets in the workflow.
 
   An EV certificate removes the SmartScreen warning at once; an OV certificate removes it as downloads build up a reputation.
-- **macOS.** Join the Apple Developer Program, create a *Developer ID Application* certificate, and add the secrets `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` as secrets of the `release` environment (A20 in `06_Plan.md`), not as repository secrets; the `mac` job reads them only once it names that environment (the code task A20 files). Turn the workflow's `mac` job on (its `if:`). The next tagged build signs and notarises both disk images (hardened runtime, `build/entitlements.mac.plist`). Without the secrets the Mac build is signed ad hoc (`build/mac-unsigned.yml`): Apple silicon runs it, and each Mac allows it once in System Settings → Privacy & Security.
+- **macOS.** Join the Apple Developer Program, create a *Developer ID Application* certificate, and add the secrets `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` as secrets of the `release` environment (A20 in `06_Plan.md`), not as repository secrets; the `mac` job reads them only once it names that environment (the code task A20 files). Turn the workflow's `mac` job on (its `if:`). The next tagged build signs and notarises the disk image (one, for Apple silicon; hardened runtime, `build/entitlements.mac.plist`). Without the secrets the Mac build is signed ad hoc (`build/mac-unsigned.yml`): Apple silicon runs it, and each Mac allows it once in System Settings → Privacy & Security.
 
 ## 6. What the installer does
 

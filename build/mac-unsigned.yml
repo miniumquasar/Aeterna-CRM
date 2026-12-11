@@ -6,7 +6,7 @@
 #
 # The release workflow's (switched-off) Mac job uses this file only when the
 # Apple secrets are missing:
-#   npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --x64
+#   npx electron-builder --config build/mac-unsigned.yml --mac --arm64
 extends: electron-builder.yml
 mac:
   identity: '-'

@@ -1,6 +1,6 @@
 # Installing, upgrading and uninstalling AETERNA CRM
 
-AETERNA CRM runs on Windows 10 and 11 (64-bit, Intel or AMD). Each release has one download, `AETERNA CRM Setup <version>.exe`; the same file installs the app the first time and upgrades it afterwards. A Mac version is prepared but not yet released.
+AETERNA CRM runs on Windows 10 and 11 (64-bit, Intel or AMD). Each release has one download, `AETERNA CRM Setup <version>.exe`; the same file installs the app the first time and upgrades it afterwards. There is a Mac version for Apple-silicon Macs too: what differs there is in [On a Mac](#on-a-mac), near the end of this guide.
 
 ## What you need
 
@@ -68,6 +68,28 @@ An administrator can uninstall without questions with `"<install folder>\Uninsta
 ## Moving to a new computer
 
 Install AETERNA CRM on the new computer, then choose **Restore from a backup** on the setup wizard's first screen. You need the backup folder and the recovery sheet. [ADMIN-GUIDE.md](ADMIN-GUIDE.md) has the details. Once the new computer is working, uninstall from the old one and tick *Also remove my data*.
+
+## On a Mac
+
+The rest of this guide is written for Windows. On a Mac the app works the same way, and these are the differences.
+
+The Mac app is for Apple-silicon Macs (M1 or later) with macOS 12 or later; it does not run on an Intel Mac. For now it is signed without an Apple Developer ID and Apple has not notarised it, so macOS doesn't know the publisher. Until it is signed and notarised it is built for the vendor's own Mac and is not on the download page.
+
+These steps follow Apple's documented behaviour; the vendor's Mac confirms them in the Mac checklist (RELEASING §3b, P9.69), and this part is corrected where a Mac differs. (11 Dec 2026, pass 348: added.)
+
+- **Installing.** Open `AETERNA CRM <version> arm64.dmg` and drag **AETERNA CRM** onto **Applications**. To upgrade, make a backup, close the app and do the same with the new version, choosing *Replace*. The practice's data stays.
+- **Installing from the unsigned file.** A build made on Linux comes as two files, `AETERNA CRM <version> arm64 unsigned.tar.gz` and the same name ending `.sha256`. It is not signed, and an Apple-silicon Mac runs nothing unsigned, so it is signed on the Mac before the first open. Put both files in one folder, open **Terminal** (Applications → Utilities), type `cd ` and drag that folder onto the Terminal window, press Return, then run these one at a time:
+  1. `shasum -a 256 -c "AETERNA CRM <version> arm64 unsigned.tar.gz.sha256"`. It must answer `OK`. Anything else means the file is not the one that was built: stop, and ask for it again.
+  2. `tar -xzf "AETERNA CRM <version> arm64 unsigned.tar.gz"`. It unpacks **AETERNA CRM** (the app) into the folder.
+  3. `xattr -cr "AETERNA CRM.app"`. It removes the mark macOS puts on a downloaded file.
+  4. `codesign --force --deep --sign - "AETERNA CRM.app"`. It signs the app for this Mac alone (the `-` means no certificate). `codesign` is part of macOS.
+  5. `codesign --verify --deep --strict "AETERNA CRM.app"`. It answers nothing when the signature holds.
+
+  Then drag **AETERNA CRM** from that folder onto **Applications**. If step 4 is left out, macOS closes the app the moment it starts. Every new build needs the five steps again, and each is a new signature, so the keychain question below may come back.
+- **The first open.** macOS stops a downloaded copy the first time, saying it can't check the app. Open **System Settings → Privacy & Security** (on macOS 12, System Preferences → Security & Privacy → General), find the line about AETERNA CRM and click **Open Anyway**. It asks once. A copy built on the same Mac opens without this.
+- **The keychain question after an update.** The app keeps the database's key in your Mac's keychain. After an update macOS may ask for your login password so that AETERNA CRM can use "AETERNA CRM Safe Storage": type it and choose **Always Allow**. If it is refused, the app can't open the database and asks for the recovery sheet instead, so keep the sheet to hand. Until the app is signed with an Apple Developer ID, the question can come back after each update.
+- **Where the practice's data is kept.** `~/Library/Application Support/AETERNA CRM`, for each account on the Mac. It holds what the Windows folder holds (above). In Finder, choose **Go → Go to Folder…** and paste that path.
+- **Uninstalling.** Close the app and drag **AETERNA CRM** from Applications to the Trash. The practice's data stays in `~/Library/Application Support/AETERNA CRM`, so installing again carries on where you left off. Move that folder to the Trash as well only when the data is safe elsewhere: a recent backup on another drive, and the recovery sheet.
 
 ## If something goes wrong
 
