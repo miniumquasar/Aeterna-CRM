@@ -8,21 +8,30 @@
  *
  * What is announced is worked out in ./scheduler.ts. The window, Electron's
  * Notification and the signed-in person come through a platform the tests
- * replace with setNotifierPlatform().
+ * replace with setNotifierPlatform(); desktopNotices() is Electron's part of
+ * it, which the tests drive with stand-ins.
+ *
+ * On a Mac (P9.76a, OD-142; M-133, M-135, M-089) a notice is silent unless
+ * it is 'danger', the first one macOS doesn't show leaves one start-up
+ * notice (app/mac-notify.ts), and a click brings the app to the front from
+ * behind another app. Elsewhere the notification is exactly what it was.
  */
-import type { NotificationCounts, NotificationRefreshResult } from '@shared/contracts/insights'
+import type { NotificationCounts, NotificationRefreshResult, NotificationSeverity } from '@shared/contracts/insights'
 import type { Actor } from '@shared/domain/roles'
 import type { Db } from '../db/connection'
 import type { Emit } from '../events'
 import { resolveActor } from '../ipc/context'
 import type { JobContext } from '../jobs'
 import type { Logger } from '../app/logger'
+import { macNotificationOptions, notificationsMissing } from '../app/mac-notify'
 import { audiencesOf, notificationCounts, personalSettings, practiceSettings, toNotification } from '../records/insights/notifications'
 import { isFor, refreshNotifications, type RaisedNotification } from './scheduler'
 
 export interface DesktopNotice {
   title: string
   body: string
+  /** How urgent it is: on a Mac only a 'danger' notice makes a sound (P9.76a). */
+  severity?: NotificationSeverity
   onClick?: () => void
 }
 
@@ -47,25 +56,51 @@ export function setNotifierPlatform(next: NotifierPlatform | null): void {
 const shown: Array<{ close: () => void }> = []
 const HOLD = 20
 
-async function electronPlatform(): Promise<NotifierPlatform> {
-  const { BrowserWindow, Notification } = await import('electron')
-  const { getMainWindow } = await import('../app/window')
-  const focus = (): void => {
-    const win = getMainWindow()
-    if (!win) return
-    if (win.isMinimized()) win.restore()
-    win.show()
-    win.focus()
+/** A desktop notification as desktopNotices() uses it (Electron's Notification). */
+export interface DesktopNotificationHandle {
+  on(event: 'close', listener: () => void): unknown
+  on(event: 'click', listener: () => void): unknown
+  on(event: 'failed', listener: () => void): unknown
+  show(): void
+  close(): void
+}
+
+/** The parts of Electron desktopNotices() needs: the app (to come to the front) and Notification. */
+export interface DesktopElectron {
+  app: { focus(options?: { steal: boolean }): void }
+  Notification: {
+    isSupported(): boolean
+    new (options: { title: string; body: string; silent?: boolean }): DesktopNotificationHandle
   }
+}
+
+/** The main window as desktopNotices() brings it forward. */
+export interface FocusableWindow {
+  isMinimized(): boolean
+  restore(): void
+  show(): void
+  focus(): void
+}
+
+/**
+ * Shows desktop notices with Electron's Notification, and brings the main
+ * window forward. On a Mac a notice adds macNotificationOptions(severity)
+ * (silent unless 'danger'), a notice macOS refuses ('failed', or
+ * isSupported() false) calls notificationsMissing() (one start-up notice a
+ * run), and coming forward first takes the front from another app
+ * (app.focus({ steal: true })). Elsewhere the options are exactly
+ * { title, body } and the click path is as it was.
+ */
+export function desktopNotices(electron: DesktopElectron, getWindow: () => FocusableWindow | null, platform: NodeJS.Platform = process.platform): Pick<NotifierPlatform, 'showDesktop' | 'focusApp'> {
+  const { app, Notification } = electron
+  const mac = platform === 'darwin'
   return {
-    signedIn(db, now) {
-      const win = getMainWindow()
-      return win ? resolveActor(db, win.webContents.id, now) : null
-    },
-    isFocused: () => BrowserWindow.getFocusedWindow() !== null,
     showDesktop(notice) {
-      if (!Notification.isSupported()) return false
-      const n = new Notification({ title: notice.title, body: notice.body })
+      if (!Notification.isSupported()) {
+        notificationsMissing(platform)
+        return false
+      }
+      const n = new Notification({ title: notice.title, body: notice.body, ...macNotificationOptions(notice.severity, platform) })
       const entry = { close: () => n.close() }
       shown.push(entry)
       if (shown.length > HOLD) shown.splice(0, shown.length - HOLD)
@@ -78,10 +113,36 @@ async function electronPlatform(): Promise<NotifierPlatform> {
         forget()
         notice.onClick?.()
       })
+      if (mac) {
+        n.on('failed', () => {
+          forget()
+          notificationsMissing(platform)
+        })
+      }
       n.show()
       return true
     },
-    focusApp: focus
+    focusApp() {
+      const win = getWindow()
+      if (!win) return
+      if (mac) app.focus({ steal: true })
+      if (win.isMinimized()) win.restore()
+      win.show()
+      win.focus()
+    }
+  }
+}
+
+async function electronPlatform(): Promise<NotifierPlatform> {
+  const { app, BrowserWindow, Notification } = await import('electron')
+  const { getMainWindow } = await import('../app/window')
+  return {
+    signedIn(db, now) {
+      const win = getMainWindow()
+      return win ? resolveActor(db, win.webContents.id, now) : null
+    },
+    isFocused: () => BrowserWindow.getFocusedWindow() !== null,
+    ...desktopNotices({ app, Notification }, getMainWindow)
   }
 }
 
@@ -147,16 +208,29 @@ export function pushRaised(deps: PushDeps, created: readonly RaisedNotification[
   return counts
 }
 
+/** How severe, for the one notice that stands for many: danger, then warning, then info and success alike. */
+const RANK: Record<NotificationSeverity, number> = { danger: 2, warning: 1, info: 0, success: 0 }
+
+/** The most severe of the items (the first of the most severe). */
+function mostSevere(items: readonly RaisedNotification[]): NotificationSeverity {
+  return items.reduce<NotificationSeverity>((most, n) => (RANK[n.severity] > RANK[most] ? n.severity : most), items[0].severity)
+}
+
 function announce(items: readonly RaisedNotification[], p: NotifierPlatform, deps: PushDeps): void {
   const onClick = (): void => {
     p.focusApp()
     deps.emit('notifications.openRequested', { at: new Date().toISOString() })
   }
   if (items.length <= 3) {
-    for (const n of items) p.showDesktop({ title: n.title, body: n.body ?? '', onClick })
+    for (const n of items) p.showDesktop({ title: n.title, body: n.body ?? '', severity: n.severity, onClick })
     return
   }
-  p.showDesktop({ title: `${items.length} new notifications`, body: `${items[0].title}, and ${items.length - 1} more. Open AETERNA CRM to go through them.`, onClick })
+  p.showDesktop({
+    title: `${items.length} new notifications`,
+    body: `${items[0].title}, and ${items.length - 1} more. Open AETERNA CRM to go through them.`,
+    severity: mostSevere(items),
+    onClick
+  })
 }
 
 /**
