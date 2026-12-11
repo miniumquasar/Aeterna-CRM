@@ -2022,7 +2022,7 @@ SQLite's own documentation says a live database must never be kept in such a fol
 |---|---|
 | A sync folder counts as `local`: no code names OneDrive, iCloud Drive, Dropbox or Google Drive. The database therefore opens there in WAL mode, as three files (`aeterna.db`, `-wal`, `-shm`) that are uploaded separately | `src/main/app/paths.ts:144-149`; `src/main/startup/database.ts:79` |
 | A database that arrives half-synced fails its check, is renamed aside, and **a new, empty database is started in its place**. The sync program then uploads the empty one to every PC | `src/main/db/connection.ts:275-295` |
-| A PC that finds a key file it can read and no database yet (the database has not arrived) also starts a new, empty practice | `src/main/db/key-file.ts:248-259` |
+| A PC that finds a key file it can read and no database yet (the database has not arrived) also starts a new, empty practice | `src/main/db/key-file.ts:258-269` *(10 Dec 2026, pass 350, R1)* Was: `src/main/db/key-file.ts:248-259`, before lane B of 9G moved the lines. |
 | The key file is in the data folder and is wrapped for one Windows account on one PC. A second PC cannot read it, asks for the recovery sheet, renames the first PC's key file aside and writes its own. The first PC then does the same, at every change of PC | `src/main/app/paths.ts:157`; `src/main/backup/unlock.ts:59-66` |
 | The lease that keeps a network share to one PC at a time is an ordinary file. In a sync folder it arrives late, "own" means "the same computer name", and a PC that finds its lease taken only writes a line in the log and stays open | `src/main/app/lease.ts:105`, `:111-121`, `:220-229` |
 | Every background job starts on every PC that opens the app, so two PCs would both call HMRC and both spend its single-use refresh token | `src/main/index.ts:255-258`; `src/main/integrations/hmrc/oauth/refresh.ts:5-7` |
@@ -2196,7 +2196,7 @@ A second PC whose pointer names the same cloud folder is stopped by its own guar
 
 ### 40.5 The audit log after a restore on another PC (*current* defect, fixed in stage 1)
 
-Restoring a backup on a second PC is offered today ("Moving to a new PC?", `src/renderer/src/components/recovery/RestoreOffer.tsx:17-19`). The restore never touches `audit-key.json` (nothing under `src/main/backup/` names it), so the new PC checks the practice's audit log with its own key and reports "Audit entry *n* was changed outside the app" for entries nobody changed (`src/main/access/audit-key.ts:142-157`; `src/main/access/audit.ts:338-339`). A scratch test of the audit module reproduced it. §44 gives the fix, and it lands before the first-run screen makes this path its first choice.
+Restoring a backup on a second PC is offered today ("Moving to a new PC?", `src/renderer/src/components/recovery/RestoreOffer.tsx:17-19`). The restore never touches `audit-key.json` (nothing under `src/main/backup/` names it), so the new PC checks the practice's audit log with its own key and reports "Audit entry *n* was changed outside the app" for entries nobody changed (`src/main/access/audit-key.ts:143-158`; `src/main/access/audit.ts:338-339`). A scratch test of the audit module reproduced it. §44 gives the fix, and it lands before the first-run screen makes this path its first choice. *(10 Dec 2026, pass 350, R1)* Was: `src/main/access/audit-key.ts:142-157`, before lane B of 9G moved the lines.
 
 ### 40.6 Backups in a cloud folder (safe today, with two rules)
 
@@ -2273,7 +2273,7 @@ The recovery key alone lets a PC *read*: nothing can prevent that for someone wh
 - The standard data folder, `~/Library/Application Support/AETERNA CRM`, is not synced by iCloud. `~/Desktop` and `~/Documents` are refused for a live database (§40.1).
 - "Optimise Mac Storage" replaces files with stubs. The app must treat a stub as "not arrived yet" and ask the person to keep the practice's folder downloaded.
 - OneDrive on a Mac lives under `~/Library/CloudStorage` and behaves like OneDrive on Windows. **Where Windows and Mac are mixed, OneDrive is the folder to use.**
-- Small things: the unlock message says "Windows account" (`src/main/db/key-file.ts:125`); stored documents' names must be valid on both systems. *(10 Dec 2026, P9.64, OD-132)* On a Mac the unlock message now reads: "The database key file (…) was protected by another Mac user account or another computer, or the Mac’s Keychain didn’t let this copy of the app read it, so it can’t be opened here. It has not been changed. Unlock the database with its recovery sheet." (`lockedKeyMessage()` in `src/main/db/key-file.ts`, its words from `src/main/app/os-words.ts`). Windows keeps its sentence, "another Windows account or another computer", byte for byte (`tests/main/app/os-words.test.ts`). The audit key's notice for the same refusal follows in P9.64a.
+- Small things: the unlock message says "Windows account" (`lockedKeyMessage()`, `src/main/db/key-file.ts:129-135`); stored documents' names must be valid on both systems. *(10 Dec 2026, P9.64, OD-132)* On a Mac the unlock message now reads: "The database key file (…) was protected by another Mac user account or another computer, or the Mac’s Keychain didn’t let this copy of the app read it, so it can’t be opened here. It has not been changed. Unlock the database with its recovery sheet." (`lockedKeyMessage()` in `src/main/db/key-file.ts`, its words from `src/main/app/os-words.ts`). Windows keeps its sentence, "another Windows account or another computer", byte for byte (`tests/main/app/os-words.test.ts`). The audit key's notice for the same refusal follows in P9.64a. *(10 Dec 2026, pass 350, R1)* Was: (`src/main/db/key-file.ts:125`), before lane B of 9G moved the lines.
 
 ---
 
@@ -2822,7 +2822,7 @@ In this order. Step 1 is taken first and thrown away if anyone signs in meanwhil
 
 Opening is synchronous and takes about a millisecond (§53.18). It does only this:
 
-1. reads the key file through the same key store as start-up (`readDatabaseKey`, `src/main/db/key-file.ts:95`);
+1. reads the key file through the same key store as start-up (`readDatabaseKey`, `src/main/db/key-file.ts:96`); *(10 Dec 2026, pass 350, R1)* Was: `src/main/db/key-file.ts:95`, before lane B of 9G moved the lines.
 2. checks the file is the one that was closed: the same size and modified time, and no new `-wal` beside it;
 3. opens it with `fileMustExist`, applies the key and the connection settings, registers the SQL functions (`reopenDatabase`, *proposed*, beside `openReadWrite` at `src/main/db/connection.ts:218-229`);
 4. checks the newest migration is the one remembered at closing;
@@ -3474,7 +3474,7 @@ P6.1, P6.2 and P6.2a are built: the pointer, the lease and no WAL on a network r
 | "This PC's own lease" means the same computer name | `lease.ts:92`, `:105` | P9.43 |
 | Freshness compares the other PC's clock with this one's | `lease.ts:106-107` | P9.44 |
 | The key file is in the root, so a second PC's unlock renames the first PC's key aside | `src/main/app/paths.ts:157`; `src/main/backup/unlock.ts:59-66` | P9.46 |
-| The audit key is in the root, sealed for one PC. Another PC can't unseal it, appends entries without the key, and the first PC then reports them as changed | `index.ts:177`; `src/main/access/audit-key.ts:122-128` | P9.52, P9.52a |
+| The audit key is in the root, sealed for one PC. Another PC can't unseal it, appends entries without the key, and the first PC then reports them as changed | `index.ts:177`; `src/main/access/audit-key.ts:123-129` *(10 Dec 2026, pass 350, R1)* Was: `src/main/access/audit-key.ts:122-128`, before lane B of 9G moved the lines. | P9.52, P9.52a |
 | A second PC's trial is forfeited, and the PCs spoil each other's licence copies | §56.6 | P9.47, P9.47a |
 | A share mounted on a Mac counts as local and gets WAL | `paths.ts:146` | P9.45 |
 | An older file put in place of the database isn't noticed | — | P9.53 |

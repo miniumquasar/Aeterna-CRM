@@ -16615,7 +16615,7 @@ Phase 6's data-folder tasks are 9D's and keep their ids in 6A: P6.3, P6.3a and P
   - Note: useAuditKey() takes an optional list of this PC's own stretches; with it verifyAuditChain() checks every link, the SHA-256 before any key and the MAC of this PC's stretches, reports each other stretch as { from, to, pc } (pc from its switch-over's after, null when none) and reads a listed id that isn't a switch-over as unkeyed; startNewKeyedStretch() can name the PC in its switch-over's after ({ pcId, pc }) for P9.52a and adds the stretch to the list. Targeted checks on bbd8d7e: typecheck (tsconfig.node.json) and eslint on the changed files pass; existing tests unedited; the tests, full test, build and smoke wait for the merge (finish-fast, 23 Nov 2026). Nothing passes the list yet (P9.52a).
 
 - [x] P9.52a Keep a network folder's audit key on this PC, and start a stretch at each new lease (behind the switch) — 229804f
-  - Why: §58.3; OD-108; GAP-26; §62 row 11. *Current:* the audit key is in the root, sealed for one PC (`src/main/index.ts:177`; `src/main/access/audit-key.ts:122-128`), so another PC can't unseal it, appends entries without the key, and the first PC then reports them as changed
+  - Why: §58.3; OD-108; GAP-26; §62 row 11. *Current:* the audit key is in the root, sealed for one PC (`src/main/index.ts:177`; `src/main/access/audit-key.ts:123-129`), so another PC can't unseal it, appends entries without the key, and the first PC then reports them as changed *(10 Dec 2026, pass 350, R1)* Was: `src/main/access/audit-key.ts:122-128`, before lane B of 9G moved the lines.
   - Files: `src/main/access/audit-key.ts`, `src/main/index.ts`, `tests/main/audit-key.test.ts`
   - Depends on: P9.52, P9.8a, P9.49, P9.40d
   - Acceptance:
