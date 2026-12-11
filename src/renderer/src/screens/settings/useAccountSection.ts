@@ -14,7 +14,12 @@
  *  - `account.setIdle` (Sign me out after): the practice's setting or a
  *    shorter one, with its toasts;
  *  - the second factor's four channels, through useTotpSetup() (drawn by
- *    TotpSetupView).
+ *    TotpSetupView);
+ *  - on a Mac only (isMac()), `touchId.setting` and `touchId.setChoice`:
+ *    Touch ID after the idle sign-out, the person's own choice on this Mac
+ *    (OD-133 (b), P9.68k). Shown only where macOS can ask; turning it on asks
+ *    for the password first (withReauth). Off a Mac neither channel is called
+ *    and `touchId` is null, so the section is as it was.
  * Both saves invalidate through ACCOUNT_QUERIES. Open People (partners only)
  * goes to Settings → People in place of this section. The password and idle
  * rules and the sign-in words come from `@shared/domain/auth`.
@@ -28,7 +33,9 @@ import { IDLE_CHOICES, MIN_PASSWORD_LENGTH, idleLabel, passwordProblem, signInFa
 import { ROLE_LABELS, type Role } from '@shared/domain/roles'
 import type { Channel } from '@shared/ipc/contract'
 import { toast } from '@renderer/stores/toast'
-import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
+import { errorMessage, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { isMac } from '@renderer/lib/platform'
 import { formatRelative } from '@renderer/lib/format'
 import { navigate } from '@renderer/stores/router'
 import { useTotpSetup, type TotpSetupState } from '@renderer/screens/security/useTotpSetup'
@@ -118,6 +125,14 @@ export interface AccountSignIn {
   note: string | null
 }
 
+/** Touch ID after the idle sign-out, on this Mac (OD-133 (b)). */
+export interface AccountTouchId {
+  on: boolean
+  /** Turns it on (after the password) or off. */
+  choose: (on: boolean) => void
+  saving: boolean
+}
+
 export interface AccountSectionReady {
   state: 'ready'
   you: AccountYou
@@ -125,6 +140,8 @@ export interface AccountSectionReady {
   /** The second factor at sign-in, for TotpSetupView. */
   totp: TotpSetupState
   idle: AccountIdleChoice
+  /** Only on a Mac where macOS can ask for Touch ID; null everywhere else (Windows included). */
+  touchId: AccountTouchId | null
   /** Your latest sign-ins, newest first. */
   signIns: AccountSignIn[]
 }
@@ -155,6 +172,19 @@ export function useAccountSection(): AccountSectionState {
       setErrors(err.field ? { [err.field]: err.message } : { form: err.message })
     }
   })
+  const mac = isMac()
+  const touch = useApiQuery('touchId.setting', undefined, { enabled: mac })
+  const setTouch = useApiMutation('touchId.setChoice', { invalidates: ['touchId.setting'] })
+  const chooseTouchId = async (on: boolean): Promise<void> => {
+    try {
+      const next = await withReauth(() => setTouch.mutateAsync({ on }), { action: on ? 'turn on Touch ID' : 'turn off Touch ID' })
+      toast.success(next.on ? 'Touch ID turned on for this Mac' : 'Touch ID turned off for this Mac', {
+        description: next.on ? 'After you’re signed out for being away, Touch ID can sign you back in. Your password always works too.' : 'Sign in with your password after a while away.'
+      })
+    } catch (err) {
+      if (!(err instanceof ReauthCancelled)) toast.error('That didn’t change', { description: errorMessage(err) })
+    }
+  }
   const save = useApiMutation('account.setIdle', {
     invalidates: ACCOUNT_QUERIES,
     onSuccess: (a) => void toast.success(`You’ll be signed out after ${idleLabel(a.idle.effectiveMinutes)} without use`),
@@ -215,6 +245,10 @@ export function useAccountSection(): AccountSectionState {
       saving: save.isPending,
       whoSets: partner ? 'The practice’s setting is in Settings → People.' : 'A partner sets the practice’s longest time.'
     },
+    touchId:
+      mac && touch.data?.available
+        ? { on: touch.data.on, choose: (on) => void chooseTouchId(on), saving: setTouch.isPending }
+        : null,
     signIns: a.recentSignIns.map((e) => ({
       id: e.id,
       at: e.at,

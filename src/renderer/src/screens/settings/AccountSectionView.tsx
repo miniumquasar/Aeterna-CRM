@@ -1,7 +1,9 @@
 /**
  * Settings → Your sign-in, drawn: who you are signed in as (with Open People
  * for a partner), Change your password, the second factor at sign-in
- * (TotpSetupView), When you step away, and your recent sign-ins. Visual only
+ * (TotpSetupView), When you step away, Touch ID on this Mac (only where the
+ * hook offers it, a Mac whose macOS can ask; OD-133 (b)), and your recent
+ * sign-ins. Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
  * does comes from useAccountSection(). Owned by the auth domain.
  */
@@ -10,10 +12,10 @@ import { CircleAlert, CircleCheck, KeyRound, LockKeyhole, ShieldOff, Timer, User
 import type { SignInOutcome } from '@shared/domain/auth'
 import type { Role } from '@shared/domain/roles'
 import { PasswordField } from '@renderer/components/session/PasswordField'
-import { Avatar, Field, GlassBadge, GlassButton, Select, type BadgeTone } from '@renderer/components/ui'
+import { Avatar, Field, GlassBadge, GlassButton, Select, Toggle, type BadgeTone } from '@renderer/components/ui'
 import { formatDateTime, formatRelative } from '@renderer/lib/format'
 import { TotpSetupView } from '@renderer/screens/security/TotpSetupView'
-import type { AccountIdleChoice, AccountPasswordForm, AccountSectionReady, AccountSignIn, AccountYou } from './useAccountSection'
+import type { AccountIdleChoice, AccountPasswordForm, AccountSectionReady, AccountSignIn, AccountTouchId, AccountYou } from './useAccountSection'
 
 const ROLE_TONE: Record<Role, BadgeTone> = { partner: 'accent', manager: 'info', staff: 'neutral' }
 
@@ -26,13 +28,14 @@ const OUTCOME_LOOK: Record<SignInOutcome, { icon: typeof CircleCheck; tone: stri
   access_off: { icon: ShieldOff, tone: 'text-danger' }
 }
 
-export function AccountSectionView({ you, password, totp, idle, signIns }: AccountSectionReady): JSX.Element {
+export function AccountSectionView({ you, password, totp, idle, touchId, signIns }: AccountSectionReady): JSX.Element {
   return (
     <div className="flex flex-col gap-6">
       <You {...you} />
       <ChangePassword {...password} />
       <TotpSetupView {...totp} />
       <IdleChoice {...idle} />
+      {touchId && <TouchIdChoice {...touchId} />}
       <RecentSignIns events={signIns} />
     </div>
   )
@@ -118,6 +121,21 @@ function IdleChoice({ value, options, choose, saving, whoSets }: AccountIdleChoi
         <Timer size={13} aria-hidden />
         {whoSets}
       </p>
+    </Block>
+  )
+}
+
+function TouchIdChoice({ on, choose, saving }: AccountTouchId): JSX.Element {
+  return (
+    <Block id="account-touch-id" title="Touch ID on this Mac" description="Only after you’re signed out for being away, and only for you, on this Mac. Your first sign-in always uses your password, and your password always works instead.">
+      <Toggle
+        checked={on}
+        onChange={choose}
+        disabled={saving}
+        label="Sign me back in with Touch ID"
+        description="Turning it on asks for your password first. Changes that need your password still ask for it."
+        className="max-w-2xl"
+      />
     </Block>
   )
 }
