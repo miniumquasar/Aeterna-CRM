@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-touch-id`, on `chore/merge-9g` (not yet merged; OD-134) with the integration branch at `54194ca` merged in; the app's code is as at `3f7655b` · **Last recorded pass:** 354, on `5fc6586` (the review of `feat/mac-touch-id`, before its repair; the last full check, 353 on `4ac5a96`, fails until OD-134; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-touch-id`, on `chore/merge-9g` (not yet merged; OD-134) with the integration branch at `54194ca` merged in; the app's code is as at `3f7655b` · **Last recorded pass:** 354, on `5fc6586` (the review of `feat/mac-touch-id`, repaired by P9.68m and P9.68n; the last full check, 353 on `4ac5a96`, fails until OD-134; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -17885,7 +17885,7 @@ Five branches in three worktrees, each cut from the integration branch after P9.
 - [ ] P9.69 The Mac Installer pass (the owner's M4 Max)
   - Why: 9G is proven only in an installed app on the owner's Mac (07 §56.5). A test here can't show the Keychain, Gatekeeper, notifications, the panel's colours or the opening size. Some checks can run on Linux against the built .app; the rest are the owner's on the Mac. Each needs a pass, fail or not-run result, and GAP-28 needs named checks to close.
   - Files: `docs/PASSES.md`, `docs/06_Plan.md`, `docs/HANDOVER.md`, `docs/01_PRD.md`, `docs/GAP_ANALYSIS.md`, `docs/07_Onboarding_Corrections.md` — documentation only (records)
-  - Depends on: P9.62b, P9.63c, P9.66b, P9.67d, P9.68c, P9.68f *(11 Dec 2026, P9.68f)* (was: without P9.68f) and P9.68l *(11 Dec 2026, P9.68l)* (was: without P9.68l), merged through chore/merge-9g into claude/aeterna-crm-build with the Close's passes recorded; the owner's Mac (A15's Mac half)
+  - Depends on: P9.62b, P9.63c, P9.66b, P9.67d, P9.68c, P9.68f *(11 Dec 2026, P9.68f)* (was: without P9.68f) and P9.68l to P9.68n *(11 Dec 2026, P9.68l to P9.68n)* (was: without them), merged through chore/merge-9g into claude/aeterna-crm-build with the Close's passes recorded; the owner's Mac (A15's Mac half)
   - Change:
     - A. The agent, on Linux, against the Close's dist:mac:linux build (already recorded as a Build pass):
       - quote mac-app-check's result ('no problems');
