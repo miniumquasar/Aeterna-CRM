@@ -3,12 +3,17 @@
  * cached result and nothing is evaluated. The header row is the first row
  * (within the first ten) that holds the key column, which copes with banner
  * rows such as the warning above the Credentials table.
+ *
+ * On a Mac the log gets how long reading the workbook took (P9.75a, M-074):
+ * measured first, so a read over 2 s can be moved off the main thread as a
+ * task of its own. No other system writes the line.
  */
 import { createHash } from 'node:crypto'
 import { createReadStream, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import ExcelJS from 'exceljs'
+import { log, type Logger } from '../../app/logger'
 import { UserFacingError } from '../../ipc/errors'
 import type { SourceFile } from './canonical'
 import type { CellValue } from './normalise'
@@ -35,16 +40,32 @@ export class WorkbookChangedError extends UserFacingError {
   }
 }
 
+/** Where a Mac's timing line goes and the system read on (P9.75a): the app's log and this system when left out. */
+export interface ReadTiming {
+  log?: Logger
+  platform?: NodeJS.Platform
+}
+
+/** The Mac's timing line for a workbook read (P9.75a): 'timing: workbook read 16 sheets in 1.3 s'. */
+export function workbookTimingLine(sheets: number, seconds: string): string {
+  return `timing: workbook read ${sheets.toLocaleString('en-GB')} sheet${sheets === 1 ? '' : 's'} in ${seconds} s`
+}
+
 /**
  * The workbook described by `file`, read once and hashed and parsed from that
  * one buffer, so the parse is always of the bytes whose SHA-256 it is held
  * under. Throws WorkbookChangedError when those bytes don't give `file.sha256`.
+ * On darwin only, a read that succeeds logs its timing line.
  */
-export async function readWorkbook(file: SourceFile): Promise<ExcelJS.Workbook> {
+export async function readWorkbook(file: SourceFile, timing: ReadTiming = {}): Promise<ExcelJS.Workbook> {
+  const started = performance.now()
   const bytes = await readFile(file.path)
   if (createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw new WorkbookChangedError()
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(bytes as unknown as ArrayBuffer)
+  if ((timing.platform ?? process.platform) === 'darwin') {
+    ;(timing.log ?? log().child('import')).info(workbookTimingLine(wb.worksheets.length, ((performance.now() - started) / 1000).toFixed(1)))
+  }
   return wb
 }
 

@@ -15,6 +15,8 @@ import { forgetWorkbook, masterWorkbook, type ExtractOptions } from '@main/impor
 import { commitPreviewed, describeFile, previewImport, undoImport, workbookLogins } from '@main/import/pipeline'
 import { attributeHeld, discardHeld } from '@main/import/held'
 import { HISTORY_AFTER_DAYS, TABLE_ORDER, project } from '@main/import/core/project'
+import { readWorkbook, WorkbookChangedError, workbookTimingLine } from '@main/import/core/xlsx'
+import { createMemoryLogger } from '@main/app/logger'
 import { addDays } from '@shared/domain/dates'
 import { SEALED } from '@main/records/clients'
 import { clearDeadlineFactSources, clearHeldPlanRecorders, openDeadlines, regenerateAllDeadlines } from '@main/records/compliance'
@@ -1741,4 +1743,39 @@ describe('the workbook’s conflicting-value findings name both values (P5.37aa)
     expect(JSON.stringify(ni)).not.toContain('AB654321C')
     expect(JSON.stringify(ni)).not.toContain('AB123456C')
   }, 60_000)
+})
+
+describe('the Mac’s timing line for the workbook read (P9.75a)', () => {
+  /** A logged line without its time: 'INFO [scope] message'. */
+  const untimed = (lines: string[]): string[] => lines.map((l) => l.slice(l.indexOf(' ') + 1))
+
+  it('on a Mac, logs how many sheets were read and how long it took, and reads the same workbook', async () => {
+    const file = await fixtureFile()
+    const log = createMemoryLogger()
+    const mac = await readWorkbook(file, { log, platform: 'darwin' })
+    const sheets = fixtureSheets().length
+    expect(mac.worksheets).toHaveLength(sheets)
+    expect(untimed(log.lines)).toHaveLength(1)
+    expect(untimed(log.lines)[0]).toMatch(new RegExp(`^INFO timing: workbook read ${sheets} sheets in \\d+\\.\\d s$`))
+    const windows = await readWorkbook(file, { log: createMemoryLogger(), platform: 'win32' })
+    expect(windows.worksheets.map((s) => [s.name, s.rowCount])).toEqual(mac.worksheets.map((s) => [s.name, s.rowCount]))
+  })
+
+  it('on Windows (and Linux) writes no line, and a changed file is refused with no line on a Mac either', async () => {
+    const file = await fixtureFile()
+    for (const platform of ['win32', 'linux'] as const) {
+      const log = createMemoryLogger()
+      await readWorkbook(file, { log, platform })
+      expect(log.lines).toEqual([])
+    }
+    const mac = createMemoryLogger()
+    await expect(readWorkbook({ ...file, sha256: '0'.repeat(64) }, { log: mac, platform: 'darwin' })).rejects.toBeInstanceOf(WorkbookChangedError)
+    expect(mac.lines).toEqual([])
+  })
+
+  it('words the line with thousands marked, one decimal place, and one sheet as one', () => {
+    expect(workbookTimingLine(16, '1.3')).toBe('timing: workbook read 16 sheets in 1.3 s')
+    expect(workbookTimingLine(1, '0.0')).toBe('timing: workbook read 1 sheet in 0.0 s')
+    expect(workbookTimingLine(1234, '4.2')).toBe('timing: workbook read 1,234 sheets in 4.2 s')
+  })
 })
