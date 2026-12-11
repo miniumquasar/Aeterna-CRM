@@ -189,9 +189,9 @@ export function regValue(out: string, value: string): string | null {
 
 /**
  * The maker and model: Windows through `reg.exe`, macOS through
- * `/usr/sbin/sysctl hw.model` by its absolute path, as verify.ts runs
- * `/usr/sbin/lsof` (the maker is Apple; no model table, OD-132); elsewhere,
- * or on a failure, nulls.
+ * `/usr/sbin/sysctl hw.model` by its absolute path, as
+ * integrations/assistant/verify.ts runs `/usr/sbin/lsof` (the maker is
+ * Apple; no model table, OD-132); elsewhere, or on a failure, nulls.
  */
 export function makerAndModel(platform: NodeJS.Platform, run: CommandRunner = runCommand): { maker: string | null; model: string | null } {
   try {

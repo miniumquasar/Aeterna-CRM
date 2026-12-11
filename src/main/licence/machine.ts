@@ -31,7 +31,7 @@ export function machineCodeBytes(machineId: string): Uint8Array {
 
 export interface MachineIdSources {
   reg?: RegRunner
-  /** Runs a program and returns what it printed (macOS `/usr/sbin/ioreg`, by its absolute path, as verify.ts runs `/usr/sbin/lsof`; P9.63a). */
+  /** Runs a program and returns what it printed (macOS `/usr/sbin/ioreg`, by its absolute path, as integrations/assistant/verify.ts runs `/usr/sbin/lsof`; P9.63a). */
   exec?: (file: string, args: string[]) => string
   readFile?: (path: string) => string
   names?: () => { host: string; user: string }
