@@ -338,6 +338,108 @@ describe('unlocking with the recovery sheet', () => {
   })
 })
 
+describe('the recovery sheet and a restore on Windows and a Mac without the key store (OD-141)', () => {
+  afterEach(() => useKeyProtector(null))
+
+  /** A key store for one account on one platform, sealing by reversing; `over` makes it unavailable or refuse. */
+  const keyStore = (platform: NodeJS.Platform, over: Partial<KeyProtector> = {}): KeyProtector => ({
+    platform,
+    available: () => true,
+    protect: (plain) => Buffer.from(`sealed:${[...plain].reverse().join('')}`, 'utf8'),
+    unprotect: (sealed) => [...sealed.toString('utf8').slice('sealed:'.length)].reverse().join(''),
+    ...over
+  })
+  const MESSAGE = { darwin: /the Mac’s Keychain.*choose Allow/, win32: /protected by Windows.*restart the PC/ } as const
+
+  for (const platform of ['win32', 'darwin'] as const) {
+    describe(platform, () => {
+      it('refuses the recovery sheet’s key, the key file as it was', () => {
+        const p = practice()
+        p.close()
+        rmSync(p.paths.keyFile)
+        writeFileSync(p.paths.keyFile, '{ not json')
+        const files = { database: p.paths.database, keyFile: p.paths.keyFile }
+        const typed = recoveryGroups(KEY).join(' ')
+
+        useKeyProtector(keyStore(platform, { available: () => false }))
+        expect(() => unlockWithSheet(files, typed, 'unreadable_key')).toThrow(UnlockRefused)
+        expect(() => unlockWithSheet(files, typed, 'unreadable_key')).toThrow(MESSAGE[platform])
+        expect(readFileSync(p.paths.keyFile, 'utf8')).toBe('{ not json')
+        expect(readdirSync(p.paths.root).filter((f) => f.startsWith('database-key.json'))).toEqual(['database-key.json'])
+
+        // A key store that is there but won't seal: the file set aside goes back.
+        useKeyProtector(keyStore(platform, { protect: () => { throw new Error('the user denied access') } }))
+        expect(() => unlockWithSheet(files, typed, 'unreadable_key')).toThrow(MESSAGE[platform])
+        expect(readFileSync(p.paths.keyFile, 'utf8')).toBe('{ not json')
+        expect(readdirSync(p.paths.root).filter((f) => f.startsWith('database-key.json'))).toEqual(['database-key.json'])
+
+        // With the key store, the unlock goes through and the key is written sealed.
+        useKeyProtector(keyStore(platform))
+        expect(unlockWithSheet(files, typed, 'unreadable_key').key).toBe(KEY)
+        expect(readFileSync(p.paths.keyFile, 'utf8')).not.toContain(KEY)
+        expect(readDatabaseKey(p.paths.keyFile)).toBe(KEY)
+      })
+
+      it('leaves a restore that changes the key waiting, nothing moved, and makes it at the next start with the key store', async () => {
+        const old = practice()
+        const made = await makeBackup(
+          { db: old.db, dbPath: old.paths.database, docsDir: old.paths.documents, workDir: join(old.paths.root, 'w'), databaseKey: KEY, appVersion: '1.0.0', fileName: namedFor(null), now: () => new Date() },
+          old.paths.backups,
+          { kind: 'manual', actor: actorFor('partner'), note: null }
+        )
+        const pc = practice(OTHER_KEY, { users: false })
+        await stageRestore(made.path, KEY, { dataDir: pc.paths.root, docsDir: pc.paths.documents, writeKey: true, actor: actorFor('partner'), now: new Date() })
+        pc.close()
+        const before = readdirSync(pc.paths.root).sort()
+        const keyBefore = readFileSync(pc.paths.keyFile)
+        const paths = { root: pc.paths.root, database: pc.paths.database, keyFile: pc.paths.keyFile, documents: pc.paths.documents }
+
+        useKeyProtector(keyStore(platform, { available: () => false }))
+        const waiting = applyStagedRestore(paths, new Date('2026-12-11T10:00:00Z'))
+        expect(waiting).toMatchObject({ restored: false, level: 'warning' })
+        expect(waiting.notice).toMatch(/is waiting, and nothing has been changed/)
+        expect(waiting.notice).toMatch(MESSAGE[platform])
+        expect(waiting.notice).toMatch(/tried again at the next start/)
+        expect(readdirSync(pc.paths.root).sort()).toEqual(before)
+        expect(readFileSync(pc.paths.keyFile).equals(keyBefore)).toBe(true)
+        expect(existsSync(restoreMarkerPath(pc.paths.root))).toBe(true)
+
+        // The key store there but refusing to seal: everything put back, and the notice says why.
+        useKeyProtector(keyStore(platform, { protect: () => { throw new Error('the user denied access') } }))
+        const refused = applyStagedRestore(paths, new Date('2026-12-11T10:05:00Z'))
+        expect(refused).toMatchObject({ restored: false, level: 'warning' })
+        expect(refused.notice).toMatch(/didn’t work, so the database is as it was before/)
+        expect(refused.notice).toMatch(MESSAGE[platform])
+        expect(readFileSync(pc.paths.keyFile).equals(keyBefore)).toBe(true)
+        expect(readDatabaseKey(pc.paths.keyFile)).toBe(OTHER_KEY)
+        expect(readdirSync(pc.paths.root).some((f) => f.startsWith('database-key.json.before-restore-'))).toBe(false)
+
+        // Staged again, and the next start has the key store: the restore goes through with the key sealed.
+        await stageRestore(made.path, KEY, { dataDir: pc.paths.root, docsDir: pc.paths.documents, writeKey: true, actor: actorFor('partner'), now: new Date() })
+        useKeyProtector(keyStore(platform, { available: () => false }))
+        expect(applyStagedRestore(paths, new Date('2026-12-11T10:10:00Z')).restored).toBe(false)
+        useKeyProtector(keyStore(platform))
+        expect(applyStagedRestore(paths, new Date('2026-12-11T10:15:00Z')).restored).toBe(true)
+        expect(readFileSync(pc.paths.keyFile, 'utf8')).not.toContain(KEY)
+        expect(readDatabaseKey(pc.paths.keyFile)).toBe(KEY)
+      })
+    })
+  }
+
+  it('keeps a restore that keeps the key going through without the key store', async () => {
+    const p = practice()
+    const made = await makeBackup(
+      { db: p.db, dbPath: p.paths.database, docsDir: p.paths.documents, workDir: join(p.paths.root, 'w'), databaseKey: KEY, appVersion: '1.0.0', fileName: namedFor(null), now: () => new Date() },
+      p.paths.backups,
+      { kind: 'manual', actor: actorFor('partner'), note: null }
+    )
+    await stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: actorFor('partner'), now: new Date() })
+    p.close()
+    useKeyProtector(keyStore('darwin', { available: () => false }))
+    expect(applyStagedRestore({ root: p.paths.root, database: p.paths.database, keyFile: p.paths.keyFile, documents: p.paths.documents }).restored).toBe(true)
+  })
+})
+
 describe('the daily schedule', () => {
   const at = (d: number, h: number, m = 0): Date => new Date(2026, 9, d, h, m)
   const daily = { automatic: true, time: '12:30' }

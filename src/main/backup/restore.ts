@@ -44,7 +44,7 @@ import { recordChange, type SystemActor } from '../access/audit'
 import { AUDIT_KEY_FILE, setAuditKeyAsideAfterRestore } from '../access/audit-key'
 import { nullLogger } from '../app/logger'
 import type { Db } from '../db/connection'
-import { isDatabaseKey, readDatabaseKey, writeDatabaseKey } from '../db/key-file'
+import { isDatabaseKey, keyProtectionProblem, KeyNotProtectedError, readDatabaseKey, writeDatabaseKey } from '../db/key-file'
 import { migrate } from '../db/migrate'
 import { MIGRATIONS } from '../db/migrations'
 import { keyFingerprint } from '../security/recovery-sheet'
@@ -619,6 +619,15 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
     }
     const currentKey = readKey(keyFile)
     const changingKey = !!newKey && newKey !== currentKey
+    // On Windows and a Mac a new key is written only protected (OD-141): without the key store, nothing moves and the restore waits.
+    const unprotected = changingKey ? keyProtectionProblem() : null
+    if (unprotected) {
+      return {
+        restored: false,
+        level: 'warning',
+        notice: `The restore of ${m.fileName} is waiting, and nothing has been changed. ${unprotected.message} It is tried again at the next start.`
+      }
+    }
     const safety = unused(join(dirname(dbPath), `aeterna.before-restore-${stamp}`), '.db')
     const keyAside = changingKey && existsSync(keyFile) ? unused(`${keyFile}.before-restore-${stamp}`, '') : null
     const hadDb = existsSync(dbPath) || existsSync(`${dbPath}-wal`)
@@ -637,6 +646,10 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
         putBack(hadDb ? safety : null, keyAside)
       } catch {
         // What could be put back has been.
+      }
+      if (err instanceof KeyNotProtectedError) {
+        cancelStagedRestore(root)
+        return { restored: false, level: 'warning', notice: `The restore of ${m.fileName} didn’t work, so the database is as it was before. ${err.message}` }
       }
       return failed(err instanceof Error && err.message.startsWith('the restored') ? err.message : 'a file couldn’t be moved')
     }
