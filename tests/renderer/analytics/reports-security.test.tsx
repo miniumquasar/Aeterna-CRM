@@ -352,7 +352,7 @@ describe('Security → Overview: the Mac’s disk-encryption tile (P9.76f)', () 
     expect(tileOrder()).toEqual(['security-database', 'security-disk', 'security-licence', 'security-backups', 'security-recovery', 'security-vault', 'security-audit'])
   })
 
-  it('draws FileVault on as in order, and an unread FileVault as not in use', async () => {
+  it('draws FileVault on as in order, and an unread FileVault as couldn’t be read, not as not in use (P9.76p)', async () => {
     installBridge({ 'security.overview': () => ok(overview({ disk: { tone: 'ok', text: 'FileVault is on.' } })), 'security.signIns': () => ok(SIGN_INS) })
     const { unmount } = renderWithApp(<OverviewTab />)
     expect(within(await screen.findByTestId('security-disk')).getByText('In order')).toBeTruthy()
@@ -360,7 +360,14 @@ describe('Security → Overview: the Mac’s disk-encryption tile (P9.76f)', () 
 
     installBridge({ 'security.overview': () => ok(overview({ disk: { tone: 'off', text: 'FileVault couldn’t be read.' } })), 'security.signIns': () => ok(SIGN_INS) })
     renderWithApp(<OverviewTab />)
-    expect(within(await screen.findByTestId('security-disk')).getByText('Not in use')).toBeTruthy()
+    const unread = await screen.findByTestId('security-disk')
+    expect(within(unread).getByText('Couldn’t be read')).toBeTruthy()
+    expect(within(unread).queryByText('Not in use')).toBeNull()
+    // The tone is still 'off': the muted dot, and nothing at the top asks for a look.
+    expect(unread.querySelector('.bg-fg-subtle')).not.toBeNull()
+    expect(screen.getByTestId('security-attention').textContent).toBe(overview().attention)
+    // Every other tile keeps its tone's words: the vault is still 'Not in use'.
+    expect(within(screen.getByTestId('security-vault')).getByText('Not in use')).toBeTruthy()
   })
 
   it('Windows proof: without a disk key the tiles draw exactly as before (snapshot taken before the tile was added)', async () => {

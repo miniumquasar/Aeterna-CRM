@@ -31,7 +31,14 @@ export type OverviewTabViewProps = OverviewTabState & OverviewTabSlots
 const TONE_DOT: Record<SecurityTone, string> = { ok: 'bg-success', attention: 'bg-warning', problem: 'bg-danger', off: 'bg-fg-subtle' }
 const TONE_TEXT: Record<SecurityTone, string> = { ok: 'text-success', attention: 'text-warning', problem: 'text-danger', off: 'text-fg-muted' }
 
-function Tile({ icon: Icon, title, tone, text, children, testId }: { icon: LucideIcon; title: string; tone: SecurityTone; text: string; children?: ReactNode; testId?: string }): JSX.Element {
+/**
+ * The disk tile's badge when its tone is 'off': the main process gives that tone only when whether FileVault is on
+ * couldn't be read (records/analytics/security.ts, P9.76e), so the tone's own words ('Not in use') would say it is off
+ * (P9.76p, pass 361). The tone stays 'off', so an unread FileVault still asks for no look.
+ */
+const DISK_UNREAD_BADGE = 'Couldn’t be read'
+
+function Tile({ icon: Icon, title, tone, text, badge, children, testId }: { icon: LucideIcon; title: string; tone: SecurityTone; text: string; badge?: string; children?: ReactNode; testId?: string }): JSX.Element {
   return (
     <GlassPanel as="section" padding="sm" aria-label={title} className="flex min-h-[9rem] flex-col" data-testid={testId}>
       <div className="flex items-center gap-2 text-[13px] font-medium text-fg-muted">
@@ -39,7 +46,7 @@ function Tile({ icon: Icon, title, tone, text, children, testId }: { icon: Lucid
         {title}
         <span className="ml-auto flex items-center gap-1.5">
           <span className={cx('h-2 w-2 rounded-full', TONE_DOT[tone])} aria-hidden />
-          <span className={cx('text-[11px] font-medium', TONE_TEXT[tone])}>{SECURITY_TONE_WORDS[tone]}</span>
+          <span className={cx('text-[11px] font-medium', TONE_TEXT[tone])}>{badge ?? SECURITY_TONE_WORDS[tone]}</span>
         </span>
       </div>
       <p className="mt-2 flex-1 text-sm leading-5 text-fg">{text}</p>
@@ -101,8 +108,9 @@ export function OverviewTabView({ manager, partner, read, links, recoveryActions
           )}
         </Tile>
         {/* The Mac's disk encryption (FileVault, P9.76f): the main process sends it on a Mac only, so off a Mac
-            nothing is drawn here. Advice only: its words say where to look, and it offers no button. */}
-        {o.disk && <Tile testId="security-disk" icon={Lock} title="Disk encryption" tone={o.disk.tone} text={o.disk.text} />}
+            nothing is drawn here. Advice only: its words say where to look, and it offers no button. An unread FileVault
+            ('off') is badged as unread, not as not in use (P9.76p). */}
+        {o.disk && <Tile testId="security-disk" icon={Lock} title="Disk encryption" tone={o.disk.tone} text={o.disk.text} badge={o.disk.tone === 'off' ? DISK_UNREAD_BADGE : undefined} />}
         <Tile testId="security-licence" icon={KeyRound} title="Licence" tone={o.licence.tone} text={o.licence.text}>
           <GlassButton size="sm" onClick={links.openLicence}>
             Open Licence
