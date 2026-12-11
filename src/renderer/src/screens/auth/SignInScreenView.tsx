@@ -3,13 +3,15 @@
  * card with the firm's name; clear answers when something stops it, a Caps
  * Lock note and Show password from PasswordField; why the person was signed
  * out; Forgotten your password? and I have an invitation code; and the line
- * while the practice's data is closed, 07 §53.10), or the step the mode
+ * while the practice's data is closed, 07 §53.10; on a Mac after the idle
+ * sign-out, Use Touch ID beside Sign in when the hook offers it, OD-133 (b)),
+ * or the step the mode
  * names: the code from the authenticator app, a password of their own, or
  * joining with an invitation code. Visual only (CLAUDE.md, State Separation;
  * 03_UI_Spec §7.1): everything it shows and does comes from useSignInScreen().
  * Owned by the auth domain.
  */
-import { CircleAlert, Clock3, Info, KeyRound, LockKeyhole, LogIn, MailOpen, ShieldOff, TriangleAlert, UserX } from 'lucide-react'
+import { CircleAlert, Clock3, FingerprintPattern, Info, KeyRound, LockKeyhole, LogIn, MailOpen, ShieldOff, TriangleAlert, UserX } from 'lucide-react'
 import type { PracticeDataStatus } from '@shared/contracts/auth'
 import { idleLabel, PRACTICE_DATA_CLOSED } from '@shared/domain/auth'
 import { formatInstant } from '@shared/domain/dates'
@@ -141,9 +143,14 @@ function SignInCardView({ firmName, usernameRef, passwordRef, ...s }: SignInCard
             Ask a partner at your practice to set a temporary password for you in Settings → People. You’ll choose your own as soon as you sign in with it.
           </p>
         )}
-        <GlassButton type="submit" variant="primary" size="lg" icon={LogIn} loading={s.submitting} fullWidth className="mt-1">
+        <GlassButton type="submit" variant="primary" size="lg" icon={LogIn} loading={s.submitting} disabled={s.touchId?.pending} fullWidth className="mt-1">
           Sign in
         </GlassButton>
+        {s.touchId && (
+          <GlassButton size="lg" icon={FingerprintPattern} loading={s.touchId.pending} disabled={s.submitting} fullWidth onClick={s.touchId.use} data-testid="sign-in-touch-id">
+            Use Touch ID
+          </GlassButton>
+        )}
       </form>
       {dataLine && (
         <p

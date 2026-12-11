@@ -286,6 +286,21 @@ Lines 21 to 30 *(11 Dec 2026, P9.68f)*, for the owner's update of 10 Dec 2026, h
 30. **HMRC with two screens**, only if the sandbox secrets are set: the Test Fraud Prevention Headers API once with two screens attached.
     *Pass if:* no errors, and the screens header lists both.
 
+Lines 31 to 36 *(11 Dec 2026, P9.68l)*: Touch ID after the idle sign-out (OD-133 (b)), on a test database only, as line 5. On a Mac without Touch ID, 31 to 35 are *not run* and 36 is the result. None holds GAP-28 open. Was: the checklist ended at line 30.
+
+31. **Turn Touch ID on** in Settings → Your sign-in → *Touch ID on this Mac*.
+    *Pass if:* it starts off; turning it on asks for the password (unless typed in the last few minutes); the audit log records it.
+32. **Touch ID after the idle sign-out.** Set the idle time to its shortest and wait.
+    *Pass if:* the card shows **Use Touch ID** under **Sign in**; macOS's sheet reads "AETERNA CRM is trying to sign you back in after a while without use."; a fingerprint signs the same person in, and Your recent sign-ins shows "Touch ID, after the idle sign-out".
+33. **Cancel, and a wrong finger.**
+    *Pass if:* the card says "Touch ID didn’t sign you in. Enter your password to carry on.", the password box has the focus, and the password works.
+34. **Where it never shows.** The first sign-in after reopening the app; after **Sign out**; the closed data's unlock window; another person who hasn't turned it on.
+    *Pass if:* no **Use Touch ID** in any of them.
+35. **Turn it off.**
+    *Pass if:* no password is asked, and the next idle sign-out shows no **Use Touch ID**.
+36. **No Touch ID to hand** (lid closed on an external display without a Touch ID keyboard, or a Mac without Touch ID).
+    *Pass if:* no *Touch ID on this Mac* block or no **Use Touch ID**, and the password signs in as before.
+
 ### The P3 values the colour check expects
 
 On a Mac with a wide-gamut display the app shows the four status tones in Display P3 where sRGB clips them, at the same brightness and hue (OD-132 (8); `03_UI_Spec.md` §2.9). The table is for the default palette, Burgundy. "Reads" is what Digital Colour Meter shows in *Display in P3* as decimal values; "if not lifted" is what the plain sRGB colour would read there, so a reading in that column is a fail. A reading within 3 of the expected one on each channel is a match: measure a flat area (a button's fill, or the thickest stroke of large text), because the edges of small text are blended with what is behind them.

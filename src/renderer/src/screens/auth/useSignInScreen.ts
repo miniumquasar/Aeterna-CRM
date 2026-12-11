@@ -11,6 +11,13 @@
  *    a temporary password or a second factor moves on to its step, a refusal
  *    empties the password and focuses the box it is about.
  *
+ * On a Mac only (isMac(), asked in the body), after the idle sign-out (the
+ * `idle` notice): `touchId.offer` says whether this window's person may be
+ * signed back in with Touch ID, and `touchId.signIn` asks macOS for it
+ * (OD-133 (b), P9.68l). A refusal (cancelled, failed, no longer offered)
+ * shows as the form's problem and focuses the password, which always works.
+ * Never on the first sign-in, and off a Mac neither channel is called.
+ *
  * Also here: the username last used on this PC, why the person was signed
  * out (shown until a problem replaces it), the Forgotten your password? help
  * and the line while the practice's data is closed (07 §53.10). Coming back
@@ -23,6 +30,7 @@
 import { useRef, useState, type RefObject } from 'react'
 import type { AuthStatus, PasswordChangeNeeded, PracticeDataStatus, SecondFactorNeeded } from '@shared/contracts/auth'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { isMac } from '@renderer/lib/platform'
 import { lastUsername, rememberUsername, setSignOutNotice, useSignOutNotice, type SignOutNotice } from '@renderer/stores/session'
 
 /** Why the person was signed out, for the presenter (which imports no store). */
@@ -60,6 +68,8 @@ export interface SignInCardState {
   notice: SignOutNotice | null
   /** Only while the practice's data is closed. */
   practiceData: PracticeDataStatus | undefined
+  /** Use Touch ID beside the password: only on a Mac, after the idle sign-out, for a person who turned it on; null everywhere else. */
+  touchId: { use: () => void; pending: boolean } | null
   helpOpen: boolean
   toggleHelp: () => void
   submit: () => void
@@ -113,6 +123,21 @@ export function useSignInScreen(status: AuthStatus): SignInScreenState {
     }
   })
 
+  // Touch ID after the idle sign-out, on a Mac only (OD-133 (b)).
+  const touchIdAsked = isMac() && notice?.kind === 'idle' && mode.kind === 'signIn'
+  const touchOffer = useApiQuery('touchId.offer', undefined, { enabled: touchIdAsked, staleTime: 0, retry: false })
+  const touch = useApiMutation('touchId.signIn', {
+    invalidates: ['auth.status'],
+    onSuccess: (data) => {
+      if (data.actor) rememberUsername(data.actor.username)
+      setSignOutNotice(null)
+    },
+    onError: (err) => {
+      setProblem({ code: err.code, message: err.message, field: err.field })
+      passwordRef.current?.focus()
+    }
+  })
+
   const submit = (): void => {
     const name = username.trim()
     if (!name || !password) {
@@ -156,6 +181,16 @@ export function useSignInScreen(status: AuthStatus): SignInScreenState {
       blocked,
       notice: notice && !problem ? notice : null,
       practiceData: status.practiceData,
+      touchId:
+        touchIdAsked && touchOffer.data?.offer
+          ? {
+              use: () => {
+                setProblem(null)
+                touch.mutate(undefined)
+              },
+              pending: touch.isPending
+            }
+          : null,
       helpOpen,
       toggleHelp: () => setHelpOpen((o) => !o),
       submit,

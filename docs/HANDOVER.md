@@ -154,7 +154,7 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 | A fixed exceljs release (OD-134, the owner's choice on 11 Dec 2026) | Every merge that needs a *Full check*; first, block 9G's `chore/merge-9g` (at `991ba2e`, finished and pushed; pass 353 records its failing Full check) | exceljs released with unzipper 0.12.4 or later; then the Full check again, both builds, and 9G's merge and audit. If none comes, the owner's other choices stand open: an npm override of unzipper, or replacing exceljs |
 | The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*) |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E, 9F and 9H, Phase 10's host (none filed); 9G has it (OD-132) | His yes, recorded under OD-113. (9 Dec 2026.) Was: "9C, the cloud gate, 9E onward, Phase 10's host (none filed)" |
-| OD-123, OD-125 to OD-130 and OD-133 | Nothing waits on them (on OD-133, only the parked Touch ID row) | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them" |
+| OD-123 and OD-125 to OD-130 | Nothing waits on them | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them". *(11 Dec 2026, P9.68h–P9.68l)* Was: "OD-123, OD-125 to OD-130 and OD-133", "(on OD-133, only the parked Touch ID row)": the owner chose OD-133 (b) on 11 Dec 2026 |
 | GitHub's billing, or the owner's Windows PC (OD-131) | Runs on GitHub: the installer and release CI (P4.31, P4.32), *Windows acceptance*, P8.96 | The payment fixed, or the checks and `npm run dist:win` on his PC (`RELEASING.md` §2) |
 | A19, partly done: the share link deleted (6 December) | No task; a possible breach report for the practice | The owner's check of the conversation and of the release-plan artifact's sharing, recorded (`06_Plan.md`, A19) |
 | A20, the repository's settings | No task yet; the `release` environment's code task is filed once it exists | Dependabot alerts and *Keep my email addresses private* now; the rest only with a paid plan or a public repository (`06_Plan.md`, A20) |
@@ -211,7 +211,7 @@ The open stage steps (*Build order* → *Owner actions and stage steps*):
 ## Block 9G: the Mac app (from 9 December 2026)
 
 On 9 December 2026 the owner wrote: "keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements", then "This is a m4 max macbook, recognise this macbook".
-OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Touch ID on the Mac, is open (`06_Plan.md`, *Owner decisions needed*).
+OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Touch ID on the Mac, was decided (b) by the owner on 11 Dec 2026: Touch ID signs the same person back in after the idle sign-out only, per person and opt-in on that Mac, never for the first sign-in or the database key, the password always working instead; built on `feat/mac-touch-id` as P9.68h to P9.68l (cut from `chore/merge-9g` with the integration branch merged in, pushed, not merged; it merges with 9G once OD-134 lets a Full check pass), and checked by the owner in P9.69's lines (31) to (36). *(11 Dec 2026, P9.68l)* Was: "OD-133, Touch ID on the Mac, is open (`06_Plan.md`, *Owner decisions needed*)."
 
 - **What 9G is:** one app for Apple silicon (arm64), with no Intel and no universal build, signed ad hoc until A13. It recognises the Mac and its displays at run time through Electron
   (`screen.getAllDisplays()`, `screen.getDisplayNearestPoint()`, `process.getSystemVersion()`), never through a table of models: the owner's MacBook Pro with M4 Max,
@@ -256,7 +256,7 @@ OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Tou
   the session sends him." and "No session downloads, builds or runs a signing tool, or runs a Mac binary."
 - **What the owner does for 9G:** take the app one of those two ways; on a downloaded copy's first open, System Settings → Privacy & Security → Open Anyway, once; after each update, Always Allow
   when macOS asks for "AETERNA CRM Safe Storage" (denying it locks the database until its recovery sheet is used); allow notifications and say whether they appear; run P9.69's checklist
-  on the built-in panel and the Pro Display XDR (*(11 Dec 2026, P9.68f)* on the built-in panel and any external display connected, lines needing one "not run" without it; was "and the Pro Display XDR"); send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; OD-133 when he chooses.
+  on the built-in panel and the Pro Display XDR (*(11 Dec 2026, P9.68f)* on the built-in panel and any external display connected, lines needing one "not run" without it; was "and the Pro Display XDR"); send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; Touch ID's lines (31) to (36) of P9.69 once `feat/mac-touch-id` is in his build (*(11 Dec 2026, P9.68l)* was "OD-133 when he chooses").
   Optional, and his decision alone: allow a signing tool in a Claude Code session's permissions on the Mac if he wants that session to run `npm run dist:mac`, which signs;
   until then, that build and the tarball's `codesign` step stay his (9 Dec 2026, pass 347, R1).
 - **Drift in `CLAUDE.md` and `.cursorrules`:** neither has P9.40d's 9D wording. P9.40d's commit `3aeee38` widened their third exception to 9D ("decided by the owner on 16 November 2026 and widened on 24 November 2026"),
@@ -284,7 +284,7 @@ Each open question, and where it is recorded:
 - OD-125 to OD-129 were raised by the audit of 6 December 2026 at `5420433` (pass 325), and OD-130 by the public-exposure audit (pass 331).
   Nothing waits on any of them; until he answers, the app works as built and the folder stays.
   Since pass 329 each is named as open in the documents its row gives under *Record in*, and OD-128 and OD-129 cite `04_TRD.md` §10.4 and US-BAK-02 as what asks for them.
-- **OD-133**, Touch ID on the Mac (9 December 2026, from 9G's design): whether it may unlock the app after the idle lock, or also confirm a partner's action, and how it falls back to the password.
+- **OD-133**, Touch ID on the Mac (9 December 2026, from 9G's design): whether it may unlock the app after the idle lock, or also confirm a partner's action, and how it falls back to the password. *(11 Dec 2026)* Decided (b) by the owner: after the idle lock only, per person and opt-in, the password always instead; built as P9.68h to P9.68l. Was: open.
   The row recommends (a), not now, until A13, because an ad hoc signature changes with every build. Nothing waits on it; the parked Touch ID row in `06_Plan.md` waits for his answer.
 
 ## The public interval (6 December 2026)
@@ -522,7 +522,7 @@ Merged on 7 December with pass 341's records, documents only: `fix/local-checks-
 `ci/local-checks-semgrep` is no longer checked out in any worktree (7 Dec 2026).
 `p4-b` now holds `ci/full-check-audits`, merged on 7 December after pass 344, so safe to delete, on GitHub and here (not deleted). (7 Dec 2026, merged.) Was: "not yet merged".
 
-**Decisions.** Every decision-table row but OD-123, OD-125 to OD-130 and OD-133 is decided (*Questions for the owner*).
+**Decisions.** Every decision-table row but OD-123 and OD-125 to OD-130 is decided (*Questions for the owner*). *(11 Dec 2026, P9.68l)* Was: "but OD-123, OD-125 to OD-130 and OD-133" (OD-133 (b) decided that day).
 OD-54 was signed off on 23 November 2026 (A17), the owner said yes to block 9D on 24 November 2026 (OD-113), and to block 9G on 9 December 2026 (OD-132).
 (9 Dec 2026, pass 347, R3.) Was: "Every decision-table row but OD-123 and OD-125 to OD-130 is decided" and "and the owner said yes to block 9D on 24 November 2026 (OD-113)."
 

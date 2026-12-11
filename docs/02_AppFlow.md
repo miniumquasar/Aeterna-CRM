@@ -364,6 +364,7 @@ stateDiagram-v2
     state "Enter your password again" as Reauth
     state "Protected action runs" as Protected
     SignIn --> Active: auth.signIn ok
+    SignIn --> Active: Use Touch ID (a Mac, after the idle sign-out only; touchId.signIn ok)
     SignIn --> NewPw: password is temporary
     NewPw --> Active: auth.completePasswordChange
     NewPw --> SignIn: Back
@@ -394,6 +395,7 @@ stateDiagram-v2
 | Empty fields | "Enter your username and password." on the empty field | current |
 | Refusals | `locked` → warning notice; `forbidden` → danger notice; field errors under the field; other errors as an alert line. Lock after `LOCK_AFTER_FAILURES` = 5, warning from `WARN_FROM_FAILURE` = 3; the only partner's lock lifts after `SELF_UNLOCK_MINUTES` = 15 | current |
 | Why signed out | `idle`: "You were signed out after {n} without use. Sign in to carry on."; `locked`: "You were signed out after too many wrong passwords, and the account is locked. A partner can unlock it in Settings → People."; `access_removed`: "You were signed out because your access was turned off."; `expired`: "Your session ended. Sign in again to carry on." | current |
+| Use Touch ID (a Mac only; OD-133 (b), P9.68l, 11 Dec 2026) | Under **Sign in**, a secondary **Use Touch ID** button, only on a Mac (`isMac()`), only while the `idle` notice shows, and only when `touchId.offer` answers `{ offer: true }`: this window's own session ended by the idle sign-out within 8 hours, its person turned Touch ID on for themselves on this Mac, the account is still usable, and macOS can ask (`04_TRD.md` §8.4a). It calls `touchId.signIn`; macOS shows "AETERNA CRM is trying to sign you back in after a while without use." Success signs the same person in (`auth.status` invalidated, the notice cleared); a cancel, a failure or a refusal shows its sentence as the form's alert ("Touch ID didn’t sign you in. Enter your password to carry on.") and focuses the password, which always works. Never on the first sign-in of a run; on Windows and Linux the card is as before and neither channel is called | current |
 | Forgotten your password? | Toggles "Ask a partner at your practice to set a temporary password for you in Settings → People. …" | current |
 | Temporary password | `auth.signIn` returns `passwordChange` → `NewPasswordForm` → `auth.completePasswordChange` | current |
 | Second factor (C13.5c, P8.95c) | When the person's second factor is on, `auth.signIn` returns `secondFactor` and starts no session → "Enter your code" card (the person's name as eyebrow; one *Code* box, `TOTP_DIGITS` = 6 digits; "Lost your phone? A partner can turn your second factor off in Settings → People.") → `auth.signIn` again with the password and the code (`useSecondFactorSignIn`, `screens/security/useTotpSetup.ts`). A wrong or used code is shown under the box; the lock counts wrong codes like wrong passwords, and `locked` or `forbidden` shows the notice and stops the step. *Back to the sign-in page* returns to the password | current |
