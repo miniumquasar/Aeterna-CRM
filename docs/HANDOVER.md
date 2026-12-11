@@ -151,6 +151,7 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 | A4 (a), SDST's answer | P8.99, then P8.1b | The letter in `docs/hmrc/A4-SDST-LETTER.md` sent and answered |
 | The first practice, when the owner starts one | S4.5 and S4.7 (S4.6 is ticked); S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
 | A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59, after P9.69 | The owner's Installer pass with two PCs and his Mac on the NAS. (9 Dec 2026, OD-132.) Was: "P9.59", "The owner's Installer pass with two PCs on the NAS" |
+| A fixed exceljs release (OD-134, the owner's choice on 11 Dec 2026) | Every merge that needs a *Full check*; first, block 9G's `chore/merge-9g` (at `991ba2e`, finished and pushed; pass 353 records its failing Full check) | exceljs released with unzipper 0.12.4 or later; then the Full check again, both builds, and 9G's merge and audit. If none comes, the owner's other choices stand open: an npm override of unzipper, or replacing exceljs |
 | The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*) |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E, 9F and 9H, Phase 10's host (none filed); 9G has it (OD-132) | His yes, recorded under OD-113. (9 Dec 2026.) Was: "9C, the cloud gate, 9E onward, Phase 10's host (none filed)" |
 | OD-123, OD-125 to OD-130 and OD-133 | Nothing waits on them (on OD-133, only the parked Touch ID row) | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them" |
@@ -451,7 +452,7 @@ A18 is closed: the checks run in the session (OD-131), and the account's billing
 - **A8:** keep the research bundle outside the repository.
 - **A11:** the two-PC part: two PCs sharing one OneDrive folder, for the cloud gate and 9F. The single-PC part ran for 9B on GitHub's Windows machine (pass 265) and for 9A on a real Windows 11 PC (pass 304, 23 November 2026).
 - **A12:** a solicitor confirms the privacy notice's wording for each way, the position on iCloud Drive, and the business cloud account with a data-processing agreement.
-- **A13:** an Apple Developer ID, for a signed, notarised Mac release, before any buyer gets the Mac app (07 §42.4); 9G's app, signed ad hoc, doesn't wait for it (OD-132).
+- **A13:** dropped on 11 Dec 2026 (OD-136): the owner won't buy it, and the Mac app ships ad hoc only. Was: an Apple Developer ID, for a signed, notarised Mac release, before any buyer gets the Mac app (07 §42.4); 9G's app, signed ad hoc, doesn't wait for it (OD-132).
   (9 Dec 2026.) Was: "an Apple Developer ID, before 9G."
 - **A14** and **A15:** a NAS (an x86-64 Synology "Plus", DS224+ class) and a spare Windows PC and a Mac, for P9.59's Installer pass.
   (9 Dec 2026, OD-132.) A15's Mac is the owner's MacBook Pro (M4 Max): first for P9.69's Mac Installer pass, then on the share in P9.59's.
