@@ -131,7 +131,17 @@ const money = (pence: number): string => esc(formatPence(pence))
 /** "Licensed to Firm Ltd", or what a trial copy says. Goes on every page of every report. */
 export const licenceLine = (licensedTo: string | null): string => (licensedTo ? `Licensed to ${licensedTo}` : 'Free trial copy — not yet licensed')
 
-export function practiceReportHtml(r: PracticeReport): string {
+/**
+ * The bottom margin's page number, inside the @page rule, on a Mac only (P9.74q, M-113); nothing anywhere else. It
+ * sits at the margin's foot, below the fixed footer (12 mm under the page's content), so the two don't overlap.
+ */
+const pageNumbers = (platform: NodeJS.Platform): string =>
+  platform === 'darwin'
+    ? ` @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages); vertical-align: bottom; padding-bottom: 3mm; font: 7.5pt "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #5b6573; }`
+    : ''
+
+/** The practice report as an A4 page; printed from a Mac (platform 'darwin') its pages are numbered. */
+export function practiceReportHtml(r: PracticeReport, platform: NodeJS.Platform = process.platform): string {
   const rows = (cells: string[][]): string => cells.map((c) => `<tr>${c.map((x, i) => `<td${i ? ' class="num"' : ''}>${x}</td>`).join('')}</tr>`).join('')
   const none = (cols: number, text: string): string => `<tr><td colspan="${cols}" class="none">${text}</td></tr>`
   const deadlineRows = r.deadlines.byKind.length ? rows(r.deadlines.byKind.map((d) => [esc(d.label), n(d.overdue), n(d.within30), n(d.within90)])) : none(4, 'No deadlines overdue or due in the next 90 days.')
@@ -144,7 +154,7 @@ export function practiceReportHtml(r: PracticeReport): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${esc(r.practice)} — practice report</title>
 <style>
-  @page { size: A4; margin: 16mm 16mm 20mm; }
+  @page { size: A4; margin: 16mm 16mm 20mm;${pageNumbers(platform)} }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body { font: 10.5pt/1.45 "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1c2430; }

@@ -4,6 +4,10 @@
  * details come from Settings → Firm details, and the licence holder's name
  * is printed in the footer (the licence policy: a shared key is visible).
  * Owned by the work domain.
+ *
+ * Printed from a Mac (P9.74q, M-113), the page's own @page rule also numbers
+ * each page in its bottom margin, 'Page 2 of 3' (printToPDF honours the
+ * page's CSS, preferCSSPageSize). Anywhere else the HTML is as it was.
  */
 import type { InvoiceDetail } from '@shared/contracts/work'
 import { INVOICE_KIND_LABELS, vatRateShort } from '@shared/domain/work'
@@ -15,7 +19,11 @@ const escape = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp
 
 const money = (pence: number): string => escape(formatPence(pence))
 
-export function invoiceHtml(d: InvoiceDetail, printedAt: Date): string {
+/** The bottom margin's page number, inside the @page rule, on a Mac only; nothing anywhere else. */
+const pageNumbers = (platform: NodeJS.Platform): string =>
+  platform === 'darwin' ? ` @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages); font: 8.5pt "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #6b6b74; }` : ''
+
+export function invoiceHtml(d: InvoiceDetail, printedAt: Date, platform: NodeJS.Platform = process.platform): string {
   const kind = INVOICE_KIND_LABELS[d.kind]
   const title = d.number ? `${kind} ${d.number}` : `Draft ${kind.toLowerCase()}`
   const paid = d.kind === 'invoice' && d.status !== 'draft' ? d.grossPence - d.owedPence : 0
@@ -44,7 +52,7 @@ export function invoiceHtml(d: InvoiceDetail, printedAt: Date): string {
 <meta name="viewport" content="width=device-width">
 <title>${escape(title)}</title>
 <style>
-@page { size: A4; margin: 18mm 16mm 20mm; }
+@page { size: A4; margin: 18mm 16mm 20mm;${pageNumbers(platform)} }
 html, body { margin: 0; padding: 0; }
 body { font: 11pt/1.45 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1b1b1f; }
 .sheet { position: relative; }
