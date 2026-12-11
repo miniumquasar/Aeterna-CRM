@@ -6,11 +6,12 @@
  * Documents tab, the Templates tab and Settings → Email. Made-up data only.
  *
  * The Documents tab on a Mac (block 9I): each row's own icon and drag out,
- * and the read-only note (P9.73i). With <html data-platform="win32"> the
- * rows are checked against a snapshot recorded before those changes, and no
- * Mac channel is called.
+ * and the read-only note (P9.73i); Cmd+V outside a text box asks for a
+ * name and files the clipboard (P9.73j). With <html data-platform="win32">
+ * the rows are checked against a snapshot recorded before those changes, no
+ * Mac channel is called and no paste listener is added.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ClientDocuments, ClientTimeline, Communication, ConversationList, EmailSettings, EmailStatus, EmailTemplate, MergeResult, SuggestResult } from '@shared/contracts/comms'
@@ -124,6 +125,7 @@ afterEach(() => {
   cleanup()
   delete window.aeterna
   delete document.documentElement.dataset.platform
+  vi.restoreAllMocks()
 })
 
 describe('the Communications screen', () => {
@@ -285,6 +287,64 @@ describe('the client file’s Documents tab', () => {
     fireEvent.click(handles[0])
     expect(callsTo(bridge, 'documents.open')).toEqual([])
     expect(screen.queryByRole('button', { name: /preview|share/i })).toBeNull()
+  })
+
+  it('on a Mac files what Cmd+V pastes on the tab under the name given, and leaves a paste in a text box alone (P9.73j)', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const pasted = { ...documents.documents[0], id: 3, fileName: 'Made-up screenshot.png', extension: 'png', category: 'general' as const, categoryLabel: 'General', sizeBytes: 4_000, note: null }
+    let listed = documents
+    const bridge = installBridge({
+      'documents.list': () => ok(listed),
+      'documents.fileIcons': () => ok({}),
+      'documents.pasteFromClipboard': () => {
+        listed = { ...documents, documents: [pasted, ...documents.documents] }
+        return ok(pasted)
+      },
+      'licence.status': () => ok({ readOnly: false })
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ClientDocumentsTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    await screen.findByRole('table', { name: 'Documents' })
+    // A paste into a text box is the box's own.
+    fireEvent.paste(screen.getByRole('combobox', { name: 'Category for new documents' }))
+    const box = document.body.appendChild(document.createElement('input'))
+    fireEvent.paste(box)
+    box.remove()
+    expect(screen.queryByTestId('documents-paste-name')).toBeNull()
+    // On the tab itself it asks for a name first.
+    fireEvent.paste(document.body)
+    const name = await screen.findByTestId('documents-paste-name')
+    await user.click(screen.getByTestId('documents-paste-save'))
+    expect(await screen.findByText('Give the document a name.')).toBeTruthy()
+    expect(callsTo(bridge, 'documents.pasteFromClipboard')).toEqual([])
+    // A second paste while the dialog is open is the dialog's.
+    fireEvent.paste(name)
+    await user.type(name, 'Made-up screenshot')
+    await user.click(screen.getByTestId('documents-paste-save'))
+    await waitFor(() => expect(callsTo(bridge, 'documents.pasteFromClipboard')).toEqual([{ clientId: 1, name: 'Made-up screenshot' }]))
+    expect(await screen.findByText('Document added')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByTestId('documents-paste-name')).toBeNull())
+    expect(await within(screen.getByRole('table', { name: 'Documents' })).findByText('Made-up screenshot.png')).toBeTruthy()
+  })
+
+  it('off a Mac adds no paste listener, so Cmd+V on the tab does nothing (P9.73j)', async () => {
+    document.documentElement.dataset.platform = 'win32'
+    const added = vi.spyOn(document, 'addEventListener')
+    const bridge = installBridge({
+      'documents.list': () => ok(documents),
+      'licence.status': () => ok({ readOnly: false })
+    })
+    renderWithApp(<ClientDocumentsTab clientId={1} />)
+    await screen.findByRole('table', { name: 'Documents' })
+    expect(added.mock.calls.filter(([type]) => type === 'paste')).toEqual([])
+    fireEvent.paste(document.body)
+    expect(screen.queryByTestId('documents-paste-name')).toBeNull()
+    expect(callsTo(bridge, 'documents.pasteFromClipboard')).toEqual([])
   })
 
   it('on Windows draws the rows exactly as before and asks for none of the Mac channels (P9.73i)', async () => {

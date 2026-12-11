@@ -11,6 +11,10 @@
  * gains a drag handle (a drag out to Finder or Mail) and the Mac's own icon
  * for its kind where the Mac gave one, and a line under the table says that
  * opened copies are read-only. Off a Mac the rows are drawn as before.
+ *
+ * After Cmd+V on the tab (a Mac only, P9.73j; `pasting`, from the hook) the
+ * paste dialog asks for the name to file the clipboard's file or picture
+ * under.
  */
 import type { ReactNode } from 'react'
 import { ExternalLink, FileText, FolderOpen, FolderPlus, GripVertical, Image, FileSpreadsheet, FileArchive, Mail, Pencil, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
@@ -152,6 +156,7 @@ export function ClientDocumentsTabView({
   mac,
   icons,
   startDrag,
+  pasting,
   dialog
 }: ClientDocumentsTabViewProps): JSX.Element {
   const columns = documentColumns({ showInFolder, edit, remove, mac, icons, startDrag })
@@ -194,6 +199,24 @@ export function ClientDocumentsTabView({
         )}
       </GlassCard>
       {dialog}
+      {pasting && (
+        <CommsFormDialog
+          open
+          onClose={pasting.cancel}
+          title="Paste into the documents"
+          description="What you copied (a file in Finder, or a picture such as a screenshot) is filed as a new document."
+          saveLabel="File it"
+          saving={pasting.saving}
+          onSave={pasting.save}
+          problem={pasting.problem}
+          what="add documents"
+          testId="documents-paste-save"
+        >
+          <Field label="Name" required hint="The file’s ending (.pdf, .png…) is added for you." error={pasting.error}>
+            <TextInput value={pasting.name} onChange={(e) => pasting.setName(e.target.value)} data-autofocus data-testid="documents-paste-name" />
+          </Field>
+        </CommsFormDialog>
+      )}
     </div>
   )
 }

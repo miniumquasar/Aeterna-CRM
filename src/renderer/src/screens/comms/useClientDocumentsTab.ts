@@ -27,11 +27,17 @@
  * says that opened copies are read-only. Off a Mac `mac` is false, `icons`
  * is empty and neither channel is called, so the tab is as it was.
  *
+ * Paste to file (P9.73j): on a Mac only, the tab listens for a paste (Cmd+V)
+ * that lands outside a text box and outside a dialog, asks for a name, then
+ * files what the clipboard holds with `documents.pasteFromClipboard` (main
+ * reads the clipboard: a file copied in Finder, or a picture such as a
+ * screenshot). Off a Mac no paste listener is added at all.
+ *
  *   const t = useClientDocumentsTab(clientId)
  *   if (t.state === 'ready') <ClientDocumentsTabView {...t} dialog={t.editing && <DocumentDialog doc={t.editing} onClose={t.closeEditing} />} />
  *   // where DocumentDialog draws <DocumentDialogView {...useDocumentDialog(doc, onClose)} />
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import type { ClientDocument, FileIcons } from '@shared/contracts/comms'
 import type { DocumentCategory } from '@shared/domain/comms'
@@ -74,6 +80,30 @@ export interface ClientDocumentsTabReady {
   icons: FileIcons
   /** On a Mac: hands the document's read-only copy to a drag out of the window, to Finder or Mail. */
   startDrag: (doc: ClientDocument) => void
+  /** On a Mac, after Cmd+V on the tab (P9.73j): the name the pasted document is filed under; null when nothing is being pasted. */
+  pasting: PasteState | null
+}
+
+/** The paste dialog (P9.73j): the name to file what the clipboard holds under. */
+export interface PasteState {
+  name: string
+  setName: (name: string) => void
+  /** The dialog's own check, or a refusal about the name. */
+  error: string | null
+  /** A refusal that isn't about the name (nothing on the clipboard, read-only…). */
+  problem: string | null
+  /** Checks the name, then files it; the dialog closes once it is filed. */
+  save: () => void
+  saving: boolean
+  cancel: () => void
+}
+
+/** Where a paste is the place's own (a text box, or any dialog), so the tab leaves it alone. */
+const OWN_PASTE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="alertdialog"]'
+
+/** True when a paste landed in a text box or a dialog, not on the tab itself. */
+function pasteBelongsElsewhere(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(OWN_PASTE) !== null
 }
 
 /** At most this many kinds of file are asked for at once (documents.fileIcons' own limit). */
@@ -105,6 +135,31 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
   const kinds = kindsOf(q.data?.documents)
   const icons = useApiQuery('documents.fileIcons', { exts: kinds }, { enabled: mac && kinds.length > 0, staleTime: Infinity, placeholderData: keepPreviousData })
   const drag = useApiMutation('documents.startDrag')
+  // Paste to file, a Mac only (P9.73j).
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteName, setPasteName] = useState('')
+  const [pasteError, setPasteError] = useState<string | null>(null)
+  const [pasteProblem, setPasteProblem] = useState<string | null>(null)
+  const paste = useApiMutation('documents.pasteFromClipboard', { invalidates: COMMS_QUERIES })
+  // What the listener needs to know when Cmd+V comes, kept in a ref so the listener is added once.
+  const pasteGate = useRef({ ready: false, busy: false })
+  useEffect(() => {
+    pasteGate.current = { ready: q.data !== undefined, busy: pasteOpen || editing !== null }
+  })
+  useEffect(() => {
+    if (!mac) return
+    const onPaste = (e: ClipboardEvent): void => {
+      const gate = pasteGate.current
+      if (!gate.ready || gate.busy || e.defaultPrevented || pasteBelongsElsewhere(e.target)) return
+      e.preventDefault()
+      setPasteName('')
+      setPasteError(null)
+      setPasteProblem(null)
+      setPasteOpen(true)
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [mac])
 
   if (q.isError) return { state: 'error', error: q.error, retry: () => void q.refetch(), retrying: q.isFetching }
   if (!q.data) return { state: 'loading' }
@@ -132,6 +187,26 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
         onError: (err) => toast.error(`${doc.fileName} couldn’t be opened`, { description: err.message })
       }
     )
+  const savePaste = (): void => {
+    setPasteProblem(null)
+    const name = pasteName.trim()
+    if (!name) return setPasteError('Give the document a name.')
+    setPasteError(null)
+    paste.mutate(
+      { clientId, name },
+      {
+        onSuccess: (doc) => {
+          toast.success('Document added', { description: doc.fileName })
+          setPasteOpen(false)
+        },
+        onError: (err) => {
+          const f = refusedField(err)
+          if (f.field === 'name') setPasteError(f.message)
+          else setPasteProblem(f.message)
+        }
+      }
+    )
+  }
   const remove = async (doc: ClientDocument): Promise<void> => {
     if (!(await confirm({ title: `Delete “${doc.fileName}”?`, body: 'The file goes from the documents folder as well as the record. Documents are records the practice must keep, so be sure. This can’t be undone.', confirmLabel: 'Delete document', tone: 'danger' }))) return
     del.mutate({ id: doc.id }, { onSuccess: () => toast.success('Document deleted', { description: doc.fileName }), onError: (err) => toast.error('The document couldn’t be deleted', { description: err.message }) })
@@ -156,7 +231,22 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
     remove,
     mac,
     icons: (mac && icons.data) || NO_ICONS,
-    startDrag: (doc) => drag.mutate({ id: doc.id }, { onError: (err) => toast.error(`${doc.fileName} couldn’t be dragged out`, { description: err.message }) })
+    startDrag: (doc) => drag.mutate({ id: doc.id }, { onError: (err) => toast.error(`${doc.fileName} couldn’t be dragged out`, { description: err.message }) }),
+    pasting:
+      mac && pasteOpen
+        ? {
+            name: pasteName,
+            setName: (name) => {
+              setPasteName(name)
+              setPasteError(null)
+            },
+            error: pasteError,
+            problem: pasteProblem,
+            save: savePaste,
+            saving: paste.isPending,
+            cancel: () => setPasteOpen(false)
+          }
+        : null
   }
 }
 
