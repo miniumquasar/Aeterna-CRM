@@ -33,13 +33,23 @@
  * reads the clipboard: a file copied in Finder, or a picture such as a
  * screenshot). Off a Mac no paste listener is added at all.
  *
+ * Open to edit (P9.73k): on a Mac only, each row can be opened as a writable
+ * copy (`documents.openToEdit`); the tab lists the client's copies
+ * (`documents.editedCopies`, asked again when the window comes back to the
+ * front, as it does after saving in Preview), and a banner for each offers
+ * File as a new version (`documents.fileEditedCopy`, once it has been saved)
+ * and Discard (`documents.discardEditedCopy`, after asking first when it has
+ * been saved). Off a Mac none of the three is called and `editedCopies` is
+ * empty.
+ *
  *   const t = useClientDocumentsTab(clientId)
  *   if (t.state === 'ready') <ClientDocumentsTabView {...t} dialog={t.editing && <DocumentDialog doc={t.editing} onClose={t.closeEditing} />} />
  *   // where DocumentDialog draws <DocumentDialogView {...useDocumentDialog(doc, onClose)} />
  */
 import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
-import type { ClientDocument, FileIcons } from '@shared/contracts/comms'
+import type { ClientDocument, EditedCopyView, FileIcons } from '@shared/contracts/comms'
+import type { Channel } from '@shared/ipc/contract'
 import type { DocumentCategory } from '@shared/domain/comms'
 import { toast } from '@renderer/stores/toast'
 import { useConfirm } from '@renderer/stores/confirm'
@@ -82,6 +92,16 @@ export interface ClientDocumentsTabReady {
   startDrag: (doc: ClientDocument) => void
   /** On a Mac, after Cmd+V on the tab (P9.73j): the name the pasted document is filed under; null when nothing is being pasted. */
   pasting: PasteState | null
+  /** On a Mac (P9.73k): opens a writable copy of the document in its own app, to be filed back once saved. */
+  openToEdit: (doc: ClientDocument) => void
+  /** On a Mac: the client's copies opened to edit, newest first; empty off a Mac. */
+  editedCopies: EditedCopyView[]
+  /** Files a saved copy back as a new document beside the original; the copy goes. */
+  fileCopy: (copy: EditedCopyView) => void
+  /** Throws a copy away, asking first when it has been saved. */
+  discardCopy: (copy: EditedCopyView) => Promise<void>
+  /** The document whose copy is being filed or thrown away; null when none is. */
+  copyBusy: number | null
 }
 
 /** The paste dialog (P9.73j): the name to file what the clipboard holds under. */
@@ -117,6 +137,10 @@ function kindsOf(documents: readonly ClientDocument[] | undefined): string[] {
 }
 
 const NO_ICONS: FileIcons = {}
+const NO_COPIES: EditedCopyView[] = []
+
+/** Filing a copy back adds a document, so the tab's own lists refresh with the copies. */
+const COPY_QUERIES: readonly Channel[] = [...COMMS_QUERIES, 'documents.editedCopies']
 
 export type ClientDocumentsTabState = { state: 'loading' } | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean } | ClientDocumentsTabReady
 
@@ -143,6 +167,11 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
   const paste = useApiMutation('documents.pasteFromClipboard', { invalidates: COMMS_QUERIES })
   // What the listener needs to know when Cmd+V comes, kept in a ref so the listener is added once.
   const pasteGate = useRef({ ready: false, busy: false })
+  // Open to edit, a Mac only (P9.73k). The copies are asked for again when the window comes back from Preview.
+  const copies = useApiQuery('documents.editedCopies', { clientId }, { enabled: mac, refetchOnWindowFocus: 'always' })
+  const toEdit = useApiMutation('documents.openToEdit', { invalidates: ['documents.editedCopies'] })
+  const fileBack = useApiMutation('documents.fileEditedCopy', { invalidates: COPY_QUERIES })
+  const discard = useApiMutation('documents.discardEditedCopy', { invalidates: ['documents.editedCopies'] })
   useEffect(() => {
     pasteGate.current = { ready: q.data !== undefined, busy: pasteOpen || editing !== null }
   })
@@ -207,6 +236,18 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
       }
     )
   }
+  const fileCopy = (copy: EditedCopyView): void =>
+    fileBack.mutate(
+      { id: copy.documentId },
+      {
+        onSuccess: (doc) => toast.success('Filed as a new version', { description: doc.fileName }),
+        onError: (err) => toast.error(`The edited copy of ${copy.fileName} couldn’t be filed`, { description: err.message })
+      }
+    )
+  const discardCopy = async (copy: EditedCopyView): Promise<void> => {
+    if (copy.edited && !(await confirm({ title: `Discard the edited copy of “${copy.fileName}”?`, body: 'The changes saved in the copy are lost. The stored document stays as it was.', confirmLabel: 'Discard copy', tone: 'danger' }))) return
+    discard.mutate({ id: copy.documentId }, { onError: (err) => toast.error(`The edited copy of ${copy.fileName} couldn’t be discarded`, { description: err.message }) })
+  }
   const remove = async (doc: ClientDocument): Promise<void> => {
     if (!(await confirm({ title: `Delete “${doc.fileName}”?`, body: 'The file goes from the documents folder as well as the record. Documents are records the practice must keep, so be sure. This can’t be undone.', confirmLabel: 'Delete document', tone: 'danger' }))) return
     del.mutate({ id: doc.id }, { onSuccess: () => toast.success('Document deleted', { description: doc.fileName }), onError: (err) => toast.error('The document couldn’t be deleted', { description: err.message }) })
@@ -246,7 +287,12 @@ export function useClientDocumentsTab(clientId: number): ClientDocumentsTabState
             saving: paste.isPending,
             cancel: () => setPasteOpen(false)
           }
-        : null
+        : null,
+    openToEdit: (doc) => toEdit.mutate({ id: doc.id }, { onError: (err) => toast.error(`${doc.fileName} couldn’t be opened to edit`, { description: err.message }) }),
+    editedCopies: (mac && copies.data) || NO_COPIES,
+    fileCopy,
+    discardCopy,
+    copyBusy: fileBack.isPending ? (fileBack.variables?.id ?? null) : discard.isPending ? (discard.variables?.id ?? null) : null
   }
 }
 

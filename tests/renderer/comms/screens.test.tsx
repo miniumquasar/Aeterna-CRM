@@ -7,14 +7,16 @@
  *
  * The Documents tab on a Mac (block 9I): each row's own icon and drag out,
  * and the read-only note (P9.73i); Cmd+V outside a text box asks for a
- * name and files the clipboard (P9.73j). With <html data-platform="win32">
- * the rows are checked against a snapshot recorded before those changes, no
- * Mac channel is called and no paste listener is added.
+ * name and files the clipboard (P9.73j); Open to edit and the edited
+ * copies' banners, filed back or thrown away (P9.73k). With
+ * <html data-platform="win32"> the rows are checked against a snapshot
+ * recorded before those changes, no Mac channel is called, no paste listener
+ * is added and nothing offers Open to edit.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ClientDocuments, ClientTimeline, Communication, ConversationList, EmailSettings, EmailStatus, EmailTemplate, MergeResult, SuggestResult } from '@shared/contracts/comms'
+import type { ClientDocuments, ClientTimeline, EditedCopyView, Communication, ConversationList, EmailSettings, EmailStatus, EmailTemplate, MergeResult, SuggestResult } from '@shared/contracts/comms'
 import { DEFAULT_TEMPLATES } from '@shared/domain/comms'
 import ClientDocumentsTab from '@renderer/screens/comms/ClientDocumentsTab'
 import CommunicationsScreen from '@renderer/screens/comms/CommunicationsScreen'
@@ -330,6 +332,64 @@ describe('the client file’s Documents tab', () => {
     expect(await screen.findByText('Document added')).toBeTruthy()
     await waitFor(() => expect(screen.queryByTestId('documents-paste-name')).toBeNull())
     expect(await within(screen.getByRole('table', { name: 'Documents' })).findByText('Made-up screenshot.png')).toBeTruthy()
+  })
+
+  it('on a Mac opens a document to edit, and files its saved copy back as a new version or discards it (P9.73k)', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const filed = { ...documents.documents[0], id: 4, fileName: 'Accounts 2026 (2).pdf' }
+    let copies: EditedCopyView[] = []
+    const bridge = installBridge({
+      'documents.list': () => ok(documents),
+      'documents.fileIcons': () => ok({}),
+      'documents.openToEdit': () => {
+        copies = [{ documentId: 1, clientId: 1, fileName: 'Accounts 2026.pdf', edited: false, madeAt: '2026-10-27T09:00:00.000Z' }]
+        return ok(copies[0])
+      },
+      'documents.editedCopies': () => ok(copies),
+      'documents.fileEditedCopy': () => {
+        copies = []
+        return ok(filed)
+      },
+      'documents.discardEditedCopy': () => {
+        copies = []
+        return ok(undefined)
+      },
+      'licence.status': () => ok({ readOnly: false })
+    })
+    const user = userEvent.setup()
+    renderWithApp(
+      <>
+        <ClientDocumentsTab clientId={1} />
+        <Toaster />
+      </>
+    )
+    const table = within(await screen.findByRole('table', { name: 'Documents' }))
+    await waitFor(() => expect(callsTo(bridge, 'documents.editedCopies')).toEqual([{ clientId: 1 }]))
+    expect(screen.queryByTestId('edited-copy')).toBeNull()
+    // Only a document in its folder can be opened to edit; pressing it doesn't open the read-only copy.
+    expect(table.queryByRole('button', { name: 'Open passport.jpg to edit' })).toBeNull()
+    await user.click(table.getByRole('button', { name: 'Open Accounts 2026.pdf to edit' }))
+    await waitFor(() => expect(callsTo(bridge, 'documents.openToEdit')).toEqual([{ id: 1 }]))
+    expect(callsTo(bridge, 'documents.open')).toEqual([])
+    // Not saved yet: the banner shows, but there is nothing to file.
+    const banner = await screen.findByTestId('edited-copy')
+    expect(within(banner).getByText('Edited copy of Accounts 2026.pdf')).toBeTruthy()
+    expect((within(banner).getByRole('button', { name: 'File as a new version' }) as HTMLButtonElement).disabled).toBe(true)
+    // Saved in Preview, then back to the window: the copies are asked for again and it can be filed.
+    copies = [{ ...copies[0], edited: true }]
+    window.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect((within(screen.getByTestId('edited-copy')).getByRole('button', { name: 'File as a new version' }) as HTMLButtonElement).disabled).toBe(false))
+    await user.click(within(screen.getByTestId('edited-copy')).getByRole('button', { name: 'File as a new version' }))
+    await waitFor(() => expect(callsTo(bridge, 'documents.fileEditedCopy')).toEqual([{ id: 1 }]))
+    expect(await screen.findByText('Filed as a new version')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByTestId('edited-copy')).toBeNull())
+    // A saved copy is thrown away only after asking.
+    copies = [{ documentId: 1, clientId: 1, fileName: 'Accounts 2026.pdf', edited: true, madeAt: '2026-10-27T10:00:00.000Z' }]
+    window.dispatchEvent(new Event('visibilitychange'))
+    await user.click(within(await screen.findByTestId('edited-copy')).getByRole('button', { name: 'Discard' }))
+    await user.click(await screen.findByRole('button', { name: 'Discard copy' }))
+    await waitFor(() => expect(callsTo(bridge, 'documents.discardEditedCopy')).toEqual([{ id: 1 }]))
+    await waitFor(() => expect(screen.queryByTestId('edited-copy')).toBeNull())
   })
 
   it('off a Mac adds no paste listener, so Cmd+V on the tab does nothing (P9.73j)', async () => {
@@ -851,6 +911,11 @@ describe('the client file’s Documents tab', () => {
     expect(screen.queryAllByTestId('document-drag')).toEqual([])
     expect(callsTo(bridge, 'documents.fileIcons')).toEqual([])
     expect(callsTo(bridge, 'documents.startDrag')).toEqual([])
+    // Open to edit and the edited copies are a Mac's only (P9.73k).
+    expect(screen.queryByRole('button', { name: /to edit$/ })).toBeNull()
+    expect(screen.queryByTestId('edited-copy')).toBeNull()
+    expect(callsTo(bridge, 'documents.editedCopies')).toEqual([])
+    expect(callsTo(bridge, 'documents.openToEdit')).toEqual([])
   })
 })
 

@@ -15,13 +15,18 @@
  * After Cmd+V on the tab (a Mac only, P9.73j; `pasting`, from the hook) the
  * paste dialog asks for the name to file the clipboard's file or picture
  * under.
+ *
+ * On a Mac each row in its folder also gains Open to edit (P9.73k), and each
+ * copy opened to edit shows a banner above the table: 'Edited copy of
+ * <name>', with File as a new version (once it has been saved) and Discard.
  */
 import type { ReactNode } from 'react'
-import { ExternalLink, FileText, FolderOpen, FolderPlus, GripVertical, Image, FileSpreadsheet, FileArchive, Mail, Pencil, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
-import type { ClientDocument } from '@shared/contracts/comms'
+import { ExternalLink, FilePen, FileText, FolderOpen, FolderPlus, GripVertical, Image, FileSpreadsheet, FileArchive, Mail, Pencil, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
+import type { ClientDocument, EditedCopyView } from '@shared/contracts/comms'
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS } from '@shared/domain/comms'
 import { Field, GlassBadge, GlassButton, GlassCard, GlassTable, Select, TextArea, TextInput, Tooltip, type Column } from '@renderer/components/ui'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
+import { Banner } from '@renderer/components/system/Banner'
 import { formatBytes } from '@renderer/components/system/format'
 import { formatDate, plural } from '@renderer/lib/format'
 import { PersonChip, QuietEmpty } from '@renderer/screens/clients/kit/ui'
@@ -41,8 +46,32 @@ function iconFor(ext: string): LucideIcon {
 /** On a Mac, the line under the table: Open gives a read-only copy (documents.open), and Open to edit a writable one. */
 const OPENED_COPIES_NOTE = 'Opened copies are read-only; use Open to edit to change one.'
 
-/** The table's columns, with each row's Show in folder, Change and (for partners) Delete, and on a Mac its drag handle and icon. */
-function documentColumns({ showInFolder, edit, remove, mac, icons, startDrag }: Pick<ClientDocumentsTabReady, 'showInFolder' | 'edit' | 'remove' | 'mac' | 'icons' | 'startDrag'>): Array<Column<ClientDocument>> {
+/** On a Mac (P9.73k): a banner for a copy opened to edit, with File as a new version once it is saved, and Discard. */
+function EditedCopyBanner({ copy, fileCopy, discardCopy, busy }: { copy: EditedCopyView; fileCopy: (copy: EditedCopyView) => void; discardCopy: (copy: EditedCopyView) => Promise<void>; busy: boolean }): JSX.Element {
+  return (
+    <Banner
+      tone={copy.edited ? 'accent' : 'info'}
+      icon={FilePen}
+      label={`Edited copy of ${copy.fileName}`}
+      title={`Edited copy of ${copy.fileName}`}
+      body={copy.edited ? 'Saved since it was opened. File it as a new version beside the original, or discard it; the original stays as it was.' : 'Open in its own app. Save your changes there, then file it back here as a new version.'}
+      testId="edited-copy"
+      actions={
+        <>
+          <GlassButton size="sm" variant="ghost" disabled={busy} onClick={() => void discardCopy(copy)}>
+            Discard
+          </GlassButton>
+          <WriteButton size="sm" variant="primary" loading={busy} disabled={!copy.edited} onClick={() => fileCopy(copy)}>
+            File as a new version
+          </WriteButton>
+        </>
+      }
+    />
+  )
+}
+
+/** The table's columns, with each row's Show in folder, Change and (for partners) Delete, and on a Mac its drag handle, icon and Open to edit. */
+function documentColumns({ showInFolder, edit, remove, mac, icons, startDrag, openToEdit }: Pick<ClientDocumentsTabReady, 'showInFolder' | 'edit' | 'remove' | 'mac' | 'icons' | 'startDrag' | 'openToEdit'>): Array<Column<ClientDocument>> {
   return [
     {
       id: 'name',
@@ -117,6 +146,11 @@ function documentColumns({ showInFolder, edit, remove, mac, icons, startDrag }: 
       align: 'end',
       cell: (x) => (
         <span className="flex justify-end gap-0.5" data-print="hide">
+          {mac && x.present && (
+            <Tooltip content="Open a copy to edit, then file it back" describe={false}>
+              <WriteButton size="sm" variant="ghost" iconOnly icon={FilePen} aria-label={`Open ${x.fileName} to edit`} onClick={(e) => (e.stopPropagation(), openToEdit(x))} />
+            </Tooltip>
+          )}
           <Tooltip content="Show in its folder" describe={false}>
             <GlassButton size="sm" variant="ghost" iconOnly icon={ExternalLink} aria-label={`Show ${x.fileName} in its folder`} disabled={!x.present} onClick={(e) => (e.stopPropagation(), showInFolder(x))} />
           </Tooltip>
@@ -157,11 +191,17 @@ export function ClientDocumentsTabView({
   icons,
   startDrag,
   pasting,
+  openToEdit,
+  editedCopies,
+  fileCopy,
+  discardCopy,
+  copyBusy,
   dialog
 }: ClientDocumentsTabViewProps): JSX.Element {
-  const columns = documentColumns({ showInFolder, edit, remove, mac, icons, startDrag })
+  const columns = documentColumns({ showInFolder, edit, remove, mac, icons, startDrag, openToEdit })
   return (
     <div className="flex flex-col gap-[var(--gap-section)]">
+      {mac && editedCopies.map((copy) => <EditedCopyBanner key={copy.documentId} copy={copy} fileCopy={fileCopy} discardCopy={discardCopy} busy={copyBusy === copy.documentId} />)}
       <GlassCard
         title="Documents"
         subtitle={documents.length ? `${plural(documents.length, 'document')} · ${formatBytes(totalBytes)} · kept in the documents folder and in every backup` : 'Kept in the documents folder, so every backup carries them'}
