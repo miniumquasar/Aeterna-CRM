@@ -70,6 +70,7 @@
 import { randomBytes } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { otherAccount, thisComputer } from '../app/os-words'
 import { dataRootDigest, PC_KEYS_FOLDER, type RootProbe } from '../app/paths'
 import type { Db } from '../db/connection'
 import type { KeyProtector } from '../db/key-file'
@@ -193,9 +194,20 @@ function unseal(store: KeyProtector, contents: AuditKeyFileContents): Buffer | n
   }
 }
 
-const LOCKED_NOTICE =
-  'The audit log’s key couldn’t be opened on this PC (it was protected by another Windows account or another computer, or its file is damaged). ' +
-  'The audit log still works, but its keyed entries can’t be checked here. The key file has not been changed.'
+/**
+ * What start-up says when the key file is here but can't be unsealed or read.
+ * A Mac gets its own words for the computer and the account
+ * (src/main/app/os-words.ts), and its Keychain is named, since the Keychain
+ * can refuse a copy of the app it doesn't know (07 §42.4). Every other
+ * platform keeps the sentence it always had, byte for byte.
+ */
+export function lockedNotice(platform: NodeJS.Platform = process.platform): string {
+  const keychain = platform === 'darwin' ? ', or the Mac’s Keychain didn’t let this copy of the app read it' : ''
+  return (
+    `The audit log’s key couldn’t be opened on ${thisComputer(platform)} (it was protected by ${otherAccount(platform)} or another computer${keychain}, or its file is damaged). ` +
+    'The audit log still works, but its keyed entries can’t be checked here. The key file has not been changed.'
+  )
+}
 
 const fmt = (n: number): string => n.toLocaleString('en-GB')
 
@@ -304,7 +316,7 @@ function startNetworkAuditKey(deps: AuditKeyStartup, store: KeyProtector | null,
     contents = readContents(deps.file)
     key = store && contents ? unseal(store, contents) : null
     if (!contents || !key) {
-      deps.notice('warning', LOCKED_NOTICE)
+      deps.notice('warning', lockedNotice())
       deps.line('audit key: this PC’s key for the network folder is present but can’t be unsealed here; chain left as it is')
       return { state: 'locked' }
     }
@@ -402,7 +414,7 @@ export function startAuditKey(deps: AuditKeyStartup): AuditKeyOutcome {
     contents = readContents(deps.file)
     key = store && contents ? unseal(store, contents) : null
     if (!contents || !key) {
-      deps.notice('warning', LOCKED_NOTICE)
+      deps.notice('warning', lockedNotice())
       deps.line('audit key: present but can’t be unsealed here; chain left as it is')
       return { state: 'locked' }
     }

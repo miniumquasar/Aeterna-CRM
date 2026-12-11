@@ -509,7 +509,7 @@ Source: `src/renderer/src/components/layout/AppShell.tsx`, `TitleBar.tsx`, `Side
 | Element | Behaviour | Status |
 |---|---|---|
 | Skip link | "Skip to the screen" focuses `#main` | current |
-| Title bar | Brand, the licence holder's name (`system.info.licenceHolder`) or the firm's name; **Go to…** (Ctrl K); **Assistant** → `assistant`; the notification bell (§14). It is the window's drag region | current |
+| Title bar | Brand, the licence holder's name (`system.info.licenceHolder`) or the firm's name; **Go to…** (Ctrl K); **Assistant** → `assistant`; the notification bell (§14). It is the window's drag region. *(10 Dec 2026, P9.65b, OD-132)* On a Mac Go to…'s hint shows ⌘ K | current |
 | Sidebar | Groups from `nav.ts`, each foldable (remembered per person, `aeterna.nav.folded.<id>`; a folded group still shows the current screen). `clientFile` highlights **Clients**. Footer: the person and role, **Sign out**, the Day / Night / Auto switch, "Version {v}" → `about` | current |
 | Banners above every screen | `LicenceBanner` (§7.1), `DatabaseStatusBanner` (§8.3), `RecoveryPrompt` (§8.3) | current |
 | Route guard | `canOpen(route, role, DEV)`; otherwise `EmptyState` "{title} isn’t open to you" — "Ask a partner if you need it." | current |
@@ -520,8 +520,8 @@ Source: `src/renderer/src/components/layout/AppShell.tsx`, `TitleBar.tsx`, `Side
 
 | Shortcut | Effect | Where |
 |---|---|---|
-| Ctrl K | Open or close Go to… | `AppShell.tsx` |
-| Alt ← / Alt → ; mouse buttons 3 / 4 | Back / forward (not while a dialog is open) | `AppShell.tsx` |
+| Ctrl K | Open or close Go to…. *(10 Dec 2026, P9.65, OD-132)* On a Mac the key is ⌘K; a chord with Ctrl fires no shortcut there, so Ctrl+K stays the Mac's own key. *(10 Dec 2026, P9.65c, pass 350)* On a Mac ⌘K belongs to the View menu's Go to… (macOS ignores the item's `registerAccelerator: false`), so the page leaves the key to the menu and the menu's `menu.openGoTo` opens or closes Go to… there; on Windows and Linux the menu's item only opens it and the page's Ctrl+K toggles it, as before | `AppShell.tsx`; since P9.65 `lib/hooks.ts`, `lib/platform.ts` |
+| Alt ← / Alt → ; mouse buttons 3 / 4 | Back / forward (not while a dialog is open). *(10 Dec 2026, P9.65a, OD-132)* On a Mac ⌘[ and ⌘] do the same, except while typing in a field; off a Mac they are not bound | `AppShell.tsx`; the keys are in `useAppShell.ts` |
 | `/` | Focus the search box | Clients, Tasks, Deadlines |
 | `n` | Clients: open Add a client; Tasks: focus the quick-add box (not in read-only, not in a dialog) | `ClientsScreen.tsx`, `TasksScreen.tsx` |
 | ↑ ↓ Enter Escape | Move, open, close in Go to… | `CommandPalette.tsx` |

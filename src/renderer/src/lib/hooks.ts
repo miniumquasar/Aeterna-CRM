@@ -1,5 +1,6 @@
 /** Small hooks the shell and the design system share. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { isMac } from './platform'
 
 /** Whether a media query matches, kept up to date. */
 export function useMediaQuery(query: string): boolean {
@@ -15,7 +16,12 @@ export function useMediaQuery(query: string): boolean {
 }
 
 export interface HotkeyOptions {
-  /** Ctrl on Windows and Linux, ⌘ on macOS. */
+  /**
+   * The platform's shortcut key. On a Mac it is ⌘ and only ⌘: a chord with
+   * Ctrl matches no binding there, with `mod` or without, because Ctrl+K,
+   * Ctrl+N and Ctrl+/ are the Mac's own keys. Everywhere else it is Ctrl (the
+   * Meta key counts too), as it always was.
+   */
   mod?: boolean
   shift?: boolean
   alt?: boolean
@@ -41,7 +47,10 @@ export function useHotkey(key: string, handler: (event: KeyboardEvent) => void, 
     if (!enabled) return
     const onKey = (event: KeyboardEvent): void => {
       if (event.key.toLowerCase() !== key.toLowerCase()) return
-      const modPressed = event.ctrlKey || event.metaKey
+      // Read at each key press, never at module scope: main.tsx sets the platform after the imports have run.
+      const mac = isMac()
+      if (mac && event.ctrlKey) return
+      const modPressed = mac ? event.metaKey : event.ctrlKey || event.metaKey
       if (modPressed !== mod || event.shiftKey !== shift || event.altKey !== alt) return
       if (!inFields && typingIn(event.target)) return
       latest.current(event)

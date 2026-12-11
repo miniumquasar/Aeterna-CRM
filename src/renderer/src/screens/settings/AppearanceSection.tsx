@@ -4,7 +4,9 @@
  * the colour themes as cards with their three-colour gradient and a check on
  * the chosen one; then glass effects, density, and the comfort switches.
  * Saved for the person using this PC, shown at once (cross-fading unless
- * motion is reduced), and used before anyone signs in.
+ * motion is reduced), and used before anyone signs in. The sentences that
+ * name the computer or its operating system are a Mac's own on a Mac
+ * (osAppearanceWords() and modeTaglines() in @shared/theme/appearance).
  */
 import type { ReactNode } from 'react'
 import {
@@ -15,22 +17,29 @@ import {
   EFFECTS_LEVELS,
   EFFECTS_TAGLINES,
   MODE_LABELS,
-  MODE_TAGLINES,
   THEME_MODES,
+  modeTaglines,
+  osAppearanceWords,
   type ThemeMode
 } from '@shared/theme/appearance'
 import { PALETTE_IDS, PALETTES, prose, type PaletteId, type ResolvedMode } from '@shared/theme/palettes'
 import { RadioCards, Segmented, Toggle } from '@renderer/components/ui'
+import { isMac } from '@renderer/lib/platform'
 import { ThemeScope, useTheme } from '@renderer/theme'
 
 export default function AppearanceSection(): JSX.Element {
   const { prefs, palette, setPrefs, reducedMotion, reducedTransparency, osDark } = useTheme()
-  const windowsAsksStill = reducedMotion && !prefs.reduceMotion
-  const windowsAsksSolid = reducedTransparency && !prefs.reduceTransparency
+  // The operating system's own setting (Windows' or macOS's) already asks, and the person's switch here is off.
+  const osAsksStill = reducedMotion && !prefs.reduceMotion
+  const osAsksSolid = reducedTransparency && !prefs.reduceTransparency
+  // Asked at each draw, never at module scope: main.tsx sets the platform after the imports have run.
+  const platform = isMac() ? 'darwin' : 'win32'
+  const words = osAppearanceWords(platform)
+  const taglines = modeTaglines(platform)
 
   return (
     <div className="flex flex-col gap-9">
-      <p className="-mt-2 text-[13px] leading-5 text-fg-muted">Saved for you on this PC, and used on the sign-in screen too. Changes show at once.</p>
+      <p className="-mt-2 text-[13px] leading-5 text-fg-muted">{words.savedNote}</p>
 
       <Section id="appearance-mode" title="Mode">
         <RadioCards
@@ -42,7 +51,7 @@ export default function AppearanceSection(): JSX.Element {
           options={THEME_MODES.map((m) => ({
             value: m,
             label: MODE_LABELS[m],
-            description: m === 'auto' ? `${MODE_TAGLINES.auto} (now ${osDark ? 'Night' : 'Day'})` : MODE_TAGLINES[m],
+            description: m === 'auto' ? `${taglines.auto} (now ${osDark ? 'Night' : 'Day'})` : taglines[m],
             preview: <ModePreview palette={prefs.palette} mode={m} />
           }))}
         />
@@ -60,7 +69,7 @@ export default function AppearanceSection(): JSX.Element {
       </Section>
 
       <div className="grid gap-9 xl:grid-cols-2">
-        <Section id="appearance-effects" title="Glass effects" note={windowsAsksSolid || prefs.reduceTransparency ? 'Reduce transparency is on, so every surface is solid whatever is chosen here.' : EFFECTS_TAGLINES[prefs.effects]}>
+        <Section id="appearance-effects" title="Glass effects" note={osAsksSolid || prefs.reduceTransparency ? 'Reduce transparency is on, so every surface is solid whatever is chosen here.' : EFFECTS_TAGLINES[prefs.effects]}>
           <Segmented label="Glass effects" value={prefs.effects} onChange={(effects) => setPrefs({ effects })} options={EFFECTS_LEVELS.map((e) => ({ value: e, label: EFFECTS_LABELS[e] }))} fullWidth />
         </Section>
         <Section id="appearance-density" title="Density" note={DENSITY_TAGLINES[prefs.density]}>
@@ -73,14 +82,14 @@ export default function AppearanceSection(): JSX.Element {
           <Toggle
             className="px-4 py-3.5"
             label="Reduce motion"
-            description={windowsAsksStill ? 'Windows already asks for less movement, so the app keeps still whatever this says.' : 'No count-ups, cross-fades or sliding: changes simply appear.'}
+            description={osAsksStill ? words.stillNote : 'No count-ups, cross-fades or sliding: changes simply appear.'}
             checked={prefs.reduceMotion}
             onChange={(reduceMotion) => setPrefs({ reduceMotion })}
           />
           <Toggle
             className="px-4 py-3.5"
             label="Reduce transparency"
-            description={windowsAsksSolid ? 'Windows already has transparency effects off, so surfaces are solid whatever this says.' : 'Solid surfaces instead of glass, with stronger edges. Easier on older PCs too.'}
+            description={osAsksSolid ? words.solidNote : words.solidPlain}
             checked={prefs.reduceTransparency}
             onChange={(reduceTransparency) => setPrefs({ reduceTransparency })}
           />

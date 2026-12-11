@@ -13,10 +13,14 @@
  * own parts: a throw in the title bar, the sidebar, a banner, Go to… or the
  * idle warning shows a message in that part's place and leaves the screen
  * usable (GAP-AF-01) — and Go to… when a provider's search fails: a line
- * under its heading, the other providers' results still shown (GAP-AF-06).
+ * under its heading, the other providers' results still shown (GAP-AF-06)
+ * — and back and forward by keyboard: ⌘[ and ⌘] on a Mac only, never from a
+ * field or under a dialog, and Alt+← / Alt+→ everywhere (block 9G) — and the
+ * key the title bar shows for Go to…: Ctrl K, or ⌘K on a Mac, each the key
+ * that opens and closes it there (on a Mac through the View menu, P9.65c).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AeternaBridge } from '@shared/ipc/bridge'
@@ -316,6 +320,160 @@ describe('where a screen opens', () => {
     act(() => useRouter.getState().goBack())
     expect(useRouter.getState().location.id).toBe('settings')
     expect(scroller.scrollTop).toBe(0)
+  })
+})
+
+describe('back and forward by keyboard', () => {
+  const actor = { id: 7, username: 'pat', name: 'Pat Partner', role: 'partner' as const }
+  const at = (): string => useRouter.getState().location.id
+  const press = (init: KeyboardEventInit, target: Window | Element = window): boolean => fireEvent.keyDown(target, init)
+
+  /** The shell on a platform, set before the first draw as main.tsx sets it, three screens deep: Home, Settings, About. */
+  function shellOn(platform: 'darwin' | 'win32' | 'linux'): void {
+    document.documentElement.dataset.platform = platform
+    window.aeterna = bridge()
+    act(() => {
+      useRouter.getState().reset()
+      useRouter.getState().navigate('settings')
+      useRouter.getState().navigate('about')
+    })
+    render(withTheme(<AppShell actor={actor} firmName="Test Practice" />))
+  }
+
+  it('goes back with ⌘[ and forward with ⌘] on a Mac', () => {
+    shellOn('darwin')
+    press({ key: '[', metaKey: true })
+    expect(at()).toBe('settings')
+    press({ key: '[', metaKey: true })
+    expect(at()).toBe('home')
+    press({ key: ']', metaKey: true })
+    expect(at()).toBe('settings')
+    // Ctrl is not the Mac's key, and a bracket on its own is typing.
+    press({ key: '[', ctrlKey: true })
+    press({ key: ']', ctrlKey: true })
+    press({ key: '[' })
+    expect(at()).toBe('settings')
+  })
+
+  it('leaves ⌘[ and ⌘] alone on a Mac while someone types in a field, or a dialog is open', async () => {
+    shellOn('darwin')
+    const field = document.createElement('input')
+    document.body.append(field)
+    try {
+      press({ key: '[', metaKey: true }, field)
+      expect(at()).toBe('about')
+    } finally {
+      field.remove()
+    }
+    press({ key: '[', metaKey: true })
+    expect(at()).toBe('settings')
+
+    // Go to… is a dialog; on a Mac ⌘K reaches it through the View menu (P9.65c), so the title bar's button opens it here.
+    fireEvent.click(within(screen.getByTestId('title-bar')).getByRole('button', { name: 'Go to a client or a screen' }))
+    await screen.findByRole('dialog', { name: 'Go to a client or a screen' })
+    press({ key: '[', metaKey: true })
+    press({ key: ']', metaKey: true })
+    expect(at()).toBe('settings')
+  })
+
+  it.each(['win32', 'linux'] as const)('does nothing for Ctrl+[ and Ctrl+] on %s', (platform) => {
+    shellOn(platform)
+    press({ key: '[', ctrlKey: true })
+    press({ key: '[', metaKey: true })
+    expect(at()).toBe('about')
+    act(() => useRouter.getState().goBack())
+    press({ key: ']', ctrlKey: true })
+    press({ key: ']', metaKey: true })
+    expect(at()).toBe('settings')
+  })
+
+  it.each(['darwin', 'win32'] as const)('still goes back with Alt+← and forward with Alt+→ on %s', (platform) => {
+    shellOn(platform)
+    press({ key: 'ArrowLeft', altKey: true })
+    expect(at()).toBe('settings')
+    press({ key: 'ArrowRight', altKey: true })
+    expect(at()).toBe('about')
+  })
+})
+
+describe('Go to…’s shortcut in the title bar', () => {
+  const actor = { id: 7, username: 'pat', name: 'Pat Partner', role: 'partner' as const }
+  const GO_TO = 'Go to a client or a screen'
+
+  /** The title bar's Go to… on a platform (undefined: none set, as in the tests above): its button, the keys its hint shows, and its markup. */
+  /** The menu's events as the main process sends them (src/main/app/menu.ts), for the cases below. */
+  const listeners = new Map<string, Set<(payload: unknown) => void>>()
+  const menuOpensGoTo = (): void => {
+    act(() => {
+      for (const l of listeners.get('menu.openGoTo') ?? []) l({ at: '2026-12-10T09:00:00Z' })
+    })
+  }
+
+  function goToOn(platform: 'darwin' | 'win32' | 'linux' | undefined): { button: HTMLElement; keys: Array<string | null>; html: string } {
+    if (platform) document.documentElement.dataset.platform = platform
+    const fake = bridge()
+    listeners.clear()
+    fake.on = ((event: string, listener: (payload: unknown) => void) => {
+      const set = listeners.get(event) ?? new Set()
+      set.add(listener)
+      listeners.set(event, set)
+      return () => set.delete(listener)
+    }) as AeternaBridge['on']
+    window.aeterna = fake
+    render(withTheme(<AppShell actor={actor} firmName="Test Practice" />))
+    const button = within(screen.getByTestId('title-bar')).getByRole('button', { name: GO_TO })
+    const box = button.parentElement as HTMLElement
+    return { button, keys: [...box.querySelectorAll('kbd')].map((k) => k.textContent), html: box.innerHTML }
+  }
+
+  it.each([['win32'], ['linux'], [undefined]] as const)('shows Ctrl K, named Control+K, on %s, as before the Mac build', (platform) => {
+    const { button, keys } = goToOn(platform)
+    expect(keys).toEqual(['Ctrl', 'K'])
+    expect(button.getAttribute('aria-keyshortcuts')).toBe('Control+K')
+    expect(button.textContent).toBe('Go to…')
+  })
+
+  it('shows ⌘ K, named Meta+K, on a Mac, and nothing else in its markup differs from Windows', () => {
+    const win = goToOn('win32')
+    cleanup()
+    const mac = goToOn('darwin')
+    expect(mac.keys).toEqual(['⌘', 'K'])
+    expect(mac.button.getAttribute('aria-keyshortcuts')).toBe('Meta+K')
+    expect(mac.html).not.toBe(win.html)
+    expect(mac.html.replace('aria-keyshortcuts="Meta+K"', 'aria-keyshortcuts="Control+K"').replace('>⌘</kbd>', '>Ctrl</kbd>')).toBe(win.html)
+  })
+
+  it('leaves ⌘K to the View menu on a Mac, whose Go to… opens it and then closes it, and Ctrl+K to the Mac', async () => {
+    goToOn('darwin')
+    // macOS ignores the menu item's registerAccelerator: false, so the menu holds ⌘K; the page acts on neither key.
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.keyDown(window, { key: 'k', metaKey: true })
+    await waitFor(() => expect(listeners.get('menu.openGoTo')?.size).toBe(1))
+    expect(screen.queryByRole('dialog', { name: GO_TO })).toBeNull()
+    menuOpensGoTo()
+    await screen.findByRole('dialog', { name: GO_TO })
+    menuOpensGoTo()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: GO_TO })).toBeNull())
+  })
+
+  it('on Windows the menu’s Go to… only opens it, and Ctrl+K opens and closes it, as before', async () => {
+    goToOn('win32')
+    await waitFor(() => expect(listeners.get('menu.openGoTo')?.size).toBe(1))
+    menuOpensGoTo()
+    await screen.findByRole('dialog', { name: GO_TO })
+    menuOpensGoTo()
+    expect(screen.getByRole('dialog', { name: GO_TO })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: GO_TO })).toBeNull())
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    await screen.findByRole('dialog', { name: GO_TO })
+  })
+
+  it('opens Go to… with Ctrl+K on Windows, as before', async () => {
+    goToOn('win32')
+    expect(screen.queryByRole('dialog', { name: GO_TO })).toBeNull()
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    await screen.findByRole('dialog', { name: GO_TO })
   })
 })
 

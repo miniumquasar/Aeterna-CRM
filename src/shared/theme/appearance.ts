@@ -3,6 +3,7 @@
  * using this PC. Shared, so the main process (window colours) and the
  * renderer (CSS variables) read them the same way.
  */
+import type { Platform } from '../ipc/bridge'
 import { DEFAULT_PALETTE, isPaletteId, type PaletteId, type ResolvedMode } from './palettes'
 
 export const THEME_MODES = ['day', 'night', 'auto'] as const
@@ -39,6 +40,48 @@ export const DEFAULT_APPEARANCE: Readonly<AppearancePrefs> = Object.freeze({
 export const MODE_LABELS: Record<ThemeMode, string> = { day: 'Day', night: 'Night', auto: 'Auto' }
 /** The line under each mode on its card, as in the brief. */
 export const MODE_TAGLINES: Record<ThemeMode, string> = { day: 'Bright and crisp', night: 'Easy on the eyes', auto: 'Follows Windows' }
+const MAC_MODE_TAGLINES: Record<ThemeMode, string> = { ...MODE_TAGLINES, auto: 'Follows macOS' }
+
+/**
+ * The line under each mode on a platform (block 9G, OD-132): on a Mac, Auto
+ * follows macOS; every other platform gets MODE_TAGLINES itself, unchanged.
+ */
+export function modeTaglines(platform: Platform): Record<ThemeMode, string> {
+  return platform === 'darwin' ? MAC_MODE_TAGLINES : MODE_TAGLINES
+}
+
+/** The sentences of Settings → Appearance that name the computer or its operating system. */
+export interface OsAppearanceWords {
+  /** Under the heading: where the choices are saved. */
+  savedNote: string
+  /** Reduce motion, while the operating system's own setting already asks for it. */
+  stillNote: string
+  /** Reduce transparency, while the operating system's own setting already asks for it. */
+  solidNote: string
+  /** Reduce transparency, otherwise. */
+  solidPlain: string
+}
+
+/** As Settings → Appearance had them before the Mac build; every platform but a Mac keeps them word for word. */
+const WINDOWS_APPEARANCE_WORDS: OsAppearanceWords = {
+  savedNote: 'Saved for you on this PC, and used on the sign-in screen too. Changes show at once.',
+  stillNote: 'Windows already asks for less movement, so the app keeps still whatever this says.',
+  solidNote: 'Windows already has transparency effects off, so surfaces are solid whatever this says.',
+  solidPlain: 'Solid surfaces instead of glass, with stronger edges. Easier on older PCs too.'
+}
+
+/** On a Mac the settings behind them are macOS's own: Reduce motion and Reduce transparency. */
+const MAC_APPEARANCE_WORDS: OsAppearanceWords = {
+  savedNote: 'Saved for you on this Mac, and used on the sign-in screen too. Changes show at once.',
+  stillNote: 'macOS already has Reduce motion on, so the app keeps still whatever this says.',
+  solidNote: 'macOS already has Reduce transparency on, so surfaces are solid whatever this says.',
+  solidPlain: 'Solid surfaces instead of glass, with stronger edges. Easier on older Macs too.'
+}
+
+/** Those sentences for a platform: a Mac's own, or the Windows ones for every other platform. */
+export function osAppearanceWords(platform: Platform): OsAppearanceWords {
+  return platform === 'darwin' ? MAC_APPEARANCE_WORDS : WINDOWS_APPEARANCE_WORDS
+}
 export const EFFECTS_LABELS: Record<EffectsLevel, string> = { full: 'Full', balanced: 'Balanced', lite: 'Lite' }
 export const EFFECTS_TAGLINES: Record<EffectsLevel, string> = {
   full: 'Deeper glass, fine grain and a soft highlight that follows the pointer',

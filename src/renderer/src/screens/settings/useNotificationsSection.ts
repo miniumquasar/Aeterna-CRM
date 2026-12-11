@@ -13,6 +13,9 @@
  *    toasts; it invalidates through NOTIFICATION_SETTINGS_QUERIES;
  *  - the choice shown in each list (the saved one, or the default when the
  *    saved one isn't a choice on the list);
+ *  - the operating system's name, for the line that says who shows a desktop
+ *    notification: Windows, or macOS on a Mac (lib/platform.ts, asked each
+ *    time the hook runs);
  *  - the way to Activity → Notifications.
  *
  *   const n = useNotificationsSection()
@@ -23,6 +26,7 @@ import { DEADLINE_DAYS_CHOICES, DEFAULT_NOTIFICATION_SETTINGS, type Notification
 import type { SelectOption } from '@renderer/components/ui'
 import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { osName } from '@renderer/lib/platform'
 import { navigate } from '@renderer/stores/router'
 
 /** What a saved change makes stale: the section's own read. */
@@ -53,6 +57,8 @@ export interface NotificationsSectionReady {
   summaryOptions: readonly SelectOption<string>[]
   /** Whether a change is being saved; the choices wait until it is. */
   busy: boolean
+  /** The operating system that shows a desktop notification, by name: 'Windows', or 'macOS' on a Mac. */
+  osName: 'macOS' | 'Windows'
   setPersonal: (choice: PersonalChoice, on: boolean) => void
   setDeadlineDays: (value: string) => void
   setSummariseAbove: (value: string) => void
@@ -92,6 +98,7 @@ export function useNotificationsSection(): NotificationsSectionState {
     summariseAbove: SUMMARY_OPTIONS.some((c) => c.value === summariseAbove) ? summariseAbove : String(fallback.summariseAbove),
     summaryOptions: SUMMARY_OPTIONS,
     busy: save.isPending,
+    osName: osName(),
     setPersonal: (choice, on) => change({ personal: { [choice]: on } }),
     setDeadlineDays: (value) => change({ practice: { deadlineDays: Number(value) } }),
     setSummariseAbove: (value) => change({ practice: { summariseAbove: Number(value) } }),

@@ -9,9 +9,14 @@
  *    the route (on `actor.id`);
  *  - Go to…'s open state, toggled by Ctrl+K and opened by the application
  *    menu's `menu.openGoTo`; the menu's `menu.goTo` opens the route it names
- *    (src/main/app/menu.ts);
- *  - back and forward on Alt+← / Alt+→ and the mouse's side buttons, each
- *    standing aside while a dialog is open (`dialogOpen()`);
+ *    (src/main/app/menu.ts). On a Mac ⌘K is the View menu's key for Go to…
+ *    (macOS ignores the item's `registerAccelerator: false`), so there the
+ *    page leaves the key to the menu and `menu.openGoTo` toggles Go to…
+ *    (P9.65c);
+ *  - back and forward on Alt+← / Alt+→ and the mouse's side buttons, and on
+ *    a Mac on ⌘[ and ⌘] as well (never from a field, where they would take
+ *    the person off a form they are filling in), each standing aside while a
+ *    dialog is open (`dialogOpen()`);
  *  - the window title, `<route title> · AETERNA CRM`.
  *
  * It reads no query and runs no mutation, so it invalidates nothing.
@@ -23,6 +28,7 @@ import { useEffect, useState } from 'react'
 import type { Actor } from '@shared/domain/roles'
 import { useApiEvent } from '../../lib/api'
 import { useHotkey } from '../../lib/hooks'
+import { isMac } from '../../lib/platform'
 import { canOpen } from '../../navigation/nav'
 import { ROUTE_BY_ID, type RouteDef } from '../../navigation/routes'
 import { installHashSync, recallRoute, rememberRoute, useRoute, useRouter, type RouteLocation } from '../../stores/router'
@@ -63,13 +69,17 @@ export function useAppShell(actor: Actor): AppShellState {
     }
   }, [actor.id])
 
+  const mac = isMac()
+  // On a Mac the View menu holds ⌘K (src/main/release/menu-template.ts; registerAccelerator is
+  // Windows and Linux only), so the page leaves the key alone there and the menu's event toggles:
+  // whichever sees the key first, only the menu acts, and a second ⌘K closes Go to….
   useHotkey('k', (e) => {
     e.preventDefault()
     setPaletteOpen((open) => !open)
-  }, { mod: true })
+  }, { mod: true, enabled: !mac })
   // The application menu's items (src/main/app/menu.ts): open a screen, or Go to….
   useApiEvent('menu.goTo', ({ route }) => useRouter.getState().navigate(route))
-  useApiEvent('menu.openGoTo', () => setPaletteOpen(true))
+  useApiEvent('menu.openGoTo', () => setPaletteOpen((open) => (isMac() ? !open : true)))
   useHotkey('ArrowLeft', (e) => {
     if (dialogOpen()) return
     e.preventDefault()
@@ -80,6 +90,19 @@ export function useAppShell(actor: Actor): AppShellState {
     e.preventDefault()
     useRouter.getState().goForward()
   }, { alt: true })
+  // ⌘[ and ⌘] go back and forward on a Mac, as in Apple's own apps (from Apple's conventions, not
+  // checked here). Off a Mac they are not bound at all.
+  // inFields is false on purpose: it defaults to true with `mod`, and these would then leave a form mid-entry.
+  useHotkey('[', (e) => {
+    if (dialogOpen()) return
+    e.preventDefault()
+    useRouter.getState().goBack()
+  }, { mod: true, inFields: false, enabled: mac })
+  useHotkey(']', (e) => {
+    if (dialogOpen()) return
+    e.preventDefault()
+    useRouter.getState().goForward()
+  }, { mod: true, inFields: false, enabled: mac })
   useEffect(() => {
     const onMouse = (e: MouseEvent): void => {
       if (dialogOpen()) return

@@ -51,7 +51,7 @@ export function NotificationsSectionView(props: NotificationsSectionViewProps): 
   )
 }
 
-function YourBlock({ personal, practiceDesktop, busy, setPersonal }: NotificationsSectionViewProps): JSX.Element {
+function YourBlock({ personal, practiceDesktop, busy, osName, setPersonal }: NotificationsSectionViewProps): JSX.Element {
   return (
     <Block id="notifications-you" title="Your notifications" icon={UserRound} description="Deadlines, tasks, follow-ups, AML reviews and the practice’s own notices reach you on the bell and under Activity → Notifications. These choices are yours alone.">
       <div className="flex max-w-2xl flex-col gap-4">
@@ -61,7 +61,7 @@ function YourBlock({ personal, practiceDesktop, busy, setPersonal }: Notificatio
           disabled={busy || !practiceDesktop}
           onChange={(v) => setPersonal('desktop', v)}
           label="Desktop notifications when AETERNA CRM isn’t in front"
-          description={practiceDesktop ? 'Shown by Windows; clicking one brings the app forward on your notifications.' : 'Turned off for the whole practice by a partner or manager.'}
+          description={practiceDesktop ? `Shown by ${osName}; clicking one brings the app forward on your notifications.` : 'Turned off for the whole practice by a partner or manager.'}
         />
         <Toggle checked={personal.deadlines} disabled={busy} onChange={(v) => setPersonal('deadlines', v)} label="Tell me about deadlines" description="Your deadlines and your clients’ as they come near, and again when they are overdue. Deadlines with nobody always reach partners and managers." />
         <Toggle checked={personal.tasks} disabled={busy} onChange={(v) => setPersonal('tasks', v)} label="Tell me about tasks" description="Tasks assigned to you, on the day they are due." />
