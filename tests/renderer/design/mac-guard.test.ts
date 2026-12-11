@@ -16,7 +16,8 @@
  *
  * The check is first run on made-up style sheets, so it is known to catch each kind, then on the
  * real ones. The one Mac rule the styles had before 9G, the room the title bar leaves for the
- * traffic lights, is held by name.
+ * traffic lights, is held by name: on a Mac only and, from P9.67d, not in full screen, where the
+ * traffic lights are hidden.
  */
 import postcss, { type AtRule, type ChildNode, type Container, type Document, type Rule } from 'postcss'
 import { describe, expect, it } from 'vitest'
@@ -37,6 +38,8 @@ const P3_READ = /var\(\s*--[\w-]*-p3\b/i
 const WIDE_QUERY = /color-gamut|display-p3/i
 /** The room the title bar leaves at the left for the Mac's traffic lights (03_UI_Spec §6.1). */
 const TRAFFIC_LIGHT_INSET = '78px'
+/** A property that sets, or can set, an element's left padding. */
+const LEFT_PADDING = /^padding(?:-left|-inline|-inline-start)?$/
 
 type Parent = Container<ChildNode> | Document | undefined
 
@@ -129,7 +132,7 @@ describe('the app’s styles', () => {
     expect(unguarded(css, name)).toEqual([])
   })
 
-  it('leave room for the Mac’s traffic lights in the title bar only on a Mac', () => {
+  it('leave room for the Mac’s traffic lights in the title bar only on a Mac, and not in its full screen', () => {
     const glass = postcss.parse(sheets.find((s) => s.name === 'glass.css')?.css ?? '', { from: 'glass.css' })
     const insets: Rule[] = []
     for (const sheet of sheets) {
@@ -137,9 +140,19 @@ describe('the app’s styles', () => {
         if (decl.value === TRAFFIC_LIGHT_INSET && decl.parent?.type === 'rule') insets.push(decl.parent as Rule)
       })
     }
-    // One rule sets the 78px inset, on the title bar, and only a Mac's page can match it.
-    expect(insets.map((rule) => rule.selector)).toEqual(["html[data-platform='darwin'] .titlebar"])
+    // One rule sets the 78px inset, on the title bar; only a Mac's page can match it, and not one marked as in full screen.
+    expect(insets.map((rule) => rule.selector)).toEqual(["html[data-platform='darwin']:not([data-fullscreen='true']) .titlebar"])
     expect(darwinOnly(insets[0])).toBe(true)
+    // No other rule sets a left padding on the title bar: in full screen the header's own (pl-5) applies again, with no value copied.
+    const others: string[] = []
+    for (const sheet of sheets) {
+      postcss.parse(sheet.css, { from: sheet.name }).walkRules((rule) => {
+        const padsLeft = rule.nodes.some((node) => node.type === 'decl' && LEFT_PADDING.test(node.prop))
+        const onTitleBar = rule.selectors.some((selector) => selector.trim().endsWith('.titlebar'))
+        if (padsLeft && onTitleBar && rule.selector !== insets[0].selector) others.push(`${sheet.name}: ${rule.selector}`)
+      })
+    }
+    expect(others).toEqual([])
     // The title bar's own rule gives no left padding: off a Mac it is the header's own (Tailwind's pl-5, 20px).
     const base: Rule[] = []
     glass.walkRules((rule) => {
@@ -148,6 +161,6 @@ describe('the app’s styles', () => {
     expect(base).toHaveLength(1)
     const props = base[0].nodes.flatMap((node) => (node.type === 'decl' ? [node.prop] : []))
     expect(props).toContain('height')
-    expect(props.filter((prop) => /^padding(?:-left|-inline|-inline-start)?$/.test(prop))).toEqual([])
+    expect(props.filter((prop) => LEFT_PADDING.test(prop))).toEqual([])
   })
 })

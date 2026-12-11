@@ -378,7 +378,8 @@
     /* Leave room for the window controls Windows draws over the top right. */
     padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
   }
-  html[data-platform='darwin'] .titlebar {
+  /* A Mac's traffic lights sit at the top left. In full screen they are hidden, so the header's own padding applies. */
+  html[data-platform='darwin']:not([data-fullscreen='true']) .titlebar {
     padding-left: 78px;
   }
   .titlebar button,
