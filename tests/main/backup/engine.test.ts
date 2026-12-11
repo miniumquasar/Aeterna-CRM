@@ -7,7 +7,7 @@
  */
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recoveryGroups } from '@shared/domain/recovery'
 import { readDatabaseKey } from '@main/db/key-file'
 import { MIGRATIONS } from '@main/db/migrations'
@@ -763,6 +763,25 @@ describe('instant APFS copies of the database on a Mac (P9.75c)', () => {
     const target = join(scratch(), 'snapshot.db')
     const mac = tools('darwin', (_source, to) => writeFileSync(to, Buffer.concat([Buffer.from('SQLite format 3\0', 'ascii'), Buffer.alloc(100)])))
     expect(() => snapshotDatabase(p.db, p.paths.database, target, mac)).toThrow('The database file isn’t encrypted, so it wasn’t copied into a backup.')
+  })
+
+  it('on a Mac with no stand-in runs /bin/cp -c itself, with no shell and a five-minute limit (P9.75m)', async () => {
+    const p = practice()
+    const target = join(scratch(), 'snapshot.db')
+    // Node's execFileSync replaced for this case only: it copies the file as cp would, so no Mac program runs here.
+    const execFileSync = vi.fn((_file: string, args: string[]) => copyFileSync(args[1], args[2]))
+    vi.resetModules()
+    vi.doMock('node:child_process', () => ({ execFileSync }))
+    try {
+      const fresh = await import('@main/backup/database-copy')
+      fresh.snapshotDatabase(p.db, p.paths.database, target, { platform: 'darwin' })
+    } finally {
+      vi.doUnmock('node:child_process')
+      vi.resetModules()
+    }
+    expect(execFileSync).toHaveBeenCalledTimes(1)
+    expect(execFileSync).toHaveBeenCalledWith('/bin/cp', ['-c', p.paths.database, target], { stdio: 'ignore', timeout: 300000 })
+    expect(opensWithKey(target, KEY)).toBe(true)
   })
 
   it('on Windows (and Linux) copies with copyFileSync and the same two arguments as today, starting no program', () => {
