@@ -165,6 +165,28 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   darkModeSupport: true
   notarize: true
+  # The Mac app's Info.plist (block 9I, OD-142; Mac packaging only, so Windows
+  # is untouched): a plain reason for each folder question macOS asks (M-030),
+  # British English as the app's own language (M-153), the link name for
+  # aeterna-crm://client/<n> and aeterna-crm://deadline/<n>, separate from the
+  # page's own aeterna://app/ (M-109), and the backup file type (M-112, M-104).
+  # build/mac-unsigned.yml extends this file and inherits all of it:
+  # electron-builder joins arrays across `extends`, so it repeats none of it.
+  extendInfo:
+    CFBundleDevelopmentRegion: en_GB
+    NSDocumentsFolderUsageDescription: AETERNA CRM opens, saves and backs up files in Documents only when you choose a file or folder there.
+    NSDesktopFolderUsageDescription: AETERNA CRM opens, saves and backs up files on the Desktop only when you choose a file or folder there.
+    NSDownloadsFolderUsageDescription: AETERNA CRM opens and saves files in Downloads only when you choose a file or folder there.
+    NSNetworkVolumesUsageDescription: AETERNA CRM keeps backups and the practice's data on a network drive only when you choose a folder there.
+    NSRemovableVolumesUsageDescription: AETERNA CRM keeps backups on a USB or external drive only when you choose a folder there.
+  protocols:
+    - name: AETERNA CRM link
+      schemes:
+        - aeterna-crm
+  fileAssociations:
+    - ext: aeterna
+      name: AETERNA CRM backup
+      role: Viewer
 
 dmg:
   title: AETERNA CRM ${version}

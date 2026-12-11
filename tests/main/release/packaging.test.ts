@@ -184,6 +184,51 @@ describe('the Mac set-up (one Apple-silicon disk image)', () => {
   })
 })
 
+describe('the Mac app’s Info.plist: folder reasons, British English, the link name and the backup file type (P9.72b)', () => {
+  const mac = section('mac')
+  /** The lines of one key's block inside the mac section (two-space indent), up to the next key at that indent. */
+  const macKey = (name: string): string => new RegExp(`^  ${name}:\\n((?:    .*\\n|      .*\\n)+)`, 'm').exec(mac)?.[1] ?? ''
+
+  it('gives each folder question macOS asks one plain sentence, and makes British English the app’s own language (M-030, M-153)', () => {
+    const info = macKey('extendInfo')
+    expect(info).toMatch(/^ {4}CFBundleDevelopmentRegion: en_GB$/m)
+    for (const key of [
+      'NSDocumentsFolderUsageDescription',
+      'NSDesktopFolderUsageDescription',
+      'NSDownloadsFolderUsageDescription',
+      'NSNetworkVolumesUsageDescription',
+      'NSRemovableVolumesUsageDescription'
+    ]) {
+      const sentence = new RegExp(`^    ${key}: (.+)$`, 'm').exec(info)?.[1] ?? ''
+      expect(sentence, key).toMatch(/^AETERNA CRM [^.]+\.$/)
+      expect(sentence, key).not.toMatch(/: |#/)
+    }
+    expect(info.split('\n').filter((l) => l.trim() !== '')).toHaveLength(6)
+  })
+
+  it('names the aeterna-crm link scheme, separate from the page’s own aeterna://app/ (M-109)', () => {
+    expect(macKey('protocols')).toBe('    - name: AETERNA CRM link\n      schemes:\n        - aeterna-crm\n')
+    expect(yml.match(/- aeterna-crm$/gm)).toHaveLength(1)
+  })
+
+  it('registers .aeterna backups as the app’s own file type, opened as a viewer (M-112)', () => {
+    expect(macKey('fileAssociations')).toMatch(/^ {4}- ext: aeterna\n {6}name: AETERNA CRM backup\n {6}role: Viewer\n/)
+  })
+
+  it('keeps all of it under mac alone: no other section, and build/mac-unsigned.yml names none of its own, since electron-builder joins arrays across extends', () => {
+    for (const key of ['extendInfo', 'protocols', 'fileAssociations', 'CFBundleDevelopmentRegion', 'UsageDescription']) {
+      expect(yml.replace(mac, '').includes(key), key).toBe(false)
+      expect(read('build/mac-unsigned.yml').includes(key), key).toBe(false)
+    }
+  })
+
+  it('leaves the win and nsis sections exactly as they were at the base, 3fe6939 (Windows unchanged)', () => {
+    const sha = (text: string): string => createHash('sha256').update(text).digest('hex')
+    expect(sha(section('win'))).toBe('4e64da8180fdd8711a2aa257fb26f8d5f88cbd8e2fa855ebbdc933f17b29cfe3')
+    expect(sha(section('nsis'))).toBe('3ea880c55c0b38aaa991a5936b9f22a4504bd53ed6976e66afe267e2ea77518f')
+  })
+})
+
 describe('the release workflow', () => {
   const wf = read('.github/workflows/build.yml')
   const job = (name: string): string => new RegExp(`^  ${name}:\\n((?:    .*\\n|\\n)+)`, 'm').exec(wf)?.[1] ?? ''
