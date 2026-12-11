@@ -12,11 +12,15 @@
  * On a Mac it also draws presenting mode's toggle (P9.74l, M-031), and wraps
  * the bell in data-private, so its count is blurred while presenting. Off a
  * Mac `presenting` is null and the bar is drawn exactly as before.
+ *
+ * While a Mac is offline it shows an Offline badge (P9.74o, M-068), which
+ * says the HMRC and Companies House checks wait until it is back online.
+ * Off a Mac `offline` is always false and no badge is drawn.
  */
-import { Presentation, Search, Sparkles } from 'lucide-react'
+import { Presentation, Search, Sparkles, WifiOff } from 'lucide-react'
 import { PRODUCT_NAME } from '@shared/product'
 import { NotificationBell } from '../notifications/NotificationBell'
-import { GlassButton, Kbd, Tooltip } from '../ui'
+import { GlassBadge, GlassButton, Kbd, Tooltip } from '../ui'
 import { BrandMark } from './BrandMark'
 import type { TitleBarState } from './useTitleBar'
 
@@ -25,7 +29,10 @@ export interface TitleBarViewProps extends TitleBarState {
   onOpenPalette: () => void
 }
 
-export function TitleBarView({ holder, openAssistant, goToKeys, goToAria, presenting, onOpenPalette }: TitleBarViewProps): JSX.Element {
+/** What the Offline badge says the hold means (P9.75h, P9.75i). */
+export const OFFLINE_HOLD = 'HMRC and Companies House checks wait until the Mac is back online.'
+
+export function TitleBarView({ holder, openAssistant, goToKeys, goToAria, offline, presenting, onOpenPalette }: TitleBarViewProps): JSX.Element {
   return (
     <header className="titlebar relative z-20 flex shrink-0 items-center gap-3 pl-5" data-testid="title-bar">
       <div className="flex min-w-0 shrink items-center gap-2.5">
@@ -61,6 +68,14 @@ export function TitleBarView({ holder, openAssistant, goToKeys, goToAria, presen
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1 pr-3">
+        {offline && (
+          <span role="status" className="no-drag mr-1 inline-flex" title={OFFLINE_HOLD} data-testid="offline-badge">
+            <GlassBadge tone="warning" size="sm" icon={WifiOff}>
+              Offline
+            </GlassBadge>
+            <span className="sr-only">{OFFLINE_HOLD}</span>
+          </span>
+        )}
         <Tooltip content="Assistant" describe={false}>
           <GlassButton variant="ghost" size="sm" iconOnly icon={Sparkles} aria-label="Assistant" onClick={openAssistant} />
         </Tooltip>

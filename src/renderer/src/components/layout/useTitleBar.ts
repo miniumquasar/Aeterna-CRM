@@ -19,8 +19,14 @@
  * listens for. Off a Mac `presenting` is null, nothing listens for the keys,
  * and the bar draws as it did before.
  *
+ * And, on a Mac, whether the Mac is offline (P9.74o, M-068), from
+ * navigator.onLine and the window's online and offline events, so the bar can
+ * say that the HMRC and Companies House checks wait (P9.75h, P9.75i). Off a
+ * Mac `offline` is always false and no listener is added.
+ *
  *   <TitleBarView {...useTitleBar(firmName)} onOpenPalette={onOpenPalette} />
  */
+import { useSyncExternalStore } from 'react'
 import { useApiQuery } from '../../lib/api'
 import { useHotkey } from '../../lib/hooks'
 import { ariaShortcut, isMac, shortcutKeys } from '../../lib/platform'
@@ -36,6 +42,8 @@ export interface TitleBarState {
   goToKeys: readonly string[]
   /** The same shortcut for aria-keyshortcuts: 'Control+K', or 'Meta+K' on a Mac. */
   goToAria: string
+  /** True while a Mac is offline (P9.74o): the bar shows an Offline badge. Always false off a Mac. */
+  offline: boolean
   /** Presenting mode's toggle on a Mac (P9.74l); null everywhere else, where the bar has no toggle. */
   presenting: PresentingToggle | null
 }
@@ -54,10 +62,27 @@ export interface PresentingToggle {
 
 const PRESENTING_KEYS: readonly string[] = ['⇧', '⌘', 'P']
 
+/** Follows the window's online and offline events, on a Mac only; off a Mac it adds no listener. */
+function subscribeOnline(onChange: () => void): () => void {
+  if (!isMac()) return () => undefined
+  window.addEventListener('online', onChange)
+  window.addEventListener('offline', onChange)
+  return () => {
+    window.removeEventListener('online', onChange)
+    window.removeEventListener('offline', onChange)
+  }
+}
+
+/** Offline on a Mac: navigator.onLine is false. Never offline off a Mac. */
+function offlineNow(): boolean {
+  return isMac() && navigator.onLine === false
+}
+
 export function useTitleBar(firmName: string | null): TitleBarState {
   const info = useApiQuery('system.info', undefined, { staleTime: 5 * 60_000 })
   const mac = isMac()
   const presenting = usePresenting()
+  const offline = useSyncExternalStore(subscribeOnline, offlineNow)
   // ⇧⌘P, on a Mac only; it works while typing in a field, as the app's other ⌘ shortcuts do.
   useHotkey('p', togglePresenting, { mod: true, shift: true, enabled: mac })
   return {
@@ -65,6 +90,7 @@ export function useTitleBar(firmName: string | null): TitleBarState {
     openAssistant: () => navigate('assistant'),
     goToKeys: shortcutKeys('K'),
     goToAria: ariaShortcut('K'),
+    offline,
     presenting: mac ? { on: presenting, toggle: togglePresenting, keys: PRESENTING_KEYS, aria: 'Meta+Shift+P' } : null
   }
 }
