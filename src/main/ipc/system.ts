@@ -8,23 +8,36 @@
  * the rules are in ../app/network-folder.ts).
  * Owned by the backup domain. A background job looks at the database's health
  * every minute and tells the banner when it changes.
+ *
+ * A Mac's three (block 9I, P9.73n): Secure Keyboard Entry while a marked field
+ * has the cursor (`system.secureEntry`, public, and off again when the window
+ * loses focus), the unsaved-changes dot in the close button
+ * (`system.documentEdited`), and Remove AETERNA from this Mac
+ * (`system.removeThisMac`, ../app/remove-data.ts). Off a Mac the first two
+ * answer without calling Electron and the third refuses before anything is
+ * looked at. The Mac's side is a seam (setSystemMacSeam), so tests stand in
+ * for Electron, the file system, closing the database and quitting.
  */
 import { createHash } from 'node:crypto'
+import { homedir } from 'node:os'
 import { RENDERER_ERRORS_A_MINUTE, RENDERER_ERROR_KINDS, RENDERER_ERROR_MAX_BYTES, type DatabaseHealth, type DatabaseStatus, type RendererErrorReport, type StatusNotice } from '@shared/contracts/system'
 import { roleAtLeast } from '@shared/domain/roles'
 import { PRODUCT_NAME } from '@shared/product'
 import { SEVERAL_PCS } from '@shared/several-pcs'
+import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
-import { thisComputer } from '../app/lease'
+import { readLease, thisComputer } from '../app/lease'
 import { chooseNetworkFolder } from '../app/network-folder'
 import { startupNotices } from '../app/notices'
 import { dataPaths, type DataPaths } from '../app/paths'
+import { nodeRemovalFs, removalPlan, removeThisMac, type RemovalFs, type RemovalInput } from '../app/remove-data'
 import { runtimeInfo } from '../app/runtime'
+import { requireRecentReauth } from '../auth/reauth'
 import { firmName, hasUsers } from '../auth/service'
 import { backupEnvironment } from '../backup/environment'
 import { backupPlatform } from '../backup/platform'
-import { backupProblem } from '../backup/service'
-import type { Db } from '../db/connection'
+import { backupProblem, readBackupSettings } from '../backup/service'
+import { closeDb, type Db } from '../db/connection'
 import { intervalJob, registerJob } from '../jobs'
 import { licenceHolder } from '../licence/gate'
 import { crashReportsFolder, listCrashReports, writeCrashReport } from '../system/crash-reports'
@@ -120,6 +133,87 @@ export function reportRendererError(req: unknown, now: Date, into: string | null
   return { saved: writeCrashReport('page', text, now, into) !== null }
 }
 
+// ── A Mac's own (block 9I, P9.73n) ─────────────────────────────────────────
+
+/** What a Mac-only channel says anywhere else. */
+export const ONLY_ON_A_MAC = 'That works only in AETERNA CRM on a Mac.'
+
+/** A backup this recent is asked for before the data is removed. */
+export const REMOVAL_BACKUP_MS = 60 * 60_000
+
+/** The Mac's side of the three channels: Electron, the file system, the database and quitting. */
+export interface SystemMacSeam {
+  platform: NodeJS.Platform
+  /** app.setSecureKeyboardEntryEnabled(on); while on, the calling window's blur turns it off. */
+  setSecureEntry(senderId: number, on: boolean): Promise<void>
+  /** The calling window's setDocumentEdited(edited). */
+  setDocumentEdited(senderId: number, edited: boolean): Promise<void>
+  /** The person's home folder and Electron's userData. */
+  where(): Promise<{ home: string; userData: string }>
+  fs: RemovalFs
+  closeDatabase(): void
+  quit(): void
+  /** Runs the removal soon after the answer, so the window gets it first. */
+  later(run: () => void): void
+}
+
+const electronMac: Omit<SystemMacSeam, 'platform'> = {
+  async setSecureEntry(senderId, on) {
+    const { app, BrowserWindow, webContents } = await import('electron')
+    app.setSecureKeyboardEntryEnabled(on)
+    const wc = webContents.fromId(senderId)
+    const win = wc ? BrowserWindow.fromWebContents(wc) : null
+    if (on && win) {
+      win.removeListener('blur', secureEntryOff)
+      win.once('blur', secureEntryOff)
+    }
+  },
+  async setDocumentEdited(senderId, edited) {
+    const { BrowserWindow, webContents } = await import('electron')
+    const wc = webContents.fromId(senderId)
+    const win = wc ? BrowserWindow.fromWebContents(wc) : null
+    win?.setDocumentEdited(edited)
+  },
+  async where() {
+    const { app } = await import('electron')
+    return { home: homedir(), userData: app.getPath('userData') }
+  },
+  fs: nodeRemovalFs,
+  closeDatabase: () => closeDb(),
+  quit: () => void import('electron').then(({ app }) => app.quit()),
+  later: (run) => void setTimeout(run, 1200)
+}
+
+/** The window lost focus: secure typing goes off, whichever field had the cursor. */
+function secureEntryOff(): void {
+  void import('electron').then(({ app }) => app.setSecureKeyboardEntryEnabled(false))
+}
+
+let macSeam: Partial<SystemMacSeam> | null = null
+
+/** Stands in for the Mac's side (tests); null puts Electron and this computer's platform back. */
+export function setSystemMacSeam(next: Partial<SystemMacSeam> | null): void {
+  macSeam = next
+}
+
+function mac(): SystemMacSeam {
+  return { platform: process.platform, ...electronMac, ...macSeam }
+}
+
+/** True or false, refusing anything else. */
+function flag(req: unknown, field: string): boolean {
+  const value = record(req)[field]
+  if (typeof value !== 'boolean') throw invalid(`Say ${field} as true or false.`, field)
+  return value
+}
+
+/** Every backup folder the practice uses: the data folder's own, the one chosen, and any a recorded backup is in. */
+function backupFolders(db: Db, paths: DataPaths): string[] {
+  const chosen = readBackupSettings(db).folder
+  const recorded = (db.prepare('SELECT DISTINCT folder FROM backups').all() as Array<{ folder: string }>).map((r) => r.folder)
+  return [...new Set([paths.backups, ...(chosen ? [chosen] : []), ...recorded])]
+}
+
 let lastHealth: DatabaseHealth = 'ok'
 
 export function registerSystemHandlers(): void {
@@ -196,6 +290,60 @@ export function registerSystemHandlers(): void {
   handle('system.crashReports', (_req, ctx) => {
     requireRole(ctx.actor, 'manager', 'see the crash reports')
     return listCrashReports()
+  })
+
+  handle('system.secureEntry', async (req, ctx) => {
+    const on = flag(req, 'on')
+    const m = mac()
+    if (m.platform !== 'darwin') return { on: false }
+    await m.setSecureEntry(ctx.senderId, on)
+    return { on }
+  })
+
+  handle('system.documentEdited', async (req, ctx) => {
+    ctx.requireActor()
+    const edited = flag(req, 'edited')
+    const m = mac()
+    if (m.platform !== 'darwin') return { edited: false }
+    await m.setDocumentEdited(ctx.senderId, edited)
+    return { edited }
+  })
+
+  handle('system.removeThisMac', async (_req, ctx) => {
+    const m = mac()
+    if (m.platform !== 'darwin') throw new UserFacingError('unavailable', ONLY_ON_A_MAC)
+    const actor = requireRole(ctx.actor, 'partner', 'remove AETERNA from this Mac')
+    requireRecentReauth(ctx, 'remove AETERNA from this Mac')
+    const now = ctx.now()
+    const last = (ctx.db.prepare('SELECT max(created_at) AS at FROM backups').get() as { at: string | null }).at
+    if (!last || now.getTime() - Date.parse(last) > REMOVAL_BACKUP_MS) {
+      throw new UserFacingError('conflict', 'Make a backup first (Settings → Backups → Back up now), and keep it somewhere safe: nothing is removed without one from the last hour.')
+    }
+    const paths = dataPaths()
+    const where = await m.where()
+    const input: RemovalInput = {
+      platform: m.platform,
+      home: where.home,
+      dataRoot: paths.root,
+      dataKind: paths.kind,
+      logs: paths.logs,
+      userData: where.userData,
+      backups: backupFolders(ctx.db, paths),
+      lease: readLease(paths.root, thisComputer(), now).state
+    }
+    const plan = removalPlan(input, m.fs)
+    if (plan.state !== 'ready') throw new UserFacingError(plan.state === 'unavailable' ? 'unavailable' : 'conflict', plan.reason)
+    recordChange(ctx.db, actor, { action: 'system.removeThisMac', entity: 'app', summary: 'Started removing AETERNA from this Mac', after: { items: plan.items.length, kept: plan.kept.length } }, now)
+    const log = ctx.log
+    m.later(() => {
+      removeThisMac(input, { fs: m.fs, closeDatabase: m.closeDatabase, quit: m.quit }).then(
+        (r) => {
+          if ('failed' in r && r.failed.length) log.warn(`Removing AETERNA from this Mac left ${r.failed.length} item(s): ${r.failed.map((f) => f.path).join(', ')}`)
+        },
+        (err: unknown) => log.error('Removing AETERNA from this Mac failed', err)
+      )
+    })
+    return { removing: plan.items.map((x) => x.path), kept: plan.kept, leftForYou: plan.leftForYou }
   })
 
   handle('system.reportRendererError', (req, ctx) => {

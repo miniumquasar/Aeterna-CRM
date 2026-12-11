@@ -52,6 +52,16 @@
  * and scan-inbox.ts's seams set to a made-up Mac; with them set to Windows,
  * and off a Mac with the computer's own, each answers unavailable before
  * anything is read.
+ *
+ * So are a Mac's three system channels (P9.73n): secure typing
+ * (system.secureEntry, public, as the sign-in screen uses it), the
+ * unsaved-changes dot (system.documentEdited) and Remove AETERNA from this
+ * Mac (system.removeThisMac, a write: partners only, the password entered
+ * again, a backup from the last hour, one audit entry), with system.ts's
+ * Mac seam standing in for Electron, closing the database and quitting; the
+ * removal deletes made-up files in a folder of its own. On Windows the first
+ * two answer without calling the Mac's side, and the removal refuses before
+ * anything is looked at.
  */
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -59,10 +69,15 @@ import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { CHANNELS, type Channel } from '@shared/ipc/contract'
 import { ROLES, type Role } from '@shared/domain/roles'
+import { writeLease } from '@main/app/lease'
 import { dataPathsFor, setDataPaths } from '@main/app/paths'
+import { createSession } from '@main/auth/service'
+import { clearAllReauth, grantReauth } from '@main/auth/reauth'
 import { setBackupPlatform } from '@main/backup/platform'
 import { writeApiLog } from '@main/integrations/hmrc/api-log'
-import { clearSessionBindings } from '@main/ipc/context'
+import { bindSession, clearSessionBindings } from '@main/ipc/context'
+import { setSystemMacSeam } from '@main/ipc/system'
+import { nodeRemovalFs } from '@main/app/remove-data'
 import { clearHandlers, handle } from '@main/ipc/registry'
 import { getSetting } from '@main/db/settings'
 import { clearJobs } from '@main/jobs'
@@ -70,7 +85,7 @@ import { NOT_ON_THIS_COMPUTER, forgetIcons, setMacDocumentsShell } from '@main/r
 import { setCommsPlatform } from '@main/records/comms/platform'
 import { SCAN_INBOX_GROUP, setScanInboxSeam } from '@main/records/comms/scan-inbox'
 import { CHANNEL_ACCESS, checkClientScoping, proveClientScoping, provedChannels, provedInSource, type ChannelAccess, type ScopeFixture, type ScopeKit } from '../helpers/access'
-import { createTestDb } from '../helpers/db'
+import { actorFor, createTestDb } from '../helpers/db'
 import { createTestIpc } from '../helpers/ipc'
 import { fakePlatform } from './comms/helpers'
 
@@ -104,6 +119,9 @@ const ACCESS = {
   'system.reportRendererError': 'public',
   'data.location': 'public', // the data folder's root and kind, no client data
   'data.chooseNetworkFolder': 'public', // setup only: writes the pointer, returns a folder's path
+  'system.secureEntry': 'public', // the Mac's secure typing on or off (P9.73n); the sign-in screen uses it
+  'system.documentEdited': 'no client data', // the close button's unsaved dot (P9.73n)
+  'system.removeThisMac': 'no client data', // the paths it removes from this Mac (P9.73n)
   // appearance
   'appearance.get': 'public',
   'appearance.set': 'public',
@@ -890,5 +908,149 @@ describe('a Mac’s channels with no client data (P9.73h)', () => {
       expect(await onWindows(m)).toEqual(Array.from({ length: 6 }, () => unavailable))
     }
     expect({ asked: m.asked, saved: m.saved(), audit: m.ipc.auditCount() - audited }).toEqual({ asked: [], saved: null, audit: 0 })
+  })
+})
+
+describe('a Mac’s system channels (P9.73n)', () => {
+  afterEach(() => {
+    setSystemMacSeam(null)
+    clearAllReauth()
+  })
+
+  /**
+   * A practice on a made-up computer of `platform`, through the registry: a
+   * data folder with its backups folder inside, made-up files where the app
+   * keeps them, and the Mac's side as stand-ins that record what they are
+   * asked. The removal runs only when `runLater()` is called.
+   */
+  function computer(platform: NodeJS.Platform, options: { readOnly?: boolean; now?: () => Date } = {}) {
+    const { db } = createTestDb()
+    const ipc = createTestIpc(db, { readOnly: options.readOnly, now: options.now })
+    const root = realpathSync(mkdtempSync(join(exportsDir, 'remove-')))
+    const data = join(root, 'data')
+    const home = join(root, 'home')
+    const userData = join(home, 'Library', 'Application Support', 'AETERNA CRM')
+    for (const dir of [join(data, 'backups'), join(data, 'logs'), join(data, 'documents'), userData]) mkdirSync(dir, { recursive: true })
+    writeFileSync(join(data, 'aeterna.db'), 'made-up database')
+    writeFileSync(join(data, 'backups', 'made-up.aeb'), 'made-up backup')
+    writeFileSync(join(data, 'logs', 'app.log'), 'made-up log')
+    writeFileSync(join(userData, 'Cookies'), 'made-up profile')
+    writeFileSync(join(home, 'Library', 'Application Support', '.uk.co.bitopi.aeternacrm'), 'made-up licence copy')
+    setDataPaths(dataPathsFor(data))
+    const asked: string[] = []
+    let pending: (() => void) | null = null
+    setSystemMacSeam({
+      platform,
+      setSecureEntry: async (sender, on) => void asked.push(`secure ${sender} ${on}`),
+      setDocumentEdited: async (sender, edited) => void asked.push(`edited ${sender} ${edited}`),
+      where: async () => {
+        asked.push('where')
+        return { home, userData }
+      },
+      fs: nodeRemovalFs,
+      closeDatabase: () => void asked.push('close'),
+      quit: () => void asked.push('quit'),
+      later: (run) => {
+        pending = run
+      }
+    })
+    const backupAt = (at: Date): void => {
+      db.prepare("INSERT INTO backups (file_name, file_path, folder, kind, bytes, key_fingerprint, app_version, created_at, updated_at) VALUES ('made-up.aeb', ?, ?, 'manual', 1, 'ABCD-EF01', '5.1.0', ?, ?)").run(join(data, 'backups', `made-up-${at.getTime()}.aeb`), join(data, 'backups'), at.toISOString(), at.toISOString())
+    }
+    /** Signs in as `role`, having just entered the password again when `reauth` is set. */
+    const signIn = (role: Role, reauth: boolean): void => {
+      const sessionId = createSession(db, actorFor(role).id)
+      bindSession(ipc.senderId, sessionId)
+      if (reauth) grantReauth(sessionId)
+    }
+    const runLater = async (): Promise<void> => {
+      const run = pending
+      pending = null
+      run?.()
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    return { db, ipc, root, data, home, userData, asked, backupAt, signIn, runLater, hasLater: () => pending !== null }
+  }
+
+  const refusal = async (m: ReturnType<typeof computer>): Promise<string> => {
+    const r = await m.ipc.call('system.removeThisMac', undefined)
+    return r.ok ? 'served' : `${r.error.code}${r.error.field ? ` (${r.error.field})` : ''}`
+  }
+
+  it('declares the removal a write, so the read-only gate and the audit check apply, and the other two reads', () => {
+    expect((['system.secureEntry', 'system.documentEdited', 'system.removeThisMac'] as const).map((c) => [CHANNELS[c].kind, (CHANNELS[c] as { auth?: 'public' }).auth ?? null])).toEqual([
+      ['read', 'public'],
+      ['read', null],
+      ['write', null]
+    ])
+    expect((CHANNELS['system.removeThisMac'] as { allowWhenReadOnly?: true }).allowWhenReadOnly).toBeUndefined()
+  })
+
+  it('turns secure typing on and off for the calling window, signed out too, and sets the unsaved dot for anyone signed in', async () => {
+    const m = computer('darwin')
+    expect(await m.ipc.ok('system.secureEntry', { on: true })).toEqual({ on: true })
+    expect(await m.ipc.ok('system.secureEntry', { on: false })).toEqual({ on: false })
+    expect((await m.ipc.call('system.documentEdited', { edited: true })).ok).toBe(false)
+    for (const role of ROLES as readonly Role[]) {
+      m.ipc.signInAs(role)
+      expect(await m.ipc.ok('system.documentEdited', { edited: true })).toEqual({ edited: true })
+    }
+    const r = await m.ipc.call('system.secureEntry', { on: 'yes' } as never)
+    expect(r.ok ? 'served' : r.error.code).toBe('invalid')
+    expect(m.asked).toEqual([`secure ${m.ipc.senderId} true`, `secure ${m.ipc.senderId} false`, ...ROLES.map(() => `edited ${m.ipc.senderId} true`)])
+  })
+
+  it('removes the data from a Mac only for a partner who entered the password again, after a backup in the last hour, with one audit entry', async () => {
+    const now = new Date()
+    const m = computer('darwin', { now: () => now })
+    for (const role of ['staff', 'manager'] as const) {
+      m.signIn(role, true)
+      expect(await refusal(m), role).toBe('forbidden')
+    }
+    m.signIn('partner', false)
+    expect(await refusal(m)).toBe('forbidden (reauth)')
+    m.signIn('partner', true)
+    expect(await refusal(m)).toBe('conflict')
+    m.backupAt(new Date(now.getTime() - 2 * 3_600_000))
+    expect(await refusal(m)).toBe('conflict')
+    // Another computer has the data folder open.
+    m.backupAt(new Date(now.getTime() - 10 * 60_000))
+    writeLease(m.data, { version: 1, pc: 'MADE-UP-OTHER-MAC', user: 'someone', since: now.toISOString(), heartbeat: now.toISOString() })
+    expect(await refusal(m)).toBe('conflict')
+    rmSync(join(m.data, 'data-lease.json'))
+    expect(m.asked).not.toContain('close')
+    const audited = m.ipc.auditCount()
+    const answer = await m.ipc.ok('system.removeThisMac', undefined)
+    expect(m.ipc.auditCount() - audited).toBe(1)
+    expect(answer.removing).toEqual([join(m.data, 'aeterna.db'), join(m.data, 'documents'), join(m.data, 'logs'), m.userData, join(m.home, 'Library', 'Application Support', '.uk.co.bitopi.aeternacrm')])
+    expect(answer.kept).toEqual([join(m.data, 'backups')])
+    expect(answer.leftForYou.join(' ')).toContain('Keychain')
+    // Nothing goes until after the answer: then the database closes, the files go, and the app quits.
+    expect(readFileSync(join(m.data, 'aeterna.db'), 'utf8')).toBe('made-up database')
+    await m.runLater()
+    expect(m.asked.slice(-2)).toEqual(['close', 'quit'])
+    expect(answer.removing.filter((p) => { try { readFileSync(p); return true } catch (e) { return (e as NodeJS.ErrnoException).code !== 'ENOENT' } })).toEqual([])
+    expect(readFileSync(join(m.data, 'backups', 'made-up.aeb'), 'utf8')).toBe('made-up backup')
+  })
+
+  it('refuses the removal under a read-only licence, before anything is looked at', async () => {
+    const m = computer('darwin', { readOnly: true })
+    m.signIn('partner', true)
+    m.backupAt(new Date())
+    expect(await refusal(m)).toBe('read_only')
+    expect({ asked: m.asked, later: m.hasLater() }).toEqual({ asked: [], later: false })
+  })
+
+  it('on Windows answers secure typing and the dot without calling the Mac’s side, and refuses the removal before anything is looked at', async () => {
+    const m = computer('win32')
+    expect(await m.ipc.ok('system.secureEntry', { on: true })).toEqual({ on: false })
+    m.signIn('partner', true)
+    m.backupAt(new Date())
+    expect(await m.ipc.ok('system.documentEdited', { edited: true })).toEqual({ edited: false })
+    const audited = m.ipc.auditCount()
+    const r = await m.ipc.call('system.removeThisMac', undefined)
+    expect(r.ok ? 'served' : `${r.error.code}: ${r.error.message}`).toBe('unavailable: That works only in AETERNA CRM on a Mac.')
+    expect({ asked: m.asked, later: m.hasLater(), audit: m.ipc.auditCount() - audited }).toEqual({ asked: [], later: false, audit: 0 })
+    expect(readFileSync(join(m.data, 'aeterna.db'), 'utf8')).toBe('made-up database')
   })
 })

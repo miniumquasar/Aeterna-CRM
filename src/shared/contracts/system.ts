@@ -142,6 +142,29 @@ export type NetworkFolderChoice =
   | { outcome: 'mismatch'; token: string; holdsPractice: boolean; root: string }
   | { outcome: 'refused'; reason: NetworkFolderRefusal; message: string }
 
+// ── A Mac's own (block 9I) ─────────────────────────────────────────────────
+
+/** Secure typing (P9.73n, M-032): on while a field marked for it has the cursor. */
+export interface SecureEntryInput {
+  on: boolean
+}
+
+/** The dot in the window's close button (P9.73n, M-097): there are unsaved changes. */
+export interface DocumentEditedInput {
+  edited: boolean
+}
+
+/**
+ * Removing AETERNA from this Mac (P9.73n, M-187): what is deleted, once the
+ * app has closed the database, just before it quits; what stays (the backup
+ * folders); and what only the person can remove (the app, the Keychain item).
+ */
+export interface RemoveThisMacResult {
+  removing: string[]
+  kept: string[]
+  leftForYou: string[]
+}
+
 export interface SystemContract {
   'system.ping': ChannelSpec<void, Pong>
   'system.info': ChannelSpec<void, SystemInfo>
@@ -161,6 +184,30 @@ export interface SystemContract {
    * the chooser was cancelled. Writes the pointer (`data-location.json`), a file outside the database, and no row.
    */
   'data.chooseNetworkFolder': ChannelSpec<ChooseNetworkFolderInput, NetworkFolderChoice | null>
+  /**
+   * A Mac only (P9.73n, M-032): turns the Mac's Secure Keyboard Entry on while
+   * a field marked for it (a password, a recovery key) has the cursor, and
+   * off after; off too when the window loses focus. Works signed out (the
+   * sign-in screen uses it). Elsewhere it answers `on: false` and calls
+   * nothing. Stores nothing.
+   */
+  'system.secureEntry': ChannelSpec<SecureEntryInput, { on: boolean }>
+  /**
+   * A Mac only (P9.73n, M-097): the dot in the calling window's close button,
+   * set from the unsaved changes a screen keeps. Elsewhere it answers
+   * `edited: false` and calls nothing. Stores nothing.
+   */
+  'system.documentEdited': ChannelSpec<DocumentEditedInput, { edited: boolean }>
+  /**
+   * A Mac only (P9.73n, M-187): partners, having entered the password again
+   * in the last few minutes, with a backup made in the last hour; refused for
+   * a network data folder or while another computer has it open. Records one
+   * audit entry, answers with what goes, then closes the database, deletes
+   * the data folder (its backups kept), the logs and the app's hidden files,
+   * and quits (../../main/app/remove-data.ts). Refused as unavailable
+   * anywhere else, before anything is looked at.
+   */
+  'system.removeThisMac': ChannelSpec<void, RemoveThisMacResult>
 }
 
 export const systemChannels = {
@@ -171,5 +218,9 @@ export const systemChannels = {
   'system.crashReports': { kind: 'read' },
   'system.reportRendererError': { kind: 'write', auth: 'public', allowWhenReadOnly: true, audited: false },
   'data.location': { kind: 'read', auth: 'public' },
-  'data.chooseNetworkFolder': { kind: 'write', auth: 'public', allowWhenReadOnly: true, audited: false }
+  'data.chooseNetworkFolder': { kind: 'write', auth: 'public', allowWhenReadOnly: true, audited: false },
+  'system.secureEntry': { kind: 'read', auth: 'public' },
+  'system.documentEdited': { kind: 'read' },
+  // It deletes the practice's data from this Mac: a write, so the read-only gate and the audit check apply.
+  'system.removeThisMac': { kind: 'write' }
 } as const satisfies ChannelTable<SystemContract>
