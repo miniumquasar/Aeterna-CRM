@@ -2,12 +2,26 @@
 /**
  * P9.74k (M-031): presenting mode's state and its offer on a Mac, and the styles that blur other clients while it is
  * on. Off a Mac nothing changes: the attribute is never set and no display listener is added.
+ *
+ * P9.74l: the title bar's toggle (and ⇧⌘P) on a Mac, and the bell, whose count carries data-private. Off a Mac the
+ * title bar renders exactly as it did before (the inline snapshot below was taken from the base's code, 3fe6939).
  */
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import postcss, { type AtRule, type Rule } from 'postcss'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PRESENTING_OFFER, isPresenting, setPresenting, togglePresenting, usePresenting, watchDisplays } from '@renderer/lib/presenting'
 import { useToasts } from '@renderer/stores/toast'
+import { TitleBar } from '@renderer/components/layout/TitleBar'
+
+// The title bar's own reads: the licence holder from system.info, and the bell, a container of its own (drawn as a stub).
+vi.mock('@renderer/lib/api', () => ({ useApiQuery: () => ({ data: { licenceHolder: 'Holder & Co' } }) }))
+vi.mock('@renderer/components/notifications/NotificationBell', () => ({
+  NotificationBell: (): JSX.Element => (
+    <button type="button" data-testid="notification-bell" aria-label="Notifications">
+      <span data-testid="notification-count">3</span>
+    </button>
+  )
+}))
 
 const root = document.documentElement
 
@@ -45,6 +59,7 @@ function toasts(): ReturnType<typeof useToasts> {
 beforeEach(() => useDisplays(new Displays(false)))
 
 afterEach(() => {
+  cleanup()
   // Back to off for the next test, on a Mac so the attribute goes too.
   root.dataset.platform = 'darwin'
   setPresenting(false)
@@ -207,5 +222,78 @@ describe('the presenting styles (P9.74k)', () => {
     const attributes = (selector: string): number => (selector.match(/\[/g) ?? []).length
     for (const selector of presenting[1].selectors) expect(attributes(selector)).toBeGreaterThan(attributes(presenting[0].selectors[0]))
     expect(presenting[1].source?.start?.line ?? 0).toBeGreaterThan(presenting[0].source?.start?.line ?? 0)
+  })
+})
+
+describe('the title bar off a Mac (P9.74l)', () => {
+  it.each([['win32'], ['linux'], [undefined]])('renders exactly as before, with no toggle and nothing marked private (%s)', (platform) => {
+    if (platform) root.dataset.platform = platform
+    const { container } = render(<TitleBar firmName="Firm" onOpenPalette={() => undefined} />)
+    expect(container.innerHTML).toMatchInlineSnapshot(`"<header class="titlebar relative z-20 flex shrink-0 items-center gap-3 pl-5" data-testid="title-bar"><div class="flex min-w-0 shrink items-center gap-2.5"><span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center font-serif font-semibold text-accent-fg shadow-[inset_0_1px_0_0_rgb(255_255_255/0.28),0_4px_12px_-6px_rgb(var(--accent)/0.8)]" style="width: 22px; height: 22px; border-radius: 7px; font-size: 12.32px; line-height: 1; background: linear-gradient(140deg, rgb(var(--accent-gradient-from)) 0%, rgb(var(--accent)) 55%, rgb(var(--accent-gradient-to)) 100%);">Æ</span><span class="whitespace-nowrap text-[12.5px] font-semibold tracking-[0.18em] text-fg">AETERNA CRM</span><span class="h-3.5 w-px bg-[color:var(--hairline)]" aria-hidden="true"></span><span class="truncate text-[13px] text-fg-muted" data-testid="firm-name" title="Holder &amp; Co">Holder &amp; Co</span></div><div class="flex min-w-0 flex-1 justify-center px-4"><div class="no-drag relative w-full max-w-[26rem]"><button type="button" class="glass-sunken group inline-flex h-[30px] w-full items-center gap-2 rounded-[10px] pl-3 pr-[4.75rem] text-[13px] text-fg-muted transition-colors hover:text-fg" aria-label="Go to a client or a screen" aria-keyshortcuts="Control+K"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search text-fg-subtle group-hover:text-fg-muted" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg><span class="flex-1 truncate text-left">Go to…</span></button><span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-[13px] flex items-center"><span class="inline-flex items-center gap-0.5"><kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-b-2 border-line/20 bg-fg/[0.05] px-1.5 font-sans text-[11px] font-medium leading-none text-fg-muted">Ctrl</kbd><kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-b-2 border-line/20 bg-fg/[0.05] px-1.5 font-sans text-[11px] font-medium leading-none text-fg-muted">K</kbd></span></span></div></div><div class="flex shrink-0 items-center gap-1 pr-3"><span class="relative inline-flex"><button type="button" class="inline-flex select-none items-center justify-center whitespace-nowrap font-medium tracking-[-0.005em] [&amp;>svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-50 btn btn-ghost h-8 w-8 rounded-[10px]" aria-label="Assistant"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sparkles lucide-stars" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg></button></span><button type="button" data-testid="notification-bell" aria-label="Notifications"><span data-testid="notification-count">3</span></button></div></header>"`)
+    // ⇧⌘P and ⇧Ctrl+P do nothing.
+    fireEvent.keyDown(window, { key: 'P', metaKey: true, shiftKey: true })
+    fireEvent.keyDown(window, { key: 'P', ctrlKey: true, shiftKey: true })
+    expect(isPresenting()).toBe(false)
+    expect(root.hasAttribute('data-presenting')).toBe(false)
+  })
+})
+
+describe('the title bar on a Mac (P9.74l)', () => {
+  beforeEach(() => {
+    root.dataset.platform = 'darwin'
+  })
+
+  const toggle = (): HTMLElement => within(screen.getByTestId('title-bar')).getByRole('button', { name: 'Presenting mode' })
+
+  it('has a presenting toggle that turns the mode on and off, and says which it is', () => {
+    render(<TitleBar firmName="Firm" onOpenPalette={() => undefined} />)
+    expect(toggle().getAttribute('aria-pressed')).toBe('false')
+    expect(toggle().getAttribute('aria-keyshortcuts')).toBe('Meta+Shift+P')
+    fireEvent.click(toggle())
+    expect(isPresenting()).toBe(true)
+    expect(root.getAttribute('data-presenting')).toBe('')
+    expect(toggle().getAttribute('aria-pressed')).toBe('true')
+    // On, the button is raised (the secondary variant's glass), so the state shows without a new colour.
+    expect(toggle().className).toContain('btn-secondary')
+    fireEvent.click(toggle())
+    expect(isPresenting()).toBe(false)
+    expect(root.hasAttribute('data-presenting')).toBe(false)
+    expect(toggle().getAttribute('aria-pressed')).toBe('false')
+    expect(toggle().className).toContain('btn-ghost')
+  })
+
+  it('turns it on and off with ⇧⌘P, even while typing, and not with ⌘P, ⇧P or ⇧Ctrl+P', () => {
+    render(<TitleBar firmName="Firm" onOpenPalette={() => undefined} />)
+    fireEvent.keyDown(window, { key: 'p', metaKey: true })
+    fireEvent.keyDown(window, { key: 'P', shiftKey: true })
+    fireEvent.keyDown(window, { key: 'P', ctrlKey: true, shiftKey: true })
+    expect(isPresenting()).toBe(false)
+    fireEvent.keyDown(window, { key: 'P', metaKey: true, shiftKey: true })
+    expect(isPresenting()).toBe(true)
+    expect(toggle().getAttribute('aria-pressed')).toBe('true')
+    const field = document.createElement('input')
+    document.body.append(field)
+    fireEvent.keyDown(field, { key: 'P', metaKey: true, shiftKey: true })
+    field.remove()
+    expect(isPresenting()).toBe(false)
+  })
+
+  it('marks the bell and its count private, so the count is blurred while presenting', () => {
+    render(<TitleBar firmName="Firm" onOpenPalette={() => undefined} />)
+    const count = screen.getByTestId('notification-count')
+    expect(count.closest('[data-private]')).not.toBeNull()
+    expect(screen.getByTestId('notification-bell').closest('[data-private]')).not.toBeNull()
+    // Nothing else in the bar is private: the firm's own name, Go to… and the toggle stay readable.
+    expect(screen.getByTestId('firm-name').closest('[data-private]')).toBeNull()
+    expect(toggle().closest('[data-private]')).toBeNull()
+  })
+
+  it('starts the display watch while the bar is drawn, so a second display brings the offer', () => {
+    const { unmount } = render(<TitleBar firmName="Firm" onOpenPalette={() => undefined} />)
+    expect(added).toHaveBeenCalledWith('change', expect.any(Function))
+    act(() => displays.change(true))
+    expect(toasts().map((t) => t.message)).toEqual([PRESENTING_OFFER])
+    unmount()
+    expect(removed).toHaveBeenCalledTimes(1)
   })
 })

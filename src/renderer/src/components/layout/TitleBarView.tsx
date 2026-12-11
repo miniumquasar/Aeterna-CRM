@@ -8,8 +8,12 @@
  * the keys Go to…'s hint shows come from useTitleBar.ts through TitleBar.tsx,
  * and Go to… from the shell; the bell is its own container
  * (NotificationBell.tsx). Owned by the design domain (the shell).
+ *
+ * On a Mac it also draws presenting mode's toggle (P9.74l, M-031), and wraps
+ * the bell in data-private, so its count is blurred while presenting. Off a
+ * Mac `presenting` is null and the bar is drawn exactly as before.
  */
-import { Search, Sparkles } from 'lucide-react'
+import { Presentation, Search, Sparkles } from 'lucide-react'
 import { PRODUCT_NAME } from '@shared/product'
 import { NotificationBell } from '../notifications/NotificationBell'
 import { GlassButton, Kbd, Tooltip } from '../ui'
@@ -21,7 +25,7 @@ export interface TitleBarViewProps extends TitleBarState {
   onOpenPalette: () => void
 }
 
-export function TitleBarView({ holder, openAssistant, goToKeys, goToAria, onOpenPalette }: TitleBarViewProps): JSX.Element {
+export function TitleBarView({ holder, openAssistant, goToKeys, goToAria, presenting, onOpenPalette }: TitleBarViewProps): JSX.Element {
   return (
     <header className="titlebar relative z-20 flex shrink-0 items-center gap-3 pl-5" data-testid="title-bar">
       <div className="flex min-w-0 shrink items-center gap-2.5">
@@ -60,7 +64,29 @@ export function TitleBarView({ holder, openAssistant, goToKeys, goToAria, onOpen
         <Tooltip content="Assistant" describe={false}>
           <GlassButton variant="ghost" size="sm" iconOnly icon={Sparkles} aria-label="Assistant" onClick={openAssistant} />
         </Tooltip>
-        <NotificationBell />
+        {presenting ? (
+          <>
+            {/* While it is on the button is raised (the secondary variant's glass), so its state shows without a new colour. */}
+            <Tooltip content={<>Hide other clients while presenting <Kbd keys={presenting.keys} /></>} describe={false}>
+              <GlassButton
+                variant={presenting.on ? 'secondary' : 'ghost'}
+                size="sm"
+                iconOnly
+                icon={Presentation}
+                aria-label="Presenting mode"
+                aria-pressed={presenting.on}
+                aria-keyshortcuts={presenting.aria}
+                onClick={presenting.toggle}
+                data-testid="presenting-toggle"
+              />
+            </Tooltip>
+            <span className="inline-flex" data-private="">
+              <NotificationBell />
+            </span>
+          </>
+        ) : (
+          <NotificationBell />
+        )}
       </div>
     </header>
   )
