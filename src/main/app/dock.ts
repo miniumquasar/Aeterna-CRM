@@ -8,7 +8,7 @@
  * (index.ts, `window-all-closed`), so there is never a missing window to
  * make: this only shows the one there is.
  *
- * The Dock icon's menu (a right-click, or a long press, on the icon) has
+ * The Dock icon's menu (a right-click on the icon; P9.69 line (37)) has
  * Home, Clients, Deadlines and Calendar. Each brings the main window back as
  * a click on the icon does and then asks the shell for that screen through
  * the menu's own event, 'menu.goTo', so the router's sign-in and role rules
@@ -96,8 +96,9 @@ export interface DockMenuApp {
 }
 
 /**
- * On a Mac, gives the Dock icon its menu once the app is ready (Electron
- * builds menus and sets the Dock's only then). Off a Mac it does nothing at
+ * On a Mac, gives the Dock icon its menu once the app is ready: start-up's
+ * step 1, which calls this, runs before the app is ready (index.ts), so the
+ * menu is set once it is. Off a Mac it does nothing at
  * all: `app.dock` is never read and the app's readiness never waited on.
  */
 export function installDockMenu(

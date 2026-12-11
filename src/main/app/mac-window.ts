@@ -11,8 +11,10 @@
  *    P9.69's start-up line says whether it stays;
  *  - pinch to zoom on the trackpad, from the page's own size up to three
  *    times it (webContents.setVisualZoomLevelLimits(1, 3)), set again each
- *    time the page loads, since a load sets the limits back; ⌘0 (View →
- *    Actual size) is unchanged. P9.69 says whether pinch stays;
+ *    time the page finishes loading, in case a new page starts with
+ *    Electron's default (no pinch zoom); P9.69 checks it. ⌘0 (View → Actual
+ *    size) is unchanged: it resets the page zoom, not a pinch. P9.69 says
+ *    whether pinch stays;
  *  - the Mac's sheets (a save dialog, a message box) drop from below the
  *    app's own title bar rather than from the window's top edge
  *    (win.setSheetOffset), since the window draws its own title bar;

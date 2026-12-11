@@ -9,8 +9,9 @@
  * save it as a PDF), and Edit adds Substitutions (smart quotes and dashes, text
  * replacement). Nothing on a Mac's menu hands the selected client text to
  * another program (OD-137 (a)): no Services, Look Up, Share or Speech
- * (Speech waits for OD-143, M-143). macOS adds Start Dictation and Emoji &
- * Symbols to Edit by itself. A Go menu (P9.71d) opens the main screens with
+ * (Speech waits for OD-143, M-143). Start Dictation and Emoji & Symbols are
+ * left to macOS, which may add them to Edit by itself; P9.69 line (32)
+ * records whether it does. A Go menu (P9.71d) opens the main screens with
  * ⌘1 to ⌘6; the shell still applies its sign-in and role rules to each.
  * Windows' menu is unchanged.
  *
