@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 52 of 52 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), 9I, the Mac enhancements, now (OD-142), the later blocks when the owner says yes | 125 of 216 done |
-| **All** | | **1624 of 1725 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), 9I, the Mac enhancements, now (OD-142), the later blocks when the owner says yes | 125 of 217 done |
+| **All** | | **1624 of 1726 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -249,7 +249,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (83 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 423 (423 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A, 9B, 9D, 9G and 9I** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G; then 9I, the Mac enhancements (OD-142). *(11 Dec 2026)* Was: "blocks 9A, 9B, 9D and 9G", without 9I | 240 (149 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132; 9I's of 11 Dec 2026, OD-142) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
+| **9. Phase 9, blocks 9A, 9B, 9D, 9G and 9I** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G; then 9I, the Mac enhancements (OD-142). *(11 Dec 2026)* Was: "blocks 9A, 9B, 9D and 9G", without 9I | 241 (149 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132; 9I's of 11 Dec 2026, OD-142) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 168 (168 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 285 (285 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -17896,7 +17896,7 @@ Block 9I is built now, on the owner's yes of 11 Dec 2026 (OD-142): "I have answe
 
 Windows stays exactly as it is. Every run-time change sits behind `process.platform === 'darwin'` in the main process or the renderer's darwin gate (`isMac()`, `appInfo().platform`, `html[data-platform='darwin']`), and each task's *Acceptance* gives the test that pins Windows. 9I adds no dependency, no native module, no migration and no Electron change, and no task has more than three code files. Its code still ships in the Windows `app.asar`, so the Close runs the smoke and a `dist:win:linux` Build pass, and the next Windows release takes a new Installer pass (A11).
 
-102 tasks (100 of them code; *(11 Dec 2026, P9.71aa)* was "101 tasks (99 of them code", before P9.71a's split; *(11 Dec 2026, pass 356, AR2, AR3, AR4)* was "98 tasks (96 of them code)", before P9.72fa, P9.72fb and P9.72ca) in five code lanes and a records lane, each code lane in its own worktree with `node_modules` linked to the main checkout's, cut from `docs/mac-9i-records`' head after P9.70's review. No code file belongs to two lanes. The lanes never edit `docs/PASSES.md`; each task's gate results go in its note.
+103 tasks (101 of them code; *(11 Dec 2026, P9.71la)* was "102 tasks (100 of them code", before P9.71l's split; *(11 Dec 2026, P9.71aa)* was "101 tasks (99 of them code", before P9.71a's split; *(11 Dec 2026, pass 356, AR2, AR3, AR4)* was "98 tasks (96 of them code)", before P9.72fa, P9.72fb and P9.72ca) in five code lanes and a records lane, each code lane in its own worktree with `node_modules` linked to the main checkout's, cut from `docs/mac-9i-records`' head after P9.70's review. No code file belongs to two lanes. The lanes never edit `docs/PASSES.md`; each task's gate results go in its note.
 
 | Lane | Branch | Tasks | Worktree | What |
 |---|---|---|---|---|
@@ -17929,7 +17929,7 @@ Risks:
 - Page numbers use @page margin boxes, which Chromium renders since version 131 (Electron 42 has 148) when printToPDF draws no header or footer of its own, as backup/platform.ts:114 doesn't. A Mac-made PDF carries them; Windows' documents are byte-identical.
 - P9.71i sits in lane B although it is numbered with lane A's P9.71 series, because it edits records/comms/platform.ts, which lane B owns; the order lists it after P9.73c by name.
 - Several renderer tasks read isMac() in views to add attributes (data-private, data-secure-entry); a view reading the platform is visual, but the presenter ratchet (tests/renderer/presenter-ratchet.test.ts) must stay clean.
-- Lane A holds 32 tasks (*(11 Dec 2026, P9.71aa)* was 31, before P9.71a's split; *(11 Dec 2026, pass 356, AR2, AR3, AR4)* was 28, before P9.72fa, P9.72fb and P9.72ca), because index.ts, window.ts, events.ts, useAppShell.ts and backup/platform.ts can each belong to one lane only; it is the critical path.
+- Lane A holds 33 tasks (*(11 Dec 2026, P9.71la)* was 32, before P9.71l's split; *(11 Dec 2026, P9.71aa)* was 31, before P9.71a's split; *(11 Dec 2026, pass 356, AR2, AR3, AR4)* was 28, before P9.72fa, P9.72fb and P9.72ca), because index.ts, window.ts, events.ts, useAppShell.ts and backup/platform.ts can each belong to one lane only; it is the critical path.
 - Tests named but not yet existing are new files (listed in each task); a task that finds a better existing test file may use it if no other lane owns it.
 - Untested on a Mac here: everything. The Linux gates prove Windows unchanged and the Mac logic with stand-ins; P9.69's lines (31) to (80) are the proof.
 
@@ -18182,18 +18182,34 @@ Risks:
   - Depends on: P9.71g, P9.71d
   - Change:
     - New event 'window.macInput': { swipeNavigates: boolean }, sent on darwin at each 'did-finish-load' from systemPreferences.isSwipeTrackingFromScrollEventsEnabled() (like followFullScreen).
+    - applyMacWindow sends it when its caller gives it where the setting comes from (systemMacInput, the system's own); P9.71la gives it from window.ts. *(11 Dec 2026, P9.71l split under plan rule 2)* Was: without this line. Sending it from the main window that window.ts opens changes what `tests/main/app/full-screen.test.ts` sees (it records every event the window sends, and its Electron stand-in has no systemPreferences), so the task as written was four code files; the wiring is P9.71la.
   - Acceptance:
     - The change works as described, proved by `tests/main/app/mac-window.test.ts` (a new file where it doesn't exist yet).
-    - Windows unchanged: On win32 the event is never sent (tested: the stand-in's send is never called).
+    - Windows unchanged: On win32 the event is never sent (tested: the stand-in's send is never called); nothing gives the system's setting yet, so no window sends it until P9.71la, whose Linux smoke opens the window as before. *(11 Dec 2026, P9.71l split under plan rule 2)* Was: without the clause after the brackets.
     - At most three code files (this task: 3), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/mac-window.test.ts
   - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a, cut from `docs/mac-9i-records`' head after P9.70's review
   - Commit: `feat(window): tell the page whether swipes navigate on the Mac`
 
+- [ ] P9.71la The main window tells its page whether two-finger swipes go back and forward
+  - Why: OD-142 builds the Mac enhancements catalogue's M-145 (Two-finger swipe to go back and forward). Split off P9.71l under plan rule 2 (11 Dec 2026): P9.71l builds 'window.macInput', systemMacInput and the send at each page load in mac-window.ts; this task gives systemMacInput to applyMacWindow from createMainWindow, and brings the test that records every event the main window sends, with stand-ins, up to it. M-145's reason is under P9.71l.
+  - Files: `src/main/app/window.ts`, `tests/main/app/full-screen.test.ts`
+  - Depends on: P9.71l
+  - Change:
+    - createMainWindow calls applyMacWindow(win, process.platform, TITLE_BAR_HEIGHT, o.log, systemMacInput), so on a Mac the page is sent 'window.macInput' at each 'did-finish-load'; window.ts already imports mac-window.ts, which never imports window.ts.
+    - `tests/main/app/full-screen.test.ts`: its Electron stand-in gains systemPreferences.isSwipeTrackingFromScrollEventsEnabled; the Mac case also sees 'window.macInput' with the stand-in's setting after each page load, read afresh at each.
+  - Acceptance:
+    - The change works as described, proved by `tests/main/app/full-screen.test.ts` (an existing file).
+    - Windows unchanged: full-screen.test.ts's Windows and Linux case still finds no 'did-finish-load' listener, no event sent and the stand-in's setting never read (tested); the Linux smoke opens the window as before.
+    - At most three code files (this task: 2), none owned by another 9I lane (`tests/main/app/full-screen.test.ts` is in no other lane's files; P9.71aa, lane A's, changed it last).
+  - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/app/full-screen.test.ts tests/main/app/mac-window.test.ts tests/main/app/displays.test.ts; npx electron-vite build, then xvfb-run -a npm run smoke -- --flows
+  - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a
+  - Commit: `feat(window): the main window tells its page whether swipes navigate on the Mac`
+
 - [ ] P9.71m Two-finger swipe goes back and forward on the Mac
   - Why: OD-142 builds the Mac enhancements catalogue's M-145 (Two-finger swipe to go back and forward). M-145's reason is under P9.71l.
   - Files: `src/renderer/src/components/layout/useSwipeNavigation.ts`, `src/renderer/src/components/layout/useAppShell.ts`, `tests/renderer/design/swipe.test.tsx`
-  - Depends on: P9.71l
+  - Depends on: P9.71l, P9.71la *(11 Dec 2026, P9.71l split under plan rule 2)* Was: P9.71l
   - Change:
     - useSwipeNavigation.ts holds a small store: when the module loads and appInfo().platform is 'darwin' (App.tsx imports AppShell statically, so this is at start-up, before 'did-finish-load'), it subscribes to 'window.macInput' with onEvent and keeps the latest value; the hook reads it with useSyncExternalStore. The preload keeps no buffer, so a listener added at mount, after sign-in (App.tsx:103-110), would miss the event.
     - useSwipeNavigation(): on a Mac with swipeNavigates true, a wheel gesture with |deltaX| > 3·|deltaY| summing past 120 px, outside any element that can scroll sideways and not in a text box, calls the same Back/Forward as Cmd+[ / Cmd+] (P9.65a), once per gesture.
