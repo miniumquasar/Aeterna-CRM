@@ -396,11 +396,14 @@ describe('P9.74: an HDR limit, smoother colour washes and better line endings', 
 })
 
 /** The design system's own sources, as written: what the Mac sheet's selectors hang on. */
-const SOURCES = import.meta.glob<string>(['/src/renderer/src/components/ui/Dialog.tsx', '/src/renderer/src/components/ui/GlassButton.tsx'], {
-  query: '?raw',
-  import: 'default',
-  eager: true
-})
+const SOURCES = import.meta.glob<string>(
+  ['/src/renderer/src/components/ui/Dialog.tsx', '/src/renderer/src/components/ui/GlassButton.tsx', '/src/renderer/src/components/ui/GlassBadge.tsx', '/src/renderer/src/components/ui/tones.ts'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true
+  }
+)
 const source = (file: string): string => Object.entries(SOURCES).find(([path]) => path.endsWith(`/${file}`))?.[1] ?? ''
 
 describe('P9.74a: half-point hairlines and squircle corners', () => {
@@ -641,5 +644,119 @@ describe('P9.74c: Increase Contrast on the Mac', () => {
     }
     expect(problems).toEqual([])
     expect(gain).toBeGreaterThan(0.5)
+  })
+})
+
+describe('P9.74f: status shapes under Differentiate Without Colour', () => {
+  const mac = parsed('mac.css')
+  const ON = "html[data-platform='darwin'][data-differentiate='true']"
+  const WARNING = `${ON} .text-warning:not(.rounded-full)`
+  const DANGER = `${ON} .text-danger:not(.rounded-full)`
+  const chipDot = (tone: string): string => `${ON} .bg-${tone}-soft.rounded-full > .bg-${tone}.rounded-full:first-child`
+
+  it('reads data-differentiate only in mac.css, on html beside the darwin mark, only when it is true, and in every mode', () => {
+    const reads: string[] = []
+    for (const { name, css } of sheets) {
+      postcss.parse(css).walkRules((rule) => {
+        for (const selector of rule.selectors) {
+          if (!/data-differentiate/.test(selector)) continue
+          const where = atRulesAround(rule).map((a) => `@${a.name} ${a.params}`)
+          reads.push(`${name}: ${selector.startsWith(`${ON} `) ? 'on html' : selector}${where.length ? ` inside ${where.join(' / ')}` : ''}`)
+        }
+      })
+    }
+    // The two underlines, the four dots and the four glyphs; none inside an at-rule, so they hold under Increase Contrast and in Day and Night alike.
+    expect(reads).toEqual(Array<string>(10).fill('mac.css: on html'))
+  })
+
+  it('underlines a warning word and double-underlines a danger word, but not a chip’s label', () => {
+    const line = (style: string): Record<string, string> => ({
+      'text-decoration-line': 'underline',
+      'text-decoration-style': style,
+      'text-decoration-thickness': 'from-font',
+      'text-underline-offset': '0.15em'
+    })
+    expect(declsOf(mac, WARNING)).toEqual(line('solid'))
+    expect(declsOf(mac, DANGER)).toEqual(line('double'))
+    // Nothing else in mac.css draws a line under text.
+    const lines = new Set<string>()
+    mac.walkDecls(/^text-(?:decoration|underline)/, (decl) => {
+      lines.add((decl.parent as Rule).selector)
+    })
+    expect([...lines]).toEqual([WARNING, DANGER])
+  })
+
+  it('turns a status chip’s dot into its tone’s glyph, a different one for each tone', () => {
+    expect(declsOf(mac, TONES.map(chipDot).join(', '))).toEqual({ width: 'auto', height: 'auto', 'background-color': 'transparent', 'font-weight': '700' })
+    const glyphs = Object.fromEntries(TONES.map((tone) => [tone, declsOf(mac, `${chipDot(tone)}::before`)]))
+    expect(glyphs).toEqual({ success: { content: "'\\2713'" }, warning: { content: "'!'" }, danger: { content: "'\\2715'" }, info: { content: "'i'" } })
+    // What the selectors hang on: a status chip is GlassBadge, a round pill in its tone's soft tint and text colour, and its
+    // dot is a round mark in the tone, its first child; DOT_TONE is used nowhere else.
+    const badge = source('GlassBadge.tsx')
+    expect(badge).toMatch(/'inline-flex [^']*\brounded-full border\b[^']*'/)
+    expect(badge).toMatch(/SOFT_TONE\[tone\],/)
+    expect(badge).toMatch(/\{\.\.\.rest\}\s*>\s*\{dot && <span className=\{cx\('shrink-0 rounded-full', [^\n]*DOT_TONE\[tone\]\)\} aria-hidden \/>\}/)
+    const tones = source('tones.ts')
+    const block = (name: string): string => new RegExp(`export const ${name}[^{]*\\{([^}]*)\\}`).exec(tones)?.[1] ?? ''
+    for (const tone of TONES) {
+      expect(block('SOFT_TONE')).toContain(`${tone}: 'bg-${tone}-soft text-${tone} border-${tone}/25'`)
+      expect(block('DOT_TONE')).toContain(`${tone}: 'bg-${tone}'`)
+    }
+  })
+
+  it('sets no colour of its own: each shape is drawn in its word’s colour (currentColor)', () => {
+    const colours: string[] = []
+    mac.walkRules(/data-differentiate/, (rule) => {
+      rule.walkDecls(/colou?r|^fill$|^stroke$|^background$/, (decl) => {
+        colours.push(`${decl.prop}: ${decl.value}`)
+      })
+    })
+    // The dot gives up its fill; nothing else names a colour.
+    expect(colours).toEqual(['background-color: transparent'])
+  })
+
+  it('keeps every shape at AA or better wherever its word is drawn: on glass at every level, on the solid surfaces, and under Increase Contrast', () => {
+    const MIX = /^color-mix\(in oklab, rgb\(var\(--(\w+)\)\) (\d+)%, rgb\(var\(--text\)\)\)$/
+    const shares: Record<string, number> = {}
+    mac.walkRules((rule) => {
+      if (!atRulesAround(rule).some((a) => a.name === 'media' && a.params === '(prefers-contrast: more)')) return
+      rule.walkDecls('color', (decl) => {
+        const m = MIX.exec(decl.value)
+        if (m) shares[m[1]] = Number(m[2]) / 100
+      })
+    })
+    expect(Object.keys(shares).sort()).toEqual([...TONES].sort())
+    const problems: string[] = []
+    let lowestSeen = Infinity
+    const check = (at: string, ratio: number): void => {
+      lowestSeen = Math.min(lowestSeen, ratio)
+      if (ratio < 4.5) problems.push(`${at}: ${ratio.toFixed(2)}`)
+    }
+    for (const id of PALETTE_IDS) {
+      for (const mode of ['day', 'night'] as const) {
+        const t = tokensFor(id, mode)
+        const [from, via, to] = [t.backdropFrom, t.backdropVia, t.backdropTo].map((c) => parseColour(c))
+        const field: Rgba[] = [from, via, to]
+        for (let i = 1; i < 40; i++) field.push(mixOklch(from, via, i / 40), mixOklch(via, to, i / 40))
+        // On glass: the word on a panel, a card and its own soft tint over each (the chip), at every glass level.
+        for (const [level, k] of Object.entries(GLASS_ALPHA)) {
+          const seen = lowest(t, k, field)
+          for (const tone of TONES) check(`${id} ${mode} ${level} ${tone}`, seen[tone])
+        }
+        // On the solid surfaces (Reduce transparency), and under Increase Contrast, whose words are mixed towards the text.
+        const text = toOklab(parseColour(t.text))
+        const solids = [t.solid.surface, t.solid.surfaceRaised, t.solid.surfaceSunken].map((c) => parseColour(c))
+        for (const tone of TONES) {
+          const own = toOklab(parseColour(t[tone]))
+          const mixed = fromOklab(own.map((v, i) => v * shares[tone] + text[i] * (1 - shares[tone])))
+          for (const bg of [...solids, ...solids.map((s) => over(t[`${tone}Soft`], s))]) {
+            check(`${id} ${mode} solid ${tone}`, contrast(t[tone], bg))
+            check(`${id} ${mode} increase-contrast ${tone}`, contrast(mixed, bg))
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([])
+    expect(lowestSeen).toBeGreaterThanOrEqual(4.5)
   })
 })

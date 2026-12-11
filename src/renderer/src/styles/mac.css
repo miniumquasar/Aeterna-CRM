@@ -200,3 +200,47 @@ html[data-platform='darwin'] :is(.glass, .glass-panel, .btn, [aria-modal='true']
     color: color-mix(in oklab, rgb(var(--info)) 70%, rgb(var(--text)));
   }
 }
+
+/*
+ * Differentiate Without Colour (System Settings → Accessibility → Display): while it is on, html
+ * carries data-differentiate='true' (P9.74d, P9.74e) and a status no longer rests on its colour.
+ * A warning word is underlined and a danger word double-underlined; a status chip's dot (GlassBadge's
+ * dot, a round mark at the start of a round soft-tinted pill, the one use of tones.ts's DOT_TONE)
+ * becomes its tone's glyph: a tick for success, ! for warning, a cross for danger, i for info. A
+ * chip takes the glyph and not the underline, which its one-line label would clip. Neither sets a
+ * colour, so each is drawn in the word's own (currentColor), whose contrast the palette checks and
+ * the mac-guard test hold at AA or better, under Increase Contrast too.
+ */
+html[data-platform='darwin'][data-differentiate='true'] .text-warning:not(.rounded-full) {
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.15em;
+}
+html[data-platform='darwin'][data-differentiate='true'] .text-danger:not(.rounded-full) {
+  text-decoration-line: underline;
+  text-decoration-style: double;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.15em;
+}
+html[data-platform='darwin'][data-differentiate='true'] .bg-success-soft.rounded-full > .bg-success.rounded-full:first-child,
+html[data-platform='darwin'][data-differentiate='true'] .bg-warning-soft.rounded-full > .bg-warning.rounded-full:first-child,
+html[data-platform='darwin'][data-differentiate='true'] .bg-danger-soft.rounded-full > .bg-danger.rounded-full:first-child,
+html[data-platform='darwin'][data-differentiate='true'] .bg-info-soft.rounded-full > .bg-info.rounded-full:first-child {
+  width: auto;
+  height: auto;
+  background-color: transparent;
+  font-weight: 700;
+}
+html[data-platform='darwin'][data-differentiate='true'] .bg-success-soft.rounded-full > .bg-success.rounded-full:first-child::before {
+  content: '\2713';
+}
+html[data-platform='darwin'][data-differentiate='true'] .bg-warning-soft.rounded-full > .bg-warning.rounded-full:first-child::before {
+  content: '!';
+}
+html[data-platform='darwin'][data-differentiate='true'] .bg-danger-soft.rounded-full > .bg-danger.rounded-full:first-child::before {
+  content: '\2715';
+}
+html[data-platform='darwin'][data-differentiate='true'] .bg-info-soft.rounded-full > .bg-info.rounded-full:first-child::before {
+  content: 'i';
+}
