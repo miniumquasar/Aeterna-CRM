@@ -14,11 +14,17 @@
  * tones' Display P3 colours, --success-p3 … --info-p3 (wide-gamut.ts, P9.68a);
  * the styles use them only on a wide-gamut display. Off a Mac nothing more is
  * set: the variables are exactly themeVariables'.
+ *
+ * Also on a Mac only, data-differentiate="true" while the Mac's Accessibility
+ * setting Differentiate without colour is on (appearance.get's mac block,
+ * P9.74d and P9.74e); mac.css keys the status shapes off it. Off a Mac the
+ * attribute is never set or removed: the root's attributes are as before.
  */
 import { resolveMode, type AppearancePrefs } from '@shared/theme/appearance'
 import { tokensFor, type ResolvedMode } from '@shared/theme/palettes'
 import { declarations, printVariables, themeVariables } from '@shared/theme/variables'
 import { wideVariables } from '@shared/theme/wide-gamut'
+import { isMac } from '../lib/platform'
 
 const PRINT_STYLE_ID = 'aeterna-print-theme'
 
@@ -27,7 +33,14 @@ export function wideColours(root: HTMLElement | null = typeof document === 'unde
   return root?.dataset.platform === 'darwin'
 }
 
-export function applyTheme(root: HTMLElement, prefs: AppearancePrefs, mode: ResolvedMode, systemReducedMotion = false, systemReducedTransparency = false): void {
+export function applyTheme(
+  root: HTMLElement,
+  prefs: AppearancePrefs,
+  mode: ResolvedMode,
+  systemReducedMotion = false,
+  systemReducedTransparency = false,
+  differentiateWithoutColor = false
+): void {
   const tokens = tokensFor(prefs.palette, mode)
   const reduceTransparency = prefs.reduceTransparency || systemReducedTransparency
   for (const [name, value] of Object.entries(themeVariables(tokens, { effects: prefs.effects, reduceTransparency }))) root.style.setProperty(name, value)
@@ -40,6 +53,10 @@ export function applyTheme(root: HTMLElement, prefs: AppearancePrefs, mode: Reso
   root.dataset.motion = prefs.reduceMotion || systemReducedMotion ? 'reduce' : 'full'
   root.dataset.transparency = reduceTransparency ? 'reduce' : 'full'
   root.dataset.theme = 'on'
+  if (isMac(root)) {
+    if (differentiateWithoutColor) root.dataset.differentiate = 'true'
+    else delete root.dataset.differentiate
+  }
   root.style.colorScheme = tokens.scheme
   applyPrintTheme(root.ownerDocument, prefs)
 }

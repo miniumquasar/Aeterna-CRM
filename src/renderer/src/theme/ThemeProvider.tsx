@@ -4,27 +4,48 @@
  * operating system (prefers-color-scheme and the appearance.osChanged
  * event), and a change is shown at once — cross-fading when the colours
  * change, unless motion is reduced — and then saved.
+ *
+ * On a Mac, appearance.get's answer also carries the Mac's Differentiate
+ * without colour setting (P9.74d). It is kept beside the preferences, never
+ * among them, so it never reaches the cache, the context or appearance.set,
+ * and each appearance.osChanged asks for it again, so a change in System
+ * Settings shows without a restart (P9.74e). Off a Mac the answer is the
+ * preferences alone and the event asks for nothing.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { MotionConfig } from 'framer-motion'
+import type { AppearanceAnswer } from '@shared/contracts/appearance'
 import { normaliseAppearance, resolveMode, type AppearancePrefs } from '@shared/theme/appearance'
 import { paletteFor } from '@shared/theme/palettes'
 import { useApiEvent, useApiMutation, useApiQuery } from '../lib/api'
 import { useMediaQuery } from '../lib/hooks'
+import { isMac } from '../lib/platform'
 import { toast } from '../stores/toast'
 import { applyTheme, morph } from './apply'
 import { ThemeContext, type ThemeContextValue } from './context'
 import { cacheAppearance, fallbackAppearance, readCachedAppearance } from './storage'
 
+/** appearance.get's answer split into the saved preferences (the same object when there is no mac block) and the Mac's flag. */
+function splitAnswer(answer: AppearanceAnswer | undefined): { stored: AppearancePrefs | undefined; differentiateWithoutColor: boolean } {
+  if (!answer || !('mac' in answer)) return { stored: answer, differentiateWithoutColor: false }
+  const { mac, ...stored } = answer
+  return { stored, differentiateWithoutColor: mac?.differentiateWithoutColor === true }
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }): JSX.Element {
   const saved = useApiQuery('appearance.get', undefined, { staleTime: Infinity })
+  const { stored, differentiateWithoutColor } = useMemo(() => splitAnswer(saved.data), [saved.data])
   const [local, setLocal] = useState<AppearancePrefs | null>(null)
-  const prefs = local ?? saved.data ?? (saved.isError ? fallbackAppearance() : readCachedAppearance())
+  const prefs = local ?? stored ?? (saved.isError ? fallbackAppearance() : readCachedAppearance())
 
   const mediaDark = useMediaQuery('(prefers-color-scheme: dark)')
   const [eventDark, setEventDark] = useState<boolean | null>(null)
-  useApiEvent('appearance.osChanged', ({ dark }) => setEventDark(dark))
+  useApiEvent('appearance.osChanged', ({ dark }) => {
+    setEventDark(dark)
+    // On a Mac the event also follows the Mac's accessibility settings, which appearance.get carries: ask again.
+    if (isMac()) void saved.refetch()
+  })
   const osDark = eventDark ?? mediaDark
   const systemReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const systemReducedTransparency = useMediaQuery('(prefers-reduced-transparency: reduce)')
@@ -34,9 +55,9 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
   const reducedTransparency = prefs.reduceTransparency || systemReducedTransparency
 
   useLayoutEffect(() => {
-    applyTheme(document.documentElement, prefs, mode, systemReducedMotion, systemReducedTransparency)
+    applyTheme(document.documentElement, prefs, mode, systemReducedMotion, systemReducedTransparency, differentiateWithoutColor)
     cacheAppearance(prefs)
-  }, [prefs, mode, systemReducedMotion, systemReducedTransparency])
+  }, [prefs, mode, systemReducedMotion, systemReducedTransparency, differentiateWithoutColor])
 
   const save = useApiMutation('appearance.set', { invalidates: [] })
   const { mutate } = save
@@ -62,8 +83,8 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
 
   // Once the database's copy arrives, it wins over the cached one.
   useEffect(() => {
-    if (saved.data && local === null) cacheAppearance(saved.data)
-  }, [saved.data, local])
+    if (stored && local === null) cacheAppearance(stored)
+  }, [stored, local])
 
   const value = useMemo<ThemeContextValue>(() => {
     const palette = paletteFor(prefs.palette)
