@@ -10,8 +10,10 @@
  *  - `licence.clipboardKey` (Paste key) reads a key off the clipboard, even
  *    out of a whole email, puts it in the box and checks it at once; with no
  *    key there it says so under the box. Not offered on a Mac (P9.76h,
- *    M-029): the main process reading the clipboard raises macOS's paste
- *    alert, so the box's hint says to press ⌘V into it instead;
+ *    M-029): the main process reading the clipboard can raise macOS's paste
+ *    alert (NSPasteboard.accessBehavior, from macOS 15.4; the version that
+ *    enforces it is unknown), so the box's hint says to press ⌘V into it
+ *    instead;
  *  - `licence.check` (Check key, or Enter in the box once the key's
  *    characters and length could be a whole key) shows who the key names and
  *    the days it covers before anything changes, and moves the focus to
@@ -78,7 +80,7 @@ export interface KeyEntryState {
   /** Check key. */
   check: () => void
   checking: boolean
-  /** Whether Paste key is offered: not on a Mac, where the main process reading the clipboard raises macOS's paste alert; there the hint says to press ⌘V. */
+  /** Whether Paste key is offered: not on a Mac, where the main process reading the clipboard can raise macOS's paste alert (NSPasteboard.accessBehavior, from macOS 15.4; the version that enforces it is unknown, catalogue M-029); there the hint says to press ⌘V. */
   pasteOffered: boolean
   /** Paste key. */
   paste: () => void

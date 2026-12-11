@@ -38,7 +38,7 @@ export const CUSTOM_MODEL = '__custom__'
 /** Above this much memory, in GB, a Mac is told of a larger local model (P9.76j, M-173). */
 export const LARGER_MODEL_ABOVE_GB = 32
 
-/** The larger model suggested, and about how much memory it takes once loaded. Advice only: model advice dates, and the owner judges it on his Mac (P9.69). */
+/** The larger model suggested, and its size, about 20 GB: no source here gives it (catalogue M-173 cites only docs/ASSISTANT.md and Ollama's GPU page), so the owner checks it on his Mac (P9.69 line (72)). Advice only: model advice dates. */
 export const LARGER_MODEL = { name: 'qwen2.5:32b', aboutGb: 20 } as const
 
 /** The advice under the model field on a Mac with plenty of memory. */
@@ -47,7 +47,7 @@ export interface LargerModelAdvice {
   memoryGb: number
   /** The model suggested, by name. */
   model: string
-  /** About how much memory it takes, in GB. */
+  /** Its rough size in GB (LARGER_MODEL's, unsourced here). */
   aboutGb: number
 }
 

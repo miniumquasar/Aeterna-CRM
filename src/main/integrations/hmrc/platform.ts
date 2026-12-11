@@ -344,11 +344,12 @@ function noteMac(files: DeviceIdFiles, path: string, uuid: string, log: DeviceId
 
 /**
  * macOS (P9.76k, M-184): the device id file sits in ~/Library, which moves to
- * a new Mac with Migration Assistant or a Time Machine restore, so the new Mac
- * would send the old one's id. The IOPlatformUUID of the Mac it was made on is
- * kept beside it ('<device-id path>.machine'): the same UUID keeps the id (a
- * macOS update doesn't change it), and another Mac's makes a fresh id for
- * this one, logged. With no UUID noted yet (an id made before this check) this
+ * a new Mac with Migration Assistant (and, assumed, a Time Machine restore),
+ * so the new Mac would send the old one's id. The IOPlatformUUID of the Mac it
+ * was made on is kept beside it ('<device-id path>.machine'): the same UUID
+ * keeps the id (assumed to stay the same across a macOS update, as M-184
+ * requires; the owner checks both assumptions under P9.69 line (73)), and
+ * another Mac's makes a fresh id for this one, logged. With no UUID noted yet (an id made before this check) this
  * Mac's is noted and the id kept; when the UUID can't be read or noted, the id
  * is kept and nothing changes, so it never changes on every start.
  */
