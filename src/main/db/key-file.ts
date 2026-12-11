@@ -24,7 +24,9 @@
  * key store, or one that won't seal, writing a key throws a
  * KeyNotProtectedError and nothing is written. Only Linux, which no buyer
  * runs (its `basic_text` store protects nothing), and a key store that names
- * no platform (the tests' fakes, or none) still write a plain file.
+ * no platform (the tests' fakes, or none) still write a plain file. A key
+ * carried in another file, a staged restore's request, is sealed the same
+ * way (sealDatabaseKey(), P1.20d).
  */
 import { randomBytes } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
@@ -196,27 +198,45 @@ function unwrap(path: string, wrapped: string): string {
 }
 
 /**
+ * `key` sealed by the key store, in base64: for the key file, and for a file
+ * that has to carry a key beside it, a staged restore's request (P1.20d).
+ * Null where a plain key is still allowed (no key store, on a platform that
+ * isn't Windows or a Mac). On Windows and a Mac, with no key store or one
+ * that won't seal, it throws a KeyNotProtectedError (OD-141).
+ */
+export function sealDatabaseKey(key: string): string | null {
+  const problem = keyProtectionProblem()
+  if (problem) throw problem
+  const store = keyStore()
+  if (!store) return null
+  try {
+    return store.protect(key).toString('base64')
+  } catch (cause) {
+    const platform = protectedPlatform()
+    throw platform ? new KeyNotProtectedError(platform, { cause }) : cause
+  }
+}
+
+/** The key sealDatabaseKey() sealed, or null when this account's key store can't open it just now. */
+export function unsealDatabaseKey(sealed: string): string | null {
+  const store = keyStore()
+  if (!store) return null
+  try {
+    const key = store.unprotect(Buffer.from(sealed, 'base64'))
+    return isDatabaseKey(key) ? key : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * The file's text for `key`: wrapped when there is a key store. Without one,
  * plain only where that is still allowed; on Windows and a Mac it throws a
  * KeyNotProtectedError, as it does when the key store refuses to seal.
  */
 function contentsFor(key: string, createdAt: string): string {
-  const problem = keyProtectionProblem()
-  if (problem) throw problem
-  const store = keyStore()
-  let contents: KeyFileContents
-  if (store) {
-    let sealed: Buffer
-    try {
-      sealed = store.protect(key)
-    } catch (cause) {
-      const platform = protectedPlatform()
-      throw platform ? new KeyNotProtectedError(platform, { cause }) : cause
-    }
-    contents = { version: 2, wrappedKey: sealed.toString('base64'), createdAt }
-  } else {
-    contents = { version: 1, key, createdAt }
-  }
+  const wrappedKey = sealDatabaseKey(key)
+  const contents: KeyFileContents = wrappedKey === null ? { version: 1, key, createdAt } : { version: 2, wrappedKey, createdAt }
   return `${JSON.stringify(contents, null, 2)}\n`
 }
 
