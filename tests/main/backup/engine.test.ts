@@ -15,7 +15,7 @@ import { recordChange } from '@main/access/audit'
 import { namedFor, blobPath, blobsIn, storeFolderIn } from '@main/backup/store'
 import { backupKeys, CHUNK, decryptFile, encryptFile, openBuffer, sealBuffer } from '@main/backup/crypto'
 import { checkWrittenBackup, documentsTimingLine, makeBackup, removeWorkLeftovers, type BackupSource } from '@main/backup/create'
-import { openCopy, opensWithKey } from '@main/backup/database-copy'
+import { openCopy, opensWithKey, snapshotDatabase } from '@main/backup/database-copy'
 import { anchoredHeadProblem, auditHeadIn, extractDatabase, headerIsGenuine, MAGIC, readBackupHeader, readIndex, sealIndex, writeBackupFile, type AuditAnchor, type BackupHeader } from '@main/backup/file'
 import { cleanUpStore } from '@main/backup/maintain'
 import { applyPendingRestore, inspectBackup, readPendingRestore, restoreMarkerPath, stageRestore, testBackup } from '@main/backup/restore'
@@ -717,6 +717,63 @@ describe('the Mac’s timing lines for the heavy backup steps (P9.75)', () => {
     expect(documentsTimingLine(1234, '4.2')).toBe('timing: backup documents 1,234 files in 4.2 s')
     expect(documentsTimingLine(1, '0.0')).toBe('timing: backup documents 1 file in 0.0 s')
     expect(documentsTimingLine(0, '0.0')).toBe('timing: backup documents 0 files in 0.0 s')
+  })
+})
+
+describe('instant APFS copies of the database on a Mac (P9.75c)', () => {
+  /** Stand-ins for the program runner and Node's copy that write down each call and copy for real. */
+  function tools(platform: NodeJS.Platform, cp: (source: string, target: string) => void = copyFileSync) {
+    const calls: string[] = []
+    return {
+      calls,
+      platform,
+      run: (file: string, args: string[]) => {
+        calls.push(`run ${file} ${args.join(' ')}`)
+        cp(args[1], args[2])
+      },
+      copyFile: (source: string, target: string) => {
+        calls.push(`copyFile ${source} ${target}`)
+        copyFileSync(source, target)
+      }
+    }
+  }
+
+  it('on a Mac clones with /bin/cp -c and fixed arguments, and the copy opens with the key', () => {
+    const p = practice()
+    const target = join(scratch(), 'snapshot.db')
+    const mac = tools('darwin')
+    snapshotDatabase(p.db, p.paths.database, target, mac)
+    expect(mac.calls).toEqual([`run /bin/cp -c ${p.paths.database} ${target}`])
+    expect(opensWithKey(target, KEY)).toBe(true)
+  })
+
+  it('on a Mac copies the file whole when the clone fails, and the copy still opens', () => {
+    const p = practice()
+    const target = join(scratch(), 'snapshot.db')
+    const mac = tools('darwin', () => {
+      throw new Error('cp: clonefile failed: Operation not supported')
+    })
+    snapshotDatabase(p.db, p.paths.database, target, mac)
+    expect(mac.calls).toEqual([`run /bin/cp -c ${p.paths.database} ${target}`, `copyFile ${p.paths.database} ${target}`])
+    expect(opensWithKey(target, KEY)).toBe(true)
+  })
+
+  it('on a Mac still refuses a copy that isn’t encrypted', () => {
+    const p = practice()
+    const target = join(scratch(), 'snapshot.db')
+    const mac = tools('darwin', (_source, to) => writeFileSync(to, Buffer.concat([Buffer.from('SQLite format 3\0', 'ascii'), Buffer.alloc(100)])))
+    expect(() => snapshotDatabase(p.db, p.paths.database, target, mac)).toThrow('The database file isn’t encrypted, so it wasn’t copied into a backup.')
+  })
+
+  it('on Windows (and Linux) copies with copyFileSync and the same two arguments as today, starting no program', () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      const p = practice()
+      const target = join(scratch(), 'snapshot.db')
+      const copy = tools(platform)
+      snapshotDatabase(p.db, p.paths.database, target, copy)
+      expect(copy.calls).toEqual([`copyFile ${p.paths.database} ${target}`])
+      expect(opensWithKey(target, KEY)).toBe(true)
+    }
   })
 })
 

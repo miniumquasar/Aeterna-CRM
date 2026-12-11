@@ -6,7 +6,15 @@
  * can be written in between. Never a raw copy of a database whose log still
  * holds changes; never SQLite's backup API, which would write the copy
  * without its encryption.
+ *
+ * On a Mac the copy is an APFS clone, made by `/bin/cp -c` (clonefile(2)):
+ * near-instant, and it takes no more space until one of the two files
+ * changes (P9.75c, M-061). Not Node's COPYFILE_FICLONE: libuv 1.52.1 defines
+ * FICLONE only under __linux__, so on a Mac that flag copies the whole file.
+ * When the clone can't be made (another file system, cp refused), the file
+ * is copied as on every other system. Windows copies as before.
  */
+import { execFileSync } from 'node:child_process'
 import { closeSync, copyFileSync, existsSync, openSync, readSync, statSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import Database from 'better-sqlite3-multiple-ciphers'
@@ -84,19 +92,47 @@ export function schemaProblem(applied: readonly string[], appVersionOfBackup: st
   return null
 }
 
+/** What a database copy uses (P9.75c); tests pass stand-ins, the app none. */
+export interface CopyTools {
+  /** The system this runs on: darwin clones. This one's when left out. */
+  platform?: NodeJS.Platform
+  /** Runs a program with fixed arguments and waits for it. */
+  run?: (file: string, args: string[]) => void
+  /** Copies a file whole (Node's copyFileSync). */
+  copyFile?: (source: string, target: string) => void
+}
+
+const runProgram = (file: string, args: string[]): void => {
+  execFileSync(file, args, { stdio: 'ignore', timeout: 300_000 })
+}
+
+/** Copies `source` to `target` and returns when it is done: on a Mac as an APFS clone, falling back to the whole copy on any error. */
+function copyDatabaseFile(source: string, target: string, tools: CopyTools): void {
+  if ((tools.platform ?? process.platform) === 'darwin') {
+    try {
+      ;(tools.run ?? runProgram)('/bin/cp', ['-c', source, target])
+      return
+    } catch {
+      // Not cloned: copied whole below, as on every other system.
+    }
+  }
+  ;(tools.copyFile ?? copyFileSync)(source, target)
+}
+
 /**
  * Copies the live database to `target`: checkpoint, then copy, in one
  * synchronous step. The copy is refused if it isn't encrypted (it would be
- * readable by anyone) or if the log couldn't be emptied first.
+ * readable by anyone) or if the log couldn't be emptied first. On a Mac the
+ * copy is an APFS clone where it can be (P9.75c).
  */
-export function snapshotDatabase(db: Db, dbPath: string, target: string): void {
+export function snapshotDatabase(db: Db, dbPath: string, target: string, tools: CopyTools = {}): void {
   const result = db.pragma('wal_checkpoint(TRUNCATE)') as Array<{ busy: number; log: number; checkpointed: number }>
   const wal = `${dbPath}-wal`
   const walLeft = existsSync(wal) ? statSync(wal).size : 0
   if (result[0]?.busy || walLeft > 0) {
     throw new DatabaseCopyError('The database was busy, so no backup was made just now. It will be tried again shortly.')
   }
-  copyFileSync(dbPath, target)
+  copyDatabaseFile(dbPath, target, tools)
   const fd = openSync(target, 'r')
   const head = Buffer.alloc(16)
   try {
