@@ -19,6 +19,9 @@ markFullScreen()
 // PC, with the screen's route id only (never its params).
 installErrorReporting(window, () => `/${useRouter.getState().location.id}`)
 
+// Long frames on a Mac, in development only (P9.74p): left out of a packaged build.
+if (import.meta.env.DEV) void import('./lib/long-frames').then((frames) => frames.watchLongFrames())
+
 const root = document.getElementById('root')
 if (root) {
   createRoot(root).render(
