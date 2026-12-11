@@ -4,6 +4,9 @@
  * for Electron's.
  */
 import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { reopenFromDock, type DockWindow } from '@main/app/dock'
 
@@ -59,5 +62,45 @@ describe('the Dock icon (P9.63c)', () => {
       app.emit('activate')
       expect(win.calls).toEqual([])
     }
+  })
+})
+
+describe('the Dock wiring in start-up step 1 (P9.63d)', () => {
+  /** The body of `runner.run(1, …)` in the main process's start-up. */
+  function stepOne(): ts.Block {
+    const file = resolve('src/main/index.ts')
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    let body: ts.Block | undefined
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'run' && node.arguments.length >= 3) {
+        const [n, , step] = node.arguments
+        if (ts.isNumericLiteral(n) && n.text === '1' && (ts.isArrowFunction(step) || ts.isFunctionExpression(step)) && ts.isBlock(step.body)) body = step.body
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+    if (!body) throw new Error('Start-up step 1 was not found in src/main/index.ts.')
+    return body
+  }
+
+  /** Each call in the step, as its callee and its arguments' text, in the order the calls start. */
+  function callsIn(body: ts.Block): { callee: string; args: string[] }[] {
+    const calls: { callee: string; args: string[] }[] = []
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node)) calls.push({ callee: node.expression.getText(), args: node.arguments.map((a) => (ts.isStringLiteral(a) ? a.text : a.getText())) })
+      ts.forEachChild(node, visit)
+    }
+    visit(body)
+    return calls
+  }
+
+  it('calls reopenFromDock(app, getMainWindow) after the second-instance handler', () => {
+    const calls = callsIn(stepOne())
+    const secondInstance = calls.findIndex((c) => c.callee === 'app.on' && c.args[0] === 'second-instance')
+    const dock = calls.findIndex((c) => c.callee === 'reopenFromDock')
+    expect(secondInstance).toBeGreaterThanOrEqual(0)
+    expect(dock).toBeGreaterThan(secondInstance)
+    expect(calls[dock].args).toEqual(['app', 'getMainWindow'])
+    expect(calls.filter((c) => c.callee === 'reopenFromDock')).toHaveLength(1)
   })
 })
