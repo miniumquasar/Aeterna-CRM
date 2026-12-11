@@ -1,0 +1,126 @@
+/**
+ * Touch ID's channels (P9.68i, tested by P9.68j; OD-133 (b)): touchId.offer,
+ * touchId.signIn, touchId.setting and touchId.setChoice through the real
+ * registry. Every sign-in remembers the window's session; a sign-in by Touch
+ * ID opens no protected action; turning it on asks for the password first;
+ * read-only refuses it; and on Windows every channel answers no without
+ * asking anything.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { DEFAULT_IDLE_MINUTES, IDLE_GRACE_SECONDS, REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
+import { TOUCH_ID_FAILED, TOUCH_ID_NOT_OFFERED, TOUCH_ID_REASON, TOUCH_ID_SIGN_IN_DETAIL, clearTouchIdState, macKeyFor, setTouchIdSystem, type TouchIdSystem } from '@main/auth/touch-id'
+import { createTestIpc } from '../../helpers/ipc'
+import { TEST_PASSWORD, minutes, practice, useCheapHashes, type Practice } from './helpers'
+
+useCheapHashes()
+
+afterEach(() => {
+  setTouchIdSystem(null)
+  clearTouchIdState()
+})
+
+function fakeSystem(o: { platform?: NodeJS.Platform; recognised?: boolean } = {}): TouchIdSystem & { asked: number; prompts: string[] } {
+  const s = {
+    platform: o.platform ?? 'darwin',
+    asked: 0,
+    prompts: [] as string[],
+    async canPrompt() {
+      s.asked += 1
+      return true
+    },
+    async prompt(reason: string) {
+      s.prompts.push(reason)
+      if (o.recognised === false) throw new Error('User canceled')
+    },
+    macKey: () => macKeyFor('darwin:test-mac', 'tester')
+  }
+  setTouchIdSystem(s)
+  return s
+}
+
+/** Past the idle time and the grace: the next call ends the session as the idle sign-out. */
+async function goIdle(p: Practice): Promise<void> {
+  p.clock.advance(minutes(DEFAULT_IDLE_MINUTES) + IDLE_GRACE_SECONDS * 1000 + 1000)
+  expect(await p.ipc.ok('auth.status', undefined)).toMatchObject({ signedIn: false })
+}
+
+describe('Touch ID’s channels on Windows', () => {
+  it('offer nothing, ask nothing and store nothing', async () => {
+    const p = practice()
+    const win = fakeSystem({ platform: 'win32' })
+    await p.signIn('staff')
+    expect(await p.ipc.ok('touchId.setting', undefined)).toEqual({ available: false, on: false })
+    expect(await p.ipc.call('touchId.setChoice', { on: true })).toMatchObject({ ok: false, error: { code: 'unavailable' } })
+    expect(await p.ipc.ok('touchId.setChoice', { on: false })).toEqual({ available: false, on: false })
+    await goIdle(p)
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: false })
+    expect(await p.ipc.call('touchId.signIn', undefined)).toMatchObject({ ok: false, error: { code: 'invalid', message: TOUCH_ID_NOT_OFFERED } })
+    expect(win.asked).toBe(0)
+    expect(win.prompts).toEqual([])
+    expect(p.count('SELECT count(*) AS n FROM settings WHERE "group" = \'touchId\'')).toBe(0)
+  })
+})
+
+describe('Touch ID’s channels on a Mac', () => {
+  it('turn it on after the password, then sign the same person back in after the idle sign-out, with no re-entry proof', async () => {
+    const p = practice()
+    const mac = fakeSystem()
+    await p.signIn('staff')
+    expect(await p.ipc.ok('touchId.setting', undefined)).toEqual({ available: true, on: false })
+    p.clock.advance(minutes(REAUTH_MINUTES) + 1000)
+    expect(await p.ipc.call('touchId.setChoice', { on: true })).toMatchObject({ ok: false, error: { code: 'forbidden', field: REAUTH_REQUIRED_FIELD } })
+    await p.ipc.ok('auth.reauth', { password: TEST_PASSWORD })
+    expect(await p.ipc.ok('touchId.setChoice', { on: true })).toEqual({ available: true, on: true })
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: false })
+    await goIdle(p)
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: true })
+    expect(await p.ipc.ok('touchId.signIn', undefined)).toMatchObject({ signedIn: true, actor: { id: p.users.staff.id } })
+    expect(mac.prompts).toEqual([TOUCH_ID_REASON])
+    expect(await p.ipc.ok('auth.session', undefined)).toMatchObject({ reauthUntil: null })
+    expect(p.db.prepare('SELECT outcome, detail FROM sign_in_events ORDER BY id DESC LIMIT 1').get()).toEqual({ outcome: 'success', detail: TOUCH_ID_SIGN_IN_DETAIL })
+    // Signed in again: no offer, and no second sign-in on top.
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: false })
+    expect(await p.ipc.call('touchId.signIn', undefined)).toMatchObject({ ok: false, error: { message: TOUCH_ID_NOT_OFFERED } })
+    expect(mac.prompts).toHaveLength(1)
+    // Turning it off asks for nothing.
+    p.clock.advance(minutes(REAUTH_MINUTES) + 1000)
+    expect(await p.ipc.ok('touchId.setChoice', { on: false })).toEqual({ available: true, on: false })
+  })
+
+  it('never after a sign-out the person chose, nor on another window', async () => {
+    const p = practice()
+    fakeSystem()
+    await p.signIn('staff')
+    await p.ipc.ok('touchId.setChoice', { on: true })
+    await p.ipc.ok('auth.signOut', undefined)
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: false })
+    await p.signIn('staff')
+    await goIdle(p)
+    expect(await p.window().ok('touchId.offer', undefined)).toEqual({ offer: false })
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: true })
+  })
+
+  it('falls back to the password when the prompt is cancelled', async () => {
+    const p = practice()
+    fakeSystem({ recognised: false })
+    await p.signIn('staff')
+    await p.ipc.ok('touchId.setChoice', { on: true })
+    await goIdle(p)
+    expect(await p.ipc.call('touchId.signIn', undefined)).toMatchObject({ ok: false, error: { code: 'invalid', message: TOUCH_ID_FAILED } })
+    expect(await p.ipc.ok('auth.status', undefined)).toMatchObject({ signedIn: false })
+    await p.signIn('staff')
+    expect(await p.ipc.ok('auth.status', undefined)).toMatchObject({ signedIn: true })
+  })
+
+  it('is refused while the app is read-only, and the password still signs in', async () => {
+    const p = practice()
+    fakeSystem()
+    await p.signIn('staff')
+    await p.ipc.ok('touchId.setChoice', { on: true })
+    const readOnly = createTestIpc(p.db, { readOnly: true, register: false, now: () => p.clock.now })
+    expect(await readOnly.call('touchId.signIn', undefined)).toMatchObject({ ok: false, error: { code: 'read_only' } })
+    await p.signIn('staff', readOnly)
+    expect(await readOnly.ok('auth.status', undefined)).toMatchObject({ signedIn: true })
+    expect(await readOnly.call('touchId.setChoice', { on: false })).toMatchObject({ ok: false, error: { code: 'read_only' } })
+  })
+})
