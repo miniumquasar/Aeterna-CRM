@@ -18,7 +18,9 @@
  *      is never opened (startup/sync-guard.ts, 07 §40.3). A stop is logged on
  *      this PC's own disk, never where a link leads or a sync program keeps:
  *      in the standard data folder when the stop is outside it, otherwise in
- *      %LOCALAPPDATA%\AETERNA CRM\logs\startup.log (P9.10b).
+ *      %LOCALAPPDATA%\AETERNA CRM\logs\startup.log (P9.10b). On a Mac, once
+ *      the app's log is open, the Mac's chip, graphics and memory facts and
+ *      its processor and memory use go into it (app/mac-facts.ts, P9.71k).
  *   3. Database: a staged restore swapped in, key (or the recovery sheet),
  *      open, integrity check, migrations, sessions from the last run closed,
  *      and any VAT return left `sending` turned `unknown` (07 §28). Then the
@@ -81,6 +83,7 @@ import { installAppMenu } from './app/menu'
 import { goToFromDock, installDockMenu, reopenFromDock } from './app/dock'
 import { bringToFront } from './app/front'
 import { followAppActive } from './app/app-active'
+import { installMacFacts } from './app/mac-facts'
 import { installDockFeedback } from './app/dock-feedback'
 import { installOfflineSpellCheck } from './release/spellcheck'
 import { answerAppScheme, APP_SCHEME, createMainWindow, fetchPageFile, getMainWindow, isAppUrl } from './app/window'
@@ -269,6 +272,7 @@ async function start(): Promise<void> {
     setDataPaths(p)
     runner.attachLog(p.startupLog)
     setAppLogger(createFileLogger(p.appLog, { echo: !installed }))
+    installMacFacts(app, log().child('mac'))
     setRuntimeInfo({ version: app.getVersion(), packaged: installed, dataFolder: p.root })
     runner.line(`data folder: ${p.root} (${p.kind})`)
     for (const message of ignored) {
