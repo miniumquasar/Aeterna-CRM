@@ -4,14 +4,15 @@
  * registry. Every sign-in remembers the window's session; a sign-in by Touch
  * ID opens no protected action; turning it on asks for the password first;
  * read-only refuses it (and the offer answers no, P9.68n); a window signed
- * in never asks macOS (P9.68n); and on Windows every channel answers no
- * without asking anything.
+ * in never asks macOS (P9.68n); the choice belongs to the person, so a
+ * newcomer given a removed person's id inherits nothing (P9.68o); and on
+ * Windows every channel answers no without asking anything.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_IDLE_MINUTES, IDLE_GRACE_SECONDS, REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
 import { TOUCH_ID_FAILED, TOUCH_ID_NOT_OFFERED, TOUCH_ID_REASON, TOUCH_ID_SIGN_IN_DETAIL, clearTouchIdState, macKeyFor, rememberWindowSession, setTouchIdSystem, type TouchIdSystem } from '@main/auth/touch-id'
 import { setLicenceService } from '@main/licence/runtime'
-import { createTestIpc } from '../../helpers/ipc'
+import { createTestIpc, type TestIpc } from '../../helpers/ipc'
 import { TEST_PASSWORD, minutes, practice, useCheapHashes, type Practice } from './helpers'
 
 useCheapHashes()
@@ -41,6 +42,17 @@ function fakeSystem(o: { platform?: NodeJS.Platform; recognised?: boolean } = {}
   return s
 }
 
+const TOUCH_ID_ROWS = 'SELECT count(*) AS n FROM settings WHERE "group" = \'touchId\''
+
+/** A partner, on a window of their own, removes the member of staff (id 3, the highest id). */
+async function partnerRemovesStaff(p: Practice): Promise<TestIpc> {
+  const partner = p.window()
+  await p.signIn('partner', partner)
+  await partner.ok('people.remove', { id: p.users.staff.id })
+  expect(p.count('SELECT count(*) AS n FROM users WHERE id = ?', p.users.staff.id)).toBe(0)
+  return partner
+}
+
 /** Past the idle time and the grace: the next call ends the session as the idle sign-out. */
 async function goIdle(p: Practice): Promise<void> {
   p.clock.advance(minutes(DEFAULT_IDLE_MINUTES) + IDLE_GRACE_SECONDS * 1000 + 1000)
@@ -61,6 +73,18 @@ describe('Touch ID’s channels on Windows', () => {
     expect(win.asked).toBe(0)
     expect(win.prompts).toEqual([])
     expect(p.count('SELECT count(*) AS n FROM settings WHERE "group" = \'touchId\'')).toBe(0)
+  })
+
+  it('remove a person as before, leaving the settings table alone (P9.68o)', async () => {
+    const p = practice()
+    const win = fakeSystem({ platform: 'win32' })
+    // A row a Mac left for the member of staff, on data it shares with this PC.
+    const key = `${macKeyFor('darwin:test-mac', 'tester')}:${p.users.staff.id}`
+    p.db.prepare('INSERT INTO settings ("group", key, value) VALUES (\'touchId\', ?, ?)').run(key, JSON.stringify({ on: true, since: p.clock.now.toISOString(), person: 'x' }))
+    await partnerRemovesStaff(p)
+    expect(p.count(TOUCH_ID_ROWS)).toBe(1)
+    expect(win.asked).toBe(0)
+    expect(win.prompts).toEqual([])
   })
 })
 
@@ -138,6 +162,31 @@ describe('Touch ID’s channels on a Mac', () => {
     setLicenceService({ isReadOnly: () => true } as unknown as Parameters<typeof setLicenceService>[0])
     expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: false })
     expect(mac.prompts).toEqual([])
+  })
+
+  it('belongs to the person: a newcomer given a removed person’s id inherits nothing (P9.68o, pass 356 S-R1, T-R3)', async () => {
+    const p = practice()
+    const mac = fakeSystem()
+    await p.signIn('staff')
+    await p.ipc.ok('touchId.setChoice', { on: true })
+    const old = p.db.prepare('SELECT key, value FROM settings WHERE "group" = \'touchId\'').get() as { key: string; value: string }
+    await p.ipc.ok('auth.signOut', undefined)
+    // Removing the person removes their choice on every Mac.
+    const partner = await partnerRemovesStaff(p)
+    expect(p.count(TOUCH_ID_ROWS)).toBe(0)
+    // SQLite gives the next person the removed person's id, the highest.
+    const { code } = await partner.ok('people.invite', { name: 'Kim Newcomer', role: 'staff', expiresInDays: 7 })
+    await p.ipc.ok('auth.acceptInvite', { code, name: 'Kim Newcomer', username: 'kim.newcomer', password: 'kim’s own password' })
+    expect(p.db.prepare('SELECT id FROM users WHERE username = ?').get('kim.newcomer')).toEqual({ id: p.users.staff.id })
+    expect(await p.ipc.ok('touchId.setting', undefined)).toEqual({ available: true, on: false })
+    // A row left for the earlier holder of the id (say, removed on a Windows PC) still isn't theirs.
+    p.db.prepare('INSERT INTO settings ("group", key, value) VALUES (\'touchId\', ?, ?)').run(old.key, old.value)
+    expect(await p.ipc.ok('touchId.setting', undefined)).toEqual({ available: true, on: false })
+    await goIdle(p)
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: false })
+    expect(await p.ipc.call('touchId.signIn', undefined)).toMatchObject({ ok: false, error: { code: 'invalid', message: TOUCH_ID_NOT_OFFERED } })
+    expect(mac.prompts).toEqual([])
+    expect(p.count("SELECT count(*) AS n FROM sign_in_events WHERE detail = ?", TOUCH_ID_SIGN_IN_DETAIL)).toBe(0)
   })
 
   it('never asks macOS on a window that is signed in (P9.68n, pass 354 T-T1)', async () => {

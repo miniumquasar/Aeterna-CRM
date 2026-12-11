@@ -15,7 +15,10 @@
  *  - Only for a person who turned it on for themselves on this Mac (off by
  *    default), kept in the settings table under `touchId` / `<this Mac>:<id>`,
  *    where `<this Mac>` is a hash of the Mac's own identifier and the macOS
- *    account. Another Mac that opens the same data never finds it.
+ *    account. Another Mac that opens the same data never finds it. The value
+ *    names the person's own record (their `created_at`), so a later person
+ *    given a removed person's id never inherits the choice, and removing a
+ *    person removes it on every Mac (P9.68o).
  *  - Never while the account is locked, its access is off, its password is
  *    temporary, or its password changed after the session ended; and, for a
  *    person whose second factor is on, only when the session that ended had
@@ -155,11 +158,36 @@ export async function touchIdAvailable(): Promise<boolean> {
 
 const keyFor = (userId: number): string => `${current().macKey()}:${userId}`
 
+/**
+ * The person's own record, as the choice names it: their `created_at`. An id
+ * alone isn't enough, since SQLite gives a removed person's id to the next
+ * person added when it was the highest (P9.68o).
+ */
+function personMark(db: Db, userId: number): string | null {
+  const row = db.prepare('SELECT created_at FROM users WHERE id = ?').get(userId) as Pick<UsersRow, 'created_at'> | undefined
+  return row?.created_at ?? null
+}
+
 /** Whether the person turned Touch ID on for themselves on this Mac. Always false off a Mac. */
 export function touchIdChosen(db: Db, userId: number): boolean {
   if (!onMac()) return false
   const value = getSetting<unknown>(db, TOUCH_ID_GROUP, keyFor(userId))
-  return !!value && typeof value === 'object' && (value as { on?: unknown }).on === true
+  if (!value || typeof value !== 'object') return false
+  const { on, person } = value as { on?: unknown; person?: unknown }
+  // Made by this person, not by an earlier holder of the same id (P9.68o).
+  const mark = personMark(db, userId)
+  return on === true && mark !== null && person === mark
+}
+
+/**
+ * Removes the person's choice on every Mac (`<any Mac>:<id>`), when the person
+ * is removed (people.ts, in the same transaction). A Mac only, like the rest of
+ * Touch ID: on Windows the removal runs as before, and a row a Mac left never
+ * counts for a later person (touchIdChosen's match).
+ */
+export function forgetTouchIdChoices(db: Db, userId: number): void {
+  if (!onMac()) return
+  db.prepare('DELETE FROM settings WHERE "group" = ? AND key LIKE ?').run(TOUCH_ID_GROUP, `%:${userId}`)
 }
 
 /** Settings → Your sign-in's view of it. Off a Mac: not available, off. */
@@ -178,7 +206,7 @@ export async function setTouchIdChoice(db: Db, actor: Actor, input: unknown, now
   const was = touchIdChosen(db, actor.id)
   if (was !== on) {
     db.transaction(() => {
-      if (on) setSetting(db, TOUCH_ID_GROUP, keyFor(actor.id), { on: true, since: now.toISOString() }, actor.id)
+      if (on) setSetting(db, TOUCH_ID_GROUP, keyFor(actor.id), { on: true, since: now.toISOString(), person: personMark(db, actor.id) }, actor.id)
       else deleteSetting(db, TOUCH_ID_GROUP, keyFor(actor.id))
       recordChange(
         db,

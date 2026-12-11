@@ -37,6 +37,7 @@ import { hashPasswordAsync, type ScryptCost } from './passwords'
 import { personLinks } from './person-links'
 import { checkNewPassword, checkOptionalEmail } from './service'
 import { endPersonSessions, idleMinutesFor, practiceIdleMinutes } from './sessions'
+import { forgetTouchIdChoices } from './touch-id'
 
 interface PersonRow {
   id: number
@@ -306,6 +307,8 @@ export function removePerson(db: Db, actor: Actor | null, input: unknown, now: D
     db.transaction(() => {
       endPersonSessions(db, row.id, 'access_removed', now)
       db.prepare('DELETE FROM users WHERE id = ?').run(row.id)
+      // Their Touch ID choice goes with them, so the next person given this id finds none (P9.68o; a Mac only).
+      forgetTouchIdChoices(db, row.id)
       recordChange(
         db,
         partner,
