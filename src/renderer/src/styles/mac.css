@@ -244,3 +244,17 @@ html[data-platform='darwin'][data-differentiate='true'] .bg-danger-soft.rounded-
 html[data-platform='darwin'][data-differentiate='true'] .bg-info-soft.rounded-full > .bg-info.rounded-full:first-child::before {
   content: 'i';
 }
+
+/*
+ * Changes of screen (P9.74v, with P9.74j): on a Mac the router starts a view transition typed 'route', and the old
+ * screen cross-fades into the new one over 180 ms. The whole page is the one snapshot (a named page area would lose its
+ * glass's backdrop blur in its own snapshot); the title bar and sidebar are the same in both, so only the page area
+ * visibly changes. index.css's 240 ms stays for the theme's cross-fade. Off under reduced motion, the app's or the
+ * computer's, when the router starts none either.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-platform='darwin']:not([data-motion='reduce']):active-view-transition-type(route)::view-transition-old(root),
+  html[data-platform='darwin']:not([data-motion='reduce']):active-view-transition-type(route)::view-transition-new(root) {
+    animation-duration: 180ms;
+  }
+}

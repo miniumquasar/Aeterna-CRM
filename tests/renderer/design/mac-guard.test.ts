@@ -557,7 +557,8 @@ describe('P9.74b: spring motion for dialogs and a header that frosts only when c
       const ok = media.some((params) => params.includes('(prefers-reduced-motion: no-preference)')) && /^html\[data-platform='darwin'\]:not\(\[data-motion='reduce'\][,)]/.test(rule.selector)
       moving.push(`${ok ? 'off under reduced motion' : 'RUNS UNDER REDUCED MOTION'}: ${rule.selector}`)
     })
-    expect(moving.length).toBe(7)
+    // Seven from P9.74b, and the cross-fade between screens (P9.74v).
+    expect(moving.length).toBe(8)
     expect(moving.filter((line) => !line.startsWith('off under reduced motion'))).toEqual([])
   })
 })
@@ -758,5 +759,42 @@ describe('P9.74f: status shapes under Differentiate Without Colour', () => {
     }
     expect(problems).toEqual([])
     expect(lowestSeen).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('P9.74v: the cross-fade between screens on the Mac', () => {
+  const mac = parsed('mac.css')
+  const ROUTER = import.meta.glob<string>('/src/renderer/src/stores/router.ts', { query: '?raw', import: 'default', eager: true })
+  const SCREEN = "html[data-platform='darwin']:not([data-motion='reduce']):active-view-transition-type(route)"
+  const crossFades = (): Rule[] => {
+    const found: Rule[] = []
+    mac.walkRules((rule) => {
+      if (/view-transition/.test(rule.selector)) found.push(rule)
+    })
+    return found
+  }
+
+  it('times the router’s transition, typed route, at 180 ms on a Mac, off under reduced motion', () => {
+    const rules = crossFades()
+    expect(rules.map((rule) => rule.selectors)).toEqual([[`${SCREEN}::view-transition-old(root)`, `${SCREEN}::view-transition-new(root)`]])
+    expect(rules[0].nodes.flatMap((node) => (node.type === 'decl' ? [`${node.prop}: ${node.value}`] : []))).toEqual(['animation-duration: 180ms'])
+    expect(atRulesAround(rules[0]).map((a) => `@${a.name} ${a.params}`)).toEqual(['@media (prefers-reduced-motion: no-preference)'])
+    expect(darwinOnly(rules[0])).toBe(true)
+    // The type is the one the router starts its transitions with (P9.74j).
+    expect(Object.values(ROUTER)[0]).toContain("types: ['route']")
+  })
+
+  it('leaves the theme’s 240 ms cross-fade in index.css as it was', () => {
+    const index = parsed('index.css')
+    const theme: Record<string, string>[] = []
+    index.walkRules((rule) => {
+      if (rule.selector.includes('view-transition')) theme.push(Object.fromEntries(rule.nodes.flatMap((node) => (node.type === 'decl' ? [[node.prop, node.value]] : []))))
+    })
+    expect(theme).toEqual([{ 'animation-duration': '240ms', 'animation-timing-function': 'cubic-bezier(0.2, 0.8, 0.2, 1)' }])
+  })
+
+  it('adds nothing a page off a Mac can match', () => {
+    expect(offMac(RAW['/src/renderer/src/styles/mac.css'] ?? '')).toBe('')
+    expect(strays(RAW['/src/renderer/src/styles/mac.css'] ?? '', 'mac.css')).toEqual([])
   })
 })
