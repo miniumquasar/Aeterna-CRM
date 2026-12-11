@@ -3,12 +3,14 @@
  * touchId.signIn, touchId.setting and touchId.setChoice through the real
  * registry. Every sign-in remembers the window's session; a sign-in by Touch
  * ID opens no protected action; turning it on asks for the password first;
- * read-only refuses it; and on Windows every channel answers no without
- * asking anything.
+ * read-only refuses it (and the offer answers no, P9.68n); a window signed
+ * in never asks macOS (P9.68n); and on Windows every channel answers no
+ * without asking anything.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_IDLE_MINUTES, IDLE_GRACE_SECONDS, REAUTH_MINUTES, REAUTH_REQUIRED_FIELD } from '@shared/domain/auth'
-import { TOUCH_ID_FAILED, TOUCH_ID_NOT_OFFERED, TOUCH_ID_REASON, TOUCH_ID_SIGN_IN_DETAIL, clearTouchIdState, macKeyFor, setTouchIdSystem, type TouchIdSystem } from '@main/auth/touch-id'
+import { TOUCH_ID_FAILED, TOUCH_ID_NOT_OFFERED, TOUCH_ID_REASON, TOUCH_ID_SIGN_IN_DETAIL, clearTouchIdState, macKeyFor, rememberWindowSession, setTouchIdSystem, type TouchIdSystem } from '@main/auth/touch-id'
+import { setLicenceService } from '@main/licence/runtime'
 import { createTestIpc } from '../../helpers/ipc'
 import { TEST_PASSWORD, minutes, practice, useCheapHashes, type Practice } from './helpers'
 
@@ -17,6 +19,7 @@ useCheapHashes()
 afterEach(() => {
   setTouchIdSystem(null)
   clearTouchIdState()
+  setLicenceService(null)
 })
 
 function fakeSystem(o: { platform?: NodeJS.Platform; recognised?: boolean } = {}): TouchIdSystem & { asked: number; prompts: string[] } {
@@ -122,5 +125,33 @@ describe('Touch ID’s channels on a Mac', () => {
     await p.signIn('staff', readOnly)
     expect(await readOnly.ok('auth.status', undefined)).toMatchObject({ signedIn: true })
     expect(await readOnly.call('touchId.setChoice', { on: false })).toMatchObject({ ok: false, error: { code: 'read_only' } })
+  })
+
+  it('offers nothing while the licence leaves the app read-only (P9.68n, pass 354 T-T1)', async () => {
+    const p = practice()
+    const mac = fakeSystem()
+    await p.signIn('staff')
+    await p.ipc.ok('touchId.setChoice', { on: true })
+    await goIdle(p)
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: true })
+    // Only what the offer reads of the licence: whether the app is read-only now.
+    setLicenceService({ isReadOnly: () => true } as unknown as Parameters<typeof setLicenceService>[0])
+    expect(await p.ipc.ok('touchId.offer', undefined)).toEqual({ offer: false })
+    expect(mac.prompts).toEqual([])
+  })
+
+  it('never asks macOS on a window that is signed in (P9.68n, pass 354 T-T1)', async () => {
+    const p = practice()
+    const mac = fakeSystem()
+    await p.signIn('staff')
+    await p.ipc.ok('touchId.setChoice', { on: true })
+    const { id: idle } = p.db.prepare('SELECT id FROM sessions ORDER BY rowid DESC LIMIT 1').get() as { id: string }
+    await goIdle(p)
+    await p.signIn('staff')
+    // Were the window's memory ever to lag behind its session, the bound session still wins.
+    rememberWindowSession(p.ipc.senderId, idle, p.users.staff.id)
+    expect(await p.ipc.call('touchId.signIn', undefined)).toMatchObject({ ok: false, error: { code: 'invalid', message: TOUCH_ID_NOT_OFFERED } })
+    expect(mac.prompts).toEqual([])
+    expect(p.count('SELECT count(*) AS n FROM sessions WHERE ended_at IS NULL')).toBe(1)
   })
 })
