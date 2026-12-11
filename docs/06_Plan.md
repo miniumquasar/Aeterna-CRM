@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-touch-id`, on `chore/merge-9g` (not yet merged; OD-134) with the integration branch at `54194ca` merged in; the app's code is as at `6535a26` · **Last recorded pass:** 353, on `4ac5a96` (the full check of `chore/merge-9g`, before its merge: it fails on two new advisories, `unzipper` in a shipped dependency and two of `tar`'s; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/mac-touch-id`, on `chore/merge-9g` (not yet merged; OD-134) with the integration branch at `54194ca` merged in; the app's code is as at `8d24424` · **Last recorded pass:** 353, on `4ac5a96` (the full check of `chore/merge-9g`, before its merge: it fails on two new advisories, `unzipper` in a shipped dependency and two of `tar`'s; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -44,8 +44,8 @@
 | 6 | Part B (after P2.53): the data folder on this PC or a shared folder (one PC at a time), the Companies House watch list and check notice, the vault at first run (`07_Onboarding_Corrections.md` §15–§20) | 52 of 52 done |
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
-| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes | 114 of 117 done |
-| **All** | | **1613 of 1626 done** |
+| 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes | 115 of 117 done |
+| **All** | | **1614 of 1626 done** |
 | Build order | The owner's actions A1–A20 and the stage steps S2.1–S7.3 (*Build order*) | 16 of 44 done |
 
 ---
@@ -241,7 +241,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **1. Diagnose** | A9: the deadline counts on a copy of the database | — | Now | A9's counts, without names |
 | **2. Corrections before P2.53** | Four import-report corrections, a fix to two tests tied to one date (P1.2a) and the merge of the stacked branches with a full check (P3.94c); pass 34's fixes (P3.94d to P3.94l, P1.2b, P1.2c), pass 40's (P3.94m to P3.94s), pass 43's (P3.94t to P3.94v) and pass 46's (P3.94w to P3.94y); HMRC and AML as two screens (P3.175 to P3.180, OD-63); P7.6, then OD-55's first fixes; the rest of OD-29's deadline set; OD-55's period fixes; then a release, the re-import and the health checks | 83 (83 done) | P8.107 (the first group, `P3.94a, P1.2a, P3.94b–P3.94k, P3.94t–P3.94y, P3.175a, P3.175, P3.176–P3.180a`, needs nothing) | S2.4 |
 | **H. The shortest path to HMRC** | OD-65, under OD-64: the tasks HMRC's tasks name; HMRC's foundation, agent authorisation, VAT and the sync; the Companies House watch with OD-66's schedule; then Income Tax read-only and the rest of Phase 8 that needs neither HMRC nor the owner | 423 (423 done) | After P3.180a | Its last branch's merge |
-| **9. Phase 9, blocks 9A, 9B, 9D and 9G** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G | 141 (138 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
+| **9. Phase 9, blocks 9A, 9B, 9D and 9G** | 07 Parts D to F under OD-113: the sync-folder guard, the audit fix after a restore on another PC, the first run in the owner's order, the PC's own mode file and identity (unused), then the database closing after the last sign-out; then 9D, the network folder (way 2), behind `networkFolders`; then 9G, the Mac app for Apple silicon, signed ad hoc until A13 (OD-132). *(9 Dec 2026)* Was: "blocks 9A, 9B and 9D", without 9G | 141 (139 done) | Now (the owner's yes of 16 Nov 2026, A10; 9D's of 24 Nov 2026; 9G's of 9 Dec 2026, OD-132) | P9.10's and P9.32's Installer passes (A11); P9.69's Mac Installer pass on the owner's M4 Max (A15); P9.59's with two PCs and the Mac on A14's NAS (A14, A15) |
 | **3. Foundation** | Phases 1 and 2, then their own release | 168 (168 done) | After S2.1 (now, while OD-29 is open: rule 6) | S3.1 |
 | **4. What the practice sees** | 4B Part A's history and the rest of the workbook corrections, then the second re-import; 4C Phase 3's groundwork and the splits of every screen a later stage changes; 4D OD-46: the year in progress, roll-forward, stops, deadlines by hand, accounting periods; 4E the rest of Part A, then Part B, then the third re-import | 285 (285 done) | P2.53, merged after S3.1 | S4.7 |
 | **5. HMRC in the sandbox** | The foundation, agent authorisation, VAT, sync and verification, the data readiness counts, Income Tax read-only, the second factor under OD-33 (b), the weekly regression, the HMRC guide, then the production application and its paperwork; under OD-65 the code is on the HMRC path, and only what waits for HMRC or the owner is left here | 6 (2 done) | Stage 4 done; OD-30 to OD-45 recorded; P8.101–P8.104 written | S5.4 |
@@ -17803,7 +17803,7 @@ Five branches in three worktrees, each cut from the integration branch after P9.
   - Documents in the same commit: `docs/01_PRD.md` §6.3, `docs/04_TRD.md` §8.4a; this row.
   - Note: Built (11 Dec 2026): the four channels in the auth contract (area touchId), their handlers, bindNewSession remembering the window's session, and the access matrix. Gates: npm run gate on 6535a26's tree: typecheck, lint and the related tests (58 changed files) pass; a first run failed the read-only policy test on 01_PRD §6.3's right cell naming the offer, a read, in code, which was reworded. No screen changed.
 
-- [ ] P9.68j Test Touch ID's channels through the registry, Windows pinned
+- [x] P9.68j Test Touch ID's channels through the registry, Windows pinned — 8d24424
   - Why: OD-133 (b). P9.68i wired four channels with three code files; their own tests are this task's one file (plan rule 2).
   - Files: `tests/main/auth/touch-id-channels.test.ts` (new)
   - Depends on: P9.68i
@@ -17813,6 +17813,7 @@ Five branches in three worktrees, each cut from the integration branch after P9.
   - Branch: `feat/mac-touch-id`
   - Commit: `test(auth): Touch ID's channels, with Windows pinned (P9.68j)`
   - Documents in the same commit: this row.
+  - Note: Built (11 Dec 2026): five cases through the registry, the first the Windows pin. Gates: npm run gate on 8d24424's tree: typecheck, lint and the related tests (59 changed files) pass. No screen changed.
 
 - [ ] P9.69 The Mac Installer pass (the owner's M4 Max)
   - Why: 9G is proven only in an installed app on the owner's Mac (07 §56.5). A test here can't show the Keychain, Gatekeeper, notifications, the panel's colours or the opening size. Some checks can run on Linux against the built .app; the rest are the owner's on the Mac. Each needs a pass, fail or not-run result, and GAP-28 needs named checks to close.
