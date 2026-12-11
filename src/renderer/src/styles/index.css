@@ -305,7 +305,9 @@ html[data-motion='reduce'] *::after {
 
 /*
  * Display P3 status colours on a Mac's wide-gamut display (the M4 Max's
- * Liquid Retina XDR panel, the Pro Display XDR): status text and solid
+ * Liquid Retina XDR panel, and a Pro Display XDR in a P3 reference mode; in
+ * an sRGB reference mode color-gamut: p3 may not match and the sRGB colours
+ * are used, which P9.69 checks): status text and solid
  * status fills take --<tone>-p3, which theme/apply.ts and ThemeScope set on a
  * Mac only, at the same luminance as the sRGB colour (03 §2.7, P9.68b). A tone
  * that doesn't lift has 'initial', so the sRGB colour is used. Every rule

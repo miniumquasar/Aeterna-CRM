@@ -1,7 +1,9 @@
 /**
  * Display P3 versions of the four status tones (success, warning, danger,
- * info), for a Mac's wide-gamut display: the M4 Max's Liquid Retina XDR panel
- * and the Pro Display XDR (03 §2.7). A tone that sRGB's edge held back gets
+ * info), for a Mac's wide-gamut display: the M4 Max's Liquid Retina XDR panel,
+ * and a Pro Display XDR in a P3 reference mode (in an sRGB reference mode
+ * color-gamut: p3 may not match and the sRGB colours are used; P9.69 checks
+ * it, 03 §2.7). A tone that sRGB's edge held back gets
  * more chroma at the same relative luminance and OKLCH hue, so every
  * contrast ratio the palette study validated stays exactly as it is (03 §2.9).
  *
