@@ -870,6 +870,21 @@ describe('a Mac’s channels with no client data (P9.73h)', () => {
     }
   })
 
+  it('serves up to 50 kinds of file in one icons request and refuses 51, after asking the Mac for the first one only (P9.73y)', async () => {
+    const kinds = (n: number): string[] => Array.from({ length: n }, (_, i) => `k${i}`)
+    const m = computer('darwin')
+    m.ipc.signInAs('staff')
+    const r = await m.ipc.call('documents.fileIcons', { exts: kinds(51) })
+    expect(r.ok ? 'served' : { code: r.error.code, field: r.error.field }).toEqual({ code: 'invalid', field: 'exts' })
+    // The first kind is looked up before the limit, so off a Mac the answer is unavailable before anything is read.
+    expect(m.asked).toEqual(['icon x.k0'])
+    forgetIcons()
+    m.asked.length = 0
+    expect(Object.keys(await m.ipc.ok('documents.fileIcons', { exts: kinds(50) }))).toEqual(kinds(50))
+    // Icons are kept for the run, so the first kind's early lookup serves it in the loop too.
+    expect(m.asked).toEqual(kinds(50).map((k) => `icon x.${k}`))
+  })
+
   it('refuses choosing the folder under a read-only licence, saving nothing, and still answers the reads', async () => {
     const m = computer('darwin', { readOnly: true })
     m.ipc.signInAs('partner')
