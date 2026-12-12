@@ -248,8 +248,9 @@ async function start(): Promise<void> {
     log: { info: (message) => runner.line(message), warn: (message, err) => runner.line(`${message} ${String(err)}`) }
   })
   if (moved === 'moved') return
-  // On a Mac, the first start of a new build says that macOS will ask again for the keychain item, notifications and
-  // folders, before anything here touches the key (step 2's guard, step 3's read; startup/mac-start.ts, P9.72a).
+  // On a Mac, the first start of a new build says that macOS may ask again for the keychain item, notifications and
+  // folders (a start with no stamp kept, that it may ask), before anything here touches the key (step 2's guard,
+  // step 3's read; startup/mac-start.ts, P9.72a, P9.72o).
   noteNewBuild({
     platform: process.platform,
     installed,
