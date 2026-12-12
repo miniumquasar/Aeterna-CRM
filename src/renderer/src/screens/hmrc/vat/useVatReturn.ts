@@ -28,6 +28,8 @@
  *   on another PC opens what a member of staff prepared. A save that fails
  *   says why in main's words and keeps what was typed on screen. It is never
  *   sent to HMRC, and main removes it once HMRC accepts the return.
+ *   On a Mac the window's close button shows its unsaved dot while
+ *   something typed isn't saved yet (useDocumentEdited, P9.73q).
  * - The client's approval (date, method, optional document from the client
  *   file) is required before the declaration, because the declaration says
  *   the client "approved the information" (OD-51).
@@ -57,6 +59,7 @@ import { VAT_BOXES, VAT_BOX_LABELS, box3For, box5For, checkVatReturnBoxes, vatRe
 import { toast } from '@renderer/stores/toast'
 import { ReauthCancelled, ensureRecentReauth, withReauth } from '@renderer/components/session/reauth'
 import { ApiCallError, errorMessage, useApiMutation, useApiQuery } from '@renderer/lib/api'
+import { useDocumentEdited } from '@renderer/lib/useDocumentEdited'
 import { CLIENT_VAT_QUERIES } from './useClientVat'
 
 /** The steps of 07 §30.3, with the dialog's own loading and problem states. */
@@ -299,6 +302,8 @@ export function useVatReturn({ clientId, obligationId: startOn = null, onClose }
   const [loadedFrom, setLoadedFrom] = useState<{ obligationId: number; updatedAt: string | null } | null>(null)
   /** Something was typed since the last save. */
   const [dirty, setDirty] = useState(false)
+  // On a Mac, the close button's dot while something typed isn't saved yet (P9.73q, M-097).
+  useDocumentEdited(dirty)
   const [draftSaveError, setDraftSaveError] = useState<string | null>(null)
   const [approvedOn, setApprovedOnState] = useState<CivilDate | null>(null)
   const [method, setMethodState] = useState<VatApprovalMethod | ''>('')
