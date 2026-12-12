@@ -13,7 +13,12 @@
  * Also here: a link that opens the list filtered ({ due, kind, assignee,
  * search, view }, read once and then taken off the route), the `/` shortcut
  * to the search, the deadline dialog's open state, the Health check from
- * useDeadlineHealth() (C6.18b), and where the header's buttons go. The
+ * useDeadlineHealth() (C6.18b), and where the header's buttons go. On a Mac
+ * a link aeterna-crm://deadline/<n> (P9.72f) adds { deadlineId }: it is taken
+ * out before the filters are read, so they stay as they are, and that
+ * deadline is read with `deadlines.get` (client-scoped, as every read) and
+ * opened in its details; one that is refused or missing opens nothing
+ * (P9.72fb). Off a Mac the params go to the filters as before. The
  * filters themselves live in deadlinesState.ts, so coming back from a client
  * file finds the list as it was.
  *
@@ -26,9 +31,10 @@ import { DEFAULT_DUE_WINDOW, DUE_WINDOW_LABELS, type DeadlineAssigneeFilter, typ
 import type { DeadlineKind } from '@shared/domain/deadlines'
 import { roleAtLeast } from '@shared/domain/roles'
 import { dialogOpen } from '@renderer/components/ui'
-import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { call, useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { formatCount } from '@renderer/lib/format'
 import { useDebounced, useHotkey } from '@renderer/lib/hooks'
+import { isMac } from '@renderer/lib/platform'
 import type { RouteParams } from '@renderer/navigation/routes'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
@@ -41,6 +47,17 @@ export const NEXT_WINDOW: Record<DueWindow, DueWindow> = { overdue: DEFAULT_DUE_
 
 /** The windows that leave the overdue rows out, so the screen shows them in their own section above the list (C6.14). */
 const OVERDUE_ABOVE: ReadonlySet<DueWindow> = new Set(['week', 'month', 'quarter'])
+
+/** The deadline a Mac link names (P9.72fb): a positive whole deadlineId in the route's params, or null. */
+function linkedDeadline(params: RouteParams): number | null {
+  const id = params.deadlineId
+  return typeof id === 'number' && Number.isInteger(id) && id > 0 ? id : null
+}
+
+/** The params without deadlineId, so the filters are read from the rest. */
+function withoutDeadline(params: RouteParams): RouteParams {
+  return Object.fromEntries(Object.entries(params).filter(([key]) => key !== 'deadlineId'))
+}
 
 /** The deadline the dialog is open on, and which of its forms. */
 export interface OpenDeadline {
@@ -110,13 +127,30 @@ export function useDeadlinesScreen(params: RouteParams): DeadlinesScreenState {
   const [open, setOpen] = useState<OpenDeadline | null>(null)
   const health = useDeadlineHealth()
 
-  // A link may open the list filtered (Home's "overdue", a notification, "my deadlines").
+  // A link may open the list filtered (Home's "overdue", a notification, "my deadlines"). On a Mac a link to one
+  // deadline (P9.72fb) leaves the filters as they are and opens that deadline's details once it has been read.
   const paramsKey = JSON.stringify(params)
+  const mounted = useRef(true)
   useEffect(() => {
-    const next = stateFromParams(JSON.parse(paramsKey) as RouteParams)
-    if (!next) return
-    useDeadlinesState.getState().set(next)
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  useEffect(() => {
+    const all = JSON.parse(paramsKey) as RouteParams
+    const linked = isMac() ? linkedDeadline(all) : null
+    const next = stateFromParams(linked === null ? all : withoutDeadline(all))
+    if (next) useDeadlinesState.getState().set(next)
+    if (!next && linked === null) return
     navigate('deadlines', {}, { replace: true })
+    if (linked === null) return
+    call('deadlines.get', { id: linked }).then(
+      (deadline) => {
+        if (mounted.current) setOpen({ deadline, mode: 'details' })
+      },
+      () => undefined
+    )
   }, [paramsKey])
 
   useHotkey('/', (e) => {
