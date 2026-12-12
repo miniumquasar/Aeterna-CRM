@@ -335,6 +335,46 @@ describe('the client file’s Documents tab', () => {
     expect(await within(screen.getByRole('table', { name: 'Documents' })).findByText('Made-up screenshot.png')).toBeTruthy()
   })
 
+  it('on a Mac ignores a paste on the tab while its list is loading, so no paste dialog opens once it arrives (P9.73z)', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    let arrive: (answer: unknown) => void = () => undefined
+    const bridge = installBridge({
+      'documents.list': () => new Promise((resolve) => (arrive = resolve)),
+      'documents.fileIcons': () => ok({}),
+      'documents.pasteFromClipboard': () => ok(documents.documents[0]),
+      'licence.status': () => ok({ readOnly: false })
+    })
+    renderWithApp(<ClientDocumentsTab clientId={1} />)
+    await waitFor(() => expect(callsTo(bridge, 'documents.list')).toHaveLength(1))
+    fireEvent.paste(document.body)
+    arrive(ok(documents))
+    await screen.findByRole('table', { name: 'Documents' })
+    // A paste now would ask for a name at once; the one made while loading was dropped, not held.
+    await waitFor(() => expect(callsTo(bridge, 'documents.fileIcons')).toHaveLength(1))
+    expect(screen.queryByTestId('documents-paste-name')).toBeNull()
+    expect(callsTo(bridge, 'documents.pasteFromClipboard')).toEqual([])
+  })
+
+  it('on a Mac ignores a paste on the page while the Document dialog is open, so no second dialog opens (P9.73z)', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const bridge = installBridge({
+      'documents.list': () => ok(documents),
+      'documents.fileIcons': () => ok({}),
+      'documents.pasteFromClipboard': () => ok(documents.documents[0]),
+      'licence.status': () => ok({ readOnly: false })
+    })
+    const user = userEvent.setup()
+    renderWithApp(<ClientDocumentsTab clientId={1} />)
+    const table = within(await screen.findByRole('table', { name: 'Documents' }))
+    await user.click(table.getByRole('button', { name: 'Change Accounts 2026.pdf' }))
+    await screen.findByRole('dialog', { name: 'Document' })
+    // The paste lands on the page body, outside the dialog, so only the tab's busy flag stops it.
+    fireEvent.paste(document.body)
+    expect(screen.queryByTestId('documents-paste-name')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(callsTo(bridge, 'documents.pasteFromClipboard')).toEqual([])
+  })
+
   it('on a Mac opens a document to edit, and files its saved copy back as a new version or discards it (P9.73k)', async () => {
     document.documentElement.dataset.platform = 'darwin'
     const filed = { ...documents.documents[0], id: 4, fileName: 'Accounts 2026 (2).pdf' }
