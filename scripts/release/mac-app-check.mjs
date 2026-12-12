@@ -12,6 +12,11 @@
  *   only, and may be executed;
  * - the database module beside app.asar is the Mac arm64 build, and the
  *   archive's index lists it as unpacked;
+ * - every other program file under Contents/ (the helper apps, the
+ *   frameworks, the .dylib libraries and any other .node module) is a Mach-O
+ *   for arm64 only: a file for Intel alone, or for Intel and Apple silicon
+ *   both, is named (P9.72d, M-182). Only Mach-O files are judged, and the walk
+ *   starts at Contents/, so no other file in or beside the app is read as one;
  * - the fuses in the Electron Framework are as electron-builder.yml asks;
  * - Info.plist names this app and version, macOS 12 or later, a
  *   high-resolution window that runs beside the notch, the business category,
@@ -35,8 +40,8 @@
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { asarEntry } from './asar-tamper-check.mjs'
 import { describeBinary } from './binary-arch.mjs'
@@ -151,6 +156,46 @@ function kindOf(buf) {
 }
 
 /**
+ * Every Mach-O file under a folder, as paths from that folder with forward slashes, in order, with the
+ * processors each is for, read from the file's first bytes with binary-arch.mjs's reader. Symbolic links
+ * are not followed: a framework's Versions/Current points at a folder the walk reaches anyway.
+ * @param {string} dir
+ * @returns {{ path: string, archs: string[] }[]}
+ */
+export function machOUnder(dir) {
+  /** @type {string[]} */
+  const files = []
+  const walk = (/** @type {string} */ at) => {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
+      const path = join(at, entry.name)
+      if (entry.isDirectory()) walk(path)
+      else if (entry.isFile()) files.push(path)
+    }
+  }
+  if (existsSync(dir) && statSync(dir).isDirectory()) walk(dir)
+  const head = Buffer.alloc(4096)
+  /** @type {{ path: string, archs: string[] }[]} */
+  const found = []
+  for (const file of files.sort()) {
+    const fd = openSync(file, 'r')
+    let length = 0
+    try {
+      length = readSync(fd, head, 0, head.length, 0)
+    } finally {
+      closeSync(fd)
+    }
+    let kind = null
+    try {
+      kind = describeBinary(head.subarray(0, length))
+    } catch {
+      // Not a program: a file whose first bytes only look like the start of one (a Java class begins as a many-processor Mac file does).
+    }
+    if (kind?.format === 'macho') found.push({ path: relative(dir, file).split(sep).join('/'), archs: kind.archs })
+  }
+  return found
+}
+
+/**
  * What is wrong with a built Mac app, read from its files; none when it is the Apple-silicon app the build asks for.
  * On a Mac (platform 'darwin') codesign is asked to verify it as well; it is never signed here.
  * @param {string} appPath  the .app folder
@@ -178,6 +223,13 @@ export function macAppProblems(appPath, want, { platform = process.platform, run
   if (!moduleNode) problems.push(`The database module is missing beside the archive: Contents/Resources/app.asar.unpacked/${MODULE_NODE}`)
   else if (kindOf(moduleNode) !== 'Mach-O arm64') problems.push(`The database module is ${kindOf(moduleNode)}, wanted Mach-O arm64: Contents/Resources/app.asar.unpacked/${MODULE_NODE}`)
   if (asar && asarEntry(asar, MODULE_NODE)?.unpacked !== true) problems.push(`The archive doesn't list the database module as unpacked: ${MODULE_NODE}`)
+
+  // Every other program file: the program and the database module are named above, so they aren't named twice (P9.72d).
+  const named = new Set([`MacOS/${want.productName}`, `Resources/app.asar.unpacked/${MODULE_NODE}`])
+  for (const file of machOUnder(contents)) {
+    if (named.has(file.path) || file.archs.join() === 'arm64') continue
+    problems.push(`A program file is not for arm64 alone (${file.archs.join(', ')}): Contents/${file.path}`)
+  }
 
   const framework = bytesOf(join(contents, 'Frameworks', 'Electron Framework.framework', 'Electron Framework'))
   if (!framework) problems.push('The Electron Framework is missing: Contents/Frameworks/Electron Framework.framework/Electron Framework')

@@ -19,7 +19,7 @@ import { builderArgs, fetchedModuleProblem, machOFiles, ownerSteps, prebuildArgs
 // @ts-expect-error — a plain .mjs script
 import { SENTINEL } from '../../../scripts/release/fuses.mjs'
 // @ts-expect-error — a plain .mjs script
-import { asarHeaderHash, macAppProblems, machoSdk, macSdkLine, plistProblems } from '../../../scripts/release/mac-app-check.mjs'
+import { asarHeaderHash, macAppProblems, machoSdk, machOUnder, macSdkLine, plistProblems } from '../../../scripts/release/mac-app-check.mjs'
 // @ts-expect-error — a plain .mjs script
 import { asarPathIn } from '../../../scripts/release/sbom.mjs'
 
@@ -288,6 +288,84 @@ describe('the Mac app check (scripts/release/mac-app-check.mjs)', () => {
       expect(macAppProblems(fakeApp(), WANT, { platform, run })).toEqual([])
       expect(calls).toEqual([])
     }
+  })
+})
+
+describe('every program file in the Mac app is Apple silicon (P9.72d, M-182)', () => {
+  const HELPER = `Contents/Frameworks/${PRODUCT_NAME} Helper (Renderer).app/Contents/MacOS/${PRODUCT_NAME} Helper (Renderer)`
+  const DYLIB = 'Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib'
+  const NODE = 'Contents/Resources/app.asar.unpacked/node_modules/other/build/Release/other.node'
+  const put = (app: string, path: string, data: Buffer): void => {
+    mkdirSync(dirname(join(app, path)), { recursive: true })
+    writeFileSync(join(app, path), data)
+  }
+  /** A file holding the start of a Mac program for each processor given (a "universal" file). */
+  const fat = (...cpus: ('arm64' | 'x64')[]): Buffer => {
+    const head = Buffer.alloc(8 + cpus.length * 20)
+    head.writeUInt32BE(0xcafebabe, 0)
+    head.writeUInt32BE(cpus.length, 4)
+    cpus.forEach((cpu, i) => head.writeUInt32BE(cpu === 'arm64' ? 0x0100000c : 0x01000007, 8 + i * 20))
+    return head
+  }
+
+  it('passes an app whose helpers, libraries and modules are all for arm64 alone', () => {
+    const app = fakeApp()
+    put(app, HELPER, macho('arm64'))
+    put(app, DYLIB, macho('arm64'))
+    put(app, NODE, macho('arm64'))
+    put(app, 'Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel', fat('arm64'))
+    expect(problems(app)).toEqual([])
+  })
+
+  it('names a library for Intel, a helper for Intel and Apple silicon both, and a module for Intel', () => {
+    const app = fakeApp()
+    put(app, DYLIB, macho('x64'))
+    put(app, HELPER, fat('x64', 'arm64'))
+    put(app, NODE, macho('x64'))
+    expect(problems(app)).toEqual([
+      `A program file is not for arm64 alone (x64, arm64): ${HELPER}`,
+      `A program file is not for arm64 alone (x64): ${DYLIB}`,
+      `A program file is not for arm64 alone (x64): ${NODE}`
+    ])
+  })
+
+  it('names the program and the database module once each, by their own checks', () => {
+    expect(problems(fakeApp({ program: 'x64', module: 'x64' }))).toEqual([
+      `The app's program is Mach-O x64, wanted Mach-O arm64: ${PROGRAM}`,
+      `The database module is Mach-O x64, wanted Mach-O arm64: Contents/Resources/app.asar.unpacked/${MODULE}`
+    ])
+  })
+
+  it('reads only Mach-O files under Contents/: a Windows program, a text file, a Java class and anything beside Contents/ are not judged', () => {
+    const app = fakeApp()
+    const pe = Buffer.alloc(0x100)
+    pe.writeUInt16LE(0x5a4d, 0)
+    pe.writeUInt32LE(0x80, 0x3c)
+    pe.writeUInt32LE(0x00004550, 0x80)
+    pe.writeUInt16LE(0x8664, 0x84)
+    put(app, 'Contents/Resources/setup.exe', pe)
+    put(app, 'Contents/Resources/readme.txt', Buffer.from('not a program'))
+    put(app, 'Contents/Resources/Odd.class', Buffer.from('cafebabe0000ffff', 'hex'))
+    // Beside Contents/ and beside the app: the walk starts at Contents/, so neither is read.
+    put(app, 'stray-intel-program', macho('x64'))
+    writeFileSync(join(dirname(app), 'beside-the-app.dylib'), macho('x64'))
+    expect(problems(app)).toEqual([])
+    expect(machOUnder(join(app, 'Contents')).map((file: { path: string }) => file.path)).toEqual([
+      'Frameworks/Electron Framework.framework/Electron Framework',
+      `MacOS/${PRODUCT_NAME}`,
+      `Resources/app.asar.unpacked/${MODULE}`
+    ])
+  })
+
+  it.skipIf(process.platform === 'win32')('follows no symbolic link, so a framework reached twice is judged once, where it is', () => {
+    const app = fakeApp()
+    put(app, DYLIB, macho('x64'))
+    symlinkSync('A', join(app, 'Contents/Frameworks/Electron Framework.framework/Versions/Current'))
+    expect(problems(app)).toEqual([`A program file is not for arm64 alone (x64): ${DYLIB}`])
+  })
+
+  it('finds nothing under a folder that is not there', () => {
+    expect(machOUnder(join(tempDir('mac-app-'), 'missing', 'Contents'))).toEqual([])
   })
 })
 
