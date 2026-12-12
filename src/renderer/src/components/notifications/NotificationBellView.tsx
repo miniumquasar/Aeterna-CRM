@@ -8,15 +8,22 @@
  *
  * The panel is drawn at the top of the page (a portal), not inside the title
  * bar, so the bar's glass never holds it and "outside" means the whole page.
+ *
+ * On a Mac the panel's subtitle and its list carry data-private, so presenting
+ * mode blurs them (P9.74z, M-031): the portal puts them outside the title
+ * bar's data-private span. Off a Mac nothing is marked.
  */
 import { createPortal } from 'react-dom'
 import { Bell, CheckCheck, X } from 'lucide-react'
 import { GlassButton, GlassPanel, LoadProblem, Loading, Tooltip } from '@renderer/components/ui'
 import { cx } from '@renderer/lib/cx'
+import { isMac } from '@renderer/lib/platform'
 import { NotificationItem } from './NotificationItem'
 import type { BellList, NotificationBellState } from './useNotificationBell'
 
 export function NotificationBellView({ buttonRef, panelRef, summary, label, badge, panelOpen, toggle, close, top, list, markAllDone, open, markDone, busy, seeAllLabel, seeAll }: NotificationBellState): JSX.Element {
+  // Presenting mode blurs what is marked private on a Mac (P9.74z); off a Mac nothing is marked.
+  const priv = isMac() ? { 'data-private': '' } : {}
   const layer = panelOpen && (
     <>
       <button type="button" aria-label="Close notifications" tabIndex={-1} className="fixed inset-0 z-40 cursor-default" onClick={close} />
@@ -35,7 +42,9 @@ export function NotificationBellView({ buttonRef, panelRef, summary, label, badg
         <div className="hairline flex items-center justify-between gap-2 border-b px-4 py-3">
           <div className="min-w-0">
             <h2 className="font-display text-sm font-semibold text-fg">Notifications</h2>
-            <p className="text-xs text-fg-muted">{summary}</p>
+            <p className="text-xs text-fg-muted" {...priv}>
+              {summary}
+            </p>
           </div>
           <div className="flex items-center gap-1">
             {markAllDone && (
@@ -46,7 +55,7 @@ export function NotificationBellView({ buttonRef, panelRef, summary, label, badg
             <GlassButton size="sm" variant="ghost" iconOnly icon={X} aria-label="Close" onClick={close} />
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3" {...priv}>
           <PanelList list={list} open={open} markDone={markDone} busy={busy} />
         </div>
         <div className="hairline border-t px-4 py-2.5">
