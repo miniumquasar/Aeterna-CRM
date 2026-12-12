@@ -52,13 +52,20 @@ const theme = vi.hoisted(() => {
 /** Each recolouring of the window, in order. */
 const painted = vi.hoisted(() => [] as WindowColours[])
 
-/** The pages webContents.fromId finds, by sender id; each records the zoom factors it is given. `asked` lists every lookup. */
+/**
+ * The pages webContents.fromId finds, by sender id; each records the zoom factors it is given, and `emit` fires one of
+ * its events ('did-navigate', 'destroyed') as Electron does. `asked` lists every lookup.
+ */
 const pages = vi.hoisted(() => {
   interface Page {
     zooms: number[]
     destroyed: boolean
+    listeners: Map<string, Set<() => void>>
     isDestroyed(): boolean
     setZoomFactor(factor: number): void
+    on(event: string, listener: () => void): void
+    off(event: string, listener: () => void): void
+    emit(event: string): void
   }
   const byId = new Map<number, Page>()
   const asked: number[] = []
@@ -68,8 +75,20 @@ const pages = vi.hoisted(() => {
       const page: Page = {
         zooms: [],
         destroyed: false,
+        listeners: new Map(),
         isDestroyed: () => page.destroyed,
-        setZoomFactor: (factor) => void page.zooms.push(factor)
+        setZoomFactor: (factor) => void page.zooms.push(factor),
+        on(event, listener) {
+          const set = page.listeners.get(event) ?? new Set()
+          set.add(listener)
+          page.listeners.set(event, set)
+        },
+        off(event, listener) {
+          page.listeners.get(event)?.delete(listener)
+        },
+        emit(event) {
+          for (const listener of [...(page.listeners.get(event) ?? [])]) listener()
+        }
       }
       byId.set(id, page)
       return page
@@ -490,6 +509,44 @@ describe('the Mac’s text size (P9.74g)', () => {
       expect(page.zooms).toEqual([])
     })
 
+    it('appearance.get zooms a page once per load, so a later read (as at each change of the Mac’s appearance) leaves a View menu zoom alone (P9.74x)', async () => {
+      const { db } = createTestDb()
+      saveAppearance(db, { textSize: 'default' })
+      const ipc = createTestIpc(db)
+      const page = pages.open(ipc.senderId)
+      for (let read = 0; read < 3; read += 1) await ipc.ok('appearance.get', undefined)
+      expect(page.zooms).toEqual([1])
+      // A reload is a new load: it asks at start and is zoomed again, once.
+      page.emit('did-navigate')
+      await ipc.ok('appearance.get', undefined)
+      await ipc.ok('appearance.get', undefined)
+      expect(page.zooms).toEqual([1, 1])
+      // Choosing a size in Settings still zooms at once, and a read after it doesn't zoom again.
+      await ipc.ok('appearance.set', { textSize: 'larger' })
+      await ipc.ok('appearance.get', undefined)
+      expect(page.zooms).toEqual([1, 1, 1.15])
+    })
+
+    it('forgets a page when it is destroyed, and leaves no listener on it (P9.74x)', async () => {
+      const { db } = createTestDb()
+      saveAppearance(db, { textSize: 'smaller' })
+      const ipc = createTestIpc(db)
+      const page = pages.open(ipc.senderId)
+      await ipc.ok('appearance.get', undefined)
+      expect(page.listeners.get('did-navigate')?.size).toBe(1)
+      expect(page.listeners.get('destroyed')?.size).toBe(1)
+      page.emit('destroyed')
+      expect(page.listeners.get('did-navigate')?.size).toBe(0)
+      expect(page.listeners.get('destroyed')?.size).toBe(0)
+      // A page with no size saved is not zoomed, and nothing is listened for.
+      const { db: fresh } = createTestDb()
+      const other = createTestIpc(fresh)
+      const plain = pages.open(other.senderId)
+      await other.ok('appearance.get', undefined)
+      expect(plain.zooms).toEqual([])
+      expect(plain.listeners.size).toBe(0)
+    })
+
     it('does nothing for a page that is gone or closed', () => {
       expect(() => applyTextSize(999, 'larger')).not.toThrow()
       const page = pages.open(7)
@@ -515,6 +572,18 @@ describe('the Mac’s text size (P9.74g)', () => {
       expect(await ipc.ok('appearance.set', { palette: 'onyx', textSize: 'larger' })).toStrictEqual({ ...DEFAULT_APPEARANCE, palette: 'onyx' })
       const stored = db.prepare('SELECT value FROM settings WHERE "group" = ?').all(APPEARANCE_GROUP) as Array<{ value: string }>
       expect(stored.map((row) => JSON.parse(row.value) as unknown)).toEqual([{ ...DEFAULT_APPEARANCE, palette: 'onyx' }])
+      expect(pages.asked).toEqual([])
+      expect(pages.zooms()).toEqual([])
+    })
+
+    it('appearance.set answers the six keys and zooms nothing, even with a size saved on a Mac (P9.74x)', async () => {
+      const { db } = createTestDb()
+      saveAppearance(db, { textSize: 'larger' })
+      const ipc = createTestIpc(db)
+      pages.open(ipc.senderId)
+      const answer = await ipc.ok('appearance.set', { palette: 'petrol' })
+      expect(answer).toStrictEqual({ ...DEFAULT_APPEARANCE, palette: 'petrol' })
+      expect(Object.keys(answer)).toEqual(SIX)
       expect(pages.asked).toEqual([])
       expect(pages.zooms()).toEqual([])
     })

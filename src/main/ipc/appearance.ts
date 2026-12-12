@@ -17,10 +17,12 @@
  * The text size (P9.74g, M-158) is a Mac's alone: there, appearance.set
  * saves it and zooms the sender's page to it, and appearance.get zooms the
  * sender's page to the saved one (the page asks at start), so it survives a
- * restart. Off a Mac it is neither checked, saved, answered nor applied, so
- * Windows' stored JSON and answers are as before.
+ * restart. appearance.get zooms a page once per load (P9.74x): the page asks
+ * again at every change of the Mac's appearance, and a zoom from the View
+ * menu must survive that. Off a Mac it is neither checked, saved, answered
+ * nor applied, so Windows' stored JSON and answers are as before.
  */
-import { nativeTheme, webContents } from 'electron'
+import { nativeTheme, webContents, type WebContents } from 'electron'
 import type { MacAppearance } from '@shared/contracts/appearance'
 import { DEFAULT_APPEARANCE, isDensity, isEffectsLevel, isTextSize, isThemeMode, TEXT_SIZE_ZOOM, type AppearancePrefs } from '@shared/theme/appearance'
 import { isPaletteId } from '@shared/theme/palettes'
@@ -50,12 +52,16 @@ function withoutTextSize<T extends Partial<AppearancePrefs>>(prefs: T): T {
   return copy
 }
 
-/** On a Mac, zooms the page that asked to the text size given; off a Mac, with none, or with that page gone, nothing. */
-export function applyTextSize(senderId: number, textSize: AppearancePrefs['textSize']): void {
-  if (process.platform !== 'darwin' || textSize === undefined) return
+/**
+ * On a Mac, zooms the page that asked to the text size given, and returns that page; off a Mac, with none, or with
+ * that page gone, nothing.
+ */
+export function applyTextSize(senderId: number, textSize: AppearancePrefs['textSize']): WebContents | undefined {
+  if (process.platform !== 'darwin' || textSize === undefined) return undefined
   const page = webContents?.fromId(senderId)
-  if (!page || page.isDestroyed()) return
+  if (!page || page.isDestroyed()) return undefined
   page.setZoomFactor(TEXT_SIZE_ZOOM[textSize])
+  return page
 }
 
 export function registerAppearanceHandlers(): void {
@@ -76,11 +82,27 @@ export function registerAppearanceHandlers(): void {
     }
   }
 
+  // The pages zoomed to a text size since they loaded (P9.74x), so appearance.get zooms each once, at its start; a
+  // page is forgotten when it navigates (a reload asks again) or is destroyed.
+  const zoomed = new Set<number>()
+  const zoom = (senderId: number, textSize: AppearancePrefs['textSize']): void => {
+    const page = applyTextSize(senderId, textSize)
+    if (!page || zoomed.has(senderId)) return
+    zoomed.add(senderId)
+    const forget = (): void => {
+      zoomed.delete(senderId)
+      page.off('did-navigate', forget)
+      page.off('destroyed', forget)
+    }
+    page.on('did-navigate', forget)
+    page.on('destroyed', forget)
+  }
+
   handle('appearance.get', (_req, ctx) => {
     const prefs = remember(readAppearance(ctx.db))
     const mac = macAppearance()
     if (!mac) return withoutTextSize(prefs)
-    applyTextSize(ctx.senderId, prefs.textSize)
+    if (!zoomed.has(ctx.senderId)) zoom(ctx.senderId, prefs.textSize)
     return { ...prefs, mac }
   })
 
@@ -99,7 +121,7 @@ export function registerAppearanceHandlers(): void {
     const prefs = remember(saveAppearance(ctx.db, patch))
     applyWindowTheme(windowColours(prefs, osPrefersDark()))
     // Zoomed only when the text size is what changed, so saving a colour leaves the page's zoom alone.
-    if (patch.textSize !== undefined) applyTextSize(ctx.senderId, prefs.textSize)
+    if (patch.textSize !== undefined) zoom(ctx.senderId, prefs.textSize)
     return onMac ? prefs : withoutTextSize(prefs)
   })
 
