@@ -29,8 +29,9 @@ import {
   turnOffSecondFactorFor
 } from '../auth/totp'
 import type { Db } from '../db/connection'
+import { notificationCounts } from '../records/insights/notifications'
 import { pauseVaultIdleLock } from '../references/vault'
-import { setSessionResolver, type HandlerContext } from './context'
+import { defaultSessionResolver, setSessionResolver, type HandlerContext } from './context'
 import { UserFacingError, isUserFacingError } from './errors'
 import { handle } from './registry'
 
@@ -42,6 +43,24 @@ function bindNewSession(ctx: HandlerContext, sessionId: string, now: Date): void
   trackWindowSession(sessionId)
   // The password was typed just now, so protected actions are open for a few minutes.
   grantReauth(sessionId, now)
+  if (process.platform === 'darwin') announceUnreadOnMac(ctx, sessionId, now)
+}
+
+/**
+ * On a Mac only (P9.71r): says how many unread notifications the person who
+ * has just signed in has, as 'notifications.changed', so the Dock icon's badge
+ * (app/dock-feedback.ts) shows the bell's number from the start of the
+ * session; nothing else says it then, since the bell reads its own count.
+ * Off a Mac nothing is sent, as before. A count that can't be read is logged
+ * and never stops the sign-in.
+ */
+function announceUnreadOnMac(ctx: HandlerContext, sessionId: string, now: Date): void {
+  try {
+    const person = defaultSessionResolver(ctx.db, sessionId, now)
+    if (person) ctx.emit('notifications.changed', { unread: notificationCounts(ctx.db, person).unread })
+  } catch (err) {
+    ctx.log.warn('The unread count for the Dock icon couldn’t be read at sign-in; the sign-in carries on.', err)
+  }
 }
 
 /** The calling window's session (signed-in channels always have one). */

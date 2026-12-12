@@ -13,7 +13,10 @@
  *    the app isn't in front. The sync and the check end without a bounce;
  *  - the signed-in person's unread notifications as the red number on the
  *    icon ('notifications.changed', the count the bell shows; it is not an
- *    overdue count), set to nothing when a session ends: 'session.ended',
+ *    overdue count). On a Mac every sign-in sends it with the person's count
+ *    (ipc/auth.ts bindNewSession, P9.71r), since the bell reads its own
+ *    number and nothing else is sent at the start of a session; it is set to
+ *    nothing when a session ends: 'session.ended',
  *    and every other ending of a session, a sign-out from the menu among
  *    them, through the session-end listeners (ipc/context.ts), since
  *    auth.signOut sends no event. The badge is a number only, never a name.
