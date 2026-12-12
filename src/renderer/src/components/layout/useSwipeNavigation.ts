@@ -20,10 +20,16 @@
  * whose sideways distance sums past 120 px; it goes back or forward once per
  * gesture (the run ends after a pause of GESTURE_GAP_MS). It does nothing
  * from a text box, inside anything that scrolls sideways (a wide table), with
- * a dialog open, or on a pinch (a wheel event with ctrlKey). Which way is
- * back follows the wheel's sign: deltaX below zero (the fingers moving
- * right, as macOS reports a swipe with its default scrolling) goes back;
- * P9.69 line (41) checks it on the owner's Mac.
+ * a dialog open, or on a pinch (a wheel event with ctrlKey).
+ *
+ * Which way is back, and the 250 ms gap, are this file's assumptions, which
+ * P9.69 line (41) checks on the owner's Mac with Natural scrolling on and
+ * off: the fingers moving right go back, as in Safari. The wheel's sideways
+ * sign follows System Settings → Trackpad → Natural scrolling, so with it on
+ * (macOS's default) a sum below zero is taken as the fingers moving right;
+ * when the main process says it is off ('window.macInput' with
+ * naturalScrolling: false, P9.71u), the sign is read the other way round
+ * (P9.71v; pass 357, review 3).
  *
  *   useSwipeNavigation()   // in useAppShell
  */
@@ -47,19 +53,23 @@ type Subscribe = (event: 'window.macInput', listener: (payload: MacInput) => voi
 export interface MacInputStore {
   subscribe(onChange: () => void): () => void
   swipeNavigates(): boolean
+  /** False when the latest 'window.macInput' said Natural scrolling is off (P9.71v); true otherwise. */
+  naturalScrolling(): boolean
 }
 
 /**
- * A store of the Mac's swipe setting. On darwin it subscribes to
- * 'window.macInput' at once and keeps the latest value; anywhere else it
- * subscribes to nothing and always answers false.
+ * A store of the Mac's swipe and scrolling settings. On darwin it subscribes
+ * to 'window.macInput' at once and keeps the latest values; anywhere else it
+ * subscribes to nothing and always answers false for swipes.
  */
 export function createMacInputStore(platform: string, subscribe: Subscribe): MacInputStore {
   let swipe = false
+  let natural = true
   const watchers = new Set<() => void>()
   if (platform === 'darwin') {
     subscribe('window.macInput', (payload) => {
       swipe = payload.swipeNavigates === true
+      natural = payload.naturalScrolling !== false
       for (const watcher of watchers) watcher()
     })
   }
@@ -68,7 +78,8 @@ export function createMacInputStore(platform: string, subscribe: Subscribe): Mac
       watchers.add(onChange)
       return () => watchers.delete(onChange)
     },
-    swipeNavigates: () => swipe
+    swipeNavigates: () => swipe,
+    naturalScrolling: () => natural
   }
 }
 
@@ -116,10 +127,12 @@ export function useSwipeNavigation(store: MacInputStore = macInput): void {
       if (Math.abs(sum) <= SWIPE_DISTANCE) return
       done = true
       if (dialogOpen()) return
-      if (sum < 0) useRouter.getState().goBack()
+      // The fingers moving right go back: a sum below zero with Natural scrolling on, above zero with it off.
+      const fingersRight = store.naturalScrolling() ? sum < 0 : sum > 0
+      if (fingersRight) useRouter.getState().goBack()
       else useRouter.getState().goForward()
     }
     window.addEventListener('wheel', onWheel, { passive: true })
     return () => window.removeEventListener('wheel', onWheel)
-  }, [swipe])
+  }, [swipe, store])
 }

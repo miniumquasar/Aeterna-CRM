@@ -5,6 +5,9 @@
  * The store listens from the moment its module loads, because the preload keeps no buffer and the
  * event arrives before anyone signs in and the shell mounts. Off a Mac the module subscribes to
  * nothing and the hook adds no wheel listener, so Windows scrolling is unchanged.
+ *
+ * P9.71v: the fingers moving right go back whichever way the Mac scrolls; with Natural scrolling
+ * off (sent as naturalScrolling: false, P9.71u) the wheel's sideways sign is read the other way round.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
@@ -150,6 +153,30 @@ describe('two-finger swipe on a Mac (P9.71m)', () => {
     expect(at()).toBe('home')
   })
 
+  it('with Natural scrolling off reads the sign the other way round, so the fingers moving right still go back (P9.71v)', async () => {
+    const m = await load('darwin')
+    m.send('window.macInput', { swipeNavigates: true, naturalScrolling: false })
+    expect(m.swipe.macInput.naturalScrolling()).toBe(false)
+    renderHook(() => m.shell.useAppShell(actor))
+    act(() => {
+      m.useRouter.getState().reset({ id: 'home', params: {} })
+      m.useRouter.getState().navigate('clients')
+      m.useRouter.getState().navigate('settings')
+    })
+    const at = (): string => m.useRouter.getState().location.id
+    // Fingers to the right, which with Natural scrolling off arrive as deltaX above zero: back.
+    act(() => swipe(document.body, 40, 8))
+    expect(at()).toBe('clients')
+    // Fingers to the left (deltaX below zero): forward.
+    act(() => swipe(document.body, -40, 8))
+    expect(at()).toBe('settings')
+    // Natural scrolling turned back on, learnt at the next load: deltaX below zero goes back again.
+    act(() => m.send('window.macInput', { swipeNavigates: true }))
+    expect(m.swipe.macInput.naturalScrolling()).toBe(true)
+    act(() => swipe(document.body, -40, 8))
+    expect(at()).toBe('clients')
+  })
+
   it("does nothing with the Mac's 'Swipe between pages' off, and stops when it is turned off", async () => {
     const m = await load('darwin')
     const add = vi.spyOn(window, 'addEventListener')
@@ -176,8 +203,9 @@ describe('two-finger swipe on a Mac (P9.71m)', () => {
     const add = vi.spyOn(window, 'addEventListener')
     renderHook(() => m.shell.useAppShell(actor))
     // Even if such an event arrived, nothing listens for it.
-    m.send('window.macInput', { swipeNavigates: true })
+    m.send('window.macInput', { swipeNavigates: true, naturalScrolling: false })
     expect(m.swipe.macInput.swipeNavigates()).toBe(false)
+    expect(m.swipe.macInput.naturalScrolling()).toBe(true)
     expect(add.mock.calls.filter((c) => c[0] === 'wheel')).toHaveLength(0)
     act(() => {
       m.useRouter.getState().reset({ id: 'home', params: {} })
