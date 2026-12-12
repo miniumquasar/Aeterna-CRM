@@ -12,7 +12,8 @@
  * A Mac's three (block 9I, P9.73n): Secure Keyboard Entry while a marked field
  * has the cursor (`system.secureEntry`, public, and off again when the window
  * loses focus), the unsaved-changes dot in the close button
- * (`system.documentEdited`), and Remove AETERNA from this Mac
+ * (`system.documentEdited`; main takes it away itself when the session ends
+ * or the page goes, P9.73ab), and Remove AETERNA from this Mac
  * (`system.removeThisMac`, ../app/remove-data.ts). Off a Mac the first two
  * answer without calling Electron and the third refuses before anything is
  * looked at. The Mac's side is a seam (setSystemMacSeam), so tests stand in
@@ -42,6 +43,7 @@ import { intervalJob, registerJob } from '../jobs'
 import { licenceHolder } from '../licence/gate'
 import { crashReportsFolder, listCrashReports, writeCrashReport } from '../system/crash-reports'
 import { databaseHealth } from '../system/health'
+import { onSessionEnd } from './context'
 import { UserFacingError, invalid } from './errors'
 import { record } from './input'
 import { handle } from './registry'
@@ -148,6 +150,8 @@ export interface SystemMacSeam {
   setSecureEntry(senderId: number, on: boolean): Promise<void>
   /** The calling window's setDocumentEdited(edited). */
   setDocumentEdited(senderId: number, edited: boolean): Promise<void>
+  /** Runs `run` whenever the window's page goes (it crashed, or loaded again); asked more than once, it listens once. */
+  whenPageGoes(senderId: number, run: () => void): Promise<void>
   /** The person's home folder and Electron's userData. */
   where(): Promise<{ home: string; userData: string }>
   fs: RemovalFs
@@ -174,6 +178,15 @@ const electronMac: Omit<SystemMacSeam, 'platform'> = {
     const win = wc ? BrowserWindow.fromWebContents(wc) : null
     win?.setDocumentEdited(edited)
   },
+  async whenPageGoes(senderId, run) {
+    const { webContents } = await import('electron')
+    const wc = webContents.fromId(senderId)
+    if (!wc || pagesWatched.has(wc)) return
+    pagesWatched.add(wc)
+    // A crash, or a full load of the page (a reload); moving between screens is in-page and isn't one.
+    wc.on('render-process-gone', run)
+    wc.on('did-navigate', run)
+  },
   async where() {
     const { app } = await import('electron')
     return { home: homedir(), userData: app.getPath('userData') }
@@ -183,6 +196,30 @@ const electronMac: Omit<SystemMacSeam, 'platform'> = {
   quit: () => void import('electron').then(({ app }) => app.quit()),
   later: (run) => void setTimeout(run, 1200)
 }
+
+/** The windows whose page Electron's side already listens to (whenPageGoes). */
+const pagesWatched = new WeakSet<object>()
+
+/**
+ * The windows showing the unsaved dot, each with the session that asked for it (P9.73ab). The page takes the dot
+ * away when its screen goes, but a page that has just been signed out can't (the channel needs a session) and a page
+ * that crashed or reloaded never runs its cleanup, so main takes it away itself when that session ends or the page
+ * goes. Filled only on a Mac.
+ */
+const editedWindows = new Map<number, string | null>()
+
+/** Takes the dot away from a window that has it; nothing for one that hasn't. */
+function clearEdited(senderId: number): void {
+  if (!editedWindows.delete(senderId)) return
+  const m = mac()
+  if (m.platform !== 'darwin') return
+  m.setDocumentEdited(senderId, false).catch(() => undefined)
+}
+
+// Whatever ended the session (a sign-out, the idle sign-out, access turned off, a closed window).
+onSessionEnd('system.documentEdited', (_db, ended) => {
+  for (const [senderId, sessionId] of editedWindows) if (sessionId === ended.sessionId) clearEdited(senderId)
+})
 
 /** The window lost focus: secure typing goes off, whichever field had the cursor. */
 function secureEntryOff(): void {
@@ -306,6 +343,13 @@ export function registerSystemHandlers(): void {
     const m = mac()
     if (m.platform !== 'darwin') return { edited: false }
     await m.setDocumentEdited(ctx.senderId, edited)
+    if (!edited) editedWindows.delete(ctx.senderId)
+    else {
+      const sender = ctx.senderId
+      const first = !editedWindows.has(sender)
+      editedWindows.set(sender, ctx.session.id)
+      if (first) await m.whenPageGoes(sender, () => clearEdited(sender))
+    }
     return { edited }
   })
 

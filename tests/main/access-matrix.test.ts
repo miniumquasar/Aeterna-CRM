@@ -954,10 +954,12 @@ describe('a Mac’s system channels (P9.73n)', () => {
     setDataPaths(dataPathsFor(data))
     const asked: string[] = []
     let pending: (() => void) | null = null
+    const pageGone = new Map<number, () => void>()
     setSystemMacSeam({
       platform,
       setSecureEntry: async (sender, on) => void asked.push(`secure ${sender} ${on}`),
       setDocumentEdited: async (sender, edited) => void asked.push(`edited ${sender} ${edited}`),
+      whenPageGoes: async (sender, run) => void pageGone.set(sender, run),
       where: async () => {
         asked.push('where')
         return { home, userData }
@@ -984,7 +986,9 @@ describe('a Mac’s system channels (P9.73n)', () => {
       run?.()
       await new Promise((r) => setTimeout(r, 50))
     }
-    return { db, ipc, root, data, home, userData, asked, backupAt, signIn, runLater, hasLater: () => pending !== null }
+    /** The window's page crashed or loaded again, as Electron would say (P9.73ab). */
+    const pageGoes = (): void => pageGone.get(ipc.senderId)?.()
+    return { db, ipc, root, data, home, userData, asked, backupAt, signIn, runLater, hasLater: () => pending !== null, pageGoes }
   }
 
   const refusal = async (m: ReturnType<typeof computer>): Promise<string> => {
@@ -1013,6 +1017,38 @@ describe('a Mac’s system channels (P9.73n)', () => {
     const r = await m.ipc.call('system.secureEntry', { on: 'yes' } as never)
     expect(r.ok ? 'served' : r.error.code).toBe('invalid')
     expect(m.asked).toEqual([`secure ${m.ipc.senderId} true`, `secure ${m.ipc.senderId} false`, ...ROLES.map(() => `edited ${m.ipc.senderId} true`)])
+  })
+
+  // P9.73ab (pass 358, B4-CB4-2): a signed-out page can't clear the dot (the channel needs a session) and a reloaded
+  // page runs no cleanup, so main clears it when the session ends or the page goes.
+  it.each([undefined, { reason: 'idle' }])('clears the unsaved dot itself when the window signs out (%o)', async (req) => {
+    const m = computer('darwin')
+    const s = m.ipc.senderId
+    m.ipc.signInAs('staff')
+    expect(await m.ipc.ok('system.documentEdited', { edited: true })).toEqual({ edited: true })
+    await m.ipc.ok('auth.signOut', req as never)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(m.asked).toEqual([`edited ${s} true`, `edited ${s} false`])
+    expect((await m.ipc.call('system.documentEdited', { edited: false })).ok).toBe(false)
+    expect(m.asked).toHaveLength(2)
+  })
+
+  it('clears the unsaved dot once when the page goes, and not again once the page has cleared it', async () => {
+    const m = computer('darwin')
+    const s = m.ipc.senderId
+    m.ipc.signInAs('partner')
+    await m.ipc.ok('system.documentEdited', { edited: true })
+    m.pageGoes()
+    await new Promise((r) => setTimeout(r, 10))
+    m.pageGoes()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(m.asked).toEqual([`edited ${s} true`, `edited ${s} false`])
+    await m.ipc.ok('system.documentEdited', { edited: true })
+    await m.ipc.ok('system.documentEdited', { edited: false })
+    m.pageGoes()
+    await m.ipc.ok('auth.signOut', undefined)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(m.asked).toEqual([`edited ${s} true`, `edited ${s} false`, `edited ${s} true`, `edited ${s} false`])
   })
 
   it('removes the data from a Mac only for a partner who entered the password again, after a backup in the last hour, with one audit entry', async () => {
@@ -1062,10 +1098,15 @@ describe('a Mac’s system channels (P9.73n)', () => {
     m.signIn('partner', true)
     m.backupAt(new Date())
     expect(await m.ipc.ok('system.documentEdited', { edited: true })).toEqual({ edited: false })
+    m.pageGoes()
     const audited = m.ipc.auditCount()
     const r = await m.ipc.call('system.removeThisMac', undefined)
     expect(r.ok ? 'served' : `${r.error.code}: ${r.error.message}`).toBe('unavailable: That works only in AETERNA CRM on a Mac.')
     expect({ asked: m.asked, later: m.hasLater(), audit: m.ipc.auditCount() - audited }).toEqual({ asked: [], later: false, audit: 0 })
     expect(readFileSync(join(m.data, 'aeterna.db'), 'utf8')).toBe('made-up database')
+    // P9.73ab: nothing was marked, so a sign-out asks nothing of the Mac's side either.
+    await m.ipc.ok('auth.signOut', undefined)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(m.asked).toEqual([])
   })
 })
