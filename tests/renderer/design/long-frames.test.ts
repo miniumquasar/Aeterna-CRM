@@ -105,12 +105,12 @@ describe('long frames in a Mac development build (P9.74p)', () => {
     )
     events.feed({ entryType: 'event', name: 'click', duration: 24 })
     expect(log).toHaveBeenCalledTimes(2)
-    expect(log.mock.calls[0][0]).toBe('[long frame] frame 42 ms (over 16 ms at 120 Hz)')
+    expect(log.mock.calls[0][0]).toBe('[long frame] frame 42 ms (over 16 ms, two 120 Hz frames of 8.3 ms)')
     expect(log.mock.calls[0][1].scripts).toEqual([
       'app://renderer/assets/index.js renderRows (Response.json.then) 33 ms',
       '(inline) (TimerHandler:setTimeout) 4 ms'
     ])
-    expect(log.mock.calls[1][0]).toBe('[long frame] event click 24 ms (over 16 ms at 120 Hz)')
+    expect(log.mock.calls[1][0]).toBe('[long frame] event click 24 ms (over 16 ms, two 120 Hz frames of 8.3 ms)')
     expect(log.mock.calls[1][1].scripts).toEqual([])
   })
 
@@ -118,7 +118,7 @@ describe('long frames in a Mac development build (P9.74p)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const stop = watchLongFrames({ dev: true })
     FakeObserver.made[0].feed({ entryType: 'long-animation-frame', name: 'long-animation-frame', duration: 20, scripts: [] })
-    expect(warn).toHaveBeenCalledWith('[long frame] frame 20 ms (over 16 ms at 120 Hz)', expect.objectContaining({ scripts: [] }))
+    expect(warn).toHaveBeenCalledWith('[long frame] frame 20 ms (over 16 ms, two 120 Hz frames of 8.3 ms)', expect.objectContaining({ scripts: [] }))
     stop()
     expect(FakeObserver.made.every((o) => o.disconnected)).toBe(true)
     warn.mockRestore()

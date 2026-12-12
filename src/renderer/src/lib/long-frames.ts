@@ -1,7 +1,10 @@
 /**
  * Long frames in a Mac development build (P9.74p, M-059). A ProMotion display
- * draws up to 120 frames a second, so a frame that takes more than 16 ms is a
- * stutter there even when it passes at 60 Hz. While the app runs from
+ * draws up to 120 frames a second, so a frame has 8.3 ms there (16.7 ms at
+ * 60 Hz). This reports frames over 16 ms, the row's threshold: longer than two
+ * 120 Hz frames, about one 60 Hz frame. The 120 Hz stutters between 8.3 and
+ * 16 ms are not reported (P9.74zd); a lower threshold needs the owner's word
+ * and a task of its own. While the app runs from
  * `npm run dev` on a Mac, a PerformanceObserver watches long-animation-frame
  * and event-timing entries and logs each one over 16 ms to the console, with
  * the scripts that ran in it (their source, function and time), so a stutter
@@ -13,7 +16,7 @@
  */
 import { isMac } from './platform'
 
-/** A frame longer than this, in milliseconds, misses a 120 Hz display's refresh. */
+/** Frames longer than this, in milliseconds, are logged: two 120 Hz frames of 8.3 ms each (P9.74zd). */
 export const LONG_FRAME_MS = 16
 
 /** The parts of a long-animation-frame entry's script this reads (Chromium's PerformanceScriptTiming). */
@@ -49,7 +52,7 @@ export function reportFrame(entry: FrameEntry, log: FrameLog): void {
   if (entry.duration <= LONG_FRAME_MS) return
   const scripts = (entry.scripts ?? []).map(describeScript)
   const kind = entry.entryType === 'event' ? `event ${entry.name}` : 'frame'
-  log(`[long frame] ${kind} ${Math.round(entry.duration)} ms (over ${LONG_FRAME_MS} ms at 120 Hz)`, { scripts, entry })
+  log(`[long frame] ${kind} ${Math.round(entry.duration)} ms (over ${LONG_FRAME_MS} ms, two 120 Hz frames of 8.3 ms)`, { scripts, entry })
 }
 
 /**
@@ -67,7 +70,8 @@ export function watchLongFrames(options: LongFrameOptions = {}): () => void {
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) reportFrame(entry as FrameEntry, log)
     })
-    // Event timing reports only events at or over its threshold (16 ms is the least it takes).
+    // Event timing reports only events at or over its threshold; it takes 16 ms at the least (the Event Timing
+    // spec, §3.4: the minimum duration is the greater of 16 and durationThreshold).
     observer.observe({ type, buffered: true, ...(type === 'event' ? { durationThreshold: LONG_FRAME_MS } : {}) } as PerformanceObserverInit)
     observers.push(observer)
   }
