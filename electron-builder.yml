@@ -187,6 +187,9 @@ mac:
     - ext: aeterna
       name: AETERNA CRM backup
       role: Viewer
+      # Finder's icon for a .aeterna backup (P9.72ca, M-104), found in build/ by name; drawn by
+      # `node scripts/release/make-icons.mjs --backup-icon` (P9.72c).
+      icon: backup.icns
 
 dmg:
   title: AETERNA CRM ${version}

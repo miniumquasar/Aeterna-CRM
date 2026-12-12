@@ -215,6 +215,20 @@ describe('the Mac app’s Info.plist: folder reasons, British English, the link 
     expect(macKey('fileAssociations')).toMatch(/^ {4}- ext: aeterna\n {6}name: AETERNA CRM backup\n {6}role: Viewer\n/)
   })
 
+  it('gives the backup file type its own document icon, committed in build/ before the configuration names it (P9.72ca, M-104)', () => {
+    // electron-builder finds a named icon in build/ and refuses the build when it is missing.
+    expect(macKey('fileAssociations')).toMatch(/^ {6}icon: backup\.icns$/m)
+    expect(yml.match(/backup\.icns/g)).toHaveLength(1)
+    expect(existsSync(join(ROOT, 'build/backup.icns'))).toBe(true)
+    const icns = bytes('build/backup.icns')
+    expect(icns.subarray(0, 4).toString()).toBe('icns')
+    expect(icns.readUInt32BE(4)).toBe(icns.length)
+    const kinds: Array<[string, number]> = []
+    for (let at = 8; at < icns.length; at += icns.readUInt32BE(at + 4)) kinds.push([icns.subarray(at, at + 4).toString(), pngSize(icns.subarray(at + 8))[0]])
+    expect(kinds).toEqual(ICNS_TYPES)
+    expect(icns.equals(bytes('build/icon.icns'))).toBe(false)
+  })
+
   it('keeps all of it under mac alone: no other section, and build/mac-unsigned.yml names none of its own, since electron-builder joins arrays across extends', () => {
     for (const key of ['extendInfo', 'protocols', 'fileAssociations', 'CFBundleDevelopmentRegion', 'UsageDescription']) {
       expect(yml.replace(mac, '').includes(key), key).toBe(false)
