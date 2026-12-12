@@ -16,8 +16,9 @@
  * search as typed and the words sent a moment later, the sort and the page
  * (each change going back to the first page, a new register starting
  * afresh), a client's row opened in their client file through navigate(),
- * and Copy this page (pageAsTsv(), through copyText()). Nothing is changed
- * here: the explorer only reads.
+ * and Copy this page (pageAsTsv(), through copyTable(), which on a Mac also
+ * copies pageAsCells() as an HTML table, P9.74s). Nothing is changed here:
+ * the explorer only reads.
  *
  *   const s = useDataExplorer(params)
  *   <DataExplorerView {...s} />
@@ -30,12 +31,19 @@ import { useApiQuery, type ApiCallError } from '@renderer/lib/api'
 import { plural } from '@renderer/lib/format'
 import type { RouteParams } from '@renderer/navigation/routes'
 import { navigate } from '@renderer/stores/router'
-import { copyText } from '@renderer/screens/clients/kit/ui'
+import { copyTable } from '@renderer/lib/copy-table'
+
+/** A page's cells as text, with the column labels as the first row; money in pounds, tabs and line breaks as spaces. */
+export function pageAsCells(page: RegisterPage): string[][] {
+  const cell = (v: RegisterValue, c: RegisterColumn): string => (v === null ? '' : c.treatment === 'money' && typeof v === 'number' ? (v / 100).toFixed(2) : String(v).replace(/[\t\r\n]+/g, ' '))
+  return [page.columns.map((c) => c.label), ...page.rows.map((r) => r.map((v, j) => cell(v, page.columns[j])))]
+}
 
 /** Tab-separated copy of a page, with the column labels as the first line; money in pounds. */
 export function pageAsTsv(page: RegisterPage): string {
-  const cell = (v: RegisterValue, c: RegisterColumn): string => (v === null ? '' : c.treatment === 'money' && typeof v === 'number' ? (v / 100).toFixed(2) : String(v).replace(/[\t\r\n]+/g, ' '))
-  return [page.columns.map((c) => c.label), ...page.rows.map((r) => r.map((v, j) => cell(v, page.columns[j])))].map((line) => line.join('\t')).join('\n')
+  return pageAsCells(page)
+    .map((line) => line.join('\t'))
+    .join('\n')
 }
 
 /** A read that failed, with its error and a way to ask again. */
@@ -153,7 +161,7 @@ export function useDataExplorer(params: RouteParams): DataExplorerState {
     },
     openClient: (id) => navigate('clientFile', { clientId: id }),
     copyPage: () => {
-      if (p) void copyText(pageAsTsv(p), `This page (${plural(p.rows.length, 'row')} with headings, for a spreadsheet)`)
+      if (p) void copyTable(pageAsTsv(p), pageAsCells(p), `This page (${plural(p.rows.length, 'row')} with headings, for a spreadsheet)`)
     }
   }
 }
