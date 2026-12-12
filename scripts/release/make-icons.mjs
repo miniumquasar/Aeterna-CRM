@@ -17,12 +17,19 @@
  *
  * Run from Node it starts Electron (under xvfb-run when there is no display)
  * on this same file, which then does the drawing off screen and exits.
+ *
+ * With --backup-icon it draws one file and writes nothing else (P9.72c, the
+ * Mac enhancements catalogue's M-104): backup.icns, the icon Finder shows for
+ * a .aeterna backup, the tile on a white document with a folded corner, into
+ * the folder named after it (build/ when none):
+ *
+ *   node scripts/release/make-icons.mjs --backup-icon [folder]
  */
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -40,9 +47,27 @@ export const ICNS_TYPES = [
   ['ic11', 32], ['ic12', 64], ['ic13', 256], ['ic14', 512]
 ]
 export const SIDEBAR = { width: 164, height: 314 }
+/** The switch that draws backup.icns alone (P9.72c). */
+export const BACKUP_ICON_SWITCH = '--backup-icon'
+/** The one file the --backup-icon mode writes. */
+export const BACKUP_ICON_FILE = 'backup.icns'
 export const HEADER = { width: 150, height: 57 }
 
 // ── File formats (plain functions, tested in tests/main/release) ─────────────
+
+/**
+ * What a run makes, from its arguments: everything, as before, or with --backup-icon only
+ * backup.icns, into the folder that follows the switch (build/ when none, or when another switch follows).
+ * @param {string[]} args the arguments after the script's own path
+ * @param {string} [buildDir]
+ * @returns {{ mode: 'all', folder: string } | { mode: 'backup-icon', folder: string }}
+ */
+export function runMode(args, buildDir = BUILD) {
+  const at = args.indexOf(BACKUP_ICON_SWITCH)
+  if (at === -1) return { mode: 'all', folder: buildDir }
+  const next = args[at + 1]
+  return { mode: 'backup-icon', folder: next && !next.startsWith('--') ? resolve(next) : buildDir }
+}
 
 /** An .ico holding a PNG for each size (Windows Vista and later read PNG entries at any size). @param {Map<number, Buffer>} pngBySize */
 export function icoFile(pngBySize) {
@@ -149,6 +174,28 @@ function macPage(size) {
   )
 }
 
+/**
+ * A backup document on Apple's grid: a white page with its top-right corner folded, and the tile
+ * on it, for the .aeterna file type (P9.72c). @param {number} size
+ */
+function backupPage(size) {
+  const width = Math.round((size * 640) / 1024)
+  const height = Math.round((size * 820) / 1024)
+  const left = Math.round((size - width) / 2)
+  const top = Math.round((size - height) / 2)
+  const fold = Math.round(width * 0.26)
+  const tile = Math.round(width * 0.62)
+  const shadow = `drop-shadow(0 ${Math.max(1, Math.round(size * 0.01))}px ${Math.max(1, Math.round(size * 0.012))}px rgba(0, 0, 0, 0.36))`
+  return page(
+    `<div class="doc"><div class="fold"></div><img src="${svgUrl}" width="${tile}" height="${tile}" alt=""></div>`,
+    `body { width: ${size}px; height: ${size}px; position: relative; }
+     .doc { position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px; filter: ${shadow}; }
+     .doc::before { content: ''; position: absolute; inset: 0; background: #fdfbfc; clip-path: polygon(0 0, ${width - fold}px 0, 100% ${fold}px, 100% 100%, 0 100%); }
+     .fold { position: absolute; right: 0; top: 0; width: ${fold}px; height: ${fold}px; background: #e4dbe1; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+     img { position: absolute; left: ${Math.round((width - tile) / 2)}px; top: ${Math.round(height * 0.42 - tile / 2 + fold / 2)}px; width: ${tile}px; height: ${tile}px; }`
+  )
+}
+
 /** 164 × 314: the tile, the name and a rose rule, on the app's ink, for the installer's first and last pages. */
 const sidebarPage = () =>
   page(
@@ -172,7 +219,8 @@ const headerPage = () =>
 
 // ── Under Electron: draw everything and write it ─────────────────────────────
 
-async function drawAll() {
+/** @param {{ mode: 'all' | 'backup-icon', folder: string }} run */
+async function drawAll(run) {
   const { app, BrowserWindow } = await import('electron')
   app.disableHardwareAcceleration()
   const scratch = mkdtempSync(join(tmpdir(), 'aeterna-icons-'))
@@ -207,6 +255,19 @@ async function drawAll() {
     const size = image.getSize()
     if (size.width !== width || size.height !== height) throw new Error(`Drew ${size.width} × ${size.height}, wanted ${width} × ${height}`)
     return image
+  }
+
+  if (run.mode === 'backup-icon') {
+    // backup.icns alone, into the folder given: nothing else is drawn or written.
+    const doc = new Map()
+    for (const size of new Set(ICNS_TYPES.map(([, s]) => s))) doc.set(size, (await draw(backupPage(size), size, size)).toPNG())
+    mkdirSync(run.folder, { recursive: true })
+    writeFileSync(join(run.folder, BACKUP_ICON_FILE), icnsFile(doc))
+    win.destroy()
+    rmSync(scratch, { recursive: true, force: true })
+    console.log(`made: ${join(run.folder, BACKUP_ICON_FILE)}`)
+    app.exit(0)
+    return
   }
 
   const tiles = new Map()
@@ -247,7 +308,10 @@ function launch() {
   const electron = /** @type {string} */ (/** @type {unknown} */ (require('electron')))
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
-  const args = ['--no-sandbox', '--force-device-scale-factor=1', '--disable-gpu', '--disable-dev-shm-usage', fileURLToPath(import.meta.url)]
+  // The mode travels to Electron as the same switch and folder, after the file it runs.
+  const run = runMode(process.argv.slice(2))
+  const mode = run.mode === 'backup-icon' ? [BACKUP_ICON_SWITCH, run.folder] : []
+  const args = ['--no-sandbox', '--force-device-scale-factor=1', '--disable-gpu', '--disable-dev-shm-usage', fileURLToPath(import.meta.url), ...mode]
   const headless = process.platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY
   /** @type {[string, string[]]} */
   const [command, commandArgs] = headless ? ['xvfb-run', ['--auto-servernum', '--server-args=-screen 0 1280x1024x24', electron, ...args]] : [electron, args]
@@ -260,7 +324,7 @@ function launch() {
 }
 
 if (process.versions.electron && process.type === 'browser') {
-  drawAll().catch((err) => {
+  drawAll(runMode(process.argv)).catch((err) => {
     console.error(`✖ ${err.stack ?? err.message}`)
     process.exit(1)
   })

@@ -7,7 +7,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -38,7 +38,7 @@ import { writeChecksums } from '../../../scripts/release/checksums.mjs'
 // @ts-expect-error — a plain .mjs script
 import { EXPECTED, FUSE_NAMES, SENTINEL, fuseProblems, readFuses } from '../../../scripts/release/fuses.mjs'
 // @ts-expect-error — a plain .mjs script
-import { ICNS_TYPES, ICO_SIZES, bmpFile, icnsFile, icoFile } from '../../../scripts/release/make-icons.mjs'
+import { BACKUP_ICON_FILE, BACKUP_ICON_SWITCH, ICNS_TYPES, ICO_SIZES, bmpFile, icnsFile, icoFile, runMode } from '../../../scripts/release/make-icons.mjs'
 // @ts-expect-error — a plain .mjs script
 import { uninstallerPathFor } from '../../../scripts/release/wine-standin.mjs'
 
@@ -387,6 +387,78 @@ describe('the icons', () => {
     expect([bmp.readInt32LE(18), bmp.readInt32LE(22), bmp.readUInt16LE(28)]).toEqual([2, 2, 24])
     // Bottom-up rows, 4-byte padded: the last source row comes first.
     expect([...bmp.subarray(54, 60)]).toEqual([7, 8, 9, 10, 11, 12])
+  })
+})
+
+describe('the backup document icon and the disk image’s window (P9.72c)', () => {
+  const sha = (f: string): string => createHash('sha256').update(bytes(f)).digest('hex')
+  /** The Windows pictures as they were at the base, 3fe6939: the --backup-icon mode never touches them. */
+  const WINDOWS_PICTURES: Record<string, string> = {
+    'build/icon.ico': '577ae67d373aafecd3aee25b4f08c2cb7996cc507d18d12dd919a1843add9b6e',
+    'build/installerSidebar.bmp': 'e19cadd3a4846684b78f95dc546c4c1b9673fd9f47302bbf678604e2cff1be40',
+    'build/uninstallerSidebar.bmp': 'e19cadd3a4846684b78f95dc546c4c1b9673fd9f47302bbf678604e2cff1be40',
+    'build/installerHeader.bmp': 'dc6e6c54838e8971da2aedfec859f4000ba94552df123f68833c4ebaf42e42a9'
+  }
+
+  it('keeps the Windows icon and installer pictures byte for byte as they were at the base (Windows unchanged)', () => {
+    for (const [file, hash] of Object.entries(WINDOWS_PICTURES)) expect(sha(file), file).toBe(hash)
+  })
+
+  it('reads its mode from the arguments: everything into build/ as before, or --backup-icon into the folder given (build/ when none)', () => {
+    const build = join(ROOT, 'build')
+    expect(BACKUP_ICON_SWITCH).toBe('--backup-icon')
+    expect(BACKUP_ICON_FILE).toBe('backup.icns')
+    expect(runMode([], build)).toEqual({ mode: 'all', folder: build })
+    expect(runMode(['--backup-icon'], build)).toEqual({ mode: 'backup-icon', folder: build })
+    expect(runMode(['--backup-icon', '/tmp/somewhere'], build)).toEqual({ mode: 'backup-icon', folder: resolve('/tmp/somewhere') })
+    expect(runMode(['--no-sandbox', 'make-icons.mjs', '--backup-icon', '--other'], build)).toEqual({ mode: 'backup-icon', folder: build })
+  })
+
+  it('--backup-icon draws backup.icns, every Apple size, into a scratch folder and writes nothing else', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'aeterna-backup-icon-'))
+    const listBuild = (): string[] => readdirSync(join(ROOT, 'build')).sort()
+    const before = listBuild()
+    const hashes = Object.fromEntries(before.filter((f) => /\.(ico|icns|png|bmp)$/.test(f)).map((f) => [f, sha(`build/${f}`)]))
+    // From Node (ELECTRON_RUN_AS_NODE under the test runner's Electron), as `node scripts/release/make-icons.mjs --backup-icon <folder>`.
+    const code = await new Promise<number | null>((done) => {
+      const child = spawn(process.execPath, [join(ROOT, 'scripts/release/make-icons.mjs'), '--backup-icon', folder], {
+        cwd: ROOT,
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        stdio: 'ignore'
+      })
+      child.on('exit', (exit) => done(exit))
+      child.on('error', () => done(-1))
+    })
+    expect(code).toBe(0)
+    expect(readdirSync(folder)).toEqual(['backup.icns'])
+    const icns = readFileSync(join(folder, 'backup.icns'))
+    expect(icns.subarray(0, 4).toString()).toBe('icns')
+    expect(icns.readUInt32BE(4)).toBe(icns.length)
+    const kinds: Array<[string, number]> = []
+    for (let at = 8; at < icns.length; at += icns.readUInt32BE(at + 4)) kinds.push([icns.subarray(at, at + 4).toString(), pngSize(icns.subarray(at + 8))[0]])
+    expect(kinds).toEqual(ICNS_TYPES)
+    // Not the app's own icon: a different picture.
+    expect(icns.equals(bytes('build/icon.icns'))).toBe(false)
+    // build/ is as it was: no new file, and every picture byte for byte the same.
+    expect(listBuild()).toEqual(before)
+    for (const [f, hash] of Object.entries(hashes)) expect(sha(`build/${f}`), f).toBe(hash)
+    rmSync(folder, { recursive: true, force: true })
+  }, 120_000)
+
+  it('lays the disk image out tidily: a 540 × 380 window, 96 px icons, the app on the left and Applications on the right', () => {
+    const dmg = section('dmg')
+    expect(dmg).toMatch(/^ {2}window:\n {4}width: 540\n {4}height: 380$/m)
+    expect(dmg).toMatch(/^ {2}iconSize: 96$/m)
+    const contents = /^ {2}contents:\n((?: {4}.*\n?)+)/m.exec(dmg)?.[1] ?? ''
+    const entries = contents.split(/^ {4}- /m).filter((e) => e.trim() !== '')
+    expect(entries).toHaveLength(2)
+    const [app, link] = entries
+    expect(app).toMatch(/type: file/)
+    expect(link).toMatch(/type: link/)
+    expect(link).toMatch(/path: \/Applications/)
+    const x = (entry: string): number => Number(/x: (\d+)/.exec(entry)?.[1])
+    expect(x(app)).toBeLessThan(270)
+    expect(x(link)).toBeGreaterThan(270)
   })
 })
 

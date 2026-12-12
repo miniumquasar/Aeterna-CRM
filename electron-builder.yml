@@ -190,3 +190,17 @@ mac:
 
 dmg:
   title: AETERNA CRM ${version}
+  # A tidy disk-image window (P9.72c, M-104): the app on the left, the
+  # Applications folder on the right, to drag it across.
+  window:
+    width: 540
+    height: 380
+  iconSize: 96
+  contents:
+    - x: 140
+      y: 180
+      type: file
+    - x: 400
+      y: 180
+      type: link
+      path: /Applications
