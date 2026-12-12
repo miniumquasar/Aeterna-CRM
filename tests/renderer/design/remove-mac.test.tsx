@@ -6,13 +6,23 @@
  * `system.removeThisMac`, and shows main's answer, or its refusal. Anyone
  * but a partner, and every partner off a Mac, gets `hidden`, and nothing is
  * called. Made-up data only, with a fake main process.
+ *
+ * P9.73t: Settings → Backups mounts the block whatever the networkFolders
+ * switch says: after the backups with the switch off, after *The data
+ * folder* with it on. On win32 the section's page is today's, switch off and
+ * on: the two snapshots were taken from BackupsSection.tsx as it was before
+ * P9.73t (at 7eee0eb), with the clock fixed, and the changed file must match
+ * them. React's own ids (useId) are numbered by where a component sits, so
+ * they are compared by order of appearance (sameIds).
  */
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import BackupsSection from '@renderer/screens/settings/BackupsSection'
 import { RemoveMacBlockView } from '@renderer/screens/settings/RemoveMacBlockView'
 import { useRemoveMac } from '@renderer/screens/settings/useRemoveMac'
 import { callsTo, installBridge, ok, PARTNER, refuse, renderWithApp, type Answer, type FakeBridge } from '../clients/kit'
+import * as backupKit from '../backup/kit'
 
 type Platform = 'darwin' | 'win32' | 'linux' | undefined
 
@@ -147,5 +157,99 @@ describe('Remove AETERNA from this Mac: the block (P9.73s)', () => {
     expect(screen.queryByTestId('remove-mac-block')).toBeNull()
     expect(callsTo(b, 'auth.reauth')).toEqual([])
     expect(callsTo(b, 'system.removeThisMac')).toEqual([])
+  })
+})
+
+// ── Settings → Backups (P9.73t) ──────────────────────────────────────────────
+
+const NOW = new Date('2026-12-01T10:00:00.000Z')
+const DATA = '/Users/test/Library/Application Support/AETERNA CRM'
+
+function section(role: 'partner' | 'manager' = 'partner'): backupKit.FakeBridge {
+  return backupKit.installBridge(
+    {
+      'backup.status': () =>
+        backupKit.ok(
+          backupKit.overview({
+            lastBackup: { at: '2026-12-01T09:00:00.000Z', kind: 'automatic', fileName: 'AETERNA CRM backup - Test Practice LLP - 2026-12-01 09.00.aeterna' },
+            nextDue: '2026-12-02T09:00:00.000Z'
+          })
+        ),
+      'backup.list': () => backupKit.ok([]),
+      'recovery.status': () => backupKit.ok(backupKit.sheet()),
+      'licence.status': () => backupKit.ok({ readOnly: false, state: 'trial', holder: null }),
+      'data.location': () => backupKit.ok({ root: DATA, kind: 'local' })
+    },
+    role
+  )
+}
+
+/**
+ * React's own ids (useId, ':r0:') name where a component sits in the tree, so any new component
+ * renumbers them though the page is the same; each is replaced by its order of first appearance.
+ */
+function sameIds(html: string): string {
+  const seen = new Map<string, string>()
+  return html.replace(/:r[0-9a-z]+:/g, (id) => {
+    if (!seen.has(id)) seen.set(id, `:id${seen.size + 1}:`)
+    return seen.get(id) as string
+  })
+}
+
+/** Renders the section and waits until it has read what it reads on opening. */
+async function renderSection(networkFolders: boolean, bridge: backupKit.FakeBridge, partner = true): Promise<HTMLElement> {
+  const { container } = backupKit.renderWithApp(<BackupsSection networkFolders={networkFolders} />)
+  expect(await screen.findByText('Last backup')).toBeTruthy()
+  if (networkFolders && partner) expect(await screen.findByTestId('data-folder-path')).toBeTruthy()
+  await waitFor(() => {
+    const read = ['backup.status', 'backup.list', 'recovery.status', ...(networkFolders && partner ? ['licence.status', 'data.location'] : [])]
+    for (const channel of read) expect(backupKit.callsTo(bridge, channel).length).toBeGreaterThan(0)
+  })
+  await new Promise((r) => setTimeout(r, 20))
+  return container
+}
+
+describe('Remove AETERNA from this Mac in Settings → Backups (P9.73t)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    delete window.aeterna
+  })
+
+  it('shows the block after the backups, spaced from them, with the networkFolders switch off', async () => {
+    setPlatform('darwin')
+    const bridge = section()
+    await renderSection(false, bridge)
+    const block = await screen.findByTestId('remove-mac-block')
+    expect(block.parentElement?.className).toBe('mt-6')
+    expect(screen.queryByTestId('data-folder-block')).toBeNull()
+  })
+
+  it('shows the block after The data folder, in the same column, with the switch on', async () => {
+    setPlatform('darwin')
+    const bridge = section()
+    await renderSection(true, bridge)
+    const block = await screen.findByTestId('remove-mac-block')
+    const folder = screen.getByTestId('data-folder-block')
+    expect(block.parentElement).toBe(folder.parentElement)
+    expect(folder.nextElementSibling).toBe(block)
+    expect(within(block).getByTestId('remove-mac-open')).toBeTruthy()
+  })
+
+  it.each([false, true])('is not shown to a manager on a Mac (switch on: %s)', async (networkFolders) => {
+    setPlatform('darwin')
+    const bridge = section('manager')
+    await renderSection(networkFolders, bridge, false)
+    expect(screen.queryByTestId('remove-mac-block')).toBeNull()
+  })
+
+  it.each([false, true])('on win32 the section is today’s, with the switch on: %s', async (networkFolders) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    setPlatform('win32')
+    const bridge = section()
+    const container = await renderSection(networkFolders, bridge)
+    expect(screen.queryByTestId('remove-mac-block')).toBeNull()
+    expect(backupKit.callsTo(bridge, 'auth.reauth')).toEqual([])
+    expect(sameIds(container.innerHTML)).toMatchSnapshot()
   })
 })

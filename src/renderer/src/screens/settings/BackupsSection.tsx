@@ -12,6 +12,14 @@
  * useDataFolderBlock.ts returns. With the switch off it isn't mounted, so the
  * section renders, and calls, exactly as before.
  *
+ * On a Mac, partners also see *Remove AETERNA from this Mac* (P9.73s, P9.73t;
+ * M-187): RemoveMac() calls useRemoveMac() and draws RemoveMacBlockView with
+ * what it returns, or nothing when the hook says hidden (anyone but a
+ * partner, or off a Mac). It is mounted whatever networkFolders says: with
+ * the switch off after the backups, spaced from them, and with it on after
+ * *The data folder* in the same column. Off a Mac it draws nothing and calls
+ * nothing, so the section is as before.
+ *
  * The container (03_UI_Spec §7.1): useBackupsSection() holds the queries,
  * events and actions; this picks the loading, problem or unavailable state,
  * or BackupsSectionView with what the hook returns.
@@ -21,8 +29,10 @@ import { SEVERAL_PCS } from '@shared/several-pcs'
 import { EmptyState, Loading, LoadProblem } from '@renderer/components/ui'
 import { BackupsSectionView } from './BackupsSectionView'
 import { DataFolderBlock } from './DataFolderBlock'
+import { RemoveMacBlockView } from './RemoveMacBlockView'
 import { useBackupsSection } from './useBackupsSection'
 import { useDataFolderBlock } from './useDataFolderBlock'
+import { useRemoveMac } from './useRemoveMac'
 
 export interface BackupsSectionProps {
   /** The networkFolders switch (07 Part F); `SEVERAL_PCS.networkFolders` when not given. */
@@ -35,6 +45,14 @@ function DataFolder(): JSX.Element | null {
   return folder.state === 'hidden' ? null : <DataFolderBlock {...folder} />
 }
 
+/** *Remove AETERNA from this Mac*, for partners on a Mac; nothing for anyone else. `spaced` sets it off from the backups above. */
+function RemoveMac({ spaced = false }: { spaced?: boolean }): JSX.Element | null {
+  const remove = useRemoveMac()
+  if (remove.state === 'hidden') return null
+  const block = <RemoveMacBlockView {...remove} />
+  return spaced ? <div className="mt-6">{block}</div> : block
+}
+
 function Backups(): JSX.Element {
   const b = useBackupsSection()
   if (b.state === 'loading') return <Loading label="Reading the backups…" />
@@ -44,11 +62,18 @@ function Backups(): JSX.Element {
 }
 
 export default function BackupsSection({ networkFolders = SEVERAL_PCS.networkFolders }: BackupsSectionProps = {}): JSX.Element {
-  if (!networkFolders) return <Backups />
+  if (!networkFolders)
+    return (
+      <>
+        <Backups />
+        <RemoveMac spaced />
+      </>
+    )
   return (
     <div className="flex flex-col gap-6">
       <Backups />
       <DataFolder />
+      <RemoveMac />
     </div>
   )
 }
