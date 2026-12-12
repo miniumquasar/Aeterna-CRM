@@ -35,7 +35,8 @@ import { formatDateTime, plural } from '@renderer/lib/format'
 import { useDebounced } from '@renderer/lib/hooks'
 import { navigate } from '@renderer/stores/router'
 import { useActor } from '@renderer/stores/session'
-import { copyText, refusedField } from '@renderer/screens/clients/kit/ui'
+import { copyTable } from '@renderer/lib/copy-table'
+import { refusedField } from '@renderer/screens/clients/kit/ui'
 import { COMPLIANCE_QUERIES } from './kit'
 
 export type GapSort = 'name' | 'most' | 'code'
@@ -138,11 +139,12 @@ export function useOnboardingGapsScreen(): OnboardingGapsScreenState {
   }
 
   const copy = (): void => {
-    const lines = [
-      ['Client', 'Code', 'Type', 'Looked after by', 'Missing'].join('\t'),
-      ...visible.map((r) => [cell(r.client.name), r.client.code, CLIENT_TYPE_LABELS[r.client.type], cell(r.assignee?.name ?? 'Nobody'), r.gaps.map((g) => g.label).join('; ')].join('\t'))
+    const rows = [
+      ['Client', 'Code', 'Type', 'Looked after by', 'Missing'],
+      ...visible.map((r) => [cell(r.client.name), r.client.code, CLIENT_TYPE_LABELS[r.client.type], cell(r.assignee?.name ?? 'Nobody'), r.gaps.map((g) => g.label).join('; ')])
     ]
-    void copyText(lines.join('\n'), `${plural(visible.length, 'row')} as a table`)
+    // On a Mac the rows also go on the clipboard as an HTML table (P9.74t); the text is as before.
+    void copyTable(rows.map((r) => r.join('\t')).join('\n'), rows, `${plural(visible.length, 'row')} as a table`)
   }
 
   const recheck = (): void =>
