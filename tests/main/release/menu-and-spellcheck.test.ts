@@ -14,6 +14,10 @@
  * P9.71n: a screen printed with File → Print… is handed on to be recorded in
  * the audit log as the person signed in on its window; a cancelled or failed
  * print is not, and a signed-out window records nothing.
+ *
+ * P9.71t: that person is taken when Print… is chosen, so a session that ends
+ * while the print sheet is open is still recorded; and start-up's call that
+ * hands the prints to the audit log is read from src/main/index.ts.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,7 +28,16 @@ import { DOWNLOAD_PAGE, PRODUCT_NAME, SUPPORT_EMAIL } from '@shared/product'
 import { GO_MENU, SUPPORT_MAILTO, menuTemplate, type MenuRoute } from '@main/release/menu-template'
 import { DICTIONARY_FILE, OFFLINE_DOWNLOAD_URL, dictionaryPlan, installDictionary, installOfflineSpellCheck, type SpellCheckSession } from '@main/release/spellcheck'
 import { isAllowedExternalUrl } from '@main/app/external-links'
-import { installAppMenu, recordScreenPrint, screenOfUrl, screenPrintChange, type PrintedScreen, type ScreenPrintDeps } from '@main/app/menu'
+import {
+  installAppMenu,
+  printerOf,
+  recordScreenPrint,
+  screenOfUrl,
+  screenPrintChange,
+  type PrintedScreen,
+  type ScreenPrintAudit,
+  type ScreenPrintDeps
+} from '@main/app/menu'
 import { createMemoryLogger, log, setAppLogger } from '@main/app/logger'
 import { tapEvents } from '@main/events'
 
@@ -52,6 +65,9 @@ vi.mock('electron', () => ({
 }))
 vi.mock('@main/app/window', () => ({ isAppUrl: () => true, openExternalIfAllowed: () => undefined }))
 
+/** The person signed in on the stand-in window, in the File → Print… tests. */
+const printer = { id: 4, username: 'robin', name: 'Robin Reviewer', role: 'manager' as const }
+
 /** Every menu item, depth first. */
 function items(menu: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
   return menu.flatMap((m) => [m, ...(Array.isArray(m.submenu) ? items(m.submenu) : [])])
@@ -69,8 +85,18 @@ function projection(menu: MenuItemConstructorOptions[]): unknown[] {
 
 /** Windows' menu as it was before P9.71c (packaged, and run from source), taken from 3fe6939's menuTemplate('win32', …). */
 const WINDOWS_MENU_BEFORE = {
-  packaged: '[{"label":"&File","submenu":[{"label":"Settings","accelerator":"Ctrl+,"},{"type":"separator"},{"label":"E&xit","role":"quit"}]},{"label":"&Edit","submenu":[{"role":"undo"},{"role":"redo"},{"type":"separator"},{"role":"cut"},{"role":"copy"},{"role":"paste"},{"role":"delete"},{"type":"separator"},{"role":"selectAll"}]},{"label":"&View","submenu":[{"label":"Go to…","accelerator":"CmdOrCtrl+K","registerAccelerator":false},{"type":"separator"},{"label":"Actual size","role":"resetZoom"},{"label":"Zoom in","role":"zoomIn"},{"label":"Zoom out","role":"zoomOut"},{"type":"separator"},{"label":"Full screen","role":"togglefullscreen"}]},{"label":"&Help","role":"help","submenu":[{"label":"Guides and help"},{"label":"Contact support…"},{"label":"Download page"},{"type":"separator"},{"label":"About AETERNA CRM"}]}]',
-  fromSource: '[{"label":"&File","submenu":[{"label":"Settings","accelerator":"Ctrl+,"},{"type":"separator"},{"label":"E&xit","role":"quit"}]},{"label":"&Edit","submenu":[{"role":"undo"},{"role":"redo"},{"type":"separator"},{"role":"cut"},{"role":"copy"},{"role":"paste"},{"role":"delete"},{"type":"separator"},{"role":"selectAll"}]},{"label":"&View","submenu":[{"label":"Go to…","accelerator":"CmdOrCtrl+K","registerAccelerator":false},{"type":"separator"},{"label":"Actual size","role":"resetZoom"},{"label":"Zoom in","role":"zoomIn"},{"label":"Zoom out","role":"zoomOut"},{"type":"separator"},{"label":"Full screen","role":"togglefullscreen"},{"type":"separator"},{"role":"reload"},{"role":"toggleDevTools"}]},{"label":"&Help","role":"help","submenu":[{"label":"Guides and help"},{"label":"Contact support…"},{"label":"Download page"},{"type":"separator"},{"label":"About AETERNA CRM"}]}]'
+  packaged:
+    '[{"label":"&File","submenu":[{"label":"Settings","accelerator":"Ctrl+,"},{"type":"separator"},{"label":"E&xit","role":"quit"}]},{"label":"&Edit","submenu":[{"role":"undo"},{"role":' +
+    '"redo"},{"type":"separator"},{"role":"cut"},{"role":"copy"},{"role":"paste"},{"role":"delete"},{"type":"separator"},{"role":"selectAll"}]},{"label":"&View","submenu":[{"label":"Go ' +
+    'to…","accelerator":"CmdOrCtrl+K","registerAccelerator":false},{"type":"separator"},{"label":"Actual size","role":"resetZoom"},{"label":"Zoom in","role":"zoomIn"},{"label":"Zoom out' +
+    '","role":"zoomOut"},{"type":"separator"},{"label":"Full screen","role":"togglefullscreen"}]},{"label":"&Help","role":"help","submenu":[{"label":"Guides and help"},{"label":"Contact' +
+    ' support…"},{"label":"Download page"},{"type":"separator"},{"label":"About AETERNA CRM"}]}]',
+  fromSource:
+    '[{"label":"&File","submenu":[{"label":"Settings","accelerator":"Ctrl+,"},{"type":"separator"},{"label":"E&xit","role":"quit"}]},{"label":"&Edit","submenu":[{"role":"undo"},{"role":' +
+    '"redo"},{"type":"separator"},{"role":"cut"},{"role":"copy"},{"role":"paste"},{"role":"delete"},{"type":"separator"},{"role":"selectAll"}]},{"label":"&View","submenu":[{"label":"Go ' +
+    'to…","accelerator":"CmdOrCtrl+K","registerAccelerator":false},{"type":"separator"},{"label":"Actual size","role":"resetZoom"},{"label":"Zoom in","role":"zoomIn"},{"label":"Zoom out' +
+    '","role":"zoomOut"},{"type":"separator"},{"label":"Full screen","role":"togglefullscreen"},{"type":"separator"},{"role":"reload"},{"role":"toggleDevTools"}]},{"label":"&Help","role' +
+    '":"help","submenu":[{"label":"Guides and help"},{"label":"Contact support…"},{"label":"Download page"},{"type":"separator"},{"label":"About AETERNA CRM"}]}]'
 }
 
 /** Runs `fn` with process.platform reading as `platform`. */
@@ -265,7 +291,7 @@ describe('the menu’s actions reach the screens as typed events', () => {
 
   it('on a Mac hands a printed screen on to be recorded, and a cancelled or failed one not (P9.71n)', () => {
     const handed: PrintedScreen[] = []
-    onPlatform('darwin', () => installAppMenu(true, (printed) => handed.push(printed)))
+    onPlatform('darwin', () => installAppMenu(true, { whoPrints: () => printer, printed: (printed) => handed.push(printed) }))
     const before = log()
     const memory = createMemoryLogger()
     setAppLogger(memory)
@@ -277,7 +303,7 @@ describe('the menu’s actions reach the screens as typed events', () => {
       expect(handed).toEqual([])
       expect(memory.lines).toHaveLength(1)
       fake.printed[0].done(true, '')
-      expect(handed).toEqual([{ senderId: 7, url: 'app://aeterna/index.html' }])
+      expect(handed).toEqual([{ senderId: 7, url: 'app://aeterna/index.html', actor: printer }])
       expect(memory.lines).toHaveLength(1)
     } finally {
       setAppLogger(before)
@@ -287,8 +313,11 @@ describe('the menu’s actions reach the screens as typed events', () => {
 
   it('logs a fault in recording a printed screen and never throws it into the print (P9.71n)', () => {
     onPlatform('darwin', () =>
-      installAppMenu(true, () => {
-        throw new Error('database closed')
+      installAppMenu(true, {
+        whoPrints: () => printer,
+        printed: () => {
+          throw new Error('database closed')
+        }
       })
     )
     const before = log()
@@ -303,6 +332,91 @@ describe('the menu’s actions reach the screens as typed events', () => {
       setAppLogger(before)
       fake.printed.length = 0
     }
+  })
+})
+
+describe('who chose File → Print… on a Mac (P9.71t)', () => {
+  const db = {} as Parameters<typeof recordScreenPrint>[0]
+  const click = (): void => (items(fake.template).find((i) => i.label === 'Print…')?.click as unknown as () => void)()
+
+  it('records the person signed in when Print… was chosen, even if the session ends before the print finishes', () => {
+    let sessionOpen = true
+    const lookups: number[] = []
+    const recorded: unknown[] = []
+    const deps: ScreenPrintDeps = {
+      resolveActor: ((_db, senderId) => (lookups.push(senderId), sessionOpen ? printer : null)) as ScreenPrintDeps['resolveActor'],
+      recordChange: ((_db, who, change) => (recorded.push([who, change.action, change.entityId]), 1)) as ScreenPrintDeps['recordChange']
+    }
+    const audit: ScreenPrintAudit = {
+      whoPrints: (senderId) => printerOf(db, senderId, new Date(), deps),
+      printed: (printed) => void recordScreenPrint(db, printed, new Date(), deps)
+    }
+    onPlatform('darwin', () => installAppMenu(true, audit))
+    try {
+      click()
+      expect(lookups).toEqual([7])
+      // The print sheet stays open past the idle time: the session ends, then the person prints.
+      sessionOpen = false
+      fake.printed[0].done(true, '')
+      expect(lookups).toEqual([7])
+      expect(recorded).toEqual([[printer, 'screen.print', null]])
+    } finally {
+      fake.printed.length = 0
+    }
+  })
+
+  it('records nothing when no one was signed in as Print… was chosen, and nothing for a cancelled print', () => {
+    const handed: PrintedScreen[] = []
+    let who: typeof printer | null = null
+    onPlatform('darwin', () => installAppMenu(true, { whoPrints: () => who, printed: (printed) => handed.push(printed) }))
+    try {
+      click()
+      who = printer
+      fake.printed[0].done(true, '')
+      expect(handed).toEqual([{ senderId: 7, url: 'app://aeterna/index.html', actor: null }])
+      expect(recordScreenPrint(db, handed[0], new Date(), { recordChange: () => 1 })).toBe(false)
+      click()
+      fake.printed[1].done(false, 'Print job canceled')
+      expect(handed).toHaveLength(1)
+    } finally {
+      fake.printed.length = 0
+    }
+  })
+
+  it('logs a fault in reading who chose Print…, prints all the same and records no one', () => {
+    const handed: PrintedScreen[] = []
+    onPlatform('darwin', () =>
+      installAppMenu(true, {
+        whoPrints: () => {
+          throw new Error('database closed')
+        },
+        printed: (printed) => handed.push(printed)
+      })
+    )
+    const before = log()
+    const memory = createMemoryLogger()
+    setAppLogger(memory)
+    try {
+      expect(() => click()).not.toThrow()
+      expect(fake.printed).toHaveLength(1)
+      expect(memory.lines).toHaveLength(1)
+      expect(memory.lines[0]).toMatch(/ WARN Who chose Print… couldn’t be read for the audit log\./)
+      fake.printed[0].done(true, '')
+      expect(handed.map((p) => p.actor)).toEqual([null])
+    } finally {
+      setAppLogger(before)
+      fake.printed.length = 0
+    }
+  })
+
+  it('start-up hands File → Print… to the audit log: whoPrints through printerOf, printed through recordScreenPrint', () => {
+    const text = readFileSync(join(__dirname, '../../../src/main/index.ts'), 'utf8')
+    const at = text.indexOf('installAppMenu(installed, {')
+    expect(at).toBeGreaterThan(0)
+    expect(text.indexOf('installAppMenu(', at + 1)).toBe(-1)
+    const call = text.slice(at, text.indexOf('})', at) + 2)
+    expect(call).toMatch(/whoPrints: \(senderId\) => printerOf\(getDb\(\), senderId, new Date\(\)\)/)
+    expect(call).toMatch(/printed: \(printed\) => recordScreenPrint\(getDb\(\), printed, new Date\(\)\)/)
   })
 })
 
@@ -328,9 +442,11 @@ describe('the audit entry for a printed screen (P9.71n)', () => {
       resolveActor: ((_db, senderId) => (signedIn && senderId === 7 ? actor : null)) as ScreenPrintDeps['resolveActor'],
       recordChange: ((_db, who, change, at) => (recorded.push([who, change, at]), 1)) as ScreenPrintDeps['recordChange']
     })
-    expect(recordScreenPrint(db, { senderId: 7, url: 'app://aeterna/index.html#/risk' }, now, deps(false))).toBe(false)
+    expect(printerOf(db, 7, now, deps(false))).toBeNull()
+    expect(printerOf(db, 7, now, deps(true))).toEqual(actor)
+    expect(recordScreenPrint(db, { senderId: 7, url: 'app://aeterna/index.html#/risk', actor: printerOf(db, 7, now, deps(false)) }, now, deps(false))).toBe(false)
     expect(recorded).toEqual([])
-    expect(recordScreenPrint(db, { senderId: 7, url: 'app://aeterna/index.html#/risk' }, now, deps(true))).toBe(true)
+    expect(recordScreenPrint(db, { senderId: 7, url: 'app://aeterna/index.html#/risk', actor: printerOf(db, 7, now, deps(true)) }, now, deps(true))).toBe(true)
     expect(recorded).toEqual([[actor, { action: 'screen.print', entity: 'screen', entityId: 'risk', summary: 'Printed the risk screen with File → Print…' }, now]])
   })
 })
