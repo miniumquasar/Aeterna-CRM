@@ -12,7 +12,7 @@
  * Data explorer (registers by domain, a page with sealed values held back,
  * search, sort, opening a client). Made-up data only.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HELD_RETENTION_DAYS, type HeldSummary, type ImportBatch, type ImportCommitResult, type ImportFileToken, type ImportPasswordsPreview, type ImportPreview, type ImportReport, type ImportStatus, type RegisterCatalogue, type RegisterPage } from '@shared/contracts/import'
@@ -547,6 +547,67 @@ describe('the Import screen', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Undo the import' }))
     await screen.findByText('The import was undone')
     expect(callsTo(bridge, 'import.undo')).toEqual([{ batchId: 1 }, { batchId: 1 }])
+  })
+})
+
+describe('the Import screen → a low battery on a Mac (P9.72m)', () => {
+  const realPlatform = document.documentElement.dataset.platform
+  const nav = navigator as Navigator & { getBattery?: unknown }
+  afterEach(() => {
+    delete nav.getBattery
+    if (realPlatform === undefined) delete document.documentElement.dataset.platform
+    else document.documentElement.dataset.platform = realPlatform
+  })
+  const NOTE = 'Your Mac’s battery is low. Connect the charger before a long import.'
+  const lowBattery = (platform: string) => {
+    document.documentElement.dataset.platform = platform
+    const getBattery = vi.fn(() => Promise.resolve({ level: 0.1, charging: false, addEventListener: () => undefined, removeEventListener: () => undefined }))
+    nav.getBattery = getBattery
+    return getBattery
+  }
+  const answers = {
+    'import.status': () => ok(status()),
+    'import.chooseFile': () => ok(workbook()),
+    'import.preview': () => ok(preview()),
+    'import.commit': () => ok(committed()),
+    'import.heldSummary': () => ok(heldSummary(null)),
+    'import.previewPasswords': () => refuse('unavailable', 'not in this test')
+  }
+
+  it('on a Mac says so before the read starts, blocks nothing, and goes once the import is done', async () => {
+    lowBattery('darwin')
+    const bridge = installBridge(answers)
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await screen.findByText('Nothing imported yet')
+    expect(await screen.findByText(NOTE)).toBeTruthy()
+    await user.click(screen.getByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    expect(callsTo(bridge, 'import.preview')).toHaveLength(1)
+    expect(screen.getByText(NOTE)).toBeTruthy()
+    await user.click(screen.getByTestId('import-commit'))
+    await screen.findByTestId('import-done')
+    expect(screen.queryByText(NOTE)).toBeNull()
+  })
+
+  it('shows the note in the setup wizard’s step too, on a Mac', async () => {
+    lowBattery('darwin')
+    installBridge({ 'import.status': () => ok(status()) })
+    renderWithApp(wizardStep())
+    await screen.findByTestId('import-choose')
+    expect(await screen.findByText(NOTE)).toBeTruthy()
+  })
+
+  it('never shows the note off a Mac, nor asks for the battery', async () => {
+    const getBattery = lowBattery('win32')
+    installBridge(answers)
+    const user = userEvent.setup()
+    renderWithApp(<ImportScreen />)
+    await screen.findByText('Nothing imported yet')
+    await user.click(screen.getByTestId('import-choose'))
+    await screen.findByTestId('import-report')
+    expect(screen.queryByText(NOTE)).toBeNull()
+    expect(getBattery).not.toHaveBeenCalled()
   })
 })
 

@@ -2,11 +2,12 @@
  * The import itself, drawn: choose the workbook, the report to check, with
  * Leave out… under it (LeaveOutPanel), Import (a partner), what it did (with the sentence that nothing is lost and the
  * way to Import corrections, also under each line the report holds for
- * later), and the workbook's passwords. Visual only
+ * later), the workbook's passwords, and on a Mac a note while the battery is
+ * low (P9.72m). Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
  * does comes from useImportFlow(). Owned by the import domain.
  */
-import { ArchiveRestore, CheckCircle2, FileSpreadsheet, FileText, ShieldCheck, Upload } from 'lucide-react'
+import { ArchiveRestore, BatteryLow, CheckCircle2, FileSpreadsheet, FileText, ShieldCheck, Upload } from 'lucide-react'
 import type { ImportFileToken } from '@shared/contracts/import'
 import { Banner } from '@renderer/components/system/Banner'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
@@ -26,7 +27,7 @@ export interface ImportFlowViewProps extends ImportFlowState {
   compact?: boolean
 }
 
-export function ImportFlowView({ can, compact = false, file, preview, done, assurance, busy, error, unlinked, showPasswords, passwordsKey, choose, retry, commit, save, openCorrections, leaveOut }: ImportFlowViewProps): JSX.Element {
+export function ImportFlowView({ can, compact = false, file, preview, done, assurance, busy, error, unlinked, showPasswords, passwordsKey, choose, retry, commit, save, openCorrections, leaveOut, batteryLow }: ImportFlowViewProps): JSX.Element {
   if (!can.preview) {
     return <QuietEmpty icon={FileSpreadsheet} title="A partner imports the master workbook" body="Only a partner can read the workbook, check its report and import it. Ask one if the practice’s records need bringing in." />
   }
@@ -45,6 +46,12 @@ export function ImportFlowView({ can, compact = false, file, preview, done, assu
             </div>
             <ChooseButton file={file} busy={busy} onClick={choose} />
           </div>
+        )}
+        {batteryLow && !done && (
+          <p role="note" className={`flex items-center gap-2 text-[13px] leading-5 text-fg-muted${compact ? ' mt-3' : ''}`}>
+            <BatteryLow size={16} strokeWidth={1.8} className="shrink-0 text-warning" aria-hidden />
+            Your Mac’s battery is low. Connect the charger before a long import.
+          </p>
         )}
         {file && !file.adapter && (
           <Banner

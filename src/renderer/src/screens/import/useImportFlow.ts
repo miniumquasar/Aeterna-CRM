@@ -23,6 +23,10 @@
  * Open Import corrections, in the done panel, goes to `importCorrections`
  * (07 §4.3).
  *
+ * On a Mac only, a battery under 20 % and not charging (useBattery) puts a
+ * note by the workbook's choice until the import is done; nothing is blocked
+ * (M-077, P9.72m).
+ *
  *   const f = useImportFlow({ imported, onImported })
  *   <ImportFlowView {...f} can={can} compact={compact} />
  */
@@ -30,6 +34,7 @@ import { useState } from 'react'
 import type { ImportCommitResult, ImportFileToken, ImportLeaveOutClient, ImportOmission, ImportPreview } from '@shared/contracts/import'
 import { toast } from '@renderer/stores/toast'
 import { call, errorMessage, useApiQuery } from '@renderer/lib/api'
+import { useBattery } from '@renderer/lib/useBattery'
 import { navigate } from '@renderer/stores/router'
 import { n, useRefreshEverything } from './kit'
 import { correctionsAssurance } from './useCorrections'
@@ -113,6 +118,8 @@ export interface ImportFlowState {
   openCorrections: () => void
   /** The Leave out… panel, while a report shows; null otherwise. */
   leaveOut: LeaveOutState | null
+  /** On a Mac, the battery is under 20 % and not charging: a note says so before the import; false everywhere else (P9.72m). */
+  batteryLow: boolean
 }
 
 export function useImportFlow({ imported = false, onImported }: ImportFlowOptions = {}): ImportFlowState {
@@ -128,6 +135,7 @@ export function useImportFlow({ imported = false, onImported }: ImportFlowOption
   const [sheetsTicked, setSheetsTicked] = useState<ReadonlySet<string>>(new Set())
   const [clientsTicked, setClientsTicked] = useState<ReadonlySet<string>>(new Set())
   const refresh = useRefreshEverything()
+  const battery = useBattery()
   // Once the commit is done: the soonest day a held email address is deleted, for the done panel's sentence.
   const held = useApiQuery('import.heldSummary', undefined, { enabled: done !== null })
 
@@ -255,6 +263,7 @@ export function useImportFlow({ imported = false, onImported }: ImportFlowOption
     commit: () => void commit(),
     save: () => void save(),
     openCorrections: () => navigate('importCorrections'),
-    leaveOut
+    leaveOut,
+    batteryLow: battery.low
   }
 }
