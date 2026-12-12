@@ -8,6 +8,10 @@
  * never logged, never sent to the renderer, and the page is drawn in a
  * hidden window with scripts off (backup/platform.ts), never written to disk
  * except as the PDF the partner chose to save.
+ *
+ * Printed from a Mac (P9.74r, M-113), the page's own @page rule also numbers
+ * each page in its bottom margin, 'Page 1 of 1' (printToPDF honours the
+ * page's CSS, preferCSSPageSize). Anywhere else the HTML is as it was.
  */
 import { createHash } from 'node:crypto'
 import { parseRecoveryKey, recoveryGroups } from '@shared/domain/recovery'
@@ -48,8 +52,12 @@ export interface SheetDetails {
 
 const escape = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
 
+/** The bottom margin's page number, inside the @page rule, on a Mac only; nothing anywhere else. */
+const pageNumbers = (platform: NodeJS.Platform): string =>
+  platform === 'darwin' ? ` @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages); font: 8pt "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #5a5f6b; }` : ''
+
 /** The sheet as a self-contained A4 page (no scripts, no outside resources). */
-export function recoverySheetHtml(d: SheetDetails): string {
+export function recoverySheetHtml(d: SheetDetails, platform: NodeJS.Platform = process.platform): string {
   const groups = recoveryGroups(d.key)
   const fingerprint = keyFingerprint(d.key)
   const firm = d.firmName?.trim() || 'This practice'
@@ -65,7 +73,7 @@ export function recoverySheetHtml(d: SheetDetails): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${escape(PRODUCT_NAME)} recovery sheet</title>
 <style>
-@page { size: A4; margin: 16mm 17mm 14mm; }
+@page { size: A4; margin: 16mm 17mm 14mm;${pageNumbers(platform)} }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1b1d22; font-size: 10.5pt; line-height: 1.45; }

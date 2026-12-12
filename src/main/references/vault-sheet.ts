@@ -6,6 +6,10 @@
  *
  * Drawn in a hidden, script-free window (backup/platform.ts) and printed or
  * saved as a PDF where the partner chooses; never written anywhere else.
+ *
+ * Printed from a Mac (P9.74r, M-113), the page's own @page rule also numbers
+ * each page in its bottom margin, 'Page 1 of 1' (printToPDF honours the
+ * page's CSS, preferCSSPageSize). Anywhere else the HTML is as it was.
  */
 import { PRODUCT_NAME } from '@shared/product'
 
@@ -38,8 +42,12 @@ export interface VaultSheetDetails {
   keyVersion: number
 }
 
+/** The bottom margin's page number, inside the @page rule, on a Mac only; nothing anywhere else. */
+const pageNumbers = (platform: NodeJS.Platform): string =>
+  platform === 'darwin' ? ` @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages); font: 8.5pt "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #5a5f6b; }` : ''
+
 /** The sheet as a self-contained A4 page (no scripts, no outside resources). */
-export function vaultSheetHtml(d: VaultSheetDetails): string {
+export function vaultSheetHtml(d: VaultSheetDetails, platform: NodeJS.Platform = process.platform): string {
   const shown = passphraseGroups(d.passphrase)
     .map((g) => `<span>${escape(g).replace(/ /g, '␣')}</span>`)
     .join('')
@@ -52,7 +60,7 @@ export function vaultSheetHtml(d: VaultSheetDetails): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${escape(PRODUCT_NAME)} vault passphrase</title>
 <style>
-@page { size: A4; margin: 16mm 17mm 14mm; }
+@page { size: A4; margin: 16mm 17mm 14mm;${pageNumbers(platform)} }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1b1d22; font-size: 10.5pt; line-height: 1.45; }
