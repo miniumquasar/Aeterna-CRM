@@ -19,9 +19,11 @@ export interface ApiEvents {
   'window.fullScreenChanged': { on: boolean }
   /**
    * Sent on a Mac only, each time the main window's page finishes loading: whether System Settings → Trackpad →
-   * "Swipe between pages" is on, so a two-finger swipe goes back and forward (P9.71l, P9.71m).
+   * "Swipe between pages" is on, so a two-finger swipe goes back and forward (P9.71l, P9.71m); and, only while it is
+   * on and System Settings → Trackpad → "Natural scrolling" is off, `naturalScrolling: false`, so the page reads a
+   * swipe's direction the other way round (P9.71u, P9.71v). Left out, Natural scrolling is on, macOS's default.
    */
-  'window.macInput': { swipeNavigates: boolean }
+  'window.macInput': { swipeNavigates: boolean; naturalScrolling?: false }
   // ── end appearance ────────────────────────────────────────────────────────
 
   // ── auth ──────────────────────────────────────────────────────────────────

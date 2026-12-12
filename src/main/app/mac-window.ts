@@ -26,7 +26,13 @@
  *    page's part is P9.71m). Sent at each load, as window.ts's
  *    followFullScreen does, so a page loaded afresh learns it too, and only
  *    when the caller gives where it comes from: window.ts gives
- *    systemMacInput (P9.71la).
+ *    systemMacInput (P9.71la). While swipes are on, it also says when
+ *    System Settings → Trackpad → "Natural scrolling" is off
+ *    (naturalScrolling: false), since the wheel's sideways sign, from which
+ *    the page reads a swipe's direction, follows that setting (P9.71u; the
+ *    page's part is P9.71v). The setting is the global default
+ *    com.apple.swipescrolldirection, read as text: a 'boolean' read answers
+ *    false for a setting never changed, which is macOS's default, on.
  *
  * The title bar's height is given by the caller (window.ts's
  * TITLE_BAR_HEIGHT): this file never imports ./window, statically or lazily,
@@ -63,20 +69,29 @@ export interface MacWindow {
 export interface MacInputSource {
   /** systemPreferences.isSwipeTrackingFromScrollEventsEnabled(): "Swipe between pages" is on in System Settings → Trackpad. */
   swipeNavigates(): boolean
+  /** False when "Natural scrolling" is off in System Settings → Trackpad (P9.71u); not given, it is taken as on. */
+  naturalScrolling?(): boolean
   /** Sends 'window.macInput' to the page. */
   send(payload: ApiEvents['window.macInput']): void
 }
 
-/** The system's own setting, sent to the main window's page. */
+/** The global default behind System Settings → Trackpad → "Natural scrolling": '0' when it is off. */
+export const NATURAL_SCROLLING_KEY = 'com.apple.swipescrolldirection'
+
+/** The system's own settings, sent to the main window's page. */
 export const systemMacInput: MacInputSource = {
   swipeNavigates: () => systemPreferences.isSwipeTrackingFromScrollEventsEnabled(),
+  // Read as text: '' when never changed (on, macOS's default), '0' when turned off (electron.d.ts, getUserDefault).
+  naturalScrolling: () => systemPreferences.getUserDefault(NATURAL_SCROLLING_KEY, 'string') !== '0',
   send: (payload) => emit('window.macInput', payload)
 }
 
 /**
- * Tells the page whether a two-finger swipe goes back and forward. A setting
- * that can't be read is logged and sent as off, so the page keeps swipes off;
- * a send that fails is logged.
+ * Tells the page whether a two-finger swipe goes back and forward, and, while
+ * it does, whether Natural scrolling is off (P9.71u). A swipe setting that
+ * can't be read is logged and sent as off, so the page keeps swipes off; a
+ * scrolling setting that can't be read is logged and left out, so the page
+ * keeps macOS's default; a send that fails is logged.
  */
 export function sendMacInput(input: MacInputSource, log?: Pick<Logger, 'warn'>): void {
   let swipeNavigates = false
@@ -85,8 +100,16 @@ export function sendMacInput(input: MacInputSource, log?: Pick<Logger, 'warn'>):
   } catch (err) {
     log?.warn('Whether a two-finger swipe goes back and forward couldn’t be read, so the page keeps swipes off.', err)
   }
+  const payload: ApiEvents['window.macInput'] = { swipeNavigates }
+  if (swipeNavigates && input.naturalScrolling) {
+    try {
+      if (input.naturalScrolling() === false) payload.naturalScrolling = false
+    } catch (err) {
+      log?.warn('Whether Natural scrolling is on couldn’t be read, so the page reads swipes as macOS does by default.', err)
+    }
+  }
   try {
-    input.send({ swipeNavigates })
+    input.send(payload)
   } catch (err) {
     log?.warn('The page couldn’t be told whether a two-finger swipe goes back and forward.', err)
   }

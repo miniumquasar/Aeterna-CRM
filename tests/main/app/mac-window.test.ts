@@ -8,14 +8,36 @@
  * whether "Swipe between pages" is on, when the caller gives where it comes from (window.ts gives
  * the system's, P9.71la); a stand-in gives the setting and records each send. Off a Mac it is never
  * sent.
+ *
+ * P9.71u: while swipes are on, the page is also told when Natural scrolling is off
+ * (naturalScrolling: false), read from the global default com.apple.swipescrolldirection as text,
+ * so a setting never changed (macOS's default, on) is not taken as off.
  */
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createMemoryLogger } from '@main/app/logger'
-import { applyMacWindow, MAX_PINCH_ZOOM, macWebPreferences, sendMacInput, systemMacInput, type MacInputSource, type MacWindow } from '@main/app/mac-window'
+import {
+  applyMacWindow,
+  MAX_PINCH_ZOOM,
+  macWebPreferences,
+  NATURAL_SCROLLING_KEY,
+  sendMacInput,
+  systemMacInput,
+  type MacInputSource,
+  type MacWindow
+} from '@main/app/mac-window'
 import { tapEvents } from '@main/events'
+
+/** The system's settings, as a stand-in for Electron's systemPreferences: what the global default reads as, and each read. */
+const prefs = vi.hoisted(() => ({ value: '' as unknown, reads: [] as Array<[string, string]> }))
+vi.mock('electron', () => ({
+  systemPreferences: {
+    isSwipeTrackingFromScrollEventsEnabled: () => true,
+    getUserDefault: (key: string, type: string) => (prefs.reads.push([key, type]), prefs.value)
+  }
+}))
 
 /** A main window that records every call made on it and on its page. */
 function fakeWindow(o: { zoomFails?: boolean } = {}): MacWindow & { calls: string[]; page: EventEmitter } {
@@ -47,11 +69,18 @@ function fakeInput(o: { swipe?: boolean | (() => boolean); sendFails?: boolean }
       input.reads += 1
       return typeof o.swipe === 'function' ? o.swipe() : (o.swipe ?? true)
     },
-    send: (payload: { swipeNavigates: boolean }) => {
+    send: (payload: { swipeNavigates: boolean; naturalScrolling?: false }) => {
       if (o.sendFails) throw new Error('no page')
       input.sent.push(payload)
     }
   }
+  return input
+}
+
+/** fakeInput with a Natural scrolling setting too, counting its reads. */
+function withScrolling(natural: () => boolean, o: Parameters<typeof fakeInput>[0] = {}): ReturnType<typeof fakeInput> & { scrollReads: number } {
+  const input = Object.assign(fakeInput(o), { scrollReads: 0 })
+  input.naturalScrolling = () => (input.scrollReads += 1, natural())
   return input
 }
 
@@ -170,6 +199,60 @@ describe('telling the page whether swipes go back and forward (P9.71l)', () => {
     applyMacWindow(win, platform, 40, undefined, input)
     win.page.emit('did-finish-load')
     expect(input.reads).toBe(0)
+    expect(input.sent).toEqual([])
+  })
+})
+
+describe('telling the page when Natural scrolling is off (P9.71u)', () => {
+  it('on a Mac with swipes on sends naturalScrolling: false only when it is off, read afresh at each load', () => {
+    const win = fakeWindow()
+    let natural = false
+    const input = withScrolling(() => natural)
+    applyMacWindow(win, 'darwin', 40, undefined, input)
+    win.page.emit('did-finish-load')
+    natural = true
+    win.page.emit('did-finish-load')
+    expect(input.sent).toEqual([{ swipeNavigates: true, naturalScrolling: false }, { swipeNavigates: true }])
+    expect(input.scrollReads).toBe(2)
+  })
+
+  it('with swipes off reads nothing about scrolling and sends only that', () => {
+    const input = withScrolling(() => false, { swipe: false })
+    sendMacInput(input)
+    expect(input.sent).toEqual([{ swipeNavigates: false }])
+    expect(input.scrollReads).toBe(0)
+  })
+
+  it('a scrolling setting that can’t be read is logged and left out, so the page keeps macOS’s default', () => {
+    const log = createMemoryLogger()
+    const input = withScrolling(() => {
+      throw new Error('no preferences')
+    })
+    sendMacInput(input, log)
+    expect(input.sent).toEqual([{ swipeNavigates: true }])
+    expect(log.lines).toHaveLength(1)
+    expect(log.lines[0]).toMatch(/ WARN Whether Natural scrolling is on couldn’t be read, so the page reads swipes as macOS does by default\. Error: no preferences/)
+  })
+
+  it.each([
+    ['0', false],
+    ['1', true],
+    ['', true]
+  ] as const)('the system’s source reads com.apple.swipescrolldirection as text: %j is %s', (value, natural) => {
+    prefs.value = value
+    prefs.reads.length = 0
+    expect(systemMacInput.naturalScrolling?.()).toBe(natural)
+    expect(prefs.reads).toEqual([[NATURAL_SCROLLING_KEY, 'string']])
+    expect(NATURAL_SCROLLING_KEY).toBe('com.apple.swipescrolldirection')
+  })
+
+  it.each(['win32', 'linux'] as const)('on %s reads neither setting and sends nothing', (platform) => {
+    const win = fakeWindow()
+    const input = withScrolling(() => false)
+    applyMacWindow(win, platform, 40, undefined, input)
+    win.page.emit('did-finish-load')
+    expect(input.reads).toBe(0)
+    expect(input.scrollReads).toBe(0)
     expect(input.sent).toEqual([])
   })
 })
