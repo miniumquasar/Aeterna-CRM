@@ -82,6 +82,20 @@ describe('removalPlan', () => {
     expect(removalPlan(input({ dataRoot: 'relative/folder' }), standIn(MADE)).state).toBe('refused')
   })
 
+  it('refuses the home folder and its parents when the home is deep enough to pass the depth rule', () => {
+    const deep = '/Volumes/Data/Users/made-up'
+    const root = `${deep}/Library/Application Support/AETERNA CRM`
+    const files = [`${root}/aeterna.db`, `${root}/logs/app.log`, licenceOutsideCopy(deep), hmrcDeviceIdFile(deep)]
+    const at = (over: Partial<RemovalInput>): RemovalInput => input({ home: deep, dataRoot: root, logs: `${root}/logs`, userData: root, backups: [`${root}/backups`], ...over })
+    // The same Mac with the app's own folder: ready, so the refusals below come from the home rule alone.
+    expect(removalPlan(at({}), standIn(files)).state).toBe('ready')
+    for (const dataRoot of [deep, '/Volumes/Data/Users']) {
+      const plan = removalPlan(at({ dataRoot }), standIn(files))
+      expect(plan.state).toBe('refused')
+      expect('items' in plan).toBe(false)
+    }
+  })
+
   it('never lists a backup folder, even one that is a listed folder itself', () => {
     const plan = removalPlan(input({ backups: [`${ROOT}/logs`, `${ROOT}/backups`] }), standIn(MADE))
     expect(plan.state === 'ready' && plan.items.map((x) => x.path).filter((p) => p.includes('/logs') || p.includes('/backups'))).toEqual([])
