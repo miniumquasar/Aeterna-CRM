@@ -3,10 +3,23 @@
  */
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { APP_LINK_SCHEME, followAppLinks, openRequestFor, parseAppLink } from '../../../src/main/app/app-links'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { APP_LINK_SCHEME, followAppLinks, holdOpenedBackup, OPENED_BACKUP_MS, openedBackup, openRequestFor, parseAppLink, takeOpenedBackup } from '../../../src/main/app/app-links'
+import { electronPlatform } from '../../../src/main/backup/platform'
 import { createMemoryLogger } from '../../../src/main/app/logger'
 import { EVENTS, isEventName } from '@shared/ipc/events'
+
+/** Electron's file dialog, as chooseBackupFile sees it here: records each time it is shown. */
+const dialogs = vi.hoisted(() => ({ shown: 0, answer: { canceled: false, filePaths: ['/chosen/in/the/dialog.aeterna'] } }))
+vi.mock('electron', () => ({
+  dialog: {
+    showOpenDialog: async () => {
+      dialogs.shown += 1
+      return dialogs.answer
+    }
+  }
+}))
+vi.mock('../../../src/main/app/window', () => ({ getMainWindow: () => null }))
 
 const ROOT = resolve(__dirname, '../../..')
 const read = (f: string): string => readFileSync(join(ROOT, f), 'utf8')
@@ -114,13 +127,13 @@ function stubApp(): { calls: string[]; fire: (event: string, ...args: unknown[])
 }
 
 /** followAppLinks on a stub app, recording what it emits and each time it shows the window. */
-function follow(platform: string): { app: ReturnType<typeof stubApp>; sent: unknown[]; shown: number[]; prevented: number[]; links: ReturnType<typeof followAppLinks>; open: (url: string) => void } {
+function follow(platform: string, now: () => number = Date.now): { app: ReturnType<typeof stubApp>; sent: unknown[]; shown: number[]; prevented: number[]; links: ReturnType<typeof followAppLinks>; open: (url: string) => void; openFile: (path: string) => void } {
   const app = stubApp()
   const sent: unknown[] = []
   const shown: number[] = []
   const prevented: number[] = []
-  const links = followAppLinks(app, { emit: (event, payload) => sent.push([event, payload]), showWindow: () => shown.push(sent.length), log: createMemoryLogger() }, platform)
-  return { app, sent, shown, prevented, links, open: (url) => app.fire('open-url', { preventDefault: () => prevented.push(1) }, url) }
+  const links = followAppLinks(app, { emit: (event, payload) => sent.push([event, payload]), showWindow: () => shown.push(sent.length), log: createMemoryLogger(), now }, platform)
+  return { app, sent, shown, prevented, links, open: (url) => app.fire('open-url', { preventDefault: () => prevented.push(1) }, url), openFile: (path: string) => app.fire('open-file', { preventDefault: () => prevented.push(1) }, path) }
 }
 
 describe('followAppLinks: links reach the main process on a Mac (P9.72f)', () => {
@@ -128,7 +141,8 @@ describe('followAppLinks: links reach the main process on a Mac (P9.72f)', () =>
     const f = follow('darwin')
     expect(f.app.calls).toEqual(['will-finish-launching'])
     f.app.fire('will-finish-launching')
-    expect(f.app.calls).toEqual(['will-finish-launching', 'open-url'])
+    // 'open-file' beside it since P9.72g.
+    expect(f.app.calls).toEqual(['will-finish-launching', 'open-url', 'open-file'])
   })
 
   it('holds a link that comes before the window is ready, the newest only, and sends it once after', () => {
@@ -197,5 +211,97 @@ describe('followAppLinks: links reach the main process on a Mac (P9.72f)', () =>
     // At the top level, not inside start(), so the listener is there before macOS finishes launching the app.
     expect(index.indexOf('const appLinks = followAppLinks(')).toBeGreaterThan(index.indexOf('\n}\n', index.indexOf('async function start()')))
     expect(index.indexOf('const appLinks = followAppLinks(')).toBeLessThan(index.indexOf('start().catch('))
+  })
+})
+
+describe('a backup file opened from Finder: the main process holds it (P9.72g)', () => {
+  const realPlatform = process.platform
+  const onPlatform = (platform: string): void => {
+    Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+  }
+  const BACKUP = '/Users/someone/Desktop/Practice 2026-12-12.aeterna'
+  beforeEach(() => {
+    takeOpenedBackup(Date.now(), 'darwin')
+    dialogs.shown = 0
+  })
+  afterEach(() => {
+    onPlatform(realPlatform)
+    takeOpenedBackup(Date.now(), 'darwin')
+  })
+
+  it('holds a .aeterna file opened before the window is ready and asks for Settings → Backups once it is', () => {
+    let clock = 1_000_000
+    const f = follow('darwin', () => clock)
+    f.app.fire('will-finish-launching')
+    f.openFile(BACKUP)
+    expect(f.prevented).toHaveLength(1)
+    expect(f.sent).toEqual([])
+    expect(openedBackup(clock, 'darwin')).toEqual({ path: BACKUP, name: 'Practice 2026-12-12.aeterna' })
+    f.links.windowReady()
+    expect(f.sent).toEqual([['app.openRequested', { route: 'settings', params: { section: 'backups' } }]])
+    expect(f.shown).toEqual([0])
+    // Held for ten minutes, then gone.
+    clock += OPENED_BACKUP_MS - 1
+    expect(openedBackup(clock, 'darwin')?.path).toBe(BACKUP)
+    clock += 1
+    expect(openedBackup(clock, 'darwin')).toBeNull()
+  })
+
+  it('after the window is ready asks at once; a newer file replaces the one held, and the newest request is the one held before', () => {
+    const f = follow('darwin')
+    f.app.fire('will-finish-launching')
+    f.open('aeterna-crm://client/12')
+    f.openFile('/a/older.AETERNA')
+    f.openFile(BACKUP)
+    f.links.windowReady()
+    expect(f.sent).toEqual([['app.openRequested', { route: 'settings', params: { section: 'backups' } }]])
+    expect(openedBackup(Date.now(), 'darwin')?.path).toBe(BACKUP)
+    f.openFile('/b/again.aeterna')
+    expect(f.sent).toHaveLength(2)
+    expect(openedBackup(Date.now(), 'darwin')?.name).toBe('again.aeterna')
+  })
+
+  it('refuses any other file: nothing is held or asked for, and the log names no path', () => {
+    const logger = createMemoryLogger()
+    const app = stubApp()
+    const sent: unknown[] = []
+    const links = followAppLinks(app, { emit: (event, payload) => sent.push([event, payload]), showWindow: () => undefined, log: logger }, 'darwin')
+    app.fire('will-finish-launching')
+    links.windowReady()
+    for (const path of ['/Users/someone/secret-plans.xlsx', '/x/backup.aeterna.zip', '/x/aeterna', '/x/.aeterna.txt']) app.fire('open-file', { preventDefault: () => undefined }, path)
+    expect(sent).toEqual([])
+    expect(openedBackup(Date.now(), 'darwin')).toBeNull()
+    expect(logger.lines).toHaveLength(4)
+    expect(logger.lines.join('\n')).not.toMatch(/secret-plans|someone/)
+  })
+
+  it('chooseBackupFile takes the fresh file instead of showing the dialog, once, then forgets it', async () => {
+    onPlatform('darwin')
+    holdOpenedBackup(BACKUP)
+    expect(await electronPlatform.chooseBackupFile()).toBe(BACKUP)
+    expect(dialogs.shown).toBe(0)
+    expect(await electronPlatform.chooseBackupFile()).toBe('/chosen/in/the/dialog.aeterna')
+    expect(dialogs.shown).toBe(1)
+    // A file held longer than ten minutes is not taken.
+    holdOpenedBackup(BACKUP, Date.now() - OPENED_BACKUP_MS)
+    expect(await electronPlatform.chooseBackupFile()).toBe('/chosen/in/the/dialog.aeterna')
+    expect(dialogs.shown).toBe(2)
+  })
+
+  it('on Windows nothing is held and chooseBackupFile always shows the dialog', async () => {
+    const f = follow('win32')
+    f.app.fire('will-finish-launching')
+    f.openFile(BACKUP)
+    f.links.windowReady()
+    expect(f.app.calls).toEqual([])
+    expect(f.sent).toEqual([])
+    expect(openedBackup(Date.now(), 'darwin')).toBeNull()
+    onPlatform('win32')
+    // Even a path held by some other way is not taken off a Mac.
+    holdOpenedBackup(BACKUP)
+    expect(openedBackup(Date.now(), 'win32')).toBeNull()
+    expect(await electronPlatform.chooseBackupFile()).toBe('/chosen/in/the/dialog.aeterna')
+    expect(await electronPlatform.chooseBackupFile()).toBe('/chosen/in/the/dialog.aeterna')
+    expect(dialogs.shown).toBe(2)
   })
 })

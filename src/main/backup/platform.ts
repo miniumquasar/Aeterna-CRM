@@ -12,6 +12,7 @@
  */
 import type * as ElectronApi from 'electron'
 import { PRODUCT_NAME } from '@shared/product'
+import { takeOpenedBackup } from '../app/app-links'
 
 export interface SaveDialog {
   title: string
@@ -22,7 +23,10 @@ export interface SaveDialog {
 export interface BackupPlatform {
   /** A folder for backups, or null when the person cancelled. */
   chooseFolder(title: string): Promise<string | null>
-  /** A backup file to restore, or null when cancelled. */
+  /**
+   * A backup file to restore, or null when cancelled. On a Mac a backup file opened from Finder in the last ten
+   * minutes is taken instead of showing the dialog, once (app-links.ts's takeOpenedBackup, P9.72g).
+   */
   chooseBackupFile(): Promise<string | null>
   /** Where to save a file, or null when cancelled. */
   chooseSavePath(o: SaveDialog): Promise<string | null>
@@ -86,6 +90,9 @@ export const electronPlatform: BackupPlatform = {
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
   },
   async chooseBackupFile() {
+    // On a Mac, the backup file just opened from Finder, if it is fresh; it is forgotten as it is taken (P9.72g).
+    const opened = takeOpenedBackup()
+    if (opened) return opened.path
     const { dialog } = await electron()
     const parent = await parentWindow()
     const options: Electron.OpenDialogOptions = {

@@ -31,6 +31,17 @@
  * ready, the newest link is held and older ones dropped. The page's half,
  * the shell answering the event, is useAppShell's (P9.72fa).
  *
+ * A backup file opened from Finder or the Dock (P9.72g; M-112): beside
+ * 'open-url', followAppLinks listens for 'open-file'. A path ending in
+ * '.aeterna' is held here in the main process for ten minutes
+ * (openedBackup()), and the shell is asked for Settings → Backups through
+ * the same event, held the same way until the window is ready. The page
+ * never sees the path: backup/platform.ts's chooseBackupFile takes it
+ * (takeOpenedBackup()) instead of showing the dialog while it is fresh, and
+ * forgets it. The restore itself is unchanged: it still needs a partner
+ * signed in, the backup's password and the restart. Any other file is
+ * refused and logged by its kind alone.
+ *
  * This file imports no Electron (index.ts hands it Electron's app), so it
  * runs the same anywhere; off a Mac followAppLinks adds no listener at all,
  * and nothing in it registers the link name on Windows.
@@ -72,6 +83,43 @@ export function openRequestFor(link: AppLink): ApiEvents['app.openRequested'] {
 export interface LinkApp {
   on(event: 'will-finish-launching', listener: () => void): unknown
   on(event: 'open-url', listener: (event: { preventDefault(): void }, url: string) => void): unknown
+  on(event: 'open-file', listener: (event: { preventDefault(): void }, path: string) => void): unknown
+}
+
+/** How long a backup file opened from Finder is held for the restore to take (P9.72g). */
+export const OPENED_BACKUP_MS = 10 * 60_000
+
+/** What 'app.openRequested' carries for a backup file opened from Finder: Settings → Backups. */
+export const BACKUPS_REQUEST: ApiEvents['app.openRequested'] = { route: 'settings', params: { section: 'backups' } }
+
+/** The backup file opened from Finder, its name and when; held here in the main process, never sent to the page. */
+let opened: { path: string; name: string; at: number } | null = null
+
+/** The last part of a path, by either separator. */
+function baseName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path
+}
+
+/** Holds a backup file opened from Finder, replacing any held before (P9.72g). */
+export function holdOpenedBackup(path: string, now: number = Date.now()): void {
+  opened = { path, name: baseName(path), at: now }
+}
+
+/** The backup file opened from Finder while it is fresh (ten minutes), or null; off a Mac always null. */
+export function openedBackup(now: number = Date.now(), platform: string = process.platform): { path: string; name: string } | null {
+  if (platform !== 'darwin' || !opened) return null
+  if (now - opened.at >= OPENED_BACKUP_MS || now < opened.at) {
+    opened = null
+    return null
+  }
+  return { path: opened.path, name: opened.name }
+}
+
+/** The fresh backup file opened from Finder, forgotten as it is taken; null when there is none, and always off a Mac. */
+export function takeOpenedBackup(now: number = Date.now(), platform: string = process.platform): { path: string; name: string } | null {
+  const held = openedBackup(now, platform)
+  opened = null
+  return held
 }
 
 /** What followAppLinks does with a link it follows. */
@@ -80,6 +128,8 @@ export interface LinkDeps {
   /** Brings the main window to the front (front.ts's bringToFront). */
   showWindow: () => void
   log?: Logger
+  /** The time, for how long a backup file opened from Finder is held (tests). */
+  now?: () => number
 }
 
 /** What followAppLinks hands back: index.ts calls windowReady once the main window's page has loaded. */
@@ -90,7 +140,8 @@ export interface AppLinks {
 /**
  * On a Mac, follows the links macOS hands the app (P9.72f): each is parsed; a link the app follows brings the
  * window to the front and emits 'app.openRequested'; before windowReady() only the newest is held, then sent once.
- * Off a Mac it adds no listener and never emits.
+ * A backup file opened from Finder is held (holdOpenedBackup) and asks for Settings → Backups the same way (P9.72g).
+ * Off a Mac it adds no listener, holds nothing and never emits.
  */
 export function followAppLinks(app: LinkApp, deps: LinkDeps, platform: string = process.platform): AppLinks {
   let ready = false
@@ -99,14 +150,27 @@ export function followAppLinks(app: LinkApp, deps: LinkDeps, platform: string = 
     deps.showWindow()
     deps.emit('app.openRequested', request)
   }
+  const follow = (request: ApiEvents['app.openRequested']): void => {
+    if (ready) send(request)
+    else held = request
+  }
   if (platform === 'darwin') {
     app.on('will-finish-launching', () => {
       app.on('open-url', (event, url) => {
         event.preventDefault()
         const link = parseAppLink(url, deps.log)
-        if (!link) return
-        if (ready) send(openRequestFor(link))
-        else held = openRequestFor(link)
+        if (link) follow(openRequestFor(link))
+      })
+      // A backup file opened from Finder or dropped on the Dock icon (P9.72g): held here, and Settings → Backups asked for.
+      app.on('open-file', (event, path) => {
+        event.preventDefault()
+        if (!/\.aeterna$/i.test(path)) {
+          const logger = deps.log ?? log()
+          logger.warn(`A file opened from Finder was refused: it is not an AETERNA CRM backup (.aeterna) (${path.length} characters)`)
+          return
+        }
+        holdOpenedBackup(path, (deps.now ?? Date.now)())
+        follow(BACKUPS_REQUEST)
       })
     })
   }
