@@ -18653,15 +18653,16 @@ Risks:
 
 - [ ] P9.72o The Mac's start-up questions say only what Electron and macOS are known to do
   - Why: Pass 357, review 3, A3-RA3-R2, A3-CA3-C3 and A3-RA3-R3. For 'existsAndRunning' `replaceQuestion` asks "Replace it with this one?" with a Replace button, but Electron then brings the running copy to the front and quits this one, replacing nothing (`electron.d.ts:1471-1489`), and `mac-start.ts`'s header and its log line 'Moved to Applications; relaunching from there.' say it replaces. The new-build note (P9.72a) shows on a fresh install's first start too, since a missing `last-build.json` counts as a new build, and says macOS "will ask again". It states as certain that macOS "is about to ask" and that "This happens after every update", which no source here supports (INSTALLING.md says "may ask"; the catalogue's M-188 leaves it to P9.69).
-  - Files: `src/main/startup/mac-start.ts`, `tests/main/startup-mac.test.ts`
+  - Files: `src/main/startup/mac-start.ts`, `src/main/index.ts`, `tests/main/startup-mac.test.ts` (*(12 Dec 2026)* Was: without `src/main/index.ts`, whose comment above the `noteNewBuild` call also says macOS "will ask again")
   - Depends on: P9.72, P9.72a
   - Change:
     - 'existsAndRunning' asks whether to switch to the copy already running ('Switch to the running copy' or 'Stay here'), saying it comes to the front, this copy closes and nothing is moved or replaced; 'exists' keeps its question. The header says only 'exists' asks before replacing, and the log says which happened.
     - `NEW_BUILD_NOTE` says macOS may ask again, what to choose if it does, and that it may ask after an update; a new `FIRST_START_NOTE`, shown when no `last-build.json` can be read, says macOS may ask, with no "again" and no "new build". A first start is noted, not skipped, because it can follow a 9G build from before P9.72a, whose keychain item exists. A stamp file that can be read but holds no stamp counts as another build. The header says P9.69 line (43) measures what macOS asks.
+    - index.ts: the comment above the `noteNewBuild` call says macOS may ask (comment only).
   - Acceptance:
     - The change works as described, proved by `tests/main/startup-mac.test.ts`: 'existsAndRunning' offers 'Switch to the running copy' and 'Stay here', and neither its question nor its buttons say Replace; 'exists' still offers 'Replace' and 'Keep the one there'; a first start shows `FIRST_START_NOTE`, whose text has no "again" and no "new build", then keeps the stamp; a different stamp shows `NEW_BUILD_NOTE`; neither note says "will ask", "is about to ask" or "every update".
     - Windows unchanged: on win32 and linux nothing is asked, read, written or shown (tested, as before).
-    - At most three code files (this task: 2), none owned by another 9I lane.
+    - At most three code files (this task: 3; *(12 Dec 2026)* was 2), none owned by another 9I lane.
   - Verify: npm run gate (typecheck, lint and the related tests); npm test -- tests/main/startup-mac.test.ts
   - Branch: `feat/mac-9i-shell`, in /home/user/mac-9i-a
   - Commit: `fix(startup): the Mac's start-up questions say only what is known to happen`
