@@ -15,7 +15,8 @@
  *
  * The lines hold no client data, no path, no user or computer name and no
  * serial number: only what the hardware and Chromium report about
- * themselves. Two readings an hour apart are cheap, and nothing polls.
+ * themselves. Two readings, a minute after start and at quit, are cheap, and
+ * nothing polls.
  *
  * Off a Mac nothing is registered, so Windows logs are unchanged.
  */

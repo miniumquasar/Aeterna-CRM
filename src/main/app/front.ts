@@ -2,13 +2,18 @@
  * Bringing the main window to the front (P9.71g; OD-142, the catalogue's
  * M-089).
  *
- * On a Mac, focusing a window doesn't make the app the active one when
- * another app is in front: the window comes forward behind that app's, or
- * the Dock icon only bounces. So on a Mac the app asks to be made active
- * first (app.focus with `steal`, a macOS-only option), then shows and focuses
- * the window. Electron asks for `steal` to be used sparingly; it is used here
- * only right after the person's own action: a second launch of the app, and
- * the browser handing back a sign-in they have just made (P9.71h).
+ * On a Mac, app.focus makes the app the active one, and only with `steal`
+ * even while another app is active (FocusOptions.steal, a macOS-only option;
+ * electron.d.ts:1094-1102, 21674-21680). So on a Mac the app asks to be made
+ * active first (app.focus with `steal`), then shows and focuses the window.
+ * Electron asks for `steal` to be used sparingly; it is used here only right
+ * after the person's own action: a second launch of the app, and the browser
+ * handing back a sign-in they have just made (P9.71h).
+ *
+ * On a Mac a second launch reaches 'second-instance' only when the second
+ * copy is started from the command line: for a launch from Finder macOS keeps
+ * one copy itself and sends 'activate' (electron.d.ts:1558-1562, 98-101),
+ * which dock.ts's reopenFromDock handles (P9.63c).
  *
  * Off a Mac a minimised window is restored and focused, exactly as the
  * second-instance handler in index.ts did before.
