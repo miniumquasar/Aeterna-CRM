@@ -4505,7 +4505,7 @@ Deleting a client needs a manager or partner with access to it (`clients.ts:604`
 | `work.wip` | `wip_entries` | `src/main/ipc/work.ts:74` |
 | `compliance.hmrcSubmissions` | `hmrc_submission_log` | `src/main/ipc/compliance.ts:64` |
 | `aml.checks` | `aml_checks` | `src/main/ipc/aml.ts:34` |
-| `comms.documents` | `documents` | `src/main/ipc/comms.ts:60` |
+| `comms.documents` | `documents` | `src/main/ipc/comms.ts:131-136` *(11 Dec 2026, pass 358, B2-RB2-R3)* Was: `:60`. |
 | `references.consents` | `credential_consents` | `src/main/ipc/references.ts:60` |
 | *schema fallback* | any table whose foreign key to `clients` is neither CASCADE nor SET NULL and is not covered above | `blockingReferences()`, `hooks.ts:69` |
 
@@ -4532,7 +4532,7 @@ Removing a person is a partner's action (`src/main/auth/people.ts:92`) and is re
 | `compliance.deadlines`, `compliance.deadlinesClosed`, `compliance.hmrcSubmissions` | `deadlines.assignee_id`, `deadlines.done_by`, `hmrc_submission_log.submitted_by` | `src/main/ipc/compliance.ts:49`–`:63` |
 | `work.tasks`, `work.tasksClosed`, `work.wip`, `work.invoices`, `work.receipts` | `tasks.assignee_id`, `tasks.done_by`, `wip_entries.person_id`, `invoices.issued_by`, `receipts.recorded_by` | `src/main/ipc/work.ts:37`–`:61` |
 | `aml.checkedBy` | `aml_checks.checked_by` | `src/main/ipc/aml.ts:40` |
-| `comms.author`, `comms.followedUp`, `comms.documents` | `communications.author_id`, `communications.follow_up_done_by`, `documents.added_by` | `src/main/ipc/comms.ts:45`–`:59` |
+| `comms.author`, `comms.followedUp`, `comms.documents` | `communications.author_id`, `communications.follow_up_done_by`, `documents.added_by` | `src/main/ipc/comms.ts:116`–`:130` *(11 Dec 2026, pass 358, B2-RB2-R3)* Was: `:45`–`:59`. |
 | `references.consents` | `credential_consents.recorded_by` or `withdrawn_by` | `src/main/ipc/references.ts:66` |
 | `import.batches` | `import_batches.committed_by` or `undone_by` | `src/main/ipc/import.ts:31` |
 | `backup.backups`, `backup.recoverySheets` | `backups.made_by` or `tested_by`; `recovery_sheets.user_id` | `src/main/ipc/backup.ts:191`, `:196` |

@@ -2866,7 +2866,7 @@ Signed out now behaves like the app being shut, with one exception: the automati
 | `backup.daily` (60 s / 5 min) | Stopped; **the backup check takes its place** | 60 s after sign-in |
 | `compliance.deadlines` (60 s / 6 h) | Stopped | 60 s after sign-in |
 | `comms.followUps`, `aml.reviews`, `references.reminders`, `work.creditNotes` | Stopped | 90 s to 3 min after sign-in |
-| `comms.startup` (once, at 5 s) | Stopped | 5 s after each sign-in that follows a close. Both its steps are safe to repeat (`src/main/ipc/comms.ts:74-97`) |
+| `comms.startup` (once, at 5 s) | Stopped | 5 s after each sign-in that follows a close. Both its steps are safe to repeat (`src/main/ipc/comms.ts:56-83`, held at `:147`; *(11 Dec 2026, pass 358, B2-RB2-R3)* Was: `:74-97`) |
 | `integrations.companiesHouse` (2 min / 60 min, and the stream) | Stopped; the stream is closed and its place saved | 2 min after sign-in, from the saved place |
 | `integrations.hmrcSync` (2 to 12 min / 60 min) | Stopped; HMRC is not called | 2 to 12 min after sign-in; a catch-up look when the last one is over an hour old (`schedule.ts:164-169`) |
 | `appearance.osTheme` | **Keeps running**, from the copy, so the sign-in screen still follows Windows from light to dark | — |
@@ -2925,7 +2925,7 @@ No padlock and no "locked" until stage 2. `AuthStatus` gains one optional field 
 | `src/main/integrations/hmrc/sync/schedule.ts:565-583, 617-629` | A look and a journey check hold the database | P9.24 |
 | `src/main/integrations/companies-house/service.ts:131-139, 193-296` | A check holds the database; `stop()` drops the client and its key | P9.25 |
 | `src/main/ipc/integrations.ts:110-136` | A model download holds the database | P9.25 |
-| `src/main/ipc/comms.ts:74-97` | The start-up step holds the database | P9.25a |
+| `src/main/ipc/comms.ts:56-83`, `:147` *(11 Dec 2026, pass 358, B2-RB2-R3)* Was: `:74-97`. | The start-up step holds the database | P9.25a |
 | `src/main/security/field-crypto.ts:86-96` | `clearFieldCrypto()` | P9.26 |
 | `src/main/ipc/hmrc.ts:409-446` | `forgetHmrcAccessTokens(db)`, keeping the holder | P9.26a |
 | `src/main/ipc/appearance.ts:37-48` | The theme job works from a remembered copy when the database can't be read | P9.27 |
@@ -3031,7 +3031,7 @@ Every task changes at most three code files, tests counted (plan rule 2). *Verif
 - [ ] **P9.25a The comms start-up step holds the database**
   - Files: `src/main/ipc/comms.ts`, `tests/main/comms/documents.test.ts`
   - Depends on: P9.21
-  - Acceptance: the step that adds the built-in templates and brings documents in from an earlier folder (`ipc/comms.ts:74-97`) runs inside one hold, from its first read to its last write or its failure; a stop before its 5 seconds still cancels it; what it does and logs is today's. It is one of the four jobs that are not interval jobs, so P9.23 does not cover it.
+  - Acceptance: the step that adds the built-in templates and brings documents in from an earlier folder (`ipc/comms.ts:56-83`, held at `:147`; *(11 Dec 2026, pass 358, B2-RB2-R3)* Was: `:74-97`) runs inside one hold, from its first read to its last write or its failure; a stop before its 5 seconds still cancels it; what it does and logs is today's. It is one of the four jobs that are not interval jobs, so P9.23 does not cover it.
   - Verify: `npm run gate`; `npm test -- tests/main/comms`
   - Branch: `refactor/database-gate`
   - Commit: `refactor(comms): hold the database for the start-up step`
