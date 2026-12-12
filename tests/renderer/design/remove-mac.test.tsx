@@ -252,4 +252,18 @@ describe('Remove AETERNA from this Mac in Settings → Backups (P9.73t)', () => 
     expect(backupKit.callsTo(bridge, 'auth.reauth')).toEqual([])
     expect(sameIds(container.innerHTML)).toMatchSnapshot()
   })
+
+  // P9.73aa (pass 358, B4-CB4-1): the page alone could not show it, so the channels are compared too. Off a Mac the
+  // block's hook is never mounted: with the switch off the section asks for nothing about the person or the licence,
+  // and with it on only what The data folder asked for before (as at 3fe6939).
+  it.each([
+    [false, ['appearance.get', 'backup.list', 'backup.status', 'recovery.status']],
+    [true, ['appearance.get', 'auth.status', 'backup.list', 'backup.status', 'data.location', 'licence.status', 'recovery.status']]
+  ])('on win32, with the switch on: %s, the section calls only today’s channels', async (networkFolders, today) => {
+    setPlatform('win32')
+    const bridge = section()
+    await renderSection(networkFolders, bridge)
+    await new Promise((r) => setTimeout(r, 50))
+    expect([...new Set(bridge.calls.map((c) => c.channel))].sort()).toEqual(today)
+  })
 })

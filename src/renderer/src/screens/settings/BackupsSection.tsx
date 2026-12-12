@@ -15,7 +15,8 @@
  * On a Mac, partners also see *Remove AETERNA from this Mac* (P9.73s, P9.73t;
  * M-187): RemoveMac() calls useRemoveMac() and draws RemoveMacBlockView with
  * what it returns, or nothing when the hook says hidden (anyone but a
- * partner, or off a Mac). It is mounted whatever networkFolders says: with
+ * partner); off a Mac RemoveMac() draws nothing before the hook is mounted
+ * (P9.73aa). It is mounted whatever networkFolders says: with
  * the switch off after the backups, spaced from them, and with it on after
  * *The data folder* in the same column. Off a Mac it draws nothing and calls
  * nothing, so the section is as before.
@@ -27,6 +28,7 @@
 import { DatabaseBackup } from 'lucide-react'
 import { SEVERAL_PCS } from '@shared/several-pcs'
 import { EmptyState, Loading, LoadProblem } from '@renderer/components/ui'
+import { isMac } from '@renderer/lib/platform'
 import { BackupsSectionView } from './BackupsSectionView'
 import { DataFolderBlock } from './DataFolderBlock'
 import { RemoveMacBlockView } from './RemoveMacBlockView'
@@ -45,8 +47,18 @@ function DataFolder(): JSX.Element | null {
   return folder.state === 'hidden' ? null : <DataFolderBlock {...folder} />
 }
 
-/** *Remove AETERNA from this Mac*, for partners on a Mac; nothing for anyone else. `spaced` sets it off from the backups above. */
+/**
+ * *Remove AETERNA from this Mac*, for partners on a Mac; nothing for anyone else. `spaced` sets it off from the backups
+ * above. Off a Mac the hook isn't mounted at all, so the section asks main for nothing it didn't ask for before
+ * (P9.73aa): useRemoveMac reads the person and the licence before it can say hidden.
+ */
 function RemoveMac({ spaced = false }: { spaced?: boolean }): JSX.Element | null {
+  // Read in the component's body, never at module scope (lib/platform.ts).
+  if (!isMac()) return null
+  return <RemoveMacOnAMac spaced={spaced} />
+}
+
+function RemoveMacOnAMac({ spaced }: { spaced: boolean }): JSX.Element | null {
   const remove = useRemoveMac()
   if (remove.state === 'hidden') return null
   const block = <RemoveMacBlockView {...remove} />
