@@ -19,6 +19,13 @@
  *    dialog is open (`dialogOpen()`);
  *  - a two-finger swipe going back and forward on a Mac, when the Mac's own
  *    setting allows it (useSwipeNavigation, P9.71m); off a Mac nothing;
+ *  - on a Mac, a link aeterna-crm://client/<n> or aeterna-crm://deadline/<n>
+ *    (or a backup file opened from Finder) opening its screen: the main
+ *    process sends `app.openRequested` (src/main/app/app-links.ts, P9.72f)
+ *    and this opens the route it names while someone is signed in, the
+ *    route's role rules applying as for any other way there (P9.72fa); the
+ *    shell is mounted only after sign-in, so signed out the event finds no
+ *    listener and is dropped. Off a Mac it subscribes to nothing;
  *  - the window title, `<route title> · AETERNA CRM`.
  *
  * It reads no query and runs no mutation, so it invalidates nothing.
@@ -28,7 +35,7 @@
  */
 import { useEffect, useState } from 'react'
 import type { Actor } from '@shared/domain/roles'
-import { useApiEvent } from '../../lib/api'
+import { onEvent, useApiEvent } from '../../lib/api'
 import { useHotkey } from '../../lib/hooks'
 import { isMac } from '../../lib/platform'
 import { canOpen } from '../../navigation/nav'
@@ -123,6 +130,13 @@ export function useAppShell(actor: Actor): AppShellState {
   }, [])
   // A two-finger swipe on a Mac, as ⌘[ and ⌘] (P9.71m); off a Mac it adds no listener.
   useSwipeNavigation()
+  // A link the Mac app followed (P9.72fa): open the route it names, only while someone is signed in. Off a Mac
+  // it subscribes to nothing, so Windows is as before.
+  const signedIn = actor.id > 0
+  useEffect(() => {
+    if (!isMac() || !signedIn) return
+    return onEvent('app.openRequested', ({ route, params }) => useRouter.getState().navigate(route, params ?? {}))
+  }, [signedIn])
 
   const route = ROUTE_BY_ID[location.id]
   const allowed = canOpen(route, actor.role, import.meta.env.DEV)
