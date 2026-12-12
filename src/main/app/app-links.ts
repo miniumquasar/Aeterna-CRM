@@ -23,9 +23,19 @@
  * so the screen's own access rules decide what the person sees, as for any
  * other way there.
  *
- * This file is pure: it imports no Electron, so it runs the same anywhere,
+ * followAppLinks (P9.72f) is the main process's half: on a Mac only, it
+ * listens for macOS handing the app a link ('open-url', registered inside
+ * 'will-finish-launching' so a link that starts the app is not missed),
+ * passes each through parseAppLink, brings the window to the front and
+ * emits 'app.openRequested'. Until index.ts says the main window's page is
+ * ready, the newest link is held and older ones dropped. The page's half,
+ * the shell answering the event, is useAppShell's (P9.72fa).
+ *
+ * This file imports no Electron (index.ts hands it Electron's app), so it
+ * runs the same anywhere; off a Mac followAppLinks adds no listener at all,
  * and nothing in it registers the link name on Windows.
  */
+import type { ApiEvents } from '@shared/ipc/events'
 import { log, type Logger } from './logger'
 
 /** The link name the Mac app registers (electron-builder.yml, mac.protocols). */
@@ -51,4 +61,62 @@ export function parseAppLink(url: unknown, logger: Logger = log()): AppLink | nu
     return null
   }
   return { kind: m[1] === 'client' ? 'client' : 'deadline', id: Number(m[2]) }
+}
+
+/** What 'app.openRequested' carries for a link: the client's file or the deadline, by its number. */
+export function openRequestFor(link: AppLink): ApiEvents['app.openRequested'] {
+  return link.kind === 'client' ? { route: 'clientFile', params: { clientId: link.id } } : { route: 'deadlines', params: { deadlineId: link.id } }
+}
+
+/** The part of Electron's app this needs. */
+export interface LinkApp {
+  on(event: 'will-finish-launching', listener: () => void): unknown
+  on(event: 'open-url', listener: (event: { preventDefault(): void }, url: string) => void): unknown
+}
+
+/** What followAppLinks does with a link it follows. */
+export interface LinkDeps {
+  emit: (event: 'app.openRequested', payload: ApiEvents['app.openRequested']) => void
+  /** Brings the main window to the front (front.ts's bringToFront). */
+  showWindow: () => void
+  log?: Logger
+}
+
+/** What followAppLinks hands back: index.ts calls windowReady once the main window's page has loaded. */
+export interface AppLinks {
+  windowReady(): void
+}
+
+/**
+ * On a Mac, follows the links macOS hands the app (P9.72f): each is parsed; a link the app follows brings the
+ * window to the front and emits 'app.openRequested'; before windowReady() only the newest is held, then sent once.
+ * Off a Mac it adds no listener and never emits.
+ */
+export function followAppLinks(app: LinkApp, deps: LinkDeps, platform: string = process.platform): AppLinks {
+  let ready = false
+  let held: ApiEvents['app.openRequested'] | null = null
+  const send = (request: ApiEvents['app.openRequested']): void => {
+    deps.showWindow()
+    deps.emit('app.openRequested', request)
+  }
+  if (platform === 'darwin') {
+    app.on('will-finish-launching', () => {
+      app.on('open-url', (event, url) => {
+        event.preventDefault()
+        const link = parseAppLink(url, deps.log)
+        if (!link) return
+        if (ready) send(openRequestFor(link))
+        else held = openRequestFor(link)
+      })
+    })
+  }
+  return {
+    windowReady() {
+      if (ready) return
+      ready = true
+      const request = held
+      held = null
+      if (request) send(request)
+    }
+  }
 }

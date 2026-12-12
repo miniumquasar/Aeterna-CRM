@@ -85,7 +85,8 @@ import { installedCopy, setRuntimeInfo } from './app/runtime'
 import { answerStartupProbe } from './app/startup-probe'
 import { installAppMenu, recordScreenPrint } from './app/menu'
 import { goToFromDock, installDockMenu, reopenFromDock } from './app/dock'
-import { bringToFront } from './app/front'
+import { bringMainToFront, bringToFront } from './app/front'
+import { followAppLinks } from './app/app-links'
 import { followAppActive } from './app/app-active'
 import { installMacFacts } from './app/mac-facts'
 import { installDockFeedback } from './app/dock-feedback'
@@ -526,6 +527,7 @@ async function start(): Promise<void> {
     // On a Mac the Dock icon shows the progress of a backup, the HMRC sync or the Companies House check, bounces once
     // when a backup ends in the background, and carries the unread count, cleared whenever a session ends (P9.71f).
     installDockFeedback({ tap: tapEvents, getWindow: getMainWindow, app, onSessionEnded: (cleared) => onSessionEnd('app.dockBadge', cleared) })
+    win.webContents.once('did-finish-load', () => appLinks.windowReady())
   })
 
   // 9 ─ Background jobs.
@@ -556,6 +558,9 @@ async function start(): Promise<void> {
   startupFinished = true
   runner.line('start-up finished')
 }
+
+// On a Mac, aeterna-crm://client/<n> and aeterna-crm://deadline/<n> links bring the window forward and ask the shell for that screen (P9.72f).
+const appLinks = followAppLinks(app, { emit, showWindow: () => void bringMainToFront() }, process.platform)
 
 // Every page the app ever makes (the main window, the start-up error window,
 // a hidden window that prints a PDF): no webviews, no pop-ups, and no
