@@ -20,6 +20,8 @@
  * (backup.status's openedFromFinder, P9.72h) is offered to a partner by name:
  * it opens the Restore from a file dialog, whose backup.chooseFile the main
  * process answers with that file, without its own dialog (P9.72g, P9.72i).
+ * Also on a Mac only, a battery under 20 % and not charging (useBattery)
+ * puts a note by Back up now; nothing is blocked (M-077, P9.72k).
  *
  *   const b = useBackupsSection()
  *   if (b.state === 'ready') <BackupsSectionView {...b} />
@@ -47,6 +49,7 @@ import {
 } from "@renderer/lib/api";
 import { formatDateTime, plural } from "@renderer/lib/format";
 import { isMac } from "@renderer/lib/platform";
+import { useBattery } from "@renderer/lib/useBattery";
 
 /** What a backup change makes stale: the overview, the list, and the database status banner's backup line. */
 export const BACKUP_QUERIES: readonly Channel[] = [
@@ -115,6 +118,8 @@ export interface BackupsSectionReady {
   closeRestoreFile: () => void;
   /** On a Mac, for a partner: the name of the backup file opened from Finder and waiting, or null (P9.72i). */
   openedFromFinder: string | null;
+  /** On a Mac, the battery is under 20 % and not charging: a note says so before a backup; false everywhere else (P9.72k). */
+  batteryLow: boolean;
 }
 
 export type BackupsSectionState =
@@ -137,6 +142,7 @@ export function useBackupsSection(): BackupsSectionState {
   const [restoreFileOpen, setRestoreFileOpen] = useState(false);
   // The moment the section opened, for "today" and "how long ago" (the figures re-read when backups change).
   const [now] = useState(() => Date.now());
+  const battery = useBattery();
   useApiEvent("backup.progressed", (a) => setProgress(a));
   useApiEvent("backup.changed", () => {
     for (const c of BACKUP_QUERIES)
@@ -299,5 +305,6 @@ export function useBackupsSection(): BackupsSectionState {
       isMac() && o.canRestore && o.openedFromFinder
         ? o.openedFromFinder.name
         : null,
+    batteryLow: battery.low,
   };
 }

@@ -3,13 +3,15 @@
  * how many are kept), Back up now, the daily schedule, the backup folder
  * (another drive recommended), every backup with Test, Restore and Delete, a
  * restore waiting for the next start, the recovery sheet, and on a Mac a
- * backup file opened from Finder, offered for restore (P9.72i). Visual only
+ * backup file opened from Finder, offered for restore (P9.72i), and a note
+ * by Back up now while the battery is low (P9.72k). Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
  * does comes from useBackupsSection(). Owned by the backup domain.
  */
 import type { ReactNode } from "react";
 import {
   ArchiveRestore,
+  BatteryLow,
   CalendarClock,
   CircleAlert,
   DatabaseBackup,
@@ -108,6 +110,7 @@ export function BackupsSectionView({
   openRestoreFile,
   closeRestoreFile,
   openedFromFinder,
+  batteryLow,
 }: BackupsSectionReady): JSX.Element {
   const s = o.settings;
   return (
@@ -175,6 +178,21 @@ export function BackupsSectionView({
             Open the backup folder
           </GlassButton>
         </div>
+        {batteryLow && (
+          <p
+            role="note"
+            className="flex items-center gap-2 text-[13px] leading-5 text-fg-muted"
+          >
+            <BatteryLow
+              size={16}
+              strokeWidth={1.8}
+              className="shrink-0 text-warning"
+              aria-hidden
+            />
+            Your Mac’s battery is low. Connect the charger before a long
+            backup.
+          </p>
+        )}
         {activity && <BackupProgress activity={activity} />}
       </div>
 

@@ -10,7 +10,7 @@
  * state, and the block's absence with the switch off.
  */
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { recoveryGroups } from '@shared/domain/recovery'
@@ -232,6 +232,43 @@ describe('Settings → Backups → a backup file opened from Finder (P9.72i)', (
     renderWithApp(<BackupsSection />)
     expect(await screen.findByText('No backups yet')).toBeTruthy()
     expect(screen.queryByText(/Restore the backup you opened/)).toBeNull()
+  })
+})
+
+describe('Settings → Backups → a low battery on a Mac (P9.72k)', () => {
+  const realPlatform = document.documentElement.dataset.platform
+  const nav = navigator as Navigator & { getBattery?: unknown }
+  afterEach(() => {
+    delete nav.getBattery
+    if (realPlatform === undefined) delete document.documentElement.dataset.platform
+    else document.documentElement.dataset.platform = realPlatform
+  })
+  const NOTE = 'Your Mac’s battery is low. Connect the charger before a long backup.'
+  const lowBattery = () => {
+    const getBattery = vi.fn(() => Promise.resolve({ level: 0.12, charging: false, addEventListener: () => undefined, removeEventListener: () => undefined }))
+    nav.getBattery = getBattery
+    return getBattery
+  }
+  const answers = { 'backup.status': () => ok(overview()), 'backup.list': () => ok([]), 'recovery.status': () => ok(sheet()), 'backup.create': () => ok({ backup: backup(3, { kind: 'manual' }), newDocuments: 0, fellBack: null }) }
+
+  it('on a Mac says so by Back up now, and blocks nothing', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    lowBattery()
+    const bridge = installBridge(answers)
+    renderWithApp(<BackupsSection />)
+    expect(await screen.findByText(NOTE)).toBeTruthy()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Back up now' }))
+    await waitFor(() => expect(callsTo(bridge, 'backup.create')).toHaveLength(1))
+  })
+
+  it('never shows the note off a Mac, nor asks for the battery', async () => {
+    document.documentElement.dataset.platform = 'win32'
+    const getBattery = lowBattery()
+    installBridge(answers)
+    renderWithApp(<BackupsSection />)
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    expect(screen.queryByText(NOTE)).toBeNull()
+    expect(getBattery).not.toHaveBeenCalled()
   })
 })
 
