@@ -133,14 +133,29 @@ export const licenceLine = (licensedTo: string | null): string => (licensedTo ? 
 
 /**
  * The bottom margin's page number, inside the @page rule, on a Mac only (P9.74q, M-113); nothing anywhere else. It
- * sits at the margin's foot, below the fixed footer (12 mm under the page's content), so the two don't overlap.
+ * sits at the margin's foot, as the licence line beside it does (P9.74zc).
  */
 const pageNumbers = (platform: NodeJS.Platform): string =>
   platform === 'darwin'
-    ? ` @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages); vertical-align: bottom; padding-bottom: 3mm; font: 7.5pt "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #5b6573; }`
+    ? ` @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages); vertical-align: bottom; padding-bottom: 3mm; white-space: nowrap; font: 7.5pt "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #5b6573; }`
     : ''
 
-/** The practice report as an A4 page; printed from a Mac (platform 'darwin') its pages are numbered. */
+/** Text as a CSS string inside the page's <style>: quotes and backslashes escaped, line breaks as spaces, and `<` as `\3c ` so nothing ends the style sheet. */
+const cssString = (text: string): string => `"${text.replace(/[\\"]/g, '\\$&').replace(/[\n\r\f]/g, ' ').replace(/</g, '\\3c ')}"`
+
+/**
+ * The footer's two halves in the page's own bottom margin boxes, on a Mac only (P9.74zc, pass 359's review 3). The
+ * fixed footer (`footer { position: fixed; bottom: -12mm }`) is not drawn in page 1's bottom margin by printToPDF:
+ * it lands at the top of later pages, over the tables. A margin box is drawn on every page, so the licence line is
+ * at the foot of each; the fixed footer is then hidden. Off a Mac the report is as it was.
+ */
+const footerBoxes = (platform: NodeJS.Platform, left: string, right: string): string => {
+  if (platform !== 'darwin') return ''
+  const box = `vertical-align: bottom; padding-bottom: 3mm; font: 7.5pt "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #5b6573;`
+  return ` @bottom-left { content: ${cssString(left)}; text-align: left; ${box} } @bottom-right { content: ${cssString(right)}; text-align: right; ${box} }`
+}
+
+/** The practice report as an A4 page; printed from a Mac (platform 'darwin') its pages are numbered and carry the licence line in their bottom margin. */
 export function practiceReportHtml(r: PracticeReport, platform: NodeJS.Platform = process.platform): string {
   const rows = (cells: string[][]): string => cells.map((c) => `<tr>${c.map((x, i) => `<td${i ? ' class="num"' : ''}>${x}</td>`).join('')}</tr>`).join('')
   const none = (cols: number, text: string): string => `<tr><td colspan="${cols}" class="none">${text}</td></tr>`
@@ -154,7 +169,7 @@ export function practiceReportHtml(r: PracticeReport, platform: NodeJS.Platform 
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${esc(r.practice)} — practice report</title>
 <style>
-  @page { size: A4; margin: 16mm 16mm 20mm;${pageNumbers(platform)} }
+  @page { size: A4; margin: 16mm 16mm 20mm;${pageNumbers(platform)}${footerBoxes(platform, `${PRODUCT_NAME} · ${licenceLine(r.licensedTo)} · ${longDate(r.today)}`, `${r.practice} — practice report`)} }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body { font: 10.5pt/1.45 "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1c2430; }
@@ -175,7 +190,7 @@ export function practiceReportHtml(r: PracticeReport, platform: NodeJS.Platform 
   .ref { color: #8a93a0; font-size: 8.5pt; }
   .none { color: #8a93a0; font-style: italic; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  footer { position: fixed; bottom: -12mm; left: 0; right: 0; font-size: 7.5pt; color: #5b6573; display: flex; justify-content: space-between; }
+  footer { position: fixed; bottom: -12mm; left: 0; right: 0; font-size: 7.5pt; color: #5b6573; display: flex; justify-content: space-between; }${platform === 'darwin' ? ' footer { display: none; }' : ''}
   main { padding-bottom: 6mm; }
 </style></head>
 <body>

@@ -4,6 +4,10 @@
  * rules gain @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages) } when the platform is 'darwin'
  * (printToPDF honours the page's CSS, preferCSSPageSize). Called with 'win32' (or 'linux') each returns, byte for
  * byte, the HTML the base (3fe6939) returned: the SHA-256 digests below were taken from the base's code.
+ *
+ * P9.74zc (pass 359's review 3): printed with the app's options, the practice report's fixed footer is not drawn in
+ * page 1's bottom margin but at the top of later pages, over the tables. From a Mac the footer's two halves go in the
+ * @page rule's @bottom-left and @bottom-right boxes instead, as CSS strings, and the fixed footer is hidden.
  * Every fixture is made up.
  */
 import { createHash } from 'node:crypto'
@@ -120,20 +124,22 @@ describe('page numbers from a Mac (P9.74q)', () => {
     expect(invoice.match(/@bottom-center/g)).toHaveLength(1)
   })
 
-  it('number every page of the practice report, at the margin’s foot below its fixed footer', () => {
+  it('number every page of the practice report, at the margin’s foot on one line', () => {
     const rule = pageRule(report)
     expect(rule.startsWith('@page { size: A4; margin: 16mm 16mm 20mm; @bottom-center { ')).toBe(true)
     expect(rule).toContain(NUMBERS)
-    expect(rule).toContain('vertical-align: bottom; padding-bottom: 3mm;')
+    expect(rule).toContain('vertical-align: bottom; padding-bottom: 3mm; white-space: nowrap;')
     expect(report.match(/@bottom-center/g)).toHaveLength(1)
-    // The footer it keeps clear of: fixed 12 mm under the content, in the 20 mm bottom margin.
-    expect(report).toContain('footer { position: fixed; bottom: -12mm;')
   })
 
-  it('add nothing else: take the page numbers out and each is byte-identical to the base’s', () => {
+  it('add nothing else: take the page numbers (and the report’s P9.74zc footer) out and each is byte-identical to the base’s', () => {
     const without = (html: string): string => html.replace(/ @bottom-center \{[^}]*\}/, '')
     expect(sha(without(invoice))).toBe(BASE.invoice)
-    expect(sha(without(report))).toBe(BASE.report)
+    // The report's page number has P9.74zc's white-space: nowrap; its footer boxes and the hidden footer come out too.
+    const withoutReport = without(report.replace(' white-space: nowrap;', ''))
+      .replace(/ @bottom-left \{[^}]*\} @bottom-right \{[^}]*\}/, '')
+      .replace(' footer { display: none; }', '')
+    expect(sha(withoutReport)).toBe(BASE.report)
   })
 
   it('print the numbers at WCAG AA contrast or better on white paper', () => {
@@ -212,5 +218,56 @@ describe('page numbers on the recovery and vault sheets from a Mac (P9.74r)', ()
     const numbered = process.platform === 'darwin'
     expect(recoverySheetHtml(RECOVERY).includes('@bottom-center')).toBe(numbered)
     expect(vaultSheetHtml(VAULT).includes('@bottom-center')).toBe(numbered)
+  })
+})
+
+/** A margin box's block in an @page rule, as written (its content strings hold no brace here). */
+function box(rule: string, name: string): string {
+  const found = new RegExp(` @${name} \\{[^}]*\\}`).exec(rule)?.[0]
+  expect(found).toBeDefined()
+  return found as string
+}
+
+describe('the practice report’s footer from a Mac (P9.74zc)', () => {
+  const report = practiceReportHtml(REPORT, 'darwin')
+
+  it('puts the licence line and the date in @bottom-left and the report’s title in @bottom-right, on every page', () => {
+    const rule = pageRule(report)
+    expect(box(rule, 'bottom-left')).toContain('content: "AETERNA CRM · Licensed to Example Accountants LLP · 1 December 2026"; text-align: left;')
+    expect(box(rule, 'bottom-right')).toContain('content: "Example Accountants LLP — practice report"; text-align: right;')
+    for (const name of ['bottom-left', 'bottom-right']) {
+      expect(box(rule, name)).toContain('vertical-align: bottom; padding-bottom: 3mm;')
+      expect(contrastOnWhite(/color: (#[0-9a-f]{6});/.exec(box(rule, name))?.[1] as string)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('hides the fixed footer, which printToPDF draws over the tables, after its own rule', () => {
+    const fixed = report.indexOf('footer { position: fixed; bottom: -12mm;')
+    expect(fixed).toBeGreaterThan(-1)
+    expect(report.indexOf(' footer { display: none; }')).toBeGreaterThan(fixed)
+  })
+
+  it('a trial copy says so in its footer', () => {
+    const rule = pageRule(practiceReportHtml({ ...REPORT, licensedTo: null } as PracticeReport, 'darwin'))
+    expect(box(rule, 'bottom-left')).toContain('content: "AETERNA CRM · Free trial copy — not yet licensed · 1 December 2026";')
+  })
+
+  it('keeps a practice name’s quotes, backslashes, line breaks and tags inside its CSS string', () => {
+    const odd = 'Odd "Quote" \\ Back </style><b>x</b>\nLine'
+    const html = practiceReportHtml({ ...REPORT, practice: odd, licensedTo: odd } as PracticeReport, 'darwin')
+    const rule = pageRule(html)
+    const written = 'Odd \\"Quote\\" \\\\ Back \\3c /style>\\3c b>x\\3c /b> Line'
+    expect(box(rule, 'bottom-right')).toContain(`content: "${written} — practice report";`)
+    expect(box(rule, 'bottom-left')).toContain(`Licensed to ${written} · 1 December 2026";`)
+    // The style sheet ends once, where the page's own </style> is.
+    expect(html.split('</style>')).toHaveLength(2)
+  })
+
+  it('leaves the fixed footer and the margin boxes as they were off a Mac', () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      const html = practiceReportHtml(REPORT, platform)
+      expect(html).not.toMatch(/@bottom-(left|center|right)/)
+      expect(html).not.toContain('footer { display: none; }')
+    }
   })
 })
