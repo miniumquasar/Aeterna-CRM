@@ -161,6 +161,80 @@ describe('Settings → Backups', () => {
   })
 })
 
+describe('Settings → Backups → a backup file opened from Finder (P9.72i)', () => {
+  const realPlatform = document.documentElement.dataset.platform
+  afterEach(() => {
+    if (realPlatform === undefined) delete document.documentElement.dataset.platform
+    else document.documentElement.dataset.platform = realPlatform
+  })
+
+  /** What the section shows, in order: each heading and button, by its name. */
+  const outline = (root: HTMLElement): string[] =>
+    [...root.querySelectorAll('h2, h3, button, [role="alert"], [role="status"]')].map((e) => `${e.tagName.toLowerCase()}: ${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim()}`)
+
+  it('on Windows, without the marker, draws the section as before', async () => {
+    document.documentElement.dataset.platform = 'win32'
+    installBridge({ 'backup.status': () => ok(overview({ lastBackup: null, nextDue: null, settings: { automatic: false, time: '12:30', folder: null } })), 'backup.list': () => ok([]), 'recovery.status': () => ok(sheet()) })
+    const { container } = renderWithApp(<BackupsSection />)
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    expect(outline(container)).toMatchInlineSnapshot(`
+      [
+        "button: Back up now",
+        "button: Restore from a file…",
+        "button: Open the backup folder",
+        "h3: Automatic backups",
+        "button: ",
+        "h3: Where backups go",
+        "button: Choose a folder…",
+        "h3: Backups",
+        "button: Made",
+        "button: Holds",
+        "button: Size",
+        "button: Test",
+        "h2: No backups yet",
+        "h3: Recovery sheet",
+      ]
+    `)
+  })
+
+  const OPENED = 'AETERNA CRM backup - Test Practice LLP - 2026-12-01 12.30.aeterna'
+  const chosen = { token: 'tok-1', summary: { fileName: OPENED, createdAt: '2026-12-01T12:30:00.000Z', appVersion: '1.0.0', keyFingerprint: '4415-DECD', kind: 'automatic', clients: 412, documents: 0, documentsInFolder: 0, bytes: 2_250_000, ownKey: true } }
+
+  it('on a Mac offers the file by name, opening the restore dialog, whose file comes from the main process', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const bridge = installBridge({ 'backup.status': () => ok(overview({ openedFromFinder: { name: OPENED } })), 'backup.list': () => ok([]), 'recovery.status': () => ok(sheet()), 'backup.chooseFile': () => ok(chosen) })
+    renderWithApp(<BackupsSection />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: `Restore the backup you opened (${OPENED})` }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Restore from a backup')).toBeTruthy()
+    // The dialog's own Choose asks the main process, which answers with the held file and no dialog of its own (P9.72g).
+    await user.click(within(dialog).getByRole('button', { name: 'Choose a backup file…' }))
+    await waitFor(() => expect(callsTo(bridge, 'backup.chooseFile')).toHaveLength(1))
+    expect(await within(dialog).findByTitle(OPENED)).toBeTruthy()
+  })
+
+  it('shows nothing new on a normal visit, to a manager, or off a Mac', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    installBridge({ 'backup.status': () => ok(overview()), 'backup.list': () => ok([]), 'recovery.status': () => ok(sheet()) })
+    renderWithApp(<BackupsSection />)
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    expect(screen.queryByText(/Restore the backup you opened/)).toBeNull()
+    expect(screen.queryByText('You opened a backup file in Finder')).toBeNull()
+    cleanup()
+    installBridge({ 'backup.status': () => ok(overview({ canRestore: false, openedFromFinder: { name: OPENED } })), 'backup.list': () => ok([]), 'recovery.status': () => ok(sheet({ canPrint: false })) }, 'manager')
+    renderWithApp(<BackupsSection />)
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    expect(screen.queryByText(/Restore the backup you opened/)).toBeNull()
+    cleanup()
+    document.documentElement.dataset.platform = 'win32'
+    installBridge({ 'backup.status': () => ok(overview({ openedFromFinder: { name: OPENED } })), 'backup.list': () => ok([]), 'recovery.status': () => ok(sheet()) })
+    renderWithApp(<BackupsSection />)
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    expect(screen.queryByText(/Restore the backup you opened/)).toBeNull()
+  })
+})
+
 describe('Settings → Backups → The data folder', () => {
   const LOCAL = 'C:\\Users\\Pat\\AppData\\Roaming\\AETERNA CRM'
   const SHARE = '\\\\NAS01\\practice\\AETERNA CRM'

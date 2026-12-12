@@ -16,6 +16,11 @@
  * Every mutation that changes what the section shows invalidates through
  * BACKUP_QUERIES.
  *
+ * On a Mac only (lib/platform's isMac()), a backup file opened from Finder
+ * (backup.status's openedFromFinder, P9.72h) is offered to a partner by name:
+ * it opens the Restore from a file dialog, whose backup.chooseFile the main
+ * process answers with that file, without its own dialog (P9.72g, P9.72i).
+ *
  *   const b = useBackupsSection()
  *   if (b.state === 'ready') <BackupsSectionView {...b} />
  */
@@ -41,6 +46,7 @@ import {
   type ApiCallError,
 } from "@renderer/lib/api";
 import { formatDateTime, plural } from "@renderer/lib/format";
+import { isMac } from "@renderer/lib/platform";
 
 /** What a backup change makes stale: the overview, the list, and the database status banner's backup line. */
 export const BACKUP_QUERIES: readonly Channel[] = [
@@ -107,6 +113,8 @@ export interface BackupsSectionReady {
   restoreFileOpen: boolean;
   openRestoreFile: () => void;
   closeRestoreFile: () => void;
+  /** On a Mac, for a partner: the name of the backup file opened from Finder and waiting, or null (P9.72i). */
+  openedFromFinder: string | null;
 }
 
 export type BackupsSectionState =
@@ -287,5 +295,9 @@ export function useBackupsSection(): BackupsSectionState {
     restoreFileOpen,
     openRestoreFile: () => setRestoreFileOpen(true),
     closeRestoreFile: () => setRestoreFileOpen(false),
+    openedFromFinder:
+      isMac() && o.canRestore && o.openedFromFinder
+        ? o.openedFromFinder.name
+        : null,
   };
 }

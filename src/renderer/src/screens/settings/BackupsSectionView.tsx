@@ -2,7 +2,8 @@
  * Settings → Backups, drawn: where the backups stand (the last and the next,
  * how many are kept), Back up now, the daily schedule, the backup folder
  * (another drive recommended), every backup with Test, Restore and Delete, a
- * restore waiting for the next start, and the recovery sheet. Visual only
+ * restore waiting for the next start, the recovery sheet, and on a Mac a
+ * backup file opened from Finder, offered for restore (P9.72i). Visual only
  * (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything it shows and
  * does comes from useBackupsSection(). Owned by the backup domain.
  */
@@ -106,6 +107,7 @@ export function BackupsSectionView({
   restoreFileOpen,
   openRestoreFile,
   closeRestoreFile,
+  openedFromFinder,
 }: BackupsSectionReady): JSX.Element {
   const s = o.settings;
   return (
@@ -176,6 +178,26 @@ export function BackupsSectionView({
         {activity && <BackupProgress activity={activity} />}
       </div>
 
+      {openedFromFinder && (
+        <Banner
+          tone="accent"
+          icon={ArchiveRestore}
+          label="A backup file you opened"
+          title="You opened a backup file in Finder"
+          body="Restoring it asks for your password, checks the file, and swaps it in when AETERNA CRM next starts. The database as it is now is kept as a safety copy."
+          actions={
+            <GlassButton
+              size="sm"
+              variant="primary"
+              icon={ArchiveRestore}
+              disabled={busy}
+              onClick={openRestoreFile}
+            >
+              {`Restore the backup you opened (${openedFromFinder})`}
+            </GlassButton>
+          }
+        />
+      )}
       {o.pendingRestore && (
         <Banner
           tone="accent"
