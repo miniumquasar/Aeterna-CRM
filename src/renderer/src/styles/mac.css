@@ -248,9 +248,9 @@ html[data-platform='darwin'][data-differentiate='true'] .bg-info-soft.rounded-fu
 /*
  * Changes of screen (P9.74v, with P9.74j): on a Mac the router starts a view transition typed 'route', and the old
  * screen cross-fades into the new one over 180 ms. The whole page is the one snapshot (a named page area would lose its
- * glass's backdrop blur in its own snapshot); the title bar and sidebar are the same in both, so only the page area
- * visibly changes. index.css's 240 ms stays for the theme's cross-fade. Off under reduced motion, the app's or the
- * computer's, when the router starts none either.
+ * glass's backdrop blur in its own snapshot); the title bar and sidebar are in the same snapshot, so the sidebar's
+ * selected item cross-fades with the page. index.css's 240 ms stays for the theme's cross-fade. Off under reduced
+ * motion, the app's or the computer's, when the router starts none either.
  */
 @media (prefers-reduced-motion: no-preference) {
   html[data-platform='darwin']:not([data-motion='reduce']):active-view-transition-type(route)::view-transition-old(root),

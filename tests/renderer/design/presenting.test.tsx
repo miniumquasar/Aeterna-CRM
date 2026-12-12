@@ -92,7 +92,10 @@ afterEach(() => {
 describe('presenting mode off a Mac (P9.74k)', () => {
   it.each([['win32'], ['linux'], [undefined]])('never sets the attribute or turns on, and adds no display listener (%s)', (platform) => {
     if (platform) root.dataset.platform = platform
+    // Each on its own, so a missing guard in either can't be hidden by the other undoing it (P9.74y).
     setPresenting(true)
+    expect(root.hasAttribute('data-presenting')).toBe(false)
+    expect(isPresenting()).toBe(false)
     togglePresenting()
     expect(root.hasAttribute('data-presenting')).toBe(false)
     expect(isPresenting()).toBe(false)
@@ -257,6 +260,10 @@ describe('the title bar off a Mac (P9.74l)', () => {
     fireEvent.keyDown(window, { key: 'P', ctrlKey: true, shiftKey: true })
     expect(isPresenting()).toBe(false)
     expect(root.hasAttribute('data-presenting')).toBe(false)
+    // The bar starts no display watch, so a second display brings no offer (P9.74y).
+    act(() => displays.change(true))
+    expect(added).not.toHaveBeenCalled()
+    expect(toasts()).toEqual([])
   })
 })
 
