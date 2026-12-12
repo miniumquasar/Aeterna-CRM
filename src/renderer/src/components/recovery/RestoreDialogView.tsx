@@ -2,11 +2,11 @@
  * Restoring from a backup file anywhere, drawn: choose the file, see what it
  * holds, type the key from its recovery sheet when this PC's key doesn't open
  * it, then restore; then the restore ready (Settings) or the app restarting
- * (a new PC). Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1):
+ * (a new PC); on a Mac, a note while the battery is low (P9.72l). Visual only (CLAUDE.md, State Separation; 03_UI_Spec §7.1):
  * everything it shows and does comes from useRestoreDialog(). Owned by the
  * backup domain.
  */
-import { ArchiveRestore, CircleCheck, FileArchive, FolderOpen, RotateCcw } from 'lucide-react'
+import { ArchiveRestore, BatteryLow, CircleCheck, FileArchive, FolderOpen, RotateCcw } from 'lucide-react'
 import { formatDateTime, plural } from '../../lib/format'
 import { GlassButton, GlassModal, Loading, Reference } from '../ui'
 import { formatBytes } from '../system/format'
@@ -32,7 +32,8 @@ export function RestoreDialogView({
   restoring,
   chooseFile,
   submit,
-  close
+  close,
+  batteryLow
 }: RestoreDialogViewProps): JSX.Element {
   const s = chosen?.summary
   const footer = done ? (
@@ -94,6 +95,12 @@ export function RestoreDialogView({
         )
       ) : (
         <div className="flex flex-col gap-5 pb-2">
+          {batteryLow && (
+            <p role="note" className="flex items-center gap-2 text-[13px] leading-5 text-fg-muted">
+              <BatteryLow size={16} strokeWidth={1.8} className="shrink-0 text-warning" aria-hidden />
+              Your Mac’s battery is low. Connect the charger before a long restore.
+            </p>
+          )}
           {!chosen ? (
             <div className="flex flex-col items-start gap-3">
               <p className="text-[13px] leading-5 text-fg-muted">

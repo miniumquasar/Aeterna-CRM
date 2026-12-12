@@ -18,6 +18,9 @@
  * the problem. Closing starts the dialog afresh, except while the restore
  * runs or the app restarts.
  *
+ * On a Mac only, a battery under 20 % and not charging (useBattery) puts a
+ * note in the dialog before the restore; nothing is blocked (M-077, P9.72l).
+ *
  *   const dialog = useRestoreDialog({ mode, onClose, onPrepared })
  *   <RestoreDialogView open={open} mode={mode} {...dialog} />
  */
@@ -26,6 +29,7 @@ import type { ChosenBackupFile, RestorePrepared } from '@shared/contracts/backup
 import { parseRecoveryKey } from '@shared/domain/recovery'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { ApiCallError, errorMessage, useApiMutation } from '@renderer/lib/api'
+import { useBattery } from '@renderer/lib/useBattery'
 import { BACKUP_QUERIES } from '@renderer/screens/settings/useBackupsSection'
 import { emptyRecoveryGroups, recoveryText } from './RecoveryKeyInput'
 
@@ -68,6 +72,8 @@ export interface RestoreDialogState {
   submit: () => void
   /** Closes the dialog and starts it afresh; does nothing while the restore runs or the app restarts. */
   close: () => void
+  /** On a Mac, the battery is under 20 % and not charging: a note says so before the restore; false everywhere else (P9.72l). */
+  batteryLow: boolean
 }
 
 /** The group a refusal of the key names ('group4' → 4), or null. */
@@ -93,6 +99,7 @@ export function useRestoreDialog({ mode, onClose, onPrepared }: RestoreDialogOpt
     onError: (err) => setProblem(err.message)
   })
   const restore = useApiMutation('backup.restoreFile', { invalidates: BACKUP_QUERIES })
+  const battery = useBattery()
 
   const close = (): void => {
     if (restore.isPending || done?.restarting) return
@@ -146,6 +153,7 @@ export function useRestoreDialog({ mode, onClose, onPrepared }: RestoreDialogOpt
     restoring: restore.isPending,
     chooseFile: () => choose.mutate(undefined),
     submit: () => void submit(),
-    close
+    close,
+    batteryLow: battery.low
   }
 }

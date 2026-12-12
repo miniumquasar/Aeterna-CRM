@@ -272,6 +272,45 @@ describe('Settings → Backups → a low battery on a Mac (P9.72k)', () => {
   })
 })
 
+describe('Restore from a file → a low battery on a Mac (P9.72l)', () => {
+  const realPlatform = document.documentElement.dataset.platform
+  const nav = navigator as Navigator & { getBattery?: unknown }
+  afterEach(() => {
+    delete nav.getBattery
+    if (realPlatform === undefined) delete document.documentElement.dataset.platform
+    else document.documentElement.dataset.platform = realPlatform
+  })
+  const NOTE = 'Your Mac’s battery is low. Connect the charger before a long restore.'
+  const chosen = { token: 'tok-2', summary: { fileName: 'AETERNA CRM backup - Test Practice LLP - 2026-12-02 12.30.aeterna', createdAt: '2026-12-02T12:30:00.000Z', appVersion: '1.0.0', keyFingerprint: '4415-DECD', kind: 'automatic', clients: 412, documents: 0, documentsInFolder: 0, bytes: 2_250_000, ownKey: true } }
+  const openDialog = async (platform: string) => {
+    document.documentElement.dataset.platform = platform
+    const getBattery = vi.fn(() => Promise.resolve({ level: 0.08, charging: false, addEventListener: () => undefined, removeEventListener: () => undefined }))
+    nav.getBattery = getBattery
+    const bridge = installBridge({ 'backup.status': () => ok(overview()), 'backup.list': () => ok([]), 'recovery.status': () => ok(sheet()), 'backup.chooseFile': () => ok(chosen) })
+    renderWithApp(<BackupsSection />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Restore from a file…' }))
+    return { dialog: await screen.findByRole('dialog'), user, bridge, getBattery }
+  }
+
+  it('on a Mac says so in the dialog, before and after choosing the file, and blocks nothing', async () => {
+    const { dialog, user, bridge } = await openDialog('darwin')
+    expect(await within(dialog).findByText(NOTE)).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Choose a backup file…' }))
+    await waitFor(() => expect(callsTo(bridge, 'backup.chooseFile')).toHaveLength(1))
+    expect(await within(dialog).findByTitle(chosen.summary.fileName)).toBeTruthy()
+    expect(within(dialog).getByText(NOTE)).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Prepare the restore' }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('never shows the note off a Mac, nor asks for the battery', async () => {
+    const { dialog, getBattery } = await openDialog('win32')
+    expect(within(dialog).getByText('Choose a backup file…')).toBeTruthy()
+    expect(within(dialog).queryByText(NOTE)).toBeNull()
+    expect(getBattery).not.toHaveBeenCalled()
+  })
+})
+
 describe('Settings → Backups → The data folder', () => {
   const LOCAL = 'C:\\Users\\Pat\\AppData\\Roaming\\AETERNA CRM'
   const SHARE = '\\\\NAS01\\practice\\AETERNA CRM'
