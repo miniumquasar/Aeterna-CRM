@@ -45,6 +45,13 @@ export interface ApiEvents {
   'menu.goTo': { route: 'about' | 'settings' | 'home' | 'clients' | 'deadlines' | 'calendar' | 'tasks' | 'activity' }
   /** The menu's Go to… item was chosen: the shell opens the command palette. */
   'menu.openGoTo': { at: string }
+  /**
+   * Sent on a Mac only: a link the app follows asked for a screen (P9.72e; OD-142, M-109). aeterna-crm://client/<n>
+   * asks for that client's file ({ clientId }), aeterna-crm://deadline/<n> for that deadline ({ deadlineId }), and a
+   * backup file opened from Finder for Settings → Backups ({ section: 'backups' }). The shell opens it only while
+   * someone is signed in, its role rules applying as for any other way there; it reads and writes nothing.
+   */
+  'app.openRequested': { route: 'clientFile' | 'deadlines' | 'settings'; params: Record<string, string | number> | null }
   // ── end menu ──────────────────────────────────────────────────────────────
 
   // ── backup ────────────────────────────────────────────────────────────────
@@ -133,6 +140,7 @@ const EVENT_NAMES = {
   // ── menu ──
   'menu.goTo': true,
   'menu.openGoTo': true,
+  'app.openRequested': true,
   // ── end menu ──
 
   // ── backup ──
