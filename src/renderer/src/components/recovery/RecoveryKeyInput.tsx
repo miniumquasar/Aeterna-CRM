@@ -11,11 +11,16 @@
  *   … parseRecoveryKey(groups.join(''))
  *
  * Owned by the backup domain; the unlock page and restore use it.
+ *
+ * On a Mac each box carries data-secure-entry, so the preload turns Secure
+ * Keyboard Entry on while one has the cursor (block 9I, P9.73p, M-032). The
+ * attribute does nothing in the page; elsewhere it isn't there.
  */
 import { useId, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Check } from 'lucide-react'
 import { RECOVERY_GROUPS, RECOVERY_GROUP_LENGTH, checkRecoveryGroup, normaliseRecoveryText, recoverySymbol } from '@shared/domain/recovery'
 import { cx } from '../../lib/cx'
+import { isMac } from '../../lib/platform'
 
 export const emptyRecoveryGroups = (): string[] => Array.from({ length: RECOVERY_GROUPS }, () => '')
 
@@ -55,6 +60,7 @@ export function recoveryKeyStatus(groups: readonly string[]): { tone: 'muted' | 
 
 export function RecoveryKeyInput({ groups, onChange, error, label = 'Key from the recovery sheet', hint, disabled = false, firstFocus = false, onSubmit }: RecoveryKeyInputProps): JSX.Element {
   const id = useId()
+  const secureEntry = isMac() ? '' : undefined
   const boxes = useRef<Array<HTMLInputElement | null>>([])
   const focus = (i: number): void => {
     const el = boxes.current[Math.max(0, Math.min(RECOVERY_GROUPS - 1, i))]
@@ -145,6 +151,7 @@ export function RecoveryKeyInput({ groups, onChange, error, label = 'Key from th
                   aria-label={`Group ${i + 1} of ${RECOVERY_GROUPS}`}
                   aria-invalid={bad || undefined}
                   data-autofocus={(firstFocus && i === 0) || undefined}
+                  data-secure-entry={secureEntry}
                   autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="characters"

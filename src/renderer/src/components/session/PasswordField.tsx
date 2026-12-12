@@ -3,6 +3,10 @@
  * Show / Hide button, a note when Caps Lock is on, and (for a new password)
  * a strength guide. Used by sign-in, setup, Your sign-in, People and the
  * password re-entry dialog. Owned by the auth domain.
+ *
+ * On a Mac the box carries data-secure-entry, shown or hidden, so the preload
+ * turns Secure Keyboard Entry on while it has the cursor (block 9I, P9.73p,
+ * M-032). The attribute does nothing in the page; elsewhere it isn't there.
  */
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { ArrowBigUpDash, Eye, EyeOff } from 'lucide-react'
@@ -10,6 +14,7 @@ import type { PasswordContext } from '@shared/contracts/auth'
 import { passwordStrength } from '@shared/domain/auth'
 import { Field, GlassButton, TextInput } from '../ui'
 import { cx } from '../../lib/cx'
+import { isMac } from '../../lib/platform'
 
 export interface PasswordFieldProps {
   label: ReactNode
@@ -73,6 +78,7 @@ export function PasswordField({
         onBlur={() => setCapsLock(false)}
         autoComplete={autoComplete}
         data-autofocus={firstFocus || undefined}
+        data-secure-entry={isMac() ? '' : undefined}
         spellCheck={false}
         autoCapitalize="off"
         aria-describedby={describedBy}
