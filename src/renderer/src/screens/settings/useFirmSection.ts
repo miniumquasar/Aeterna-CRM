@@ -21,7 +21,8 @@
  *    changes, and any other refusal shows as a toast;
  *  - whether anything differs from what is saved (Save waits for it), Undo
  *    changes back to what is saved, when the details were last changed, and
- *    Practice details.
+ *    Practice details; on a Mac, the window's close button shows its unsaved
+ *    dot while anything differs (useDocumentEdited, P9.73r).
  * Save invalidates through FIRM_QUERIES. The fields and their labels come
  * from `@shared/domain/auth`; the checks and the request from FirmFields, as
  * the wizard's Firm details step uses them.
@@ -37,6 +38,7 @@ import { formatInstant } from '@shared/domain/dates'
 import type { Channel } from '@shared/ipc/contract'
 import { toast } from '@renderer/stores/toast'
 import { useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { useDocumentEdited } from '@renderer/lib/useDocumentEdited'
 import { navigate } from '@renderer/stores/router'
 import { firmInput, firmProblem, firmValues, type FirmValues } from '@renderer/screens/auth/firm/FirmFields'
 
@@ -153,6 +155,10 @@ export function useFirmForm(view: FirmView): FirmFormState {
     }
   })
 
+  const dirty = FIRM_FIELDS.some((f) => values[f].trim() !== saved[f].trim())
+  // On a Mac, the close button's dot while the form differs from what is saved (P9.73r, M-097).
+  useDocumentEdited(dirty)
+
   return {
     groups: GROUPS,
     values,
@@ -163,7 +169,7 @@ export function useFirmForm(view: FirmView): FirmFormState {
     touched,
     blur: (f) => setTouched((t) => new Set(t).add(f)),
     serverError,
-    dirty: FIRM_FIELDS.some((f) => values[f].trim() !== saved[f].trim()),
+    dirty,
     undo: () => {
       setValues(saved)
       setServerError(null)

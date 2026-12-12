@@ -6,15 +6,20 @@
  * or the screen goes; the VAT return dialog passes its unsaved state. Off a
  * Mac (win32, linux, or before the platform is set) the hook never calls the
  * channel, so the Windows app is exactly as it was.
+ * P9.73r: Settings → Firm details passes whether its form differs from what
+ * is saved, so a change shows the dot and Undo changes takes it away.
  * Made-up data only.
  */
+import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, renderHook, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CivilDate } from '@shared/domain/dates'
 import type { HmrcVatReturnForm } from '@shared/contracts/hmrc'
 import { useDocumentEdited } from '@renderer/lib/useDocumentEdited'
 import { VatReturnDialog } from '@renderer/screens/hmrc/vat/VatReturnDialog'
+import { useFirmForm } from '@renderer/screens/settings/useFirmSection'
 import { callsTo, installBridge, ok, PARTNER, renderWithApp, type FakeBridge } from '../clients/kit'
 
 type Platform = 'darwin' | 'win32' | 'linux' | undefined
@@ -124,5 +129,42 @@ describe('the VAT return passes its unsaved state (P9.73q)', () => {
     await typeABox()
     await Promise.resolve()
     expect(edits(bridge)).toEqual([])
+  })
+})
+
+// ── Settings → Firm details ──────────────────────────────────────────────────
+
+function withQueries({ children }: { children: ReactNode }): JSX.Element {
+  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+}
+
+/** The firm form, nothing saved yet: a name typed, then Undo changes, then the section goes. */
+async function changeTheFirm(bridge: FakeBridge, mac: boolean): Promise<void> {
+  const form = renderHook(() => useFirmForm({ details: null, warnings: {}, canEdit: true }), { wrapper: withQueries })
+  expect(form.result.current.dirty).toBe(false)
+  act(() => form.result.current.change('name', 'Alder & Birch LLP'))
+  expect(form.result.current.dirty).toBe(true)
+  if (mac) await waitFor(() => expect(edits(bridge)).toEqual([{ edited: true }]))
+  act(() => form.result.current.undo())
+  expect(form.result.current.dirty).toBe(false)
+  if (mac) await waitFor(() => expect(edits(bridge)).toEqual([{ edited: true }, { edited: false }]))
+  act(() => form.result.current.change('name', 'Alder & Birch'))
+  form.unmount()
+}
+
+describe('the firm settings pass their unsaved state (P9.73r)', () => {
+  it('on a Mac, a change shows the dot, Undo changes takes it away, and leaving the section does too', async () => {
+    setPlatform('darwin')
+    const bridge = installBridge({ 'system.documentEdited': (req) => ok(req) })
+    await changeTheFirm(bridge, true)
+    await waitFor(() => expect(edits(bridge)).toEqual([{ edited: true }, { edited: false }, { edited: true }, { edited: false }]))
+  })
+
+  it.each(OFF_A_MAC)('with data-platform %s, nothing is called', async (platform) => {
+    setPlatform(platform)
+    const bridge = installBridge({})
+    await changeTheFirm(bridge, false)
+    await Promise.resolve()
+    expect(bridge.calls).toEqual([])
   })
 })
