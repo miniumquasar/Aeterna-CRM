@@ -1092,11 +1092,11 @@ How the HMRC integration (`07_Onboarding_Corrections.md` Part C, §30) and the y
 
 ### 9a.3 The VAT return's approval and declaration steps
 
-The VAT return dialog (`02_AppFlow.md` §13.6; 07 §30.3; `hmrc/vat/VatReturnView.tsx`, from `useVatReturn()`) is a `GlassModal` that moves through steps; the steps are `VatReturnStep` (`hmrc/vat/useVatReturn.ts:59`). Two steps exist because the declaration HMRC requires states that the client approved the figures (OD-51).
+The VAT return dialog (`02_AppFlow.md` §13.6; 07 §30.3; `hmrc/vat/VatReturnView.tsx`, from `useVatReturn()`) is a `GlassModal` that moves through steps; the steps are `VatReturnStep` (`hmrc/vat/useVatReturn.ts:66` *(12 Dec 2026, pass 358, B4-RB4-RR-1)* Was: `:59`). Two steps exist because the declaration HMRC requires states that the client approved the figures (OD-51).
 
 | Step | Shows | Moves on when | Status |
 |---|---|---|---|
-| Client's approval | "When and how the client approved these figures. The declaration says they did." Three `Field`s: **The client approved the figures on** (`DateInput`, not after today, required); **How they approved them** (`Select`: Email, Signed the printout, In a meeting, By phone, Other, `useVatReturn.ts:91`; *Other* adds **In your words**, required); **The approval, from the client file** (optional, a document on the client file). Errors sit under their field | Every required field is valid | Current |
+| Client's approval | "When and how the client approved these figures. The declaration says they did." Three `Field`s: **The client approved the figures on** (`DateInput`, not after today, required); **How they approved them** (`Select`: Email, Signed the printout, In a meeting, By phone, Other, `useVatReturn.ts:98` *(12 Dec 2026, pass 358, B4-RB4-RR-1)* Was: `:91`; *Other* adds **In your words**, required); **The approval, from the client file** (optional, a document on the client file). Errors sit under their field | Every required field is valid | Current |
 | Declaration | A `GlassPanel` summary (net VAT as `<Amount>`, "Client approved {date} · {how}"), the agent services account the return is filed under (a `Select` when there are several; a danger line when none is connected), and the agent declaration of 07 §25.4 verbatim as the label of a `Checkbox`. **Submit to HMRC** is a `WriteButton`, enabled only once the tick is given (07 §30.3 calls it **Submit**). Staff see the figures and "A manager or a partner files the return…" instead (OD-36) | The tick is given and **Submit to HMRC** pressed | Current |
 | Confirm it's you | "Enter your password again to file the return." (manager or partner) | The password is confirmed; then "Sending the return to HMRC…", which cannot be cancelled | Current |
 
