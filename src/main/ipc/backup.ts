@@ -26,6 +26,7 @@ import type { Actor } from '@shared/domain/roles'
 import { recordChange, type SystemActor } from '../access/audit'
 import { completeSubject, notify } from '../access/notify'
 import { requirePartnerToDelete, requireRole } from '../access/policy'
+import { openedBackup } from '../app/app-links'
 import { dataPaths } from '../app/paths'
 import { registerPersonLinkCheck, registerSetupProbe, requireRecentReauth } from '../auth'
 import { hasUsers } from '../auth/service'
@@ -133,6 +134,17 @@ function overviewFor(ctx: HandlerContext, actor: Actor): BackupOverview {
   return r.ok ? backupOverview(ctx.db, actor, r.env, ctx.now()) : unavailableOverview(ctx.db, actor, r.reason)
 }
 
+/**
+ * On a Mac, adds the backup file opened from Finder while it is held (P9.72g,
+ * P9.72h): its name only, the path stays here. It is read, not taken, so the
+ * restore's backup.chooseFile still finds it; off a Mac the answer is today's.
+ */
+function withOpenedFromFinder(overview: BackupOverview): BackupOverview {
+  if (process.platform !== 'darwin') return overview
+  const held = openedBackup()
+  return held ? { ...overview, openedFromFinder: { name: held.name } } : overview
+}
+
 function prepared(staged: StagedRestore, restarting: boolean): RestorePrepared {
   return { pending: staged.pending, documentsToRestore: staged.documents.toRestore, warnings: staged.warnings, restarting }
 }
@@ -209,7 +221,7 @@ export function registerBackupHandlers(): void {
 
   // ── Backups ───────────────────────────────────────────────────────────────
 
-  handle('backup.status', (_req, ctx) => overviewFor(ctx, requireRole(ctx.actor, 'manager', 'see the backups')))
+  handle('backup.status', (_req, ctx) => withOpenedFromFinder(overviewFor(ctx, requireRole(ctx.actor, 'manager', 'see the backups'))))
 
   handle('backup.list', (_req, ctx) => {
     requireRole(ctx.actor, 'manager', 'see the backups')

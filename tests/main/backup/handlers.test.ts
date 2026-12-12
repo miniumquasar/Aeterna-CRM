@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { recoveryGroups } from '@shared/domain/recovery'
+import { holdOpenedBackup, takeOpenedBackup } from '@main/app/app-links'
 import { addStartupNotice, clearStartupNotices } from '@main/app/notices'
 import { personLinks, resetPersonLinkChecks } from '@main/auth/person-links'
 import { clearAllReauth } from '@main/auth/reauth'
@@ -409,5 +410,43 @@ describe('unlocking and the system channels', () => {
     expect(await ipc.ok('backup.list', undefined)).toEqual([])
     expect(await ipc.call('backup.create', undefined)).toMatchObject({ ok: false, error: { code: 'unavailable' } })
     expect(await ipc.ok('recovery.status', undefined)).toMatchObject({ needed: false, fingerprint: null })
+  })
+})
+
+describe('a backup file opened from Finder, in backup.status (P9.72h)', () => {
+  const realPlatform = process.platform
+  const onPlatform = (platform: string): void => {
+    Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+  }
+  afterEach(() => {
+    onPlatform(realPlatform)
+    takeOpenedBackup(Date.now(), 'darwin')
+  })
+
+  it('on a Mac says by name that one is waiting, read not taken, and says nothing once it is taken', async () => {
+    onPlatform('darwin')
+    const k = kit()
+    k.ipc.signInAs('manager')
+    const before = await k.ipc.ok('backup.status', undefined)
+    expect('openedFromFinder' in before).toBe(false)
+    holdOpenedBackup('/Users/someone/Downloads/AETERNA backup.aeterna')
+    expect((await k.ipc.ok('backup.status', undefined)).openedFromFinder).toEqual({ name: 'AETERNA backup.aeterna' })
+    // Reading it again finds it still: only the restore's backup.chooseFile takes it.
+    const again = await k.ipc.ok('backup.status', undefined)
+    expect(again.openedFromFinder).toEqual({ name: 'AETERNA backup.aeterna' })
+    expect(JSON.stringify(again)).not.toContain('/Users/someone')
+    expect(takeOpenedBackup()).toMatchObject({ name: 'AETERNA backup.aeterna' })
+    expect('openedFromFinder' in (await k.ipc.ok('backup.status', undefined))).toBe(false)
+  })
+
+  it('on Windows answers exactly as today, whatever is held', async () => {
+    onPlatform('win32')
+    const k = kit()
+    k.ipc.signInAs('manager')
+    const today = await k.ipc.ok('backup.status', undefined)
+    holdOpenedBackup('C:\\Users\\someone\\AETERNA backup.aeterna')
+    const held = await k.ipc.ok('backup.status', undefined)
+    expect(held).toEqual(today)
+    expect('openedFromFinder' in held).toBe(false)
   })
 })

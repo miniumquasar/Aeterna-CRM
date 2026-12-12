@@ -131,6 +131,12 @@ export interface BackupOverview {
   pendingRestore: PendingRestore | null
   /** Partners delete and restore backups. */
   canRestore: boolean
+  /**
+   * On a Mac only: a backup file opened from Finder is waiting (P9.72g), by
+   * its name. The Backups section reads it on mount and offers to restore it;
+   * absent everywhere else, and once the file is taken or ten minutes pass (P9.72h).
+   */
+  openedFromFinder?: { name: string }
 }
 
 export interface BackupMade {
