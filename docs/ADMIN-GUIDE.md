@@ -2,7 +2,7 @@
 
 For the partner or manager who looks after the practice's installation: people and roles, backups and the recovery sheet, the vault, the licence, email, the Companies House key, the HMRC connection, security and moving to a new computer. Everyday use is in [USER-GUIDE.md](USER-GUIDE.md); installing and upgrading in [INSTALLING.md](INSTALLING.md); the HMRC connection in full in [HMRC.md](HMRC.md).
 
-> **On a Mac.** This guide is written for Windows. Where it says your Windows account, `%APPDATA%` or a PC, a Mac has your account on the Mac, `~/Library/Application Support` and the Mac itself. What differs on a Mac (installing, the first open, the keychain question after an update, where the data is kept and uninstalling) is in [INSTALLING.md](INSTALLING.md), *On a Mac*. This guide's own Mac wording will follow.
+> **On a Mac.** This guide is written for Windows. Where it says your Windows account, `%APPDATA%` or a PC, a Mac has your account on the Mac, `~/Library/Application Support` and the Mac itself. What differs on a Mac (installing, the first open, the keychain question after an update, where the data is kept and uninstalling) is in [INSTALLING.md](INSTALLING.md), *On a Mac*. What a Mac adds for whoever looks after the installation (FileVault, traces of opened documents, Apple Intelligence, Time Machine, moving to a new Mac, removing the app's data, the network folder) is in §12.
 
 ## 1. Roles
 
@@ -146,7 +146,7 @@ Data issues (a reference that fails its check, an import finding, an AML check o
 1. Make a backup on the old computer onto a drive you can carry (or into the old PC's backup folder in a cloud folder), and have the recovery sheet to hand. Restore into the new computer's own data folder, never into a synced folder, and give the new computer its own backup folder: one backup folder per PC.
 2. Install AETERNA CRM on the new computer and choose *Restore from a backup* on the setup wizard's first screen. Point it at the backup and type the key from the sheet.
 3. Enter the licence key (and paste its HMRC block in Settings → HMRC), the Companies House key (if the backup is older than the key) and the email provider's details if any. HMRC's sign-in is kept on each PC, so a partner connects to HMRC again on the new one ([HMRC.md](HMRC.md) §2).
-4. Once the new computer is working, uninstall from the old one and tick *Also remove my data*.
+4. Once the new computer is working, uninstall from the old one and tick *Also remove my data*. On a Mac, see §12, *Moving to a new Mac* and *Removing AETERNA CRM's data from a Mac*.
 
 ## 10a. The practice's data in a shared network folder, one PC at a time
 
@@ -213,3 +213,82 @@ The practice's own data protection impact assessment for this way can start from
 ## 11. Getting help
 
 About and help (the foot of the sidebar) writes a support email with this copy's version and system for your mail app; or info@bitopi.co.uk and 07555 221010. Leave clients' details out — support doesn't need them. If the app can't start, the message says which step failed; the start-up log is `%APPDATA%\AETERNA CRM\logs\startup.log`. When the app stopped because the data folder is a link into a sync folder, or is inside one, that stop's log is `%LOCALAPPDATA%\AETERNA CRM\logs\startup.log` instead (§3a).
+
+## 12. On a Mac
+
+Everything in this section is on a Mac only. On Windows the app is exactly as the rest of this guide describes it. Everyday use on a Mac is in [USER-GUIDE.md](USER-GUIDE.md) §11.
+
+### Disk encryption and FileVault
+
+The internal disk of an Apple-silicon Mac is always encrypted by the hardware, beneath the app's own encryption of the database. FileVault adds the Mac's login password to that: with it on, the disk stays locked until someone signs in to the Mac. Without it, whoever has the Mac may be able to read what is kept outside the practice's encrypted database, such as exports, saved PDFs and opened copies of documents.
+
+Security → Overview has a **Disk encryption** tile on a Mac. It reads *In order* when FileVault is on, and *Needs a look* when it is off, with where to turn it on (System Settings → Privacy & Security). When the app can't read it (an account that isn't an administrator may not be told), the tile says *Couldn't be read* and asks for no look; check FileVault in System Settings yourself. The app reads it once a run and never changes it. Turn FileVault on for every Mac that holds the practice's data.
+
+### Where opened documents leave traces
+
+Opening a stored document makes a decrypted, read-only copy in a private temporary folder whose name has no client's name in it, and removes it half an hour later. Dragging a document out hands over the same kind of copy. **Open to edit** keeps its copy until it is filed back or discarded; one left for more than a day is removed at the app's next start.
+
+Other parts of macOS can still keep a note of a copy while it exists, and the app can't clear them:
+
+- the app that opened it (Preview, Word, Pages) lists it under **File → Open Recent**;
+- the Apple menu's **Recent Items** lists it;
+- Quick Look may keep a small picture of it;
+- Preview may reopen it at its next start.
+
+To clear the lists, choose **Clear Menu** at the foot of File → Open Recent in that app, and of Apple menu → Recent Items. A copy dragged into a Finder folder or a Mail message, or saved elsewhere from Preview, is an ordinary file from then on: delete it when it is no longer needed.
+
+When a recovery sheet, a vault sheet, an invoice, a report or another file the app saves goes into a folder a sync program keeps (iCloud Drive, Dropbox and the like), the app warns first that a copy will leave this Mac, or *may* for Desktop and Documents, which iCloud Drive keeps only when its *Desktop & Documents Folders* setting is on. Choose **Choose another place** unless that is wanted.
+
+### Apple Intelligence, Siri and suggestions
+
+The app gives Apple Intelligence nothing: the right-click menu has local entries only (spelling, cut, copy, paste, select all), the app menu has no Services, and there is no Look Up, Share, Speech or Writing Tools in the app's own menus. The optional assistant runs on this Mac through Ollama, never through Apple.
+
+macOS may still offer things of its own that the app can't turn off: Writing Tools or AutoFill in the Edit menu, or Look Up on a force click. Don't use them on clients' details. What macOS adds is recorded in the Mac checklist (RELEASING §3b, lines 32 and 33).
+
+From macOS 27.2, Apple's settings have a list of apps to keep out of Siri, Search and suggestions (Excluded Apps). Adding AETERNA CRM there keeps it out of them. This setting hasn't yet been checked on a Mac with the app.
+
+### Time Machine
+
+If the Mac backs up with Time Machine, it copies the app's data folder (`~/Library/Application Support/AETERNA CRM`) with everything else. That copy stays encrypted, and its key file stays wrapped by this Mac's keychain, so the copy alone doesn't open the data. Time Machine is a second safety net, not a replacement for the app's own backups and the recovery sheet. To bring the practice back, restore one of the app's own backups (§3). If you ever put the data folder back from Time Machine, quit AETERNA CRM first.
+
+### Backups from a Mac
+
+- **A card, an external drive or a network folder.** A backup that fails there says why in plain words: the drive is full; the drive or network folder was removed or stopped answering; the drive is read-only. Eject a card or drive in Finder before unplugging it.
+- **Battery and sleep.** Below 20 % and not charging, Settings → Backups and the restore window ask for the charger first; nothing is stopped. During a backup the Mac doesn't go to sleep by itself, but closing the lid isn't stopped: keep it open.
+- **The backup folder and macOS's questions.** When the app first uses a folder in Documents, Desktop or Downloads, on a removable drive or on a network share, macOS may ask whether it may, with the app's own reason. Allow it, or the folder can't be used.
+
+### Importing a workbook from a Mac
+
+The open window says to choose the workbook saved as an Excel workbook (.xlsx). A workbook saved in Excel's 1904 date system imports its date cells correctly. Excel's lock file (a name starting `~$`) is refused with "That is Excel's lock file; choose the workbook itself.", and a Numbers file with "That is a Numbers file. Export it from Numbers as an Excel workbook first, then choose that." During the import the Mac doesn't go to sleep by itself, and a low battery shows the same note as for a backup.
+
+### The assistant on a Mac
+
+On a Mac with more than 32 GB of memory, Settings → Assistant says how much it has and suggests a larger model (qwen2.5:32b, about 20 GB) that gives fuller answers more slowly. It is advice only: nothing is chosen or downloaded, and every PC in the practice uses the one model chosen there, so choose a larger one only if each has the memory.
+
+### Moving to a new Mac
+
+Move the practice with a backup and the recovery sheet (§10), never by copying the keychain or the data folder by hand. On macOS 26.4 and later a copied login keychain may not open on another Mac at all, and the key file is wrapped for the old Mac's keychain, so the recovery sheet is the dependable way in. Then:
+
+- **Migration Assistant** or a Time Machine restore may bring the data folder across with your account. If the app can't open its key there, it asks for the recovery sheet.
+- **The HMRC device id.** HMRC asks each device to send its own id. When the app finds that its HMRC device id was made on another Mac (brought across with your account's files), it makes a new one, once, and notes it in the log. A macOS update is expected to keep the id; the Mac checklist confirms it.
+- **The licence and HMRC.** Enter the licence key on the new Mac, and a partner connects to HMRC again there (§10).
+- **The old Mac.** Once the new one works, remove the practice's data from the old one (below).
+
+### Removing AETERNA CRM's data from a Mac
+
+A Mac has no uninstaller. Settings → Backups → *Remove AETERNA CRM from this Mac* (a partner) lists what **Remove from this Mac…** deletes: the data folder on this Mac, the logs, the app's browser profile, the licence's copy outside the app and the HMRC device id. It never deletes a backup folder. It asks for your password and for REMOVE typed in capitals, then deletes and quits. It refuses:
+
+- unless a backup was made in the last hour (make one first, and keep it safe);
+- when the data folder is the practice's network folder, or another computer has it open.
+
+Two things only you can remove, and it names them: the app itself (drag it from Applications to the Bin), and the keychain item "AETERNA CRM Safe Storage" (Keychain Access, under login). Try it on a test account first.
+
+### The network folder from a Mac
+
+The shared network folder (§10a) isn't offered yet, on a Mac or a PC. When it is, a Mac uses it one at a time like any PC. Finder writes hidden `.DS_Store` files into the folders it shows, and these would land on the share. To stop that for network folders, run this once in Terminal on the Mac, then log out and in again:
+
+```
+defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+```
+
+The app itself writes no such files. How a Mac behaves beside Windows on the share is checked in the network folder's pass with the Mac (P9.59) before the folder is offered.

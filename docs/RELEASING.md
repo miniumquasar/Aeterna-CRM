@@ -286,6 +286,109 @@ Lines 21 to 30 *(11 Dec 2026, P9.68f)*, for the owner's update of 10 Dec 2026, h
 30. **HMRC with two screens**, only if the sandbox secrets are set: the Test Fraud Prevention Headers API once with two screens attached.
     *Pass if:* no errors, and the screens header lists both.
 
+Lines 31 to 80 *(13 Dec 2026, P9.77)*, for block 9I (OD-142, the Mac enhancements), are P9.69's lines (31) to (80). They need 9I's Close (`chore/merge-9i`): before it they are *not run*. None holds GAP-28 open. What each checks is a Mac-only feature; Windows is unchanged by it. Use a test database wherever a line changes or removes data.
+
+31. **The right-click menu.** Right-click a misspelt word in a note, then right-click text you can't change.
+    *Pass if:* the note offers up to five suggestions, Learn Spelling, Cut, Copy, Paste and Select All, and nothing else (no Look Up, Services, Share or Writing Tools: OD-137 (a)); the read-only text offers Copy only (P9.71).
+32. **The Edit and app menus.**
+    *Pass if:* Edit has Substitutions and no Speech, and the app menu has no Services (P9.71c). *Record:* whether macOS adds Writing Tools, AutoFill, Start Dictation or Emoji & Symbols to Edit by itself; Writing Tools or AutoFill appearing is a failure to file (OD-137 (a)).
+33. **Look Up.** Force click (or tap with three fingers, if set) on a word in a note.
+    *Record:* whether macOS's own Look Up opens. Stopping it needs native code (OD-135), so if it opens it goes to the owner under OD-137 (a).
+34. **Scrolling, pinch and sheets.** Scroll a long client list to its ends; pinch; open a save window.
+    *Pass if:* the list bounces at the ends and the title bar stays put; a pinch zooms in, pinching back out returns, and ⌘0 still resets the page zoom (it doesn't undo a pinch); the save window drops below the app's own title bar (P9.71a). *Record:* whether pinch zoom is to stay (his choice).
+35. **Print.** File → Print… (⌘P) on a screen, once to the end and once cancelled; then Edit → Substitutions.
+    *Pass if:* the Mac's print window prints the screen, and Security's audit log has one *Printed the … screen with File → Print…* entry naming who printed, and none for the cancelled one (P9.71c, P9.71n, P9.71t). *Record:* whether Smart Quotes shows on or off.
+36. **The Go menu.** Go → each screen, and ⌘1 to ⌘6, signed in and signed out; then with New client open.
+    *Pass if:* they open Home, Clients, Deadlines, Calendar, Tasks and Activity; signed out, nothing but the sign-in; with the dialog open, ⌘2 and the Dock menu's Clients leave the dialog and what is typed in it as they are, and once it is closed they open the screen (P9.71d, P9.71o).
+37. **The Dock.** Right-click the icon; run a backup; switch to another app before it ends; have an unread notice; sign out.
+    *Pass if:* the menu shows Home, Clients, Deadlines and Calendar (P9.71e); the icon shows a progress bar during the backup and bounces once when it ends in the background; the unread count shows on the icon from sign-in and clears at sign-out (P9.71f, P9.71r).
+38. **Back to the front.** With the app running and another app in front, start a second copy from Terminal (`open -n` on the app); then sign in to HMRC's sandbox (Settings → HMRC) and to Microsoft (Settings → Email) in the browser.
+    *Pass if:* the second copy quits and the first comes to the front over the other app (P9.71g); after each browser sign-in the app comes to the front (P9.71h, P9.71i). Opening the app again from Finder is not this check: macOS keeps one copy itself and sends `activate`, which P9.63c handles.
+39. **Coming back.** Switch to another app and back after a minute.
+    *Pass if:* the status notice is read again; on the network folder, the log has the lease line (P9.71j).
+40. **The Mac's facts.**
+    *Pass if:* the app's log has one `mac:` line (arm64, not translated, GPU acceleration on, the memory), and a metrics line a minute after start and at quit (P9.71k). *Record:* the start-up step times from `logs/startup.log`, step 3 above all (M-075), and whether the code cache changes them (M-056).
+41. **Two-finger swipe.** After sign-in, swipe left and right; then turn System Settings → Trackpad → Natural scrolling off, quit and reopen, and swipe again; then turn *Swipe between pages* off.
+    *Pass if:* the fingers moving right go back and moving left go forward, with Natural scrolling on and off; nothing happens while typing, inside a table that scrolls sideways, or with *Swipe between pages* off (P9.71l, P9.71m, P9.71u, P9.71v). *Record:* if either way is reversed or too eager; and what `defaults read -g com.apple.swipescrolldirection` shows with Natural scrolling on, off and never changed, since the app takes only `0` as off (P9.72s).
+42. **Move to Applications.** Run the app from Downloads; then, with the copy in Applications running, run another from Downloads.
+    *Pass if:* the first offers Move to Applications and the moved copy starts (P9.72); the second offers *Switch to the running copy* or *Stay here*, and Switch brings the running copy to the front and closes this one (P9.72o).
+43. **The keychain notes.** On a Mac that has never run AETERNA CRM, start it; then install a second build.
+    *Pass if:* the first start shows *macOS may ask about AETERNA CRM's keychain item*, and the second build shows *This is a new build of AETERNA CRM: macOS may ask again*, once, before any keychain question (P9.72a, P9.72o). *Record:* whether macOS asked each time, and which permissions it asked for again (M-188); correct [INSTALLING.md](INSTALLING.md)'s *After each update* to match.
+44. **Folders, words and the save windows.** Choose a backup folder on a USB drive, a network share, Documents, Desktop and Downloads; choose a backup to restore; save the recovery sheet into Dropbox or iCloud Drive, and into Documents; each with the main window open and, where it can be reached, without it.
+    *Pass if:* macOS's question shows the app's own reason (P9.72b); each window shows the message line saying what is chosen; the save into Dropbox or iCloud Drive warns that a copy will leave this Mac, and into Documents that it may (P9.72n, P9.72u). *Record:* whether each window shows its title; and whether the menus and dates are British English with the Mac set to English (UK) and to English (US) (M-153).
+45. **The disk image and a backup from Finder.** Open the disk image; look at a backup file in Finder; double-click it; then go to Settings → Backups normally; then, with Settings → Backups on screen, double-click a backup, choose it in the restore window and Cancel.
+    *Pass if:* the image shows the app on the left and Applications on the right; the backup shows the backup icon; the double-click opens Settings → Backups offering *Restore the backup you opened (…)*; a normal visit offers nothing new; with the section on screen the offer appears there, and choosing then Cancel takes it away (P9.72c, P9.72ca, P9.72g to P9.72i, P9.72r).
+46. **Links.** In Notes, `aeterna-crm://client/<an existing client's Id>` and `aeterna-crm://deadline/<an existing deadline's Id>`, signed in, signed out, and with a dialog open; then `aeterna-crm://client/abc`.
+    *Pass if:* signed in, the client's file opens, and the deadline's details open with the Deadlines filters unchanged; signed out, or with a dialog open, nothing changes; the last does nothing and the log says refused (P9.72e, P9.72f, P9.72fa, P9.72fb, P9.72p). *Record:* whether a Shortcuts automation can open the app on such a link (M-129).
+47. **A low battery.** Below 20 % and not charging, open Settings → Backups, the restore window and the Import screen.
+    *Pass if:* each shows the low-battery note, and nothing is blocked (P9.72j to P9.72m).
+48. **A card or drive** (a test database). Back up to an SD card, pull it out during a backup, and back up to a full one; run a long backup and an import with the lid open.
+    *Pass if:* a pulled card gives *The drive or network folder was removed or stopped answering…* and a full one *The drive is full…*, each with no backup recorded (P9.75f, P9.75o); the Mac doesn't idle-sleep during the backup or the import (P9.75d, P9.75e). *Record:* that no reminder to eject is shown on screen yet: the main process carries it (`ejectReminder`), and showing it waits for a task after the Close.
+49. **Documents: drag and icons.** On a client's Documents tab, drag a document onto the Desktop and into a Mail message; open one with Open.
+    *Pass if:* there is no Preview and no Share button (both wait for OD-143); each drag makes a read-only copy carrying the quarantine flag; each kind of file shows its own icon (P9.73i). *Record:* whether Open leaves a Quick Look thumbnail in `~/Library/Caches` (M-025), and whether a kind's icon appears though the app asks with a name that doesn't exist (`x.pdf`, `mac-documents.ts`).
+50. **Documents: paste.** Take a screenshot to the clipboard (⇧⌃⌘4) and press ⌘V on the tab; copy a PDF in Finder and paste; copy two files and paste.
+    *Pass if:* each paste asks for a name and files the document (P9.73j). *Record:* whether macOS shows a paste alert, and which of the two files is filed (`readBuffer('public.file-url')`).
+51. **Documents: Open to edit.** Open to edit a PDF, sign it in Preview and save; file it; open another, save and discard it.
+    *Pass if:* the tab offers *File as a new version*; filing adds it beside the original, and Discard removes the copy (P9.73k).
+52. **The scan inbox.** Point the scanner or Image Capture at the scan inbox; scan a page with an iPhone through Finder (*Import from iPhone or iPad → Scan Documents*) into it.
+    *Pass if:* the tab shows *File from scan inbox (n)*, and filing one moves the original to the Bin (P9.73l); the iPhone's scan files the same way (M-119). *Record:* whether the folder choice window shows its title or only the message line.
+53. **Secure typing** (a test database). Type the recovery key while watching Terminal's Secure Keyboard Entry indicator.
+    *Pass if:* it is on while a box has the cursor and off after (P9.73o, P9.73p).
+54. **The unsaved dot.** Change a field in Settings → Firm details, and in a VAT return draft.
+    *Pass if:* the red close button shows its dot; saving clears it (P9.73q, P9.73r), and so does signing out (P9.73ab).
+55. **Remove AETERNA CRM from this Mac**, on a test Mac account only.
+    *Pass if:* it lists what it deletes, refuses without a backup from the last hour, asks for the password and REMOVE, deletes and quits; the keychain item and the app remain, as it says (P9.73s, P9.73t).
+56. **The look.**
+    *Pass if:* on the built-in panel, colour washes are smooth, hairlines are half a point and corners squircles; on a 1x external display hairlines stay 1px; dialogs spring and headers frost only when content scrolls under; long notes end their lines well; HDR pictures are no brighter than white (P9.74 to P9.74b).
+57. **Accessibility → Display.** Turn on Increase Contrast, then Differentiate Without Colour with the app open, then Reduce Motion.
+    *Pass if:* panels go solid and lines firm (P9.74c); the status shapes appear and go as the setting changes (P9.74d to P9.74f); springs and the screen cross-fade stop (P9.74b, P9.74j, P9.74v). *Record:* whether the shapes follow at once (macOS's `updated` event) or only at the next sign-in.
+58. **Text size.** Settings → Appearance → Text size: each choice, then a restart.
+    *Pass if:* each applies at once and survives a restart; at Largest the 1024-point layouts still fit (P9.74g, P9.74h).
+59. **Tooltips.**
+    *Pass if:* hints stay on screen at every window edge and on a second display (P9.74i).
+60. **Presenting mode.** Plug in a display or projector; turn the mode on; open a client and a dialog from the client's file; turn it off.
+    *Pass if:* the app offers *Hide other clients while presenting*; with it on, table rows, Go to… results and the bell's count and open list are blurred, and the open client's file stays readable; the toggle and ⇧⌘P turn it off (P9.74k to P9.74n, P9.74z). *Record:* that a dialog opened from the client's file is still blurred (P9.74za and P9.74zb, filed).
+61. **Offline.** Turn Wi-Fi off; start a check by hand; turn it on again.
+    *Pass if:* the title bar says Offline and the log shows the HMRC sync and the Companies House watch held; the check by hand still runs and fails plainly; back online, the next background run goes ahead (P9.74o, P9.75g to P9.75i).
+62. **Page numbers.** Save an invoice PDF, the practice report, the recovery sheet and a vault sheet; print a screen with File → Print….
+    *Pass if:* each saved page's foot reads *Page n of m*, and the practice report's licence line is on every page; the printed screen has no page numbers (P9.74q, P9.74r, P9.74zc).
+63. **Copied tables.** Copy this page in the Data explorer and Copy as table on Onboarding gaps; paste into Mail, Numbers and a plain-text TextEdit document.
+    *Pass if:* Mail and Numbers get a table; TextEdit gets the same tab-separated text as before (P9.74s, P9.74t).
+64. **Timings** (a test database).
+    *Record:* the log's timing lines for a backup and a workbook import (P9.75, P9.75a). A step over 2 s is filed as a lettered task for workers or a utility process (M-074). The restore's timings wait for P9.75k.
+65. **A Mac workbook.** Import a workbook saved in Excel's 1904 date system; choose the `~$` lock file; choose a `.numbers` file.
+    *Pass if:* the dates in date cells are right; the lock file and the Numbers file each give the plain message (P9.75b). *Record:* whether any column holds bare numbers that come out four years and a day early (OD-143).
+66. **The APFS copy.**
+    *Pass if:* a backup's database step is near-instant on the internal SSD, and `df` shows no drop in free space by the database's size while the copy exists (an APFS clone); a pre-upgrade copy appears beside the database at the next build with a migration (P9.75c).
+67. **The window hidden.** Minimise the app for ten minutes.
+    *Pass if:* the log has no health-check lines while it is minimised, and the idle sign-out still comes on time (P9.75j).
+68. **Notices.** Let deadline notices come, one of them overdue; click one.
+    *Pass if:* they are silent except the overdue one, and a click brings the app forward; if none appear, the status notice says once that macOS isn't showing them, and the bell still lists them (P9.76 to P9.76b, P9.76n, P9.76o). *Record:* which, either way (OD-136).
+69. **The alert sound.** Do something the role refuses, as staff.
+    *Pass if:* the Mac's alert sound plays once (P9.76c).
+70. **Disk encryption.**
+    *Pass if:* Security → Overview's Disk encryption tile reads *In order* with FileVault on (P9.76d to P9.76f). *Record:* what an account that isn't an administrator shows (*Couldn't be read* is expected, P9.76p), and the exact lines `fdesetup status` prints (P9.76q).
+71. **The clipboard.** Copy the authenticator set-up link; wait 30 seconds; then enter a licence key.
+    *Pass if:* the clipboard no longer holds the link (P9.76g); the key box has no Paste key button, and ⌘V pastes without a macOS alert (P9.76h).
+72. **The assistant's advice.**
+    *Pass if:* on a Mac with more than 32 GB, Settings → Assistant names the memory and suggests a larger model (P9.76i, P9.76j). *Record:* qwen2.5:32b's download size and the memory it takes once loaded.
+73. **A new Mac**, only if he moves to one.
+    *Pass if:* the HMRC device id changes once on the new Mac and not after a macOS update (P9.76k), and [ADMIN-GUIDE.md](ADMIN-GUIDE.md) §12 matches what happened. *Record:* how the files came across (Migration Assistant or a Time Machine restore), and whether the IOPlatformUUID stayed the same across a macOS update.
+74. **Lockdown Mode** on.
+    *Pass if:* the app starts, opens a client and backs up to a USB drive (M-027).
+75. **Other displays and colour settings.** A non-Apple sRGB monitor; a Studio Display XDR's reference mode; True Tone and Night Shift.
+    *Pass if:* status colours and hairlines look right on the sRGB monitor, and the four tones stay distinct with True Tone and Night Shift (M-006, M-011). *Record:* the XDR's reference mode, and whether the status tones still read.
+76. **HMRC's headers**, only if the sandbox secrets are set: the Test Fraud Prevention Headers API from the Mac, with Private Wi-Fi Address on.
+    *Pass if:* no errors for all 14 headers (M-022).
+77. **Shut down and log out** with the app open.
+    *Pass if:* the next start finds no lease left behind, and the log has the quit lines (M-057).
+78. **VoiceOver and Voice Control.**
+    *Pass if:* Clients, Deadlines, a letter and Settings can be reached and named (M-161).
+79. **System parts under Liquid Glass.**
+    *Record:* any part (scroll bars, menus, window buttons) that is hard to read; the compatibility key is then a one-line lettered task (M-154).
+80. **His choices**, after looking at the build.
+    *Record:* yes or no to each idea OD-140 lists (Mac glass behind the sidebar, M-162; wide colour for the brand colour and charts, M-015; remembering the window's place, M-099; the Mac's own font, M-164, and scrollbars, M-165; its font smoothing, M-166), and to lighter glass on battery, heat or huge screens (M-078) and Mac panels and menus following the app's theme (M-163), both on OD-143's list. Each yes is filed as a lettered task (OD-140 (b)).
+
 ### The P3 values the colour check expects
 
 On a Mac with a wide-gamut display the app shows the four status tones in Display P3 where sRGB clips them, at the same brightness and hue (OD-132 (8); `03_UI_Spec.md` §2.9). The table is for the default palette, Burgundy. "Reads" is what Digital Colour Meter shows in *Display in P3* as decimal values; "if not lifted" is what the plain sRGB colour would read there, so a reading in that column is a fail. A reading within 3 of the expected one on each channel is a match: measure a flat area (a button's fill, or the thickest stroke of large text), because the edges of small text are blended with what is behind them.
@@ -303,7 +406,7 @@ In Day the danger button's fill is the danger colour; in Night its label is. The
 
 ### Recording the pass
 
-One *Installer* row in `docs/PASSES.md`, numbered by its rule: the Mac and its macOS version, the displays, how the app reached the Mac and its SHA-256, and a result for A1 to A3 and for each of the 30 lines *(11 Dec 2026, P9.68f)* (was: "each of the 19 lines"). Each failure becomes a lettered task after P9.69 in `06_Plan.md`. GAP-28 closes when lines 1 to 7 and 9 to 13 pass; a failure in another line is filed and does not hold it open.
+One *Installer* row in `docs/PASSES.md`, numbered by its rule: the Mac and its macOS version, the displays, how the app reached the Mac and its SHA-256, and a result for A1 to A3 and for each of the 80 lines *(13 Dec 2026, P9.77)* (was: "each of the 30 lines", before 9I's lines 31 to 80; *(11 Dec 2026, P9.68f)* "each of the 19 lines"). Lines 31 to 80 are *not run* in a pass before 9I's Close. Each failure becomes a lettered task after P9.69 in `06_Plan.md`. GAP-28 closes when lines 1 to 7 and 9 to 13 pass; a failure in another line is filed and does not hold it open.
 
 ## 4. Publishing
 
