@@ -3,8 +3,42 @@
 This file says where the build stands, which repository to use, how to run the next batch, what the owner has to do and what waits for his answer.
 The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's header line gives the current code baseline and last pass.
 
+## Two repositories (from 13 December 2026)
+
+On 13 December 2026 the owner decided that future Mac work goes into a second GitHub repository: "yes, do future Mac work in Aeterna-CRM-MAC" (OD-144, `06_Plan.md`).
+Earlier that day he had asked for a copy of the full Mac build there, with the Windows version kept here.
+
+| | `Aeterna-CRM` (this repository) | `Aeterna-CRM-MAC` |
+|---|---|---|
+| What it is | The Windows version: the integration branch `claude/aeterna-crm-build`, its plan, documents and passes | The Mac version: blocks 9G and 9I and every later Mac-only task |
+| Visibility | Private | Public, with an MIT licence file the owner added (its `package.json` still says `UNLICENSED`); he will make it private later |
+| Its start | This history | `main` at `0cc1c7e`: one snapshot commit of the combined Mac test build (`scratch/mac-preview-9i` at `c6fd096`), with no history |
+| Passes | Its own `docs/PASSES.md`; 365 records OD-144 | Its own `docs/PASSES.md`, from 366 |
+
+- **What moves there:** blocks 9G and 9I and their Close; P9.69, the Mac Installer pass on the owner's M4 Max (A15's Mac half); the Mac test builds; P9.77b;
+  the splits of the eleven files the combined Mac work made too long for the size ratchet (P4.17); and every later Mac-only task.
+- **What stays here:** the Windows version. The integration branch never merges `chore/merge-9g`, `feat/mac-touch-id` or the 9I branches
+  (`docs/mac-9i-records`, `feat/mac-9i-shell`, `feat/mac-9i-documents`, `feat/mac-9i-look`, `feat/mac-9i-performance`, `feat/mac-9i-notices`, `docs/mac-9i-guides`).
+  They stay here, pushed and unmerged, for the owner to delete when he chooses; no session deletes a branch or a worktree.
+  Block 9G's rows stay in the plan, P9.61 to P9.69 unticked, each with a dated pointer to OD-144.
+- **Fixes for both platforms:** `fix/key-and-temp-store` (OD-141 (b)) still merges here, at a Close of its own with its *Full check*, which waits on OD-134 (a fixed exceljs).
+  Aeterna-CRM-MAC already holds it. Any later fix that applies to both platforms is built here and ported to Aeterna-CRM-MAC by patch.
+- **While Aeterna-CRM-MAC is public:** nothing from this repository's history or its `recovered-from-claude-chat/` folder goes into it,
+  and no file, commit or branch there names the practice, its workbook or the owner. Check before every push there: the privacy counts and `node scripts/secret-scan.mjs --all`.
+- **Its records at its start:** its documents hold both sides of each scratch merge side by side (rows repeated, a task both ticked and unticked),
+  and its size check fails on the eleven files above. Both are its own first tasks, recorded in its own passes.
+- **`CLAUDE.md` and `.cursorrules`** still say the project uses one GitHub repository. No agent edits either file; the new wording waits for the owner to apply it.
+  Proposed for both: replace "The project uses one GitHub repository, `<owner>/Aeterna-CRM` (from 3 November 2026, named `Aterna-CRM` until 8 November 2026;
+  `docs/HANDOVER.md` says why). It is private, but treat it as if public:" with "The project uses two GitHub repositories: `<owner>/Aeterna-CRM`
+  (from 3 November 2026, named `Aterna-CRM` until 8 November 2026; `docs/HANDOVER.md` says why), private, the Windows version; and `<owner>/Aeterna-CRM-MAC`
+  (from 13 December 2026, OD-144), public for now, the Mac version, which never takes anything from the first's history or its `recovered-from-claude-chat/` folder.
+  Treat both as if public:". `<owner>` is the account both files name today; the rest of the paragraph stays as it is.
+
 ## Where the build stands (7 December 2026)
 
+- **Since 7 December** (13 Dec 2026): the integration branch is at `9930b14`, the app's code still as at `929ee82`. Only documents were merged after `dec03bc`, with `--no-ff` and no *Full check*:
+  P9.60 and block 9G filed (`28392e8`), then OD-133 to OD-140 recorded. Pushed and unmerged: `fix/key-and-temp-store` (OD-141 (b)), which merges here once OD-134 lets a *Full check* pass;
+  and the Mac branches (`chore/merge-9g`, `feat/mac-touch-id` and the six 9I branches), which never merge here (OD-144, *Two repositories*). Passes 348 to 364 are recorded on those branches; 365 records OD-144.
 - **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `929ee82` (P1.16r), on `fix/p1-16m-close`, from `43f29d3`, merged with its *Full check*, pass 346,
   straight after this writing; the next batch's records name that merge, as pass 345 named `43f29d3`.
   (7 Dec 2026, pass 345's repair.) Was: "The app's code is as at `1e55ade` (P1.16p), on `ci/full-check-audits`, merged with its *Full check*, pass 344, straight after this writing."
@@ -151,8 +185,8 @@ The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's heade
 | A4 (a), SDST's answer | P8.99, then P8.1b | The letter in `docs/hmrc/A4-SDST-LETTER.md` sent and answered |
 | The first practice, when the owner starts one | S4.5 and S4.7 (S4.6 is ticked); S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
 | A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59, after P9.69 | The owner's Installer pass with two PCs and his Mac on the NAS. (9 Dec 2026, OD-132.) Was: "P9.59", "The owner's Installer pass with two PCs on the NAS" |
-| A fixed exceljs release (OD-134, the owner's choice on 11 Dec 2026) | Every merge that needs a *Full check*; first, block 9G's `chore/merge-9g` (at `991ba2e`, finished and pushed; pass 353 records its failing Full check) | exceljs released with unzipper 0.12.4 or later; then the Full check again, both builds, and 9G's merge and audit. If none comes, the owner's other choices stand open: an npm override of unzipper, or replacing exceljs |
-| The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*) |
+| A fixed exceljs release (OD-134, the owner's choice on 11 Dec 2026) | Every merge that needs a *Full check*; first `fix/key-and-temp-store` (OD-141 (b)). (13 Dec 2026, OD-144.) Was: "first, block 9G's `chore/merge-9g` (at `991ba2e`, finished and pushed; pass 353 records its failing Full check)"; 9G's Close is now Aeterna-CRM-MAC's | exceljs released with unzipper 0.12.4 or later; then the Full check again and `fix/key-and-temp-store`'s merge. (13 Dec 2026, OD-144.) Was: "then the Full check again, both builds, and 9G's merge and audit". If none comes, the owner's other choices stand open: an npm override of unzipper, or replacing exceljs |
+| The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*). (13 Dec 2026, OD-144.) Now waits in Aeterna-CRM-MAC, which builds and records P9.69 |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E, 9F and 9H, Phase 10's host (none filed); 9G has it (OD-132) | His yes, recorded under OD-113. (9 Dec 2026.) Was: "9C, the cloud gate, 9E onward, Phase 10's host (none filed)" |
 | OD-123, OD-125 to OD-130 and OD-133 | Nothing waits on them (on OD-133, only the parked Touch ID row) | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them" |
 | GitHub's billing, or the owner's Windows PC (OD-131) | Runs on GitHub: the installer and release CI (P4.31, P4.32), *Windows acceptance*, P8.96 | The payment fixed, or the checks and `npm run dist:win` on his PC (`RELEASING.md` §2) |
@@ -209,6 +243,9 @@ The open stage steps (*Build order* → *Owner actions and stage steps*):
 | S7.1 to S7.3, Stage 7 | P8.1b released, a partner's reconnect, and the Income Tax counts, shadow mode and pilot |
 
 ## Block 9G: the Mac app (from 9 December 2026)
+
+(13 Dec 2026, OD-144.) Block 9G's Close, P9.61 to P9.69 and every later Mac task are built and recorded in Aeterna-CRM-MAC (*Two repositories*).
+What follows is the record of 9 to 11 December; this repository never merges its lanes or `chore/merge-9g`.
 
 On 9 December 2026 the owner wrote: "keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements", then "This is a m4 max macbook, recognise this macbook".
 OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Touch ID on the Mac, is open (`06_Plan.md`, *Owner decisions needed*).
@@ -358,6 +395,8 @@ The build stopped for a week on 3 November 2026 at pass 68 on `f503766` (91 of 7
 Since then the HMRC integration, the Companies House watch, the second factor and the pass 142 corrections were built.
 
 ## One repository: `miniumquasar/Aeterna-CRM`
+
+(13 Dec 2026, OD-144.) From 13 December 2026 there is a second repository, Aeterna-CRM-MAC, for the Mac version (*Two repositories*). What follows is the history of 3 to 8 November.
 
 There were two repositories on GitHub. From 3 November the project uses one: **`miniumquasar/Aeterna-CRM`**.
 It was created as `aterna-crm`, renamed `Aterna-CRM`, and renamed `Aeterna-CRM` by the owner on 8 November 2026. GitHub redirects both old names for git: the clone in `/home/user/aterna-crm` still fetches from `miniumquasar/aterna-crm`.
