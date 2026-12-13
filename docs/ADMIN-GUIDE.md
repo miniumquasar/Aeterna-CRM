@@ -245,11 +245,11 @@ The app gives Apple Intelligence nothing: the right-click menu has local entries
 
 macOS may still offer things of its own that the app can't turn off: Writing Tools or AutoFill in the Edit menu, or Look Up on a force click. Don't use them on clients' details. What macOS adds is recorded in the Mac checklist (RELEASING §3b, lines 32 and 33).
 
-From macOS 27.2, Apple's settings have a list of apps to keep out of Siri, Search and suggestions (Excluded Apps). Adding AETERNA CRM there keeps it out of them. This setting hasn't yet been checked on a Mac with the app.
+From macOS 27.2, Apple's settings have a list of apps to keep out of Siri, Search and suggestions (Excluded Apps). Adding AETERNA CRM there keeps it out of them. This setting hasn't yet been checked on a Mac with the app; the Mac checklist (RELEASING §3b, line 33) records it.
 
 ### Time Machine
 
-If the Mac backs up with Time Machine, it copies the app's data folder (`~/Library/Application Support/AETERNA CRM`) with everything else. That copy stays encrypted, and its key file stays wrapped by this Mac's keychain, so the copy alone doesn't open the data. Time Machine is a second safety net, not a replacement for the app's own backups and the recovery sheet. To bring the practice back, restore one of the app's own backups (§3). If you ever put the data folder back from Time Machine, quit AETERNA CRM first.
+If the Mac backs up with Time Machine, it copies the app's data folder (`~/Library/Application Support/AETERNA CRM`) with everything else. The data folder in that copy stays encrypted, and its key file stays wrapped by this Mac's keychain, so the data folder alone doesn't open the data. But Time Machine copies the whole account: the login keychain, which holds "AETERNA CRM Safe Storage" and is protected only by the login password, and every file the app saved outside the data folder, in the clear (a saved recovery sheet or vault sheet above all, and exports, invoices, reports and scans waiting in the scan inbox). So choose **Encrypt backups** when adding the Time Machine disk (System Settings → General → Time Machine), and keep an unencrypted Time Machine disk as safely as the recovery sheet. Time Machine is a second safety net, not a replacement for the app's own backups and the recovery sheet. To bring the practice back, restore one of the app's own backups (§3). If you ever put the data folder back from Time Machine, quit AETERNA CRM first.
 
 ### Backups from a Mac
 
@@ -259,7 +259,7 @@ If the Mac backs up with Time Machine, it copies the app's data folder (`~/Libra
 
 ### Importing a workbook from a Mac
 
-The open window says to choose the workbook saved as an Excel workbook (.xlsx). A workbook saved in Excel's 1904 date system imports its date cells correctly. Excel's lock file (a name starting `~$`) is refused with "That is Excel's lock file; choose the workbook itself.", and a Numbers file with "That is a Numbers file. Export it from Numbers as an Excel workbook first, then choose that." During the import the Mac doesn't go to sleep by itself, and a low battery shows the same note as for a backup.
+The open window says to choose the workbook saved as an Excel workbook (.xlsx). A workbook saved in Excel's 1904 date system imports its date cells correctly. Dates kept as plain numbers rather than date cells are not corrected yet and come out four years and a day early: check them after the import (OD-143). Excel's lock file (a name starting `~$`) is refused with "That is Excel's lock file; choose the workbook itself.", and a Numbers file with "That is a Numbers file. Export it from Numbers as an Excel workbook first, then choose that." During the import the Mac doesn't go to sleep by itself, and a low battery shows the same note as for a backup.
 
 ### The assistant on a Mac
 
@@ -272,7 +272,7 @@ Move the practice with a backup and the recovery sheet (§10), never by copying 
 - **Migration Assistant** or a Time Machine restore may bring the data folder across with your account. If the app can't open its key there, it asks for the recovery sheet.
 - **The HMRC device id.** HMRC asks each device to send its own id. When the app finds that its HMRC device id was made on another Mac (brought across with your account's files), it makes a new one, once, and notes it in the log. A macOS update is expected to keep the id; the Mac checklist confirms it.
 - **The licence and HMRC.** Enter the licence key on the new Mac, and a partner connects to HMRC again there (§10).
-- **The old Mac.** Once the new one works, remove the practice's data from the old one (below).
+- **The old Mac.** Once the new one works, remove the practice's data from the old one (below). Remove from this Mac keeps the backup folders and doesn't touch files saved elsewhere. Before the Mac leaves the practice, delete any backup folder and saved recovery sheet or vault sheet still on it, empty the Bin, and erase the Mac with System Settings → General → Transfer or Reset → **Erase All Content and Settings**.
 
 ### Removing AETERNA CRM's data from a Mac
 

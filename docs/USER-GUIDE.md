@@ -116,7 +116,7 @@ Everything in this chapter is on a Mac only. On Windows the app is exactly as th
 ### The menus
 
 - **AETERNA CRM** (the app menu) has About, **Settings…** (⌘,), Hide, Hide Others, Show All and Quit. It has no Services menu, so the app never hands selected text to other programs from there.
-- **File → Print…** (⌘P) prints what is on screen through the Mac's print window. Each finished print is recorded in the audit log ("Printed the … screen with File → Print…"), with who printed it; a print you cancel isn't. It has no page numbers (see *Printed pages* below).
+- **File → Print…** (⌘P) prints what is on screen through the Mac's print window. Each finished print is recorded in the audit log ("Printed the … screen with File → Print…"), with who printed it; a print you cancel isn't. It has no page numbers (see *Copying tables and printed pages* below).
 - **Edit** has the usual commands, Paste and Match Style, and **Substitutions** (smart quotes, smart dashes and text replacement). It has no Speech. macOS may add items of its own, such as Start Dictation or Emoji & Symbols.
 - **View** has Go to… (⌘K), Actual size, Zoom in, Zoom out and Full screen.
 - **Go** opens a main screen: Home (⌘1), Clients (⌘2), Deadlines (⌘3), Calendar (⌘4), Tasks (⌘5) and Activity (⌘6). Signed out, it opens nothing but the sign-in. While a dialog is open, it leaves the dialog and what you typed in it as they are; close the dialog first.
@@ -124,7 +124,7 @@ Everything in this chapter is on a Mac only. On Windows the app is exactly as th
 
 ### The right-click menu
 
-Right-click (or Control-click) in a text box for up to five spelling suggestions, **Learn Spelling** for a word the checker doesn't know, then Cut, Copy, Paste and Select All. On text you can't change, it offers Copy only. It has no Look Up, Services, Share or Writing Tools: nothing in it sends client text anywhere.
+Right-click (or Control-click) in a text box for up to five spelling suggestions, **Learn Spelling** for a word the checker doesn't know, then Cut, Copy, Paste and Select All. On selected text you can't change, it offers Copy only; a right-click with nothing selected outside a text box shows no menu. It has no Look Up, Services, Share or Writing Tools: nothing in it sends client text anywhere.
 
 ### The Dock
 
@@ -137,7 +137,7 @@ Right-click (or Control-click) in a text box for up to five spelling suggestions
 
 - **Swipe with two fingers** to go back and forward between screens, as ⌘[ and ⌘] do: fingers moving right go back. It needs System Settings → Trackpad → *Swipe between pages* on. It does nothing while you type in a box, inside a table that scrolls sideways, or with a dialog open.
 - **Scrolling** bounces at the ends of a list, as elsewhere on a Mac.
-- **Pinch** to zoom in on the page, up to three times; pinch back out to return. ⌘0 (View → Actual size) resets the page's zoom, not a pinch.
+- **Pinch** to zoom in on the page, up to three times; pinch back out to return. ⌘0 (View → Actual size) resets the page's zoom, not a pinch; it also sets aside a chosen text size (*Text size, contrast and motion*, below).
 
 ### Coming back to the front
 
@@ -147,29 +147,29 @@ Right-click (or Control-click) in a text box for up to five spelling suggestions
 
 ### Links to a client or a deadline
 
-A link written as `aeterna-crm://client/<number>` opens that client's file, and `aeterna-crm://deadline/<number>` opens that deadline's details on Deadlines, with the filters as they were. The number is the record's Id, as the Data explorer shows it. Put a link in Notes, Calendar or a Shortcuts automation; clicking it opens the app. It opens the screen only while someone is signed in and no dialog is open; otherwise it does nothing. Any other link of that kind is refused and nothing opens. A link carries the number only, never a name, and opens only what you could open yourself.
+A link written as `aeterna-crm://client/<number>` opens that client's file, and `aeterna-crm://deadline/<number>` opens that deadline's details on Deadlines, with the filters as they were. The number is the record's Id, as the Data explorer shows it. Put a link in Notes or Calendar; clicking it opens the app. Signed out, or with a dialog open, a link brings AETERNA CRM to the front but doesn't change the screen. Any other link of that kind is refused and nothing opens. A link carries the number only, never a name, and opens only what you could open yourself.
 
-A Shortcuts automation can also open the app by itself, for example *When my display connects → Open App → AETERNA CRM*.
+A Shortcuts automation may also open such a link, or open the app by itself (for example when a display connects). This hasn't yet been checked on a Mac with the app; the Mac checklist (RELEASING §3b, line 46) records it.
 
 ### Documents
 
 On a client's Documents tab:
 
-- **Drag a document out** by its handle, onto the Desktop, into a Finder folder or into a Mail message. What you drag is a read-only copy marked as from the internet, the same as **Open** gives; it is removed after half an hour. Each row shows the Mac's own icon for its kind of file.
+- **Drag a document out** by its handle, onto the Desktop, into a Finder folder or into a Mail message. What you drag is a read-only copy marked as from the internet, the same as **Open** gives. The app's own temporary copy is removed after half an hour. The copy you drop on the Desktop, in a folder or in a message is an ordinary, decrypted file: it stays until you delete it. Each row shows the Mac's own icon for its kind of file.
 - **Paste to file.** Copy a file in Finder, or take a screenshot to the clipboard (⇧⌃⌘4), then press ⌘V on the tab, outside any text box. The app asks for the document's name and files it with the client, encrypted like every stored document.
 - **Open to edit** gives a copy you can change, in its own app (a PDF to sign in Preview, for example). Save it there. The tab then shows *Edited copy of …* with **File as a new version**, which adds it beside the original, and **Discard**. The original never changes. An edited copy left unfiled is kept for a day, then removed.
-- **The scan inbox.** **File from scan inbox** opens a window where you choose the folder your scanner or Image Capture saves into; it lists the PDFs and pictures there. Once the folder is set, the button shows how many scans are waiting, and hovering over it shows how old the oldest is. **File** files a scan with this client under the name you give, then moves the original to the Bin. The folder is your own on this Mac. If a sync program such as iCloud Drive or Dropbox keeps the folder, the app says so: each scan is then uploaded before it is filed.
-- **Scanning with an iPhone.** In Finder, Control-click the scan inbox folder (or the Desktop) and choose *Import from iPhone or iPad → Scan Documents*. The scan arrives as a PDF there, ready to file. Until it is filed, it is an ordinary unencrypted file, so file it promptly.
+- **The scan inbox.** **File from scan inbox** opens a window where you choose the folder your scanner or Image Capture saves into; it lists the PDFs and pictures there. Once the folder is set, the button shows how many scans are waiting, and hovering over it shows how old the oldest is. **File** files a scan with this client under the name you give, then moves the original to the Bin. The original stays there, unencrypted and readable, until the Bin is emptied: once the scan is filed, empty the Bin or delete the scan from it. The folder is your own on this Mac: choose one that no sync program keeps. If a sync program such as iCloud Drive or Dropbox keeps the folder, the app says so: each scan is then uploaded before it is filed.
+- **Scanning with an iPhone.** In Finder, Control-click the scan inbox folder and choose *Import from iPhone or iPad → Scan Documents*. The scan arrives as a PDF there, ready to file. Until it is filed and the Bin emptied, it is an ordinary unencrypted file, so file it promptly.
 
 There is no Preview and no Share button on the tab.
 
 ### Opening a backup from Finder
 
-A backup file (`.aeterna`) shows its own icon in Finder. Double-clicking one opens Settings → Backups (once someone is signed in and no dialog is open), where a partner sees **Restore the backup you opened (…)**. It opens the usual restore, with the same checks: your password, the file checked, and the swap at the next start. The app holds the file for ten minutes; after that, choose it again.
+A backup file (`.aeterna`) shows its own icon in Finder. Double-clicking one opens Settings → Backups (once someone is signed in and no dialog is open), where a partner sees **Restore the backup you opened (…)**. It opens the usual restore, with the same checks: your password, the file checked, and the swap at the next start. The app holds the file for ten minutes, and Settings → Backups offers it on every visit until then, or until you choose it in the restore window; after that, choose it again.
 
 ### Text size, contrast and motion
 
-- **Settings → Appearance → Text size**: Smaller, Default, Larger or Largest. It applies at once and is remembered on this Mac. View → Zoom in and Zoom out still work, but don't change this setting.
+- **Settings → Appearance → Text size**: Smaller, Default, Larger or Largest. It applies at once and is remembered on this Mac. View → Zoom in and Zoom out still work, but don't change this setting. View → Actual size (⌘0) returns the window to the Default size until the app next starts, while the setting still shows your choice; to have it back sooner, choose another size in Settings → Appearance and then yours again.
 - **System Settings → Accessibility → Display**: *Increase contrast* makes the glass panels solid and the lines firmer; *Differentiate without colour* adds a shape to each status (✓, !, ✕ or i on a status chip, and an underline under warning and danger words); *Reduce motion* stops the dialogs' spring and the cross-fade between screens. Contrast and motion follow a change at once; the status shapes follow when macOS tells the app of the change, and at the next sign-in otherwise.
 - **Offline.** While the Mac is offline, the title bar shows **Offline**. HMRC and Companies House checks in the background wait until it is back online; a check you start yourself still runs, and says plainly if it fails.
 
@@ -193,7 +193,7 @@ While it is on, the rows of every table, the results of Go to… and the bell's 
 
 ### Notices, sounds and the battery
 
-- **Desktop notices** are quiet, except urgent ones (an overdue deadline or AML review, or the notice that the licence has ended), which play the Mac's sound. Clicking one brings the app to the front. If macOS doesn't show the app's notices at all, the notice at the top of the screen says so once: *macOS isn't showing AETERNA CRM's notices on the desktop. The bell still lists them.*
+- **Desktop notices** are quiet, except urgent ones, which play the Mac's sound: for example an overdue deadline, task, AML review or renewal on Practice details, a Companies House strike-off, insolvency or status change, an HMRC sync that stopped or held its changes, a connection to HMRC to be made again, a failed automatic backup, and the notice that the licence has ended. Clicking one brings the app to the front. The backup's own notices don't follow this yet: when an automatic backup fails, or is saved in the app's own folder instead, the notice that comes at once uses macOS's usual sound, and clicking it doesn't bring the app forward. If macOS doesn't show the app's notices at all, the notice at the top of the screen says so once: *macOS isn't showing AETERNA CRM's notices on the desktop. The bell still lists them.*
 - **The alert sound** plays once when the app refuses an action, because your role doesn't allow it or the licence has made the app read-only.
 - **A low battery.** Below 20 % and not charging, a note asks you to connect the charger before a long backup, restore or workbook import. Nothing is stopped.
 - **Long jobs.** During a backup or a workbook import, the Mac doesn't go to sleep by itself. The app does nothing about closing the lid, so keep it open until the job ends.
