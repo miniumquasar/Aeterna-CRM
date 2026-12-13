@@ -8,6 +8,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { electronPlatform, syncedSaveWarning } from '../../../src/main/backup/platform'
+import { syncFolderOf } from '../../../src/main/app/sync-folders'
 import { PRODUCT_NAME } from '@shared/product'
 
 /** Electron's dialogs as the platform sees them: each call is recorded, and answers are queued. */
@@ -43,6 +44,12 @@ function asPlatform(platform: NodeJS.Platform): void {
 
 const SAVE = { title: 'Save the recovery sheet', defaultPath: 'Recovery sheet.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] }
 const DROPBOX_FILE = join(homedir(), 'Library', 'CloudStorage', 'Dropbox-Office', 'Recovery sheet.pdf')
+/**
+ * A file in Dropbox under the home folder, which syncFolderOf knows on every platform. The win32 tests save here,
+ * not to DROPBOX_FILE, whose CloudStorage layout only a Mac's recogniser knows: on win32 that path isn't a synced
+ * folder at all, so a test saving there would pass with or without chooseSavePath's darwin gate (P9.72t).
+ */
+const WINDOWS_DROPBOX_FILE = join(homedir(), 'Dropbox', 'Recovery sheet.pdf')
 const DOCUMENTS_FILE = join(homedir(), 'Documents', 'Recovery sheet.pdf')
 let plainFolder: string
 
@@ -62,10 +69,11 @@ afterEach(() => {
 describe('the dialogs on Windows (P9.72n: unchanged)', () => {
   it('builds exactly the options it built before, with no message line', async () => {
     asPlatform('win32')
+    expect(syncFolderOf(WINDOWS_DROPBOX_FILE).recognised).toBe(true)
     await electronPlatform.chooseFolder('Choose a folder for backups, ideally on another drive')
     await electronPlatform.chooseBackupFile()
-    seen.saveAnswers.push({ canceled: false, filePath: DROPBOX_FILE })
-    expect(await electronPlatform.chooseSavePath(SAVE)).toBe(DROPBOX_FILE)
+    seen.saveAnswers.push({ canceled: false, filePath: WINDOWS_DROPBOX_FILE })
+    expect(await electronPlatform.chooseSavePath(SAVE)).toBe(WINDOWS_DROPBOX_FILE)
     expect(seen.open).toEqual([
       { title: 'Choose a folder for backups, ideally on another drive', buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] },
       { title: 'Choose the backup to restore', buttonLabel: 'Choose backup', properties: ['openFile'], filters: [{ name: `${PRODUCT_NAME} backups`, extensions: ['aeterna'] }] }
@@ -75,8 +83,9 @@ describe('the dialogs on Windows (P9.72n: unchanged)', () => {
 
   it('shows no warning for a folder a sync program keeps, and a cancelled save is still null', async () => {
     asPlatform('win32')
-    seen.saveAnswers.push({ canceled: false, filePath: DROPBOX_FILE }, { canceled: true })
-    expect(await electronPlatform.chooseSavePath(SAVE)).toBe(DROPBOX_FILE)
+    expect(syncFolderOf(WINDOWS_DROPBOX_FILE).recognised).toBe(true)
+    seen.saveAnswers.push({ canceled: false, filePath: WINDOWS_DROPBOX_FILE }, { canceled: true })
+    expect(await electronPlatform.chooseSavePath(SAVE)).toBe(WINDOWS_DROPBOX_FILE)
     expect(await electronPlatform.chooseSavePath(SAVE)).toBeNull()
     expect(seen.box).toEqual([])
   })
