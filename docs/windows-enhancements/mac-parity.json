@@ -1,0 +1,2477 @@
+{
+ "note": "All 194 Mac catalogue entries were mapped to the Windows catalogue by two agents and each half was checked by a sceptic; the 218 built Mac tasks of blocks 9G and 9I are classed by rule from the parity researcher's table. Mac entries: 25 Windows has already, 120 have a Windows equivalent, 29 are Mac only, 20 are out on both.",
+ "rows": [
+  {
+   "what": "M-001 120 Hz ProMotion smoothness check",
+   "class": "windows-equivalent",
+   "found": "Windows needs the same hand check on a real 120 Hz or faster laptop or monitor (W-245); Chromium reads the rate from Windows and the app's motion is time-based, so nothing is built unless the check finds a fault. Windows: W-245.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-002 Full screen by the notch, tiling, Stage Manager",
+   "class": "windows-has-it",
+   "found": "Windows already behaves like a Windows app: its own window buttons, Snap layouts, F11 full screen, Task View and virtual desktops (src/main/app/window.ts:339; W-001, tier A). There is no notch, so the gap beside it has nothing to match. Windows: W-001.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-003 Wide colour (Display P3) for status colours",
+   "class": "windows-equivalent",
+   "found": "The same wide-colour status tones could be given to Windows laptops and monitors that show wide colour, alone (W-194) or as part of bringing the Mac's look-and-feel set across (W-187); today Windows uses plain sRGB colours. Windows: W-194, W-187.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-004 Window sized for the Mac's screens and scalings",
+   "class": "windows-equivalent",
+   "found": "W-017 would cap the opening and minimum size to the screen the pointer is on, as the Mac's sizing rule does, so the window fits 1366 by 768 panels and 1080p laptops at 150% or more; today Electron centres the window but the fixed 1024 by 680 minimum wins. Windows: W-017.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-005 Brightness guard for HDR pictures",
+   "class": "windows-equivalent",
+   "found": "The same one-line dynamic-range-limit guard on pictures would stop HDR images glaring on a Windows PC with HDR switched on (W-208, also inside W-187); the app shows no photographs today, so it matters only when pictures arrive. Windows: W-208, W-187.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-006 Colours and hairlines checked on ordinary monitors",
+   "class": "windows-equivalent",
+   "found": "On Windows the status colours are plain sRGB everywhere, so only the thin borders need checking as the window moves between monitors and scalings: W-179 checks them at 125% and 150%, and W-007's real-PC check moves the window between a 100% and a 150% monitor. Windows: W-179, W-007.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-007 Hairline borders on Retina screens",
+   "class": "windows-equivalent",
+   "found": "Windows draws 1-pixel hairlines that have never been checked at fractional scalings (W-179). Finer lines would come from porting the Mac's rule (W-187), or from dividing lines drawn by the layout once the engine moves to Electron 43 or later (W-207). Windows: W-179, W-187, W-207.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-008 Name each display in the log and keep HDR changes quiet",
+   "class": "windows-equivalent",
+   "found": "W-352 would write each monitor's scaling and refresh rate, with the graphics and memory facts, to the log and the Copy these details text; Windows logs no display facts today, so there is no noisy HDR line to quieten. Windows: W-352.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-009 Prove window sizing on the Studio Display XDR",
+   "class": "windows-equivalent",
+   "found": "Windows proves window sizing on big screens through W-007's real-PC check (4K at 150 and 200%, ultrawide and portrait monitors) and W-017's sizing rule with its tests; no single monitor model is singled out. The log half, naming each screen with its refresh rate, is W-352. Windows: W-007, W-017, W-352.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-010 Smoother background colour washes",
+   "class": "windows-equivalent",
+   "found": "The smoother oklch colour washes behind the glass are part of bringing the Mac's look-and-feel set to Windows (W-187), a look change the owner would want to see first. Windows: W-187.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-011 Status colours checked under reference modes",
+   "class": "mac-only",
+   "found": "This checks the Mac's wide-colour status tones under Apple's display reference modes, True Tone and Night Shift. On Windows the status colours are plain sRGB and Night light and colour filters apply to everything by themselves (W-177), so there is nothing matching to check; a like check would come only with W-194's wide-colour tones. Windows: W-177.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-012 Stop endless animations; true-black Night for OLED",
+   "class": "windows-equivalent",
+   "found": "The Mac dropped it as refuted by its code, but the Windows research keeps three parts: a loading shimmer that settles after about five seconds (W-232), a blacker Night look for OLED laptops (W-184) and no animation work while the window is hidden (W-159). Windows: W-232, W-184, W-159.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-013 Window re-fits when screens change",
+   "class": "windows-equivalent",
+   "found": "After a dock, monitor or scaling change, W-016 would shrink a window that no longer fits and move it inside the screen that remains; Windows 11 already moves windows itself, so the app's fit must not fight it. The window can be made small enough on the remaining screen only with W-017's lower minimum, since W-016 keeps 1024 by 680. Nothing on Windows logs the new screens when they change. Windows: W-016, W-017.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-014 Window sizing tests for the touch MacBook Pro",
+   "class": "windows-equivalent",
+   "found": "Windows covers new laptop panels through W-017's sizing rule, tested at common laptop resolutions and scalings, and W-007's real-PC check, whose touchscreen row meets the same no-touch ruling (OD-138 (a)) that dropped this on the Mac. Windows: W-017, W-007.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-015 Wide colour for accent, focus ring and charts",
+   "class": "out-on-both",
+   "found": "Block 9G turned it down on the Mac, and under OD-140 (b) nothing is built unless the owner chooses it after seeing the Mac build (P9.69 line (80)). The Windows research gives wide colour only to the status tones and keeps the brand accent as it is (W-194), so no Windows entry covers the accent, focus ring or charts. Windows: W-194.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-016 Brighter-than-white (HDR) in the interface",
+   "class": "out-on-both",
+   "found": "Not possible on either: Chromium 148 rejects every HDR colour notation in stylesheets and HDR canvases are experimental, so nothing in the interface can glow brighter than white (W-209, tier G). Windows: W-209.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-017 HDR colours in the stylesheet",
+   "class": "out-on-both",
+   "found": "Not possible on either: color(rec2100-pq), color(rec2100-linear) and color-hdr() are refused by Chromium 148 on Windows too (W-209, tier G). Windows: W-209.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-018 Check a rebuilt app opens its data",
+   "class": "windows-has-it",
+   "found": "On Windows the key's seal (DPAPI) belongs to the Windows account, not to the program's build, so a rebuilt copy opens its data without a prompt. Item 12 of the real-Windows checklist (docs/RELEASING.md section 3a) installs the earlier build, runs the new installer over it and checks the clients, people, settings and licence are still there; the automated Windows acceptance run only reinstalls the same build over itself.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-019 Database and audit keys sealed by the Keychain",
+   "class": "windows-has-it",
+   "found": "Windows already seals the database and audit keys with Windows' own protection for the signed-in Windows user (safeStorage, src/main/app/key-store.ts:17-24); W-136 is the plain wording on what that seal covers, the counterpart of 9G's reworded Keychain messages. Windows: W-136.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-020 Licence tied to this Mac's hardware",
+   "class": "windows-has-it",
+   "found": "The licence is already tied to the PC through Windows' machine identity read with reg.exe (src/main/licence/machine.ts, src/main/licence/store.ts:218); W-353, running reg.exe by its full path, is the Windows form of 9G's safer call. Windows: W-353.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-021 Apple Passwords AutoFill for the sign-in password",
+   "class": "windows-equivalent",
+   "found": "Windows has no built-in password filler for desktop apps; the Windows form is W-138's guide for password managers such as KeePass, whose auto-type fills the sign-in box. The Mac dropped this under the owner's answers (OD-137 (a)). Windows: W-138.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-022 Check HMRC fraud-prevention headers from the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows already has the in-app header check (Settings, HMRC, Diagnostics, 'Check the fraud-prevention headers'; src/main/integrations/hmrc/apis/test-fph.ts) and a weekly sandbox run, but that run is on GitHub's Linux machine and no test from a Windows PC on different networks is recorded. W-332 adds that test for hosted desktops, VPNs and shared PCs before the first live filing. Windows: W-332.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-023 Clear the authenticator set-up link after copying",
+   "class": "windows-equivalent",
+   "found": "W-126 would clear the copied authenticator set-up link after 30 seconds on Windows too; it waits on the main-process clipboard clear of W-132, because today's clear in the page rarely works. Windows: W-126.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-024 Encrypted internal disk and FileVault, automatically",
+   "class": "windows-equivalent",
+   "found": "Windows turns on disk encryption by itself (Device encryption or BitLocker) only on qualifying Windows 11 24H2 clean installs signed in with a Microsoft, work or school account, so the app cannot count on it. W-067 reminds the practice to confirm it, and warns that USB backup drives are never covered. Windows: W-067.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-025 Fewer traces of opened client documents",
+   "class": "windows-equivalent",
+   "found": "The Windows forms are neutral names for opened copies (W-122), keeping picked and saved files out of Windows' Recent lists (W-128), keeping opened copies out of search indexing (W-120) and a warning when a file is saved into a OneDrive-synced folder (W-069). Windows: W-122, W-128, W-120, W-069.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-026 FileVault reminder in the health check",
+   "class": "windows-equivalent",
+   "found": "W-067 is the Windows reminder: a guide paragraph and a hand-ticked health-check line for Device encryption or BitLocker, because the app cannot read the state without administrator rights or native code. Windows: W-067.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-027 Lockdown Mode check in the Mac pass",
+   "class": "mac-only",
+   "found": "Lockdown Mode is Apple's own; Windows has no matching mode, and its nearest checks (Smart App Control, application-control rules for locked-down PCs) are about whether an unsigned app may run at all, a different job.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-028 Nothing visible in Mission Control while locked",
+   "class": "windows-equivalent",
+   "found": "On Windows, Alt+Tab, Task View and taskbar previews are drawn live, so after a sign-out they show the sign-in screen; W-009 also puts the plain 'AETERNA CRM' title back there instead of the last screen's name. Nobody has tested whether a window minimised before an idle sign-out keeps an old picture, and no Windows entry covers the optional background cover, which the owner turned down on the Mac (OD-139 (a)). Windows: W-009.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-029 Paste a licence key without a paste alert",
+   "class": "mac-only",
+   "found": "The paste alert is macOS's own; Windows asks nothing when a program reads the clipboard, so the Paste key button needs no change there.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-030 Plain reasons on macOS folder permission questions",
+   "class": "windows-equivalent",
+   "found": "Windows does not ask before a program uses Documents or Desktop, but Controlled folder access can block saves there without a clear reason; W-040 gives the same plain explanation, naming the Windows Security steps. Windows: W-040.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-031 Presenting mode that hides other clients",
+   "class": "windows-equivalent",
+   "found": "W-133 is the same presenting mode for Windows: one switch blurs other clients' names in lists, search and the bell, offered when a second screen is plugged in; it hides, it does not protect. Windows: W-133.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-032 Secure typing for recovery keys and shown passwords",
+   "class": "mac-only",
+   "found": "Secure keyboard entry is a macOS call; Windows offers Electron no way to stop other programs of the same user reading keystrokes, so there is no Windows form.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-033 Stronger login Keychain from macOS 26.4",
+   "class": "windows-equivalent",
+   "found": "Windows' own seal (DPAPI) gains nothing like macOS 26.4's change: a copied profile still opens with the Windows password (W-136 says the seal does not cover another PC when the profile roams). The same protection, a key file useless on another PC, would come only from W-142, a key held in the TPM and released after Windows Hello, which needs a native add-on rather than coming free. Windows: W-142.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-034 Add the second-factor code to Apple Passwords",
+   "class": "mac-only",
+   "found": "It hands the code to Apple's Passwords app; Windows has no built-in authenticator, and the usual phone authenticator apps already work with today's set-up code.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-035 Idle lock that follows the whole Mac",
+   "class": "windows-equivalent",
+   "found": "W-139 would read Windows' whole-PC idle time (powerMonitor.getSystemIdleTime) so someone busy in a spreadsheet beside the app is not signed out; the Mac dropped the same idea under OD-139 (a), so the owner would rule for Windows. Windows: W-139.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-036 Keep database scratch data in memory",
+   "class": "windows-equivalent",
+   "found": "The scratch-data fix (temp_store = MEMORY) is built for both platforms on the unmerged fix/key-and-temp-store branch; W-140 is merging it, which waits on the exceljs advisory (OD-134). Windows: W-140.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-037 Keychain refusal: say 'reopen and Allow'",
+   "class": "mac-only",
+   "found": "Windows' key seal never asks the person and has no Deny, so there is no refusal to explain; the Keychain prompt and its 'reopen and Allow' message are Mac-only.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-038 Lock AETERNA when the Mac locks or sleeps",
+   "class": "windows-equivalent",
+   "found": "W-134 would sign the person out when Windows locks (Windows key + L, Dynamic Lock, a presence sensor), as an opt-in switch; it runs against the owner's Mac answer OD-139 (a), so he would rule for Windows. Windows: W-134.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-039 Never store the database key unprotected",
+   "class": "windows-equivalent",
+   "found": "On Windows the integration branch still writes a plain key file when no key store is available (src/main/db/key-file.ts:141-148); W-140 merges the decided fix that stops this, with no plain fallback. Windows: W-140.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-040 Touch ID check before exports",
+   "class": "windows-equivalent",
+   "found": "W-143 would ask for Windows Hello before restores and exports, but it needs a native add-on and adds little on top of the password; the Mac dropped Touch ID here under OD-133 (b), and Windows still needs the owner's ruling. Windows: W-143.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-041 Touch ID to unlock after the idle lock",
+   "class": "windows-equivalent",
+   "found": "W-141 is the Windows form: a fingerprint, face or Windows Hello PIN to sign back in after the idle sign-out, opt-in per person; Electron has no Windows Hello call, so it needs a native add-on. Windows: W-141.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-042 Touch ID with the lid closed",
+   "class": "mac-only",
+   "found": "This handles Touch ID's own behaviour with a MacBook's lid closed; Windows Hello offers its own PIN when no reader or camera can be reached, so no separate Windows entry is needed.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-043 Apple Watch approval",
+   "class": "mac-only",
+   "found": "Apple Watch approval belongs to Apple's own devices; Windows has nothing that approves a prompt from a watch.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-044 Fingerprint-bound key in the Secure Enclave",
+   "class": "windows-equivalent",
+   "found": "W-142 is the Windows form: a key held in the PC's TPM chip and released only after a Windows Hello check, so a copied key file is useless elsewhere; it needs a native add-on, which was refused on the Mac (OD-135 (a)) but not yet ruled on for Windows. Windows: W-142.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-045 Keep copied secrets off the iPhone and history",
+   "class": "windows-equivalent",
+   "found": "W-135 would mark copied secrets so Windows' clipboard history and cloud clipboard skip them, after the move to Electron 44; W-130 would mark every copy from the screens the same way by keeping their browser data in memory. Windows: W-135, W-130.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-046 Notice changed fingerprints before trusting Touch ID",
+   "class": "mac-only",
+   "found": "It reads the Mac's record of enrolled fingerprints, which only the macOS helper route can see; Windows Hello answers only yes or no, so there is no Windows form.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-047 Data folder in a guarded group container",
+   "class": "mac-only",
+   "found": "Group containers are a macOS protection; Windows gives an unsigned desktop app no folder that other programs of the same user cannot read.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-048 Fingerprint-guarded Keychain item, after Developer ID",
+   "class": "windows-equivalent",
+   "found": "The Windows form of a key guarded by a fingerprint is W-142: a key held in the TPM and released after Windows Hello. It needs a native add-on, and whether it needs a signed identity is unknown (W-142); the Mac route needs the paid Apple account the owner declined (OD-136 (c)). Windows: W-142.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-049 Local network permission for the host PC",
+   "class": "mac-only",
+   "found": "Windows asks nothing when a program connects out to another PC on the office network, so there is no question to explain; any firewall question would arise on the host PC itself, in the later host block.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-050 Face ID on a Mac: does not exist",
+   "class": "windows-equivalent",
+   "found": "Unlike the Mac, Windows does have face sign-in through a Windows Hello camera, and W-141 would accept a face, a fingerprint or the Hello PIN to sign back in after the idle sign-out. Windows: W-141.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-051 Hiding the window from screen capture: unreliable",
+   "class": "windows-equivalent",
+   "found": "On Windows the same call works: Electron 42 sets Windows' exclude-from-capture flag, which keeps the window out of screenshots, screen sharing and Recall, either as a setting (W-121) or only while a secret is shown (W-127); Microsoft still calls it no guarantee. Windows: W-121, W-127.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-052 Passkey sign-in: not possible as built",
+   "class": "out-on-both",
+   "found": "Not possible on either: Chromium allows passkeys only on https pages and the app loads from its own aeterna:// scheme, so Windows Hello or a security key cannot act as a passkey either (W-144, tier G). Windows: W-144.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-053 Touch ID sign-in at launch: recommended against",
+   "class": "out-on-both",
+   "found": "Advised against on both: Windows Hello in place of the password would skip the password, the second factor and the lock-out, and holds no key (W-145, tier G). Windows: W-145.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-054 A measuring checklist for the Mac pass",
+   "class": "windows-equivalent",
+   "found": "W-147 is the same measuring checklist for real Windows PCs: start-up times, memory, battery and smoothness measured on an older office PC and a laptop before each release. Windows: W-147.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-055 Backup encryption already uses the chip's AES",
+   "class": "windows-has-it",
+   "found": "Nothing to build on Windows either: backups and stored documents use node:crypto's aes-256-gcm (src/main/backup/crypto.ts:94; src/main/security/field-crypto.ts:74) and fingerprints sha256. Electron's BoringSSL runs these on the processor's AES instructions on any recent PC.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-056 Cache compiled screen code from first use",
+   "class": "windows-equivalent",
+   "found": "W-154 makes the same one-line change on Windows (v8CacheOptions 'bypassHeatCheck'), with the gain to be measured on an older PC before it is kept. Windows: W-154.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-057 Close cleanly at shutdown, refresh on unlock",
+   "class": "windows-equivalent",
+   "found": "W-347 would close the database and remove opened copies when Windows shuts down or signs out; today Windows ends the app before its clean close runs. Refreshing on unlock has no Windows entry: nothing listens for an unlock, waking from sleep only re-checks a network folder's lease (src/main/index.ts:493) and stops an HMRC look in progress (src/main/ipc/hmrc.ts:1693), and Home and the bell refresh on a five-minute timer. Windows: W-347.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-058 Encrypt new backup documents on several cores",
+   "class": "windows-equivalent",
+   "found": "W-150 keeps the window answering while a backup copies the database, and W-149 runs heavy jobs at lower priority with a pool sized from the processor's cores; no Windows entry spreads the document encryption itself across cores. Windows: W-150, W-149.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-059 Find and remove stutters at 120 Hz",
+   "class": "windows-equivalent",
+   "found": "Windows would catch stutters with a blocking-time budget in the smoke run (W-148) and a log note of slow, jerky moments on real office PCs (W-160). Windows: W-148, W-160.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-060 Hold back background jobs on battery or heat",
+   "class": "windows-equivalent",
+   "found": "W-166 would offer a setting that holds heavy background work while on battery, and W-172 would also follow Windows 11's Energy Saver through a native helper. Electron's heat event is Mac only; Windows' nearest signal, the processor speed limit ('speed-limit-change'), is an optional extra in W-166. Windows: W-166, W-172.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-061 Instant APFS clone copies of the database",
+   "class": "mac-only",
+   "found": "Instant clone copies need the Mac's APFS; on Windows only ReFS volumes and Dev Drives clone, office PCs use NTFS, so there is nothing to build (W-074, tier G). Windows: W-074.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-062 Keep database query statistics fresh",
+   "class": "windows-equivalent",
+   "found": "W-155 is the same: PRAGMA optimize when each connection opens and every few hours, so lists and searches stay quick as the records grow. Windows: W-155.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-063 Keep the Mac awake during long jobs",
+   "class": "windows-equivalent",
+   "found": "W-168 would stop Windows sleeping on its timer during a backup, restore, import or HMRC run on mains power, and lets go the moment the job ends; on battery Windows may still pause it after a few minutes. Windows: W-168.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-064 Load spreadsheet and email code only when needed",
+   "class": "windows-equivalent",
+   "found": "W-157 is the same lazy loading of exceljs and nodemailer on Windows; the Mac dropped it only because it would change the Windows start-up. Windows: W-157.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-065 Mac chip and graphics facts in the log",
+   "class": "windows-equivalent",
+   "found": "W-352 would add the Windows version, graphics chip or software drawing, memory, each monitor's scaling and any Arm translation to the log and Copy these details, with no client data. Windows: W-352.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-066 Make database saves truly reach the SSD",
+   "class": "windows-has-it",
+   "found": "Windows' own flush already empties the drive's cache, so the database file stays whole after a power cut today (W-064 notes it stays sound); W-064's synchronous = FULL, which would also keep the last few saves, is a further step. Windows: W-064.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-067 Node's compiled-code cache for the main program",
+   "class": "out-on-both",
+   "found": "Refuted by the code: the main program is one bundle that loads its libraries before any line could switch the cache on, and Windows uses the same bundle. The Windows research has no compile-cache entry for the main program; Electron 43's own start-up snapshot and code cache come with the engine move (W-364). Windows: W-364.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-068 Offline badge and held online checks",
+   "class": "windows-equivalent",
+   "found": "W-359 is the same: an 'Offline' mark in the title bar, and HMRC and Companies House background checks that wait for the connection instead of failing. Windows: W-359.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-069 Processor, memory and wake-up readout",
+   "class": "windows-equivalent",
+   "found": "W-352 would log memory use and the PC's facts for support; processor use would come from the same app.getAppMetrics call. Windows cannot report how often the app wakes the processor (electron.d.ts:7365-7367), so that part has no Windows form. Windows: W-352.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-070 Quieter background timers while hidden or locked",
+   "class": "windows-equivalent",
+   "found": "Windows would wake the processor less while the window is hidden (W-153), skip animation work while hidden (W-159) and stop writing a test file every minute (W-170). Windows: W-153, W-159, W-170.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-071 Read imported workbooks in a background process",
+   "class": "windows-equivalent",
+   "found": "W-161 reads the workbook in a separate utility process so the window keeps answering instead of showing 'Not Responding'; W-162's row-by-row reading is a later memory step. Windows: W-161.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-072 Refresh when the app returns to the front",
+   "class": "windows-equivalent",
+   "found": "No Windows entry covers this. The Windows version does not refresh when its window comes back to the front (refetchOnWindowFocus is off, src/renderer/src/App.tsx:55); Home and the bell refresh every five minutes (useHomeScreen.ts:241, useNotificationBell.ts:85) and waking from sleep only re-checks a network folder's lease (src/main/index.ts:493). The BrowserWindow 'focus' event would do the Mac's job.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-073 Run backup and restore checks in the background",
+   "class": "windows-equivalent",
+   "found": "W-152 runs the database checks after a backup, during a restore and before the hourly HMRC look in a worker thread, so the window keeps answering. Windows: W-152.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-074 Run heavy jobs on spare processor cores",
+   "class": "windows-equivalent",
+   "found": "Windows would move the workbook read into a utility process (W-161) and the backup copy off the main thread (W-150), and run such helper jobs at lower priority with a pool sized from the cores (W-149). Windows: W-149, W-150, W-161.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-075 Show the window before the database check ends",
+   "class": "windows-equivalent",
+   "found": "W-169 would show a small opening window at once while the data is opened and checked, so people on older PCs do not click the icon twice. The early window shows nothing from the database, and it helps fully only once the database check no longer holds the main thread. Windows: W-169.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-076 Size caches and workers from the Mac's memory",
+   "class": "windows-equivalent",
+   "found": "W-164 sizes the database cache to the PC's memory, W-288 suggests an Assistant model that fits in that memory, and W-149 sizes any pool of helper workers from the processor's cores. Windows: W-164, W-288, W-149.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-077 Warn before a long job on low battery",
+   "class": "windows-equivalent",
+   "found": "W-171 is the same warning before a backup, restore or large import on a nearly flat laptop, or a desktop on a UPS that Windows counts as a battery. Windows: W-171.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-078 Lighter glass on battery, heat or huge screens",
+   "class": "windows-equivalent",
+   "found": "Windows would lighten the glass on battery (W-244), when Windows slows the processor (W-211), when the PC draws in software (W-230, W-239) or stutters on a big fast screen (W-231), and perhaps already under Energy Saver (W-172). Windows: W-244, W-211, W-230, W-239, W-231, W-172.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-079 Follow the Mac's Low Power Mode",
+   "class": "windows-equivalent",
+   "found": "W-172 is the Windows form: follow Windows 11's Energy Saver, which Electron cannot read, so it needs a native helper; refused on the Mac (OD-135 (a)) but not yet ruled on for Windows. Windows: W-172.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-080 Hardware AES for the encrypted database",
+   "class": "windows-has-it",
+   "found": "Read from the source, not measured: the bundled SQLite3 Multiple Ciphers 2.3.5, built for x64 Windows with Visual C++, switches on AES-NI (sqlite3.c:287677-287681) and checks the processor for it at run time (287794-287799); the app's sqlcipher cipher (src/main/db/connection.ts:61) encrypts through that AES code (sqlite3.c:334077-334078, 289530-289531). So the Mac's fault, where AES runs only in software, does not arise on Windows.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-081 A larger database memory cache",
+   "class": "windows-equivalent",
+   "found": "The Mac research found nothing to gain, but the Windows research keeps W-164 at tier B: keep the 16 MB cache below 16 GB of memory and raise it in steps above, with the gain still unmeasured. Windows: W-164.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-082 App Nap slows a hidden, idle app",
+   "class": "windows-has-it",
+   "found": "Nothing to build on Windows either: Chromium already slows a hidden page's timers (backgroundThrottling stays at its default in src/main/app/window.ts), and Windows gives a minimised or fully covered window's process low priority, as W-153 records. W-153 itself is the further step of fewer wake-ups from the main process. Windows: W-153.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-083 Full-text search index for clients",
+   "class": "windows-equivalent",
+   "found": "The Mac research found no need at today's sizes, but on Windows W-167 is a tier C entry for an FTS5 search index added by migration, which needs the owner's ruling because results could differ. Windows: W-167.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-084 Keep throw-away caches out of Time Machine",
+   "class": "windows-equivalent",
+   "found": "W-326 is the Windows form: keep the engine's throw-away caches out of the roaming profile that office networks copy at each sign-in; Windows' own backup leaves the app's data out altogether (W-057). Windows: W-326.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-085 Multi-threaded page code and WebAssembly",
+   "class": "out-on-both",
+   "found": "Not wanted on either: the heavy work runs outside the window on Windows too, and allowing WebAssembly would loosen the content security rule that protects client data; the Windows research has no entry.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-086 Push unattended jobs onto efficiency cores",
+   "class": "windows-equivalent",
+   "found": "Windows 11's efficiency mode needs a native call (W-174), but lowering a helper process to below-normal priority needs none (W-149), so the Windows form is buildable once heavy jobs run in a helper. Windows: W-174, W-149.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-087 Skip drawing off-screen rows in long lists",
+   "class": "windows-equivalent",
+   "found": "W-158 is the same change to the shared table on Windows: draw only the visible rows, or use grid rows with content-visibility, rechecking keyboard, find, printing and screen readers. Windows: W-158.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-088 A full Mac menu bar",
+   "class": "windows-equivalent",
+   "found": "Windows has no menu bar in the frameless window, so W-003 adds a menu button opened by Alt or F10, W-277 adds the standard Windows keys and a shortcuts list, and W-276 lets the Go to box run commands as the Mac's Help search does. Windows: W-003, W-277, W-276.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-089 Come back to the front after browser sign-in",
+   "class": "windows-equivalent",
+   "found": "W-021 brings the window forward after the HMRC or Microsoft sign-in in the browser; where Windows will not allow that, it flashes the taskbar button instead. A second start and a clicked notification already bring the window forward on Windows (src/main/index.ts:208-213; src/main/services/notifier.ts:53-59). Windows: W-021.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-090 Dock progress bar and a bounce when done",
+   "class": "windows-equivalent",
+   "found": "Windows would fill the taskbar button like a progress bar during backups and other long jobs (W-024) and flash it when a job ends while the person works elsewhere (W-021). Windows: W-024, W-021.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-091 Finish the Mac wording sweep",
+   "class": "windows-has-it",
+   "found": "The Windows version already uses Windows words ('this PC' over 450 times in src, Ctrl+K, Show in folder, Settings > Apps > Default apps). W-281 checks the wording against Microsoft's style guide, and W-093 names the mail app that Email opens. Windows: W-281, W-093.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-092 Let the engine place the title bar's buttons",
+   "class": "windows-has-it",
+   "found": "Windows already lets the engine place the window buttons: titleBarOverlay draws Windows' own buttons (src/main/app/window.ts:339) and the title bar keeps clear of them with env(titlebar-area-x) and env(titlebar-area-width) (src/renderer/src/styles/glass.css:379). Windows: W-001.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-093 Narrow layout for half-screen tiling",
+   "class": "windows-equivalent",
+   "found": "W-008 is the same narrow layout so Snap can put the app on half of a 1080p screen beside Excel or Outlook; today the 1024-pixel minimum is wider than half such a screen. Windows: W-008.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-094 Overdue count on the Dock icon",
+   "class": "windows-equivalent",
+   "found": "W-019 would show the unread count on the taskbar button for those who switch it on, never a client's name; an overdue-deadline count would need the notifier to send that number too. Windows: W-019.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-095 Quick actions in the Dock icon's menu",
+   "class": "windows-equivalent",
+   "found": "W-023 adds fixed quick tasks to the taskbar button's and Start entry's right-click list, such as Deadlines, New client and Back up now, acting only after sign-in. Windows: W-023.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-096 Sheets that drop below the app's title bar",
+   "class": "mac-only",
+   "found": "Sheets that slide from the title bar are a Mac idea; on Windows the app already uses Windows' own Open and Save windows (W-038, tier A), which open over the app and already carry a title saying what they are for, such as 'Choose the backup to restore' (src/main/backup/platform.ts:91). Windows: W-038.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-097 Unsaved-changes dot in the close button",
+   "class": "windows-equivalent",
+   "found": "Windows has no close-button dot, so its form is a '*' before the screen's name in the taskbar and Alt+Tab title (W-015), with a question before closing with unsaved work (W-005); both wait on a shared record of unsaved changes. Windows: W-015, W-005.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-098 A second window or Mac window tabs",
+   "class": "windows-equivalent",
+   "found": "W-004 is the same idea on Windows: a client or report in its own window, for example snapped beside the list on a second monitor; Windows has no window tabs, and like the Mac it reworks the one-session, one-window design, so it waits for the owner as OD-143 does on the Mac. Windows: W-004.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-099 Remember the window's size, place and screen",
+   "class": "windows-equivalent",
+   "found": "W-010 saves the window's size, place and monitor and reopens there, falling back to a screen that is still connected; today the window always opens at 1360 by 860 in the middle. On the Mac the same idea waits for the owner's choice under OD-140 (b), so he can rule for both platforms at once. Windows: W-010.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-100 Menu-bar item with today's count",
+   "class": "out-on-both",
+   "found": "Windows' form is an icon by the clock (W-025), tier G for the same reason as the Mac: it only earns its place if the app keeps running with its window closed, which the app deliberately does not do. Windows: W-025.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-101 System-wide shortcut for Go to",
+   "class": "windows-equivalent",
+   "found": "W-248 registers a key combination the person chooses that brings the app forward with Go to open; the Windows research rates it buildable now (tier B, off by default), although the Mac research judged the same idea not worth building. Windows: W-248.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-102 Quarantine mark on opened documents",
+   "class": "windows-has-it",
+   "found": "Windows already marks every opened copy as from the internet (a Zone.Identifier stream with ZoneId=3, src/main/records/comms/documents.ts:222-237), so Office opens it in Protected View and SmartScreen checks it: the Windows form of the quarantine mark. Windows: W-038.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-103 A Mac beside Windows on the shared folder",
+   "class": "windows-equivalent",
+   "found": "The Windows side of a Mac on the shared folder is W-058: skip the '._' companion files a Mac leaves beside backups, which today count as backups and stop the tidy-up; the shared folder itself stays switched off until P9.59. Windows: W-058.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-104 Backup file icon and a tidy disk image",
+   "class": "windows-equivalent",
+   "found": "W-046 gives backup files the app's icon and the type 'AETERNA CRM backup' in File Explorer through an installer file association; the tidy disk-image window has no Windows counterpart, since Windows installs through the NSIS installer. Windows: W-046.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-105 Backups to SD card or external drive",
+   "class": "windows-has-it",
+   "found": "Windows already explains a full, unwritable or unplugged backup drive and reads every backup back before keeping it (src/main/backup/create.ts:135-145, 220-238, called at :320); what is left is FAT32 and restore wording (W-065), a drive under a new letter (W-062) and keeping the PC awake during the job (W-168, the twin of the Mac's own keep-awake entry). No Windows entry reminds anyone to use Safely remove before unplugging. Windows: W-065, W-062, W-168.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-106 Copy tables as real tables",
+   "class": "windows-equivalent",
+   "found": "W-006 and W-084 (the same idea filed twice) write an HTML table beside today's tab-separated text, so copied rows paste into Word and Outlook as a table and into Excel as cells; today only plain text is copied. Windows: W-006, W-084.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-107 Drag a document out to Finder or Mail",
+   "class": "windows-equivalent",
+   "found": "W-041 drags the same read-only, internet-marked copy that Open makes onto an Outlook message, a folder, the desktop or Teams, with an audit entry; startDrag is not used today. Windows: W-041.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-108 File back a document edited in Preview",
+   "class": "windows-equivalent",
+   "found": "W-089 adds 'Open to edit' in Word or Excel and offers the saved file back as a new version; it sets aside today's read-only, Protected View copies, so it needs the owner's ruling. Windows: W-089.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-109 Links that open a client or deadline",
+   "class": "windows-equivalent",
+   "found": "W-044 registers a link type in the Windows registry and opens the record after sign-in, carrying only a record number; no link type is registered today. Windows: W-044.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-110 Mac share menu: Mail, AirDrop, Messages",
+   "class": "windows-equivalent",
+   "found": "Windows' own Share window (W-051, which needs native helper code) offers Outlook, Teams and Nearby sharing in place of Mail and AirDrop, and W-092 opens a mail draft with the file attached; both let a copy leave the encrypted store unlogged, which is why the Mac question recommends against it. Windows: W-051, W-092.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-111 Mac workbooks: 1904 dates, lock files, Numbers",
+   "class": "windows-equivalent",
+   "found": "W-097 gives plain messages for a workbook open in Excel, an Excel '~$' lock file or a file from another spreadsheet program, and W-102 reads bare day numbers in 1904-system workbooks correctly; the 1904 fix would correct today's Windows reading too. Windows: W-097, W-102.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-112 Open a backup from Finder or the Dock",
+   "class": "windows-equivalent",
+   "found": "W-046 is the Windows form: double-clicking a backup in File Explorer opens the app at Settings, Backups with the file chosen, never restoring without sign-in, password and confirmation; Windows has no Dock to drop a file on. Windows: W-046.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-113 Page numbers and footer on printed packs",
+   "class": "windows-equivalent",
+   "found": "W-095 adds 'Page 1 of 3' footers with CSS @page margin boxes to the invoice, practice report, recovery sheet and vault sheet templates, as the Mac build already does behind a Mac check; it closes KL-24. Windows: W-095.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-114 Paste a screenshot or file into Documents",
+   "class": "windows-equivalent",
+   "found": "W-048 lets a Windows key + Shift + S capture be pasted onto a client's Documents tab and filed after a preview, with the main process reading the clipboard itself; today paste works only in the licence and recovery key boxes. Windows: W-048.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-115 Print any screen, or save as PDF",
+   "class": "windows-equivalent",
+   "found": "W-100 adds Ctrl+P and a Print button on any screen through the Windows print window, with Microsoft Print to PDF beside it, and W-098 adds the preview the Mac's print window shows; today only invoices, the practice report and the two sheets print. Windows: W-100, W-098.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-116 Quick Look preview of a stored document",
+   "class": "windows-equivalent",
+   "found": "Windows has no Quick Look, but W-049 does the same job inside the app: a locked-down window shows a stored PDF or picture from memory without starting another program; Word and Excel files would still need their own program, and on the Mac it is held with the Share question. Windows: W-049.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-117 Real file-type icons in document lists",
+   "class": "windows-equivalent",
+   "found": "W-050 shows the icon File Explorer gives each kind of file, looked up by extension only, so no document is decrypted. Windows: W-050.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-118 Scan inbox folder for the desk scanner",
+   "class": "windows-equivalent",
+   "found": "W-075 ports the Mac build's scan inbox to Windows: a folder the office scanner saves into, each scan filed to a client in two clicks and the loose copy then removed. Windows: W-075.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-119 Scan papers with an iPhone into Finder",
+   "class": "mac-only",
+   "found": "Scanning with an iPhone straight into a Finder folder is Apple's Continuity Camera; Windows has no built-in equivalent, though a phone scan saved into the scan inbox folder by other means (W-075) is filed the same way.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-120 The Mac's own open and save windows",
+   "class": "windows-has-it",
+   "found": "Windows already uses its own Open and Save windows for backups, imports and documents (src/main/backup/platform.ts:84-106; W-038, tier A); W-039 keeps them opening in the last folder once a newer Electron stops remembering it. Windows: W-038, W-039.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-121 Time Machine copies of the data folder",
+   "class": "mac-only",
+   "found": "Time Machine copies the app's Library folder, but Windows Backup and File History leave the data folder under AppData out, so on Windows the app's own backups are the only safety net; W-057 has the guides say so. Windows: W-057.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-122 Drop files from Finder or Mail to file",
+   "class": "windows-equivalent",
+   "found": "W-042 files PDFs or scans dragged from File Explorer or classic Outlook onto a client's Documents tab; like the Mac it changes the written rule that file paths never come from the page (04_TRD section 5.8), so the owner rules first. Windows: W-042.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-123 Photograph a document with the camera",
+   "class": "windows-equivalent",
+   "found": "W-096 lets a laptop's webcam photograph a paper or ID onto the client, behind a switch that is off by default; it loosens the refuse-every-permission rule, the same question held on the Mac under OD-143. Windows: W-096.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-124 Desk View: photograph a paper lying on the desk",
+   "class": "mac-only",
+   "found": "Desk View's overhead picture comes from Apple's own camera feature and needs a Swift helper; Windows has nothing like it, the nearest being an ordinary webcam photo (W-096).",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-125 Scan button that drives the scanner",
+   "class": "windows-equivalent",
+   "found": "W-103 drives an office network scanner directly over eSCL with no new parts, and W-112 a USB scanner through helper code (tier D); a scan inbox folder (W-075) gives much the same result on both platforms. Windows: W-103, W-112.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-126 Scan Documents menu inside the app",
+   "class": "mac-only",
+   "found": "Scan Documents from an iPhone comes from Apple's Continuity Camera services menu, which Windows lacks; the nearest Windows routes are a scan button (W-103, W-112) or the scan inbox folder (W-075).",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-127 Find clients from Spotlight: not advised",
+   "class": "out-on-both",
+   "found": "Neither platform puts client names in the system search index: on Windows W-129 goes the other way, keeping stored document file names out of Windows Search, and the app's own Go to search covers the need. Windows: W-129.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-128 Quick Look thumbnails of stored documents",
+   "class": "out-on-both",
+   "found": "Windows also shows file-type icons only: W-050 rules out nativeImage.createThumbnailFromPath because each picture would need a decrypted copy of the document. Windows: W-050.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-129 Open AETERNA when the office display is plugged in",
+   "class": "mac-only",
+   "found": "It rests on a Shortcuts automation the user makes on the Mac; the Windows catalogue has nothing that opens the app when a display is connected, the nearest being opening the app at Windows sign-in (W-018).",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-130 Call or map a client from their record",
+   "class": "windows-equivalent",
+   "found": "W-082 hands a client's number to Teams, Phone Link or a softphone through a tel: link and W-094 opens the address on a web map; tel: stays off the link allow-list under OD-14 and OD-141, so the call half needs the owner to reverse that, and the map half sends an address to a third party. Windows: W-082, W-094.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-131 Send deadlines to Calendar, contacts to Contacts",
+   "class": "windows-equivalent",
+   "found": "W-088 saves deadlines as iCalendar entries and contacts as vCard files that Outlook or any calendar opens, with a client-code-only wording because names leave the encrypted store; live sync with Outlook (W-087) is a separate idea. Windows: W-088.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-132 Shortcuts, Siri, Spotlight actions and Focus filters",
+   "class": "out-on-both",
+   "found": "Shortcuts, Siri, Spotlight actions and Focus filters reach the app through App Intents and a Swift helper, which OD-135 (a) keeps out on the Mac. Windows' form of the same job, an assistant such as Copilot looking up a deadline or record through Windows' On-Device Registry, is tier G and not advised (W-295), so it is out on both; the Focus filter's job of keeping client names out of banners has its own Windows entry, W-034. Windows: W-295.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-133 A clear rule for when sounds play",
+   "class": "windows-equivalent",
+   "found": "W-029 makes routine notices silent and keeps Windows' sound for urgent ones, and W-030 plays Windows' alert sound once when an action is refused, both porting the Mac build's rule. Windows: W-029, W-030.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-134 Grouped notifications with a second line",
+   "class": "windows-equivalent",
+   "found": "W-035 keeps one notice per subject, replaced rather than piled up, under the app's own heading in the Windows notification list, and W-033 lets an old notice open the app after it was closed; Electron offers no second line on Windows. Windows: W-035, W-033.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-135 Show missed notifications inside the app",
+   "class": "windows-equivalent",
+   "found": "Every notice already reaches the app's own bell (src/main/services/notifier.ts:136-141); W-036 adds listening for Windows' 'failed' event so the app says once when Windows is not showing its notifications. Windows: W-036.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-136 No client names in Mac notifications",
+   "class": "windows-equivalent",
+   "found": "W-034 adds a wording without client names (kind or count only), and W-032 clears the app's notices from the Windows list at sign-out and quit; today a deadline notice carries the client's name. Windows: W-034, W-032.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-137 Deadline alerts that break through Focus",
+   "class": "windows-equivalent",
+   "found": "W-037 writes a few chosen notices with Windows 11's urgent scenario, which Windows asks the person to let through Do not disturb; unlike the Mac it needs no paid signing account. Windows: W-037.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-138 Desktop widgets and Control Centre buttons",
+   "class": "out-on-both",
+   "found": "The Windows form of a menu-bar button, an icon by the clock (W-025), is tier G for the same reason as on the Mac, and the Windows catalogue has no entry for a Windows 11 widget. The jobs themselves stay open on Windows from the taskbar button: an unread count (W-019), a Lock button on the taskbar preview (W-022) and Back up now in the jump list (W-023), W-019 and W-023 being the twins of the Mac's Dock badge and Dock menu. Windows: W-025.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-139 Live Activities in menu bar or Dynamic Island",
+   "class": "mac-only",
+   "found": "Live Activities in the menu bar or Dynamic Island are Apple's own; Windows has no live readout at the top of the screen, and the backup-progress part is covered by the taskbar progress bar (W-024), twin of the Mac's Dock progress.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-140 Dictation and the emoji picker in text boxes",
+   "class": "windows-has-it",
+   "found": "Windows key + H voice typing and Windows key + full stop for emoji and symbols already work in every text box with no app code; W-263 would add an 'Emoji and symbols' menu entry and W-269 a guide note that voice typing sends speech to Microsoft. Windows: W-263, W-269.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-141 Elastic rubber-band scrolling",
+   "class": "mac-only",
+   "found": "Electron's scrollBounce is macOS only and Chromium keeps elastic overscroll off on Windows, so W-246 rates the same bounce not possible (tier G). Windows: W-246.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-142 Pinch to zoom on the trackpad",
+   "class": "windows-equivalent",
+   "found": "W-274 turns on the same visual zoom (setVisualZoomLevelLimits) for a pinch on a precision touchpad or touchscreen, as the Mac build does behind a Mac check. Windows: W-274.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-143 Read text aloud with the Mac's voices",
+   "class": "windows-equivalent",
+   "found": "W-275 reads a note or the deadline summary aloud with speechSynthesis in Windows' own voices, started only by a click; it waits for the same owner question as the Mac (OD-143). Windows: W-275.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-144 Right-click menu: spelling fixes and Look Up",
+   "class": "windows-equivalent",
+   "found": "W-011 ports the Mac build's right-click menu: spelling suggestions, Cut, Copy, Paste and Select all, with no Add to dictionary and no look-up or AI entry; today a right-click does nothing on Windows either. Windows: W-011.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-145 Two-finger swipe to go back and forward",
+   "class": "windows-has-it",
+   "found": "Windows already goes back and forward with the mouse's side buttons and Alt with the arrow keys (src/renderer/src/components/layout/useAppShell.ts:73-91), the usual Windows gestures; W-266 adds the Back and Forward keys some keyboards and mice send. No Windows entry offers the two-finger touchpad swipe itself, so on a laptop without a side-button mouse going back stays Alt+Left. Windows: W-266.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-146 Trackpad haptic taps",
+   "class": "mac-only",
+   "found": "Haptic taps need Apple's NSHapticFeedbackManager through a native add-on; the Windows catalogue has nothing for haptic touchpads, and the app has no dragging or snapping (nothing in src/renderer drags), which leaves only refused actions to signal.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-147 Touch-ready controls for a touchscreen Mac",
+   "class": "windows-equivalent",
+   "found": "W-264 adds a Touch spacing choice with fingertip-sized targets and a tap route for hover-only actions, and W-272 stops hover effects sticking after a tap. The Mac chose to do nothing (OD-138 (a)); for Windows DEC-W5 is open and recommends building and releasing only after a check on a real touchscreen. Windows: W-264, W-272.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-148 Try touch today with an iPad",
+   "class": "mac-only",
+   "found": "Trying touch through an iPad and Sidecar is Mac-only; on Windows only a touchscreen PC can show how the app behaves under a finger.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-149 Native touch handling in the app",
+   "class": "windows-has-it",
+   "found": "On Windows the engine takes touch and pen input directly, with nothing like the macOS switch that would cut touch off: touches reach the page as touch events, which the idle timer already counts (src/renderer/src/components/session/useIdleWarning.ts:37), and money boxes ask for number keys (inputMode decimal, src/renderer/src/components/ui/MoneyInput.tsx:34). No tier-A entry says so and no touchscreen PC has tried it; the open touch work is W-264 and W-272.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-150 Day-first dates in the date picker",
+   "class": "windows-has-it",
+   "found": "Windows already keeps dates day first and money in pounds on any Windows setting with the lang en-GB switch (src/main/index.ts:173) and en-GB formatting (W-247, tier A); only a hand check of the date picker on a non-UK Windows remains. Windows: W-247.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-151 Animated changes between screens",
+   "class": "windows-equivalent",
+   "found": "Windows has the same view-transition ideas: screens arriving with a short movement (W-234), a client's row growing into its page (W-214), setup steps sliding (W-236), smooth changes inside one panel (W-238), or the Mac's whole look set ported (W-187); today screens swap at once. Windows: W-187, W-214, W-234, W-236, W-238.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-152 Better line endings and truly centred labels",
+   "class": "windows-equivalent",
+   "found": "W-200 adds text-wrap: pretty and text-box-trim on Windows, which is also part of the Mac look set W-187 would port. Windows: W-200, W-187.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-153 British English spelling and wording on the Mac",
+   "class": "windows-has-it",
+   "found": "Windows already checks spelling in British English from a bundled en-GB dictionary (src/main/release/spellcheck.ts:19-20) with lang en-GB set (src/main/index.ts:173), and the app's own wording is British; W-261 corrects the code comment and keeps learned words out of Windows' dictionary. Windows: W-261.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-154 Fallback to the older look of system parts",
+   "class": "mac-only",
+   "found": "The Info.plist switch back to the pre-Liquid Glass look of system parts exists only on macOS 26; Windows has no matching setting.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-155 Gentle spring motion for dialogs and panels",
+   "class": "windows-equivalent",
+   "found": "W-217 gives dialogs and toasts the same small settle, W-221 fades dialogs, toasts and tips out instead of vanishing, W-229 opens the notification panel from the bell, and W-187 would port the whole Mac motion set. Windows: W-187, W-217, W-221, W-229.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-156 Header frosts only when content scrolls under",
+   "class": "windows-equivalent",
+   "found": "W-199 makes sticky table headers frost only once rows scroll under them, as the Mac build's stylesheet does; today every sticky header blurs all the time. Windows: W-199, W-187.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-157 Honour Increase Contrast and Differentiate Without Colour",
+   "class": "windows-equivalent",
+   "found": "Windows' counterpart is its contrast themes: W-180 carries them through charts and the window buttons and W-182 thickens dialog outlines; Windows has no 'differentiate without colour' switch, so W-257 offers status shapes as the app's own option. Windows: W-180, W-182, W-257.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-158 Remembered text size setting in Appearance",
+   "class": "windows-equivalent",
+   "found": "W-249 adds the same remembered Text size choice in Settings, Appearance through setZoomFactor, as the Mac build has behind a Mac check; today zoom exists only as keyboard shortcuts nothing on screen shows. Windows: W-249.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-159 Smooth Mac-style squircle corners",
+   "class": "windows-equivalent",
+   "found": "W-187 would port the Mac's squircle corners to Windows, while W-204 is the Windows-native alternative: Windows 11's own 8- and 4-pixel corners and thin outlines under a Windows look. Windows: W-187, W-204.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-160 Tooltips and pop-ups that place themselves",
+   "class": "windows-equivalent",
+   "found": "W-201 ports the Mac build's anchor-positioned tooltips, which flip to the side with room and can name the shortcut; today tooltips sit on a fixed side. Windows: W-201.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-161 VoiceOver, Voice Control and keyboard-only check",
+   "class": "windows-equivalent",
+   "found": "W-258 is the same hand check with Narrator, NVDA, Magnifier and Voice access on Windows 11; axe-core already scans all 27 routes, but no screen-reader pass is recorded. Windows: W-258.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-162 Mac blur behind the sidebar (vibrancy)",
+   "class": "windows-equivalent",
+   "found": "Windows' form of real glass behind the sidebar is Mica: W-190 tints the title bar and sidebar from the wallpaper on Windows 11, also offered within W-203 and the 'Windows look' choice W-183. Windows: W-190, W-203, W-183.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-163 Mac panels and menus follow the app's theme",
+   "class": "windows-equivalent",
+   "found": "W-206 sets nativeTheme.themeSource so parts Windows draws follow the app's Day or Night, also part of W-203; on its own it changes little until a right-click menu exists. Windows: W-206, W-203.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-164 Mac system font instead of Inter",
+   "class": "out-on-both",
+   "found": "Both platforms keep Inter today (docs/design/PALETTES.md:206): the Windows look choice W-183 leaves a Windows font out for that reason, and 9G kept Inter on the Mac. OD-140 (b) reopens the Mac's own font for the owner's choice once he has seen the 9G build; if he takes it, Windows has no entry for its own font. Windows: W-183.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-165 Native Mac scrollbars that hide when idle",
+   "class": "windows-equivalent",
+   "found": "W-205 offers the Windows 11-style scroll bars Chromium draws in place of the app's custom 12-pixel ones, a choice for the owner; 9G kept the custom bars the same on both platforms, and OD-140 (b) reopens the Mac's own scroll bars for his choice once he has seen the build. Windows: W-205.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-166 Text weight on the Mac (font smoothing)",
+   "class": "windows-has-it",
+   "found": "The font-smoothing setting works only on macOS; on Windows text already follows the person's ClearType tuning through Chromium (W-178, tier A, the Windows answer to this item), and W-196 would let small text on glass panels keep ClearType. Windows: W-178, W-196.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-167 Apple's Liquid Glass through a native add-on",
+   "class": "mac-only",
+   "found": "Liquid Glass is Apple's own material and needs a third-party native add-on; Windows' own material, Mica, needs no add-on and is the twin of the Mac's vibrancy entry (W-190).",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-168 Layered Mac icon with light, dark, tinted looks",
+   "class": "mac-only",
+   "found": "Light, dark, clear and tinted icon styles are a macOS 26 feature with no Windows counterpart for this kind of app; the nearest Windows work is the extra icon sizes in W-186.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-169 Follow the Mac's accent colour",
+   "class": "windows-equivalent",
+   "found": "W-193 offers Windows' accent colour for focus rings and selected rows as an option, also part of W-203, and W-202 settles the thin window border, which already shows the Windows accent when the person has switched that on in Windows (Electron's default). On the Mac the owner kept the brand colour (OD-132 point 8); DEC-W12 puts the same question to him for Windows. Windows: W-193, W-202, W-203.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-170 Faster, larger local Assistant on Apple silicon",
+   "class": "mac-only",
+   "found": "The gain rests on Apple silicon's shared memory, which lets the graphics processor hold a far larger model than a typical PC graphics card; on Windows the advice runs the other way, towards smaller models on 8 GB PCs (W-288).",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-171 Keep AETERNA out of Siri and suggestions (Excluded Apps)",
+   "class": "windows-equivalent",
+   "found": "W-118's dated guide page includes how to keep the app out of Recall through 'Apps to filter' while screenshots and sharing go on working, the Windows form of Excluded Apps. Windows: W-118.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-172 Say in the guide what Apple Intelligence can see",
+   "class": "windows-equivalent",
+   "found": "W-118 is the same guide page for Windows: what Recall, Click to Do, Copilot, AI agents and voice typing can see of client work, and the switches that turn them off. Windows: W-118.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-173 Suggest a larger Assistant model by memory",
+   "class": "windows-equivalent",
+   "found": "W-288 compares the chosen model's size with this PC's memory and suggests one that fits, as advice only, mirroring the Mac build's large-memory advice. Windows: W-288.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-174 Writing Tools in text boxes: allow or keep out",
+   "class": "out-on-both",
+   "found": "OD-137 (a) keeps operating-system writing AI away from client text on the Mac, and the Windows research recommends the same (DEC-W6 (a), open): the Windows right-click menu (W-011) carries no look-up or AI entry, and Windows' nearest, Click to Do on Copilot+ PCs, appears only in the guide with its off switch (W-118). Windows: W-011, W-118.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-175 Apple's built-in model as Assistant engine",
+   "class": "out-on-both",
+   "found": "OD-137 (a) keeps the Mac's Assistant on Ollama, and the Windows research recommends the same (DEC-W6 (a)); Windows' built-in on-device model (W-293) also needs package identity, signing and a native add-on, and by the research's own reading runs into OD-135 (a) and OD-137 (a). Microsoft's Foundry Local (W-292), installed separately like Ollama, is a different idea still open. Windows: W-293.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-176 Neural Engine through Core ML or Core AI",
+   "class": "out-on-both",
+   "found": "For the app's own jobs, such as reading scans or sorting documents, the neural processor needs native code on both platforms: on Windows the Windows AI APIs or Windows ML in a packaged, signed app (W-293, which by the research's reading runs into OD-135 (a) and OD-137 (a)), while the app's pages cannot reach it at all (W-294). A separately installed Foundry Local (W-292) could use the NPU, but only as an Assistant engine. Windows: W-293, W-294.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-177 Read text in scanned letters on the Mac",
+   "class": "windows-equivalent",
+   "found": "W-113 reads text in scanned letters on the PC with tesseract.js, a new dependency but no native code and no operating-system AI, so OD-135 (a) does not close it on Windows; Windows' own text recognition needs package identity (W-293). Windows: W-113.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-178 Small AI model inside the app on WebGPU",
+   "class": "out-on-both",
+   "found": "In-page AI needs WebAssembly and a looser content security policy on both platforms, and W-294 rates it not available on Windows (tier G). Windows: W-294.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-179 WebNN and in-page AI: not available",
+   "class": "out-on-both",
+   "found": "WebNN is flag-only and Chromium's built-in models do not arrive in Electron on Windows either (W-294, tier G); W-291 goes further and blocks the engine's built-in AI from the app's pages. Windows: W-294, W-291.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-180 Native Apple silicon build",
+   "class": "windows-equivalent",
+   "found": "W-309 adds a native Arm64 installer for Snapdragon laptops, which today would run the x64 build through Windows' translator; Windows on Arm is a listed non-goal (docs/01_PRD.md:687), so it needs the owner's yes, and DEC-W5 recommends building it and releasing it only after a check on a real Arm laptop. Windows: W-309.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-181 Tamper check on the app's own code",
+   "class": "windows-has-it",
+   "found": "Windows already ships the same Electron fuses (electron-builder.yml:94-102), and the release build proves a changed app.asar never runs (scripts/release/asar-tamper-check.mjs; W-296, tier A). Windows: W-296.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-182 Check every program file is Apple silicon and print the SDK",
+   "class": "windows-has-it",
+   "found": "Windows' release build already checks that the program and its database module are x64 (.github/workflows/build.yml:152-153, with scripts/release/binary-arch.mjs), the Windows form of this processor check; the Apple toolkit version, and the macOS 27 reason behind it, have no Windows counterpart.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-183 First-open instructions for the unsigned build",
+   "class": "windows-has-it",
+   "found": "docs/INSTALLING.md:24 already tells people how to get past SmartScreen with More info and Run anyway; W-305 adds Smart App Control and the administrator prompt, and W-297 a routine for antivirus false alarms. Windows: W-305, W-297.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-184 Moving to a new Mac safely",
+   "class": "windows-has-it",
+   "found": "docs/INSTALLING.md:68-70 already explains moving to a new computer by restoring a backup with the recovery sheet, since Windows' own backup leaves the data out (W-057); the check before the move, as a panel, is W-060. Windows: W-060, W-057.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-185 Offer to move the app into Applications",
+   "class": "mac-only",
+   "found": "Windows installs through its installer into Program Files or the person's own Programs folder, so there is no copy running from a disk image or Downloads to move.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-186 Quiet start when macOS reopens the app",
+   "class": "mac-only",
+   "found": "macOS reopening the app by itself after an overnight update (held on the Mac under OD-143) has no Windows entry, and nothing in src asks Windows to reopen the app after a restart; the same lease question would arise only if it were set to open at Windows sign-in (W-018).",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-187 Remove AETERNA from this Mac",
+   "class": "windows-has-it",
+   "found": "Windows already removes the data on uninstall when 'Also remove my data' is ticked (build/installer.nsh:40, 59-72), and the privacy notice lists where data is kept (W-123); W-314 makes sure the right person's data goes, and W-302 and W-027 remove the installer copy and notification entry left behind. Windows: W-314, W-123, W-302, W-027.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-188 What to expect at every update",
+   "class": "windows-has-it",
+   "found": "docs/INSTALLING.md:44-53 already says what to expect at each upgrade, and the Mac's reason for the note does not arise: Windows' seal on the key belongs to the Windows user, not to the build (W-136), so an update brings no key question back. W-312 would show What's new once at the first sign-in after updating. Windows: W-312.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-189 Move to a supported Electron line",
+   "class": "windows-equivalent",
+   "found": "W-364 moves Windows off Electron 42 too, with W-137 moving key sealing to the newer safeStorage calls first; OD-141 plans the move for both platforms. Windows: W-364, W-137.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-190 Developer ID signing and notarisation (A13)",
+   "class": "windows-equivalent",
+   "found": "W-319 signs the installer and every program file with an OV certificate or Azure Artifact Signing, so Windows names the publisher and Smart App Control may accept it. Signing is a non-goal for this release (docs/01_PRD.md:686) and OD-136 (c) dropped it on the Mac, but the Windows research recommends it (DEC-W3, open). Windows: W-319.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-191 Hardened Runtime trial on the ad hoc build",
+   "class": "mac-only",
+   "found": "The Hardened Runtime is an Apple code-signing option; the Windows catalogue proposes no counterpart, and W-136 says plainly that Windows' seal on the key does not cover programs running as the same Windows user.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-192 Open the app automatically at login",
+   "class": "windows-equivalent",
+   "found": "W-018 adds the same Settings switch through app.setLoginItemSettings, off by default and shown in Windows' Startup apps list; unlike on the Mac it works unsigned. Windows: W-018.",
+   "verdict": "checked"
+  },
+  {
+   "what": "M-193 Mac App Store edition: recommended against",
+   "class": "out-on-both",
+   "found": "The Windows research advises against it for now too: DEC-W10 recommends keeping the NSIS installer until signing (DEC-W3) is settled, because a Store (MSIX) edition (W-317) would keep new data in a private folder Windows deletes at uninstall, and a Store page for today's installer (W-318) needs every file signed by a Trusted Root Program authority first. Windows: W-317, W-318.",
+   "verdict": "checked, corrected by the sceptic"
+  },
+  {
+   "what": "M-194 Updates from inside the app: not now",
+   "class": "out-on-both",
+   "found": "W-320 is the same 'not now' on Windows: updates from inside the app need signing first, and an update feed is a listed non-goal (docs/01_PRD.md:685, publish: null). DEC-W9 recommends only a 'Check for updates' button that downloads nothing (W-303), a smaller idea still open. Windows: W-320.",
+   "verdict": "checked"
+  },
+  {
+   "what": "P9.60 Record the owner's yes to 9G (OD-132) and file block 9G",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.61 Build one disk image, for Apple silicon only",
+   "class": "mac-only",
+   "found": "Carries M-180. Windows: W-309.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.61a The switched-off Mac CI job builds Apple silicon only",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.62 dist:mac: build and check the Apple-silicon app on a Mac",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.62a The tamper check and the SBOM find the Mac app",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.62b dist:mac:linux: build the Apple-silicon app on Linux, ready for one codesign on the Mac",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.62c Pin the Mac build's guards with tests: the untouched module, the fetched module, the archive's order, no Intel checks (pass 348)",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.62d The Mac app check says which macOS SDK the program files record, beside Info.plist's DTSDKName",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.63 HMRC's headers name macOS and its version on a Mac",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.63a The licence reads the Mac's hardware id with /usr/sbin/ioreg",
+   "class": "windows-has-it",
+   "found": "Carries M-020. Windows: W-353.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.63b Mark opened documents with the Mac's quarantine flag",
+   "class": "windows-has-it",
+   "found": "Carries M-102. Windows: W-038.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.63c Bring the window back when the Dock icon is clicked",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.63d Pin the Dock wiring in start-up step 1",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.63e Give integrations/assistant/verify.ts's path in two comments",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.64 The locked-key message names the Mac's account and Keychain",
+   "class": "windows-has-it",
+   "found": "Carries M-019. Windows: W-136.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.64a The audit key's locked notice names the Mac",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.64b Test the Mac's locked-key sentences through their call sites",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.65 A renderer platform helper, and ⌘ as the Mac's shortcut key",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.65a ⌘[ and ⌘] go back and forward on a Mac",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.65b The title bar shows ⌘K on a Mac",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.65c ⌘K opens and closes Go to… on a Mac through the View menu",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.66 Settings → Appearance names macOS on a Mac",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.66a The mode switch says 'follows macOS' on a Mac",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.66b Notifications say 'Shown by macOS' on a Mac",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.67 Size and place the window for the Pro Display XDR and the Mac's scalings",
+   "class": "windows-equivalent",
+   "found": "Carries M-004. Windows: W-017.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.67a A guard that keeps Mac styles behind data-platform='darwin'",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.67b Tell the renderer when the Mac window is in full screen",
+   "class": "mac-only",
+   "found": "Carries M-002. Windows: W-001.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.67c The renderer marks Mac full screen on html",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.67d Drop the traffic-light inset in Mac full screen",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.67e The smoke script's header names all six inset readings",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.67f The displays sold since March 2026, a 13-inch panel and wide work areas in the tests; the display's name and Chromium's colour space in the log line; the window fitted back after a display change",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.67g The unlock and in-use windows use the Mac geometry",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68 Display P3 values for the four status tones, as a checked table",
+   "class": "windows-equivalent",
+   "found": "Carries M-003. Windows: W-187, W-194.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68a Send the P3 colours to the page on a Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68b Use the P3 status colours for text and solid fills on a wide-gamut Mac display",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68c The danger button and the invalid field's border use the P3 danger on a wide-gamut Mac display",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68d The smoke checks what the Mac P3 rules set, on an emulated Display P3 display",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68e Say the Pro Display XDR is P3 only in a P3 reference mode, in the code's comments",
+   "class": "windows-equivalent",
+   "found": "Windows: W-187.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68f Records for the owner's update: the displays sold now, macOS 27, the M4 Max's four displays, and P9.69's checklist lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68g Keep the smoke script's lines within the size ratchet's 250 characters",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68h Touch ID's rules in the main process: after the idle sign-out only, the same person, their own choice on this Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68i Touch ID's four channels: the offer, the sign-in, and the person's choice on this Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68j Test Touch ID's channels through the registry, Windows pinned",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68k Settings → Your sign-in: the person turns Touch ID on or off for themselves, on a Mac only",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68l The sign-in card: **Use Touch ID** beside the password after the idle sign-out, on a Mac only",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68m Touch ID reads the time again when macOS answers, and resumes a second factor only where the ended session proved it (pass 354, T-R1, T-R2, T-T1)",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68n Touch ID's channels: the offer while read-only, and a signed-in window that never asks macOS (pass 354, T-T1)",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68o Touch ID's choice belongs to the person, not only to their id, and goes with them when they are removed (pass 363, S-R1, T-R3)",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68p Touch ID: one reading of availability when turning it on, and the window bound as the session starts (pass 363, S-R2, S-R3)",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68q Touch ID's channels: the renderer's own idle sign-out, and a password sign-in while macOS asks (pass 363, T-T2)",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68r Touch ID's renderer tests: no button once the main process answers no, and the password asked for when turning it on (pass 363, T-T3)",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.68s Touch ID's test names cite pass 363, the number its second review now has",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.70 Record the owner's yes to the Mac enhancements (OD-142), raise OD-143, and file block 9I",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71 A right-click menu on the Mac with local entries only",
+   "class": "windows-equivalent",
+   "found": "Windows: W-011.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71a Rubber-band scrolling, pinch zoom, the code cache and sheets below the title bar, on the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-154, W-274.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71aa The main window opens with the Mac's scrolling, pinch zoom, code cache and sheet offset",
+   "class": "windows-equivalent",
+   "found": "Windows: W-274.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71b The display log stays quiet when only a display's brightness changes",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71c The Mac menu bar gains File → Print… and Edit → Substitutions, and loses Services",
+   "class": "windows-equivalent",
+   "found": "Windows: W-003, W-100.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71d A Go menu on the Mac that opens the main screens",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71e Quick actions in the Dock icon's menu",
+   "class": "windows-equivalent",
+   "found": "Windows: W-023.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71f A Dock progress bar, a bounce when a backup ends, and the unread count on the icon",
+   "class": "windows-equivalent",
+   "found": "Windows: W-019, W-021, W-024.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71g Come back to the front on a second launch",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71h Come back to the front after signing in to HMRC in the browser",
+   "class": "windows-equivalent",
+   "found": "Windows: W-021.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71i Come back to the front after Microsoft sign-in in the browser",
+   "class": "windows-equivalent",
+   "found": "Windows: W-021.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71j Refresh when the app returns to the front",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71k The Mac's chip, graphics and memory facts in the log",
+   "class": "windows-equivalent",
+   "found": "Windows: W-352.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71l Tell the page whether two-finger swipes go back and forward",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71la The main window tells its page whether two-finger swipes go back and forward",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71m Two-finger swipe goes back and forward on the Mac",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71n File → Print… on the Mac records who printed which screen",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71o The Mac's Go and Dock menus stand aside while a dialog is open",
+   "class": "windows-equivalent",
+   "found": "Windows: W-023.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71p Comments in the menu, window and Dock code claim only what a source supports",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71q The display code's comments claim only what P9.71b's row records",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71r The Dock icon shows the unread count from the moment someone signs in",
+   "class": "windows-equivalent",
+   "found": "Windows: W-019.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71s The bring-to-front and Mac facts comments claim only what a source supports",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71t Who printed with File → Print… is taken when Print… is chosen, and start-up's wiring is tested",
+   "class": "windows-equivalent",
+   "found": "Windows: W-100.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71u The Mac tells the page when Natural scrolling is off",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.71v A swipe goes back with the fingers moving right, whichever way the Mac scrolls",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72 Offer to move the app into Applications",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72a A note on the first start of each new build: the Keychain will ask again",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72b The Mac app's Info.plist: folder reasons, British English, the link name and the backup file type",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72c A backup document icon and a tidy disk image",
+   "class": "windows-equivalent",
+   "found": "Windows: W-046.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72ca The backup document icon: committed and named for the file type",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72d The Mac app check: every program file is Apple silicon",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72e Links that open a client or a deadline: the parser and its review",
+   "class": "windows-equivalent",
+   "found": "Windows: W-044.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72f Links reach the main process on the Mac: the open-url listener",
+   "class": "windows-equivalent",
+   "found": "Windows: W-044.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72fa Links open the client or deadline after sign-in",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72fb A deadline link opens that deadline's details on the Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72g Open a backup file from Finder: the main process holds it",
+   "class": "windows-equivalent",
+   "found": "Windows: W-046.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72h Open a backup file from Finder: backup.status says one is waiting",
+   "class": "windows-equivalent",
+   "found": "Windows: W-046.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72i Open a backup file from Finder: the Backups section offers it",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72j A battery hook for long jobs",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72k A low-battery note before a backup",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72l A low-battery note before a restore",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72m A low-battery note before a workbook import",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72n Backup dialogs on the Mac: a message line and a synced-folder warning on save",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72o The Mac's start-up questions say only what Electron and macOS are known to do",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72p A link or a backup opened from Finder stands aside while a dialog is open on the Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72q The link code's comments say what a link reads and how a refused file is logged",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72r The Backups banner on the Mac follows the backup opened from Finder",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72s The Natural scrolling read is stated as an assumption the Mac check confirms",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72t The win32 tests of the Mac dialogs save into a folder Windows knows a sync program keeps",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.72u The backup dialogs' comments say only what can be supported about a Mac's title and message line",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73 Drag out and file-type icons for stored documents: the main process",
+   "class": "windows-equivalent",
+   "found": "Windows: W-041.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73a Paste a screenshot or a file into a client's documents: the main process",
+   "class": "windows-equivalent",
+   "found": "Windows: W-048.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73b Open a document to edit, and file the edited copy back: the main process",
+   "class": "windows-equivalent",
+   "found": "Windows: W-089.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73c A scan inbox folder: the main process",
+   "class": "windows-equivalent",
+   "found": "Windows: W-075.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73d Channel: drag out a document",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73e Channels: paste into a client, and open to edit",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73f Channels: the edited copies",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73g Channel: file a scan from the inbox to a client",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73h Channels with no client data: file icons and the scan inbox folder",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73i The Documents tab: drag out, file-type icons and a read-only note",
+   "class": "windows-equivalent",
+   "found": "Windows: W-041.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73j The Documents tab: paste to file",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73u A drag out of a plain stored document hands over a copy",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73v Open to edit keeps a saved copy it fails to open again",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73w Copies opened to edit are removed at start on the Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73x The quarantine mark on a copy opened to edit is tested",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73y documents.fileIcons' limit of 50 kinds of file is tested",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73z A paste on the Documents tab is ignored while it loads or a dialog is open",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73k The Documents tab: Open to edit and file back",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73l The Documents tab: File from scan inbox",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73m Remove AETERNA from this Mac: the plan of what is deleted",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73ma The removal plan's refusal of the home folder is tested",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73n The system channels for the Mac: secure typing, the unsaved-changes dot and removal",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73o Secure typing switches on in fields marked for it",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73p Mark the recovery key and shown passwords for secure typing",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73q The unsaved-changes dot: the hook and the VAT return",
+   "class": "windows-equivalent",
+   "found": "Windows: W-005.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73r The unsaved-changes dot for the firm settings",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73s Remove AETERNA from this Mac: the block",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73t Remove AETERNA from this Mac: shown in Settings → Backups",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73aa Off a Mac, Settings → Backups doesn't mount the removal block's hook",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.73ab The unsaved dot goes when the session ends or the page loads again",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74 mac.css: an HDR limit, smoother colour washes and better line endings",
+   "class": "windows-equivalent",
+   "found": "Windows: W-187, W-208.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74u The P3 guard reads mac.css too",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74a Half-point hairlines and squircle corners on the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-179, W-187.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74b Spring motion for dialogs and a header that frosts only when content scrolls under",
+   "class": "windows-equivalent",
+   "found": "Windows: W-187, W-199, W-217, W-221, W-229.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74c Increase Contrast on the Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74d Differentiate Without Colour: the main process tells the page",
+   "class": "windows-equivalent",
+   "found": "Windows: W-257.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74e Differentiate Without Colour: the page keeps the flag and follows changes",
+   "class": "windows-equivalent",
+   "found": "Windows: W-257.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74f Differentiate Without Colour: status shapes",
+   "class": "windows-equivalent",
+   "found": "Windows: W-257.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74g A remembered text size on the Mac: stored and applied",
+   "class": "windows-equivalent",
+   "found": "Windows: W-249.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74h A remembered text size on the Mac: the Appearance choice",
+   "class": "windows-equivalent",
+   "found": "Windows: W-249.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74i Tooltips that place themselves on the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-201.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74j Animated changes between screens on the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-187, W-234.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74v The 180 ms cross-fade between screens on the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-187, W-234.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74k Presenting mode: the state and the prompt",
+   "class": "windows-equivalent",
+   "found": "Windows: W-133.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74w The Mac's Differentiate Without Colour after a sign-in, and three comments put right",
+   "class": "windows-equivalent",
+   "found": "Windows: W-257.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74l Presenting mode: the title bar toggle and the bell",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74m Presenting mode: Go to results and table rows",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74n Presenting mode: the open client stays visible",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74o An Offline badge in the Mac title bar",
+   "class": "windows-equivalent",
+   "found": "Windows: W-359.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74p Development builds watch for stutters at 120 Hz",
+   "class": "windows-equivalent",
+   "found": "Windows: W-160.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74q Page numbers on the invoice and the practice report printed from the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-095.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74x The Mac's text size zooms a page once per load, and Windows' appearance.set answer pinned",
+   "class": "windows-equivalent",
+   "found": "Windows: W-249.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74y Presenting mode's Windows tests see each guard, and mac.css says the sidebar cross-fades",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74r Page numbers on the recovery and vault sheets printed from the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-095.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74s Copied tables paste as tables into Mail, Pages and Numbers: the helper and the Data explorer",
+   "class": "windows-equivalent",
+   "found": "Windows: W-006, W-084.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74t Copied tables paste as tables: the onboarding gaps",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74z Presenting mode: the bell's open list on the Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74zc The practice report's licence line on every page printed from the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-095.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.74zd The long-frame watch says what 16 ms is at 120 Hz",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75 Time the heavy backup steps on the Mac",
+   "class": "windows-equivalent",
+   "found": "Windows: W-149.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75a Time the workbook read on the Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75b Mac workbooks: 1904 dates in date cells, Excel lock files and Numbers files",
+   "class": "windows-equivalent",
+   "found": "Windows: W-097.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75c Instant APFS copies of the database",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75d Keep the Mac awake during a backup",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75e Keep the Mac awake during a workbook import",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75f Plain messages for backups to a card or external drive",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75g When background checks wait on a Mac: offline",
+   "class": "windows-equivalent",
+   "found": "Windows: W-359.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75h The HMRC background sync waits while the Mac is offline",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75i The Companies House watch waits while the Mac is offline",
+   "class": "windows-equivalent",
+   "found": "Windows: W-359.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75j The health check rests while the Mac window is hidden",
+   "class": "windows-equivalent",
+   "found": "Windows: W-153.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75m The Mac copy's own program runner is tested",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75n The keep-awake and APFS copy comments say only what is known",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.75o A network share or the Mac's own disk under /Volumes is no card or drive",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76 A Mac notification helper: quiet unless urgent, and one fallback",
+   "class": "windows-equivalent",
+   "found": "Windows: W-029, W-036.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76a Deadline notices use the Mac helper, and a click brings the app forward",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76b Licence notices use the Mac helper",
+   "class": "windows-equivalent",
+   "found": "Windows: W-029, W-036.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76c The Mac alert sound when an action is refused",
+   "class": "windows-equivalent",
+   "found": "Windows: W-030.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76d Read whether FileVault is on",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76e A disk-encryption tile in Security → Overview on the Mac",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76f Show the disk-encryption tile",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76g Clear the authenticator set-up link from the clipboard after copying",
+   "class": "windows-equivalent",
+   "found": "Windows: W-126.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76h Enter a licence key on the Mac without macOS's paste alert",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76i Tell the Assistant settings how much memory the Mac has",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76j Suggest a larger local model on a Mac with plenty of memory",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76k A fresh HMRC device id after moving to a new Mac",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76l The overview’s tests never run fdesetup, on any machine",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76m The malformed-input sweep never runs fdesetup, and the refusal beep is proved to come first",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76n The licence reminder’s desktop notice carries its severity",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76o A danger licence notice sounds on the Mac, and the unsupported start is tested",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76p The disk tile says FileVault couldn’t be read, not “Not in use”",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76q Say which fdesetup answers are assumed, and read “On.” above “Encryption in progress”",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.76r Say only what the sources support about the paste alert, the larger model and the Mac's UUID",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77 The Mac guide pages for 9I",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77a Bring 9I's counts and four P9.69 lines into line with what the lanes built, and give P9.59 its Mac line — 381c5ee, 71c1e1c",
+   "class": "mac-only",
+   "found": "Windows: W-058.",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77b Remove from this Mac also deletes the HMRC device id's Mac note",
+   "class": "windows-has-it",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77c Bring src/main/ipc/hmrc.ts back to its held 2913 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77d Split src/shared/contracts/comms.ts under 800 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77e Split tests/main/access-matrix.test.ts under 800 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77f Split tests/main/backup/engine.test.ts under 800 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77g Split tests/main/comms/documents.test.ts under 800 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77h Split tests/main/import/workbook.test.ts back to its held 1744 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77i Split tests/main/integrations/hmrc/schedule.test.ts under 800 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77j Split tests/main/release/packaging.test.ts back to its held 856 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77k Split tests/renderer/analytics/reports-security.test.tsx under 800 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77l Split tests/renderer/comms/screens.test.tsx under 800 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77m Split tests/renderer/import/screens.test.tsx under 800 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77n Wrap the lines over 250 characters the Mac lanes added",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77na Wrap two long renderer lines, and stop a contract comment citing a file this repository doesn't hold",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77nb Wrap the long lines in two Mac test files",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77o Let the plan runner use this repository's main line",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77oa Put the licence contract's re-export back on the line Semgrep's test reads",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77ob Keep the refused app link's log line free of a URL the egress register would have to hold",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77oc Write the scan inbox's folder question once, in the shared domain",
+   "class": "windows-equivalent",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77od Measure the renderer's entry chunk on the combined Mac build and set its budget from it",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  },
+  {
+   "what": "P9.77oe Hold tests/main/release/packaging.test.ts at its 830 lines",
+   "class": "mac-only",
+   "found": "",
+   "verdict": "by rule, from the parity researcher's table"
+  }
+ ]
+}

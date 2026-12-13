@@ -1,0 +1,434 @@
+{
+ "A": {
+  "gaps": [
+   {
+    "gap": "Windows Baseline Security Mode and the consent model. Microsoft says these safeguards will 'ensure that only properly signed apps, services and drivers are allowed to run' by default. Status: announced, with no dates (Windows Experience Blog, 9 Feb 2026). A related feature, Windows baseline protection, is a yes-or-no device security state that apps can check. Status: preview through Windows Insider, general availability planned for 2027 (Tech Community, 17 Nov 2026). The same consent work labels an app without a signature 'Unsigned App' on the Camera, Microphone and Location settings pages and in their prompts. Status: shipped (support page, no date shown). No item, exclusion or fact mentions any of this.",
+    "whyItMatters": "AETERNA ships an unsigned per-user NSIS installer. If unsigned apps stop running by default, that goes further than Smart App Control (system-5, deploy-7, news2026-3). It raises every signing item (security-2, deploy-1, deploy-2, news2026-2, complaints-2, parity-38, exemplars-5). The webcam items (office-38, hardware-31, web-30) would show 'Unsigned App' in the camera prompt. The health check could also report the baseline-protection state beside the disk-encryption check (security-28, parity-37), but reading it probably needs a WinRT or native call, which meets the OD-135 (a) precedent. Windows has no ruling to match the Mac's ad hoc signing (OD-136 (c)).",
+    "whereToLook": "https://blogs.windows.com/windowsexperience/2026/02/09/strengthening-windows-trust-and-security-through-user-transparency-and-consent/ ; https://techcommunity.microsoft.com/blog/windows-itpro-blog/a-verifiable-security-state-with-windows-baseline-protection/4572654 ; https://support.microsoft.com/windows/privacy/about-unsigned-apps ; items system-5, deploy-1, deploy-7, security-28 ; docs/04_TRD.md (build and signing)"
+   },
+   {
+    "gap": "Windows 11 in S mode. Only Microsoft Store apps run, and Edge is the browser. Switching out is free but one-way, and an organisation can block it. Status: shipped (support.microsoft.com, 'Windows 10 and Windows 11 in S mode FAQ' and 'Switching out of S mode in Windows'; no page date shown). There is no item, exclusion or fact for it: every catalogue hit on 'mode' is about something else.",
+    "whyItMatters": "Cheap laptops are often sold in S mode. The unsigned NSIS installer cannot run there at all, and signing does not change that; only a Store edition would (complaints-31; deploy-41 advises against MSIX). The install guide (deploy-7, news2026-3) needs a line on how to spot S mode and switch out of it, or a plain 'not supported'.",
+    "whereToLook": "support.microsoft.com S mode FAQ ; items deploy-7, news2026-3, complaints-31, deploy-41 ; docs/ADMIN-GUIDE.md install section"
+   },
+   {
+    "gap": "Windows 11 24H2 changed SMB defaults: SMB signing is now required, and Pro no longer falls back to guest logons. Third-party NAS units, especially those on old firmware, may then refuse the connection or slow down. Status: shipped. No item or exclusion names SMB.",
+    "whyItMatters": "Blocks 9A and 9B put the live database on a shared NAS folder held by a lease, and backup items write to NAS folders. docs/ADMIN-GUIDE.md lines 151-200 covers guest access (line 155) and mapped drive versus UNC path (line 162), but says nothing on signing, firmware or speed. A freshly updated PC that cannot open the data folder would look like an app fault.",
+    "whereToLook": "https://techcommunity.microsoft.com/blog/filecab/accessing-a-third-party-nas-with-smb-in-windows-11-24h2-may-fail/4154300 ; https://learn.microsoft.com/en-us/windows-server/storage/file-server/enable-insecure-guest-logons-smb2-and-smb3 ; docs/ADMIN-GUIDE.md 151-200 ; docs/07_Onboarding_Corrections.md Part F ; src/main/startup/data-folder.ts"
+   },
+   {
+    "gap": "Offline Files: Sync Center and client-side caching ('Always available offline' on a mapped folder, and folder redirection's Always Offline mode). Status: shipped. Nothing in the catalogue or docs/ mentions it.",
+    "whyItMatters": "If the shared data folder is cached offline, the app can open a cached copy of the encrypted database and data-lease.json while the NAS is out of reach, and Windows syncs it back later. That defeats the one-PC-at-a-time lease and can leave conflicting copies. complaints-26 and perf-30 cover OneDrive-style sync programs but not this built-in cache. sync-folders.ts could detect it, and the admin guide could tell IT to exclude the folder.",
+    "whereToLook": "https://learn.microsoft.com/en-us/windows-server/storage/folder-redirection/enable-always-offline ; Policy CSP ADMX_OfflineFiles (learn.microsoft.com) ; src/main/app/sync-folders.ts ; src/main/app/lease.ts ; items complaints-26, perf-30"
+   },
+   {
+    "gap": "HMRC fraud-prevention headers on set-ups only Windows has. The Mac had M-022 (check the headers from the Mac); the parity lane marked it 'windows-has-it' (parity-f16), and no item checks the Windows-only cases. (1) The device id lives in %ProgramData%\\<vendor>\\AETERNA CRM\\device-id, which every user on the PC can read. On a multi-session host every member of staff therefore sends the same Gov-Client-Device-ID, and on a pooled host it changes with each session. (2) MAC-Addresses and Local-IPs include Hyper-V, WSL, VPN and dock virtual adapters, because only all-zero MACs are filtered out. (3) Screens and Window-Size depend on per-monitor scaling. (4) What HMRC expects for connection method from an app running on a remote or hosted desktop is unknown and was not checked.",
+    "whyItMatters": "Wrong headers can get submissions flagged. Hosted desktops are already a supported case (hardware-2, system-8, deploy-5, hardware-v3).",
+    "whereToLook": "src/main/integrations/hmrc/fph/collect.ts lines 130-240 ; src/main/integrations/hmrc/platform.ts lines 255-300 ; developer.service.hmrc.gov.uk/guides/fraud-prevention/ (connection-method pages) ; parity exclusion 'Fresh HMRC device id after moving computers (P9.76k)'"
+   },
+   {
+    "gap": "VPN working, such as staff at home reaching the office NAS. No item, exclusion or fact mentions a VPN.",
+    "whyItMatters": "When a VPN drops, the lease counter stops moving. After 75 seconds another PC may take the folder over while this PC still has the database open, so the takeover check has to hold. Long round trips make SQLite on a share fragile. VPN adapters show up in the HMRC headers. Split tunnelling decides which route HMRC calls take. The admin guide should say whether a VPN to the shared folder is supported, or send people to a hosted desktop instead.",
+    "whereToLook": "src/main/app/lease.ts lines 560-730 (watchLease, takeover) ; docs/07_Onboarding_Corrections.md §58.2 ; docs/ADMIN-GUIDE.md 151-200 ; items hardware-2, system-8"
+   },
+   {
+    "gap": "'Share with Copilot' (Copilot Vision) on the taskbar. Hovering over a taskbar button offers to send that window's visible contents to Copilot. It is controlled at Settings > Personalisation > Taskbar > Taskbar behaviours, 'Share any window from my taskbar with'. Status: unknown, because I found no Microsoft page. Secondary reports (windowslatest.com, 3 Jan and 22 Feb 2026; pureinfotech.com) say it reached 24H2 and 25H2 in late 2025 and is widening to any 'virtual assistant'. It is in no item or exclusion; the AI guide items (system-7, news2026-16, shell-28) cover Recall, Click to Do and agents only.",
+    "whyItMatters": "One click sends a whole client screen to an online service, which meets OD-137 (a). Whether setContentProtection (system-6, news2026-6) blocks it is unknown and needs a test on a PC.",
+    "whereToLook": "https://www.windowslatest.com/2026/01/03/microsoft-wants-to-let-you-share-app-windows-with-copilot-right-from-the-windows-11-taskbar ; https://pureinfotech.com/disable-share-with-copilot-windows-11/ ; items system-7, news2026-16, shell-28, system-6"
+   },
+   {
+    "gap": "Ending the app by force: the taskbar's 'End task' (Settings > System > For developers), Task Manager, or 'Close the program' on a window that is not responding. All of these skip both session-end and will-quit. shell-1 and its twins cover only shutdown and sign-out, and app-3 sweeps up only at the next start.",
+    "whyItMatters": "Decrypted copies of client documents stay in the temp folder until the app next starts, and another PC finds a lock whose counter has stopped and must confirm a takeover. A hang followed by End task is common on slow PCs. An item should state this exposure, and the guide should explain it.",
+    "whereToLook": "items shell-1, app-3, perf-12, complaints-7 ; src/main/records/comms/documents.ts lines 193-220 ; src/main/app/lease.ts"
+   },
+   {
+    "gap": "Motion and feedback for drag and drop. The motion lane excluded it, and the system lane excluded touch drag and drop, both because 'the app has no drag and drop today'. Yet app-11 (drop files onto a client), office-12 and shell-18 propose adding it. Nothing then covers the drop-target highlight, the drag-over state, a refused drop, or the reduced-motion version.",
+    "whyItMatters": "The exclusions' reason disappears as soon as app-11 is built, leaving a hole in the animation set.",
+    "whereToLook": "motion and system exclusions in merged/excluded.json ; items app-11, office-12, shell-18 ; src/renderer/src"
+   },
+   {
+    "gap": "PowerToys features that read the screen or the clipboard: Text Extractor (reads text from any part of the screen), Advanced Paste (can send the clipboard to an online AI service), Peek (previews files) and Mouse Without Borders (shares the clipboard between PCs). Status: shipped according to Microsoft's PowerToys documentation (not re-fetched this pass; page date unknown). PowerToys is named nowhere.",
+    "whyItMatters": "IT providers install PowerToys widely. Advanced Paste meets OD-137 (a). Mouse Without Borders defeats the clipboard items (shell-8, security-6), because a copied secret travels to another PC. Peek can show the decrypted copies that app-3 sweeps up. These belong in the privacy guide.",
+    "whereToLook": "https://learn.microsoft.com/en-us/windows/powertoys/ ; items system-7, shell-28, shell-8, security-6, app-3"
+   },
+   {
+    "gap": "Settings > Accessibility > Visual effects > 'Dismiss notifications after this amount of time' (5 seconds to 5 minutes). No banner item mentions it.",
+    "whyItMatters": "shell-6, news2026-v2, complaints-12 and shell-23 assume short banners. A longer setting keeps banners on screen, which matters for the no-client-names items (shell-2, security-21, system-17) on shared screens.",
+    "whereToLook": "items shell-6, news2026-v2, shell-28, shell-2"
+   },
+   {
+    "gap": "AltGr is the same as Ctrl+Alt on UK keyboards. No item or exclusion mentions it.",
+    "whyItMatters": "electron-38 lets the user choose a global shortcut. A Ctrl+Alt choice takes an AltGr character (AltGr+4 gives the euro sign on a UK layout) away from every program while the app runs. useHotkey (src/renderer/src/lib/hooks.ts lines 44-45) already rejects AltGr, so the risk is only in new shortcuts; look-28 and web-19 should keep to Alt plus a letter.",
+    "whereToLook": "items electron-38, look-28, web-19, complaints-v2 ; src/renderer/src/lib/hooks.ts ; src/main/release/menu-template.ts"
+   },
+   {
+    "gap": "Windows' own typing data: Privacy and security > Inking and typing personalisation (a personal word list built from what you type), and Typing > text suggestions for the physical keyboard. Status: shipped; the exact 25H2 setting names are unknown because I did not fetch them.",
+    "whyItMatters": "Client names typed into the app can feed these word lists. Only voice typing (hardware-17), the touch keyboard (news2026-35) and the spell-checker's learned words (system-15) are covered. This meets OD-137 (a) in spirit.",
+    "whereToLook": "items hardware-17, system-15, news2026-35, shell-28, system-7"
+   },
+   {
+    "gap": "Volume Shadow Copy and the Previous Versions tab, both on a Windows file server or NAS snapshot and on the PC itself. The 72-hour point-in-time restore is covered; this is not.",
+    "whyItMatters": "Someone can restore an older database file or data-lease.json while the app is open, or out of step with the app's own backups and vault, and lose records without any warning. The IT-provider pages and the restore items should say to restore only through the app.",
+    "whereToLook": "items perf-30, complaints-27, security-4, shell-26 ; docs/ADMIN-GUIDE.md backup section"
+   },
+   {
+    "gap": "Projectors and Win+P Duplicate mode, which often drops the shared resolution to 1280x720 or 1024x768, near or below the app's minimum window. Only hardware-6 touches small screens.",
+    "whyItMatters": "Partners show client figures in meetings. The window needs to be checked at those sizes, and the guide should note that duplicating shows everything, which ties in with content protection and the notifications without names.",
+    "whereToLook": "items hardware-6, hardware-1, system-6 ; BrowserWindow minWidth and minHeight in src/main"
+   },
+   {
+    "gap": "Password-manager auto-type into the sign-in window, the Windows twin of Mac M-021. parity-f23 calls M-021 Mac-only, but KeePass, KeePassXC, Bitwarden and 1Password fill desktop windows by matching the window title. Status: unknown, not checked.",
+    "whyItMatters": "Auto-type makes strong passwords for each person practical. The window title and the field labels decide whether it works. Without it, people copy and paste passwords, which is exactly what the clipboard items worry about.",
+    "whereToLook": "fact parity-f23 ; exemplars exclusions naming Bitwarden and 1Password ; the sign-in screen in src/renderer/src ; shell-8"
+   },
+   {
+    "gap": "The 'map' half of Mac M-130 ('Call or map a client'). Calling is excluded (OD-14, OD-141) and covered by office-36, but opening a client's address in a map has neither an item nor an exclusion. Status of Windows' own Maps app: unknown (reported retired; not checked).",
+    "whyItMatters": "It needs an exclusion or an item: sending a client's address to an online map service is a privacy decision, and the external-link allow-list blocks it today. Until then the Mac-parity walk is incomplete.",
+    "whereToLook": "parity exclusion for M-130 ; item office-36 ; src/main/app/external-links.ts lines 7-21"
+   },
+   {
+    "gap": "Desktops on a USB UPS. During a power cut Windows reports battery power, and the UPS software starts a shutdown. Nothing covers a PC on a UPS; admin guide line 160 covers only the NAS's UPS.",
+    "whyItMatters": "electron-29, motion-41 and perf-39 would switch a desktop into its battery look during the cut, and the shutdown runs through session-end (shell-1, shell-26). That is exactly when a clean close matters (perf-7).",
+    "whereToLook": "items electron-29, perf-39, shell-1, shell-26, perf-7 ; docs/ADMIN-GUIDE.md line 160"
+   },
+   {
+    "gap": "Keyboard and cursor accessibility settings that no item links to: 'Underline access keys' (look-28 and web-19 show the letters only while Alt is held), the text cursor indicator and thickness, and the cursor blink rate (news2026-32 restyles the cursor). There is also no motion item for the focus ring. Whether Chromium 148 reads these settings: unknown.",
+    "whyItMatters": "Restyling the cursor, or hiding the access letters, could override a setting someone relies on.",
+    "whereToLook": "items look-28, web-19, news2026-32, system-12"
+   },
+   {
+    "gap": "Areas walked with neither an item nor an exclusion: Quick Settings, Dynamic Lighting, Start menu categories, Archive apps (believed to apply to Store apps only; unknown), media keys, and AutoPlay.",
+    "whyItMatters": "The catalogue is meant to show every area as either an item or an exclusion; without a line, a reader cannot tell these were walked. AutoPlay is the only one with a use: offering a backup when the practice's backup drive is plugged in (hardware-29). It needs a registry handler; whether that works unsigned is unknown.",
+    "whereToLook": "merged/excluded.json (add lines) ; item hardware-29"
+   },
+   {
+    "gap": "The Windows twin of Mac M-097 (an unsaved-changes dot): a marker such as '*' in the window title, which also shows in the taskbar, Alt+Tab and thumbnails. parity-15 and electron-v11 only ask before closing.",
+    "whyItMatters": "A small, cheap parity item. It is missing because M-097 was mapped to the closing prompt alone.",
+    "whereToLook": "items parity-15, electron-v11, exemplars-24 ; Mac catalogue M-097"
+   }
+  ],
+  "suspicious": [
+   {
+    "id": "web-v4",
+    "concern": "The Copilot-key item conflicts with the hardware and system lanes, which both exclude the Copilot key. It needs package identity, which the unsigned build lacks, and it meets OD-137 (a) without citing it."
+   },
+   {
+    "id": "office-18",
+    "concern": "Envelopes and address labels (with office-16's printer memory) contradicts the hardware exclusion 'Label and envelope printers'. That exclusion's reason, that the app prints only recovery and vault sheets, stops holding once office-18 is built."
+   },
+   {
+    "id": "office-39",
+    "concern": "Contradicts the hardware exclusion 'A scan button that drives the scanner (M-125)' and the system exclusion 'Driving a scanner directly from the app', both of which reject network scanning (eSCL) as large and fragile and cite OD-135 (a). Status 'shipped' with verdict 'unverifiable'."
+   },
+   {
+    "id": "office-40",
+    "concern": "Needs helper code outside Electron (WIA or TWAIN through a script or small program), which is native in all but name. It cites OD-135 (a) but is still listed, with status 'shipped' and verdict 'unverifiable'. Two other lanes exclude the same idea."
+   },
+   {
+    "id": "web-f39",
+    "concern": "Refuted: navigator.setAppBadge does draw a 16x16 overlay on Windows in Electron 42. Yet the web exclusion 'Taskbar badge through navigator.setAppBadge does nothing on Windows', the electron exclusion 'app.setBadgeCount', and facts electron-f22, shell-f26 and exemplars-f25 still say the opposite."
+   },
+   {
+    "id": "web-32",
+    "concern": "Status is 'shipped' while its mechanism is 'not-possible', and the probe it cites failed with 'only HTTPS origins'. It contradicts hardware-34 ('does-not-exist') and does not cite OD-133 (b)."
+   },
+   {
+    "id": "security-14",
+    "concern": "Windows Hello instead of the password when the app opens goes against the Mac ruling OD-133 (b), which says never at the first sign-in, but cites no ruling. Its own title says 'not advised'; it belongs among the exclusions."
+   },
+   {
+    "id": "security-15",
+    "concern": "A Hello-held secret that helps open the database key goes against OD-133 (b) (never the database key). The evidence is webauthn.h, a native header, so it also meets OD-135 (a). Its status 'rumoured' with verdict 'unverifiable' gives nothing to build."
+   },
+   {
+    "id": "security-12",
+    "concern": "Passkey sign-back-in through Hello is marked 'shipped', but hardware-34 and the web lane find that WebAuthn cannot run on the aeterna:// scheme. Same mechanism, opposite answers."
+   },
+   {
+    "id": "hardware-27",
+    "concern": "'Windows Hello to sign back in' is 'shipped' here and in parity-36 and security-11, but 'does-not-exist' in electron-34, app-44 and news2026-41. One idea has opposite statuses across areas."
+   },
+   {
+    "id": "electron-12",
+    "concern": "'Remember the window's place' (also complaints-10 and exemplars-4), web-28 (scrollbars) and look-36 (ClearType, font smoothing) are among the look ideas OD-140 (b) sets aside until the owner has seen the Mac build. None of them cites the ruling."
+   },
+   {
+    "id": "office-37",
+    "concern": "OCR of scanned documents is 'shipped/corrected' but cites no ruling. OD-135 (a) names reading text in scans as helper-only on the Mac, and if Windows' AI OCR is used it also meets OD-137 (a)."
+   },
+   {
+    "id": "app-26",
+    "concern": "Marked 'does-not-exist', while shell-8, security-6, system-v4, parity-31 and exemplars-28 are 'shipped' for the same goal. The only difference is Electron 42 versus 44, so the status should name the Electron version."
+   },
+   {
+    "id": "system-v7",
+    "concern": "Tagged PDFs with an outline are 'shipped' here but 'preview' in web-16 and office-30, all citing the same electron.d.ts lines (11220, 11228)."
+   },
+   {
+    "id": "news2026-34",
+    "concern": "Status is 'shipped', but the evidence is the Chrome 149 release notes and the app runs Chromium 148, so it is not available today. news2026-33 cites Chrome 146 to 150 sources and needs the same check."
+   },
+   {
+    "id": "office-41",
+    "concern": "Sharing a document through the Windows share window is 'shipped' with mechanism web-platform. That contradicts web-35 ('does-not-exist', not possible: Electron issue 36410 was closed as not planned), and its own correction says native only."
+   },
+   {
+    "id": "complaints-9",
+    "concern": "Marked as changing nothing today, yet 'close the same-server gap' changes start-up behaviour on hosted desktops."
+   },
+   {
+    "id": "complaints-26",
+    "concern": "Marked as changing nothing today, yet detecting more sync programs would newly warn or block existing installs at start-up."
+   },
+   {
+    "id": "deploy-41",
+    "concern": "The title says 'recommended against', but the status is 'shipped' and changesTodaysWindows is 'yes'."
+   },
+   {
+    "id": "office-36",
+    "concern": "The title says 'decided: no, OD-14', but OD-14 (23 Nov 2026) decided only the About screen's support number. The parity exclusion rests calling a client on OD-141, so the title overstates OD-14."
+   },
+   {
+    "id": "hardware-33",
+    "concern": "The HDR picture-glare guard (duplicated in web-23) protects photographs the app does not show today. It has value only once the photo items (office-38, hardware-31) exist; its status should say so."
+   },
+   {
+    "id": "hardware-13",
+    "concern": "Likely double-counted in the hardware lane: 'Usable in half a 1080p screen (Snap)' overlaps hardware-1 'Window that fits small and scaled screens' (shell-3 is a third copy in another lane)."
+   },
+   {
+    "id": "parity-27",
+    "concern": "Likely double-counted in the parity lane: 'Fit half a screen with Windows Snap' sits inside parity-12, 'Window that fits its screen, re-fits when screens change'."
+   },
+   {
+    "id": "security-8",
+    "concern": "Overlaps security-9 in the same lane: the content protection on the recovery and vault sheets is part of the whole-app switch. They need to be merged, or the difference stated."
+   },
+   {
+    "id": "news2026-v4",
+    "concern": "'Preview' rests on an Electron 46 beta document, which does not apply to Electron 42 or the planned move. It does not say which Electron line the item needs."
+   }
+  ],
+  "coverage": "I worked from the merged catalogue in scratchpad/win-research/merged: 706 items in 16 lanes (hardware 42, shell 44, system 42, electron 51, web 41, look 37, motion 49, perf 47, security 35, deploy 44, office 48, app 48, parity 48, exemplars 44, news2026 47, complaints 39), plus 341 exclusions, 3 refuted items and 780 facts. I read all the lane summaries and sceptic notes, every exclusion and the full listing.md. I searched it by keyword with a scratch script, and the code and docs/ were read-only.\n\n(1) The request phrase by phrase: hardware enhancements, software enhancements, animation, other features, and 'like mac research'. I compared all 194 Mac catalogue entries in its 11 groups by kind, and followed M-010, M-021, M-022, M-097, M-119, M-129, M-130 and M-191 into the parity mapping.\n\n(2) About 44 hardware parts:\n- processor, ARM, hybrid cores;\n- integrated, discrete and dual graphics, no acceleration;\n- NPU; memory; SSD, HDD and eMMC storage; Dev Drive;\n- HiDPI, several monitors, high refresh rates, HDR, OLED, wide gamut, projectors;\n- docks, KVM;\n- UK keyboard, AltGr, media keys, Copilot key;\n- mouse back and forward buttons, precision touchpad, touchscreen, pen;\n- webcam, IR camera, fingerprint reader, presence sensor, microphone, speakers;\n- Bluetooth, Wi-Fi, Ethernet, mobile broadband;\n- USB sticks and drives;\n- laser and label printers, USB and network scanners, barcode scanners;\n- smart cards, FIDO2 keys, TPM;\n- battery, UPS, NAS.\n\n(3) The 30 Windows areas listed in the task, the 11 Settings categories, and 8 further areas:\n- S mode, SMB, Offline Files, VPN;\n- Baseline Security Mode and the consent model;\n- Share with Copilot, PowerToys, End task.\n\n(4) About 18 kinds of motion:\n- screen, dialog, toast and tooltip;\n- list insert, sort and filter;\n- tabs, sidebar marker;\n- shimmer and progress, splash;\n- sign-in and sign-out;\n- calendar slide;\n- scrolling (smooth and elastic);\n- drag and drop, focus ring, text cursor, hover.\n\nI also checked the conditions motion must respect: the Animation effects setting, reduced motion, high refresh rates, software drawing and old graphics, Remote Desktop and hosted desktops, battery and Energy Saver. I checked how items meet OD-133 (b), OD-135 (a), OD-136 (c), OD-137 (a), OD-138 (a), OD-139 (a) and OD-140 (b): all six OD-139 items cite it, while Hello, OCR and window-memory items do not cite theirs.\n\nWeb checks this pass:\n- S mode FAQ: shipped;\n- SMB 24H2 signing and guest changes: shipped;\n- Offline Files and Always Offline: shipped;\n- Share with Copilot: secondary sources only, so unknown;\n- Baseline Security Mode: announced, 9 Feb 2026;\n- Windows baseline protection: preview, 17 Nov 2026;\n- the 'Unsigned App' label: shipped, no page date.\n\nNot walked:\n- the What's new pages for 24H2, 25H2 and 26H2 themselves (not fetched);\n- HMRC's fraud-prevention rules for remote desktops;\n- the PowerToys pages and the exact 25H2 names of the typing-privacy settings;\n- whether Windows' own Maps app is retired;\n- whether setContentProtection blocks Copilot Vision.\n\nNothing was run on a Windows PC, and no file in any repository was changed."
+ },
+ "B": {
+  "gaps": [
+   {
+    "gap": "HMRC fraud prevention headers (Gov-Client-*) are not checked against any Windows idea. Hosted desktops are the main case. The device id is machine-wide (%ProgramData%\\<vendor>\\AETERNA CRM\\device-id, readable by every Windows user), so every user on one RDS or AVD session host sends the same Gov-Client-Device-ID. On top of that, Gov-Client-Screens, Local-IPs and MAC-Addresses report the server, not the user's own device, and Gov-Client-User-IDs os= carries the Windows account name. Catalogue ideas that would change header values have not been checked either: second windows and window state (Gov-Client-Window-Size), MSIX/Store packaging (paths and identity), and VPN adapters (Local-IPs and MACs).",
+    "whyItMatters": "Wrong or shared header values break HMRC's fraud prevention rules. HMRC can name a vendor that sends non-compliant headers. The connection-method value may also be wrong for a remote desktop. No lane searched for 'Gov-Client' or 'fraud prevention' (zero hits across 706 items and 341 exclusions).",
+    "whereToLook": "src/main/integrations/hmrc/fph/collect.ts (Screens, Window-Size, Local-IPs, MACs, Device-ID, User-IDs; connection methods DESKTOP_APP_DIRECT and BATCH_PROCESS_DIRECT only); src/main/integrations/hmrc/platform.ts:257-290 (deviceIdPath, HKCU fallback); HMRC Developer Hub, 'Fraud prevention: desktop apps' and the guidance on remote desktops and connection methods; docs/04_TRD.md HMRC section."
+   },
+   {
+    "gap": "Several PCs reaching the shared data folder over a VPN or a slow link to the office. Three Windows behaviours are not looked at. Offline Files / Sync Center: folder redirection with 'always available offline' can cache the shared database and sync a stale copy back. SMB opportunistic locks and leases on the database and lock files. A VPN that drops mid-write.",
+    "whyItMatters": "The 9A/9B several-PC design relies on a lease and a sync guard over a shared folder. On Windows, client-side caching and oplocks are the classic way SQLite on a share gets corrupted or reads stale data. Zero hits for VPN, Offline Files, Sync Center, SMB or oplock. deploy-28 covers redirected and synced folders only as a guard and guide, not CSC or oplocks.",
+    "whereToLook": "src/main/app/sync-folders.ts; the lease, connection and sync-guard modules under src/main/db or src/main/app; docs/07_Onboarding_Corrections.md §15.3 and §58 and Part F; Microsoft Learn: 'Offline Files (CSC) and folder redirection', 'SMB oplocks and leases'; the SQLite FAQ on network filesystems."
+   },
+   {
+    "gap": "Cyber Essentials (NCSC/IASME), the UK baseline many accountancy practices must hold or are asked for by clients and insurers. Five of its tests bear on the app: unsupported software (Electron 42 has been out of support since 20 Oct 2026), security updates within 14 days, application allow-listing, unsigned code, and secure configuration. The catalogue does not map any item to it. It has no 'what your IT provider needs for Cyber Essentials' page.",
+    "whyItMatters": "A practice that fails Cyber Essentials because of an out-of-support runtime or an unsigned installer may have to stop using the app. Zero hits for 'Cyber Essentials'.",
+    "whereToLook": "NCSC 'Cyber Essentials: Requirements for IT infrastructure' (current version); electron-builder.yml signing block (lines 107-117); package.json Electron version; docs/RELEASING.md; deploy-8, deploy-25, deploy-26 and electron-21, which hold the signing and update parts."
+   },
+   {
+    "gap": "UK GDPR and ICO expectations for confidential client data, as they meet Windows. Six things are not researched. A subject access export for one person. Erasure, and retention periods with automatic deletion. A records-of-processing note. Making sure logs, crash dumps and Windows Error Reporting files do not hold personal data. What Windows itself keeps: Recall snapshots are partly covered by setContentProtection items; the Jump List and recent-files traces are not.",
+    "whyItMatters": "An auditor or the ICO would ask for these first. Zero hits for 'subject access', 'DSAR', 'erasure', 'retention', 'ICO' (only .ico files matched), 'GDPR' and 'auditor'.",
+    "whereToLook": "ICO 'Right of access' and 'Right to erasure' guidance, and the ICO security outcomes for small organisations; docs/01_PRD.md data and privacy sections; the app's data route (/data) and backups; Electron crashReporter settings and where the app writes logs; Windows Error Reporting LocalDumps."
+   },
+   {
+    "gap": "Health signals an IT provider or RMM tool can see. Backup failed, licence near expiry, data folder locked, update overdue: none of these is written to the Windows Event Log (Application log, with a registered source) or to a status file that RMM agents such as NinjaOne, Datto or N-able can poll. No syslog or SIEM route either.",
+    "whyItMatters": "Small practices are looked after by an outside IT provider who watches an RMM dashboard, not the app. A backup that has quietly failed for weeks is the usual disaster. Zero hits for Event Log, Event Viewer, eventcreate, RMM, syslog and SIEM. Electron has no Event Log API, so a route has to be chosen: eventcreate.exe, a PowerShell Write-EventLog with source registration at install, or a JSON status file.",
+    "whereToLook": "Microsoft Learn: 'eventcreate', 'Event logging: registering an event source' (needs admin, so it has to be done at install time, which clashes with perMachine false); NinjaOne and Datto RMM docs on custom fields and file or registry monitors; src/main backups module."
+   },
+   {
+    "gap": "Microsoft Defender Attack Surface Reduction rules, and PowerShell Constrained Language Mode under WDAC or AppLocker. The app runs reg.exe and other commands with execFile for the licence, sync-folder and HMRC device checks, and runs verify commands for the Assistant. Two ASR rules could block or flag the app: 'Block executable files from running unless they meet a prevalence, age, or trusted list criterion' and 'Block process creations originating from PSExec and WMI commands'. An unsigned per-user exe in %LOCALAPPDATA% is also what managed estates block.",
+    "whyItMatters": "The licence check and the HMRC device id depend on these child processes. On a managed PC with Intune security baselines, the app may fail at start with no clear message. WDAC and AppLocker are covered (deploy-20, complaints-v5); ASR and CLM have zero hits.",
+    "whereToLook": "src/main/licence/machine.ts:40-47, src/main/licence/store.ts:218, src/main/app/sync-folders.ts:242, src/main/integrations/hmrc/platform.ts:177, src/main/integrations/assistant/verify.ts:44; Microsoft Learn 'Attack surface reduction rules reference'; 'PowerShell Constrained Language Mode'."
+   },
+   {
+    "gap": "Microsoft 365 sign-in for Graph email under Entra ID Conditional Access. Compliant-device or app-protection policies, and token protection, can refuse the loopback browser sign-in that MSAL Node uses. The Windows answer is the Web Account Manager (WAM) broker, which needs the native msal-node-runtime and meets OD-135 (a).",
+    "whyItMatters": "Firms on Microsoft 365 Business Premium with Intune commonly turn on compliant-device Conditional Access. Email sending would then fail for them. Zero hits for WAM and Conditional Access.",
+    "whereToLook": "Microsoft Learn: 'Using MSAL Node with the WAM broker (@azure/msal-node-extensions / msal-node-runtime)', 'Conditional Access: require compliant device' and 'token protection'; src/main/email/transports.ts and the Graph sign-in code; OD-135 in docs/06_Plan.md."
+   },
+   {
+    "gap": "Windows 11 in S mode, and Windows 11 SE, cannot run the NSIS installer at all (Store apps only). The install guide and the minimum-system statement do not say so. The S-mode answer also bears on the Store/MSIX items.",
+    "whyItMatters": "Low-cost laptops bought for staff sometimes come in S mode. The user then sees a blocked installer with no explanation. Zero hits for 'S mode'.",
+    "whereToLook": "Microsoft Learn 'Windows 11 in S mode FAQ'; docs/RELEASING.md and the install guide; electron-builder.yml win/nsis targets; the Store items electron-40, deploy-39, deploy-41, news2026-10, exemplars-31, complaints-31."
+   },
+   {
+    "gap": "Backups to a USB drive fail when Windows gives the drive a different letter next time (E: one day, F: the next). The fix is to remember the destination by volume GUID or label, not letter. A related gap: a handle the app holds open blocks 'Safely remove hardware'.",
+    "whyItMatters": "A scheduled backup to a removable drive is the most common small-practice backup, and a letter change makes it fail silently. Zero hits for 'drive letter'.",
+    "whereToLook": "src/main backup scheduling and destination settings; Win32 GetVolumeNameForVolumeMountPoint and the volume GUID path \\\\?\\Volume{...}\\; PowerShell Get-Volume (UniqueId, FileSystemLabel)."
+   },
+   {
+    "gap": "Moving to a new PC, a PC that died, and 'Reset this PC'. The DPAPI-sealed database key (safeStorage), the MachineGuid-bound licence, the trial marker and the HMRC device id do not survive any of these. Neither Windows Backup app restore nor the new 'transfer to new PC' flow carries them. There is no guide entry or in-app 'move to a new PC' path that warns about them.",
+    "whyItMatters": "The day a PC breaks is the day a sole practitioner most needs the data back. If the only copy of the key was DPAPI-sealed on the dead PC, a backup may be unreadable unless the recovery sheet exists. Zero hits for 'Reset this PC'. 'new PC' appears only in passing.",
+    "whereToLook": "src/main/licence/machine.ts (MachineGuid), safeStorage use in src/main/db; docs/07_Onboarding_Corrections.md Part F (four ways buyers keep data) and the recovery sheet; Microsoft Learn 'Windows Backup app' and 'Reset this PC'; DPAPI behaviour after reinstall and password reset."
+   },
+   {
+    "gap": "Start-at-sign-in (shell-25 and others) can run before Windows has reconnected mapped network drives. With the data folder on a mapped drive, the app then reports 'data folder missing'. 'Always wait for the network at computer startup and logon' and the 'restore network connections' delay are not covered.",
+    "whyItMatters": "Several-PC practices usually map the shared folder to a drive letter. A start-up error every morning undermines trust. news2026-v4 covers mapped drives but not this timing.",
+    "whereToLook": "shell-25 and news2026-v4 in the merged items; Microsoft Learn 'Mapped drives not available at logon' and the Group Policy setting 'Always wait for the network at computer startup and logon'; the app's data-folder open path and its retry."
+   },
+   {
+    "gap": "Copies of client documents opened in Word, Excel or Acrobat land in those programs' own recent-file lists (Office's list roams through Microsoft 365). They also land in Explorer's thumbnail cache (thumbcache_*.db) and Quick Access. Only shell-9 and office-21 mention this, and only in passing. No item opens files so as to keep them out of these lists, or tells the user what Windows keeps.",
+    "whyItMatters": "Confidential client file names and previews then outlive the app's own controls and roam to other devices. Zero hits for thumbcache.",
+    "whereToLook": "shell-9, office-21; Office Group Policy 'Number of documents in the Recent Documents list'; Explorer settings 'Show recently used files' and 'Turn off the caching of thumbnails in hidden thumbs.db files'; the app's 'open a copy' path."
+   },
+   {
+    "gap": "Remote desktop and AVD redirection of the clipboard, drives and printers. On a hosted desktop, client data can be copied or printed onto the user's unmanaged home PC. news2026-17 covers what the administrator must allow, but not what the administrator should restrict.",
+    "whyItMatters": "Hosted desktops are one of the four ways buyers will keep data (Part F). Redirection is the main leak path the ICO would ask about.",
+    "whereToLook": "news2026-17 and the other hosted-desktop items; Microsoft Learn 'RDP properties: redirectclipboard, drivestoredirect, redirectprinters' and the Group Policy 'Device and Resource Redirection'; AVD host pool RDP properties."
+   },
+   {
+    "gap": "Web device APIs are neither catalogued nor excluded with a reason, as the web sceptic said: Gamepad, Web Bluetooth, WebXR, Web MIDI, Geolocation, Ambient Light and generic sensors, Web NFC, Device Posture and Viewport Segments (dual-screen and foldable Windows devices).",
+    "whyItMatters": "Without these the 'all possible' claim does not hold. Each needs at least an exclusion with a reason; most are out for a CRM. Device Posture and Viewport Segments matter for Surface-style dual-screen devices.",
+    "whereToLook": "Electron session.setPermissionRequestHandler / setDevicePermissionHandler in electron.d.ts; chromestatus.com entries for each API; excluded.json web lane."
+   },
+   {
+    "gap": "Chromium 120-148 features not found in the web area: hidden=until-found with find-in-page; :user-valid and :user-invalid for form errors; light-dark(); reading-flow and reading-order (Chromium 137) for keyboard order in grid layouts; the <search> element; and Document Picture-in-Picture (excluded only together with second windows, with no reason of its own).",
+    "whyItMatters": "Several of these are cheap wins for the app's forms and accessibility. The list here is from memory and the corpus, not a chromestatus walk, so the web lane should confirm each.",
+    "whereToLook": "chromestatus.com milestones 120-148; MDN for each feature; the web-area items in listing.md; src/renderer forms and the design system."
+   },
+   {
+    "gap": "netLog (session.netLog / net-log startLogging, electron.d.ts:10250), a network log for support. It would record HMRC, Companies House, Graph and SMTP faults behind a firm's proxy or TLS-inspecting firewall. Not covered by any item.",
+    "whyItMatters": "Proxy and certificate faults are among the hardest support cases on managed Windows networks (security-25, security-26, complaints-14, complaints-24). A captured log turns guessing into a fix. The log has to be scrubbed or kept short, because it carries URLs and headers.",
+    "whereToLook": "electron.d.ts:10250 (NetLog.startLogging) and the NetLog class; electron-36 and perf-29 (the support recording items) as the place to fold it in."
+   },
+   {
+    "gap": "The 'select-client-certificate' event (electron.d.ts:810) is not catalogued or excluded. A firm whose proxy or Zero Trust gateway asks for a device certificate from the Windows store would see the connection fail with no prompt.",
+    "whyItMatters": "It is an Electron win32 member left out of walk (1), and the one network feature tied to managed-PC certificates.",
+    "whereToLook": "electron.d.ts:810-830; Microsoft Learn on Intune SCEP/PKCS device certificates; the app's net.fetch users (companies-house/http.ts, records/comms/platform.ts)."
+   },
+   {
+    "gap": "Password-manager friendliness on Windows, the counterpart of Mac M-021 (password AutoFill). Five parts: autocomplete attributes on the sign-in and change-password fields, the passkeys answer, Windows Hello in Bitwarden, 1Password or Keeper desktop autofill, and whether their autofill can reach an Electron window at all. Only the parity-f23 'Mac-only' fact exists.",
+    "whyItMatters": "The parity walk shows M-021 has no Windows item or exclusion. Practices that require a password manager will try to use one here.",
+    "whereToLook": "parity-f23; src/renderer/src/components/session/PasswordField.tsx; 1Password and Bitwarden docs on desktop-app autofill; the WHATWG autocomplete attribute values (current-password, new-password)."
+   },
+   {
+    "gap": "Which Windows Server versions the app supports as an RDS session host (Server 2019, 2022, 2025) against Chromium 148's minimum. The hosted-desktop items assume a host without stating this.",
+    "whyItMatters": "An IT provider sizing a hosted desktop needs a yes or no per Server version before buying. Chromium has dropped older Windows versions before.",
+    "whereToLook": "Chromium and Electron 'supported platforms' notes for the Electron 42 line; Microsoft Learn Windows Server lifecycle; the hosted items (news2026-17, motion-42, FSLogix items)."
+   },
+   {
+    "gap": "A desktop PC on a USB UPS reports 'on battery' to Windows during a power cut. The battery items (hardware-21, system-28, electron-29, perf-18, motion-41) would then hold backups and calm motion at exactly the wrong moment. A cut is also a chance to finish writes and close the database cleanly before the UPS runs out.",
+    "whyItMatters": "Small offices often put the PC that holds the shared data folder on a UPS. A clean close prevents the database damage that a hard power-off can cause.",
+    "whereToLook": "electron.d.ts:10846-10884 (on-ac is darwin,win32; on-battery is darwin only) and isOnBatteryPower at 11078; Microsoft Learn on HID UPS battery reporting; the battery items named here."
+   },
+   {
+    "gap": "Graphics faults behind DisplayLink USB docks (black or flickering windows, high CPU from frame copying) are not covered. The catalogue's safe graphics mode does not list docks as a trigger.",
+    "whyItMatters": "DisplayLink docks are common for the 'laptop plus two monitors' setup in the user's day. The usual fix is to turn off hardware acceleration or switch the GPU path, which the app could offer.",
+    "whereToLook": "Synaptics DisplayLink known issues with Chromium and Electron; app.disableHardwareAcceleration in electron.d.ts; motion-1 and the safe-graphics-mode items."
+   }
+  ],
+  "suspicious": [
+   {
+    "id": "web-v2",
+    "concern": "Says Electron 42 draws app.setBadgeCount on Windows itself, through TaskbarHost::SetOverlayIcon. electron.d.ts:1701 marks setBadgeCount '@platform linux,darwin'. The type file is the ground truth, so the web sceptic's refutation of 'Linux/macOS only' conflicts with it. The electron exclusion and facts shell-f26, electron-f22 and exemplars-f25 agree with the type file. Whether navigator.setAppBadge does anything in an Electron window on Windows is unknown until tested on a Windows PC. The four badge items also disagree about what is counted: electron-18 counts overdue items, app-14 unread notifications, exemplars-9 'work that needs attention'."
+   },
+   {
+    "id": "hardware-21",
+    "concern": "This item and system-28, electron-29, perf-18 and motion-41 rely on the 'on-battery' event on Windows. electron.d.ts:10867-10884 marks 'on-battery' darwin only; 'on-ac' (10846) is darwin,win32 and isOnBatteryPower() (11078) has no mark. On Windows the route is the isOnBatteryPower() poll plus 'on-ac'. The motion and system sceptics' 'Windows-capable' claim contradicts the type file. These five items are also one idea counted five times across areas."
+   },
+   {
+    "id": "app-44",
+    "concern": "Windows Hello status disagrees across areas. app-44, electron-34 and news2026-41 say does-not-exist (no Electron route). hardware-27, security-11, parity-36 and exemplars-29 say shipped (as a native helper). Both can be true only if the status is split: the Electron API does not exist; the WinRT UserConsentVerifier through a native helper has shipped and meets OD-135 (a). One status and one dated statement are needed."
+   },
+   {
+    "id": "app-26",
+    "concern": "The clipboard-history answer differs across seven items. shell-8 and security-6 say electron-api (Electron 44+, not the 42 the app ships). app-26 says not-possible / does-not-exist. parity-31 and exemplars-28 say native-helper. system-v4 says guide-or-setting. electron-v4 is something else again. The ExcludeClipboardContentFromMonitorProcessing / CanIncludeInClipboardHistory formats need one checked answer for Electron 42."
+   },
+   {
+    "id": "security-19",
+    "concern": "This item and system-33, electron-33, parity-30, exemplars-19 and hardware-28 (sign out or lock when Windows locks) contradict the app lane's exclusion 'Signing out when Windows locks', which treats Mac ruling OD-139 (a) as binding on Windows. security-19 says it is 'the different answer to OD-139'. Either the exclusion or the six items is wrong, and the six are one idea counted across areas."
+   },
+   {
+    "id": "electron-39",
+    "concern": "A notification-area (tray) icon is offered here but excluded by the shell, app and exemplars lanes. The tray members it would use (middle-click, mouse-enter, mouse-leave, mouse-move, closeContextMenu, getBounds, getGUID, popUpContextMenu) are covered only through this item."
+   },
+   {
+    "id": "electron-38",
+    "concern": "A system-wide shortcut to bring the app forward is offered here but excluded by the app, look and exemplars lanes (with Mac M-101). The two conflict. A global shortcut can also clash with AltGr characters on UK keyboards if it uses Ctrl+Alt."
+   },
+   {
+    "id": "shell-32",
+    "concern": "A Lock button on the taskbar thumbnail toolbar is offered here, while the electron, app and exemplars lanes exclude thumbnail-toolbar buttons."
+   },
+   {
+    "id": "deploy-32",
+    "concern": "Listing in winget is offered here but excluded by the exemplars lane. winget's community repository also expects a signed installer for many policies, and the installer is unsigned today, so 'works-unsigned' needs checking."
+   },
+   {
+    "id": "electron-40",
+    "concern": "The Store/MSIX items contradict each other and the app-lane exclusion. electron-40 offers MSIX instead of the installer. deploy-39 offers a Store listing pointing at the existing installer. deploy-41 recommends against MSIX. news2026-10 makes it opt-in. exemplars-31 and complaints-31 offer it plainly. That is six items with four different answers for one decision."
+   },
+   {
+    "id": "electron-21",
+    "concern": "electron-21 and exemplars-30 offer in-app automatic updates. deploy-26 says 'not now', and the app and complaints lanes exclude it. The status and recommendation need to be one answer, with the reason (unsigned builds and OD rulings)."
+   },
+   {
+    "id": "parity-14",
+    "concern": "Offers refresh when the window comes back into focus or Windows is unlocked. The app lane excludes the same idea for Mac M-072 because App.tsx:55 turns it off on purpose. One of the two is wrong."
+   },
+   {
+    "id": "office-39",
+    "concern": "office-39 (network scanner) and office-40 (USB scanner through the Windows scanning service) offer Scan buttons that drive scanners. The hardware and system lanes exclude driving scanners from the app. The two conflict."
+   },
+   {
+    "id": "office-41",
+    "concern": "Still listed as web-platform / works-unsigned for 'share through the Windows share window'. The sceptic says it needs a native helper (DataTransferManager) and possibly package identity. The mechanism and identity fields look wrong."
+   },
+   {
+    "id": "office-33",
+    "concern": "Teams chat, call and meeting from a contact is offered here (marked owner decision) but excluded as 'Teams buttons' by the system lane."
+   },
+   {
+    "id": "web-v4",
+    "concern": "Making the Copilot key open the app needs package identity and signing (the Copilot-key handler is for packaged apps). The hardware and system lanes exclude the Copilot key. 'shipped' with the packaging mechanism is doubtful while the app is unsigned and NSIS-only."
+   },
+   {
+    "id": "news2026-33",
+    "concern": "news2026-33 (arrow-key movement in toolbars built into the engine) and news2026-34 (hairlines between grid cells) are marked 'shipped', but the features need Chromium 149/150 (Electron 43+). The app ships Chromium 148. For this app the status should be 'announced' or 'shipped upstream, not in Electron 42', with dates."
+   },
+   {
+    "id": "news2026-19",
+    "concern": "'Faster start-up that comes with Electron 43 and 44' is a side benefit of upgrading Electron (news2026-1), not a separate enhancement. It is double-counted within the news2026 area."
+   },
+   {
+    "id": "web-16",
+    "concern": "Tagged PDFs: web-16 and office-30 say 'preview', system-v7 says 'shipped' for the same Chromium printToPDF generateTaggedPDF/generateDocumentOutline options. That is one feature with two statuses across three items."
+   },
+   {
+    "id": "electron-36",
+    "concern": "electron-36 ('record a slow moment' for support) and perf-29 (a performance recording for support) are the same contentTracing idea counted in two areas. The recording can also capture URLs and titles holding client names, so it needs a scrub step before it is sent."
+   },
+   {
+    "id": "look-16",
+    "concern": "An umbrella 'Windows look' item that contains look-17 (Mica), look-18, look-20 and look-21, which are also counted on their own. This is a double count within the look area."
+   },
+   {
+    "id": "motion-4",
+    "concern": "An umbrella fade-out helper that contains motion-9 (dialogs), motion-12 (toasts) and motion-33 (tooltips), which are also counted on their own. motion-1 (solid panels without graphics acceleration) also overlaps motion-42 (gentle in a remote session), since both are fallbacks for weak rendering. These are double counts within the motion area."
+   },
+   {
+    "id": "news2026-12",
+    "concern": "Overlaps news2026-v2 (both keep a notification clickable after the banner has gone) within one area. Across areas, electron-17 and electron-v10 repeat the same activator and persistent-click idea."
+   },
+   {
+    "id": "electron-v10",
+    "concern": "This item and fact app-f12 say the notification activator id is 'random each run'. The app sceptic says it is stable, through the Start-menu shortcut's AppUserModelID/ToastActivatorCLSID. One of the two is wrong, and electron-17's 'click that still works after close' depends on which."
+   },
+   {
+    "id": "perf-14",
+    "concern": "Overlaps perf-v5 within the perf area: a free-space check before copying, and 'say disk full when the copy fails for space'. Both are counted."
+   },
+   {
+    "id": "security-25",
+    "concern": "Proxy sign-in is one feature counted four times across areas: security-25, electron-35, deploy-21 and complaints-24. Likewise TLS-inspection trust for SMTP is counted twice (security-26, complaints-14). This inflates the total towards 'all possible'."
+   },
+   {
+    "id": "deploy-41",
+    "concern": "The electron exclusion says 'the menu bar is already set to hide until Alt'. In a titleBarOverlay frameless window the Alt menu never appears, which the system, look and app sceptics point out. The exclusion's reason is wrong, so the Alt-menu and keyboard-access question for frameless windows is still open. (Listed here because the exclusion has no item id; deploy-41 is a placeholder for the electron-lane exclusion.)"
+   }
+  ],
+  "coverage": "What I walked (read only; nothing changed in any repository):\n\nMerged research:\n- listing.md, all 740 lines: 706 items across 16 areas.\n- lanes.json, all 16 lanes.\n- excluded.json, all 341 entries.\n- refuted.json, 3 entries.\n- facts.json (780 facts) and items.json (706 items), queried by script.\n\n(1) Electron:\n- node_modules/electron/electron.d.ts: 416 platform lines mention win32, 200 begin '@platform win32', 237 distinct class-and-member pairs.\n- Each was checked against item apis, facts and exclusions. All are covered by an item, a fact or a group exclusion.\n- Covered only by group exclusions: the window-switch setters and getters, and tray balloons.\n- Covered only through electron-39: the tray events and methods.\n- Not covered at all: netLog (10250) and select-client-certificate (810).\n- I re-read the setBadgeCount mark (1701, linux,darwin) and the battery events (on-ac darwin,win32 at 10846; on-battery darwin at 10867; isOnBatteryPower unmarked at 11078).\n\n(2) Chromium 120-148:\n- Compared from memory and the corpus only. No chromestatus or web search was run, so the Chromium gap entry is a list to confirm, not a verified one.\n\n(3) App walk:\n- 27 routes in docs/02_AppFlow.md and 50 app facts.\n- Code read: hmrc/fph/collect.ts, hmrc/platform.ts:85-100 and 177 and 257-290; every execFile/execFileSync site (licence/machine.ts, licence/store.ts, app/sync-folders.ts, assistant/verify.ts, hmrc/platform.ts); the net.fetch and fetch users; electron-builder.yml:91-130 (fuses all set: runAsNode off, so no LOLBin gap); renderer key handling (lib/hooks.ts:44-45 requires altKey to match, so AltGr does not trigger Ctrl shortcuts today, so it is not listed as a gap).\n\n(4) The user's day:\n- 16 moments walked against keywords: Hello, start, Office beside, two monitors, battery, Teams share, printing, scanning, lock, end of day, overnight update, new PC, broken PC, IT provider, hosted desktop, and the USB backup.\n- Zero-hit keywords that became gaps: Gov-Client, fraud prevention, Offline Files, Sync Center, VPN, SMB, oplock, drive letter, Event Log, eventcreate, RMM, syslog, SIEM, Cyber Essentials, ASR, Constrained Language Mode, WAM, Conditional Access, S mode, Reset this PC, Known Folder, thumbcache, DisplayLink, subject access, DSAR, erasure, retention, ICO, GDPR, auditor, netLog, client certificate.\n- Found already covered: Compute Pressure, Storage Sense and online-only files, FSLogix, WDAC and AppLocker, Windows Server hosts in general, mapped drives, fuses, proxy sign-in, TLS inspection for SMTP, BitLocker, Recall and setContentProtection, File History and Windows Backup (mentioned).\n\n(5) Parity:\n- The class count checks out: 21 H + 93 E + 49 M + 31 O = 194. Built tasks: 218 (26 H, 131 E, 61 M).\n- Catalogue tiers: A 12, B 107, C 24, D 16, E 7, F 2, G 26.\n- 40 Mac entries sampled across tiers: M-002, 003, 017, 018, 019, 021, 033, 037, 038, 039, 045, 048, 049, 052, 065, 079, 083, 098, 103, 117, 120, 123, 127, 131, 134, 136, 137, 139, 144, 147, 148, 150, 167, 175, 177, 178, 183, 189, 191, 192.\n- All 40 have a Windows item, a parity fact or an exclusion. M-021 has only a Mac-only fact, which led to the password-manager gap.\n\n(6) Support and trust:\n- Checked for logs, diagnostics, a support bundle, version reporting, data export, deletion, encryption at rest and backups.\n- The GDPR and ICO, Event Log/RMM and Cyber Essentials gaps come from this walk.\n\nNot walked:\n- docs/03_UI_Spec.md and docs/04_TRD.md were not read in full.\n- No web or chromestatus queries were run, so Microsoft and HMRC guidance named in whereToLook was not re-fetched.\n- Nothing was run on Windows.\n- The 'unknown' points (navigator.setAppBadge on Windows in Electron 42; the exact Chromium version for each missed feature; the Windows Server support floor) need a Windows test or a source check.\n- The last suspicious entry (frameless Alt menu) refers to an electron-lane exclusion that has no item id; 'deploy-41' was used only as a placeholder id and its own concern is in the electron-40 entry."
+ }
+}

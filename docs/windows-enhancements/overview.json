@@ -1,0 +1,767 @@
+{
+ "asOf": "2026-12-13",
+ "ownersRequest": "like mac research do a windows based hardware and software enhancement and animation and other features and keep all the research findings on windows repository so that the development can carried from there.",
+ "keyFacts": [
+  {
+   "topic": "Windows 10: end of support and the paid updates",
+   "status": "retired",
+   "plain": "Windows 10 stopped getting free security fixes on 14 October 2025. A home PC can have them until 12 October 2027 (free with a settings backup or 1,000 Rewards points, otherwise $30), but Microsoft says that scheme cannot be used in commercial scenarios or on managed PCs, so a firm pays $61 a PC for the first year, doubling each year, for up to three years, on version 22H2 only (at no extra cost for Windows 10 on Windows 365 and Azure Virtual Desktop); Google also says Chrome 160 (the engine in Electron 46) is the last to run on Windows 10 before version 1809, with no end date yet for 22H2. The app still installs on Windows 10 and tells the practice nothing about any of this.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/whats-new/extended-security-updates (updated 12 Nov 2026)",
+    "https://www.microsoft.com/en-us/windows/extended-security-updates (read 13 Dec 2026)",
+    "https://chromeenterprise.google/resources/release-notes/ (9 Dec 2026)",
+    "https://chromium.googlesource.com/chromium/src/+/refs/tags/160.0.8195.20/chrome/browser/obsolete_system/obsolete_system_win.cc (lines 24 and 54, read 13 Dec 2026)",
+    "https://support.google.com/chrome/a/answer/7100626 (read 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "Windows 11 today, and what a PC needs",
+   "status": "shipped",
+   "plain": "The current release is Windows 11 26H2 (build 26300, released 29 September 2026, latest update 26300.10253 on 11 December 2026), supported for Home and Pro until 10 October 2028; 25H2 runs to 12 October 2027, 24H2 Home and Pro ended on 13 October 2026, and 26H1 (build 28000) comes only on new PCs. A PC needs a 64-bit processor with 2 cores at 1 GHz (Intel from 8th-generation Core, so roughly 2018 onwards), 4 GB of memory, 64 GB of storage, Secure Boot, TPM 2.0 and DirectX 12 graphics. The app supports Windows 10 as well, so it must keep working on that 2018 office PC.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information (updated 12 Dec 2026)",
+    "https://www.microsoft.com/en-us/windows/windows-11-specifications (read 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "Windows 11 26H2 changes the app meets",
+   "status": "shipped",
+   "plain": "In 26H2 the taskbar can sit at the top, left or right as well as the bottom and has a smaller size, Start is redesigned, Smart App Control can be switched on without reinstalling Windows, and WMIC is gone (the app does not use it). For the app this means its window must be placed inside the screen's usable area wherever the taskbar is, and that more PCs may start blocking unsigned programs. 'App-specific actions from the taskbar' are on by default for commercial PCs, but whether other makers' apps can offer them is unknown.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/whats-new/whats-new-windows-11-version-26h2 (updated 29 Sep 2026)",
+    "https://techcommunity.microsoft.com/blog/windows-itpro-blog/an-it-pro%e2%80%99s-guide-to-windows-11-version-26h2/4559760 (29 Sep 2026, updated 19 Oct 2026)"
+   ]
+  },
+  {
+   "topic": "Point-in-time restore can roll the app's data back",
+   "status": "shipped",
+   "plain": "On Windows 11 PCs that no organisation manages and whose system drive is 200 GB or more, point-in-time restore is on by default: it takes a restore point about every 24 hours, keeps them for up to 72 hours, and a restore 'reverts the entire system', user files and apps included, but only on the drive that holds Windows, so a data folder on a network share or another drive is not affected. Microsoft lists it among 26H2's features, though its page still calls one part 'in preview': for now a restore can be started only from the Windows Recovery Environment. A restore on a PC that keeps the practice's data on its Windows drive could quietly take the client records back by up to three days, separately from the app's own backups. None of the app's guides mention it.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/configuration/point-in-time-restore (18 Nov 2026)",
+    "https://learn.microsoft.com/en-us/windows/whats-new/whats-new-windows-11-version-26h2 (29 Sep 2026)"
+   ]
+  },
+  {
+   "topic": "The Electron version the app ships, and how long it is supported",
+   "status": "retired",
+   "plain": "The app ships Electron 42.11.18 (Chromium 148, Node 24.19.0), the last release of a line that went out of support on 20 October 2026, so it gets no further security fixes. The supported lines on 13 December 2026 are 43 (to 5 January 2027), 44 (to 2 March 2027) and 45 (to 27 April 2027, newest 45.7.0 of 9 December 2026); Electron 46 is in beta with stable planned for 5 January 2027, and staying supported means about two engine moves a year. The move is planned under OD-141 but waits for the owner's go-ahead; nothing has changed yet.",
+   "sources": [
+    "https://releases.electronjs.org/schedule (read 13 Dec 2026)",
+    "https://www.electronjs.org/docs/latest/tutorial/electron-timelines (read 13 Dec 2026)",
+    "https://github.com/electron/electron/releases/tag/v46.0.0-beta.1 (7 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "What the next engine moves change",
+   "status": "announced",
+   "plain": "Electron 46 removes the synchronous calls the app uses to seal its database key (src/main/app/key-store.ts:17-24), so the move must switch to the asynchronous calls, which already exist in 42 and open keys sealed the old way. On the way, from 43 the Open and Save windows start in Downloads unless the app passes a folder, from 44 the clipboard calls answer later and leave the page, and 45 adds an error-reporting file (electron_wer.dll) that the installer builder must rename, which electron-builder 26.18.1 does and the installed 26.17.0 does not. None of this changes the screens, but each step needs testing on a Windows PC.",
+   "sources": [
+    "https://www.electronjs.org/docs/latest/breaking-changes (read 13 Dec 2026)",
+    "https://www.electronjs.org/blog/electron-44-0 (25 Aug 2026)",
+    "https://github.com/electron-userland/electron-builder/blob/master/packages/app-builder-lib/CHANGELOG.md (fetched 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "The database module no longer holds the engine move back",
+   "status": "shipped",
+   "plain": "The app's encrypted-database module, better-sqlite3-multiple-ciphers, is at 12.11.1, whose ready-made files stop at Electron 42 (ABI 146), so any newer Electron would need it compiled; 13.0.3 (7 August 2026) moved to Node-API, and 13.2.0 (16 November 2026) ships ready-made Windows x64 and ARM64 files that work with Electron 35 and later. That removes the blocker OD-99 recorded (the Electron move waiting on the database module), though 13.x was only listed here, not installed or tested. It also means a native ARM64 build would need no compiling of the database part.",
+   "sources": [
+    "https://registry.npmjs.org/better-sqlite3-multiple-ciphers (fetched 13 Dec 2026)",
+    "https://github.com/m4heshd/better-sqlite3-multiple-ciphers/releases (read 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "Copilot+ PCs and NPUs",
+   "status": "shipped",
+   "plain": "A Copilot+ PC has an NPU of 40 TOPS or more, 16 GB of memory and 256 GB of storage: Snapdragon X (45 TOPS), Snapdragon X2 Elite (up to 85), Intel Core Ultra 200V (47 to 48) and Core Ultra Series 3 (50, on sale from 27 January 2026), AMD Ryzen AI 400 (up to 60); the Ryzen AI 300 figure could not be checked. The app cannot use the NPU: the web route (WebNN) is not switched on in its engine (its Chrome trial was switched off early on 27 March 2026 and it stays behind a flag), Windows ML and the Windows AI APIs need native code, and Ollama, which the Assistant uses, does not use NPUs. On a Copilot+ PC the app simply runs as on any fast laptop.",
+   "sources": [
+    "https://www.microsoft.com/en-us/windows/windows-11-specifications (read 13 Dec 2026)",
+    "https://learn.microsoft.com/en-us/windows/ai/npu-devices/ (19 Aug 2026)",
+    "https://www.qualcomm.com/laptops/products/snapdragon-x2-elite (read 13 Dec 2026)",
+    "https://newsroom.intel.com/artificial-intelligence/ces-2026-intel-core-ultra-series-3-debut-first-built-on-intel-18a (5 Jan 2026)",
+    "https://github.com/webmachinelearning/webnn/issues/964 (updated 16 Nov 2026)",
+    "https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/overview (18 Nov 2026)",
+    "https://groups.google.com/a/chromium.org/g/blink-dev/c/5CWKSChYo98 (10 Mar, 27 Mar and 15 May 2026 messages)",
+    "https://groups.google.com/a/chromium.org/g/blink-dev/c/EiZ2vlPy9xs"
+   ]
+  },
+  {
+   "topic": "Windows' own AI for apps, and the Assistant",
+   "status": "shipped",
+   "plain": "Windows' AI APIs (now under 'Microsoft Foundry on Windows') run models on the PC, mostly only on Copilot+ PCs, and need the Windows App SDK and a packaged app; Phi Silica is being replaced by Aion Instruct (Insider builds from December 2026, retail from January 2027), and the ordinary-processor route shown at Build 2026 is in preview. None of it is reachable from Electron without native code and package identity. The app's Assistant runs on Ollama and the PRD says it stays on the PC (01_PRD.md:688), yet today it accepts Ollama's cloud models, whose prompts go to ollama.com.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/ai/apis/ (updated 7 Dec 2026)",
+    "https://learn.microsoft.com/en-us/windows/ai/apis/get-started (updated 7 Dec 2026)",
+    "https://blogs.windows.com/windowsdeveloper/2026/06/02/build-2026-furthering-windows-as-the-trusted-platform-for-development/ (2 Jun 2026)",
+    "https://docs.ollama.com/cloud (read 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "Windows on Arm",
+   "status": "shipped",
+   "plain": "Snapdragon laptops run the app's Intel/AMD (x64) build through Windows 11's translator, Prism, which since 24H2 handles the processor features modern programs use; Microsoft says native Arm programs are faster and lighter on the battery but gives no figure. Electron and the database module both ship Windows Arm files, so a second, native installer is close to free, but the app is built for x64 only (five x64 settings in the build script) and the PRD lists Windows ARM64 as a non-goal (01_PRD.md:687). Electron's guide says to test on a real Arm device, and nobody here has one.",
+   "sources": [
+    "https://techcommunity.microsoft.com/blog/windowsosplatform/windows-on-arm-runs-more-apps-and-games-with-new-prism-update/4475631 (5 Dec 2025)",
+    "https://github.com/electron/electron/blob/v42.11.18/README.md (read 13 Dec 2026)",
+    "https://github.com/m4heshd/better-sqlite3-multiple-ciphers/releases/expanded_assets/v12.11.1 (read 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "Recall and Click to Do, and keeping the window out of them",
+   "status": "shipped",
+   "plain": "Recall saves screen snapshots only on Copilot+ PCs whose user turns it on (generally available since 25 April 2025, though Microsoft's admin page still says 'preview'), and it is removed by default on managed PCs. A window that sets Windows' capture exclusion, which Electron's setContentProtection does (Electron 42.11.18 sets WDA_EXCLUDEFROMCAPTURE, so the window is left out of captures on Windows 10 2004 and later and shows black on older builds), stays out of Recall and screenshots; the app does not use it, Microsoft says it is not a security feature, it covers the whole window or nothing, and it never covers native dialogs or the print dialog. Click to Do, on by default on Copilot+ PCs, analyses a screenshot only when the person starts it, and Microsoft does not say whether it skips protected windows.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/client-management/manage-recall (10 Dec 2025)",
+    "https://learn.microsoft.com/en-us/windows/apps/develop/windows-integration/recall/ (3 Feb 2026)",
+    "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity (updated 1 Jul 2025)",
+    "https://learn.microsoft.com/en-us/windows/client-management/manage-click-to-do (18 Aug 2026)",
+    "https://signal.org/blog/signal-doesnt-recall/ (21 May 2025)",
+    "https://raw.githubusercontent.com/electron/electron/v42.11.18/shell/browser/ui/win/electron_desktop_window_tree_host_win.cc (lines 233-246) and .../shell/browser/native_window_views.cc (lines 1393-1395), read 13 Dec 2026"
+   ]
+  },
+  {
+   "topic": "Windows Hello: what Electron can and cannot reach",
+   "status": "does-not-exist",
+   "plain": "Electron has no Windows Hello call: promptTouchID and configureWebAuthn are macOS only, and no release from 38 to the 46 beta adds one; Chromium also refuses passkeys and WebAuthn on the app's own aeterna:// address. Windows' 'is it really you?' check (UserConsentVerifier) works only through native code, needs Windows 11 for desktop programs, accepts the Windows PIN as well as a face or fingerprint, and answers only yes or no, so it can never release the database key. Signal, Bitwarden and KeePassXC all reach Hello through native code.",
+   "sources": [
+    "node_modules/electron/electron.d.ts:1064, 14166 (Electron 42.11.18)",
+    "https://www.electronjs.org/docs/latest/api/app (read 13 Dec 2026)",
+    "https://learn.microsoft.com/en-us/uwp/api/windows.security.credentials.ui.userconsentverifier (21 Nov 2025)",
+    "Chromium 148.0.7778.280 components/webauthn/core/browser/webauthn_security_utils.cc"
+   ]
+  },
+  {
+   "topic": "SmartScreen and Smart App Control for an unsigned app",
+   "status": "shipped",
+   "plain": "An unsigned installer starts with no SmartScreen reputation at every new version, and Microsoft's guidance warns of a 'strong SmartScreen block' and that firms may block it entirely. Smart App Control blocks unknown unsigned programs with no way to allow just one; it is off on enterprise-managed PCs, but after recent Windows updates it can be switched on without reinstalling Windows (26H2's release notes list the change), so more small-office PCs may have it. The install guide explains the SmartScreen warning but says nothing about Smart App Control (docs/INSTALLING.md:24, 48).",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation (updated 17 Aug 2026)",
+    "https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options (updated 10 Nov 2026)",
+    "https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview (updated 6 Oct 2026)",
+    "https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003 (no page date, read 13 Dec 2026)",
+    "https://learn.microsoft.com/en-us/windows/whats-new/whats-new-windows-11-version-26h2 (updated 29 Sep 2026)"
+   ]
+  },
+  {
+   "topic": "Baseline Security Mode: signed apps only, by default",
+   "status": "announced",
+   "plain": "On 9 February 2026 Microsoft announced Windows Baseline Security Mode, under which 'only properly signed apps, services and drivers are allowed to run' by default, with people and administrators able to allow particular apps, together with prompts when apps reach files, the camera or the microphone. The rollout is phased and no date or Windows version has been given. For an unsigned app this is the clearest future risk; it is announced, not shipped.",
+   "sources": [
+    "https://blogs.windows.com/windowsexperience/2026/02/09/strengthening-windows-trust-and-security-through-user-transparency-and-consent/ (9 Feb 2026)"
+   ]
+  },
+  {
+   "topic": "Code signing in 2026",
+   "status": "shipped",
+   "plain": "Microsoft's guidance of 10 November 2026 says no certificate gives an instant SmartScreen pass: extended-validation (EV) certificates lost that in 2024, so every signed app also builds its reputation over time. Organisation (OV) certificates cost about $150 to $300 a year and must sit on a hardware key, and certificates issued from 1 March 2026 last at most 460 days. The app's release guide still says an EV certificate removes the warning at once and calls the service 'Azure Trusted Signing' (docs/RELEASING.md:176-178), and today 10 of the app's 12 program files are unsigned; the builder signs only .exe files, so signing would still leave 7 unsigned: six DLLs and the database module.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options (updated 10 Nov 2026)",
+    "https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation (updated 17 Aug 2026)",
+    "https://cabforum.org/working-groups/code-signing/requirements/ (Code Signing Baseline Requirements v3.11.0, 16 Jun 2026; 460-day limit from 1 Mar 2026)",
+    "node_modules/app-builder-lib/out/winPackager.js:203-208, 266-268 (electron-builder 26.17.0); PE certificate-table scan of release/win-unpacked and the Setup exe (13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "Microsoft's signing service: price and UK eligibility",
+   "status": "shipped",
+   "plain": "Azure Artifact Signing (formerly Trusted Signing) costs £7.6175 a month before VAT for the Basic tier (5,000 signatures, about £91 a year) and needs a paid pay-as-you-go Azure subscription, since free and trial subscriptions are refused; identity validation takes 1 to 30 business days. It is open to UK organisations with a legal business entity, a business identifier and an email on the entity's own domain; individual developers must be in the US or Canada, and whether a UK sole trader counts as an organisation is unknown. Its certificate authorities are leaving Microsoft's Trusted Root Program but stay trusted by Windows, so how Smart App Control and the Store treat them should be tested; the app's installed builder (26.17.0) already supports it.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart (20 Nov 2026)",
+    "https://learn.microsoft.com/en-us/azure/artifact-signing/faq (20 Nov 2026)",
+    "https://learn.microsoft.com/en-us/azure/artifact-signing/concept-certificate-management (24 Nov 2026)",
+    "https://prices.azure.com/api/retail/prices?currencyCode='GBP' (read 13 Dec 2026; prices effective 1 Jun 2024)"
+   ]
+  },
+  {
+   "topic": "MSIX, package identity and the Microsoft Store",
+   "status": "shipped",
+   "plain": "Store registration is free for individuals (since 10 September 2025) and companies (fee removed 7 May 2026); an MSIX package is signed and hosted by Microsoft at no charge and updated by the Store, while an .exe listing needs a Trusted Root certificate, a silent install and a versioned download address. Packaging gives the 'package identity' that the Copilot key, the share target, the Windows AI APIs and App Actions require, but new files a packaged app writes under AppData go to a private place Windows deletes at uninstall, which would endanger the practice's data unless the data folder moved. The installed builder has an 'appx' target and the electron-builder 27 alphas add MSIX; a 'sparse package' gives identity without full packaging, but Microsoft's tool for it is in preview, and Microsoft's guide names a Windows bug that crashes sparse-packaged Electron apps on PCs without the fix (workaround: --no-sandbox, for debugging only).",
+   "sources": [
+    "https://blogs.windows.com/windowsdeveloper/2026/05/07/publish-to-microsoft-store-as-a-company-now-with-free-registration-and-faster-onboarding/ (7 May 2026)",
+    "https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements (updated 24 Aug 2026)",
+    "https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes (updated 12 Oct 2026)",
+    "https://learn.microsoft.com/en-us/windows/apps/develop/windows-integration/microsoft-copilot-key-provider (26 Sep 2026)",
+    "https://blogs.windows.com/windowsdeveloper/2026/01/22/announcing-winapp-the-windows-app-development-cli/ (22 Jan 2026)",
+    "https://raw.githubusercontent.com/microsoft/WinAppCli/main/docs/guides/electron/setup.md (no page date; read 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "HDR, OLED and high refresh rates",
+   "status": "shipped",
+   "plain": "On an HDR screen Chromium draws ordinary pages in standard colour at Windows' SDR brightness, the app's engine refuses HDR colours in its stylesheet, and the app shows no photographs, so HDR offers it nothing. The app's animations already follow the screen's rate (a frame is 16.7 ms at 60 Hz, 6.9 ms at 144 Hz and 4.2 ms at 240 Hz); Windows 11's dynamic refresh rate needs a variable-refresh panel of at least 120 Hz and a WDDM 3.0 driver, and whether it speeds up an Electron window is unknown. Nothing tells the app a screen is OLED, so the only lever for OLED is a darker Night look.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/win32/direct3darticles/high-dynamic-range (updated 7 Dec 2026)",
+    "https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/ui/display/win/screen_win.cc",
+    "https://devblogs.microsoft.com/directx/dynamic-refresh-rate/ (28 Jun 2021)"
+   ]
+  },
+  {
+   "topic": "Mica and the Windows 11 look in Electron",
+   "status": "shipped",
+   "plain": "Electron's backgroundMaterial gives a window Windows 11's Mica, Acrylic or Tabbed backdrop on 22H2 and later and does nothing on Windows 10; Windows shows a solid colour instead when transparency is off, in Energy Saver, on low-end hardware or when the window is inactive. Electron has had faults with Mica on windows that draw their own title bar; some were fixed in July 2025 (PR 47386) and others are still open (issues 41676 and 40515), and how it behaves with the app's title bar and window-button overlay on 42.11.18 is unknown; text on see-through layers also loses ClearType sharpening. The app uses none of it today, and Mica is parked in the plan as 'a refinement, not a defect'.",
+   "sources": [
+    "https://www.electronjs.org/docs/latest/api/base-window (read 13 Dec 2026)",
+    "https://learn.microsoft.com/en-us/windows/apps/design/style/mica (updated 17 Jul 2026)",
+    "https://github.com/electron/electron/pull/47386 (merged 17 Jul 2025)",
+    "https://github.com/electron/electron/issues/41676 (updated 28 Jul 2026) and https://github.com/electron/electron/issues/40515 (updated 18 Nov 2026)",
+    "docs/06_Plan.md, Parked until Phases 1 and 2 are complete (Mica or Acrylic window material)"
+   ]
+  },
+  {
+   "topic": "The new Outlook, and what it cannot do",
+   "status": "announced",
+   "plain": "New Outlook for Windows is still opt-in; Microsoft recommends administrators make it the default from March 2027, and classic Outlook is supported until at least 2029. New Outlook has no MAPI or COM, so no program can drive it the way older practice software drove classic Outlook; dragging mail from it into another program is still 'Upcoming', and whether it opens a prepared .eml file as an editable draft is undocumented. The app's default email method is a mailto: link, which works with either Outlook but cannot carry attachments, and Microsoft's own Mail app stopped working on 31 December 2024, so a PC without Outlook may have no mail program set for mailto: links.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/microsoft-365-apps/outlook/get-started/guide-product-availability (updated 4 Dec 2026)",
+    "https://support.microsoft.com/en-us/office/feature-comparison-between-new-outlook-and-classic-outlook-de453583-1e76-48bf-975a-2e9cd2ee16dd (updated 23 Sep 2026)",
+    "https://www.rfc-editor.org/rfc/rfc6068 (Oct 2010)",
+    "https://support.microsoft.com/en-us/outlook/outlook-for-windows-the-future-of-mail-calendar-and-people-on-windows-11 (no page date; read 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "Hosted desktops",
+   "status": "shipped",
+   "plain": "Azure Virtual Desktop draws sessions with the processor unless GPU machines and a policy are chosen, Remote Desktop sends at most 30 frames a second unless a registry value raises it, and Windows 365 Cloud PCs start at 2 virtual processors and 4 GB. On a shared server the app's per-user install is lost at sign-out on non-persistent set-ups, its licence and database key are tied to one machine and Windows profile (FSLogix may keep the key folders out of the roaming profile), and its folder lease tells computers apart by name only, so two people on one server could both open the data. No guide says which set-ups work; UK accounting suppliers are cautious too (Sage 50 does not support Remote Desktop, and TaxCalc does not guarantee it).",
+   "sources": [
+    "https://learn.microsoft.com/en-us/azure/virtual-desktop/graphics-enable-gpu-acceleration (updated 17 Nov 2026)",
+    "https://learn.microsoft.com/en-us/troubleshoot/windows-server/remote/frame-rate-limited-to-30-fps (updated 19 Feb 2026)",
+    "https://learn.microsoft.com/en-us/windows-365/enterprise/cloud-pc-size-recommendations (2 Jun 2026)",
+    "https://learn.microsoft.com/en-us/fslogix/concepts-container-types (updated 30 Mar 2026)",
+    "https://gb-kb.sage.com/portal/app/portlets/results/viewsolution.jsp?solutionid=200427112205533 (28 Oct 2026)",
+    "https://kb.taxcalc.com/index.php?EntryID=2066&View=entry (11 Nov 2026)"
+   ]
+  },
+  {
+   "topic": "Administrator protection and the uninstaller",
+   "status": "shipped",
+   "plain": "Administrator protection arrived in August 2026 (KB5120998), off by default but on by default from October 2026 where Microsoft's security baselines are applied; an approved task runs under a hidden, separate administrator profile, and Microsoft advises installing 'in user context where possible', as the app already does by default. When the app was installed for all users, the elevated uninstaller's 'Also remove my data' would look in that hidden profile rather than the person's (build/installer.nsh:59-70). It is not supported on Windows 365 or Azure Virtual Desktop hosts.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/security/application-security/application-control/administrator-protection/ (updated 2 Dec 2026)",
+    "https://blogs.windows.com/windowsexperience/2026/11/17/microsoft-ignite-2026-building-windows-for-the-next-era-of-work/ (17 Nov 2026)"
+   ]
+  },
+  {
+   "topic": "Printers and scanners without the maker's driver",
+   "status": "announced",
+   "plain": "Under Microsoft's published plan (not confirmed as carried out), from 15 January 2026 Windows Update takes no new third-party printer drivers for Windows 11 and Server 2025, Windows prefers its own driverless (IPP) class driver from 1 July 2026, and third-party drivers get security fixes only from 1 July 2027; existing drivers still install. Windows 11, and Windows 10 from its June 2022 update, install Mopria scanners without a maker's driver. On Windows the app prints only its recovery and vault sheets, through Windows' print window or to PDF, so a check on a driverless printer belongs in the release test.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows-hardware/drivers/print/end-of-servicing-plan-for-third-party-printer-drivers-on-windows (updated 9 May 2025)",
+    "https://mopria.org/scan-with-windows (read 13 Dec 2026)"
+   ]
+  },
+  {
+   "topic": "What Windows shutdown does to the app today",
+   "status": "shipped",
+   "plain": "When Windows shuts down, restarts or signs out, Electron does not send the quit events the app relies on, and after its 'session-end' event Electron 42 ends the program at once, so only work done straight away inside that event runs. The app's whole clean-up (stopping jobs, recording the audit head, closing the database, releasing the network-folder lease) sits in will-quit (src/main/index.ts:532-549), so at shutdown none of it happens, and the unreleased lease looks in use to the other PCs for up to three minutes. Correcting this fixes today's behaviour rather than adding a feature.",
+   "sources": [
+    "node_modules/electron/electron.d.ts:199-200, 645-646, 987-988, 2330, 2427 (Electron 42.11.18)",
+    "https://learn.microsoft.com/en-us/windows/win32/shutdown/wm-endsession (updated 21 Jun 2023)",
+    "src/main/app/lease.ts:25-27"
+   ]
+  },
+  {
+   "topic": "Device encryption on new Windows 11 PCs",
+   "status": "shipped",
+   "plain": "From Windows 11 24H2, device encryption starts by itself after a clean install on PCs that qualify, but the drive is only protected once a Microsoft or work account has backed up the recovery key; with only a local account the key sits in the clear and Microsoft says the data 'remains unprotected'. USB drives are never covered automatically. The app encrypts its own database whatever Windows does, so this matters for everything else on the PC and on USB drives; Microsoft's documented ways of reading BitLocker's state need administrator rights, so the app can only remind, not check (whether an undocumented route works without them is unknown).",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/ (updated 17 Nov 2026)"
+   ]
+  },
+  {
+   "topic": "Notifications and the taskbar badge in Electron 42",
+   "status": "shipped",
+   "plain": "Electron 42 already offers Windows notifications with buttons, grouping, urgency, a fixed activator id (app.setToastActivatorCLSID) and a way to handle a click after the app has closed; the app uses only plain notices. Without a fixed id Electron writes a random one into the user's registry and Start-menu shortcut on first use, and nothing removes it at uninstall. Reading Electron's source shows that app.setBadgeCount and navigator.setAppBadge do draw a count on the Windows taskbar button, although Electron's type file says they are Linux and Mac only; nothing here has tried it on a PC.",
+   "sources": [
+    "node_modules/electron/electron.d.ts:1839, 10517, 22498-22606 (Electron 42.11.18)",
+    "https://github.com/electron/electron/blob/42-x-y/shell/browser/notifications/win/windows_toast_activator.cc (read 13 Dec 2026)",
+    "https://raw.githubusercontent.com/electron/electron/v42.11.18/shell/browser/badging/badge_manager.cc (lines 81-97)"
+   ]
+  },
+  {
+   "topic": "Keeping copied secrets out of clipboard history",
+   "status": "does-not-exist",
+   "plain": "Windows clipboard history (Win+V) is off until the person turns it on, then keeps 25 items and can sync them to other devices; Windows skips an item only if special marks are written with it, and Electron 42's own clipboard cannot write them together with text; native code can, and a Windows PowerShell route or Electron 44's raw formats may (both untested). Separately, the app's 30-second clear of a copied vault secret (usePracticeKit.ts:136-146) rarely works: its read-back is refused by the app's own permission rule and Chromium refuses the write when the app is not in front, the usual case when pasting a password. When it does run it empties the clipboard whatever is on it.",
+   "sources": [
+    "https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats (updated 15 Apr 2025)",
+    "https://support.microsoft.com/en-us/windows/apps/using-the-clipboard (26 Nov 2026)",
+    "https://www.electronjs.org/docs/latest/api/clipboard (read 13 Dec 2026)",
+    "src/renderer/src/screens/practice/usePracticeKit.ts:136-146; src/main/index.ts:464-466"
+   ]
+  }
+ ],
+ "pcParts": [
+  {
+   "part": "Processor",
+   "range": "2018: an Intel 8th-generation Core desktop chip, for example a 6-core Core i5-8500 at 3.0 GHz, the oldest Intel family Windows 11 accepts. 2026: Intel Core Ultra Series 3, AMD Ryzen AI 400 or Qualcomm Snapdragon X2 Elite (up to 18 cores, Arm).",
+   "appCanUse": "Everything runs on the processor today, but heavy work (a full database check at every start and before each hourly HMRC look, reading workbooks, backups) runs on the app's main thread, so a slow PC can show 'Not Responding' after Windows' 5-second limit. Moving that work off the main thread helps every PC; a native Arm build would stop Snapdragon laptops translating the app. Electron also reports on Windows when the processor is slowed for heat (a speed limit below 100%), so long jobs could wait."
+  },
+  {
+   "part": "Graphics",
+   "range": "2018: built-in Intel UHD Graphics 630 driving one 1080p monitor; on a hosted desktop, no graphics chip at all (the processor draws). 2026: built-in Intel, AMD or Qualcomm graphics driving a high-resolution 120 Hz or faster laptop panel and an external monitor.",
+   "appCanUse": "The see-through and blur effects cost most without a graphics chip: on software drawing, the app's blur layers took about 33 to 51 ms a frame at 1360 × 860 and 333 to 450 ms at 4K (even a blur of zero cost 33 ms and about 200 ms), against 16.7 ms for solid panels at either size (measured on Linux, not Windows). The app's Lite look removes them but is chosen by hand; app.getGPUFeatureStatus() can tell the app it is being drawn by software."
+  },
+  {
+   "part": "NPU (AI chip)",
+   "range": "2018: none. 2026: 45 to 85 TOPS (Snapdragon X 45, Intel Core Ultra Series 3 50, AMD Ryzen AI 400 up to 60, Snapdragon X2 Elite up to 85); a Copilot+ PC needs 40 or more.",
+   "appCanUse": "Nothing. The web route (WebNN) is off in the app's engine (an engine switch could turn it on, unsupported and untested), Windows' own AI needs native code and a packaged app, and Ollama, which runs the Assistant, does not use NPUs."
+  },
+  {
+   "part": "Memory",
+   "range": "2018: 8 GB is common (Windows 11's minimum is 4 GB). 2026: 16 GB at least on a Copilot+ PC, often 32 GB.",
+   "appCanUse": "The app itself runs in 8 GB, but the larger local Assistant models are slow there; Settings could read the PC's memory and suggest a smaller model."
+  },
+  {
+   "part": "Storage",
+   "range": "2018: a spinning hard disk (often 1 TB) or a 256 GB SATA SSD. 2026: an NVMe SSD of 512 GB or 1 TB (a Copilot+ PC needs at least 256 GB).",
+   "appCanUse": "Start-up and the full database check are slowest on a hard disk; keeping the prepared screen code between starts and dropping the check at every start would help. On unmanaged Windows 11 PCs with a 200 GB or larger system drive, point-in-time restore can roll the app's data back by up to 72 hours when the data is on the system drive."
+  },
+  {
+   "part": "Display size and scaling",
+   "range": "2018: a 24-inch 1920 × 1080 monitor at 100%, or a 1366 × 768 laptop. 2026: laptop panels well above 1080p run at 150% to 200% scaling.",
+   "appCanUse": "The window opens at 1360 × 860 with a fixed minimum of 1024 × 680. It does not fit a 1080p screen at 150% (usable about 1280 × 672) or 1366 × 768 at 125%, and cannot snap to half a 1080p screen (960 wide); OD-132 (7) restated that minimum for Windows, so changing it is the owner's call (DEC-W2)."
+  },
+  {
+   "part": "Refresh rate and HDR",
+   "range": "2018: 60 Hz, no HDR (a frame every 16.7 ms). 2026: 120 Hz to 240 Hz (8.3 ms to 4.2 ms a frame), often HDR or OLED; Windows 11's dynamic refresh needs a 120 Hz variable-refresh panel and a WDDM 3.0 driver.",
+   "appCanUse": "Animations follow the screen's rate automatically. On HDR screens the app is drawn in ordinary colour at Windows' SDR brightness and the engine refuses HDR colours, so there is nothing to gain; nothing tells the app a screen is OLED."
+  },
+  {
+   "part": "Several monitors and scaling",
+   "range": "2018: one or two 1080p monitors at 100%. 2026: a laptop at 150% to 200% docked to one or two external monitors at 100% to 150%, undocked daily.",
+   "appCanUse": "Windows scales each monitor itself. The app does not remember its screen, place or size and does not react when a monitor is removed or rescaled, so after undocking it can be left larger than the screen that remains."
+  },
+  {
+   "part": "Keyboard",
+   "range": "2018: a full UK keyboard with a number pad. 2026: a laptop keyboard without a number pad, with a Copilot key (on new PCs since 2024).",
+   "appCanUse": "Shortcuts work, but the user guide's 'Press Alt to show the menu' (docs/USER-GUIDE.md:60) is wrong: the app draws its own title bar, which has no menu bar. There is no list of shortcuts, and the Copilot key can open only packaged, signed apps."
+  },
+  {
+   "part": "Mouse and touchpad",
+   "range": "2018: a two-button mouse with a wheel, sometimes with Back and Forward side buttons. 2026: a precision touchpad with gestures, plus a mouse at the desk.",
+   "appCanUse": "Back and Forward buttons already work. There is no right-click menu at all, so the en-GB spelling suggestions the app carries cannot be reached; the Mac version has one."
+  },
+  {
+   "part": "Touch and pen",
+   "range": "2018: none. 2026: touchscreens on 2-in-1s and some laptops, and pens on some.",
+   "appCanUse": "Windows turns touches into clicks. Rows are 44 px in Comfortable (Microsoft asks for about 40 × 40, roughly 7.5 mm) and 32 px in Compact, and things that appear only on hover have no tap alternative. Pen handwriting straight into fields is off in the app's engine; the touch keyboard's handwriting panel works anywhere."
+  },
+  {
+   "part": "Windows Hello camera and fingerprint",
+   "range": "2018: usually none on an office desktop (a USB fingerprint reader can be added). 2026: an infrared face camera or fingerprint reader on many laptops; Enhanced Sign-in Security is on by default on Copilot+ PCs.",
+   "appCanUse": "Nothing without native code: Electron has no Windows Hello call and the web route is refused on the app's own address. A helper could answer 'yes, it is them' (the PIN counts too), but that releases no key."
+  },
+  {
+   "part": "TPM",
+   "range": "2018: firmware TPM 2.0 inside the Intel chip, sometimes switched off in the firmware settings. 2026: TPM 2.0 built in on every Windows 11 PC.",
+   "appCanUse": "Only indirectly. The database key is sealed by Windows' data protection (DPAPI) for the Windows user, not by the TPM; Windows uses the TPM for Windows Hello and BitLocker. Tying the key to the TPM would need native code."
+  },
+  {
+   "part": "Camera and microphone",
+   "range": "2018: none on most office desktops. 2026: a built-in webcam and microphone on laptops.",
+   "appCanUse": "None: the app refuses every permission request except writing to the clipboard, so its pages cannot use a camera or microphone. Windows voice typing (Win+H) works in any text box but sends speech to Microsoft's online service."
+  },
+  {
+   "part": "Battery and power",
+   "range": "2018: mains power only. 2026: a laptop battery, Energy Saver (which replaced Battery Saver in 24H2) and Modern Standby.",
+   "appCanUse": "Electron reports battery, mains, lock and unlock on Windows; the app listens only for waking up. It could keep the PC awake during a backup, restore or import and warn before a long job on a nearly flat battery; Energy Saver's state needs native code. At Windows shutdown the app's clean-up does not run today."
+  },
+  {
+   "part": "Network",
+   "range": "2018: wired gigabit Ethernet in the office, with the data on a shared folder or NAS. 2026: Wi-Fi 6E or Wi-Fi 7, often away from the office or on a phone's hotspot.",
+   "appCanUse": "The app has no offline signal: HMRC and Companies House checks fail with errors rather than waiting. Electron and the page can both tell when the PC is offline, to show a plain badge and hold the checks. The shared-folder lease tells PCs apart by computer name only."
+  },
+  {
+   "part": "Printers and scanners",
+   "range": "2018: a networked laser or multifunction printer with the maker's driver. 2026: driverless (IPP and Mopria) printers and scanners; Windows 11 is planned to prefer its own class driver from 1 July 2026.",
+   "appCanUse": "On Windows the app prints only the recovery and vault sheets, through Windows' print window or to PDF. Driving a scanner needs native code; a watched scan folder avoids that, but it exists only in the Mac version today."
+  },
+  {
+   "part": "Hosted desktops",
+   "range": "Remote Desktop to an office PC; Azure Virtual Desktop or Windows 365 (from 2 virtual processors and 4 GB, no graphics chip by default, 30 frames a second unless raised); thin clients such as the Windows 365 Link (Intel N250, 8 GB).",
+   "appCanUse": "The Lite look suits them but is chosen by hand. The per-user install is lost at sign-out on non-persistent hosts, the licence and key are tied to one machine and profile, and two people on one server could both open the data; no guide says which set-ups are supported."
+  }
+ ],
+ "groups": [
+  {
+   "key": "window",
+   "title": "Window, screens and title bar",
+   "intro": "How the app's window opens, fits and remembers its place on laptops, docks, several monitors and scaled screens, and what its own title bar, menu and right-click do."
+  },
+  {
+   "key": "shell",
+   "title": "Taskbar, Start and the notification area",
+   "intro": "What the app shows on its taskbar button and in Start (jump lists, progress, badges), whether it starts with Windows, and the links it opens into Windows Settings."
+  },
+  {
+   "key": "notifications",
+   "title": "Notifications",
+   "intro": "What the app's Windows notifications say, which buttons they carry, how they are grouped and cleared, and what happens when Windows blocks or holds them."
+  },
+  {
+   "key": "files",
+   "title": "Files, File Explorer and links",
+   "intro": "Getting documents in and out: dropping or pasting files, dragging them out, the Open and Save windows, recent lists, file icons, backup files and the links the app hands to Windows."
+  },
+  {
+   "key": "data",
+   "title": "The data folder, several PCs and backups",
+   "intro": "Where the practice's data lives and stays safe: the shared folder and its lease between PCs, OneDrive and other sync programs, antivirus, network drives, backups and restores."
+  },
+  {
+   "key": "office",
+   "title": "Outlook, Word, Excel, printing and scanning",
+   "intro": "Working with the programs and devices a practice already has: email drafts and attachments, tables copied into Word and Excel, printed sheets and reports, scanned papers, Teams and phone links, calendars and contacts, workbook import and other accountancy programs."
+  },
+  {
+   "key": "privacy",
+   "title": "Privacy on a shared desk",
+   "intro": "Keeping client details out of places Windows gathers them, such as Recall, screenshots, screen sharing, clipboard history, notification text and voice typing, and what happens when Windows locks."
+  },
+  {
+   "key": "hello",
+   "title": "Windows Hello, keys and sign-in",
+   "intro": "Signing in and protecting the database key: Windows Hello, Windows' data protection (DPAPI), passkeys, and what Electron can and cannot reach."
+  },
+  {
+   "key": "speed",
+   "title": "Speed, memory, battery and the database",
+   "intro": "Keeping the app quick and steady on everything from a 2018 office PC with a hard disk to a 2026 laptop: start-up, long jobs, the database, battery and measuring."
+  },
+  {
+   "key": "look",
+   "title": "Look: colour, type, materials and screen parts",
+   "intro": "How the app looks on Windows 10 and 11, from Mica, accent colours, contrast themes, sharp text and HDR or OLED screens to the tables, dialogs and loading states each screen is built from."
+  },
+  {
+   "key": "motion",
+   "title": "Animation and motion",
+   "intro": "How screens, dialogs and lists move: smoothness at 60 to 240 Hz, the Reduce motion setting, software-drawn PCs, and where movement should stop."
+  },
+  {
+   "key": "input",
+   "title": "Keyboard, mouse, touch, pen and accessibility",
+   "intro": "Using the app by keyboard, mouse, touchpad, touchscreen or pen, with screen readers, contrast themes, Windows text size and the en-GB language settings, plus find on this screen, the Go to box and wording."
+  },
+  {
+   "key": "ai",
+   "title": "On-device intelligence",
+   "intro": "What NPUs, Windows' own AI, Click to Do and the local Assistant could and could not do near client text."
+  },
+  {
+   "key": "install",
+   "title": "Installing, signing and updating",
+   "intro": "How the app reaches a PC and stays current: the installer, SmartScreen and Smart App Control, code signing, MSIX and the Store, Arm builds, updates and uninstalling."
+  },
+  {
+   "key": "managed",
+   "title": "Managed firms and hosted desktops",
+   "intro": "Practices whose PCs are run by an IT provider: Intune and Group Policy, administrator protection, App Control, Remote Desktop, Azure Virtual Desktop, Windows 365 and Citrix, office proxies and the firm's own certificates."
+  },
+  {
+   "key": "upkeep",
+   "title": "Reliability, support and engine upkeep",
+   "intro": "Closing cleanly when Windows shuts down, recovering from graphics trouble, working offline, logs and the support bundle, telling a practice when Windows 10 is out of support, and keeping Electron and its parts on supported versions."
+  }
+ ],
+ "decisions": [
+  {
+   "id": "DEC-W1",
+   "question": "May the Windows version change at all, and if so how? Until now the instruction has been to keep it intact, except for fixes that apply to both platforms (OD-141, OD-144).",
+   "options": [
+    "(a) No change: Windows stays as it is, apart from the both-platform fixes already allowed (OD-141 (b)), and this catalogue is kept for later.",
+    "(b) Fixes only: correct what is wrong today (the clean-up skipped at Windows shutdown, a window too big for common laptop screens, a clipboard clear that rarely runs, an uninstaller that misses the data under administrator protection, out-of-date guide text), and nothing new.",
+    "(c) Fixes and invisible changes: (b), plus changes people do not see (speed, logs, installer housekeeping, the engine move); anything that changes the screens waits for (d).",
+    "(d) Item by item: the owner chooses each entry from the catalogue, as he did for the Mac."
+   ],
+   "recommended": "(c), with everything visible then taken item by item under (d) after he has seen a Windows test build",
+   "why": "The research found real faults in today's Windows app that only a change can fix, invisible work carries little risk for the people using it, and the Mac precedent was to see a build before choosing anything visible.",
+   "macAnswer": "OD-132: Windows kept intact; OD-141 (b): the key and temporary-file corrections apply on Windows and on the Mac; OD-144 (3) in the Windows plan: later both-platform fixes still go to both; OD-142: the Mac catalogue built, scoped by eight answers; OD-140 (b): look-and-feel only after seeing the build"
+  },
+  {
+   "id": "DEC-W2",
+   "question": "May the Windows window open smaller and shrink below today's 1024 × 680 minimum, so that it fits common laptop screens?",
+   "options": [
+    "(a) No: keep 1360 × 860 and the 1024 × 680 minimum.",
+    "(b) Fit the screen: open no larger than the screen's usable area, remember its place and screen, and lower the minimum just enough for 1366 × 768 at 125% and 1080p at 150%.",
+    "(c) (b), and also allow half a 1080p screen (about 960 wide; Microsoft asks apps to work at 500 or less), which needs every screen to rearrange itself when narrow."
+   ],
+   "recommended": "(b)",
+   "why": "Today the window does not fit the commonest laptop set-up (1080p at 150%, usable about 1280 × 672) and leaves over 110 points off-screen at 1366 × 768 and 125%, while (c) means reworking every screen's layout.",
+   "macAnswer": "OD-132 (7): the minimum shrinks only on a small Mac screen; 'always on Windows, the minimum is unchanged'"
+  },
+  {
+   "id": "DEC-W3",
+   "question": "Should the Windows installer be signed, and how?",
+   "options": [
+    "(a) Stay unsigned, as today, and tell buyers about SmartScreen and Smart App Control in the install guide.",
+    "(b) Microsoft's Artifact Signing: £7.62 a month before VAT (about £91 a year) on a paid Azure subscription, open to UK organisations after an identity check of 1 to 30 business days; whether a sole trader qualifies is unknown.",
+    "(c) A bought organisation (OV) certificate on a hardware key, about $150 to $300 a year.",
+    "(d) Leave signing to the Microsoft Store (see DEC-W10)."
+   ],
+   "recommended": "(b) if the vendor qualifies as an organisation, otherwise (c)",
+   "why": "Smart App Control blocks unsigned programs with no way to allow one, Microsoft has announced a mode that lets only properly signed apps run by default, and (b) is the cheapest signature Microsoft offers, though no signature gives an instant SmartScreen pass.",
+   "macAnswer": "OD-136 (c): no paid Apple developer account, the Mac app signed ad hoc only; on Windows the PRD lists signing as a non-goal for this release (01_PRD.md:686)"
+  },
+  {
+   "id": "DEC-W4",
+   "question": "May the Windows app include native helper code, and with it Windows Hello?",
+   "options": [
+    "(a) No native code: only what Electron and the web engine offer, so Windows Hello, keeping copied secrets out of clipboard history (unless an untested Windows PowerShell route works) and reading Energy Saver stay out.",
+    "(b) One small helper for Windows Hello only, to sign back in after an idle sign-out: the same person, opt-in, the password always works, and never to release the database key.",
+    "(c) One helper for a short named list: (b), plus clipboard-history marks and Energy Saver.",
+    "(d) Native code wherever it helps."
+   ],
+   "recommended": "(a)",
+   "why": "Electron has no Windows Hello call and the web route is refused on the app's own address, so each of these needs a native part that would have to be built for each processor type and signed, for an app that is not yet signed. Remote Desktop, by contrast, can be detected without native code through Windows PowerShell (TerminalServerSession), the route the app already uses for other checks.",
+   "macAnswer": "OD-135 (a): no native helper code; OD-133 (b): Touch ID only to sign back in after an idle sign-out, opt-in"
+  },
+  {
+   "id": "DEC-W5",
+   "question": "Should work be done for Windows hardware nobody here can test: Snapdragon (Arm) laptops, touchscreens and pens?",
+   "options": [
+    "(a) No: Arm PCs run today's x64 app through Windows' translator, and touch relies on Windows turning touches into clicks.",
+    "(b) Build it, but release each piece only after a check on real hardware (a borrowed Snapdragon laptop; a touchscreen laptop).",
+    "(c) Build and release untested."
+   ],
+   "recommended": "(b)",
+   "why": "A native Arm installer is cheap now that Electron and the database module both ship Arm files, and Electron's own guide says to test on a real Arm device, while larger tap targets would change every Windows user's screens.",
+   "macAnswer": "OD-138 (a): do nothing for touch; the app relies on macOS turning touches into clicks (the session had recommended (c), waiting to try on real hardware, and the owner chose (a)); Arm not asked for the Mac; the PRD lists Windows ARM64 as a non-goal (01_PRD.md:687)"
+  },
+  {
+   "id": "DEC-W6",
+   "question": "What intelligence may come near client text on Windows?",
+   "options": [
+    "(a) No Windows AI near client text (as on the Mac, OD-137 (a)), and the Assistant stays on Ollama on this PC; in addition, and unlike anything decided for the Mac, it refuses Ollama's cloud models.",
+    "(b) (a), but Ollama's cloud models allowed after a plain warning that prompts go to ollama.com.",
+    "(c) Leave the Assistant as today, which accepts any model name, cloud ones included, without saying so."
+   ],
+   "recommended": "(a)",
+   "why": "The PRD says the Assistant is local only (01_PRD.md:688), yet today it would send client text to ollama.com if a cloud model were chosen, and Windows' own AI needs native code and a packaged app in any case.",
+   "macAnswer": "OD-137 (a): no operating-system AI near client text; the Assistant stays on Ollama; cloud models were not ruled on for the Mac"
+  },
+  {
+   "id": "DEC-W7",
+   "question": "Should the app's window be kept out of screenshots, screen sharing and Windows Recall?",
+   "options": [
+    "(a) No, as today.",
+    "(b) A setting, off by default.",
+    "(c) A setting, on by default on Windows 11, as Signal did on 21 May 2025.",
+    "(d) Always on."
+   ],
+   "recommended": "(b)",
+   "why": "It keeps client screens out of Recall and ordinary screenshots (Microsoft says it is not a security feature), but it also blanks the window in screen sharing and support calls and can upset some accessibility tools, so the practice should choose it knowingly.",
+   "macAnswer": "not asked for the Mac (Electron's call is unreliable there)"
+  },
+  {
+   "id": "DEC-W8",
+   "question": "What should happen when Windows locks, the PC sleeps or another Windows user switches in?",
+   "options": [
+    "(a) Keep today's behaviour: only the app's own idle sign-out.",
+    "(b) Sign out at once when Windows locks or the PC sleeps.",
+    "(c) Cover the window when Windows locks and start the idle timer."
+   ],
+   "recommended": "(a)",
+   "why": "Windows' own lock already hides the screen and the idle sign-out covers a desk left unlocked, and since Electron reports lock and unlock on Windows, (b) or (c) can be added later without native code.",
+   "macAnswer": "OD-139 (a): keep today's behaviour when the computer locks or sleeps (the session had recommended (c); the owner chose (a))"
+  },
+  {
+   "id": "DEC-W9",
+   "question": "How should practices learn about, and get, new versions?",
+   "options": [
+    "(a) As today: updated by hand, with no notice in the app.",
+    "(b) A check that only tells the person a newer version exists and where to get it, sending no practice data.",
+    "(c) Automatic updates through an update feed, which the PRD lists as a non-goal (01_PRD.md:685) and which should not run unsigned."
+   ],
+   "recommended": "(b)",
+   "why": "The app runs an engine that no longer gets security fixes and must move about twice a year, and nothing today tells a practice that a newer version exists.",
+   "macAnswer": "not asked for the Mac"
+  },
+  {
+   "id": "DEC-W10",
+   "question": "Should the app be offered as an MSIX package or through the Microsoft Store?",
+   "options": [
+    "(a) No: keep the NSIS installer.",
+    "(b) A Store listing as MSIX (Microsoft signs and updates it free), after moving the practice's data out of the package's private folder, which Windows deletes at uninstall.",
+    "(c) A Store listing of today's installer, which needs a Trusted Root Program certificate (Artifact Signing alone probably does not qualify), a silent install and a versioned download address."
+   ],
+   "recommended": "(a), until DEC-W3 is settled",
+   "why": "MSIX would put new data files in a private place removed at uninstall, a risk to client records, and most of what it unlocks (Copilot key, share target, Windows AI) is kept out by other decisions.",
+   "macAnswer": "not asked for the Mac"
+  },
+  {
+   "id": "DEC-W11",
+   "question": "Which hosted desktops should the app support?",
+   "options": [
+    "(a) Say nothing, as today.",
+    "(b) Say plainly what works: the practice's own PCs and Remote Desktop to an office PC, not shared or pooled servers.",
+    "(c) Support Remote Desktop Services, Azure Virtual Desktop, Windows 365 and Citrix properly (an all-users install, a folder lease that tells Windows users apart, a key that survives moving between servers), after testing on one."
+   ],
+   "recommended": "(b)",
+   "why": "No guide covers them, the lease compares computer names only so two people on one server could both open the data, and the key and licence are tied to one machine and profile, while (c) needs a test set-up nobody here has.",
+   "macAnswer": "not asked for the Mac"
+  },
+  {
+   "id": "DEC-W12",
+   "question": "Should the app take on the Windows 11 look: Mica behind the sidebar or title bar, the Windows accent colour, Windows' own corners and borders?",
+   "options": [
+    "(a) No: the brand look stays as it is on Windows.",
+    "(b) Look at a Windows test build first, then choose item by item.",
+    "(c) Mica on Windows 11 now, with an off switch; the accent stays the brand colour."
+   ],
+   "recommended": "(b)",
+   "why": "Mica needs no native code and falls back to a solid colour when transparency or power is short, but how it behaves with the app's own title bar on Electron 42 is unknown and text loses ClearType on see-through layers.",
+   "macAnswer": "OD-140 (b): look-and-feel changes only after he has seen the build; the Mac was not asked about following the system accent colour"
+  }
+ ],
+ "notPossible": [
+  {
+   "name": "Windows Hello from the app's own pages",
+   "why": "Electron has no Windows Hello call (promptTouchID and configureWebAuthn are macOS only, and none was added from Electron 38 to the 46 beta), and Chromium refuses WebAuthn and passkeys on the app's aeterna:// address. Every route needs native code."
+  },
+  {
+   "name": "Using Windows Hello to unlock the database key",
+   "why": "Only with native code, and unproven: UserConsentVerifier answers only yes or no and accepts the PIN, so a yes releases no key; a key could in principle be derived from a signature made with a Windows Hello key (KeyCredentialManager), but only if that signature comes out the same each time, which Microsoft's two pages leave unclear (they disagree on the padding), and Microsoft documents those signatures for answering a challenge, not for making keys. Out unless DEC-W4 allows native code."
+  },
+  {
+   "name": "Using the NPU",
+   "why": "WebNN is off by default and behind a flag in Chromium 148 (its Chrome trial was switched off early on 27 March 2026); turning it on with an engine switch is unsupported and untested, and the app's content rule forbids WebAssembly (window.ts:108), which WebNN libraries usually need. Windows ML and the Windows AI APIs (Phi Silica, to be replaced by Aion Instruct from January 2027) need native code, and most need a packaged app."
+  },
+  {
+   "name": "Chrome's built-in AI (Gemini Nano, Prompt API)",
+   "why": "These are Chrome features, not part of Electron; Electron 45's experimental local-AI hook bundles no model."
+  },
+  {
+   "name": "Opening the app with the Copilot key",
+   "why": "Only packaged (MSIX) and signed apps can be launched by it (Microsoft, 26 Sep 2026)."
+  },
+  {
+   "name": "The Windows share sheet, and receiving shares",
+   "why": "navigator.share is not available in Electron, Electron's ShareMenu is macOS only, and being a share target needs package identity."
+  },
+  {
+   "name": "App Actions, agent connectors and MCP registration",
+   "why": "All need package identity, and they would let Windows agents act on client data."
+  },
+  {
+   "name": "Widgets, live tiles and lock-screen status",
+   "why": "A widget provider must be a packaged app or a web app, and it would show client details outside the app's sign-in."
+  },
+  {
+   "name": "Finding clients from Windows Search or Start",
+   "why": "It would copy client names into Windows' search index, outside the encrypted database."
+  },
+  {
+   "name": "Explorer preview pane and thumbnails for backups or stored documents",
+   "why": "Preview and thumbnail handlers are native COM programs, and the files are encrypted, so there is nothing to show."
+  },
+  {
+   "name": "A top-level entry in Windows 11's File Explorer right-click menu",
+   "why": "It needs a native COM program and package identity."
+  },
+  {
+   "name": "Asking Windows to pin the app to the taskbar",
+   "why": "The pin request needs native code Electron does not expose, and Microsoft says not to call it from installers; people pin with a right-click."
+  },
+  {
+   "name": "Reopening by itself after a Windows Update restart",
+   "why": "Windows' own restart-after-update needs RegisterApplicationRestart, which Electron does not expose; a one-off start-at-sign-in entry written at shutdown (app.setLoginItemSettings, or a RunOnce entry, removed at the next start) would come close, untested."
+  },
+  {
+   "name": "Reading Do Not Disturb, Energy Saver or the power mode",
+   "why": "Electron has no call for any of them; reading them needs native code. Windows holds notification banners back by itself."
+  },
+  {
+   "name": "Scheduled notifications, live-updating progress and expiry",
+   "why": "Electron cannot schedule a Windows notification, update one already shown or set an expiry; a fixed progress bar and a built-in Windows sound can be given through toastXml (only the app's own sound file needs a package)."
+  },
+  {
+   "name": "Keeping a copied password out of clipboard history with Electron 42's own clipboard",
+   "why": "Windows needs special marks written together with the text, and Electron 42's clipboard writes one format at a time, emptying the clipboard first. A Windows PowerShell route (.NET DataObject) may do it, untested; Electron 44's raw formats may too, untested."
+  },
+  {
+   "name": "Hiding one panel of the window from screenshots",
+   "why": "Windows protects whole top-level windows only, and never covers native dialogs or the print dialog, so the recovery and vault sheets on their way to print are outside it."
+  },
+  {
+   "name": "Adding the app to Recall's filter list from the app",
+   "why": "Only the person, in Settings, or an Enterprise or Education policy can; the app's own route is capture protection."
+  },
+  {
+   "name": "Driving a scanner (WIA or TWAIN), and Windows' own text recognition",
+   "why": "Both need native code, and Windows OCR also needs package identity; a watched scan folder covers the need."
+  },
+  {
+   "name": "Driving Outlook through MAPI or COM",
+   "why": "It needs native code, and new Outlook does not support either, while Microsoft recommends new Outlook as the default from March 2027."
+  },
+  {
+   "name": "Attachments through the default mail link",
+   "why": "A mailto: link has no attachment field (RFC 6068)."
+  },
+  {
+   "name": "An Outlook add-in button that files mail into the app",
+   "why": "It is a separate hosted web project in Microsoft 365 that cannot reach a local, offline app without a local web server."
+  },
+  {
+   "name": "A 'Print to AETERNA' printer",
+   "why": "It needs a printer driver, which is native code and which Microsoft is winding down for third parties."
+  },
+  {
+   "name": "HDR or wide-colour (P3) colours in the interface",
+   "why": "Chromium 148 rejects HDR colour notations, the app shows no photographs, and Windows maps ordinary colours correctly itself."
+  },
+  {
+   "name": "Knowing that a screen is OLED",
+   "why": "No web or Electron signal reports the panel type."
+  },
+  {
+   "name": "Touchpad or pen haptics",
+   "why": "No Chromium 148 route makes a Windows touchpad or pen click or buzz. Rubber-band scrolling is a separate case: Chromium 148 keeps it off on Windows behind an experimental switch, and Electron's scrollBounce is macOS only; not worth turning on."
+  },
+  {
+   "name": "Pen handwriting straight into the app's fields",
+   "why": "It is off by default in Chromium 148 (StylusHandwritingWin); turning it on with an engine switch is untested and unsupported. The touch keyboard's handwriting panel works in any field by itself."
+  },
+  {
+   "name": "A layout that follows tablet mode",
+   "why": "Windows 11 has no tablet mode, and Electron's isTabletMode reads only Windows 10's switch."
+  },
+  {
+   "name": "Reading BitLocker's state automatically (unknown)",
+   "why": "Unknown: Microsoft's documented route (manage-bde, Win32_EncryptableVolume) needs administrator rights; whether the shell's BitLockerProtection property can be read without them has not been checked on a PC."
+  },
+  {
+   "name": "Chromium's app-bound encryption or Windows Credential Manager for the key",
+   "why": "App-bound encryption rests on a service only Chrome installs; Credential Manager has no Electron call and no shown gain over today's DPAPI seal for the same Windows user."
+  },
+  {
+   "name": "An instant SmartScreen pass from any certificate",
+   "why": "EV certificates stopped bypassing SmartScreen in 2024, and Microsoft's page of 10 Nov 2026 says no certificate, Artifact Signing included, gives instant trust."
+  },
+  {
+   "name": "Artifact Signing as a UK individual",
+   "why": "Individual developers must be in the US or Canada; a UK business must apply as an organisation."
+  },
+  {
+   "name": "A Store individual account for a business",
+   "why": "Microsoft says individual accounts are not for trade or business; the company account has been free since 7 May 2026."
+  },
+  {
+   "name": "A 32-bit Windows build after Electron 43, or Windows 10 on Arm",
+   "why": "A 32-bit build is possible only on Electron 42 and 43, both out of support by 5 January 2027 (the database module's ready-made 32-bit file exists only for Electron 42); Electron 44 removed it, and Windows 11 is 64-bit only. Windows 10 on Arm cannot run x64 programs and is out of support."
+  },
+  {
+   "name": "A useful portable (no-installer) build",
+   "why": "Possible to build (the installed builder has a 'portable' target), but pointless: the database key is sealed to the Windows user, and the data stays on each PC, so a copy carried to another PC would not open the practice's data."
+  },
+  {
+   "name": "Memory-mapped database reads",
+   "why": "This SQLite build never memory-maps an encrypted database, so the setting does nothing."
+  },
+  {
+   "name": "Following the Windows accent through the stylesheet",
+   "why": "The CSS AccentColor keyword is experimental and limited to installed web apps; Electron's own accent call does exist if the owner wants the accent at all."
+  }
+ ],
+ "notes": "CONFLICTS BETWEEN AREAS. (2) Taskbar badge: web-f39 was refuted from Electron 42's source (badge_manager.cc): app.setBadgeCount and navigator.setAppBadge do draw a taskbar overlay on Windows. shell-f26, electron-f22, exemplars-f25, the parity area and some exclusions follow the type file (electron.d.ts:1702, 'linux,darwin') and say otherwise. Re-read any item built on 'the badge does not work on Windows'. (3) on-battery: the installed type file tags it Mac only; Electron's code and current docs include Windows (hardware-f47, parity-f7). (4) Long paths: shell-f40 says SQLite's file opening cannot pass 260 characters; the perf exclusion says SQLite adds the long-path prefix itself (sqlite3.c:52791-52826). Left out of notPossible until settled. (5) Chrome 160 and old Windows 10: settled. deploy-f44 called Google's release-note sentence unconfirmed, but Chromium's own source at tag 160.0.8195.20 (chrome/browser/obsolete_system/obsolete_system_win.cc lines 24 and 54, read 13 Dec 2026) says M160 is the last milestone for Windows 10 before 1809, and Google's support page lists no end for 22H2. (6) OD-144: the Windows row (aterna-crm docs/06_Plan.md:222) says a fix for both platforms is written separately in each repository, as this session's proposal for the owner to confirm. The Mac row (aeterna-crm-mac docs/06_Plan.md:225) says it is built in the Windows repository and ported by patch. Unresolved; it governs every both-platform fix in this catalogue (shutdown clean-up, clipboard clear, the engine move).\n\nUNVERIFIED FACTS THE FRONT LEANS ON. Nothing was run on a Windows PC. Windows behaviour comes from Microsoft's pages and from Electron and Chromium source, and the blur costs were measured on Linux software drawing. Most sceptics ran out of web-search budget, so several facts were read once only. Specifically unverified: whether a UK sole trader qualifies for Artifact Signing; how Smart App Control and the Store treat Artifact Signing now its CAs are leaving the Trusted Root Program; whether Hello supports PRF; the Ryzen AI 300 TOPS figure; whether dynamic refresh speeds up an Electron window; whether Click to Do skips protected windows; whether a DPAPI-sealed key opens after a move between pooled hosts under FSLogix; whether Electron 44's raw clipboard formats, or a Windows PowerShell route (.NET DataObject), can mark an item out of history; whether a Windows Hello key's signature is the same each time (Microsoft's pages disagree on the padding); whether a start-at-sign-in entry written at shutdown reopens the app; whether the shell's BitLockerProtection property reads without administrator rights; Mica's behaviour with the app's title-bar overlay on 42.11.18; and the database module 13.x, listed but not installed. Rumoured and left out of keyFacts: 'Windows 11 26H2 is the last version to support the Snapdragon 850' (news2026-f47); no Microsoft page says so.\n\nREFUTED AND LEFT OUT. look-19 (Segoe UI Variable instead of Inter: the brand keeps Inter on purpose, PALETTES.md section 8 item 5), look-31 (Fluent icons), complaints-34 (the returning desktop icon is caused by allowToChangeInstallationDirectory, not createDesktopShortcut; complaints-v4 is the working fix), web-f39's original claim, and complaints-f44's correction (that Electron 42.11.18 sets WDA_MONITOR): Electron's v42.11.18 source sets WDA_EXCLUDEFROMCAPTURE (electron_desktop_window_tree_host_win.cc:233-246, native_window_views.cc:1393-1395).\n\nFOR THE ORCHESTRATOR. (a) Faults in today's Windows app that read as fixes, not features: the shutdown clean-up (src/main/index.ts:532-549); the vault clipboard clear (usePracticeKit.ts:136-146 against index.ts:464-466); the window that does not fit common screens (window.ts:330-333); the uninstaller under administrator protection (build/installer.nsh:59-70); the lease that compares computer names only; the random notification activator id left at uninstall; shortcuts recreated by hand-run upgrades; the full database check at every start and before each hourly HMRC look; WAL with synchronous=NORMAL losing the newest saves in a power cut; the Assistant accepting Ollama cloud models against 01_PRD.md:688. (b) Out-of-date documents: RELEASING.md:176-178 (EV instant trust, 'Azure Trusted Signing'); USER-GUIDE.md:60 and the menu.ts comment ('Press Alt'; the frameless window has no menu bar); INSTALLING.md (no Smart App Control). (c) PRD non-goals the owner would have to lift: update feed (01_PRD.md:685), code signing for this release (686), Windows ARM64 (687), cloud or hosted AI (688), single sign-on and passkeys (690). (d) Rules: Phases 1 and 2 read 157 of 157 and 85 of 85 done, so CLAUDE.md's bar on new features no longer applies, but OD-113 still holds each Phase 9 block after 9B for the owner's own yes, and a Windows block would need its own OD row. Every catalogue entry must say whether it changes what today's Windows users see; until today the standing instruction (OD-132) was 'keep the windows version intact', apart from fixes for both platforms (OD-141 (b); OD-144 (3) in the Windows plan: any later both-platform fix 'still goes to both'). (e) Merges: OD-141 (key never unprotected, temp_store in memory) is built on the unmerged branch fix/key-and-temp-store, and OD-142 and OD-143 are on docs/mac-9i-records; none is on the Windows integration branch at 575f8d6. OD-134 (wait for a fixed exceljs) holds every merge that needs a Full check, so any Windows enhancement branch would wait too. (f) Engine deadline: Electron 46 is due on 5 January 2027, the day Electron 43 loses support, and it removes the synchronous safeStorage calls in key-store.ts:17-24; the database module 13.x removes OD-99's blocker. OD-141 records the engine move as waiting for the owner. (g) The Mac rulings decide nothing for Windows; each macAnswer only says where a Windows idea meets one. OD-14 (b) concerns the vendor's support phone on the About screen, not clients' numbers. (h) Privacy: this front names no practice, owner, person, email address or phone number. (i) Two former notPossible entries are catalogue items, not impossibilities: detecting Remote Desktop through Windows PowerShell (TerminalServerSession; already in hardware-4's apis) belongs with the Lite-look item in the managed group, and holding background jobs when Windows slows the processor (powerMonitor 'speed-limit-change' below 100, electron.d.ts:10918-10925, darwin and win32) belongs in the speed group; neither has an item of its own yet.\n\nREPAIRS TO THIS FRONT (13 Dec 2026). All 34 checker problems were checked against their sources; each held in substance and was applied, with these departures. (1) Smart App Control: the 26H2 what's-new page itself lists switching it on without a clean install (system-f17 and shell-f5, both confirmed), so keyFacts '26H2 changes' is unchanged; only the SmartScreen fact was reworded to 'after recent Windows updates', since the support page names no build. (2) Hello key: 'as some password managers do' was not adopted; no fact here shows any app deriving a key from a Hello signature (security-16 is a TPM item; exemplars-f17 says only that Hello is native code in Bitwarden). Added instead that a repeatable signature is unclear because Microsoft's two pages disagree on the padding (security-f15). (3) Outlook: the checker's 'new Outlook ships with Windows 11' has no fact here, so its softer wording was used; the dropped inference came from the system sceptic's note in lanes.json, not from facts.json. (4) Chrome 160: the checker's path (chrome/browser/ui/startup/obsolete_system/...) is a 404; the file is chrome/browser/obsolete_system/obsolete_system_win.cc, and lines 24 and 54 were read and say what the checker said. Conflict (5) is now settled. (5) Groups: the Windows 10 support notice went into the upkeep intro rather than managed, since it concerns every practice. (6) DEC-W4: clipboard-history marks stay on the native list, qualified by the untested Windows PowerShell route, which is the checker's inference and was not run. (7) The front has no item list, so the entries the checker moved out of notPossible became notes (i) and a line in pcParts 'Processor'; the clipboard and BitLocker entries were narrowed and kept rather than moved. (8) Graphics costs: 33 to 51 ms covers both runs (motion-f33), not 40 to 50. (9) Consistency edits the checker did not list: keyFacts 'Device encryption' and 'Keeping copied secrets out of clipboard history' now match the reworded notPossible entries; DEC-W1 option (a) and notes (d) name the both-platform fixes; pcParts 'NPU' names the untested engine switch. The same content is saved at scratch/win-research/front/front.json."
+}
