@@ -20,6 +20,9 @@
  *
  * On a Mac only, a battery under 20 % and not charging (useBattery) puts a
  * note in the dialog before the restore; nothing is blocked (M-077, P9.72l).
+ * Also on a Mac only, `backup.chooseFile` invalidates `backup.status`: a
+ * backup opened from Finder is taken by the choose (P9.72g), so Settings →
+ * Backups stops offering it by name (P9.72r).
  *
  *   const dialog = useRestoreDialog({ mode, onClose, onPrepared })
  *   <RestoreDialogView open={open} mode={mode} {...dialog} />
@@ -29,6 +32,7 @@ import type { ChosenBackupFile, RestorePrepared } from '@shared/contracts/backup
 import { parseRecoveryKey } from '@shared/domain/recovery'
 import { ReauthCancelled, withReauth } from '@renderer/components/session/reauth'
 import { ApiCallError, errorMessage, useApiMutation } from '@renderer/lib/api'
+import { isMac } from '@renderer/lib/platform'
 import { useBattery } from '@renderer/lib/useBattery'
 import { BACKUP_QUERIES } from '@renderer/screens/settings/useBackupsSection'
 import { emptyRecoveryGroups, recoveryText } from './RecoveryKeyInput'
@@ -89,6 +93,8 @@ export function useRestoreDialog({ mode, onClose, onPrepared }: RestoreDialogOpt
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState<RestorePrepared | null>(null)
   const choose = useApiMutation('backup.chooseFile', {
+    // On a Mac the choose may take the backup opened from Finder, which the Backups banner offers by name (P9.72r).
+    invalidates: isMac() ? ['backup.status'] : [],
     onSuccess: (r) => {
       if (!r) return
       setChosen(r)

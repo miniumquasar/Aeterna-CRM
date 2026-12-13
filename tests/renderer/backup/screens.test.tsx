@@ -11,7 +11,7 @@
  */
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { recoveryGroups } from '@shared/domain/recovery'
 import { RecoveryKeyInput, emptyRecoveryGroups } from '@renderer/components/recovery/RecoveryKeyInput'
@@ -232,6 +232,109 @@ describe('Settings → Backups → a backup file opened from Finder (P9.72i)', (
     renderWithApp(<BackupsSection />)
     expect(await screen.findByText('No backups yet')).toBeTruthy()
     expect(screen.queryByText(/Restore the backup you opened/)).toBeNull()
+  })
+})
+
+describe('Settings → Backups → the offer follows the file opened from Finder (P9.72r)', () => {
+  const realPlatform = document.documentElement.dataset.platform
+  afterEach(() => {
+    if (realPlatform === undefined) delete document.documentElement.dataset.platform
+    else document.documentElement.dataset.platform = realPlatform
+  })
+
+  const OPENED = 'AETERNA CRM backup - Test Practice LLP - 2026-12-03 12.30.aeterna'
+  const chosen = { token: 'tok-3', summary: { fileName: OPENED, createdAt: '2026-12-03T12:30:00.000Z', appVersion: '1.0.0', keyFingerprint: '4415-DECD', kind: 'automatic', clients: 412, documents: 0, documentsInFolder: 0, bytes: 2_250_000, ownKey: true } }
+  const BACKUPS = { route: 'settings', params: { section: 'backups' } }
+  /** A main process holding a file opened from Finder until backup.chooseFile takes it, as app-links.ts does. */
+  const holding = (held: boolean) => {
+    let file = held
+    const bridge = installBridge({
+      'backup.status': () => ok(overview(file ? { openedFromFinder: { name: OPENED } } : {})),
+      'backup.list': () => ok([]),
+      'recovery.status': () => ok(sheet()),
+      'backup.chooseFile': () => {
+        file = false
+        return ok(chosen)
+      }
+    })
+    return { bridge, hold: () => (file = true) }
+  }
+  const OFFER = `Restore the backup you opened (${OPENED})`
+  /** The section behind a switch, so it can be closed and opened again with the same query client. */
+  function Switchable(): JSX.Element {
+    const [shown, setShown] = useState(true)
+    return (
+      <>
+        <button type="button" onClick={() => setShown((s) => !s)}>
+          Switch the section
+        </button>
+        {shown ? <BackupsSection /> : null}
+      </>
+    )
+  }
+
+  it('on a Mac, choosing the held file and closing the dialog takes the offer away', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const { bridge } = holding(true)
+    renderWithApp(<BackupsSection />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: OFFER }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Choose a backup file…' }))
+    expect(await within(dialog).findByTitle(OPENED)).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(callsTo(bridge, 'backup.status')).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('button', { name: OFFER })).toBeNull())
+  })
+
+  it('on a Mac, a file held while the section is on screen is offered, and a request for another place reads nothing', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const { bridge, hold } = holding(false)
+    renderWithApp(<BackupsSection />)
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    expect(callsTo(bridge, 'backup.status')).toHaveLength(1)
+    act(() => bridge.fire('app.openRequested', { route: 'clientFile', params: { id: 7 } }))
+    expect(callsTo(bridge, 'backup.status')).toHaveLength(1)
+    hold()
+    act(() => bridge.fire('app.openRequested', BACKUPS))
+    expect(await screen.findByRole('button', { name: OFFER })).toBeTruthy()
+    expect(callsTo(bridge, 'backup.status')).toHaveLength(2)
+  })
+
+  it('on a Mac, the section opened again within 10 s reads backup.status afresh', async () => {
+    document.documentElement.dataset.platform = 'darwin'
+    const { bridge, hold } = holding(false)
+    renderWithApp(<Switchable />)
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Switch the section' }))
+    expect(screen.queryByText('No backups yet')).toBeNull()
+    hold()
+    await user.click(screen.getByRole('button', { name: 'Switch the section' }))
+    expect(await screen.findByRole('button', { name: OFFER })).toBeTruthy()
+    expect(callsTo(bridge, 'backup.status')).toHaveLength(2)
+  })
+
+  it('on Windows reads backup.status no more than before: not after a choose, not on a request, not on opening again', async () => {
+    document.documentElement.dataset.platform = 'win32'
+    const { bridge } = holding(false)
+    renderWithApp(<Switchable />)
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Restore from a file…' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Choose a backup file…' }))
+    expect(await within(dialog).findByTitle(OPENED)).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    act(() => bridge.fire('app.openRequested', BACKUPS))
+    await user.click(screen.getByRole('button', { name: 'Switch the section' }))
+    await user.click(screen.getByRole('button', { name: 'Switch the section' }))
+    expect(await screen.findByText('No backups yet')).toBeTruthy()
+    // Let any read that would follow be sent before counting.
+    await new Promise((r) => setTimeout(r, 50))
+    expect(callsTo(bridge, 'backup.status')).toHaveLength(1)
   })
 })
 

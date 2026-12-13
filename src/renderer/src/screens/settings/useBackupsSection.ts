@@ -20,13 +20,17 @@
  * (backup.status's openedFromFinder, P9.72h) is offered to a partner by name:
  * it opens the Restore from a file dialog, whose backup.chooseFile the main
  * process answers with that file, without its own dialog (P9.72g, P9.72i).
+ * So the offer follows the file, on a Mac backup.status is read afresh each
+ * time the section opens, and again when the main process asks for this
+ * section ('app.openRequested', sent once the file is held) while it is on
+ * screen (P9.72r).
  * Also on a Mac only, a battery under 20 % and not charging (useBattery)
  * puts a note by Back up now; nothing is blocked (M-077, P9.72k).
  *
  *   const b = useBackupsSection()
  *   if (b.state === 'ready') <BackupsSectionView {...b} />
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
   BackupActivity,
@@ -42,6 +46,7 @@ import { useConfirm } from "@renderer/stores/confirm";
 import { toast } from "@renderer/stores/toast";
 import {
   errorMessage,
+  onEvent,
   useApiEvent,
   useApiMutation,
   useApiQuery,
@@ -136,7 +141,11 @@ export type BackupsSectionState =
 export function useBackupsSection(): BackupsSectionState {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const status = useApiQuery("backup.status", undefined, { staleTime: 10_000 });
+  const status = useApiQuery("backup.status", undefined, {
+    staleTime: 10_000,
+    // On a Mac a backup opened from Finder may be waiting since the last read (P9.72r).
+    ...(isMac() ? { refetchOnMount: "always" as const } : {}),
+  });
   const list = useApiQuery("backup.list", undefined, { staleTime: 10_000 });
   const [progress, setProgress] = useState<BackupActivity | null>(null);
   const [restoreFileOpen, setRestoreFileOpen] = useState(false);
@@ -148,6 +157,14 @@ export function useBackupsSection(): BackupsSectionState {
     for (const c of BACKUP_QUERIES)
       void queryClient.invalidateQueries({ queryKey: [c] });
   });
+  // On a Mac, a backup opened from Finder asks for this section once it is held; on screen already, nothing else re-reads (P9.72r).
+  useEffect(() => {
+    if (!isMac()) return;
+    return onEvent("app.openRequested", ({ route, params }) => {
+      if (route === "settings" && params?.section === "backups")
+        void queryClient.invalidateQueries({ queryKey: ["backup.status"] });
+    });
+  }, [queryClient]);
 
   const failed = (title: string) => (err: unknown) =>
     toast.error(title, { description: errorMessage(err) });
