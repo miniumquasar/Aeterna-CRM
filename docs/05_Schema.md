@@ -3941,7 +3941,7 @@ Foreign keys:
 
 | Column | References | ON DELETE | ON UPDATE | Why |
 |---|---|---|---|---|
-| `made_by` | `users.id` | SET NULL | NO ACTION | SET NULL in the schema, but the `backup.backups` person-link check refuses removal while backups name the person (`src/main/ipc/backup.ts:191`). |
+| `made_by` | `users.id` | SET NULL | NO ACTION | SET NULL in the schema, but the `backup.backups` person-link check refuses removal while backups name the person (`src/main/ipc/backup.ts:203` (*(13 Dec 2026, pass 357, review 5, A5-RA5-R1)* Was: `src/main/ipc/backup.ts:191`)). |
 | `tested_by` | `users.id` | SET NULL | NO ACTION | As above. |
 
 Indexes:
@@ -4386,7 +4386,7 @@ SQLite has no row-level security, no database roles and no grants. Every row a p
 | 7 | Partner-only deletes | `requirePartnerToDelete(actor, record)` for records the practice must keep | `policy.ts:31` | Current (§7.3) |
 | 8 | Kept-record delete checks | A client is not deleted while kept records exist; the refusal names them | `src/main/records/clients/hooks.ts:53`, `:89` | Current (§7.4) |
 | 9 | Person-link checks | A person is not removed while records name them; access is turned off instead | `src/main/auth/person-links.ts:34`, `:62` | Current (§7.5) |
-| 10 | Recent re-authentication | The password re-entered on this window in the last 5 minutes (`docs/BUILDING.md`, auth) for: change the vault passphrase, print the passphrase sheet, set a temporary password, restore a backup, print the recovery sheet | `requireRecentReauth()` in `src/main/ipc/references.ts:120`, `:127`, `ipc/auth.ts:170`, `ipc/backup.ts:289`, `:345`, `:431` | Current |
+| 10 | Recent re-authentication | The password re-entered on this window in the last 5 minutes (`docs/BUILDING.md`, auth) for: change the vault passphrase, print the passphrase sheet, set a temporary password, restore a backup, print the recovery sheet | `requireRecentReauth()` in `src/main/ipc/references.ts:120`, `:127`, `ipc/auth.ts:170`, `ipc/backup.ts:301`, `:357`, `:443` (*(13 Dec 2026, pass 357, review 5, A5-RA5-R1)* Was: `ipc/backup.ts:289`, `:345`, `:431`) | Current |
 | 11 | Vault unlocked | Vault secrets and posted authorisation codes open only with the vault key in main-process memory (manager+ to unlock; locks after 15 idle minutes) | `src/main/references/vault.ts:168`, `:341` | Current |
 | 12 | Data explorer dictionary | Only described tables; `browse` level; hidden columns never leave the main process; sealed columns leave as `held` or null; staff limited to their clients' rows, including through a parent table; column names come from the database, never from the screen | `src/main/import/explorer.ts:26`, `:45`, `:79`, `:149`; `src/shared/contracts/import-dictionary.ts` | Current; tested (`tests/main/import/explorer.test.ts:46`, `:90`, `:114`) |
 | 13 | Database constraints | Foreign keys refuse deleting a kept record's client or an attributed person; CHECKs refuse malformed values; triggers refuse audit edits | schema (§6) | Current |
@@ -4478,7 +4478,7 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `audit_log` | managers | Audit log screen, check and CSV export: manager+. Activity → Today: summaries, staff scoped to their own actions and their clients | `recordChange()` only (append-only triggers) | Never (trigger refuses) | `records/aml/audit-log.ts`, `records/insights/activity.ts:158` |
 | `backups` | managers | Manager+ | Make, test, settings: manager+. Restore: partner with re-entered password | **Partner** (`requirePartnerToDelete`) | `ipc/backup.ts` |
 | `backup_document_hashes` | never | Main process only | Backup creation | Backup maintenance | `backup/create.ts` |
-| `recovery_sheets` | managers | Any signed-in person, as recovery status (`recovery.status`) | Save or print the sheet: partner with re-entered password | Never | `ipc/backup.ts:422`–`:439` |
+| `recovery_sheets` | managers | Any signed-in person, as recovery status (`recovery.status`) | Save or print the sheet: partner with re-entered password | Never | `ipc/backup.ts:434`–`:451` (*(13 Dec 2026, pass 357, review 5, A5-RA5-R1)* Was: `ipc/backup.ts:422`–`:439`) |
 | `notifications` | managers | Own and own audiences' (`mineSql`) | Mark read / done / reopen: own and audiences'. Practice notification settings: manager+ | Not by a channel; the scheduler deletes done notifications after 90 days (`services/scheduler.ts:286`) | `records/insights/notifications.ts:42` |
 | `notification_seen` | never | Main process only | Scheduler | Scheduler, after 400 days (`services/scheduler.ts:287`) | `services/scheduler.ts` |
 | `ch_company_state` | managers | Through the client file (client access); explorer: managers | System (daily check, stream) and manager-started checks | System | `integrations/companies-house/watch.ts`; `ipc/integrations.ts` (manager to start a check) |
@@ -4535,7 +4535,7 @@ Removing a person is a partner's action (`src/main/auth/people.ts:92`) and is re
 | `comms.author`, `comms.followedUp`, `comms.documents` | `communications.author_id`, `communications.follow_up_done_by`, `documents.added_by` | `src/main/ipc/comms.ts:45`–`:59` |
 | `references.consents` | `credential_consents.recorded_by` or `withdrawn_by` | `src/main/ipc/references.ts:66` |
 | `import.batches` | `import_batches.committed_by` or `undone_by` | `src/main/ipc/import.ts:31` |
-| `backup.backups`, `backup.recoverySheets` | `backups.made_by` or `tested_by`; `recovery_sheets.user_id` | `src/main/ipc/backup.ts:191`, `:196` |
+| `backup.backups`, `backup.recoverySheets` | `backups.made_by` or `tested_by`; `recovery_sheets.user_id` | `src/main/ipc/backup.ts:203`, `:208` (*(13 Dec 2026, pass 357, review 5, A5-RA5-R1)* Was: `src/main/ipc/backup.ts:191`, `:196`) |
 | `licence.keys` | `licence_keys.entered_by` | `src/main/ipc/licence.ts:61` |
 
 All 18 NO ACTION foreign keys to `users` are covered. `backups`, `recovery_sheets` and `licence_keys` are SET NULL in the schema but are still checked, so their history keeps naming a current person.
