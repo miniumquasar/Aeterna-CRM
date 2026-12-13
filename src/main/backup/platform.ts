@@ -10,12 +10,16 @@
  * replaced with a plain sentence before they go anywhere, because an
  * Electron error naming the address would carry the key into a log.
  *
- * On a Mac (P9.72n; OD-142, M-096, M-120, M-025) the dialogs come down as
- * sheets, which show no title, so each gets a message line saying what is
- * chosen; and a file about to be saved in a folder a sync program keeps
- * (syncFolderOf, app/sync-folders.ts) gets a warning that a copy leaves the
- * Mac, with the choice of another place. On Windows the dialogs are as they
- * were: no message line, and no warning.
+ * On a Mac (P9.72n; OD-142, M-096, M-120, M-025) the open and save panels
+ * may not show the title (the catalogue's M-096, at medium confidence; P9.69
+ * line (44) checks it on the Mac), so each dialog gets a message line saying
+ * what is chosen, which Electron shows on macOS only (OpenDialogOptions and
+ * SaveDialogOptions' message, @platform darwin). A dialog comes down as a
+ * sheet only when the main window is open; without it the dialog has no
+ * parent, and gets the same line (P9.72u). And a file about to be saved in a
+ * folder a sync program keeps (syncFolderOf, app/sync-folders.ts) gets a
+ * warning that a copy leaves the Mac, with the choice of another place. On
+ * Windows the dialogs are as they were: no message line, and no warning.
  */
 import type * as ElectronApi from 'electron'
 import { PRODUCT_NAME } from '@shared/product'
@@ -68,7 +72,10 @@ async function parentWindow(): Promise<Electron.BrowserWindow | null> {
   return getMainWindow()
 }
 
-/** The message line a Mac's sheet shows in place of the title it hides; nothing elsewhere (P9.72n). */
+/**
+ * A message line saying what is chosen, for a Mac's open or save panel, which may not show the title (M-096);
+ * Electron shows it on macOS only, and each dialog gets it whether or not it is a sheet. Nothing elsewhere (P9.72n, P9.72u).
+ */
 function macMessage(message: string): { message?: string } {
   return process.platform === 'darwin' ? { message } : {}
 }
