@@ -9,10 +9,18 @@
  * preload, scripts off, the page passed as a data: address. Its errors are
  * replaced with a plain sentence before they go anywhere, because an
  * Electron error naming the address would carry the key into a log.
+ *
+ * On a Mac (P9.72n; OD-142, M-096, M-120, M-025) the dialogs come down as
+ * sheets, which show no title, so each gets a message line saying what is
+ * chosen; and a file about to be saved in a folder a sync program keeps
+ * (syncFolderOf, app/sync-folders.ts) gets a warning that a copy leaves the
+ * Mac, with the choice of another place. On Windows the dialogs are as they
+ * were: no message line, and no warning.
  */
 import type * as ElectronApi from 'electron'
 import { PRODUCT_NAME } from '@shared/product'
 import { takeOpenedBackup } from '../app/app-links'
+import { syncFolderOf, type SyncFolderCheck } from '../app/sync-folders'
 
 export interface SaveDialog {
   title: string
@@ -60,6 +68,32 @@ async function parentWindow(): Promise<Electron.BrowserWindow | null> {
   return getMainWindow()
 }
 
+/** The message line a Mac's sheet shows in place of the title it hides; nothing elsewhere (P9.72n). */
+function macMessage(message: string): { message?: string } {
+  return process.platform === 'darwin' ? { message } : {}
+}
+
+/**
+ * The warning shown on a Mac before a file is saved in a folder a sync program keeps. A Mac's Desktop and
+ * Documents always count, as iCloud Drive keeps them when its "Desktop & Documents Folders" is on, which the app
+ * can't see: there the warning says "may".
+ */
+export function syncedSaveWarning(found: Extract<SyncFolderCheck, { recognised: true }>): Electron.MessageBoxOptions {
+  const sure = !(found.program === 'iCloud Drive' && found.by === 'name' && /\/(Desktop|Documents)$/i.test(found.root))
+  const why = sure
+    ? `${found.program} keeps this folder, so a copy of the file leaves this Mac for its servers.`
+    : 'If iCloud Drive’s “Desktop & Documents Folders” is on, a copy of the file leaves this Mac for Apple’s servers. Whether it is on can’t be seen from here.'
+  return {
+    type: 'warning',
+    message: sure ? 'A copy of this file will leave this Mac' : 'A copy of this file may leave this Mac',
+    detail: `${why} Save it here only if that is wanted; otherwise choose a folder on this Mac that no sync program keeps.`,
+    buttons: ['Save here', 'Choose another place'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true
+  }
+}
+
 /** A hidden, script-free window holding `html`; always destroyed by `use`'s end. */
 async function withSheetWindow<T>(html: string, use: (wc: Electron.WebContents) => Promise<T>): Promise<T> {
   const { BrowserWindow } = await electron()
@@ -85,7 +119,7 @@ export const electronPlatform: BackupPlatform = {
   async chooseFolder(title) {
     const { dialog } = await electron()
     const parent = await parentWindow()
-    const options: Electron.OpenDialogOptions = { title, buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] }
+    const options: Electron.OpenDialogOptions = { title, ...macMessage(title), buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] }
     const r = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
   },
@@ -97,6 +131,7 @@ export const electronPlatform: BackupPlatform = {
     const parent = await parentWindow()
     const options: Electron.OpenDialogOptions = {
       title: 'Choose the backup to restore',
+      ...macMessage(`Choose the ${PRODUCT_NAME} backup (a .aeterna file) to restore.`),
       buttonLabel: 'Choose backup',
       properties: ['openFile'],
       filters: [{ name: `${PRODUCT_NAME} backups`, extensions: ['aeterna'] }]
@@ -107,9 +142,18 @@ export const electronPlatform: BackupPlatform = {
   async chooseSavePath(o) {
     const { dialog } = await electron()
     const parent = await parentWindow()
-    const options: Electron.SaveDialogOptions = { title: o.title, defaultPath: o.defaultPath, filters: o.filters }
-    const r = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options)
-    return r.canceled || !r.filePath ? null : r.filePath
+    const options: Electron.SaveDialogOptions = { title: o.title, ...macMessage(o.title), defaultPath: o.defaultPath, filters: o.filters }
+    for (;;) {
+      const r = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options)
+      if (r.canceled || !r.filePath) return null
+      if (process.platform !== 'darwin') return r.filePath
+      // On a Mac, a folder a sync program keeps is named before anything is written there (P9.72n, M-025).
+      const found = syncFolderOf(r.filePath)
+      if (!found.recognised) return r.filePath
+      const box = syncedSaveWarning(found)
+      const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box)
+      if (answer.response === 0) return r.filePath
+    }
   },
   async openPath(path) {
     const { shell } = await electron()
