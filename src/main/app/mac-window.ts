@@ -31,8 +31,12 @@
  *    (naturalScrolling: false), since the wheel's sideways sign, from which
  *    the page reads a swipe's direction, follows that setting (P9.71u; the
  *    page's part is P9.71v). The setting is the global default
- *    com.apple.swipescrolldirection, read as text: a 'boolean' read answers
- *    false for a setting never changed, which is macOS's default, on.
+ *    com.apple.swipescrolldirection, read as text and taken as off only
+ *    when that read gives '0'. That a text read gives '0' with Natural
+ *    scrolling off, and something else ('' or '1') with it on or never
+ *    changed, is an assumption: electron.d.ts's getUserDefault gives only
+ *    the signature, and no source here says what this key reads as. P9.69
+ *    line (41) checks it on a Mac (P9.72s).
  *
  * The title bar's height is given by the caller (window.ts's
  * TITLE_BAR_HEIGHT): this file never imports ./window, statically or lazily,
@@ -75,13 +79,13 @@ export interface MacInputSource {
   send(payload: ApiEvents['window.macInput']): void
 }
 
-/** The global default behind System Settings → Trackpad → "Natural scrolling": '0' when it is off. */
+/** The global default behind System Settings → Trackpad → "Natural scrolling"; read as text, '0' is taken to mean off (an assumption, P9.72s). */
 export const NATURAL_SCROLLING_KEY = 'com.apple.swipescrolldirection'
 
 /** The system's own settings, sent to the main window's page. */
 export const systemMacInput: MacInputSource = {
   swipeNavigates: () => systemPreferences.isSwipeTrackingFromScrollEventsEnabled(),
-  // Read as text: '' when never changed (on, macOS's default), '0' when turned off (electron.d.ts, getUserDefault).
+  // Read as text, and taken as off only for '0': assumed, not documented; P9.69 line (41) checks it on a Mac (P9.72s).
   naturalScrolling: () => systemPreferences.getUserDefault(NATURAL_SCROLLING_KEY, 'string') !== '0',
   send: (payload) => emit('window.macInput', payload)
 }
