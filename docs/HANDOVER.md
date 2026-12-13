@@ -38,6 +38,21 @@ Earlier that day he had asked for a copy of the full Mac build there, with the W
   (from 13 December 2026, OD-144), public for now, the Mac version, which never takes anything from the first's history or its `recovered-from-claude-chat/` folder.
   Treat both as if public:". `<owner>` is the account both files name today; the rest of the paragraph stays as it is.
 
+## Windows enhancements (from 13 December 2026)
+
+On 13 December 2026 the owner asked for the Windows version what the research of 10 December gave the Mac: "like mac research do a windows based hardware and software enhancement and animation and other features and keep all the research findings on windows repository so that the development can carried from there."
+
+- **Where it is:** `docs/WINDOWS-ENHANCEMENTS.md` is the way in. The folder `docs/windows-enhancements/` holds the catalogue (`catalogue.json`, rendered as `CATALOGUE.md` and one file per group),
+  every checked fact (`FACTS.md`), what was ruled out (`NOT-ADOPTED.md`), the comparison with the Mac (`MAC-PARITY.md`) and what each research area returned (`research/`).
+  `python3 docs/windows-enhancements/render.py` renders the Markdown from the JSON; `--check` fails when they disagree.
+- **What it found:** 365 enhancements, W-001 to W-365, in 16 groups: 6 the Windows version already has (A), 99 that can be built now (B), 209 that need the owner's ruling (C), 27 that need new parts (D), 8 that need signing or a package (E), 7 that need special hardware (F) and 9 that cannot or should not be done (G).
+- **Nothing is built.** No task is filed and no code has changed. OD-145 (`06_Plan.md`) holds the choice of entries and the owner's twelve questions, DEC-W1 to DEC-W12; the plan's *Parked* table has its row.
+- **How to carry on:** `WINDOWS-ENHANCEMENTS.md` §8. Record the owner's answers as owner decisions; check each chosen entry again against its sources and the code;
+  design a block the way 9G was designed (P9.60); set `plannedAs` on the entry; build on branches; and prove on a real Windows PC what Linux cannot show.
+- **The Mac:** `MAC-PARITY.md` sets each Mac catalogue entry and each built Mac task against Windows. A Windows task may read the Mac code (in `Aeterna-CRM-MAC`, and on the unmerged 9G and 9I branches here),
+  but writes and tests its own on a branch here (OD-144).
+- **Checked:** the research areas each had a second reviewer; the records were reviewed as pass 368 (`PASSES.md`). Nothing was run on a Windows PC.
+
 ## Where the build stands (7 December 2026)
 
 - **Since 7 December** (13 Dec 2026): the integration branch is at `9930b14`, the app's code still as at `929ee82`. Only documents were merged after `dec03bc`, with `--no-ff` and no *Full check*:
