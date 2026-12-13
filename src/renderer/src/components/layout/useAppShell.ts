@@ -25,7 +25,9 @@
  *    and this opens the route it names while someone is signed in, the
  *    route's role rules applying as for any other way there (P9.72fa); the
  *    shell is mounted only after sign-in, so signed out the event finds no
- *    listener and is dropped. Off a Mac it subscribes to nothing;
+ *    listener and is dropped. While a dialog is open it is dropped too, as
+ *    the menu's `menu.goTo` is (P9.71o), so a form being filled in is never
+ *    left (P9.72p). Off a Mac it subscribes to nothing;
  *  - the window title, `<route title> · AETERNA CRM`.
  *
  * It reads no query and runs no mutation, so it invalidates nothing.
@@ -130,12 +132,17 @@ export function useAppShell(actor: Actor): AppShellState {
   }, [])
   // A two-finger swipe on a Mac, as ⌘[ and ⌘] (P9.71m); off a Mac it adds no listener.
   useSwipeNavigation()
-  // A link the Mac app followed (P9.72fa): open the route it names, only while someone is signed in. Off a Mac
-  // it subscribes to nothing, so Windows is as before.
+  // A link the Mac app followed (P9.72fa): open the route it names, only while someone is signed in. While a
+  // dialog is open the request is dropped, as 'menu.goTo' is (P9.71o, P9.72p): the screen never changes under a
+  // form being filled in. A backup opened from Finder stays held in the main process, and Settings → Backups still
+  // offers it (P9.72h, P9.72i). Off a Mac it subscribes to nothing, so Windows is as before.
   const signedIn = actor.id > 0
   useEffect(() => {
     if (!isMac() || !signedIn) return
-    return onEvent('app.openRequested', ({ route, params }) => useRouter.getState().navigate(route, params ?? {}))
+    return onEvent('app.openRequested', ({ route, params }) => {
+      if (dialogOpen()) return
+      useRouter.getState().navigate(route, params ?? {})
+    })
   }, [signedIn])
 
   const route = ROUTE_BY_ID[location.id]
