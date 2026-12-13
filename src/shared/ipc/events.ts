@@ -51,7 +51,8 @@ export interface ApiEvents {
    * Sent on a Mac only: a link the app follows asked for a screen (P9.72e; OD-142, M-109). aeterna-crm://client/<n>
    * asks for that client's file ({ clientId }), aeterna-crm://deadline/<n> for that deadline ({ deadlineId }), and a
    * backup file opened from Finder for Settings → Backups ({ section: 'backups' }). The shell opens it only while
-   * someone is signed in, its role rules applying as for any other way there; it reads and writes nothing.
+   * someone is signed in and no dialog is open (P9.72p), its role rules applying as for any other way there; the
+   * main process reads and writes nothing for it, and the page reads only what that screen reads anyway (P9.72fb).
    */
   'app.openRequested': { route: 'clientFile' | 'deadlines' | 'settings'; params: Record<string, string | number> | null }
   // ── end menu ──────────────────────────────────────────────────────────────

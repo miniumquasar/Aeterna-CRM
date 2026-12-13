@@ -17,11 +17,13 @@
  * reaches the log.
  *
  * What a link can do (the security review is in P9.72e's note in
- * docs/06_Plan.md): it carries a record number and nothing else; it reads no
- * data and writes none, here or in the page; it only asks the shell to open a
- * screen, and the shell drops the request while nobody is signed in (P9.72fa),
- * so the screen's own access rules decide what the person sees, as for any
- * other way there.
+ * docs/06_Plan.md): it carries a record number and nothing else; the main
+ * process reads no data and writes none for it, and the page reads only what
+ * the screen would read anyway: for a deadline link, that deadline through
+ * the client-scoped deadlines.get (P9.72fb). It only asks the shell to open a
+ * screen, and the shell drops the request while nobody is signed in (P9.72fa)
+ * or while a dialog is open (P9.72p), so the screen's own access rules decide
+ * what the person sees, as for any other way there.
  *
  * followAppLinks (P9.72f) is the main process's half: on a Mac only, it
  * listens for macOS handing the app a link ('open-url', registered inside
@@ -40,7 +42,7 @@
  * (takeOpenedBackup()) instead of showing the dialog while it is fresh, and
  * forgets it. The restore itself is unchanged: it still needs a partner
  * signed in, the backup's password and the restart. Any other file is
- * refused and logged by its kind alone.
+ * refused and logged by its length alone.
  *
  * This file imports no Electron (index.ts hands it Electron's app), so it
  * runs the same anywhere; off a Mac followAppLinks adds no listener at all,
