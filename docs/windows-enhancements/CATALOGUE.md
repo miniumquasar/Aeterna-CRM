@@ -355,7 +355,7 @@ When more than one applies, an entry takes the first of: G, E, D, C, F, B. A is 
 | [W-297](CATALOGUE-INSTALL.md) | Antivirus false-alarm routine for each release | B | every | no | S | Installing, signing and updating |
 | [W-298](CATALOGUE-INSTALL.md) | Correct the release guide's signing advice | B | every | no | S | Installing, signing and updating |
 | [W-299](CATALOGUE-INSTALL.md) | Install guide: S mode PCs cannot run it | B | every | no | S | Installing, signing and updating |
-| [W-300](CATALOGUE-INSTALL.md) | Install guide: watch Windows' coming signed-apps rules | B | windows-11 | no | S | Installing, signing and updating |
+| [W-300](CATALOGUE-INSTALL.md) | Install guide: watch Windows' announced signed-apps rules | B | windows-11 | no | S | Installing, signing and updating |
 | [W-301](CATALOGUE-INSTALL.md) | Say which screens and desktops are tested | B | every | no | S | Installing, signing and updating |
 | [W-302](CATALOGUE-INSTALL.md) | Stop leaving a 97 MB installer copy behind | B | every | no | S | Installing, signing and updating |
 | [W-303](CATALOGUE-INSTALL.md) | A 'Check for updates' button, nothing more | C | every | yes | M | Installing, signing and updating |
