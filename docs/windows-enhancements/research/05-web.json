@@ -1045,7 +1045,7 @@
    "changesTodaysWindows": "yes",
    "effort": "S",
    "risk": "Proved only through save-as-PDF on the Linux build. The Windows print-dialog route (webContents.print) and how printer drivers handle a mid-document change of orientation were not tested. It pairs with the Print command in electron-15 and office-6.",
-   "evidence": "My probe research/probes/verify-web/probe/main4.js produced out/named.pdf. pdfinfo shows page 1 at 594.96x841.92, page 2 at 841.92x594.96 and page 3 at 594.96x841.92 pts, with 'Page n of 3' counters (13 Dec 2026). src/main/backup/platform.ts:111-119.",
+   "evidence": "My probe research/probes/verify-web/probe/main4.js produced out/named.pdf (not kept: the repository refuses PDFs, scripts/secret-scan.mjs). pdfinfo shows page 1 at 594.96x841.92, page 2 at 841.92x594.96 and page 3 at 594.96x841.92 pts, with 'Page n of 3' counters (13 Dec 2026). src/main/backup/platform.ts:111-119.",
    "confidence": "medium",
    "lane": "web",
    "verdict": "added-by-sceptic",
@@ -1496,7 +1496,7 @@
    "id": "web-f42",
    "claim": "CSS page-margin boxes with page counters are drawn by printToPDF: a three-page test PDF contained 'Page 1 of 3' and the header text.",
    "status": "shipped (probe, Linux build)",
-   "source": "research/probes/web/probe2.js step 2 and research/probes/web/sample.pdf",
+   "source": "research/probes/web/probe2.js step 2 and scratch/win-research/web/sample.pdf",
    "verdict": "confirmed",
    "correction": "",
    "checkedBy": "My own printToPDF probe: pdftotext showed 'Page 1 of 3' and the header (Linux build)."

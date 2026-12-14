@@ -1,0 +1,22 @@
+{
+ "before": {
+  "forced": false,
+  "divBg": "rgb(0, 204, 0)",
+  "divBorder": "rgb(204, 0, 0)",
+  "divColor": "rgb(18, 52, 86)",
+  "rectAttrFill": "rgb(204, 0, 0)",
+  "rectStyleFill": "rgb(0, 204, 0)",
+  "rectStroke": "rgb(0, 0, 204)",
+  "textFill": "rgb(204, 0, 204)"
+ },
+ "after": {
+  "forced": true,
+  "divBg": "rgb(255, 255, 255)",
+  "divBorder": "rgb(0, 0, 0)",
+  "divColor": "rgb(0, 0, 0)",
+  "rectAttrFill": "rgb(204, 0, 0)",
+  "rectStyleFill": "rgb(0, 204, 0)",
+  "rectStroke": "rgb(0, 0, 204)",
+  "textFill": "rgb(204, 0, 204)"
+ }
+}

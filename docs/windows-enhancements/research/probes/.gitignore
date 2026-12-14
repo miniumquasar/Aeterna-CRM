@@ -1,0 +1,3 @@
+# The repository's .gitignore leaves out every out/ folder and *.log file; the probes' own output is kept here (README.md).
+!out/
+!*.log

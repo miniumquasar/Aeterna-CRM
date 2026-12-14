@@ -381,88 +381,6 @@
    "appCanUse": "The Lite look suits them but is chosen by hand. The per-user install is lost at sign-out on non-persistent hosts, the licence and key are tied to one machine and profile, and two people on one server could both open the data; no guide says which set-ups are supported."
   }
  ],
- "groups": [
-  {
-   "key": "window",
-   "title": "Window, screens and title bar",
-   "intro": "How the app's window opens, fits and remembers its place on laptops, docks, several monitors and scaled screens, and what its own title bar, menu and right-click do."
-  },
-  {
-   "key": "shell",
-   "title": "Taskbar, Start and the notification area",
-   "intro": "What the app shows on its taskbar button and in Start (jump lists, progress, badges), whether it starts with Windows, and the links it opens into Windows Settings."
-  },
-  {
-   "key": "notifications",
-   "title": "Notifications",
-   "intro": "What the app's Windows notifications say, which buttons they carry, how they are grouped and cleared, and what happens when Windows blocks or holds them."
-  },
-  {
-   "key": "files",
-   "title": "Files, File Explorer and links",
-   "intro": "Getting documents in and out: dropping or pasting files, dragging them out, the Open and Save windows, recent lists, file icons, backup files and the links the app hands to Windows."
-  },
-  {
-   "key": "data",
-   "title": "The data folder, several PCs and backups",
-   "intro": "Where the practice's data lives and stays safe: the shared folder and its lease between PCs, OneDrive and other sync programs, antivirus, network drives, backups and restores."
-  },
-  {
-   "key": "office",
-   "title": "Outlook, Word, Excel, printing and scanning",
-   "intro": "Working with the programs and devices a practice already has: email drafts and attachments, tables copied into Word and Excel, printed sheets and reports, scanned papers, Teams and phone links, calendars and contacts, workbook import and other accountancy programs."
-  },
-  {
-   "key": "privacy",
-   "title": "Privacy on a shared desk",
-   "intro": "Keeping client details out of places Windows gathers them, such as Recall, screenshots, screen sharing, clipboard history, notification text and voice typing, and what happens when Windows locks."
-  },
-  {
-   "key": "hello",
-   "title": "Windows Hello, keys and sign-in",
-   "intro": "Signing in and protecting the database key: Windows Hello, Windows' data protection (DPAPI), passkeys, and what Electron can and cannot reach."
-  },
-  {
-   "key": "speed",
-   "title": "Speed, memory, battery and the database",
-   "intro": "Keeping the app quick and steady on everything from a 2018 office PC with a hard disk to a 2026 laptop: start-up, long jobs, the database, battery and measuring."
-  },
-  {
-   "key": "look",
-   "title": "Look: colour, type, materials and screen parts",
-   "intro": "How the app looks on Windows 10 and 11, from Mica, accent colours, contrast themes, sharp text and HDR or OLED screens to the tables, dialogs and loading states each screen is built from."
-  },
-  {
-   "key": "motion",
-   "title": "Animation and motion",
-   "intro": "How screens, dialogs and lists move: smoothness at 60 to 240 Hz, the Reduce motion setting, software-drawn PCs, and where movement should stop."
-  },
-  {
-   "key": "input",
-   "title": "Keyboard, mouse, touch, pen and accessibility",
-   "intro": "Using the app by keyboard, mouse, touchpad, touchscreen or pen, with screen readers, contrast themes, Windows text size and the en-GB language settings, plus find on this screen, the Go to box and wording."
-  },
-  {
-   "key": "ai",
-   "title": "On-device intelligence",
-   "intro": "What NPUs, Windows' own AI, Click to Do and the local Assistant could and could not do near client text."
-  },
-  {
-   "key": "install",
-   "title": "Installing, signing and updating",
-   "intro": "How the app reaches a PC and stays current: the installer, SmartScreen and Smart App Control, code signing, MSIX and the Store, Arm builds, updates and uninstalling."
-  },
-  {
-   "key": "managed",
-   "title": "Managed firms and hosted desktops",
-   "intro": "Practices whose PCs are run by an IT provider: Intune and Group Policy, administrator protection, App Control, Remote Desktop, Azure Virtual Desktop, Windows 365 and Citrix, office proxies and the firm's own certificates."
-  },
-  {
-   "key": "upkeep",
-   "title": "Reliability, support and engine upkeep",
-   "intro": "Closing cleanly when Windows shuts down, recovering from graphics trouble, working offline, logs and the support bundle, telling a practice when Windows 10 is out of support, and keeping Electron and its parts on supported versions."
-  }
- ],
  "decisions": [
   {
    "id": "DEC-W1",
@@ -613,19 +531,19 @@
    "macAnswer": "OD-140 (b): look-and-feel changes only after he has seen the build; the Mac was not asked about following the system accent colour; the Mac research put following the accent colour in its not-possible tier (M-169)"
   }
  ],
- "notPossibleIntro": "As the app is built today: no native code, unsigned and unpackaged. Where a catalogue entry says what it would take, it is named.",
+ "notPossibleIntro": "As the app is built today: no native code, unsigned and unpackaged. Where a catalogue entry says what an item would take, it is named beside the item with its kind.",
  "notPossible": [
   {
    "name": "Windows Hello from the app's own pages",
-   "why": "Electron has no Windows Hello call (promptTouchID and configureWebAuthn are macOS only, and none was added from Electron 38 to the 46 beta), and Chromium refuses WebAuthn and passkeys on the app's aeterna:// address. Every route needs native code."
+   "why": "Electron has no Windows Hello call (promptTouchID and configureWebAuthn are macOS only, and none was added from Electron 38 to the 46 beta), and Chromium refuses WebAuthn and passkeys on the app's aeterna:// address. Every route needs native code (W-141 and W-143, kind D)."
   },
   {
    "name": "Using Windows Hello to unlock the database key",
-   "why": "Only with native code, and unproven: UserConsentVerifier answers only yes or no and accepts the PIN, so a yes releases no key; a key could in principle be derived from a signature made with a Windows Hello key (KeyCredentialManager), but only if that signature comes out the same each time, which Microsoft's two pages leave unclear (they disagree on the padding), and Microsoft documents those signatures for answering a challenge, not for making keys. Out unless DEC-W4 allows native code."
+   "why": "Only with native code, and unproven: UserConsentVerifier answers only yes or no and accepts the PIN, so a yes releases no key; a key could in principle be derived from a signature made with a Windows Hello key (KeyCredentialManager), but only if that signature comes out the same each time, which Microsoft's two pages leave unclear (they disagree on the padding), and Microsoft documents those signatures for answering a challenge, not for making keys. Out unless DEC-W4 allows native code (W-142, kind D)."
   },
   {
    "name": "Using the NPU",
-   "why": "WebNN is off by default and behind a flag in Chromium 148 (its Chrome trial was switched off early on 27 March 2026); turning it on with an engine switch is unsupported and untested, and the app's content rule forbids WebAssembly (window.ts:108), which WebNN libraries usually need. Windows ML and the Windows AI APIs (Phi Silica, to be replaced by Aion Instruct from January 2027) need native code, and most need a packaged app."
+   "why": "WebNN is off by default and behind a flag in Chromium 148 (its Chrome trial was switched off early on 27 March 2026); turning it on with an engine switch is unsupported and untested, and the app's content rule forbids WebAssembly (window.ts:108), which WebNN libraries usually need. Windows ML and the Windows AI APIs (Phi Silica, to be replaced by Aion Instruct from January 2027) need native code, and most need a packaged app (W-293, kind E)."
   },
   {
    "name": "Chrome's built-in AI (Gemini Nano, Prompt API)",
@@ -669,7 +587,7 @@
   },
   {
    "name": "Reading Do Not Disturb, Energy Saver or the power mode",
-   "why": "Electron has no call for any of them; reading them needs native code. Windows holds notification banners back by itself."
+   "why": "Electron has no call for any of them; reading them needs native code (Energy Saver: W-172, kind D). Windows holds notification banners back by itself."
   },
   {
    "name": "Scheduled notifications, live-updating progress and expiry",
@@ -677,7 +595,7 @@
   },
   {
    "name": "Keeping a copied password out of clipboard history with Electron 42's own clipboard",
-   "why": "Windows needs special marks written together with the text, and Electron 42's clipboard writes one format at a time, emptying the clipboard first. A Windows PowerShell route (.NET DataObject) may do it, untested; Electron 44's raw formats may too, untested."
+   "why": "Windows needs special marks written together with the text, and Electron 42's clipboard writes one format at a time, emptying the clipboard first. A Windows PowerShell route (.NET DataObject) may do it, untested; Electron 44's raw formats may too, untested (W-135, kind D, after the engine move)."
   },
   {
    "name": "Hiding one panel of the window from screenshots",
@@ -689,7 +607,7 @@
   },
   {
    "name": "Driving a scanner, or Windows' own text recognition, from Electron alone",
-   "why": "Both need helper code outside Electron (for WIA, a PowerShell script shipped with the app or a native add-on, W-112, kind D), and Windows OCR also needs package identity; a watched scan folder covers the need."
+   "why": "Both need helper code outside Electron (for WIA, a PowerShell script shipped with the app or a native add-on, W-112, kind D), and Windows OCR also needs package identity (W-293, kind E; recognition without Windows' own is W-113, kind D); a watched scan folder covers the need."
   },
   {
    "name": "Driving Outlook through MAPI or COM",
@@ -705,7 +623,7 @@
   },
   {
    "name": "A 'Print to AETERNA' printer",
-   "why": "It needs a printer driver, which is native code and which Microsoft is winding down for third parties."
+   "why": "Only through a signed MSIX package that declares an app printer (W-114, kind E); a printer driver of its own would be native code, which Microsoft is winding down for third parties."
   },
   {
    "name": "HDR or wide-colour (P3) colours in the interface",
@@ -761,7 +679,7 @@
   },
   {
    "name": "Following the Windows accent through the stylesheet",
-   "why": "The CSS AccentColor keyword is experimental and limited to installed web apps; Electron's own accent call does exist if the owner wants the accent at all."
+   "why": "The CSS AccentColor keyword is experimental and limited to installed web apps; Electron's own accent call does exist if the owner wants the accent at all (W-193, kind C)."
   }
  ],
  "notes": "CONFLICTS BETWEEN AREAS. (1) Taskbar badge: web-f39 was refuted from Electron 42's source (badge_manager.cc): app.setBadgeCount and navigator.setAppBadge do draw a taskbar overlay on Windows. shell-f26, electron-f22, exemplars-f25, the parity area and some exclusions follow the type file (electron.d.ts:1702, 'linux,darwin') and say otherwise. Re-read any item built on 'the badge does not work on Windows'. (2) on-battery: the installed type file tags it Mac only; Electron's code and current docs include Windows (hardware-f47, parity-f7). (3) Long paths: shell-f40 says SQLite's file opening cannot pass 260 characters; the perf exclusion says SQLite adds the long-path prefix itself (sqlite3.c:52791-52826). Left out of notPossible until settled. (4) Chrome 160 and old Windows 10: settled. deploy-f44 called Google's release-note sentence unconfirmed, but Chromium's own source at tag 160.0.8195.20 (chrome/browser/obsolete_system/obsolete_system_win.cc lines 24 and 54, read 13 Dec 2026) says M160 is the last milestone for Windows 10 before 1809, and Google's support page lists no end for 22H2. (5) OD-144: this repository's row (docs/06_Plan.md:222) says a fix for both platforms is written separately in each repository, as this session's proposal for the owner to confirm. Aeterna-CRM-MAC's row (its docs/06_Plan.md:225) says it is built in the Windows repository and ported by patch. Unresolved; it governs every both-platform fix in this catalogue (shutdown clean-up, clipboard clear, the engine move).\n\nUNVERIFIED FACTS THIS DOCUMENT LEANS ON. Nothing was run on a Windows PC. Windows behaviour comes from Microsoft's pages and from Electron and Chromium source, and the blur costs were measured on Linux software drawing. Most second reviewers ran out of web-search budget, so several facts were read once only. Specifically unverified: whether a UK sole trader qualifies for Artifact Signing; how Smart App Control and the Store treat Artifact Signing now its CAs are leaving the Trusted Root Program; whether Hello supports PRF; the Ryzen AI 300 TOPS figure; whether dynamic refresh speeds up an Electron window; whether Click to Do skips protected windows; whether a DPAPI-sealed key opens after a move between pooled hosts under FSLogix; whether Electron 44's raw clipboard formats, or a Windows PowerShell route (.NET DataObject), can mark an item out of history; whether a Windows Hello key's signature is the same each time (Microsoft's pages disagree on the padding); whether a start-at-sign-in entry written at shutdown reopens the app; whether the shell's BitLockerProtection property reads without administrator rights; Mica's behaviour with the app's title-bar overlay on 42.11.18; and the database module 13.x, listed but not installed. Rumoured and left out of keyFacts: 'Windows 11 26H2 is the last version to support the Snapdragon 850' (news2026-f47); no Microsoft page says so.\n\nREFUTED AND LEFT OUT. look-19 (Segoe UI Variable instead of Inter: the brand keeps Inter on purpose, design/PALETTES.md section 8 item 5), look-31 (Fluent icons), complaints-34 (the returning desktop icon is caused by allowToChangeInstallationDirectory, not createDesktopShortcut; complaints-v4 is the working fix), web-f39's original claim, and complaints-f44's correction (that Electron 42.11.18 sets WDA_MONITOR): Electron's v42.11.18 source sets WDA_EXCLUDEFROMCAPTURE (electron_desktop_window_tree_host_win.cc:233-246, native_window_views.cc:1393-1395).\n\nFOR WHOEVER PLANS THE WORK. (a) Faults in today's Windows app that read as fixes, not features: the shutdown clean-up (src/main/index.ts:532-549); the vault clipboard clear (usePracticeKit.ts:136-146 against index.ts:464-466); the window that does not fit common screens (window.ts:330-333); the uninstaller under administrator protection (build/installer.nsh:59-70); the lease that compares computer names only; the random notification activator id left at uninstall; shortcuts recreated by hand-run upgrades; the full database check at every start and before each hourly HMRC look; WAL with synchronous=NORMAL losing the newest saves in a power cut; the Assistant accepting Ollama cloud models against 01_PRD.md:688. (b) Out-of-date documents: RELEASING.md:176-178 (EV instant trust, 'Azure Trusted Signing'); USER-GUIDE.md:60 and the menu.ts comment ('Press Alt'; the frameless window has no menu bar); INSTALLING.md (no Smart App Control). (c) PRD non-goals the owner would have to lift: update feed (01_PRD.md:685), code signing for this release (686), Windows ARM64 (687), cloud or hosted AI (688), single sign-on and passkeys (690). (d) Rules: Phases 1 and 2 read 157 of 157 and 85 of 85 done, so CLAUDE.md's bar on new features no longer applies, but OD-113 still holds each Phase 9 block after 9B for the owner's own yes, and a Windows block would need its own OD row. Every catalogue entry must say whether it changes what today's Windows users see; until today the standing instruction (OD-132) was 'keep the windows version intact', apart from fixes for both platforms (OD-141 (b); OD-144 (3) in the Windows plan: any later both-platform fix 'still goes to both'). (e) Merges: OD-141 (key never unprotected, temp_store in memory) is built on the unmerged branch fix/key-and-temp-store, and OD-142 and OD-143 are on docs/mac-9i-records; none is on the Windows integration branch at 575f8d6. OD-134 (wait for a fixed exceljs) holds every merge that needs a Full check, so any Windows enhancement branch would wait too. (f) Engine deadline: Electron 46 is due on 5 January 2027, the day Electron 43 loses support, and it removes the synchronous safeStorage calls in key-store.ts:17-24; the database module 13.x removes OD-99's blocker. OD-141 records the engine move as waiting for the owner. (g) The Mac rulings decide nothing for Windows; each macAnswer only says where a Windows idea meets one. OD-14 (b) concerns the vendor's support phone on the About screen, not clients' numbers. (h) Privacy: this document names no practice, owner, person, email address or phone number. (i) Two former notPossible entries are catalogue items, not impossibilities: detecting Remote Desktop through Windows PowerShell (TerminalServerSession; hardware-4) is in W-239's how, and holding background jobs when Windows slows the processor (powerMonitor 'speed-limit-change' below 100, electron.d.ts:10918-10925, darwin and win32) is W-166's optional signal, with calmer motion then in W-211.\n\nCORRECTIONS ON REVIEW (13 Dec 2026). All 34 problems found on review were checked against their sources; each held in substance and was applied, with these departures. (1) Smart App Control: the 26H2 what's-new page itself lists switching it on without a clean install (system-f17 and shell-f5, both confirmed), so keyFacts '26H2 changes' is unchanged; only the SmartScreen fact was reworded to 'after recent Windows updates', since the support page names no build. (2) Hello key: 'as some password managers do' was not adopted; no fact here shows any app deriving a key from a Hello signature (security-16 is a TPM item; exemplars-f17 says only that Hello is native code in Bitwarden). Added instead that a repeatable signature is unclear because Microsoft's two pages disagree on the padding (security-f15). (3) Outlook: the review's 'new Outlook ships with Windows 11' has no fact here, so its softer wording was used; the dropped inference came from the second reviewer's note in research/03-system.json (scepticNotes), not from its facts. (4) Chrome 160: the review's path (chrome/browser/ui/startup/obsolete_system/...) is a 404; the file is chrome/browser/obsolete_system/obsolete_system_win.cc, and lines 24 and 54 were read and say what the review said. Conflict (4) is now settled. (5) Groups: the Windows 10 support notice went into the upkeep intro rather than managed, since it concerns every practice. (6) DEC-W4: clipboard-history marks stay on the native list, qualified by the untested Windows PowerShell route, which is the review's inference and was not run. (7) Section 5 has no item list, so the entries the review moved out of notPossible became notes (i) and a line in pcParts 'Processor'; the clipboard and BitLocker entries were narrowed and kept rather than moved. (8) Graphics costs: 33 to 51 ms covers both runs (motion-f33), not 40 to 50. (9) Consistency edits the review did not list: keyFacts 'Device encryption' and 'Keeping copied secrets out of clipboard history' now match the reworded notPossible entries; DEC-W1 option (a) and notes (d) name the both-platform fixes; pcParts 'NPU' names the untested engine switch.",

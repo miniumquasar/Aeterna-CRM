@@ -470,7 +470,7 @@ All 194 Mac catalogue entries were mapped to the Windows catalogue by two agents
 | P9.71g Come back to the front on a second launch | windows-equivalent |  | by rule, from the parity researcher's table |
 | P9.71h Come back to the front after signing in to HMRC in the browser | windows-equivalent | Windows: W-021. | by rule, from the parity researcher's table |
 | P9.71i Come back to the front after Microsoft sign-in in the browser | windows-equivalent | Windows: W-021. | by rule, from the parity researcher's table |
-| P9.71j Refresh when the app returns to the front | windows-equivalent |  | by rule, from the parity researcher's table |
+| P9.71j Refresh when the app returns to the front | windows-equivalent | Windows: W-366. | by rule, from the parity researcher's table |
 | P9.71k The Mac's chip, graphics and memory facts in the log | windows-equivalent | Windows: W-352. | by rule, from the parity researcher's table |
 | P9.71l Tell the page whether two-finger swipes go back and forward | windows-has-it |  | by rule, from the parity researcher's table |
 | P9.71la The main window tells its page whether two-finger swipes go back and forward | windows-has-it |  | by rule, from the parity researcher's table |

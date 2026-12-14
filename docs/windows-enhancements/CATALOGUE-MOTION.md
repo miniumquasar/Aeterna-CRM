@@ -161,7 +161,7 @@ Switching between Comfortable and Compact, or between the Full, Balanced and Lit
 - **Today:** Partly: palette and Day or Night changes already cross-fade (src/renderer/src/theme/ThemeProvider.tsx:50; src/renderer/src/theme/apply.ts:65-80; src/renderer/src/styles/index.css:280-284); density and effects changes jump.
 - **How:** Call the existing morph() helper (src/renderer/src/theme/apply.ts:65-80, document.startViewTransition with flushSync) for density and effects changes as well as palette and mode (src/renderer/src/theme/ThemeProvider.tsx:50); the 240 ms root cross-fade (src/renderer/src/styles/index.css:280-284) and its reduced-motion skip stay as they are.
 - **Risk:** A whole-window snapshot costs more where drawing is done in software (312 to 451 ms end to end for a 250 ms fade on the build machine), so switching to Lite on a weak PC may need to skip the fade; cost at 4K needs a real PC.
-- **Sources:** src/renderer/src/theme/ThemeProvider.tsx:50 · src/renderer/src/theme/apply.ts:65-80; src/renderer/src/styles/index.css:280-284 · measured on the build machine: win-research/motion/probe/result3.json (13 Dec 2026)
+- **Sources:** src/renderer/src/theme/ThemeProvider.tsx:50 · src/renderer/src/theme/apply.ts:65-80; src/renderer/src/styles/index.css:280-284 · measured on the build machine: research/probes/motion/probe/result3.json (13 Dec 2026)
 - **Research items:** motion-35
 
 ### W-221 Dialogs, toasts and tips fade away when closed

@@ -4,7 +4,7 @@ AETERNA CRM: the Windows enhancement research, rendered for reading.
 
 The data in this folder is the record:
   catalogue.json   every enhancement, one per line (ids W-001 onward)
-  overview.json    Windows today, the PC part by part, the groups, the decisions and what cannot be done
+  overview.json    the owner's request, Windows today, the PC part by part, the decisions, what cannot be done, the editors' notes and the catalogue page's link
   research/*.json  what each research area returned, with the second reviewer's verdict on every item and fact
   research/probes/ the probe scripts the research ran, and their output (README.md there)
 
@@ -20,7 +20,7 @@ Run it after changing any of the JSON files:
   python3 docs/windows-enhancements/render.py           writes the Markdown
   python3 docs/windows-enhancements/render.py --check   exit 1 if the Markdown no longer matches the JSON
 
-Standard library only. It reads nothing outside this folder and writes nothing outside it but ../WINDOWS-ENHANCEMENTS.md.
+Standard library only. It reads and writes nothing outside this folder but ../WINDOWS-ENHANCEMENTS.md.
 """
 import glob
 import json
@@ -149,7 +149,7 @@ def main_document(cat, over, lanes):
         for m in set(re.findall(r'DEC-W(\d+)\b', json.dumps(e, ensure_ascii=False))):
             named.setdefault('DEC-W' + m, []).append(e['id'])
     L += ['', '## 4. Decisions only the owner can make', '',
-          'These are open. The answers are recorded in `06_Plan.md` as owner decisions, the way OD-132 (7), OD-133 and OD-135 to OD-140 record the Mac answers; until then OD-145 holds them all. '
+          'These are open. The answers are recorded in `06_Plan.md` as owner decisions, the way OD-132, OD-133 and OD-135 to OD-140 record the Mac answers; until then OD-145 holds them all. '
           'Each shows the answer the owner gave to the same kind of question for the Mac, which settles nothing for Windows, and the catalogue entries whose own text names the question.', '']
     for d in over['decisions']:
         L += [f"### {d['id']}. {one_line(d['question'])}", '']
@@ -209,7 +209,7 @@ def main_document(cat, over, lanes):
     # 8. How to carry on
     step2 = '2. Say which entries you want, by id (W-017) or by group ("everything of kind B under *Taskbar and Start*").'
     if over.get('pageUrl'):
-        step2 += f" The catalogue's page, <{over['pageUrl']}>, private to your claude.ai account, has a tick box on each entry and a button that copies your ticks; the page is not kept in this repository, and an answer given by id counts the same."
+        step2 += f" The catalogue's page, <{over['pageUrl']}>, on your claude.ai account and shared with no one when it was published, has a tick box on each entry and a button that copies your ticks; the page is not kept in this repository, and an answer given by id counts the same."
     L += ['## 8. How to carry on from here', '',
           '**For the owner.**', '',
           '1. Read section 4 and answer each decision by its number (for example "DEC-W1 b").',
@@ -234,7 +234,7 @@ def main_document(cat, over, lanes):
           '| File | What it holds |', '|---|---|',
           '| `windows-enhancements/catalogue.json` | The catalogue: every entry, one per line. The record; the Markdown is rendered from it |',
           '| `windows-enhancements/CATALOGUE.md` and `CATALOGUE-<GROUP>.md` | The catalogue for reading: the index, then one file per group |',
-          '| `windows-enhancements/overview.json` | Sections 2 to 5 and 10 of this document as data: Windows today (every source of each key fact; this document shows the first three), the PC part by part, the groups, the decisions, what cannot be done, the editors\' notes |',
+          '| `windows-enhancements/overview.json` | This document\'s words as data: the owner\'s request (section 1), Windows today (every source of each key fact; this document shows the first three), the PC part by part, the decisions and what cannot be done (sections 2 to 5), the catalogue page\'s link (section 8) and the editors\' notes (section 10); the groups come from `catalogue.json` |',
           '| `windows-enhancements/FACTS.md` | Every checked fact, by research area, with the second reviewer\'s verdict and the source |',
           '| `windows-enhancements/NOT-ADOPTED.md` | What cannot be done, what was refuted and what was left out, with reasons |',
           '| `windows-enhancements/MAC-PARITY.md` and `mac-parity.json` | Each Mac catalogue entry and each built Mac task against Windows |',
@@ -259,7 +259,7 @@ def build():
     out = ['# The Windows enhancement catalogue', '', GENERATED, '',
            f"{len(cat['items'])} enhancements for the Windows version of AETERNA CRM, researched on 13 December 2026. "
            'Nothing in it is built until the owner says yes (OD-145 in `docs/06_Plan.md`). `docs/WINDOWS-ENHANCEMENTS.md` explains the research and how to carry on from it.', '',
-           'An entry that cites an owner decision made for the Mac (OD-132 to OD-143) says which Windows question meets it (*for Windows, DEC-Wn*). A Mac ruling cited with no DEC-W question beside it (OD-142, OD-143) has no Windows question of its own: such entries are chosen one by one under OD-145. '
+           'An entry that applies to Windows an owner decision made for the Mac (OD-132, OD-133, OD-135 to OD-140) names the Windows question that meets it (*for Windows, DEC-Wn*); a ruling cited only to describe the Mac twin, under *Mac twin*, needs none. OD-142 and OD-143 have no DEC-W question: entries that cite them are chosen one by one under OD-145. '
            'OD-141, OD-142 and OD-143 have no row in this repository\'s plan yet: OD-141 is recorded on the unmerged branch `fix/key-and-temp-store`, OD-142 and OD-143 on `docs/mac-9i-records`, and all three in Aeterna-CRM-MAC\'s `docs/06_Plan.md`.', '',
            '## The seven kinds of answer', '', '| Kind | Name | What it means | Entries |', '|---|---|---|---|']
     for t in cat['tiers']:

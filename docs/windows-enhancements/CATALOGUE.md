@@ -4,15 +4,15 @@
 
 366 enhancements for the Windows version of AETERNA CRM, researched on 13 December 2026. Nothing in it is built until the owner says yes (OD-145 in `docs/06_Plan.md`). `docs/WINDOWS-ENHANCEMENTS.md` explains the research and how to carry on from it.
 
-An entry that cites an owner decision made for the Mac (OD-132 to OD-143) says which Windows question meets it (*for Windows, DEC-Wn*). A Mac ruling cited with no DEC-W question beside it (OD-142, OD-143) has no Windows question of its own: such entries are chosen one by one under OD-145. OD-141, OD-142 and OD-143 have no row in this repository's plan yet: OD-141 is recorded on the unmerged branch `fix/key-and-temp-store`, OD-142 and OD-143 on `docs/mac-9i-records`, and all three in Aeterna-CRM-MAC's `docs/06_Plan.md`.
+An entry that applies to Windows an owner decision made for the Mac (OD-132, OD-133, OD-135 to OD-140) names the Windows question that meets it (*for Windows, DEC-Wn*); a ruling cited only to describe the Mac twin, under *Mac twin*, needs none. OD-142 and OD-143 have no DEC-W question: entries that cite them are chosen one by one under OD-145. OD-141, OD-142 and OD-143 have no row in this repository's plan yet: OD-141 is recorded on the unmerged branch `fix/key-and-temp-store`, OD-142 and OD-143 on `docs/mac-9i-records`, and all three in Aeterna-CRM-MAC's `docs/06_Plan.md`.
 
 ## The seven kinds of answer
 
 | Kind | Name | What it means | Entries |
 |---|---|---|---|
 | A | Already there | The Windows version already does this. | 6 |
-| B | Can build now | Uses what the app already has: no new parts, no signing, and it works on every supported PC (a guide page may concern a Windows 11 feature only). Hardening of the app's own code that nobody sees and nobody switches on is B too. | 97 |
-| C | Needs your ruling | Buildable now, but it adds a security or privacy choice, changes what every Windows user sees, or waits on your answer to a DEC-W question (DEC-W1 aside, which governs every entry), so you decide first. | 212 |
+| B | Can build now | Uses what the app already has: no new parts, no signing, and it works on every supported PC (a guide page may concern a Windows 11 feature only). Hardening of the app's own code that nobody sees and nobody switches on is B too. | 96 |
+| C | Needs your ruling | Buildable now, but it adds a security or privacy choice, changes what every Windows user sees, commits the vendor to something only you can promise (a published support date, a public listing), needs another kind-C entry built first, or waits on your answer to a DEC-W question (DEC-W1 aside, which governs every entry), so you decide first. | 213 |
 | D | Needs new parts | Needs native Windows code or a new dependency, which you must approve. | 27 |
 | E | Needs signing or a package | Needs a code-signing certificate, a package identity or the Microsoft Store. | 8 |
 | F | Needs special hardware | Only PCs with the part show it, and it takes such a PC to prove it. | 7 |
@@ -35,12 +35,12 @@ When more than one applies, an entry takes the first of: G, E, D, C, F, B. A is 
 | Speed, memory, battery and the database | [`CATALOGUE-SPEED.md`](CATALOGUE-SPEED.md) | 0 | 20 | 7 | 3 | 0 | 2 | 0 | 32 |
 | Look: colour, type, materials and screen parts | [`CATALOGUE-LOOK.md`](CATALOGUE-LOOK.md) | 2 | 4 | 24 | 1 | 0 | 1 | 1 | 33 |
 | Animation and motion | [`CATALOGUE-MOTION.md`](CATALOGUE-MOTION.md) | 0 | 4 | 30 | 0 | 0 | 2 | 1 | 37 |
-| Keyboard, mouse, touch, pen and accessibility | [`CATALOGUE-INPUT.md`](CATALOGUE-INPUT.md) | 1 | 14 | 20 | 3 | 1 | 0 | 1 | 40 |
+| Keyboard, mouse, touch, pen and accessibility | [`CATALOGUE-INPUT.md`](CATALOGUE-INPUT.md) | 1 | 13 | 21 | 3 | 1 | 0 | 1 | 40 |
 | On-device intelligence | [`CATALOGUE-AI.md`](CATALOGUE-AI.md) | 0 | 1 | 5 | 0 | 1 | 0 | 2 | 9 |
 | Installing, signing and updating | [`CATALOGUE-INSTALL.md`](CATALOGUE-INSTALL.md) | 1 | 6 | 14 | 0 | 5 | 1 | 0 | 27 |
 | Managed firms and hosted desktops | [`CATALOGUE-MANAGED.md`](CATALOGUE-MANAGED.md) | 0 | 10 | 10 | 4 | 0 | 0 | 0 | 24 |
 | Reliability, support and engine upkeep | [`CATALOGUE-UPKEEP.md`](CATALOGUE-UPKEEP.md) | 0 | 8 | 8 | 3 | 0 | 0 | 0 | 19 |
-| **All** | | 6 | 97 | 212 | 27 | 8 | 7 | 9 | 366 |
+| **All** | | 6 | 96 | 213 | 27 | 8 | 7 | 9 | 366 |
 
 ## How to read an entry
 
@@ -309,7 +309,7 @@ When more than one applies, an entry takes the first of: G, E, D, C, F, B. A is 
 | [W-251](CATALOGUE-INPUT.md) | Browser zoom keys: Ctrl+= and the number pad | B | every | no | S | Keyboard, mouse, touch, pen and accessibility |
 | [W-252](CATALOGUE-INPUT.md) | Check every screen at Windows' larger Text size | B | every | no | S | Keyboard, mouse, touch, pen and accessibility |
 | [W-253](CATALOGUE-INPUT.md) | Find a word on this screen | C | every | yes | M | Keyboard, mouse, touch, pen and accessibility |
-| [W-254](CATALOGUE-INPUT.md) | Find on this screen opens folded sections | B | every | no | S | Keyboard, mouse, touch, pen and accessibility |
+| [W-254](CATALOGUE-INPUT.md) | Find on this screen opens folded sections | C | every | no | S | Keyboard, mouse, touch, pen and accessibility |
 | [W-255](CATALOGUE-INPUT.md) | Messages stay up as long as Windows asks | B | every | no | S | Keyboard, mouse, touch, pen and accessibility |
 | [W-256](CATALOGUE-INPUT.md) | One shared Enter-key check for input methods | B | every | no | M | Keyboard, mouse, touch, pen and accessibility |
 | [W-257](CATALOGUE-INPUT.md) | Optional status shapes as well as colour | B | every | opt-in | M | Keyboard, mouse, touch, pen and accessibility |

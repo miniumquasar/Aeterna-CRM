@@ -17,8 +17,8 @@ Each enhancement gets one of seven kinds of answer. When more than one applies i
 | Kind | Name | What it means | Entries |
 |---|---|---|---|
 | A | Already there | The Windows version already does this. | 6 |
-| B | Can build now | Uses what the app already has: no new parts, no signing, and it works on every supported PC (a guide page may concern a Windows 11 feature only). Hardening of the app's own code that nobody sees and nobody switches on is B too. | 97 |
-| C | Needs your ruling | Buildable now, but it adds a security or privacy choice, changes what every Windows user sees, or waits on your answer to a DEC-W question (DEC-W1 aside, which governs every entry), so you decide first. | 212 |
+| B | Can build now | Uses what the app already has: no new parts, no signing, and it works on every supported PC (a guide page may concern a Windows 11 feature only). Hardening of the app's own code that nobody sees and nobody switches on is B too. | 96 |
+| C | Needs your ruling | Buildable now, but it adds a security or privacy choice, changes what every Windows user sees, commits the vendor to something only you can promise (a published support date, a public listing), needs another kind-C entry built first, or waits on your answer to a DEC-W question (DEC-W1 aside, which governs every entry), so you decide first. | 213 |
 | D | Needs new parts | Needs native Windows code or a new dependency, which you must approve. | 27 |
 | E | Needs signing or a package | Needs a code-signing certificate, a package identity or the Microsoft Store. | 8 |
 | F | Needs special hardware | Only PCs with the part show it, and it takes such a PC to prove it. | 7 |
@@ -40,7 +40,7 @@ The entries are in groups, one file each. [`windows-enhancements/CATALOGUE.md`](
 | [Speed, memory, battery and the database](windows-enhancements/CATALOGUE-SPEED.md) | Keeping the app quick and steady on everything from a 2018 office PC with a hard disk to a 2026 laptop: start-up, long jobs, the database, battery and measuring. | 32 | 20 |
 | [Look: colour, type, materials and screen parts](windows-enhancements/CATALOGUE-LOOK.md) | How the app looks on Windows 10 and 11, from Mica, accent colours, contrast themes, sharp text and HDR or OLED screens to the tables, dialogs and loading states each screen is built from. | 33 | 4 |
 | [Animation and motion](windows-enhancements/CATALOGUE-MOTION.md) | How screens, dialogs and lists move: smoothness at 60 to 240 Hz, the Reduce motion setting, software-drawn PCs, and where movement should stop. | 37 | 4 |
-| [Keyboard, mouse, touch, pen and accessibility](windows-enhancements/CATALOGUE-INPUT.md) | Using the app by keyboard, mouse, touchpad, touchscreen or pen, with screen readers, contrast themes, Windows text size and the en-GB language settings, plus find on this screen, the Go to box and wording. | 40 | 14 |
+| [Keyboard, mouse, touch, pen and accessibility](windows-enhancements/CATALOGUE-INPUT.md) | Using the app by keyboard, mouse, touchpad, touchscreen or pen, with screen readers, contrast themes, Windows text size and the en-GB language settings, plus find on this screen, the Go to box and wording. | 40 | 13 |
 | [On-device intelligence](windows-enhancements/CATALOGUE-AI.md) | What NPUs, Windows' own AI, Click to Do and the local Assistant could and could not do near client text. | 9 | 1 |
 | [Installing, signing and updating](windows-enhancements/CATALOGUE-INSTALL.md) | How the app reaches a PC and stays current: the installer, SmartScreen and Smart App Control, code signing, MSIX and the Store, Arm builds, updates and uninstalling. | 27 | 6 |
 | [Managed firms and hosted desktops](windows-enhancements/CATALOGUE-MANAGED.md) | Practices whose PCs are run by an IT provider: Intune and Group Policy, administrator protection, App Control, Remote Desktop, Azure Virtual Desktop, Windows 365 and Citrix, office proxies and the firm's own certificates. | 24 | 10 |
@@ -109,7 +109,7 @@ There is no single test PC. Buyers are small accountancy practices: their PCs ru
 
 ## 4. Decisions only the owner can make
 
-These are open. The answers are recorded in `06_Plan.md` as owner decisions, the way OD-132 (7), OD-133 and OD-135 to OD-140 record the Mac answers; until then OD-145 holds them all. Each shows the answer the owner gave to the same kind of question for the Mac, which settles nothing for Windows, and the catalogue entries whose own text names the question.
+These are open. The answers are recorded in `06_Plan.md` as owner decisions, the way OD-132, OD-133 and OD-135 to OD-140 record the Mac answers; until then OD-145 holds them all. Each shows the answer the owner gave to the same kind of question for the Mac, which settles nothing for Windows, and the catalogue entries whose own text names the question.
 
 ### DEC-W1. May the Windows version change at all, and if so how? Until now the instruction has been to keep it intact, except for fixes that apply to both platforms (OD-141, OD-144).
 
@@ -134,7 +134,7 @@ These are open. The answers are recorded in `06_Plan.md` as owner decisions, the
 
 **For the Mac the owner answered:** OD-132 (7): the minimum shrinks only on a small Mac screen; 'always on Windows, the minimum is unchanged'
 
-**Entries that name it:** W-008, W-017.
+**Entries that name it:** W-008, W-016, W-017.
 
 ### DEC-W3. Should the Windows installer be signed, and how?
 
@@ -261,11 +261,11 @@ These are open. The answers are recorded in `06_Plan.md` as owner decisions, the
 
 ## 5. What cannot be done
 
-As the app is built today: no native code, unsigned and unpackaged. Where a catalogue entry says what it would take, it is named.
+As the app is built today: no native code, unsigned and unpackaged. Where a catalogue entry says what an item would take, it is named beside the item with its kind.
 
-- **Windows Hello from the app's own pages.** Electron has no Windows Hello call (promptTouchID and configureWebAuthn are macOS only, and none was added from Electron 38 to the 46 beta), and Chromium refuses WebAuthn and passkeys on the app's aeterna:// address. Every route needs native code.
-- **Using Windows Hello to unlock the database key.** Only with native code, and unproven: UserConsentVerifier answers only yes or no and accepts the PIN, so a yes releases no key; a key could in principle be derived from a signature made with a Windows Hello key (KeyCredentialManager), but only if that signature comes out the same each time, which Microsoft's two pages leave unclear (they disagree on the padding), and Microsoft documents those signatures for answering a challenge, not for making keys. Out unless DEC-W4 allows native code.
-- **Using the NPU.** WebNN is off by default and behind a flag in Chromium 148 (its Chrome trial was switched off early on 27 March 2026); turning it on with an engine switch is unsupported and untested, and the app's content rule forbids WebAssembly (window.ts:108), which WebNN libraries usually need. Windows ML and the Windows AI APIs (Phi Silica, to be replaced by Aion Instruct from January 2027) need native code, and most need a packaged app.
+- **Windows Hello from the app's own pages.** Electron has no Windows Hello call (promptTouchID and configureWebAuthn are macOS only, and none was added from Electron 38 to the 46 beta), and Chromium refuses WebAuthn and passkeys on the app's aeterna:// address. Every route needs native code (W-141 and W-143, kind D).
+- **Using Windows Hello to unlock the database key.** Only with native code, and unproven: UserConsentVerifier answers only yes or no and accepts the PIN, so a yes releases no key; a key could in principle be derived from a signature made with a Windows Hello key (KeyCredentialManager), but only if that signature comes out the same each time, which Microsoft's two pages leave unclear (they disagree on the padding), and Microsoft documents those signatures for answering a challenge, not for making keys. Out unless DEC-W4 allows native code (W-142, kind D).
+- **Using the NPU.** WebNN is off by default and behind a flag in Chromium 148 (its Chrome trial was switched off early on 27 March 2026); turning it on with an engine switch is unsupported and untested, and the app's content rule forbids WebAssembly (window.ts:108), which WebNN libraries usually need. Windows ML and the Windows AI APIs (Phi Silica, to be replaced by Aion Instruct from January 2027) need native code, and most need a packaged app (W-293, kind E).
 - **Chrome's built-in AI (Gemini Nano, Prompt API).** These are Chrome features, not part of Electron; Electron 45's experimental local-AI hook bundles no model.
 - **Opening the app with the Copilot key.** Only packaged (MSIX) and signed apps can be launched by it (Microsoft, 26 Sep 2026). (W-285, kind E)
 - **Receiving shares (being a share target).** Being a share target needs package identity (DEC-W10). Sharing out is another matter: navigator.share is not available in Electron and Electron's ShareMenu is macOS only, so sharing through Windows' Share window needs native helper code (W-051, kind D).
@@ -276,16 +276,16 @@ As the app is built today: no native code, unsigned and unpackaged. Where a cata
 - **A top-level entry in Windows 11's File Explorer right-click menu.** It needs a native COM program and package identity.
 - **Asking Windows to pin the app to the taskbar.** The pin request needs native code Electron does not expose, and Microsoft says not to call it from installers; people pin with a right-click.
 - **Reopening by itself after a Windows Update restart.** Windows' own restart-after-update needs RegisterApplicationRestart, which Electron does not expose; a one-off start-at-sign-in entry written at shutdown (app.setLoginItemSettings, or a RunOnce entry, removed at the next start) would come close, untested.
-- **Reading Do Not Disturb, Energy Saver or the power mode.** Electron has no call for any of them; reading them needs native code. Windows holds notification banners back by itself.
+- **Reading Do Not Disturb, Energy Saver or the power mode.** Electron has no call for any of them; reading them needs native code (Energy Saver: W-172, kind D). Windows holds notification banners back by itself.
 - **Scheduled notifications, live-updating progress and expiry.** Electron cannot schedule a Windows notification, update one already shown or set an expiry; a fixed progress bar and a built-in Windows sound can be given through toastXml (only the app's own sound file needs a package).
-- **Keeping a copied password out of clipboard history with Electron 42's own clipboard.** Windows needs special marks written together with the text, and Electron 42's clipboard writes one format at a time, emptying the clipboard first. A Windows PowerShell route (.NET DataObject) may do it, untested; Electron 44's raw formats may too, untested.
+- **Keeping a copied password out of clipboard history with Electron 42's own clipboard.** Windows needs special marks written together with the text, and Electron 42's clipboard writes one format at a time, emptying the clipboard first. A Windows PowerShell route (.NET DataObject) may do it, untested; Electron 44's raw formats may too, untested (W-135, kind D, after the engine move).
 - **Hiding one panel of the window from screenshots.** Windows protects whole top-level windows only, and never covers native dialogs or the print dialog, so the recovery and vault sheets on their way to print are outside it.
 - **Adding the app to Recall's filter list from the app.** Only the person, in Settings, or an Enterprise or Education policy can; the app's own route is capture protection.
-- **Driving a scanner, or Windows' own text recognition, from Electron alone.** Both need helper code outside Electron (for WIA, a PowerShell script shipped with the app or a native add-on, W-112, kind D), and Windows OCR also needs package identity; a watched scan folder covers the need.
+- **Driving a scanner, or Windows' own text recognition, from Electron alone.** Both need helper code outside Electron (for WIA, a PowerShell script shipped with the app or a native add-on, W-112, kind D), and Windows OCR also needs package identity (W-293, kind E; recognition without Windows' own is W-113, kind D); a watched scan folder covers the need.
 - **Driving Outlook through MAPI or COM.** It needs native code, and new Outlook does not support either, while Microsoft recommends new Outlook as the default from March 2027.
 - **Attachments through the default mail link.** A mailto: link has no attachment field (RFC 6068).
 - **An Outlook add-in button that files mail into the app.** It is a separate hosted web project in Microsoft 365 that cannot reach a local, offline app without a local web server.
-- **A 'Print to AETERNA' printer.** It needs a printer driver, which is native code and which Microsoft is winding down for third parties.
+- **A 'Print to AETERNA' printer.** Only through a signed MSIX package that declares an app printer (W-114, kind E); a printer driver of its own would be native code, which Microsoft is winding down for third parties.
 - **HDR or wide-colour (P3) colours in the interface.** Chromium 148 rejects HDR colour notations, the app shows no photographs, and Windows maps ordinary colours correctly itself.
 - **Knowing that a screen is OLED.** No web or Electron signal reports the panel type.
 - **Touchpad or pen haptics.** No Chromium 148 route makes a Windows touchpad or pen click or buzz. Rubber-band scrolling is a separate case: Chromium 148 keeps it off on Windows behind an experimental switch, and Electron's scrollBounce is macOS only; not worth turning on.
@@ -299,13 +299,13 @@ As the app is built today: no native code, unsigned and unpackaged. Where a cata
 - **A 32-bit Windows build after Electron 43, or Windows 10 on Arm.** A 32-bit build is possible only on Electron 42 and 43, both out of support by 5 January 2027 (the database module's ready-made 32-bit file exists only for Electron 42); Electron 44 removed it, and Windows 11 is 64-bit only. Windows 10 on Arm cannot run x64 programs and is out of support.
 - **A useful portable (no-installer) build.** Possible to build (the installed builder has a 'portable' target), but pointless: the database key is sealed to the Windows user, and the data stays on each PC, so a copy carried to another PC would not open the practice's data.
 - **Memory-mapped database reads.** This SQLite build never memory-maps an encrypted database, so the setting does nothing.
-- **Following the Windows accent through the stylesheet.** The CSS AccentColor keyword is experimental and limited to installed web apps; Electron's own accent call does exist if the owner wants the accent at all.
+- **Following the Windows accent through the stylesheet.** The CSS AccentColor keyword is experimental and limited to installed web apps; Electron's own accent call does exist if the owner wants the accent at all (W-193, kind C).
 
 [`windows-enhancements/NOT-ADOPTED.md`](windows-enhancements/NOT-ADOPTED.md) also lists the 9 catalogue entries of kind G, what the second reviewer refuted and what the researchers left out, each with its reason.
 
 ## 6. Where a first block could start
 
-This is the session's suggestion, not a decision. 60 entries are the cheapest and safest: kind B, a small job, on every supported PC, and leaving what today's users see as it is. 23 of them have a Mac twin (the last column). For some the Mac built the idea, and its code is in `Aeterna-CRM-MAC` and on this repository's unmerged 9G and 9I branches, where a Windows task can read it. For others the Mac dropped it (W-157, W-164), only times the work so far (W-149, W-151), checks it by hand in its Installer pass (W-058, W-261, W-332, W-347), has not built it yet (W-155) or meets the opposite case (W-057). Either way the Windows task writes and tests its own code on a branch of its own here (OD-144 (2); (3) as proposed, awaiting the owner).
+This is the session's suggestion, not a decision. 59 entries are the cheapest and safest: kind B, a small job, on every supported PC, and leaving what today's users see as it is. 23 of them have a Mac twin (the last column). For some the Mac built the idea, and its code is in `Aeterna-CRM-MAC` and on this repository's unmerged 9G and 9I branches, where a Windows task can read it. For others the Mac dropped it (W-157, W-164), only times the work so far (W-149, W-151), checks it by hand in its Installer pass (W-058, W-261, W-332, W-347), has not built it yet (W-155) or meets the opposite case (W-057). Either way the Windows task writes and tests its own code on a branch of its own here (OD-144 (2); (3) as proposed, awaiting the owner).
 
 | Entry | Name | Group | On the Mac |
 |---|---|---|---|
@@ -344,7 +344,6 @@ This is the session's suggestion, not a decision. 60 entries are the cheapest an
 | [W-210](windows-enhancements/CATALOGUE-MOTION.md) | Automatic check that reduced motion stops all animation | Animation and motion |  |
 | [W-251](windows-enhancements/CATALOGUE-INPUT.md) | Browser zoom keys: Ctrl+= and the number pad | Keyboard, mouse, touch, pen and accessibility |  |
 | [W-252](windows-enhancements/CATALOGUE-INPUT.md) | Check every screen at Windows' larger Text size | Keyboard, mouse, touch, pen and accessibility | M-158 (nearest) |
-| [W-254](windows-enhancements/CATALOGUE-INPUT.md) | Find on this screen opens folded sections | Keyboard, mouse, touch, pen and accessibility |  |
 | [W-255](windows-enhancements/CATALOGUE-INPUT.md) | Messages stay up as long as Windows asks | Keyboard, mouse, touch, pen and accessibility |  |
 | [W-259](windows-enhancements/CATALOGUE-INPUT.md) | Search boxes announced as search areas | Keyboard, mouse, touch, pen and accessibility |  |
 | [W-260](windows-enhancements/CATALOGUE-INPUT.md) | Shortcuts never clash with AltGr | Keyboard, mouse, touch, pen and accessibility |  |
@@ -408,7 +407,7 @@ The 748 proposals kept became 365 catalogue entries once duplicates were folded 
 **For the owner.**
 
 1. Read section 4 and answer each decision by its number (for example "DEC-W1 b").
-2. Say which entries you want, by id (W-017) or by group ("everything of kind B under *Taskbar and Start*"). The catalogue's page, <https://claude.ai/artifact/PPckenveR8SMcSuMBLqge7>, private to your claude.ai account, has a tick box on each entry and a button that copies your ticks; the page is not kept in this repository, and an answer given by id counts the same.
+2. Say which entries you want, by id (W-017) or by group ("everything of kind B under *Taskbar and Start*"). The catalogue's page, <https://claude.ai/artifact/PPckenveR8SMcSuMBLqge7>, on your claude.ai account and shared with no one when it was published, has a tick box on each entry and a button that copies your ticks; the page is not kept in this repository, and an answer given by id counts the same.
 3. Nothing else is needed from you until a build is ready to try on a Windows PC.
 
 **For the session that builds it.**
@@ -428,7 +427,7 @@ The 748 proposals kept became 365 catalogue entries once duplicates were folded 
 |---|---|
 | `windows-enhancements/catalogue.json` | The catalogue: every entry, one per line. The record; the Markdown is rendered from it |
 | `windows-enhancements/CATALOGUE.md` and `CATALOGUE-<GROUP>.md` | The catalogue for reading: the index, then one file per group |
-| `windows-enhancements/overview.json` | Sections 2 to 5 and 10 of this document as data: Windows today (every source of each key fact; this document shows the first three), the PC part by part, the groups, the decisions, what cannot be done, the editors' notes |
+| `windows-enhancements/overview.json` | This document's words as data: the owner's request (section 1), Windows today (every source of each key fact; this document shows the first three), the PC part by part, the decisions and what cannot be done (sections 2 to 5), the catalogue page's link (section 8) and the editors' notes (section 10); the groups come from `catalogue.json` |
 | `windows-enhancements/FACTS.md` | Every checked fact, by research area, with the second reviewer's verdict and the source |
 | `windows-enhancements/NOT-ADOPTED.md` | What cannot be done, what was refuted and what was left out, with reasons |
 | `windows-enhancements/MAC-PARITY.md` and `mac-parity.json` | Each Mac catalogue entry and each built Mac task against Windows |

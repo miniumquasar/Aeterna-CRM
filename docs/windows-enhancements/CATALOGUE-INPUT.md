@@ -4,7 +4,7 @@
 
 Using the app by keyboard, mouse, touchpad, touchscreen or pen, with screen readers, contrast themes, Windows text size and the en-GB language settings, plus find on this screen, the Go to box and wording.
 
-40 entries: 1 already there, 14 can build now, 20 needs your ruling, 3 needs new parts, 1 needs signing or a package, 1 not possible. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
+40 entries: 1 already there, 13 can build now, 21 needs your ruling, 3 needs new parts, 1 needs signing or a package, 1 not possible. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
 
 ## Already there (1)
 
@@ -22,7 +22,7 @@ Dates stay day first, money stays in pounds and 'today' follows UK time even on 
 - **Sources:** src/main/index.ts:170-173 · src/renderer/src/components/ui/DateInput.tsx:28 · src/shared/domain/dates.ts:41
 - **Research items:** system-35, look-35
 
-## Can build now (14)
+## Can build now (13)
 
 ### W-248 A key combination that brings the app forward
 
@@ -93,20 +93,6 @@ Staff who raise Text size in Windows' Accessibility settings should already get 
 - **Risk:** At Text size 200% a 1920 x 1080 screen leaves 960 x 540 of room, less than the window's minimum, so part of the window may fall off screen (likewise from about 125% scaling with Text size above 150%); read from Chromium's source, not yet seen on a PC.
 - **Sources:** https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/ui/display/win/screen_win.cc (lines 73-93) · https://developer.chrome.com/release-notes/146 (10 Mar 2026: the text-scale meta tag) · https://support.microsoft.com/en-us/windows/change-the-size-of-text-in-windows-1d5830c3-eee3-8eaa-836b-abcc37d99b9a (no page date)
 - **Research items:** web-6, news2026-28
-
-### W-254 Find on this screen opens folded sections
-
-**Can build now** · every supported PC · leaves today's app as it is · small job · confidence medium
-
-When someone searches a screen with Ctrl+F, text inside a folded section may be found too, and the section would open to show it. It comes with the find bar, which is a separate entry.
-
-- **In AETERNA:** The folded parts of the client file and of Settings, once the find-on-this-screen bar exists.
-- **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · new parts: none; depends on the find-bar entry
-- **Today:** No: nothing in src calls findInPage or uses hidden='until-found' or beforematch. Folds set aria-expanded (18 uses in src/renderer/src, some on menus) and hide with a plain hidden attribute or leave the content out (src/renderer/src/screens/risk/RiskScreenView.tsx:229-230; src/renderer/src/components/charts/Charts.tsx:317-321).
-- **How:** Folded content stays in the page with hidden='until-found' set through a React ref (element.setAttribute, because React 18.3.1 renders hidden as a plain boolean, react-dom.development.js:519) and a beforematch listener that keeps each section's open state in step; found through webContents.findInPage; touches the folding components in src/renderer/src.
-- **Risk:** Whether Electron's webContents.findInPage opens until-found content as Chrome's own find bar does is untested, and keeping folded content in the page costs some memory on old PCs for very long lists.
-- **Sources:** https://developer.chrome.com/docs/css-ui/hidden-until-found (no page date, read 13 Dec 2026: available from Chrome 102) · node_modules/react-dom/cjs/react-dom.development.js:519 (hidden is a boolean property in React 18)
-- **Research items:** gapB-16
 
 ### W-255 Messages stay up as long as Windows asks
 
@@ -220,7 +206,7 @@ Someone who has set Windows to a slower or non-blinking text cursor should alrea
 - **Sources:** Chromium 148.0.7778.280 ui/native_theme/os_settings_provider_win.cc:135-148 · https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow (updated 2026-12-04)
 - **Research items:** gapA-17
 
-## Needs your ruling (20)
+## Needs your ruling (21)
 
 ### W-253 Find a word on this screen
 
@@ -235,6 +221,20 @@ Pressing Ctrl+F would open a small find bar that highlights every match of a wor
 - **Risk:** Find sees only what is drawn, so rows a long list has not put on screen are missed and the bar must say 'on this screen'; Ctrl+F can do only one thing, so the owner chooses between this and the list's search box in the standard-keys entry.
 - **Sources:** node_modules/electron/electron.d.ts:18006, 18533, 17093 · https://developer.chrome.com/release-notes/144 (13 Jan 2026: ::search-text)
 - **Research items:** news2026-23
+
+### W-254 Find on this screen opens folded sections
+
+**Needs your ruling** · every supported PC · leaves today's app as it is · small job · confidence medium
+
+When someone searches a screen with Ctrl+F, text inside a folded section may be found too, and the section would open to show it. It comes with the find bar, W-253, and waits for its ruling.
+
+- **In AETERNA:** The folded parts of the client file and of Settings, once the find-on-this-screen bar exists.
+- **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · new parts: none; needs the find bar, W-253, which is kind C
+- **Today:** No: nothing in src calls findInPage or uses hidden='until-found' or beforematch. Folds set aria-expanded (18 uses in src/renderer/src, some on menus) and hide with a plain hidden attribute or leave the content out (src/renderer/src/screens/risk/RiskScreenView.tsx:229-230; src/renderer/src/components/charts/Charts.tsx:317-321).
+- **How:** Folded content stays in the page with hidden='until-found' set through a React ref (element.setAttribute, because React 18.3.1 renders hidden as a plain boolean, react-dom.development.js:519) and a beforematch listener that keeps each section's open state in step; found through webContents.findInPage; touches the folding components in src/renderer/src.
+- **Risk:** It waits for the owner's ruling on the find bar (W-253). Whether Electron's webContents.findInPage opens until-found content as Chrome's own find bar does is untested, and keeping folded content in the page costs some memory on old PCs for very long lists.
+- **Sources:** https://developer.chrome.com/docs/css-ui/hidden-until-found (no page date, read 13 Dec 2026: available from Chrome 102) · node_modules/react-dom/cjs/react-dom.development.js:519 (hidden is a boolean property in React 18)
+- **Research items:** gapB-16
 
 ### W-263 'Emoji and symbols' in the right-click menu
 
