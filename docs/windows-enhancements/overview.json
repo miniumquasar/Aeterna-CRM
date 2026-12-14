@@ -73,7 +73,7 @@
   {
    "topic": "Copilot+ PCs and NPUs",
    "status": "shipped",
-   "plain": "A Copilot+ PC has an NPU of 40 TOPS or more, 16 GB of memory and 256 GB of storage: Snapdragon X (45 TOPS), Snapdragon X2 Elite (up to 85), Intel Core Ultra 200V (47 to 48) and Core Ultra Series 3 (50, on sale from 27 January 2026), AMD Ryzen AI 400 (up to 60); the Ryzen AI 300 figure could not be checked. The app cannot use the NPU: the web route (WebNN) is not switched on in its engine (its Chrome trial was switched off early on 27 March 2026 and it stays behind a flag), Windows ML and the Windows AI APIs need native code, and Ollama, which the Assistant uses, does not use NPUs. On a Copilot+ PC the app simply runs as on any fast laptop.",
+   "plain": "A Copilot+ PC has an NPU of 40 TOPS or more, 16 GB of memory and 256 GB of storage: Snapdragon X (45 TOPS), Snapdragon X2 Elite (up to 85), Intel Core Ultra 200V (47 to 48) and Core Ultra Series 3 (50, on sale from 27 January 2026), AMD Ryzen AI 400 (up to 60); the Ryzen AI 300 figure could not be checked. The app cannot use the NPU from its own code: the web route (WebNN) is not switched on in its engine (its Chrome trial was switched off early on 27 March 2026 and it stays behind a flag), Windows ML and the Windows AI APIs need native code, and Ollama, which the Assistant uses, does not use NPUs; a model server the person installs, such as Microsoft's Foundry Local, could serve the Assistant from it (W-292). Otherwise, on a Copilot+ PC the app runs as on any fast laptop.",
    "sources": [
     "https://www.microsoft.com/en-us/windows/windows-11-specifications (read 13 Dec 2026)",
     "https://learn.microsoft.com/en-us/windows/ai/npu-devices/ (19 Aug 2026)",
@@ -180,7 +180,7 @@
     "https://blogs.windows.com/windowsdeveloper/2026/05/07/publish-to-microsoft-store-as-a-company-now-with-free-registration-and-faster-onboarding/ (7 May 2026)",
     "https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements (updated 24 Aug 2026)",
     "https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes (updated 12 Oct 2026)",
-    "https://learn.microsoft.com/en-us/windows/apps/develop/windows-integration/microsoft-copilot-key-provider (26 Sep 2026)",
+    "https://learn.microsoft.com/en-us/windows/apps/develop/windows-integration/microsoft-copilot-key-provider (28 Sep 2026)",
     "https://blogs.windows.com/windowsdeveloper/2026/01/22/announcing-winapp-the-windows-app-development-cli/ (22 Jan 2026)",
     "https://raw.githubusercontent.com/microsoft/WinAppCli/main/docs/guides/electron/setup.md (no page date; read 13 Dec 2026)"
    ]
@@ -303,7 +303,7 @@
   {
    "part": "NPU (AI chip)",
    "range": "2018: none. 2026: 45 to 85 TOPS (Snapdragon X 45, Intel Core Ultra Series 3 50, AMD Ryzen AI 400 up to 60, Snapdragon X2 Elite up to 85); a Copilot+ PC needs 40 or more.",
-   "appCanUse": "Nothing. The web route (WebNN) is off in the app's engine (an engine switch could turn it on, unsupported and untested), Windows' own AI needs native code and a packaged app, and Ollama, which runs the Assistant, does not use NPUs."
+   "appCanUse": "Nothing from its own code. The web route (WebNN) is off in the app's engine (an engine switch could turn it on, unsupported and untested), Windows' own AI needs native code and a packaged app, and Ollama, which runs the Assistant, does not use NPUs. A model server the person installs, such as Microsoft's Foundry Local, could use it for the Assistant (W-292)."
   },
   {
    "part": "Memory",
@@ -373,7 +373,7 @@
   {
    "part": "Printers and scanners",
    "range": "2018: a networked laser or multifunction printer with the maker's driver. 2026: driverless (IPP and Mopria) printers and scanners; Windows 11 is planned to prefer its own class driver from 1 July 2026.",
-   "appCanUse": "On Windows the app prints only the recovery and vault sheets, through Windows' print window or to PDF. Driving a scanner needs native code; a watched scan folder avoids that, but it exists only in the Mac version today."
+   "appCanUse": "On Windows the app prints only the recovery and vault sheets, through Windows' print window or to PDF. Driving a USB scanner needs native code or a PowerShell helper, and a network scanner could be driven over eSCL (unproven); a watched scan folder avoids both, but it exists only in the Mac version today."
   },
   {
    "part": "Hosted desktops",
@@ -531,7 +531,7 @@
    "macAnswer": "OD-140 (b): look-and-feel changes only after he has seen the build; the Mac was not asked about following the system accent colour; the Mac research put following the accent colour in its not-possible tier (M-169)"
   }
  ],
- "notPossibleIntro": "As the app is built today: no native code, unsigned and unpackaged. After an item, *In the catalogue* names, with their kinds, the entries that would do what the item describes (*what it would take*) and those that meet the same need another way (*instead*); an item with neither has none. What an entry needs first, such as signing or a package identity, is not listed again: its kind says so (E).",
+ "notPossibleIntro": "As the app is built today: no native code, unsigned and unpackaged. After an item, *In the catalogue* names, with their kinds, the entries that would do what the item describes (*what it would take*) and those that meet the same need another way (*instead*); an item with neither has none. What an entry needs first, such as signing or a package identity, is not listed again: kind E says so, and an entry of kind G says in its own text what it would need.",
  "notPossible": [
   {
    "name": "Windows Hello from the app's own pages",
@@ -587,7 +587,7 @@
   },
   {
    "name": "Opening the app with the Copilot key",
-   "why": "Only packaged (MSIX) and signed apps can be launched by it (Microsoft, 26 Sep 2026).",
+   "why": "Only packaged (MSIX) and signed apps can be launched by it (Microsoft, 28 Sep 2026).",
    "entries": {
     "takes": [
      "W-285"
@@ -601,14 +601,13 @@
    "name": "Receiving shares (being a share target)",
    "why": "Being a share target needs package identity (DEC-W10). Sharing out is another matter: navigator.share is not available in Electron and Electron's ShareMenu is macOS only, so sharing through Windows' Share window needs native helper code.",
    "entries": {
-    "takes": [
-     "W-051"
-    ],
+    "takes": [],
     "instead": [
      "W-041",
      "W-042",
      "W-043",
      "W-048",
+     "W-051",
      "W-075",
      "W-092",
      "W-114"
@@ -616,8 +615,8 @@
    }
   },
   {
-   "name": "App Actions, agent connectors and MCP registration",
-   "why": "All need package identity, and they would let Windows agents act on client data.",
+   "name": "App Actions, and agent connectors (MCP) that Windows agents find by themselves",
+   "why": "App Actions need package identity. An app's MCP server can be registered without it, but Windows agents find it through the On-Device Registry by default only when the app has package identity, and production use needs a certificate from a Trusted Root Program authority. Both would let Windows agents act on client data.",
    "entries": {
     "takes": [
      "W-295"
@@ -757,8 +756,8 @@
    }
   },
   {
-   "name": "Driving a scanner, or Windows' own text recognition, from Electron alone",
-   "why": "Both need helper code outside Electron (for WIA, a PowerShell script shipped with the app or a native add-on), and Windows OCR also needs package identity; a watched scan folder covers the need.",
+   "name": "Driving a USB scanner, or Windows' own text recognition, from Electron alone",
+   "why": "Both need helper code outside Electron (for WIA, a PowerShell script shipped with the app or a native add-on), and Windows OCR also needs package identity. A network scanner is another matter: the main process could drive it over eSCL (unproven), and a watched scan folder covers the need too.",
    "entries": {
     "takes": [
      "W-112",
@@ -949,7 +948,7 @@
   },
   {
    "name": "A useful portable (no-installer) build",
-   "why": "Possible to build (the installed builder has a 'portable' target), but pointless: the database key is sealed to the Windows user, and the data stays on each PC, so a copy carried to another PC would not open the practice's data.",
+   "why": "Possible to build (the installed builder has a 'portable' target), but pointless: the database key is sealed to the Windows user on each PC and the licence is bound to the PC, so a copy carried to another PC would not open the practice's data (the data folder itself can already sit on another drive or a shared folder).",
    "entries": {
     "takes": [],
     "instead": [
