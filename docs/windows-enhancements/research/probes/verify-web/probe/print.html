@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>Print probe</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 20mm;
+  @bottom-center { content: "Page " counter(page) " of " counter(pages); font: 9pt sans-serif; }
+  @top-right { content: "Probe client pack"; font: 9pt sans-serif; }
+}
+section { break-after: page; }
+</style></head><body>
+<h1>First heading</h1><section>One</section>
+<h2>Second heading</h2><section>Two</section>
+<h2>Third heading</h2><section>Three</section>
+</body></html>

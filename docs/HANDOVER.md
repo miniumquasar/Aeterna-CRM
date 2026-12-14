@@ -13,7 +13,7 @@ Earlier that day he had asked for a copy of the full Mac build there, with the W
 | What it is | The Windows version: the integration branch `claude/aeterna-crm-build`, its plan, documents and passes | The Mac version: blocks 9G and 9I and every later Mac-only task |
 | Visibility | Private | Public, with an MIT licence file the owner added (its `package.json` still says `UNLICENSED`); he will make it private later |
 | Its start | This history | `main` at `0cc1c7e`: one snapshot commit of the combined Mac test build (`scratch/mac-preview-9i` at `c6fd096`), with no history |
-| Passes | Its own `docs/PASSES.md`; 365 is the review of OD-144's records | Its own `docs/PASSES.md`, from 366 |
+| Passes | Its own `docs/PASSES.md`; 365 is the review of OD-144's records, 368 the review of the Windows research (14 Dec 2026, pass 368, R1-14; was "365 is the review of OD-144's records") | Its own `docs/PASSES.md`: 366 and 367, continuing this log's numbers (14 Dec 2026, pass 368, R1-14; was "from 366") |
 
 - **What moves there:** blocks 9G and 9I and their Close (9G's P9.61 to P9.68c, with P9.62c to P9.68g, were built and ticked here on `chore/merge-9g`, passes 348 to 353, and the snapshot there holds them ticked); P9.69, the Mac Installer pass on the owner's M4 Max (A15's Mac half); the Mac test builds; P9.77b;
   the splits of the eleven files the combined Mac work made too long for the size ratchet (P4.17); and every later Mac-only task.
@@ -38,12 +38,32 @@ Earlier that day he had asked for a copy of the full Mac build there, with the W
   (from 13 December 2026, OD-144), public for now, the Mac version, which never takes anything from the first's history or its `recovered-from-claude-chat/` folder.
   Treat both as if public:". `<owner>` is the account both files name today; the rest of the paragraph stays as it is.
 
+## Windows enhancements (from 13 December 2026)
+
+On 13 December 2026 the owner asked for the Windows version what the research of 10 December gave the Mac: "like mac research do a windows based hardware and software enhancement and animation and other features and keep all the research findings on windows repository so that the development can carried from there."
+
+- **Where it is:** `docs/WINDOWS-ENHANCEMENTS.md` is the way in. The folder `docs/windows-enhancements/` holds the catalogue (`catalogue.json`, rendered as `CATALOGUE.md` and one file per group),
+  every checked fact (`FACTS.md`), what was ruled out (`NOT-ADOPTED.md`), the comparison with the Mac (`MAC-PARITY.md`), what each research area returned (`research/`) and the probes it ran (`research/probes/`).
+  `python3 -I docs/windows-enhancements/render.py` renders the Markdown, `WINDOWS-ENHANCEMENTS.md` included, from the JSON; `--check` fails when any of it disagrees.
+- **What it found:** 366 enhancements, W-001 to W-366, in 16 groups: 6 the Windows version already has (A), 96 that can be built now (B), 213 that need the owner's ruling (C), 27 that need new parts (D), 8 that need signing or a package (E), 7 that need special hardware (F) and 9 that cannot or should not be done (G). W-366 was added on review (pass 368).
+- **Nothing is built.** No task is filed and no code has changed. OD-145 (`06_Plan.md`) holds the choice of entries and the owner's twelve questions, DEC-W1 to DEC-W12; the plan's *Parked* table has its row.
+- **How to carry on:** `WINDOWS-ENHANCEMENTS.md` §8. Record the owner's answers as owner decisions; check each chosen entry again against its sources and the code;
+  design a block the way 9G was designed (P9.60), with its entry in `01_PRD.md`; set `plannedAs` on the entry and run `python3 -I docs/windows-enhancements/render.py` (then `--check`) in the same commit;
+  build on branches; and prove on a real Windows PC what Linux cannot show.
+- **The Mac:** `MAC-PARITY.md` sets each Mac catalogue entry and each built Mac task against Windows. A Windows task may read the Mac code (in `Aeterna-CRM-MAC`, and on the unmerged 9G and 9I branches here),
+  but writes and tests its own on a branch here (OD-144 (2); how a both-platform fix travels awaits the owner, OD-144 (3), `WINDOWS-ENHANCEMENTS.md` §10, *Conflicts between areas* (5)).
+- **Checked:** the research areas each had a second reviewer; the research and its records were reviewed as pass 368 (`PASSES.md`) and repaired on the same branch. Nothing was run on a Windows PC.
+- (14 Dec 2026, pass 368, R1-6 to R1-8, R3-2, R4-5.) Was: "and what each research area returned (`research/`)", "`python3 docs/windows-enhancements/render.py` renders the Markdown from the JSON; `--check` fails when they disagree",
+  "365 enhancements, W-001 to W-365, … 99 that can be built now (B), 209 that need the owner's ruling (C)", "design a block the way 9G was designed (P9.60); set `plannedAs` on the entry; build on branches",
+  "but writes and tests its own on a branch here (OD-144)" and "the records were reviewed as pass 368".
+
 ## Where the build stands (7 December 2026)
 
-- **Since 7 December** (13 Dec 2026): the integration branch is at `9930b14`, the app's code still as at `929ee82`. Only documents were merged after `dec03bc`, with `--no-ff` and no *Full check*:
-  P9.60 and block 9G filed (`28392e8`), then OD-133 to OD-140 recorded. Pushed and unmerged: `fix/key-and-temp-store` (OD-141 (b)), which merges here once OD-134 lets a *Full check* pass;
-  and the Mac branches (`chore/merge-9g` with 9G's five lanes, `feat/mac-touch-id` and the seven 9I branches), which never merge here (OD-144, *Two repositories*). Passes 348 to 364 are recorded on those branches; 365 is the review of OD-144's records.
+- **Since 7 December** (13 Dec 2026): the integration branch is past `575f8d6`, the app's code still as at `929ee82`. Only documents were merged after `dec03bc`, with `--no-ff` and no *Full check*:
+  P9.60 and block 9G filed (`28392e8`), then OD-133 to OD-140 recorded, then OD-144 (`docs/od-144-mac-repo`, pass 365, merged as `575f8d6`), then the Windows enhancements research (`docs/windows-enhancements`, OD-145, pass 368). Pushed and unmerged: `fix/key-and-temp-store` (OD-141 (b)), which merges here once OD-134 lets a *Full check* pass;
+  and the Mac branches (`chore/merge-9g` with 9G's five lanes, `feat/mac-touch-id` and the seven 9I branches), which never merge here (OD-144, *Two repositories*). Passes 348 to 364 are recorded on those branches; 365 is the review of OD-144's records, and 368 the review of the Windows research.
   (13 Dec 2026, pass 365, F3, F4.) Was: "(`chore/merge-9g`, `feat/mac-touch-id` and the six 9I branches)" and "365 records OD-144".
+  (14 Dec 2026, pass 368, R1-5, R1-14.) Was: "the integration branch is at `9930b14`", "then OD-133 to OD-140 recorded." and "365 is the review of OD-144's records."
 - **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `929ee82` (P1.16r), on `fix/p1-16m-close`, from `43f29d3`, merged with its *Full check*, pass 346,
   straight after this writing; the next batch's records name that merge, as pass 345 named `43f29d3`.
   (7 Dec 2026, pass 345's repair.) Was: "The app's code is as at `1e55ade` (P1.16p), on `ci/full-check-audits`, merged with its *Full check*, pass 344, straight after this writing."
@@ -193,7 +213,8 @@ Earlier that day he had asked for a copy of the full Mac build there, with the W
 | A fixed exceljs release (OD-134, the owner's choice on 11 Dec 2026) | Every merge that needs a *Full check*; first `fix/key-and-temp-store` (OD-141 (b)). (13 Dec 2026, OD-144.) Was: "first, block 9G's `chore/merge-9g` (at `991ba2e`, finished and pushed; pass 353 records its failing Full check)"; 9G's Close is now Aeterna-CRM-MAC's | exceljs released with unzipper 0.12.4 or later; then the Full check again and `fix/key-and-temp-store`'s merge. (13 Dec 2026, OD-144.) Was: "then the Full check again, both builds, and 9G's merge and audit". If none comes, the owner's other choices stand open: an npm override of unzipper, or replacing exceljs. (13 Dec 2026, pass 365, F9.) Merged after OD-144's records, `fix/key-and-temp-store` stops on `docs/06_Plan.md` and `docs/PASSES.md` (`git merge-tree`): both add a decision row after OD-140 and both rewrite the plan header's last pass and the PASSES last-pass line. Its Close resolves them: OD-141 goes before OD-144, and the last-pass text keeps both branches' passes |
 | The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*). (13 Dec 2026, OD-144.) Now waits in Aeterna-CRM-MAC, which builds and records P9.69 |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E, 9F and 9H, Phase 10's host (none filed); 9G has it (OD-132) | His yes, recorded under OD-113. (9 Dec 2026.) Was: "9C, the cloud gate, 9E onward, Phase 10's host (none filed)" |
-| OD-123, OD-125 to OD-130 and OD-133 | Nothing waits on them (on OD-133, only the parked Touch ID row) | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them" |
+| OD-123 and OD-125 to OD-130 | Nothing waits on them | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them". (14 Dec 2026, pass 368, R1-4.) Was: "OD-123, OD-125 to OD-130 and OD-133" and "Nothing waits on them (on OD-133, only the parked Touch ID row)"; the owner decided OD-133 on 11 Dec 2026, (b) |
+| OD-145, the Windows enhancements | No task; every entry of `docs/windows-enhancements/catalogue.json` and the parked *Windows enhancements* row | His answers to DEC-W1 to DEC-W12 and his choice of entries, recorded as rows of their own (`WINDOWS-ENHANCEMENTS.md` §4, §8). (14 Dec 2026, pass 368, R1-3, R4-2.) |
 | GitHub's billing, or the owner's Windows PC (OD-131) | Runs on GitHub: the installer and release CI (P4.31, P4.32), *Windows acceptance*, P8.96 | The payment fixed, or the checks and `npm run dist:win` on his PC (`RELEASING.md` §2) |
 | A19, partly done: the share link deleted (6 December) | No task; a possible breach report for the practice | The owner's check of the conversation and of the release-plan artifact's sharing, recorded (`06_Plan.md`, A19) |
 | A20, the repository's settings | No task yet; the `release` environment's code task is filed once it exists | Dependabot alerts and *Keep my email addresses private* now; the rest only with a paid plan or a public repository (`06_Plan.md`, A20) |
@@ -254,7 +275,8 @@ The open stage steps (*Build order* → *Owner actions and stage steps*):
 What follows is the record of 9 to 11 December; this repository never merges its lanes or `chore/merge-9g`.
 
 On 9 December 2026 the owner wrote: "keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements", then "This is a m4 max macbook, recognise this macbook".
-OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Touch ID on the Mac, is open (`06_Plan.md`, *Owner decisions needed*).
+OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Touch ID on the Mac, was open then, and the owner decided it on 11 Dec 2026, (b) (`06_Plan.md`, *Owner decisions needed*).
+(14 Dec 2026, pass 368, R1-4.) Was: "OD-133, Touch ID on the Mac, is open".
 
 - **What 9G is:** one app for Apple silicon (arm64), with no Intel and no universal build, signed ad hoc until A13. It recognises the Mac and its displays at run time through Electron
   (`screen.getAllDisplays()`, `screen.getDisplayNearestPoint()`, `process.getSystemVersion()`), never through a table of models: the owner's MacBook Pro with M4 Max,
@@ -296,9 +318,9 @@ OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Tou
   the session sends him." and "No session downloads, builds or runs a signing tool, or runs a Mac binary."
 - **What the owner does for 9G:** take the app one of those two ways; on a downloaded copy's first open, System Settings → Privacy & Security → Open Anyway, once; after each update, Always Allow
   when macOS asks for "AETERNA CRM Safe Storage" (denying it locks the database until its recovery sheet is used); allow notifications and say whether they appear; run P9.69's checklist
-  on the built-in panel and the Pro Display XDR; send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; OD-133 when he chooses.
+  on the built-in panel and the Pro Display XDR; send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; OD-133 is decided, (b) (11 Dec 2026).
   Optional, and his decision alone: allow a signing tool in a Claude Code session's permissions on the Mac if he wants that session to run `npm run dist:mac`, which signs;
-  until then, that build and the tarball's `codesign` step stay his (9 Dec 2026, pass 347, R1).
+  until then, that build and the tarball's `codesign` step stay his (9 Dec 2026, pass 347, R1). (14 Dec 2026, pass 368, R1-4.) Was: "OD-133 when he chooses".
 - **Drift in `CLAUDE.md` and `.cursorrules`:** neither has P9.40d's 9D wording. P9.40d's commit `3aeee38` widened their third exception to 9D ("decided by the owner on 16 November 2026 and widened on 24 November 2026"),
   but merge `c7ee19a` (parents `224af34` and `a1f43ce`, 2 December) took `224af34`'s side, which lacks it; `a1f43ce` has it (`git show a1f43ce:CLAUDE.md`, `git show a1f43ce:.cursorrules`), and so does `3aeee38`;
   `dec03bc` lacks it in both. No agent edits either file: the main session prepares the patch from `a1f43ce`'s text for the owner to apply or approve. The drift changes nothing for 9G:
@@ -324,8 +346,9 @@ Each open question, and where it is recorded:
 - OD-125 to OD-129 were raised by the audit of 6 December 2026 at `5420433` (pass 325), and OD-130 by the public-exposure audit (pass 331).
   Nothing waits on any of them; until he answers, the app works as built and the folder stays.
   Since pass 329 each is named as open in the documents its row gives under *Record in*, and OD-128 and OD-129 cite `04_TRD.md` §10.4 and US-BAK-02 as what asks for them.
-- **OD-133**, Touch ID on the Mac (9 December 2026, from 9G's design): whether it may unlock the app after the idle lock, or also confirm a partner's action, and how it falls back to the password.
-  The row recommends (a), not now, until A13, because an ad hoc signature changes with every build. Nothing waits on it; the parked Touch ID row in `06_Plan.md` waits for his answer.
+- **OD-145**, the Windows enhancements (13 December 2026, from the research he asked for that day): which of the 366 entries are built, and DEC-W1 to DEC-W12, each with its options,
+  the session's recommendation and the answer he gave the same kind of question for the Mac (`WINDOWS-ENHANCEMENTS.md` §4). Nothing waits on it but the parked *Windows enhancements* row; no task is filed until he answers.
+  (14 Dec 2026, pass 368, R1-3, R1-4, R4-2.) Was: a bullet for OD-133, "Touch ID on the Mac (9 December 2026, from 9G's design): … the parked Touch ID row in `06_Plan.md` waits for his answer."; the owner decided OD-133 on 11 Dec 2026, (b).
 
 ## The public interval (6 December 2026)
 
@@ -564,9 +587,10 @@ Merged on 7 December with pass 341's records, documents only: `fix/local-checks-
 `ci/local-checks-semgrep` is no longer checked out in any worktree (7 Dec 2026).
 `p4-b` now holds `ci/full-check-audits`, merged on 7 December after pass 344, so safe to delete, on GitHub and here (not deleted). (7 Dec 2026, merged.) Was: "not yet merged".
 
-**Decisions.** Every decision-table row but OD-123, OD-125 to OD-130 and OD-133 is decided (*Questions for the owner*).
+**Decisions.** Every decision-table row but OD-123, OD-125 to OD-130 and OD-145 is decided (*Questions for the owner*).
 OD-54 was signed off on 23 November 2026 (A17), the owner said yes to block 9D on 24 November 2026 (OD-113), and to block 9G on 9 December 2026 (OD-132).
 (9 Dec 2026, pass 347, R3.) Was: "Every decision-table row but OD-123 and OD-125 to OD-130 is decided" and "and the owner said yes to block 9D on 24 November 2026 (OD-113)."
+(14 Dec 2026, pass 368, R1-2, R4-2.) Was: "Every decision-table row but OD-123, OD-125 to OD-130 and OD-133 is decided"
 
 ## Loose ends
 

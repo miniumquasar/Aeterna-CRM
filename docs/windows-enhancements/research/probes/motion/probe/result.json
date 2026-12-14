@@ -1,0 +1,643 @@
+{
+ "versions": {
+  "electron": "42.11.18",
+  "chrome": "148.0.7778.280",
+  "node": "24.19.0",
+  "v8": "14.8.178.38-electron.0"
+ },
+ "platform": "linux",
+ "animationSettings": {
+  "shouldRenderRichAnimation": true,
+  "scrollAnimationsEnabledBySystem": true,
+  "prefersReducedMotion": false
+ },
+ "nativeTheme": {
+  "prefersReducedTransparency": false,
+  "shouldUseDarkColors": false
+ },
+ "power": {
+  "isOnBatteryPower": false
+ },
+ "display": {
+  "displayFrequency": 0,
+  "colorDepth": 24,
+  "depthPerComponent": 8,
+  "scaleFactor": 1,
+  "size": {
+   "width": 3840,
+   "height": 2160
+  }
+ },
+ "sessionEnv": {
+  "SESSIONNAME": null
+ },
+ "gpuFeatureStatus": {
+  "2d_canvas": "unavailable_software",
+  "direct_rendering_display_compositor": "disabled_off_ok",
+  "gpu_compositing": "disabled_software",
+  "multiple_raster_threads": "enabled_on",
+  "opengl": "unavailable_off",
+  "rasterization": "unavailable_off",
+  "raw_draw": "disabled_off_ok",
+  "skia_graphite": "disabled_off",
+  "trees_in_viz": "disabled_off",
+  "video_decode": "unavailable_off",
+  "video_encode": "disabled_software",
+  "vulkan": "disabled_off",
+  "webgl": "unavailable_off",
+  "webgpu": "unavailable_software",
+  "webgpu_on_vk_via_gl_interop": "disabled_off",
+  "webnn": "disabled_off"
+ },
+ "hardwareAcceleration": true,
+ "gpuInfoBasic": {
+  "gpuDevice": [
+   {
+    "active": false,
+    "deviceId": 0,
+    "gpuPreference": 0,
+    "vendorId": 0
+   }
+  ],
+  "auxAttributes": {}
+ },
+ "renderer": {
+  "secureContext": true,
+  "api": {
+   "documentStartViewTransition": "function",
+   "elementStartViewTransition": "function",
+   "activeViewTransition": true,
+   "moveBefore": "function",
+   "schedulerYield": "function",
+   "getBattery": "function",
+   "onscrollend": true,
+   "onscrollsnapchange": true,
+   "elementAnimate": "function",
+   "scrollTimeline": "function",
+   "viewTimeline": "function",
+   "popover": true,
+   "supportedEntryTypes": [
+    "element",
+    "event",
+    "first-input",
+    "largest-contentful-paint",
+    "layout-shift",
+    "long-animation-frame",
+    "longtask",
+    "mark",
+    "measure",
+    "navigation",
+    "paint",
+    "resource",
+    "visibility-state"
+   ]
+  },
+  "css": {
+   "view-transition-name: match-element": true,
+   "view-transition-name: auto": false,
+   "view-transition-class: card": true,
+   "view-transition-group: nearest": true,
+   "view-transition-scope: all": true,
+   "view-transition-scope: auto": false,
+   "animation-timeline: scroll()": true,
+   "animation-timeline: view()": true,
+   "animation-range: entry 0% cover 30%": true,
+   "timeline-scope: --x": true,
+   "animation-trigger: view() play-forwards": false,
+   "timeline-trigger: --t view()": true,
+   "transition-behavior: allow-discrete": true,
+   "overlay: auto": true,
+   "interpolate-size: allow-keywords": true,
+   "height: calc-size(auto, size)": true,
+   "transition-timing-function: linear(0, 0.5 50%, 1)": true,
+   "translate: 10px 0": true,
+   "scale: 0.98": true,
+   "offset-path: ray(45deg)": true,
+   "content-visibility: auto": true,
+   "contain-intrinsic-size: auto 44px": true,
+   "transition-delay: calc(sibling-index() * 20ms)": true,
+   "container-type: scroll-state": true,
+   "animation-composition: add": true,
+   "scroll-snap-type: x mandatory": true,
+   "overscroll-behavior: contain": true,
+   "position-anchor: --a": true,
+   "corner-shape: squircle": true,
+   "backdrop-filter: blur(4px)": true,
+   "scrollbar-gutter: stable": true,
+   "dynamic-range-limit: standard": true,
+   "text-box: trim-both cap alphabetic": true,
+   "selector(:active-view-transition-type(route))": true,
+   "selector(::view-transition-group-children(x))": true,
+   "selector(:popover-open)": true,
+   "selector(::scroll-marker)": true,
+   "at-rule(@starting-style)": true,
+   "at-rule(@view-transition)": true,
+   "at-rule(@property)": true,
+   "at-rule(@position-try)": true
+  },
+  "media": {
+   "(prefers-reduced-motion: reduce)": false,
+   "(prefers-reduced-transparency: reduce)": false,
+   "(update: fast)": true,
+   "(update: slow)": false,
+   "(dynamic-range: high)": false,
+   "(prefers-contrast: more)": false,
+   "(forced-colors: active)": false,
+   "(monochrome)": false,
+   "(hover: hover)": true,
+   "(pointer: fine)": true,
+   "(any-pointer: coarse)": false,
+   "(color-gamut: p3)": false
+  },
+  "screen": {
+   "colorDepth": 24,
+   "pixelDepth": 24,
+   "dpr": 1
+  },
+  "battery": {
+   "charging": true,
+   "level": 1,
+   "chargingTime": 0,
+   "dischargingTime": null
+  },
+  "cadenceAtRest": {
+   "n": 60,
+   "avg": 16.93,
+   "p50": 16.7,
+   "p95": 16.8,
+   "max": 50
+  },
+  "loaf": {
+   "blockedFor": [
+    20,
+    35,
+    60,
+    120
+   ],
+   "entries": [
+    {
+     "duration": 71,
+     "blocking": 10,
+     "scripts": 1,
+     "hasStyleDuration": false
+    },
+    {
+     "duration": 123,
+     "blocking": 70,
+     "scripts": 1,
+     "hasStyleDuration": false
+    }
+   ],
+   "keys": [
+    "name",
+    "entryType",
+    "startTime",
+    "duration",
+    "paintTime",
+    "presentationTime",
+    "renderStart",
+    "styleAndLayoutStart",
+    "firstUIEventTimestamp",
+    "blockingDuration",
+    "scripts"
+   ]
+  },
+  "interpolateSize": {
+   "animations": [
+    "height"
+   ]
+  },
+  "startingStyle": {
+   "animations": [
+    "opacity",
+    "translate"
+   ]
+  },
+  "vt": {
+   "groupBackdropFilter": "blur(20px) saturate(1.5)",
+   "groupWidth": "1078px",
+   "rootOldAnimDuration": "0.18s",
+   "typesDuring": [
+    "route"
+   ],
+   "matchesTypeSelector": true,
+   "pseudoAnimations": [
+    "::view-transition-group(root) -ua-view-transition-group-anim-root 250",
+    "::view-transition-group(panel) -ua-view-transition-group-anim-panel 250",
+    "::view-transition-new(root) -ua-view-transition-fade-in 180",
+    "::view-transition-new(root) -ua-mix-blend-mode-plus-lighter 180",
+    "::view-transition-old(root) -ua-view-transition-fade-out 180",
+    "::view-transition-old(root) -ua-mix-blend-mode-plus-lighter 180",
+    "::view-transition-new(panel) -ua-view-transition-fade-in 250",
+    "::view-transition-new(panel) -ua-mix-blend-mode-plus-lighter 250",
+    "::view-transition-old(panel) -ua-view-transition-fade-out 250",
+    "::view-transition-old(panel) -ua-mix-blend-mode-plus-lighter 250"
+   ],
+   "readyToFinishedMs": 478,
+   "scopedPseudoOwner": [
+    "side ::view-transition-group(root)",
+    "side ::view-transition-new(root)",
+    "side ::view-transition-new(root)",
+    "side ::view-transition-old(root)",
+    "side ::view-transition-old(root)"
+   ],
+   "scopedMs": 456
+  },
+  "visibleCounts": {
+   "visibility": "visible",
+   "rafs": 36,
+   "animationIterations": 6,
+   "cssAnimTimeAdvancedMs": 600
+  },
+  "hiddenCounts": {
+   "visibility": "hidden",
+   "rafs": 0,
+   "animationIterations": 0,
+   "cssAnimTimeAdvancedMs": 0
+  },
+  "hiddenVT": "skipped: InvalidStateError",
+  "shownAgainCounts": {
+   "visibility": "visible",
+   "rafs": 24,
+   "animationIterations": 4,
+   "cssAnimTimeAdvancedMs": 400
+  },
+  "minimisedCounts": {
+   "isMinimized": false,
+   "visibility": "visible",
+   "rafs": 36,
+   "animationIterations": 6,
+   "cssAnimTimeAdvancedMs": 600
+  },
+  "blur": {
+   "1360x860": {
+    "asked": [
+     1360,
+     860
+    ],
+    "got": [
+     1360,
+     860
+    ],
+    "blur0": {
+     "dialogOver": {
+      "n": 26,
+      "avg": 30.28,
+      "p50": 33.3,
+      "p95": 33.4,
+      "max": 33.5
+     },
+     "movingUnder": {
+      "n": 29,
+      "avg": 28.22,
+      "p50": 33.3,
+      "p95": 33.4,
+      "max": 33.4
+     },
+     "still": {
+      "n": 25,
+      "avg": 16.58,
+      "p50": 16.7,
+      "p95": 16.7,
+      "max": 16.7
+     }
+    },
+    "blur10": {
+     "dialogOver": {
+      "n": 17,
+      "avg": 47.89,
+      "p50": 50,
+      "p95": 66.7,
+      "max": 66.7
+     },
+     "movingUnder": {
+      "n": 20,
+      "avg": 41.25,
+      "p50": 49.9,
+      "p95": 66.6,
+      "max": 66.6
+     },
+     "still": {
+      "n": 23,
+      "avg": 17.49,
+      "p50": 16.7,
+      "p95": 16.7,
+      "max": 35.6
+     }
+    },
+    "blur20": {
+     "dialogOver": {
+      "n": 16,
+      "avg": 50.94,
+      "p50": 50,
+      "p95": 66.7,
+      "max": 66.7
+     },
+     "movingUnder": {
+      "n": 19,
+      "avg": 43.7,
+      "p50": 50,
+      "p95": 66.7,
+      "max": 66.7
+     },
+     "still": {
+      "n": 25,
+      "avg": 16.4,
+      "p50": 16.7,
+      "p95": 16.7,
+      "max": 16.8
+     }
+    },
+    "blur28": {
+     "dialogOver": {
+      "n": 16,
+      "avg": 51.98,
+      "p50": 50,
+      "p95": 66.7,
+      "max": 66.7
+     },
+     "movingUnder": {
+      "n": 18,
+      "avg": 44.47,
+      "p50": 50,
+      "p95": 66.7,
+      "max": 66.7
+     },
+     "still": {
+      "n": 25,
+      "avg": 16.3,
+      "p50": 16.7,
+      "p95": 16.8,
+      "max": 16.8
+     }
+    }
+   },
+   "1920x1080": {
+    "asked": [
+     1920,
+     1080
+    ],
+    "got": [
+     1920,
+     1080
+    ],
+    "blur0": {
+     "dialogOver": {
+      "n": 16,
+      "avg": 51.86,
+      "p50": 50,
+      "p95": 116.7,
+      "max": 116.7
+     },
+     "movingUnder": {
+      "n": 16,
+      "avg": 50.72,
+      "p50": 50,
+      "p95": 66.7,
+      "max": 66.7
+     },
+     "still": {
+      "n": 25,
+      "avg": 16.49,
+      "p50": 16.7,
+      "p95": 16.7,
+      "max": 16.7
+     }
+    },
+    "blur10": {
+     "dialogOver": {
+      "n": 10,
+      "avg": 81.48,
+      "p50": 83.4,
+      "p95": 100,
+      "max": 100
+     },
+     "movingUnder": {
+      "n": 12,
+      "avg": 68.55,
+      "p50": 66.7,
+      "p95": 100,
+      "max": 100
+     },
+     "still": {
+      "n": 22,
+      "avg": 18.3,
+      "p50": 16.7,
+      "p95": 16.8,
+      "max": 52.7
+     }
+    },
+    "blur20": {
+     "dialogOver": {
+      "n": 10,
+      "avg": 79.85,
+      "p50": 83.4,
+      "p95": 100,
+      "max": 100
+     },
+     "movingUnder": {
+      "n": 11,
+      "avg": 77.55,
+      "p50": 83.3,
+      "p95": 150,
+      "max": 150
+     },
+     "still": {
+      "n": 21,
+      "avg": 19.15,
+      "p50": 16.7,
+      "p95": 16.8,
+      "max": 68.7
+     }
+    },
+    "blur28": {
+     "dialogOver": {
+      "n": 10,
+      "avg": 88.19,
+      "p50": 100,
+      "p95": 100,
+      "max": 100
+     },
+     "movingUnder": {
+      "n": 11,
+      "avg": 74.93,
+      "p50": 83.3,
+      "p95": 100,
+      "max": 100
+     },
+     "still": {
+      "n": 21,
+      "avg": 19.34,
+      "p50": 16.7,
+      "p95": 16.8,
+      "max": 72.9
+     }
+    }
+   },
+   "3840x2160": {
+    "asked": [
+     3840,
+     2160
+    ],
+    "got": [
+     3840,
+     2160
+    ],
+    "blur0": {
+     "dialogOver": {
+      "n": 4,
+      "avg": 224.05,
+      "p50": 216.8,
+      "p95": 266.6,
+      "max": 266.6
+     },
+     "movingUnder": {
+      "n": 6,
+      "avg": 156.28,
+      "p50": 200.1,
+      "p95": 233.2,
+      "max": 233.2
+     },
+     "still": {
+      "n": 5,
+      "avg": 79.76,
+      "p50": 16.7,
+      "p95": 233.4,
+      "max": 233.4
+     }
+    },
+    "blur10": {
+     "dialogOver": {
+      "n": 3,
+      "avg": 310.4,
+      "p50": 333.3,
+      "p95": 366.6,
+      "max": 366.6
+     },
+     "movingUnder": {
+      "n": 3,
+      "avg": 320.77,
+      "p50": 349.9,
+      "p95": 383.3,
+      "max": 383.3
+     },
+     "still": {
+      "n": 9,
+      "avg": 45.43,
+      "p50": 16.7,
+      "p95": 275.6,
+      "max": 275.6
+     }
+    },
+    "blur20": {
+     "dialogOver": {
+      "n": 3,
+      "avg": 327.17,
+      "p50": 349.9,
+      "p95": 383.4,
+      "max": 383.4
+     },
+     "movingUnder": {
+      "n": 3,
+      "avg": 310.6,
+      "p50": 333.3,
+      "p95": 350,
+      "max": 350
+     },
+     "still": {
+      "n": 2,
+      "avg": 325.5,
+      "p50": 400,
+      "p95": 400,
+      "max": 400
+     }
+    },
+    "blur28": {
+     "dialogOver": {
+      "n": 3,
+      "avg": 338.5,
+      "p50": 366.7,
+      "p95": 383.25,
+      "max": 383.25
+     },
+     "movingUnder": {
+      "n": 3,
+      "avg": 302.1,
+      "p50": 333.3,
+      "p95": 366.65,
+      "max": 366.65
+     },
+     "still": {
+      "n": 8,
+      "avg": 50.56,
+      "p50": 16.7,
+      "p95": 287.88,
+      "max": 287.88
+     }
+    }
+   }
+  },
+  "table": {
+   "table-500": {
+    "buildMs": 11,
+    "styleLayoutMs": 84,
+    "scrollHeight": 23000
+   },
+   "table-cv-500": {
+    "buildMs": 10,
+    "styleLayoutMs": 56,
+    "scrollHeight": 23000
+   },
+   "div-500": {
+    "buildMs": 9,
+    "styleLayoutMs": 62,
+    "scrollHeight": 22002
+   },
+   "div-cv-500": {
+    "buildMs": 12,
+    "styleLayoutMs": 7,
+    "scrollHeight": 22000
+   },
+   "table-2000": {
+    "buildMs": 36,
+    "styleLayoutMs": 188,
+    "scrollHeight": 92000
+   },
+   "table-cv-2000": {
+    "buildMs": 27,
+    "styleLayoutMs": 147,
+    "scrollHeight": 92000
+   },
+   "div-2000": {
+    "buildMs": 23,
+    "styleLayoutMs": 210,
+    "scrollHeight": 88002
+   },
+   "div-cv-2000": {
+    "buildMs": 28,
+    "styleLayoutMs": 27,
+    "scrollHeight": 88000
+   },
+   "table-5000": {
+    "buildMs": 56,
+    "styleLayoutMs": 417,
+    "scrollHeight": 230000
+   },
+   "table-cv-5000": {
+    "buildMs": 84,
+    "styleLayoutMs": 535,
+    "scrollHeight": 230000
+   },
+   "div-5000": {
+    "buildMs": 52,
+    "styleLayoutMs": 431,
+    "scrollHeight": 220002
+   },
+   "div-cv-5000": {
+    "buildMs": 60,
+    "styleLayoutMs": 52,
+    "scrollHeight": 220000
+   }
+  }
+ }
+}

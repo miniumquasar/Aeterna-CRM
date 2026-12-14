@@ -1,0 +1,275 @@
+{
+ "versions": {
+  "node": "24.19.0",
+  "acorn": "8.17.0",
+  "ada": "3.4.4",
+  "amaro": "1.1.10",
+  "ares": "1.34.6",
+  "brotli": "1.2.0",
+  "cldr": "48.0",
+  "icu": "78.2",
+  "llhttp": "9.4.3",
+  "merve": "1.2.2",
+  "modules": "146",
+  "napi": "10",
+  "nbytes": "0.1.4",
+  "ncrypto": "0.0.1",
+  "nghttp2": "1.69.0",
+  "nghttp3": "",
+  "ngtcp2": "",
+  "openssl": "0.0.0",
+  "simdjson": "4.6.4",
+  "simdutf": "7.7.0",
+  "sqlite": "3.53.3",
+  "tz": "2025c",
+  "undici": "7.29.0",
+  "unicode": "17.0",
+  "uv": "1.52.1",
+  "uvwasi": "0.0.23",
+  "v8": "14.8.178.38-electron.0",
+  "zlib": "1.3.2.1-motley",
+  "zstd": "1.6.0",
+  "electron": "42.11.18",
+  "chrome": "148.0.7778.280"
+ },
+ "gpuFeatureStatus": {
+  "2d_canvas": "disabled_software",
+  "direct_rendering_display_compositor": "disabled_off_ok",
+  "gpu_compositing": "disabled_software",
+  "multiple_raster_threads": "enabled_on",
+  "opengl": "disabled_off",
+  "rasterization": "disabled_software",
+  "raw_draw": "disabled_off_ok",
+  "skia_graphite": "disabled_off",
+  "trees_in_viz": "disabled_off",
+  "video_decode": "disabled_software",
+  "video_encode": "disabled_software",
+  "vulkan": "disabled_off",
+  "webgl": "disabled_off",
+  "webgpu": "disabled_off",
+  "webgpu_on_vk_via_gl_interop": "disabled_off",
+  "webnn": "disabled_off"
+ },
+ "page": {
+  "css": {
+   "anchor-name": true,
+   "position-try-fallbacks": true,
+   "position-area": true,
+   "field-sizing": true,
+   "appearance: base-select": true,
+   "container-type: scroll-state": true,
+   "text-wrap: pretty": true,
+   "text-box-trim": true,
+   "text-box-edge": true,
+   "content-visibility": true,
+   "contain-intrinsic-size auto": true,
+   "dynamic-range-limit standard": true,
+   "color(rec2100-pq)": false,
+   "color(rec2100-linear)": false,
+   "color-hdr()": false,
+   "color(display-p3)": true,
+   "oklch": true,
+   "scrollbar-color": true,
+   "scrollbar-width thin": true,
+   "AccentColor": false,
+   "forced-color-adjust": true,
+   "touch-action: handwriting": false,
+   "touch-action: manipulation": true,
+   "font-smooth": false,
+   "overscroll-behavior": true,
+   "interpolate-size": true,
+   "view-transition-name": true,
+   "@page margin box (selector)": true,
+   "text-size-adjust": true,
+   "zoom": true
+  },
+  "media": {
+   "forcedColors": {
+    "media": "(forced-colors: active)",
+    "matches": false
+   },
+   "prefersContrastMore": {
+    "media": "(prefers-contrast: more)",
+    "matches": false
+   },
+   "prefersContrastCustom": {
+    "media": "(prefers-contrast: custom)",
+    "matches": false
+   },
+   "invertedColors": {
+    "media": "(inverted-colors: none)",
+    "matches": false
+   },
+   "dynamicRangeHigh": {
+    "media": "(dynamic-range: high)",
+    "matches": false
+   },
+   "videoDynamicRange": {
+    "media": "(video-dynamic-range: high)",
+    "matches": false
+   },
+   "colorGamutP3": {
+    "media": "(color-gamut: p3)",
+    "matches": false
+   },
+   "anyPointerCoarse": {
+    "media": "(any-pointer: coarse)",
+    "matches": false
+   },
+   "hover": {
+    "media": "(hover: hover)",
+    "matches": true
+   },
+   "wco": {
+    "media": "(display-mode: window-controls-overlay)",
+    "matches": false
+   },
+   "reducedTransparency": {
+    "media": "(prefers-reduced-transparency: reduce)",
+    "matches": false
+   },
+   "reducedData": {
+    "media": "(prefers-reduced-data: reduce)",
+    "matches": false
+   },
+   "update": {
+    "media": "(update: fast)",
+    "matches": true
+   }
+  },
+  "globals": {
+   "share": false,
+   "canShare": false,
+   "ml": false,
+   "LanguageModel": "function",
+   "Summarizer": "function",
+   "Translator": "function",
+   "LanguageDetector": "function",
+   "Writer": "undefined",
+   "Rewriter": "undefined",
+   "Proofreader": "undefined",
+   "PressureObserver": "function",
+   "deviceMemory": 16,
+   "hardwareConcurrency": 4,
+   "getBattery": "function",
+   "schedulerYield": "function",
+   "postTask": "function",
+   "entryTypes": [
+    "element",
+    "event",
+    "first-input",
+    "largest-contentful-paint",
+    "layout-shift",
+    "long-animation-frame",
+    "longtask",
+    "mark",
+    "measure",
+    "navigation",
+    "paint",
+    "resource",
+    "visibility-state"
+   ],
+   "highlights": true,
+   "Highlight": "function",
+   "closedBy": true,
+   "requestClose": true,
+   "commandForElement": true,
+   "interestForElement": true,
+   "CloseWatcher": "function",
+   "popover": true,
+   "virtualKeyboard": true,
+   "setAppBadge": true,
+   "speechSynthesis": "object",
+   "SpeechRecognition": "function",
+   "pdfViewerEnabled": true,
+   "EyeDropper": "function",
+   "documentPictureInPicture": true,
+   "BarcodeDetector": "undefined",
+   "Temporal": "object",
+   "handwritingAttr": false,
+   "windowControlsOverlay": true,
+   "wcoVisible": true,
+   "EditContext": "function",
+   "showOpenFilePicker": "function",
+   "showSaveFilePicker": "function",
+   "getScreenDetails": "function",
+   "isSecureContext": true,
+   "crossOriginIsolated": false,
+   "origin": "aeterna://app",
+   "uaDataPlatform": "Linux",
+   "devicePosture": true,
+   "viewportSegments": "yes",
+   "connection": true,
+   "onLine": true,
+   "getInstalledRelatedApps": true,
+   "launchQueue": true
+  },
+  "textScaleWidth": "100px",
+  "titlebarAreaWidth": "1104px",
+  "lmAvail": "downloadable",
+  "sumAvail": "downloadable",
+  "voices": 0,
+  "webauthn": "SecurityError: Public-key credentials are only available to HTTPS origins with valid certificates, HTTP origins that fall under 'localhost', or pages served from an extension. See https://chromium.googlesource.com/chromium/src/+/main/content/browser/webauth/origins.md for details",
+  "uvpaa": false,
+  "wasm": "CompileError: WebAssembly.compile(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".",
+  "battery": {
+   "charging": true,
+   "level": 1
+  },
+  "pressure": "observing",
+  "shareCall": "TypeError: navigator.share is not a function",
+  "badge": "resolved",
+  "wcoRect": "{\"x\":0,\"y\":0,\"width\":1104,\"height\":40,\"top\":0,\"right\":1104,\"bottom\":40,\"left\":0}"
+ },
+ "pasteImage": {
+  "types": [
+   "Files"
+  ],
+  "files": [
+   "image/png:88"
+  ],
+  "html": ""
+ },
+ "pasteHtml": {
+  "types": [
+   "text/plain",
+   "text/html"
+  ],
+  "files": [],
+  "html": "<table><tr><td>a</td><td>b</td></tr></table>"
+ },
+ "clipboardWrite": "ok",
+ "clipboardAfterWrite": {
+  "html": "<html><head></head><body><table><tbody><tr><td>1</td></tr></tbody></table></body></html>",
+  "text": "1"
+ },
+ "visualZoom": "ok",
+ "pdfViewerFrames": [
+  "aeterna://app/doc.pdf",
+  "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html",
+  "aeterna://app/doc.pdf"
+ ],
+ "pdfViewerUrl": "aeterna://app/doc.pdf",
+ "dateLocale": {
+  "lang": "en-US",
+  "langs": [
+   "en-US",
+   "en",
+   "en"
+  ],
+  "intl": "en-US",
+  "sample": "12/13/2026"
+ },
+ "appLocale": "en-US",
+ "systemLocale": "en-US",
+ "preferredSystemLanguages": [
+  "en-US",
+  "en-US",
+  "en",
+  "en"
+ ],
+ "permissionsSeen": [
+  "chk:notifications",
+  "req:clipboard-sanitized-write"
+ ]
+}

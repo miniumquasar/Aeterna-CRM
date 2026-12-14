@@ -1,0 +1,12 @@
+{
+ "autoToAutoContentChange": {
+  "before": 50,
+  "after": 220,
+  "anims": 0
+ },
+ "trHeightTo0": {
+  "before": 26,
+  "after400ms": 26,
+  "anims": 0
+ }
+}

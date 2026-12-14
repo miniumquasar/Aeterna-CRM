@@ -1,0 +1,6 @@
+# The repository's .gitignore leaves out every out/ folder and *.log file; the probes' own output is kept here (README.md).
+!out/
+!*.log
+# The browser profiles two probes make when run (README.md, Running one).
+**/out/profile-*/
+motion/probe-data/

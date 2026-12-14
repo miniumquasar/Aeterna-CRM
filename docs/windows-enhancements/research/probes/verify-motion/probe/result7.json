@@ -1,0 +1,18 @@
+{
+ "::view-transition-group(panel)": {
+  "backdropFilter": "blur(20px) saturate(1.5)",
+  "mixBlend": "normal"
+ },
+ "::view-transition-new(panel)": {
+  "backdropFilter": "none",
+  "mixBlend": "plus-lighter"
+ },
+ "::view-transition-old(panel)": {
+  "backdropFilter": "none",
+  "mixBlend": "plus-lighter"
+ },
+ "::view-transition-image-pair(panel)": {
+  "backdropFilter": "none",
+  "mixBlend": "normal"
+ }
+}
