@@ -1,0 +1,247 @@
+# AETERNA CRM — the checks, and the Windows installer built on GitHub's own
+# Windows machine, when a run is started (below). The database module is native, so the
+# installer must be built on Windows (a Linux machine can only make an
+# unsigned test installer: npm run dist:win:linux). docs/RELEASING.md has the
+# whole process.
+#
+# Runs only when started (docs/06_Plan.md OD-131, P1.4a): the owner's choice of
+# 6 Dec 2026 is that the Full check in the session before every merge is the
+# gate (npm run gate -- --full), and GitHub's own machines need the account's
+# billing, which GitHub has refused since that day. It starts on:
+#   - a run started by hand: gh workflow run build.yml --ref <branch> (or
+#     Actions → Build → Run workflow), with "Build the installer" ticked or not;
+#   - a push to the branch ci/build: git push origin <commit>:refs/heads/ci/build
+#     (delete that branch on GitHub first if it holds other commits; never
+#     force-push). It needs no copy of this file on the default branch (main),
+#     which GitHub's docs ask of a run started by hand, as the ci/ branches of
+#     windows-acceptance.yml and hmrc-sandbox.yml; it builds the installer too,
+#     as a run started by hand with it ticked;
+#   - a version tag (v1.0.1 …), pushed by hand at a release (docs/RELEASING.md).
+# Not on other pushes or on pull requests. Each run: the checks, on Linux and on
+# Windows (ubuntu-latest and windows-latest; each finishes whatever the other
+# does). Two dependency audits by the audit gate (scripts/audit-gate.mjs) that
+# fail on a high or critical advisory not on docs/audit-exceptions.json, one of
+# the shipped dependencies (npm audit --omit=dev) and one of the whole tree (npm
+# audit), which adds the devDependencies: Electron, the screen libraries Vite
+# bundles and the build tools. An assessed advisory goes on that list
+# (docs/04_TRD.md section 2.7) instead of lowering a step to critical. Then the
+# secret scan, typecheck, lint, tests, the app build and its size budget
+# (scripts/release/bundle-budget.mjs), and the smoke test and the end-to-end
+# flows (e2e/flows/), under xvfb on Linux. Then, for a version tag, a push to
+# ci/build or a run started by hand with the installer: the installer, its
+# checks, the smoke test of the packaged app with the sandbox on, its checksums
+# and its SBOM (the packages it ships, CycloneDX), kept as the run's download
+# ("artifact") for 30 days.
+#
+# Signing is ready but off. It switches on by itself when these repository
+# secrets exist (Settings → Secrets and variables → Actions):
+#   Windows: WIN_CSC_LINK (the .pfx, base64) and WIN_CSC_KEY_PASSWORD
+#   macOS:   MAC_CSC_LINK (Developer ID Application .p12, base64), MAC_CSC_KEY_PASSWORD,
+#            APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID (notarisation)
+# Without them the builds are unsigned, as decided for the first release.
+#
+# The macOS job is present and switched off (if: false) until there is a Mac
+# release to make; the Mac build is configured in electron-builder.yml.
+name: Build
+
+on:
+  push:
+    branches: [ci/build]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      installers:
+        description: Build the installer
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  checks:
+    name: Secret scan, typecheck, lint, tests and build (${{ matrix.os }})
+    # Both legs run to the end, so a failure on one doesn't hide the other's result.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    # Windows runs the same checks in about twice Linux's time (25 to 28 minutes in December 2026, 04_TRD.md 12.6).
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 30 }}
+    # The same commands on both: on Windows, bash is Git's, and it hands "--" on to npm as Linux does.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The audit gate runs npm audit and fails on any high or critical
+      # advisory not on docs/audit-exceptions.json; a fault fails it too.
+      # --omit=dev never reaches Electron, the screen libraries or the build
+      # tools, so the second step audits the whole tree. An assessed advisory
+      # goes on docs/audit-exceptions.json (docs/04_TRD.md section 2.7) instead
+      # of lowering a step to critical.
+      - name: Fail on a high or critical advisory in a shipped dependency
+        run: node scripts/audit-gate.mjs --omit=dev
+      - name: Fail on a high or critical advisory in the whole tree (Electron, the screen libraries Vite bundles and the build tools)
+        run: node scripts/audit-gate.mjs
+      - name: Scan every tracked file for secrets
+        run: node scripts/secret-scan.mjs --all
+      - run: npm run typecheck
+      - run: npm run lint
+      # --coverage holds the run to the floors in vitest.config.ts (docs/04_TRD.md section 12.2).
+      - run: npm test -- --coverage
+      - run: npx electron-vite build
+      # Straight after the build: the entry chunk, Home's first chunk and Home's first load (it and every file
+      # preloaded with it), held to their budgets in bytes as built (docs/04_TRD.md section 12.7).
+      - name: Hold the renderer's entry chunk, Home's first chunk and Home's first load to their budgets
+        run: npm run budget
+      # Windows has a desktop; scripts/smoke.mjs uses xvfb-run only on Linux with no display.
+      - name: Install xvfb for the smoke test (Linux)
+        if: ${{ runner.os == 'Linux' }}
+        run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      # Each flow in e2e/flows/ runs after the smoke test, whether or not it
+      # passed, on a fresh data folder; either failing fails the step.
+      - name: Smoke test the built app, then the end-to-end flows (scripts/smoke.mjs)
+        run: npm run smoke -- --flows
+      - name: Keep the smoke test's and the flows' screenshots and logs when they fail
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: smoke-test-results-${{ matrix.os }}
+          path: |
+            test-results/smoke/
+            test-results/flows/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows:
+    name: Windows installer (x64)
+    needs: [checks]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/ci/build') || (github.event_name == 'workflow_dispatch' && inputs.installers) }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npx electron-vite build
+      - name: Package the installer (unsigned unless the signing secrets exist)
+        run: npx electron-builder --win --publish never
+      - name: Check the app and its database module are for x64, and the fuses are set
+        shell: bash
+        run: |
+          node scripts/release/binary-arch.mjs "release/win-unpacked/AETERNA CRM.exe" x64
+          node scripts/release/binary-arch.mjs release/win-unpacked/resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node x64
+          node scripts/release/fuses.mjs "release/win-unpacked/AETERNA CRM.exe"
+      # The third-party notices electron-builder.yml's afterPack wrote into the folder the installer is made from, so
+      # into the folder the app is installed in (docs/04_TRD.md section 12.5): there, and not empty.
+      - name: Check the app's folder holds the third-party notices
+        shell: bash
+        run: |
+          notices=release/win-unpacked/THIRD-PARTY-NOTICES.txt
+          test -s "$notices" || { echo "::error::$notices is missing or empty: electron-builder.yml's afterPack did not write it"; exit 1; }
+          head -n 1 "$notices"
+          echo "$(grep -c '^Licence: ' "$notices") components, $(wc -c < "$notices") bytes"
+      # The packaged program as a practice starts it, with Chromium's sandbox on. e2e/launch.mjs starts the program
+      # AETERNA_SMOKE_EXE names and drives it over its remote debugging port (its fuses turn the Node inspector off).
+      - name: Smoke test the packaged app, with the sandbox on
+        env:
+          AETERNA_SMOKE_EXE: release/win-unpacked/AETERNA CRM.exe
+        run: npm run smoke
+      - name: Keep the packaged app's smoke test screenshots and logs when it fails
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: smoke-test-results-packaged
+          path: test-results/smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Check the packaged app refuses an edited archive
+        run: node scripts/release/asar-tamper-check.mjs release/win-unpacked
+      - name: Write the checksums
+        run: node scripts/release/checksums.mjs release
+      # Every package the installer ships (app.asar's, Electron, and what Vite bundles), from npm's own records.
+      # SHA256SUMS.txt stays one line per installer, the file a firm checks before installing (docs/RELEASING.md).
+      - name: Write the SBOM, the packages the installer ships (CycloneDX)
+        run: node scripts/release/sbom.mjs release/win-unpacked release
+      - name: Keep the installer, its checksums and its SBOM as this run's download
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AETERNA-CRM-windows-x64
+          path: |
+            release/*.exe
+            release/SHA256SUMS.txt
+            release/*.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
+  mac:
+    name: Mac disk images (Apple silicon and Intel) — switched off
+    needs: [checks]
+    # Switched off until there is a Mac release to make. To turn it on, replace
+    # "false" with the same condition as the Windows job.
+    if: ${{ false }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+      # No certificate: don't go looking for one in the runner's keychain.
+      CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CSC_LINK != '' }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx electron-vite build
+      - name: Package the disk images (signed ad hoc unless the Apple secrets exist)
+        run: |
+          if [ -n "$CSC_LINK" ]; then
+            npx electron-builder --mac --arm64 --x64 --publish never
+          else
+            # An empty CSC_LINK still counts as set to electron-builder, which then looks for a certificate file.
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            npx electron-builder --config build/mac-unsigned.yml --mac --arm64 --x64 --publish never
+          fi
+      - name: Check each disk image's app and database module are for its processor
+        run: |
+          node scripts/release/binary-arch.mjs "release/mac-arm64/AETERNA CRM.app/Contents/MacOS/AETERNA CRM" arm64
+          node scripts/release/binary-arch.mjs "release/mac-arm64/AETERNA CRM.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node" arm64
+          node scripts/release/binary-arch.mjs "release/mac/AETERNA CRM.app/Contents/MacOS/AETERNA CRM" x64
+          node scripts/release/binary-arch.mjs "release/mac/AETERNA CRM.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node" x64
+          codesign --verify --deep --strict "release/mac-arm64/AETERNA CRM.app"
+      - name: Check the Apple silicon app refuses an edited archive
+        run: node scripts/release/asar-tamper-check.mjs release/mac-arm64
+      - run: node scripts/release/checksums.mjs release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AETERNA-CRM-mac
+          path: |
+            release/*.dmg
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

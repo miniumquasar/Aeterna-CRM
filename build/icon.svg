@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The AETERNA CRM mark: a burgundy glass tile with a slate glow and a white
+  "A". This file is the artwork; scripts/release/make-icons.mjs renders it to
+  build/icon.png (1024 px), icon.ico, icon.icns and the installer pictures.
+  The colours are the Burgundy & Slate palette's (src/shared/theme/palettes.ts):
+  oxblood and rose-crimson over cool slate.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8a163b"/>
+      <stop offset="0.48" stop-color="#4d0c22"/>
+      <stop offset="1" stop-color="#180710"/>
+    </linearGradient>
+    <radialGradient id="glowRose" cx="0.2" cy="0.12" r="0.75">
+      <stop offset="0" stop-color="#e3496f" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#e3496f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowSlate" cx="0.88" cy="0.95" r="0.7">
+      <stop offset="0" stop-color="#7f93b8" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#7f93b8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="0.42" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe6ef" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffe6ef" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="mark" gradientUnits="userSpaceOnUse" x1="0" y1="262" x2="0" y2="862">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f6dce4"/>
+    </linearGradient>
+    <filter id="markShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="14"/>
+      <feOffset dy="10" result="shadow"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.45"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.07"/></feComponentTransfer>
+    </filter>
+    <clipPath id="tileClip"><rect x="48" y="48" width="928" height="928" rx="212"/></clipPath>
+    <clipPath id="feet"><rect x="0" y="0" width="1024" height="792"/></clipPath>
+  </defs>
+
+  <!-- The tile: burgundy glass, lit from the top left, with the slate glow below. -->
+  <g clip-path="url(#tileClip)">
+    <rect x="48" y="48" width="928" height="928" fill="url(#tile)"/>
+    <rect x="48" y="48" width="928" height="928" fill="url(#glowRose)"/>
+    <rect x="48" y="48" width="928" height="928" fill="url(#glowSlate)"/>
+    <rect x="48" y="48" width="928" height="928" filter="url(#grain)"/>
+    <rect x="48" y="48" width="928" height="928" fill="url(#sheen)"/>
+  </g>
+  <!-- The glass rim: a hairline of light along the inside edge. -->
+  <rect x="54" y="54" width="916" height="916" rx="206" fill="none" stroke="url(#rim)" stroke-width="6"/>
+
+  <!-- The mark: a rounded A with flat feet, in white glass. -->
+  <g filter="url(#markShadow)" clip-path="url(#feet)">
+    <path d="M232 862 L512 262 L792 862" fill="none" stroke="url(#mark)" stroke-width="122" stroke-linejoin="round" stroke-linecap="butt"/>
+    <path d="M362 646 L662 646" fill="none" stroke="url(#mark)" stroke-width="92" stroke-linecap="butt"/>
+  </g>
+</svg>

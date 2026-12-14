@@ -1,0 +1,214 @@
+# Releasing AETERNA CRM — building, checking and publishing a version
+
+For the vendor. A release is the Windows installer, `AETERNA CRM Setup <version>.exe`, with its checksum in `SHA256SUMS.txt`, put on the download page. Firms install it over the version they have; their data stays (see [INSTALLING.md](INSTALLING.md)).
+
+## 1. Before building
+
+1. **The version.** Raise `"version"` in `package.json`: the last number for fixes (1.0.1), the middle one for new features (1.1.0). The installer's name, About and the title bar follow it.
+2. **What's new.** Add the release at the top of `WHATS_NEW` in `src/renderer/src/screens/about/guides.ts`. About and help shows it.
+3. **Released migrations.** Add each migration this release ships for the first time to `tests/fixtures/released-migrations.json`: a new entry at the end of `releases` with the version, and each migration's id, file and SHA-256 (`sha256sum` of the file as committed). Commit it on its own as `chore(db): …`. From then on `tests/main/migration-rules.test.ts` fails if one of them is edited, moved or renamed (`docs/05_Schema.md` §4.3).
+4. **Bank holidays.** Refresh the bank-holiday list from GOV.UK's file; it must reach 31 December of the year after the release. Copy the `england-and-wales` division of `https://www.gov.uk/bank-holidays.json` into `src/shared/domain/bank-holidays.ts` (dates as GOV.UK gives them, substitute days included), move `BANK_HOLIDAYS_LISTED_UNTIL` and the header's "read on" date, and move `MUST_COVER_UNTIL` in `tests/main/integrations/hmrc/bank-holidays.test.ts` to 31 December of the year after the release. The app never fetches the file itself (07 §27.4, P8.41a).
+5. **Checks:** `npm run build` (typecheck, lint, every test, the production build), then `npm run budget` (the renderer's size budget, `04_TRD.md` §12.7) and `npm run smoke`.
+
+Two names must never change, because upgrades and the data folder depend on them:
+
+- `appId: uk.co.bitopi.aeternacrm` (`electron-builder.yml`, from `src/shared/product.ts`): the installer recognises an earlier install by it;
+- `productName: AETERNA CRM` (`electron-builder.yml` and `package.json`): the data folder, `%APPDATA%\AETERNA CRM`, is named after it.
+
+## 2. Building
+
+**On GitHub (the normal way).** Commit, then tag the version and push the tag:
+
+```
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+The *Build* workflow (`.github/workflows/build.yml`), about half an hour for the checks (they run on Linux and on Windows at once: about 15 minutes on Linux, 25 to 30 on Windows, which may take 45), and about an hour with the installer, which starts when both have passed (53 minutes in run 47584632797, December 2026):
+
+1. the checks, on Linux and on Windows, each running to the end whatever the other does: the two dependency audits, of the shipped dependencies and of the whole tree, by the audit gate (`node scripts/audit-gate.mjs --omit=dev`
+   and `node scripts/audit-gate.mjs`), which fail on a high or critical advisory not on `docs/audit-exceptions.json` (an assessed advisory goes on that list,
+   `04_TRD.md` §2.7, and no step is lowered to `critical`); then the secret scan, typecheck, lint, every test, held to the coverage floors (`npm test -- --coverage`,
+   `04_TRD.md` §12.2), the app build and its size budget (`npm run budget`, `04_TRD.md` §12.7), and the smoke test and the end-to-end flows (`npm run smoke -- --flows`, `04_TRD.md` §12.3; under xvfb on Linux);
+2. on a Windows machine: the checks again, the production build, the installer (`npx electron-builder --win`, which writes the third-party notices, `THIRD-PARTY-NOTICES.txt`, into the app's folder before making the installer, so they are installed beside the app: every package the installer ships, the same list as the SBOM, each with its licence and the licence's text where it has one, and the code the database module compiles in from other projects with its licences; the typefaces' licences are on About; `scripts/release/notices.mjs`, `04_TRD.md` §12.5; a package with no licence id, no licence file and no entry in the script's settled table, or whose licence has no standard text in the script, or a compiled module its table of built-in code doesn't cover, stops the build, as `04_TRD.md` §12.5 lists; `buffers@0.1.1`, which states no licence, ships settled there as `NONE`, OD-123, open), then the checks on the result — the app and its database module are x64 builds, the fuses are set, the app's folder holds the notices and they are not empty, the smoke test passes on the packaged app with Chromium's sandbox on (`AETERNA_SMOKE_EXE`, `04_TRD.md` §12.3), and the packaged app refuses an edited archive (`scripts/release/asar-tamper-check.mjs`);
+3. `SHA256SUMS.txt`, then the SBOM, `AETERNA CRM <version> SBOM.cdx.json` (CycloneDX: every package the installer ships, each with its version, licence and hash as npm records them; `scripts/release/sbom.mjs`, `04_TRD.md` §12.5), and the three kept as one download of the run (Actions → the run → *Artifacts* → `AETERNA-CRM-windows-x64`) for 30 days.
+
+Since OD-131 (the owner, 6 December 2026: "Local only (Recommended)") the workflow starts only when started (P1.4a): by a pushed `v*` tag, as above; by hand (Actions → *Build* → *Run workflow*, or `gh workflow run build.yml --ref <branch>`), which builds the installer unless *Build the installer* is unticked; or by a push to the branch `ci/build` (`git push origin <commit>:refs/heads/ci/build`; delete the branch on GitHub first if it holds other commits, and never force-push), which builds the installer too. A push to any other branch and a pull request start nothing: until P1.4a each ran the checks, on both. The *Windows acceptance* workflow starts the same way, by hand or by a push to `ci/windows-acceptance` (P9.9c).
+
+**GitHub's machines need the account's billing.** From about 18:19 UTC on 6 December 2026 GitHub refuses every job of this private repository before it starts ("recent account payments have failed or your spending limit needs to be increased"), so none of the above runs until the owner fixes the payment. Until then the installer and its checks come from a Windows PC, below, and the checks before every merge are the *Full check* in the session (`npm run gate -- --full`), the gate whatever GitHub does. The *Full check* ends with Semgrep CE's scan of the app, the scripts and the tools (`npm run semgrep`, `04_TRD.md` §12.8; OD-124): CodeQL's workflow is removed (P1.15f), because code scanning needs a paid GitHub product on a private repository and CodeQL's terms a paid licence for code that isn't open source. Semgrep CE is installed apart from the app: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`).
+
+**On a Windows PC:** Node.js 22, the Visual Studio Build Tools (C++) and Git for Windows installed for all users (`npm run dist:win` runs the tests, and `tests/main/release/notices.test.ts` runs the Windows job's notices step with its bash, `C:\Program Files\Git\bin\bash.exe`, as GitHub's runner does), then `npm ci` and `npm run dist:win`. The installer and `SHA256SUMS.txt` land in `release/`.
+
+**On Linux (a test installer, unsigned):** `npm run dist:win:linux`. The database module is native, and a Linux checkout holds its Linux build, so the script stages a copy of the project in `release/.win-stage`, fetches the module's ready-made Windows x64 build there with `prebuild-install --runtime electron --target <Electron's version> --platform win32 --arch x64`, and runs electron-builder on the copy with `npmRebuild` off. The real `node_modules` is never touched. The third-party notices are written into `release/win-unpacked` as on Windows. It then checks the packaged module is a Windows x64 build listed as unpacked in `app.asar`, reads the fuses back from the packaged exe, and writes the checksums. The result is the same installer the Windows machine makes, except that the app's exe keeps Electron's own icon and version details unless electron-builder's Wine toolset could run (see the script's notes); the installer itself has the app's icon and pages either way. Use it to try the installer; publish the Windows machine's.
+
+**The icons.** All come from one piece of artwork, `build/icon.svg`. After changing it, `npm run icons` draws it with Electron off screen and writes `build/icon.png` (1024 px), `build/icon.ico` (16 to 256 px, each drawn at its own size), `build/icon.icns` (the tile on Apple's grid), and the installer's sidebar and header pictures. Check them in: a normal build never runs it.
+
+## 3. Checking a build before publishing it
+
+Before the first release, and for any big change, try it by hand on a clean Windows 10 and a Windows 11 computer (or virtual machines):
+
+1. **Install** for *Only for me*: SmartScreen's *More info → Run anyway*, the pages, shortcuts on the desktop and in the Start menu, the app starting at the end.
+2. **First run:** the setup wizard; import a made-up workbook; make a backup; check the spelling checker underlines a misspelt word in a note with the computer offline.
+3. **Upgrade:** install the previous release, add a client, then run the new installer over it. The client is still there, and so is the licence or trial.
+4. **Uninstall, keeping the data:** reinstall afterwards; everything is still there.
+5. **Uninstall, removing the data:** tick *Also remove my data*, confirm; `%APPDATA%\AETERNA CRM` is gone; a reinstall starts at the setup wizard and the trial doesn't restart.
+6. **Tamper check** (the workflow runs it too): `npm run dist:unpack`, then `node scripts/release/asar-tamper-check.mjs release/win-unpacked`. It copies the build to a temporary folder and starts the copy twice with a start-up probe: first untouched, when the app must answer before it opens anything and then stop; then with one byte changed, when it must not answer at all. No data folder is opened or made and no trial is started, so it is safe on a PC that holds a practice's data. Build first, as here: the check refuses a build that has no probe (one built from the code as it was before 16 November 2026) rather than start it, because that build would open the PC's own data folder.
+7. **Fuses:** `node scripts/release/fuses.mjs "release/win-unpacked/AETERNA CRM.exe"`.
+
+A release candidate takes the full checklist in §3a instead, on both Windows versions, with its results recorded.
+
+## 3a. The real-Windows checklist: install, upgrade and uninstall
+
+Some things can't be settled by reading the code or by a test on Linux: what Windows says about an unsigned installer, whether the app comes back by itself after a restore, whether an edited `app.asar` is refused, whether the database key is tied to the Windows account, what an uninstall leaves, and whether Companies House and Ollama answer the installed app. This checklist settles them by hand. Run all of it on **Windows 10 (22H2) and on Windows 11, both 64-bit (x64)**, before a release is published, and record each run (*Recording a run*, below).
+
+### Before you start
+
+- **What the automated run doesn't do.** The *Windows acceptance* workflow (`.github/workflows/windows-acceptance.yml`, `scripts/release/windows-acceptance.mjs`) installs the installer silently on GitHub's Windows Server machine and checks the first-run wizard, a restart and a silent uninstall; then `scripts/release/windows-import-check.mjs` takes §3's import items (P5.40a): it installs afresh, imports the made-up workbook `tests/fixtures/workbook.ts` writes at the wizard's Import step (choosing it in Windows' Open dialog through UI Automation), runs the installer over the app, and imports the workbook again from the Import screen. It sees no SmartScreen prompt, no installer page, no second account, no printer and no live service, and it isn't Windows 10 or 11, so it doesn't replace this list.
+- **The installer under test** is the one that will be published: the Windows machine's, from the *Build* run (§2), with its SHA-256 from `SHA256SUMS.txt`. A Linux-built test installer will do for a practice run of the list, but not for the run that is recorded.
+  Take it from one run on the release commit, the version tag's or one started by hand, and publish that same file (§4). Two runs on the same commit make different files (on 6 December 2026, runs 47646924212 and 47651774205 gave two SHA-256s for one commit), so a later run's installer, the tag's included, is one the list hasn't run on.
+- **An earlier installer**, for item 12: the last published release. Before the first release, use an earlier build of the app that has fewer database migrations than the one under test (one kept from an earlier *Installer* pass, or built from an earlier commit).
+- **A clean PC or virtual machine for each Windows version**, up to date, with Microsoft Defender on, where AETERNA CRM has never been installed. Take a snapshot first if it is a virtual machine. Use an ordinary Windows account, not an administrator, and have a second ordinary account on the same PC for item 9.
+- **Made-up data only:** a test firm ("Test Practice Ltd"), made-up people and made-up clients. Never a practice's real data, its workbook or its recovery sheet.
+- **Also needed:** an internet connection (items 1, 5 and 6); the vendor's own Companies House live REST API key and streaming key, never a practice's; a printer, or Windows' own *Microsoft Print to PDF*; Node.js 22 on the test PC (items 6 and 8) and a checkout of the release commit (item 8; the two scripts it runs need nothing installed beside Node.js, so no `npm ci`).
+- Type the commands in **PowerShell**, not as administrator. `$env:APPDATA` is the account's `AppData\Roaming` folder and `$env:LOCALAPPDATA` its `AppData\Local` folder.
+- Take a screenshot (Win+Shift+S) of every message Windows or the app shows.
+- **Never record a secret.** Not an API key, the recovery key, the vault passphrase, a licence key, or the contents of `database-key.json`, a licence file or the registry value. Record that a thing is there, never what it holds.
+
+### The checklist
+
+The items are in the order that lets one PC take them from top to bottom.
+
+1. **A clean installation, and the unsigned-installer prompt.**
+   Check the PC is clean: `Test-Path "$env:APPDATA\AETERNA CRM"` and `Test-Path "HKCU:\Software\Bitopi\AETERNA CRM"` both answer `False`. Download the installer with the PC's browser, so that Windows knows it came from the internet (an installer copied from a USB stick may show no prompt at all). Check it: `Get-FileHash "$env:USERPROFILE\Downloads\AETERNA CRM Setup <version>.exe" -Algorithm SHA256`. Run it and choose *Only for me*.
+   *Pass if:* the hash matches `SHA256SUMS.txt`; Windows shows **Windows protected your PC**, and *More info* names the installer's file and an unknown publisher and offers **Run anyway**; no administrator is asked for; the pages are who it's for (*Only for me* already chosen), where (`%LOCALAPPDATA%\Programs\AETERNA CRM`), the progress page and the finish page with *Run AETERNA CRM* ticked (electron-builder's assisted installer has no welcome page); there is a shortcut on the desktop and one in the Start menu; the app starts from the finish page; Windows' list of installed apps shows AETERNA CRM with this version.
+   *Record:* the Windows edition, version and build (`winver`); whether Defender's real-time protection was on and, on Windows 11, how Smart App Control was set (Windows Security → App & browser control); any warning the browser gave about the download; the words of the SmartScreen prompt (a screenshot); the title of each installer page; the folder it installed to; the installer's SHA-256.
+
+2. **First-run setup.**
+   The first start asks **"Does your practice already use AETERNA CRM?"**. Under **No: set up a new practice** choose **Start a new practice** and go through the wizard: the firm, the first partner, the recovery sheet (**Save as PDF…**, into a folder outside the data folder; items 7 and 9 need it), the vault passphrase, the free trial, and the import (a made-up workbook, or leave it for later). Add a made-up client. Sign out, sign in again, close the app and start it again. With the network unplugged, type a misspelt word in a note.
+   *Pass if:* the question appears; the wizard finishes with no error; the client is still there after the restart; Settings → Licence shows **Free trial until** a date about 60 days on, with the days left "of the 60-day trial, counting today"; the misspelt word is underlined with the PC offline.
+   *Record:* the version About and help shows; today's date, the *Free trial until* date and the days left beside it (item 11 compares with them); the lines of this start in `Get-Content "$env:APPDATA\AETERNA CRM\logs\startup.log"` (the nine start-up steps, and any warning).
+
+3. **Where the data is.**
+   List the data folder: `Get-ChildItem "$env:APPDATA\AETERNA CRM" | Select-Object Name, Length`. Look for data anywhere else: `Get-ChildItem "$env:LOCALAPPDATA\Programs\AETERNA CRM" -Recurse -Include *.db, database-key.json`. Then close the app and start it with the test override that an installed copy must ignore:
+   ```powershell
+   $env:AETERNA_DATA_DIR = "$env:TEMP\aeterna-elsewhere"; New-Item -ItemType Directory $env:AETERNA_DATA_DIR -Force; & "$env:LOCALAPPDATA\Programs\AETERNA CRM\AETERNA CRM.exe"
+   ```
+   *Pass if:* the data folder holds `aeterna.db`, `database-key.json`, `audit-key.json`, `licence-state.json`, `documents`, `backups`, `logs` (with `startup.log` and `app.log`) and, while the app is open, `data-lease.json`, beside the files Chromium keeps for the window; the install folder holds no database and no key file; with the override set the app still opens Test Practice Ltd, `Get-ChildItem $env:AETERNA_DATA_DIR` shows nothing, and `startup.log` has the line `AETERNA_DATA_DIR is set but ignored: an installed copy always uses its own data folder.` Close the app and that PowerShell window afterwards.
+   *Record:* the listing (names and sizes only); the `data folder:` line and the warning line of `startup.log`; that the other folder stayed empty.
+
+4. **Printing and PDF.**
+   As the partner: the recovery sheet from Settings → Backups, **Save as PDF…** and **Print…** (each asks for the password again unless it was typed in the last few minutes); the vault sheet from Settings → Vault, **Print the passphrase sheet…** and **Save as PDF…** (each asks for the vault passphrase); and from Billing, an issued invoice for the made-up client, **Print** and **Save as PDF**. Print each once to the printer (or to *Microsoft Print to PDF*), and cancel one print from Windows' own print window.
+   Afterwards, look for a copy the partner didn't save:
+   ```powershell
+   Get-ChildItem $env:TEMP, "$env:APPDATA\AETERNA CRM" -Recurse -Include *.pdf, *.html -ErrorAction SilentlyContinue | Where-Object LastWriteTime -gt (Get-Date).AddMinutes(-30)
+   ```
+   *Pass if:* each PDF opens in the PC's PDF reader as A4, with the firm's name, pound signs and dates right, nothing cut off at an edge and nothing spilling on to an extra page; the paper matches the PDF; printing opens Windows' print window; cancelling it shows no error; and the search lists no sheet and no invoice (a file another program wrote in that half hour is not a failure: say what it is).
+   *Record:* the printer and its driver, or *Microsoft Print to PDF*; the PDF reader; the page count of each; what the search listed; anything out of place (a screenshot of the invoice is fine). **Never attach a sheet or a photograph of one:** the recovery sheet prints the key and the vault sheet prints the passphrase. Shred the printed sheets at the end, and delete the saved ones with the test practice.
+
+5. **Companies House against the live service: the check and the stream.**
+   Give the made-up client the company number of a real company (the vendor's own will do: the register is public). In Settings → Companies House paste the REST API key, choose **Test this key**, then **Save the key**. Still there, choose **Check every client company now** and wait for the check to finish, then open the client file's Companies House tab. Under *The stream (optional)*, paste the streaming key and choose **Save the streaming key**, tick the *Streams to follow* and turn on *Follow the stream*; leave it ten minutes; put the PC to sleep for five minutes and wake it. Then unplug the network, start the check again, and plug it back in. Last, test a key with one character changed, without saving it.
+   *Pass if:* the key is accepted, and Settings afterwards shows only its last four characters; a message says "The check finished", and the notification bell has "Companies House check done: 1 company, …" with the changes and red flags; the tab shows the company as the register has it; the badge beside *The stream (optional)* goes from "Connecting" to "<n> of <n> connected" with every stream ticked counted, each stream says "Connected" under its name, and both are so again within a few minutes of waking (open the section again to see it afresh); offline, the check still finishes, the app carries on, and the client's Companies House tab shows a *Companies House problem* saying "Companies House couldn't be reached" and to check the internet connection; the changed key gets "Companies House refused the API key".
+   *Record:* the date and time; the figures in the notification; each stream's state before the sleep and after it; the remote addresses and ports Resource Monitor (`resmon` → Network → TCP Connections) lists for `AETERNA CRM.exe` while the check and the stream run; every message shown. Not the keys.
+
+6. **The assistant: Ollama on this PC only.**
+   Before Ollama is installed, open **Assistant**. Install Ollama for Windows from ollama.com/download and leave it running. In the app choose **Download the model here** (a smaller model chosen in Settings → Assistant saves time), then ask a question about the made-up client. Unplug the network and ask another. Quit Ollama from its icon by the clock, ask a third question, then start Ollama again and watch the screen. Last, with Ollama quit, put another program on its address and choose **Check again**:
+   ```powershell
+   node -e "require('http').createServer((q, s) => s.end('{}')).listen(11434, '127.0.0.1')"
+   ```
+   *Pass if:* without Ollama the screen says Ollama "isn't installed on this computer yet" and what to do; with Ollama running and the model downloaded an answer comes, online and offline; with Ollama quit the third question gets a plain "The assistant isn't running" and the screen then says Ollama is installed but isn't running; within about ten seconds of Ollama starting again it is ready by itself; with the other program listening the assistant stays not ready, says a program is answering on the assistant's address but couldn't be confirmed as Ollama, and no question can be sent. `Get-NetTCPConnection -LocalPort 11434 -State Listen | Select-Object LocalAddress` shows `127.0.0.1` while Ollama runs, and Resource Monitor shows the app's assistant connections going to that address and port only.
+   *Record:* Ollama's version (`ollama --version`) and the folder it installed to; the model and how long the first answer took; the words on the screen in each state; the listening address. Stop the `node` line with Ctrl+C afterwards.
+
+7. **Restore, and the app coming back by itself.**
+   In Settings → Backups choose a backup folder outside the data folder and **Back up now**. Add a second made-up client. Choose **Restore from a file…**, pick that backup, **Prepare the restore**, and when it says "The restore is ready" and the banner *A restore is waiting* appears, choose **Restart now** on the banner. Do nothing more until the sign-in page is back. Then take the other way in, the one a new PC uses: in the second Windows account (or on the other test PC), install the app, answer **Yes: bring it onto this PC** → **From a backup file** to the first-run question, pick the same backup, type the key from the recovery sheet and choose **Restore and restart**.
+   *Pass if:* both times the app closes and opens again without being started by hand, once, with no "already running" message and no second window; after the first restore the second client is gone and the data folder holds the safety copy, `aeterna.before-restore-<date>-<time>.db` (the time in UTC); after the second the usual username and password sign in to Test Practice Ltd.
+   *Record:* the seconds from the button to the window coming back, each time; how many `AETERNA CRM.exe` entries Task Manager's Details tab shows a minute later (one app's worth, as before the restore); the safety copy's name; the lines of the restart in `startup.log`. Remove the second account's copy afterwards (uninstall there, ticking *Also remove my data*), so item 9 starts clean.
+
+8. **An edited `app.asar` is refused.**
+   In the checkout, point the two release scripts at the installed copy. The tamper check copies it to a temporary folder and starts only the copy, twice, with a start-up probe, so it opens no data folder and changes nothing installed:
+   ```powershell
+   node scripts/release/fuses.mjs "$env:LOCALAPPDATA\Programs\AETERNA CRM\AETERNA CRM.exe"; node scripts/release/asar-tamper-check.mjs "$env:LOCALAPPDATA\Programs\AETERNA CRM"
+   ```
+   *Pass if:* the first reports every fuse as `electron-builder.yml` asks; the second says the untouched copy answered the probe, then that the copy with one byte changed gave no answer and ended by itself, and it ends with exit code 0 (`$LASTEXITCODE`).
+   *Record:* what both print, in full, with Electron's own message if it gave one ("ASAR Integrity Violation", or "Integrity check failed for asar archive").
+
+9. **The database key is tied to the Windows account.**
+   In the first account, look at the key file's field names, not its values: `(Get-Content "$env:APPDATA\AETERNA CRM\database-key.json" | ConvertFrom-Json).PSObject.Properties.Name`. Close the app and copy the data folder to where the second account can read it: `Copy-Item "$env:APPDATA\AETERNA CRM" "C:\Users\Public\aeterna-copy" -Recurse`. Sign in to Windows as the second account, install the app there (*Only for me*, with *Run AETERNA CRM* unticked), check `Test-Path "$env:APPDATA\AETERNA CRM"` answers `False` (item 7 removed this account's data), copy the folder into place with `Copy-Item "C:\Users\Public\aeterna-copy" "$env:APPDATA\AETERNA CRM" -Recurse`, and start the app.
+   *Pass if:* the names are `version`, `wrappedKey` and `createdAt`, with no `key`; in the second account the app opens the unlock page, headed "The database key file is damaged" (the file is whole, but it was sealed for the first account, so this one can't read it), and not the sign-in page; the key typed from the recovery sheet opens Test Practice Ltd, with a start-up notice that the audit log's key couldn't be opened on this PC and its keyed entries can't be checked here (expected: `audit-key.json` is sealed for the first account too, and is left as it is); the folder then holds the first account's file renamed `database-key.json.damaged-<date>-<time>` (the time in UTC) and a new `database-key.json`, and the next start goes straight to the sign-in page; back in the first account, its own copy still opens with no sheet asked for.
+   *Record:* the field names; the heading of the unlock page (a screenshot, taken before the key is typed); the words of the start-up notices; the name the old file was given; that the first account still opens. Delete `C:\Users\Public\aeterna-copy` afterwards.
+
+10. **Uninstalling, and what it leaves.**
+    First keeping the data: Settings → Apps → Installed apps (Windows 10: Apps & features) → AETERNA CRM → Uninstall, leaving the box on the page **Your practice's data** unticked. List what is left (the command below), install again and start the app. Then removing it: uninstall again, tick **Also remove my data from this computer**, and answer the question that follows (it starts on *No*). List what is left again.
+    ```powershell
+    Get-ChildItem $env:APPDATA, $env:LOCALAPPDATA, "$env:LOCALAPPDATA\Programs", "$env:USERPROFILE\Desktop", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Filter "*aeterna*" -Force | Select-Object FullName
+    ```
+    *Pass if:* both times the install folder, both shortcuts and the entry in Windows' list of apps are gone. Keeping the data, `%APPDATA%\AETERNA CRM` is whole, and after installing again the sign-in page of Test Practice Ltd comes straight back. Removing it, `%APPDATA%\AETERNA CRM` is gone, and what stays is the file `%APPDATA%\.aeterna-crm-licence`, the registry key of item 11, the backup folder chosen in item 7 with its backups, and the second Windows account's own data.
+    *Record:* both listings; the words of the page and of the question (screenshots); anything left that isn't named here, such as an empty folder or a shortcut.
+
+11. **The licence's record outside the data folder.**
+    Straight after item 10 has removed the data, check the two copies kept outside the data folder, by presence only: `Test-Path "$env:APPDATA\.aeterna-crm-licence"` and `[bool](Get-ItemProperty "HKCU:\Software\Bitopi\AETERNA CRM" -Name LicenceState -ErrorAction SilentlyContinue)`. Install again, set up Test Practice Ltd again and open Settings → Licence.
+    *Pass if:* both answer `True`; the new installation starts at the first-run question, as a new one does; and the trial carries on from the first run in item 2, with the days that have passed taken off, not a fresh 60.
+    *Record:* the two answers; the days the trial shows now, beside the figure from item 2 and the two dates.
+
+12. **Upgrading from the earlier installer.**
+    Uninstall, ticking *Also remove my data* (or go back to the clean snapshot). Install the **earlier** installer, set up Test Practice Ltd, add a made-up client, note what the licence screen shows, and close the app. Check no copy exists yet: `Get-ChildItem "$env:APPDATA\AETERNA CRM" -Filter "aeterna-pre-upgrade-*"`. With the app open again, run the installer under test over it and keep the answers it shows; it should ask for the app to be closed. Start the app.
+    *Pass if:* the installer's pages start from the earlier install's answers (*Only for me*, and its folder), and it asks for the open app to be closed ("AETERNA CRM is running. Click OK to close it.") rather than failing; the client, the people and the settings are still there, and the licence or trial is as it was; the shortcuts still work; About and help shows the new version and *What's new* lists it; the data folder now holds `aeterna-pre-upgrade-<date>-<time>.db`, and `startup.log` has a line `pre-upgrade copy made before <n> migration(s): <that name>`. If the two builds have the same migrations no copy is made: say so, and run the item again with an older build, because the copy is what this item is for.
+    *Record:* both versions and both installers' SHA-256; the copy's name and size and the log line; the licence screen before and after; the installer's words about the open app.
+
+### Recording a run
+
+Each Windows version gets its own *Installer* row in `docs/PASSES.md` (P4.31): the Windows edition, version and build, the installer's SHA-256 and the commit it was built from, and for each of the twelve items **pass**, **fail** or **not applicable**, with the reason for anything but a pass and the figures the item asks for. Keep the screenshots and the pasted output with the release's records, outside the repository. A failure becomes a task in `docs/06_Plan.md` and is fixed, and the item run again, before the release is published.
+
+Afterwards, uninstall with *Also remove my data* ticked in every account used, delete the backup folder and any saved sheets, shred the printed ones, and take the Companies House keys out of anywhere they were pasted.
+
+## 4. Publishing
+
+1. Download the run's artifact, and put the installer on the download page with its SHA-256 from `SHA256SUMS.txt` and the release notes (what's new, from step 1). Keep the SBOM with the release's records, and give it to a firm that asks what the app is made of. The installer itself puts the third-party notices, `THIRD-PARTY-NOTICES.txt`, in the folder the app is installed in, beside Electron's `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html`, so a firm can read every package's licence there, with the code the database module compiles in (About and help says where, and holds the typefaces' licences); the download holds no separate copy. `SHA256SUMS.txt` doesn't list it: that file holds one line per installer, the file a firm checks before it installs, and the SBOM isn't installed.
+2. Keep earlier installers available for a while, in case a firm needs to go back. Going back to an earlier version over a database a newer version has changed isn't supported: restore the backup made before the upgrade instead.
+3. Tell firms on a licence: the email can say *Make a backup, close AETERNA CRM, run the new installer; your data stays*.
+
+## 5. Signing, when there is a certificate
+
+Unsigned for now, as decided: Windows shows SmartScreen's warning until a certificate is used and the app builds a reputation. Everything else is ready but where the secrets go: in a `release` environment limited to `v*` tags (A20 in `06_Plan.md`), which the `windows` and `mac` jobs don't name yet (a code task A20 files). On the personal account's Free plan a private repository has no environments, so no certificate is stored there until the owner buys GitHub Pro or Team, or makes the repository public (A20, revised 7 December 2026: A18, which would have moved it to an organisation, is closed by OD-131 and OD-124's change). Until then a signed installer can only be built on the owner's own Windows PC, with the certificate there.
+
+- **Windows.** Buy an OV or EV code-signing certificate in the vendor's name. Since 2023 their keys live on a hardware token or in a cloud signing service, not in a file you can copy, so how it plugs in depends on the one bought:
+  - a certificate as a `.pfx` file: add `WIN_CSC_LINK` (the file, base64) and `WIN_CSC_KEY_PASSWORD` as secrets of the `release` environment (A20 in `06_Plan.md`), not as repository secrets; the `windows` job reads them only once it names that environment (the code task A20 files), and then electron-builder signs the app and the installer;
+  - a hardware token on a Windows build PC: `win.signtoolOptions` (`certificateSubjectName` or `certificateSha1`) in `electron-builder.yml`, and build on that PC;
+  - Azure Trusted Signing: `win.azureSignOptions` in `electron-builder.yml`, with its secrets in the workflow.
+
+  An EV certificate removes the SmartScreen warning at once; an OV certificate removes it as downloads build up a reputation.
+- **macOS.** Join the Apple Developer Program, create a *Developer ID Application* certificate, and add the secrets `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` as secrets of the `release` environment (A20 in `06_Plan.md`), not as repository secrets; the `mac` job reads them only once it names that environment (the code task A20 files). Turn the workflow's `mac` job on (its `if:`). The next tagged build signs and notarises both disk images (hardened runtime, `build/entitlements.mac.plist`). Without the secrets the Mac build is signed ad hoc (`build/mac-unsigned.yml`): Apple silicon runs it, and each Mac allows it once in System Settings → Privacy & Security.
+
+## 6. What the installer does
+
+Set in `electron-builder.yml` (`nsis:`) and `build/installer.nsh`:
+
+- pages: who it's for (*Only for me* to start with: no administrator), where, the progress page, then a finish page that can start the app (electron-builder's assisted installer has no welcome page; the uninstaller has one, then the data page);
+- shortcuts on the desktop and in the Start menu;
+- an upgrade (the new installer run over the old version) shows the existing install's answers, replaces the app in place and keeps the data: the old version's uninstaller runs silently with `--updated`, which skips the data page and never removes data;
+- uninstalling keeps the data unless *Also remove my data* is ticked and confirmed; a silent uninstall (`/S`) keeps it unless `--delete-app-data` is given; the trial's record in the registry always stays;
+- full installers only: no update feed, no differential files (`publish: null`).
+
+## 7. What protects the installed app
+
+`electron-builder.yml` sets Electron's fuses in the packaged binary: the app can't be run as plain Node, `NODE_OPTIONS` and `--inspect` are ignored, only `app.asar` is loaded, and an edited `app.asar` refuses to start (the integrity check). Cookie encryption stays off: the app keeps no cookies. `scripts/release/fuses.mjs` reads them back from a built exe, and the tamper check proves the integrity refusal on Windows and the Mac (Linux has no such check).
+
+The tamper check tells whether a copy's own code ran by asking it: started with `--aeterna-startup-probe=<token>`, the app writes one line holding the token and stops before start-up step 1 (`src/main/app/startup-probe.ts`). A copy of the build must answer while it is untouched, which is the control, and must not once one byte of its `app.asar` has been changed. It never uses `AETERNA_DATA_DIR`, which an installed copy ignores, and nothing else that checks a packaged copy may rely on that variable either. On Linux the edited copy answers, and the result is reported as not applicable.
+
+The spelling checker never downloads a dictionary: `build/dictionaries/en-GB-10-1.bdic` ships in `resources/dictionaries` and is copied into the profile at start-up, with downloads pointed at the computer itself (`src/main/release/spellcheck.ts`). After raising the Electron version, fetch that version's `hunspell_dictionaries.zip` from Electron's releases and replace the file if it changed.
+
+## 8. A security incident
+
+HMRC's terms of use for software that calls its APIs ask the vendor to tell HMRC within 72 hours of a security incident, and UK data protection law asks whoever controls the personal data to tell the Information Commissioner's Office (ICO) within 72 hours of becoming aware of a personal data breach, unless it is unlikely to put anyone at risk. The two clocks are separate and both start when the incident is first known, not when it is understood. This section is the vendor's side; the practice's side is [ADMIN-GUIDE.md](ADMIN-GUIDE.md) §8a.
+
+**What counts.** Anything that may have let someone outside the practice read, change or lose data the app holds or sends, or use the practice's HMRC connection: a lost or stolen PC, backup, recovery sheet or `database-key.json`; a leaked HMRC client secret, licence signing key or its passphrase; a published installer that was tampered with or that carries a flaw exposing data; a secret or real client data found in the repository, a build log or a support email.
+
+**The steps, in order.**
+
+1. **Write down when it was first known,** who noticed it and what is known so far. Both 72-hour deadlines run from this time.
+2. **Contain it.** For a leaked HMRC client secret, generate a new one on the Developer Hub, delete the old one, and issue each affected practice a licence update carrying the new sealed secret ([HMRC.md](HMRC.md) §8). For a leaked licence signing key, stop issuing with it and release a build that trusts a new key (`src/main/licence/public-keys.ts`). For a bad installer, take it off the download page and publish the earlier one with its SHA-256 (§4). For a secret in the repository, rotate it first, then remove it: removing it doesn't make it secret again.
+3. **Raise a ticket with HMRC within 72 hours.** Use the Developer Hub's support form (*Support* on <https://developer.service.hmrc.gov.uk>), signed in as the vendor, naming the production application. Say what happened, when it was first known, which HMRC APIs and which kinds of data are involved, how many practices and roughly how many of their clients, and what has been done. Send what is known within the 72 hours and add to the ticket later; don't wait for the full picture.
+4. **Report to the ICO within 72 hours, where a report is due.** The practice controls its clients' data, so a breach of that data is the practice's to report (<https://ico.org.uk/for-organisations/report-a-breach/>); tell the practice at once and give it what it needs for the report. The vendor reports a breach of the data it controls itself, such as its customer and licence records. If the report can't be complete in 72 hours, the ICO takes it in stages; if the decision is not to report, record why.
+5. **Tell the practices affected,** in plain words: what happened, what they should do (reconnect to HMRC, install a release, keep backups out of reach), and that they may have their own report to make. Leave clients' details out of the email.
+6. **Keep a record** of the incident, the times, the HMRC ticket's reference, the ICO's reference if any, and what was changed afterwards. Keep it outside the repository; it may hold details that must not be published.
+
+Never put the secret itself, a passphrase or real client data in the HMRC ticket, the ICO report, an email, the repository or a chat.

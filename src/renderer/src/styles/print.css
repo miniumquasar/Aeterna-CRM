@@ -1,0 +1,156 @@
+/*
+ * Paper and PDF. theme/apply.ts gives print the palette's Day tokens with
+ * opaque surfaces and the deepest accent step as the brand ink, whatever is
+ * on screen; this sheet drops the glass, the field and the shell around the
+ * screen, and lets the screen run over as many pages as it needs, so a
+ * client pack prints legibly on a mono laser.
+ *
+ * The page margin is padding repeated on every page (not an @page margin),
+ * so a PDF made from the window has white margins rather than the window's
+ * own colour.
+ */
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  /* Paper is always Day: the scheme's own behaviour too, not just its colours. */
+  :root,
+  [data-scheme] {
+    /* The paper: white whatever the palette, so margins and texture marks match the sheet. */
+    --paper: 255 255 255 !important;
+    --hover-lift: 0px !important;
+    --danger-fill: rgb(var(--danger)) !important;
+    --danger-ink: 255 255 255 !important;
+    --danger-edge: transparent !important;
+    --segment-on: rgb(var(--solid-raised)) !important;
+    --header-fill: transparent !important;
+    --grain-opacity: 0 !important;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: rgb(var(--paper)) !important;
+    color: rgb(var(--text)) !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* The shell stops scrolling: the screen flows onto pages, inside a 14 mm by 12 mm margin on each. */
+  [data-app-shell] {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 14mm 12mm !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  [data-app-shell] > *,
+  [data-print-flow] {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* After the flow rules, so they can't bring any of this back. */
+  [data-app-shell] > .app-backdrop,
+  [data-app-shell] > .app-grain,
+  [data-app-shell] > .titlebar,
+  .app-backdrop,
+  .app-grain,
+  .specular,
+  .titlebar,
+  [data-print='hide'],
+  nav[aria-label='Main'],
+  [role='tooltip'],
+  [data-inert-exempt] {
+    display: none !important;
+  }
+
+  .glass,
+  .glass-panel,
+  .glass-raised,
+  .glass-sunken,
+  .glass-header,
+  .field-control,
+  .btn-secondary {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+  .glass-panel[data-print-flow] {
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .glass,
+  .glass-raised {
+    background-color: rgb(var(--surface)) !important;
+    border-color: rgb(var(--border-strong) / var(--border-strong-alpha)) !important;
+  }
+  .glass .glass {
+    background-color: rgb(var(--surface-raised)) !important;
+  }
+
+  /* Small things stay whole; big cards may run over a page. */
+  .glass .glass,
+  figure,
+  tr,
+  [data-print-keep] {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  .glass-header {
+    position: static !important;
+    background: transparent !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /*
+   * Chart series on a mono laser (PALETTES.md §8.9): each series of a stacked
+   * chart, and its legend swatch, takes the texture components/charts draws
+   * for it (45°, 135°, crosshatch, dots, in its own colour), with the marks
+   * in the paper colour, so the series differ in more than their grey.
+   */
+  .chart-texture-mark {
+    stroke: rgb(var(--paper));
+    fill: rgb(var(--paper));
+  }
+  [data-chart-textured] .chart-series-0 .recharts-rectangle,
+  [data-chart-textured] .legend-item-0 .recharts-symbols {
+    fill: var(--chart-texture-0);
+  }
+  [data-chart-textured] .chart-series-1 .recharts-rectangle,
+  [data-chart-textured] .legend-item-1 .recharts-symbols {
+    fill: var(--chart-texture-1);
+  }
+  [data-chart-textured] .chart-series-2 .recharts-rectangle,
+  [data-chart-textured] .legend-item-2 .recharts-symbols {
+    fill: var(--chart-texture-2);
+  }
+  [data-chart-textured] .chart-series-3 .recharts-rectangle,
+  [data-chart-textured] .legend-item-3 .recharts-symbols {
+    fill: var(--chart-texture-3);
+  }
+}

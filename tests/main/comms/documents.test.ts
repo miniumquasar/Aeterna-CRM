@@ -1,0 +1,535 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryLogger } from '@main/app/logger'
+import { LEGACY_DATA_FOLDERS } from '@main/app/paths'
+import { personLinks } from '@main/auth'
+import { decryptFile, documentKeys, encryptFile } from '@main/backup/crypto'
+import { makeBackup } from '@main/backup/create'
+import { applyPendingRestore, stageRestore } from '@main/backup/restore'
+import { namedFor } from '@main/backup/store'
+import { holdCount, holdNames, onIdle } from '@main/db/gate'
+import { STARTUP_STEP, registerCommsHandlers } from '@main/ipc/comms'
+import { clearHandlers } from '@main/ipc/registry'
+import { clearJobs, startJobs, stopJobs } from '@main/jobs'
+import { bringDocumentsIn } from '@main/records/comms/documents-folder'
+import { OPENED_COPY_LIFETIME_MS, destinationFor, folderFor, isInside, markFromInternet, opensDirectly, removeOpenedCopies, safeFileName, setDocumentsKey, storeGeneratedDocument } from '@main/records/comms/documents'
+import { setCommsPlatform } from '@main/records/comms/platform'
+import { TEST_DB_KEY, actorFor } from '../../helpers/db'
+import { KEY, cleanUp, practice as installation } from '../backup/helpers'
+import { manager, partner, practice, staff, type Practice } from './helpers'
+
+/** A stored document's content, decrypted as the app would. */
+async function storedText(path: string, key = TEST_DB_KEY): Promise<string> {
+  const parts: Buffer[] = []
+  await decryptFile(documentKeys(key), 'stored', path, (plain) => {
+    parts.push(plain)
+  })
+  return Buffer.concat(parts).toString('utf8')
+}
+
+/** What Windows reads from a file's Zone.Identifier stream for a file from the internet. */
+const INTERNET_ZONE = '[ZoneTransfer]\r\nZoneId=3\r\n'
+
+/**
+ * Runs `fn` as if on Windows, so the copies are marked here too: on Windows in
+ * the file's stream, elsewhere in a file beside it whose name holds the colon.
+ */
+async function asOnWindows<T>(fn: () => Promise<T>): Promise<T> {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+  Object.defineProperty(process, 'platform', { ...real, value: 'win32' })
+  try {
+    return await fn()
+  } finally {
+    Object.defineProperty(process, 'platform', real)
+  }
+}
+
+describe('the internet zone mark', () => {
+  let dir: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'aeterna-zone-'))
+  })
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('is written on Windows as zone 3 in the file’s Zone.Identifier stream, and nowhere else', () => {
+    const path = join(dir, 'Budget.xlsm')
+    writeFileSync(path, 'cells')
+    markFromInternet(path, 'linux')
+    markFromInternet(path, 'darwin')
+    expect(readdirSync(dir)).toEqual(['Budget.xlsm'])
+    expect(existsSync(`${path}:Zone.Identifier`)).toBe(false)
+    markFromInternet(path, 'win32')
+    expect(readFileSync(`${path}:Zone.Identifier`, 'utf8')).toBe(INTERNET_ZONE)
+    // Off Windows, a name may hold a colon: the "stream" is a file beside it.
+    if (process.platform !== 'win32') expect(readdirSync(dir).sort()).toEqual(['Budget.xlsm', 'Budget.xlsm:Zone.Identifier'])
+    expect(readFileSync(path, 'utf8')).toBe('cells')
+  })
+
+  it('throws when the mark can’t be written', () => {
+    const missing = join(dir, 'gone', 'Budget.xlsm')
+    expect(() => markFromInternet(missing, 'win32')).toThrow()
+    expect(() => markFromInternet(missing, 'linux')).not.toThrow()
+  })
+})
+
+describe('document paths', () => {
+  it('keep folder and file names safe and inside the documents folder', () => {
+    expect(folderFor('CL0042')).toBe('CL0042')
+    expect(folderFor('../../etc')).toBe('__.._etc')
+    expect(folderFor('CON')).toMatch(/^client_/)
+    expect(safeFileName('C:\\Users\\jo\\accounts: 2026?.pdf')).toBe('accounts_ 2026_.pdf')
+    expect(safeFileName('..hidden')).toBe('_hidden')
+    expect(safeFileName('   ')).toMatch(/^document_/)
+    expect(isInside('/data/documents', '/data/documents/CL0001/a.pdf')).toBe(true)
+    expect(isInside('/data/documents', '/data/documents')).toBe(false)
+    expect(isInside('/data/documents', '/data/documents/../key.json')).toBe(false)
+    expect(opensDirectly('a.PDF')).toBe(true)
+    expect(opensDirectly('a.xlsm')).toBe(true)
+    expect(opensDirectly('setup.exe')).toBe(false)
+    expect(opensDirectly('macro.js')).toBe(false)
+    const taken = new Set([join('/d', 'CL0001', 'a.pdf'), join('/d', 'CL0001', 'a (2).pdf')])
+    expect(destinationFor('/d', 'CL0001', 'a.pdf', (p) => taken.has(p))).toEqual({ absolute: join('/d', 'CL0001', 'a (3).pdf'), relPath: 'CL0001/a (3).pdf', fileName: 'a (3).pdf' })
+  })
+})
+
+describe('documents', () => {
+  let p: Practice
+  let alder: number
+  let cedar: number
+  let inbox: string
+  const file = (name: string, text = 'contents'): string => {
+    const path = join(inbox, name)
+    writeFileSync(path, text)
+    return path
+  }
+  beforeEach(async () => {
+    setDocumentsKey(TEST_DB_KEY)
+    p = practice()
+    inbox = mkdtempSync(join(tmpdir(), 'aeterna-inbox-'))
+    alder = await p.client('Alder Bakeries Ltd', { assignedToId: staff.id })
+    cedar = await p.client('Cedar Consulting Ltd', { assignedToId: manager.id })
+  })
+  afterEach(() => {
+    p.close()
+    rmSync(inbox, { recursive: true, force: true })
+    setCommsPlatform(null)
+    removeOpenedCopies()
+    setDocumentsKey(undefined)
+  })
+
+  it('copies chosen files into the client’s folder, recorded by a relative path, and lists them', async () => {
+    const a = file('Accounts 2026.pdf', 'the accounts')
+    const b = file('Accounts 2026.pdf.bak')
+    writeFileSync(join(p.paths.root, 'aeterna.db'), 'db')
+    p.platform.chosen = [a, b, join(inbox, 'missing.pdf'), inbox, join(p.paths.root, 'aeterna.db')]
+    const r = await p.ok('staff', 'documents.add', { clientId: alder, category: 'accounts' })
+    expect(r.cancelled).toBe(false)
+    expect(r.added.map((d) => [d.fileName, d.category, d.opensDirectly, d.present])).toEqual([
+      ['Accounts 2026.pdf', 'accounts', true, true],
+      ['Accounts 2026.pdf.bak', 'accounts', false, true]
+    ])
+    expect(r.skipped.map((s) => s.reason)).toEqual(['The file can’t be found.', 'Only files can be stored, not folders or shortcuts.', 'The file is part of the app’s own data, so it can’t be stored as a document.'])
+    const stored = join(p.paths.documents, 'CL0001', 'Accounts 2026.pdf')
+    // Encrypted at rest: the plain words aren't in the stored file, and the database key's document key opens it.
+    expect(readFileSync(stored).includes(Buffer.from('the accounts'))).toBe(false)
+    expect(await storedText(stored)).toBe('the accounts')
+    expect(readdirSync(join(p.paths.documents, 'CL0001')).filter((n) => n.endsWith('.partial'))).toEqual([])
+    expect(existsSync(a)).toBe(true) // copied, never moved
+    expect((p.db.prepare('SELECT rel_path FROM documents ORDER BY id').all() as Array<{ rel_path: string }>).map((x) => x.rel_path)).toEqual(['CL0001/Accounts 2026.pdf', 'CL0001/Accounts 2026.pdf.bak'])
+    // The same name again gets a number, never overwriting.
+    p.platform.chosen = [file('Accounts 2026.pdf', 'a newer version')]
+    await p.ok('staff', 'documents.add', { clientId: alder })
+    expect(await storedText(stored)).toBe('the accounts')
+    const list = await p.ok('staff', 'documents.list', { clientId: alder })
+    expect(list.documents.map((d) => d.fileName)).toEqual(['Accounts 2026 (2).pdf', 'Accounts 2026.pdf.bak', 'Accounts 2026.pdf'])
+    expect(list).toMatchObject({ folder: join(p.paths.documents, 'CL0001'), canDelete: false, totalBytes: 12 + 8 + 15 })
+    expect(list.documents[0]).toMatchObject({ addedBy: { id: staff.id }, category: 'general', categoryLabel: 'General', extension: 'pdf', can: { change: true, delete: false } })
+    expect(p.audit('documents.add')[0].summary).toBe('Stored the document “Accounts 2026.pdf” for Alder Bakeries Ltd')
+    // The dialog, cancelled, adds nothing; chosen files are copied in.
+    p.platform.chosen = null
+    expect(await p.ok('staff', 'documents.add', { clientId: alder })).toEqual({ added: [], skipped: [], cancelled: true })
+    p.platform.chosen = [file('letter.docx')]
+    expect((await p.ok('staff', 'documents.add', { clientId: alder, category: 'engagement' })).added[0]).toMatchObject({ fileName: 'letter.docx', category: 'engagement' })
+    expect((await p.refused('staff', 'documents.add', { clientId: cedar })).code).toBe('forbidden')
+    expect(p.db.prepare('SELECT COUNT(*) AS n FROM documents WHERE client_id = ?').get(cedar)).toEqual({ n: 0 })
+  })
+
+  it('refuses files named in the request itself, before the dialog is asked or any file is looked at', async () => {
+    const outside = file('Made-up payroll.csv', 'never to be stored')
+    // Were the dialog asked, it would answer with this file: it must not be stored either.
+    p.platform.chosen = [file('Made-up letter.pdf')]
+    const asked = vi.spyOn(p.platform, 'chooseDocuments')
+    const audited = (): unknown => p.db.prepare('SELECT COUNT(*) AS n FROM audit_log').get()
+    const before = audited()
+    // Cast: the contract no longer has `paths`, but a compromised screen could still send it.
+    const sent = { clientId: alder, paths: [outside] } as unknown as { clientId: number }
+    expect(await p.refused('staff', 'documents.add', sent)).toMatchObject({ code: 'invalid', field: 'paths' })
+    expect(asked).not.toHaveBeenCalled()
+    expect(p.db.prepare('SELECT COUNT(*) AS n FROM documents').get()).toEqual({ n: 0 })
+    expect(existsSync(join(p.paths.documents, 'CL0001'))).toBe(false)
+    expect(audited()).toEqual(before)
+  })
+
+  it('opens documents with their own app, shows other types in their folder, and never a file outside the folder', async () => {
+    p.platform.chosen = [file('a.pdf'), file('setup.exe')]
+    const [pdf, exe] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
+    expect(await p.ok('staff', 'documents.open', { id: pdf.id })).toEqual({ shownInFolder: false })
+    // Opened as a decrypted, read-only copy under its own name in a private temporary folder, never the stored file.
+    const [copy] = p.platform.openedPaths
+    expect(basename(copy)).toBe('a.pdf')
+    expect(isInside(tmpdir(), copy)).toBe(true)
+    expect(isInside(p.paths.root, copy)).toBe(false)
+    expect(readFileSync(copy, 'utf8')).toBe('contents')
+    if (process.platform !== 'win32') {
+      expect(statSync(copy).mode & 0o222).toBe(0)
+      expect(statSync(dirname(copy)).mode & 0o077).toBe(0)
+    }
+    expect(await p.ok('staff', 'documents.open', { id: exe.id })).toEqual({ shownInFolder: true })
+    expect(basename(p.platform.shown[0])).toBe('setup.exe')
+    expect(readFileSync(p.platform.shown[0], 'utf8')).toBe('contents')
+    await p.ok('staff', 'documents.showInFolder', { id: pdf.id })
+    expect(p.platform.shown).toHaveLength(2)
+    expect(readFileSync(p.platform.shown[1], 'utf8')).toBe('contents')
+    // The copies are removed after use: not before their time, then all of them.
+    expect(removeOpenedCopies(OPENED_COPY_LIFETIME_MS)).toBe(0)
+    expect(existsSync(copy)).toBe(true)
+    expect(removeOpenedCopies(OPENED_COPY_LIFETIME_MS, Date.now() + OPENED_COPY_LIFETIME_MS)).toBe(3)
+    expect(existsSync(dirname(copy))).toBe(false)
+    expect(existsSync(p.platform.shown[0])).toBe(false)
+    await p.ok('staff', 'documents.openFolder', { clientId: alder })
+    expect(p.platform.openedPaths[1]).toBe(join(p.paths.documents, 'CL0001'))
+    expect((await p.refused('manager', 'documents.open', { id: pdf.id + 99 })).code).toBe('not_found')
+    p.db.prepare("UPDATE documents SET rel_path = '../../database-key.json' WHERE id = ?").run(pdf.id)
+    expect((await p.refused('partner', 'documents.open', { id: pdf.id })).message).toMatch(/isn’t in the app’s documents folder/)
+    p.db.prepare("UPDATE documents SET rel_path = 'CL0001/a.pdf' WHERE id = ?").run(pdf.id)
+    rmSync(join(p.paths.documents, 'CL0001', 'a.pdf'))
+    expect((await p.refused('staff', 'documents.open', { id: pdf.id })).message).toMatch(/missing from the documents folder/)
+    expect((await p.ok('staff', 'documents.list', { clientId: alder })).documents.find((d) => d.id === pdf.id)?.present).toBe(false)
+  })
+
+  it.runIf(process.platform === 'win32')('gives Office a copy marked as from the internet, so it opens in Protected View', async () => {
+    p.platform.chosen = [file('Budget.xlsm', 'cells')]
+    const [xlsm] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
+    expect(await p.ok('staff', 'documents.open', { id: xlsm.id })).toEqual({ shownInFolder: false })
+    const [copy] = p.platform.openedPaths
+    expect(readFileSync(`${copy}:Zone.Identifier`, 'utf8')).toBe(INTERNET_ZONE)
+    expect(readFileSync(copy, 'utf8')).toBe('cells')
+  })
+
+  it('marks every copy it opens or shows in its folder as from the internet, on Windows', async () => {
+    p.platform.chosen = [file('Budget.xlsm', 'cells'), file('setup.exe')]
+    const [xlsm, exe] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
+    await asOnWindows(async () => {
+      expect(await p.ok('staff', 'documents.open', { id: xlsm.id })).toEqual({ shownInFolder: false })
+      expect(await p.ok('staff', 'documents.open', { id: exe.id })).toEqual({ shownInFolder: true })
+      await p.ok('staff', 'documents.showInFolder', { id: xlsm.id })
+    })
+    const copies = [...p.platform.openedPaths, ...p.platform.shown]
+    expect(copies.map((c) => basename(c))).toEqual(['Budget.xlsm', 'setup.exe', 'Budget.xlsm'])
+    for (const copy of copies) expect(readFileSync(`${copy}:Zone.Identifier`, 'utf8')).toBe(INTERNET_ZONE)
+    // Marked before it was made read-only, and holding what was stored.
+    expect(readFileSync(copies[0], 'utf8')).toBe('cells')
+    if (process.platform !== 'win32') expect(statSync(copies[0]).mode & 0o222).toBe(0)
+    // The mark goes with its copy.
+    removeOpenedCopies()
+    for (const copy of copies) expect(existsSync(dirname(copy))).toBe(false)
+  })
+
+  it.runIf(process.platform === 'linux')('refuses to open a copy that can’t be marked, leaving no copy behind and handing nothing on', async () => {
+    const doc = storeGeneratedDocument(p.db, partner, { clientId: alder, fileName: 'Budget.xlsm', content: 'cells', category: 'accounts' }, p.paths.documents, new Date())
+    // 245 bytes: within Linux's 255-byte limit for the copy's own name, but not for its mark's name beside it (261), so writing the mark fails.
+    const long = `${'é'.repeat(120)}.xlsm`
+    p.db.prepare('UPDATE documents SET file_name = ? WHERE id = ?').run(long, doc.id)
+    const refused = await asOnWindows(() => p.refused('staff', 'documents.open', { id: doc.id }))
+    expect(refused.code).toBe('unavailable')
+    expect(refused.message).toBe(`“${long}” wasn’t opened: Windows couldn’t mark its copy as from the internet, which is what makes Office open it in Protected View. Try again in a moment.`)
+    expect((await asOnWindows(() => p.refused('staff', 'documents.showInFolder', { id: doc.id }))).code).toBe('unavailable')
+    expect(p.platform.openedPaths).toEqual([])
+    expect(p.platform.shown).toEqual([])
+    // Each copy's folder was removed with it.
+    const left = readdirSync(tmpdir()).filter((n) => n.startsWith('aeterna-opened-') && existsSync(join(tmpdir(), n, long)))
+    expect(left).toEqual([])
+    // The stored file is untouched: as itself, it still opens.
+    p.db.prepare("UPDATE documents SET file_name = 'Budget.xlsm' WHERE id = ?").run(doc.id)
+    expect(await asOnWindows(() => p.ok('staff', 'documents.open', { id: doc.id }))).toEqual({ shownInFolder: false })
+    expect(readFileSync(`${p.platform.openedPaths[0]}:Zone.Identifier`, 'utf8')).toBe(INTERNET_ZONE)
+  })
+
+  it('renames (moving the file), recategorises and notes a document, and only a partner deletes one', async () => {
+    p.platform.chosen = [file('scan.jpg', 'pixels'), file('other.jpg')]
+    const [doc] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
+    const renamed = await p.ok('staff', 'documents.update', { id: doc.id, values: { fileName: 'Passport - Jo Alder.jpg', category: 'identity', note: 'Expires 2031' } })
+    expect(renamed).toMatchObject({ fileName: 'Passport - Jo Alder.jpg', category: 'identity', categoryLabel: 'Identity (AML)', note: 'Expires 2031', present: true })
+    expect(await storedText(join(p.paths.documents, 'CL0001', 'Passport - Jo Alder.jpg'))).toBe('pixels')
+    expect(existsSync(join(p.paths.documents, 'CL0001', 'scan.jpg'))).toBe(false)
+    expect(p.audit('documents.update')[0].summary).toBe('Changed the name, category, note of the document “scan.jpg” for Alder Bakeries Ltd')
+    expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { fileName: 'other.jpg' } })).code).toBe('conflict')
+    expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { fileName: '   ' } })).field).toBe('fileName')
+    expect((await p.refused('staff', 'documents.update', { id: doc.id, values: { category: 'secret' as never } })).field).toBe('category')
+    expect((await p.refused('staff', 'documents.delete', { id: doc.id })).message).toMatch(/Only a partner/)
+    expect((await p.refused('manager', 'documents.delete', { id: doc.id })).code).toBe('forbidden')
+    // Documents are records the practice must keep: the client can't be deleted while it has any.
+    const check = await p.ok('partner', 'clients.deleteCheck', { id: alder })
+    expect(check.canDelete).toBe(false)
+    expect(check.blockers.map((b) => b.label)).toContain('2 documents')
+    expect(personLinks(p.db, staff.id).map((l) => l.label)).toContain('2 documents they stored')
+    await p.ok('partner', 'documents.delete', { id: doc.id })
+    expect(existsSync(join(p.paths.documents, 'CL0001', 'Passport - Jo Alder.jpg'))).toBe(false)
+    expect((await p.ok('partner', 'documents.list', { clientId: alder })).documents).toHaveLength(1)
+    expect(p.audit('documents.delete')[0]).toMatchObject({ actor_name: partner.name, summary: 'Deleted the document “Passport - Jo Alder.jpg” for Alder Bakeries Ltd' })
+    expect((await p.refused('partner', 'documents.delete', { id: doc.id })).code).toBe('not_found')
+  })
+
+  it('brings documents left in an earlier build’s folder into this one, once, copying never moving', async () => {
+    const earlier = mkdtempSync(join(tmpdir(), 'aeterna-earlier-'))
+    mkdirSync(join(earlier, 'documents', 'CL0001'), { recursive: true })
+    writeFileSync(join(earlier, 'documents', 'CL0001', 'return.pdf'), 'the return')
+    writeFileSync(join(earlier, 'documents', 'CL0001', 'letter.pdf'), 'the old letter')
+    p.platform.chosen = [file('letter.pdf', 'a newer, different letter')]
+    const [kept] = (await p.ok('staff', 'documents.add', { clientId: alder })).added
+    const add = p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, ?, ?, 'general', ?)")
+    add.run(alder, 'return.pdf', 'CL0001/return.pdf', 10)
+    add.run(alder, 'gone.pdf', 'CL0001/gone.pdf', 5)
+    // A record pointing at a name now used by a different file in this folder.
+    add.run(alder, 'letter.pdf', 'CL0001/letter (old).pdf', 14)
+    rmSync(join(p.paths.documents, 'CL0001', 'letter (old).pdf'), { force: true })
+    try {
+      expect(await bringDocumentsIn(p.db, p.paths.documents, ['', earlier, p.paths.root], documentKeys(TEST_DB_KEY))).toEqual({ present: 1, copied: 2, missing: 1, failed: [] })
+      const paths = (p.db.prepare('SELECT rel_path FROM documents ORDER BY id').all() as Array<{ rel_path: string }>).map((r) => r.rel_path)
+      expect(kept.fileName).toBe('letter.pdf')
+      expect(paths).toEqual(['CL0001/letter.pdf', 'CL0001/return.pdf', 'CL0001/gone.pdf', 'CL0001/letter (old).pdf'])
+      // Stored encrypted at rest, like a document added here; no working file left behind.
+      expect(readFileSync(join(p.paths.documents, 'CL0001', 'return.pdf')).includes(Buffer.from('the return'))).toBe(false)
+      expect(await storedText(join(p.paths.documents, 'CL0001', 'return.pdf'))).toBe('the return')
+      expect(readdirSync(join(p.paths.documents, 'CL0001')).filter((n) => n.endsWith('.partial'))).toEqual([])
+      // Found by its name in the client's folder, and kept under the name recorded: never on top of the different file.
+      expect(await storedText(join(p.paths.documents, 'CL0001', 'letter (old).pdf'))).toBe('the old letter')
+      expect(await storedText(join(p.paths.documents, 'CL0001', 'letter.pdf'))).toBe('a newer, different letter')
+      expect(existsSync(join(earlier, 'documents', 'CL0001', 'return.pdf'))).toBe(true)
+      expect(p.audit('documents.broughtIn')).toHaveLength(2)
+      // The next start finds nothing more to do.
+      expect(await bringDocumentsIn(p.db, p.paths.documents, [earlier], documentKeys(TEST_DB_KEY))).toEqual({ present: 3, copied: 0, missing: 1, failed: [] })
+    } finally {
+      rmSync(earlier, { recursive: true, force: true })
+    }
+  })
+
+  it('leaves out a document brought in that can’t be stored encrypted, rather than storing it plain', async () => {
+    const earlier = mkdtempSync(join(tmpdir(), 'aeterna-earlier-'))
+    const dir = join(earlier, 'documents', 'CL0001')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'plain.pdf'), 'a plain letter')
+    // Encrypted by an earlier build under this database's key, and under another one.
+    const sealed = join(inbox, 'sealed.pdf')
+    writeFileSync(sealed, 'already encrypted')
+    await encryptFile(documentKeys(TEST_DB_KEY), 'stored', sealed, join(dir, 'same-key.pdf'))
+    await encryptFile(documentKeys('ab'.repeat(32)), 'stored', sealed, join(dir, 'other-key.pdf'))
+    const add = p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, ?, ?, 'general', ?)")
+    add.run(alder, 'plain.pdf', 'CL0001/plain.pdf', 14)
+    add.run(alder, 'same-key.pdf', 'CL0001/same-key.pdf', 17)
+    const otherId = Number(add.run(alder, 'other-key.pdf', 'CL0001/other-key.pdf', 17).lastInsertRowid)
+    const here = (name: string): string => join(p.paths.documents, 'CL0001', name)
+    try {
+      // No key: nothing is copied in plain; each found file is listed with the reason.
+      const without = await bringDocumentsIn(p.db, p.paths.documents, [earlier], null)
+      expect(without).toMatchObject({ present: 0, copied: 0, missing: 0 })
+      expect(without.failed.map((f) => f.fileName)).toEqual(['plain.pdf', 'same-key.pdf', 'other-key.pdf'])
+      expect(without.failed[0].reason).toMatch(/database key/)
+      expect(existsSync(here('plain.pdf'))).toBe(false)
+      expect(p.audit('documents.broughtIn')).toHaveLength(0)
+      // With the key: the plain file is encrypted, the one encrypted under this key is copied as it is, the other is left out.
+      const r = await bringDocumentsIn(p.db, p.paths.documents, [earlier], documentKeys(TEST_DB_KEY))
+      expect(r).toMatchObject({ present: 0, copied: 2, missing: 0 })
+      expect(r.failed).toEqual([{ id: otherId, fileName: 'other-key.pdf', reason: expect.stringMatching(/different database key/) as unknown as string }])
+      expect(await storedText(here('plain.pdf'))).toBe('a plain letter')
+      expect(readFileSync(here('same-key.pdf')).equals(readFileSync(join(dir, 'same-key.pdf')))).toBe(true)
+      expect(await storedText(here('same-key.pdf'))).toBe('already encrypted')
+      expect(existsSync(here('other-key.pdf'))).toBe(false)
+      expect(readdirSync(join(p.paths.documents, 'CL0001')).filter((n) => n.endsWith('.partial'))).toEqual([])
+      expect((p.db.prepare('SELECT rel_path FROM documents WHERE id = ?').get(otherId) as { rel_path: string }).rel_path).toBe('CL0001/other-key.pdf')
+      expect(p.audit('documents.broughtIn').map((a) => a.summary?.match(/“(.+?)”/)?.[1])).toEqual(['plain.pdf', 'same-key.pdf'])
+    } finally {
+      rmSync(earlier, { recursive: true, force: true })
+    }
+  })
+
+  it('stores a file the app made encrypted, and refuses to open a stored file changed outside the app', async () => {
+    const doc = storeGeneratedDocument(p.db, partner, { clientId: alder, fileName: 'VAT return receipt 2026-03-31.txt', content: 'Form bundle number: 123', category: 'vat' }, p.paths.documents, new Date())
+    const path = join(p.paths.documents, 'CL0001', 'VAT return receipt 2026-03-31.txt')
+    expect(doc.sizeBytes).toBe(23)
+    expect(readFileSync(path).includes(Buffer.from('Form bundle number'))).toBe(false)
+    expect(await storedText(path)).toBe('Form bundle number: 123')
+    await p.ok('staff', 'documents.open', { id: doc.id })
+    expect(readFileSync(p.platform.openedPaths[0], 'utf8')).toBe('Form bundle number: 123')
+    // A byte changed in the stored file: refused, and no copy is left behind.
+    const bytes = readFileSync(path)
+    bytes[bytes.length - 1] ^= 1
+    writeFileSync(path, bytes)
+    expect((await p.refused('staff', 'documents.open', { id: doc.id })).message).toMatch(/changed or damaged outside the app/)
+    expect(p.platform.openedPaths).toHaveLength(1)
+  })
+
+  it('opens a plain file stored by an earlier version where it is, until start-up converts it', async () => {
+    mkdirSync(join(p.paths.documents, 'CL0001'), { recursive: true })
+    writeFileSync(join(p.paths.documents, 'CL0001', 'old.pdf'), 'plain')
+    const id = Number(p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, 'old.pdf', 'CL0001/old.pdf', 'general', 5)").run(alder).lastInsertRowid)
+    await p.ok('staff', 'documents.open', { id })
+    expect(p.platform.openedPaths).toEqual([join(p.paths.documents, 'CL0001', 'old.pdf')])
+  })
+})
+
+describe('documents at rest in a real installation', () => {
+  afterEach(() => {
+    cleanUp()
+    removeOpenedCopies()
+  })
+
+  it('are encrypted under the key file’s database key, and come back from a backup still opening with it', async () => {
+    const p = installation()
+    const partner = actorFor('partner')
+    const clientId = (p.db.prepare("SELECT id FROM clients WHERE code = 'CL0001'").get() as { id: number }).id
+    const now = new Date('2026-10-12T09:00:00Z')
+    const doc = storeGeneratedDocument(p.db, partner, { clientId, fileName: 'Engagement letter.txt', content: 'THE ENGAGEMENT LETTER', category: 'engagement' }, p.paths.documents, now)
+    const path = join(p.paths.documents, 'CL0001', 'Engagement letter.txt')
+    expect(doc.sizeBytes).toBe(21)
+    expect(readFileSync(path).includes(Buffer.from('ENGAGEMENT'))).toBe(false)
+    expect(await storedText(path, KEY)).toBe('THE ENGAGEMENT LETTER')
+    const made = await makeBackup(
+      { db: p.db, dbPath: p.paths.database, docsDir: p.paths.documents, workDir: join(p.paths.root, 'backup-work'), databaseKey: KEY, appVersion: '1.0.0-test', fileName: namedFor('Alder & Birch LLP'), now: () => now },
+      join(p.paths.root, 'backups'),
+      { kind: 'manual', actor: partner, note: null }
+    )
+    rmSync(path)
+    await stageRestore(made.path, KEY, { dataDir: p.paths.root, docsDir: p.paths.documents, writeKey: false, actor: partner, now: new Date('2026-10-13T07:59:00Z') })
+    p.close()
+    expect(applyPendingRestore({ root: p.paths.root, database: p.paths.database, keyFile: p.paths.keyFile, documents: p.paths.documents }, new Date('2026-10-13T08:00:00Z'))).toMatchObject({ restored: true })
+    expect(readFileSync(path).includes(Buffer.from('ENGAGEMENT'))).toBe(false)
+    expect(await storedText(path, KEY)).toBe('THE ENGAGEMENT LETTER')
+  })
+})
+
+describe('the start-up step holds the database (P9.25a; 07 §53.9, §53.11)', () => {
+  /** Where Electron's app says appData is; null makes getPath fail. */
+  const electron: { appData: string | null } = { appData: null }
+  let log: ReturnType<typeof createMemoryLogger>
+  let idle: Array<{ templates: number; broughtIn: number; lines: number }>
+  let stopIdle: () => void
+
+  /** A real installation with one built-in template missing and one document left in an earlier build's folder. */
+  const installed = (): ReturnType<typeof installation> => {
+    const p = installation()
+    p.db.prepare("DELETE FROM email_templates WHERE key = 'general_update'").run()
+    const clientId = (p.db.prepare("SELECT id FROM clients WHERE code = 'CL0001'").get() as { id: number }).id
+    p.db.prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes) VALUES (?, 'letter.pdf', 'CL0001/letter.pdf', 'general', 14)").run(clientId)
+    const appData = mkdtempSync(join(tmpdir(), 'aeterna-appdata-'))
+    const dir = join(appData, LEGACY_DATA_FOLDERS[0], 'documents', 'CL0001')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'letter.pdf'), 'the old letter')
+    electron.appData = appData
+    // Only the comms domain's jobs, so nothing else runs on the pretend clock.
+    clearHandlers()
+    clearJobs()
+    registerCommsHandlers()
+    // Prepared now, so counting at the release isn't one of the step's own reads.
+    const audited = p.db.prepare('SELECT COUNT(*) AS n FROM audit_log WHERE action = ?')
+    const count = (action: string): number => (audited.get(action) as { n: number }).n
+    stopIdle = onIdle(() => idle.push({ templates: count('templates.seed'), broughtIn: count('documents.broughtIn'), lines: log.lines.length }))
+    startJobs({ db: p.db, log, now: () => new Date('2026-10-27T10:00:00Z'), emit: () => undefined })
+    return p
+  }
+  const said = (level: string, text: string): boolean => log.lines.some((line) => line.includes(` ${level} [${STARTUP_STEP.name}] ${text}`))
+  const stepLines = (): string[] => log.lines.filter((line) => line.includes(`[${STARTUP_STEP.name}]`))
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.doMock('electron', () => ({
+      app: {
+        getPath: (name: string): string => {
+          if (name !== 'appData' || electron.appData === null) throw new Error('appData isn’t known')
+          return electron.appData
+        }
+      }
+    }))
+    log = createMemoryLogger()
+    idle = []
+    stopIdle = () => undefined
+  })
+  afterEach(() => {
+    stopIdle()
+    clearJobs()
+    clearHandlers()
+    vi.doUnmock('electron')
+    vi.useRealTimers()
+    if (electron.appData) rmSync(electron.appData, { recursive: true, force: true })
+    electron.appData = null
+    cleanUp()
+  })
+
+  it('holds it from its first read to its last write, and does and logs what it did before', async () => {
+    const p = installed()
+    const during: string[][] = []
+    const prepare = p.db.prepare.bind(p.db)
+    vi.spyOn(p.db, 'prepare').mockImplementation((sql: string) => {
+      during.push(holdNames())
+      return prepare(sql)
+    })
+    vi.advanceTimersByTime(STARTUP_STEP.runAfterMs - 1)
+    expect(during).toEqual([])
+    vi.advanceTimersByTime(1)
+    // The templates were added at once; the documents are still being brought in, under the same hold.
+    expect(holdNames()).toEqual([STARTUP_STEP.name])
+    expect(said('INFO', 'Built-in templates added: 1.')).toBe(true)
+    await vi.waitFor(() => expect(holdCount()).toBe(0))
+    expect(during.length).toBeGreaterThan(0)
+    expect(during.every((names) => names.length === 1 && names[0] === STARTUP_STEP.name)).toBe(true)
+    // Released once, after the last write and the last line.
+    expect(idle).toEqual([{ templates: 1, broughtIn: 1, lines: log.lines.length }])
+    expect(stepLines().map((line) => line.replace(/^\S+ /, ''))).toEqual([
+      `INFO [${STARTUP_STEP.name}] Built-in templates added: 1.`,
+      `INFO [${STARTUP_STEP.name}] Documents: 0 in place, 1 brought in from an earlier folder, 0 missing, 0 left out.`
+    ])
+    expect(await storedText(join(p.paths.documents, 'CL0001', 'letter.pdf'), KEY)).toBe('the old letter')
+    expect(log.lines.filter((line) => line.includes(' ERROR ') || line.includes(' WARN '))).toEqual([])
+  })
+
+  it('lets go when adding the templates fails, logging it as before and leaving the documents alone', async () => {
+    const p = installed()
+    const prepare = p.db.prepare.bind(p.db)
+    vi.spyOn(p.db, 'prepare').mockImplementation((sql: string) => {
+      if (sql.includes('email_templates')) throw new Error('disk I/O error')
+      return prepare(sql)
+    })
+    vi.advanceTimersByTime(STARTUP_STEP.runAfterMs)
+    await vi.waitFor(() => expect(holdCount()).toBe(0))
+    expect(idle).toEqual([{ templates: 0, broughtIn: 0, lines: log.lines.length }])
+    expect(stepLines()).toHaveLength(1)
+    expect(said('ERROR', 'The comms start-up check failed. Error: disk I/O error')).toBe(true)
+    expect(existsSync(join(p.paths.documents, 'CL0001', 'letter.pdf'))).toBe(false)
+  })
+
+  it('lets go when the documents can’t be looked for, logging it as before', async () => {
+    installed()
+    electron.appData = null
+    vi.advanceTimersByTime(STARTUP_STEP.runAfterMs)
+    await vi.waitFor(() => expect(holdCount()).toBe(0))
+    expect(idle).toEqual([{ templates: 1, broughtIn: 0, lines: log.lines.length }])
+    expect(stepLines()).toHaveLength(2)
+    expect(said('INFO', 'Built-in templates added: 1.')).toBe(true)
+    expect(said('WARN', 'Documents from an earlier build couldn’t be looked for. Error: appData isn’t known')).toBe(true)
+  })
+
+  it('is cancelled by a stop before its 5 seconds, and takes no hold', () => {
+    const p = installed()
+    vi.advanceTimersByTime(STARTUP_STEP.runAfterMs - 1)
+    stopJobs()
+    vi.advanceTimersByTime(60_000)
+    expect(holdCount()).toBe(0)
+    expect(idle).toEqual([])
+    expect(stepLines()).toEqual([])
+    expect(p.db.prepare("SELECT COUNT(*) AS n FROM email_templates WHERE key = 'general_update'").get()).toEqual({ n: 0 })
+  })
+})

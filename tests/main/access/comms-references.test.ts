@@ -1,0 +1,467 @@
+/**
+ * Client scoping for the comms and references channels (GAP-SC-09, P1.46):
+ * every client-scoped comms.*, email.*, whatsapp.*, templates.*,
+ * documents.*, practice.*, references.* and vault.* channel, called as a
+ * member of staff the client isn't assigned to, as the one it is, as a
+ * manager and as a partner (proveClientScoping(), tests/helpers/access.ts).
+ * What a call needs is arranged on the client through the channels, signed
+ * in as a partner; an item in the conversation is logged by Sam Staff, since
+ * only its author, a manager or a partner may change or remove it. The file
+ * dialog, Explorer, the mail app and WhatsApp are stand-ins, each call's
+ * documents go to a fresh data folder, and the vault's key is derived
+ * cheaply. Reveals are proved for a posted authorisation code and a stored
+ * secret, and again for a client's government sign-in shown with the
+ * client present. Stored logins and the client's permission are for
+ * managers and partners only, so staff, assigned or not, are refused them.
+ * The follow-up check reminds whoever looks after the client, not an author
+ * it has moved from (P1.46a). Made-up data only.
+ */
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import type { Channel, Req, Res } from '@shared/ipc/contract'
+import { dataPathsFor, setDataPaths } from '@main/app/paths'
+import { createSession } from '@main/auth/service'
+import { grantReauth } from '@main/auth/reauth'
+import { bindSession, clearSessionBindings } from '@main/ipc/context'
+import { clearHandlers } from '@main/ipc/registry'
+import { clearJobs } from '@main/jobs'
+import { followUpNotices } from '@main/records/comms/communications'
+import { setCommsPlatform } from '@main/records/comms/platform'
+import { resetVault, setVaultKdf } from '@main/references/vault'
+import { OUTSIDER, checkClientScoping, proveClientScoping, scopeKit, type Caller, type ScopeKit } from '../../helpers/access'
+import { actorFor } from '../../helpers/db'
+import { registerAllForTest } from '../../helpers/ipc'
+import { fakePlatform, type FakePlatform } from '../comms/helpers'
+
+/** Cheap scrypt for the vault's key while this file runs. */
+setVaultKdf({ N: 2 ** 12, r: 8, p: 1 })
+
+/** Each call's data folder and the files it stores, removed at the end. */
+const scratch = mkdtempSync(join(tmpdir(), 'aeterna-access-'))
+let desks = 0
+
+afterEach(() => {
+  clearHandlers()
+  clearJobs()
+  clearSessionBindings()
+  setCommsPlatform(null)
+  resetVault()
+})
+
+afterAll(() => {
+  setVaultKdf(null)
+  rmSync(scratch, { recursive: true, force: true })
+})
+
+/** Each caller signs in having just entered the password again, as showing a posted code asks. */
+function withPasswordEntered(k: ScopeKit): void {
+  k.signInAs = (who) => {
+    const sessionId = createSession(k.db, who === 'outsider' ? OUTSIDER.id : actorFor(who).id, k.now())
+    bindSession(k.ipc.senderId, sessionId)
+    grantReauth(sessionId, k.now())
+  }
+}
+
+/** Arranges a record through a channel, signed in as a partner unless someone else is named. */
+async function seed<C extends Channel>(k: ScopeKit, channel: C, req: Req<C>, who: Caller = 'partner'): Promise<Res<C>> {
+  k.signInAs(who)
+  return k.ipc.ok(channel, req)
+}
+
+const codeOf = (k: ScopeKit): string => (k.db.prepare('SELECT code FROM clients WHERE id = ?').get(k.clientId) as { code: string }).code
+const count = (k: ScopeKit, table: 'communications' | 'documents'): number => (k.db.prepare(`SELECT count(*) AS n FROM ${table} WHERE client_id = ?`).get(k.clientId) as { n: number }).n
+
+interface Desk {
+  platform: FakePlatform
+  /** The data folder's documents folder. */
+  documents: string
+  /** A made-up file outside the data folder, ready to store. */
+  file(name: string): string
+}
+
+/** A fresh data folder for the call, and stand-ins for the file dialog, Explorer, the mail app and WhatsApp. */
+function desk(): Desk {
+  const root = join(scratch, `desk-${++desks}`)
+  const paths = dataPathsFor(join(root, 'data'))
+  mkdirSync(paths.documents, { recursive: true })
+  mkdirSync(join(root, 'inbox'))
+  setDataPaths(paths)
+  return {
+    platform: fakePlatform(),
+    documents: paths.documents,
+    file(name) {
+      const path = join(root, 'inbox', name)
+      writeFileSync(path, 'Made-up contents')
+      return path
+    }
+  }
+}
+
+/** A call with the client, logged by Sam Staff, with a follow-up due next week. */
+const item = async (k: ScopeKit): Promise<number> =>
+  (await seed(k, 'comms.log', { clientId: k.clientId, channel: 'call', body: 'Made-up: talked through the year-end timetable', withWhom: 'Ann Alder', followUpOn: '2026-11-09' }, 'staff')).id
+
+/** The client's year-end accounts, chosen in the file dialog's stand-in and stored as a PDF in a fresh data folder. */
+async function stored(k: ScopeKit, d: Desk = desk()): Promise<number> {
+  d.platform.chosen = [d.file('Made-up accounts 2026.pdf')]
+  const { added } = await seed(k, 'documents.add', { clientId: k.clientId, category: 'accounts' })
+  if (added.length !== 1) throw new Error('The document wasn’t stored.')
+  return added[0].id
+}
+
+/** An EORI number in the client's further references. */
+const identifier = async (k: ScopeKit): Promise<number> => (await seed(k, 'references.saveIdentifier', { values: { clientId: k.clientId, kind: 'eori_gb', value: 'GB123456782000' } })).identifier.id
+
+/** A Corporation Tax authorisation, requested with an online code. */
+const authorisation = async (k: ScopeKit): Promise<number> =>
+  (await seed(k, 'references.saveAuthorisation', { values: { clientId: k.clientId, service: 'corporation_tax', method: 'online_code', status: 'requested' } })).authorisation.id
+
+const PASSPHRASE = 'made-up scoping passphrase'
+
+/** The vault set up by the partner, and so left unlocked, for codes and secrets to be sealed and opened. */
+const vault = (k: ScopeKit) => seed(k, 'vault.setUp', { passphrase: PASSPHRASE, confirm: PASSPHRASE })
+
+/** An authorisation whose posted code is held sealed in the vault. */
+async function postedCode(k: ScopeKit): Promise<number> {
+  await vault(k)
+  const id = await authorisation(k)
+  await seed(k, 'references.setAuthorisationCode', { id, code: 'MADE 12UP' })
+  return id
+}
+
+/** The client's login to a made-up bookkeeping site; with `secret`, its password is sealed in the vault. */
+async function login(k: ScopeKit, secret = false) {
+  if (secret) await vault(k)
+  return seed(k, 'vault.saveLogin', {
+    values: { owner: 'client', clientId: k.clientId, platform: 'Made-up Bookkeeping', loginId: 'office@alder-scoping.example', secrets: secret ? [{ field: 'password', value: 'made-up-bookkeeping-secret' }] : [] }
+  })
+}
+
+/** The client's written permission to hold their government sign-in. */
+const consent = (k: ScopeKit) => seed(k, 'vault.recordConsent', { clientId: k.clientId, givenOn: '2026-10-20', method: 'signed_agreement' })
+
+proveClientScoping({
+  // ── The conversation ──
+  'comms.conversations': {
+    arrange: async (k) => {
+      await item(k)
+      return {}
+    },
+    shows: (list, k) => list.rows.some((r) => r.client.id === k.clientId)
+  },
+  'comms.timeline': {
+    arrange: async (k) => {
+      await item(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  'comms.get': { arrange: async (k) => ({ id: await item(k) }), shows: 'refused' },
+  // The outsider's own client has no conversation.
+  'comms.summary': {
+    arrange: async (k) => {
+      await item(k)
+    },
+    shows: (summary) => summary.recent > 0 && summary.followUps.open > 0
+  },
+  'comms.log': { arrange: (k) => ({ clientId: k.clientId, channel: 'note', body: 'Made-up: the director is away until December' }), shows: 'refused' },
+  // Sam logged the call, so the outsider isn't its author either; an item the outsider logged himself, below, shows the client is what turns him away.
+  'comms.update':{ arrange: async (k) => ({ id: await item(k), values: { body: 'Made-up: talked through the year-end timetable and the VAT return' } }), shows: 'refused' },
+  'comms.setFollowUp': { arrange: async (k) => ({ id: await item(k), followUpOn: '2026-11-16' }), shows: 'refused' },
+  'comms.completeFollowUp': { arrange: async (k) => ({ id: await item(k), done: true }), shows: 'refused' },
+  // The author, a manager or a partner (the outsider's own item: 'a member of staff turned away', below).
+  'comms.delete': { arrange: async (k) => ({ id: await item(k) }), shows: 'refused' },
+
+  // ── Email and WhatsApp, through the mail app and WhatsApp's stand-ins ──
+  'email.send': {
+    arrange: (k) => {
+      desk()
+      return { clientId: k.clientId, to: 'office@alder-scoping.example', subject: 'Made-up: your year-end accounts', body: 'Made-up: please send the bank statements.' }
+    },
+    shows: 'refused'
+  },
+  'whatsapp.open': {
+    arrange: (k) => {
+      desk()
+      return { clientId: k.clientId, phone: '07700 900123', message: 'Made-up: the accounts are ready to sign.' }
+    },
+    shows: 'refused'
+  },
+
+  // ── Templates filled from the client's record ──
+  'templates.merge': { arrange: (k) => ({ clientId: k.clientId, subject: 'Made-up: {client_name}', body: 'Made-up: dear {client_name}, your code is {client_code}.' }), shows: 'refused' },
+  'templates.suggest': { arrange: (k) => ({ clientId: k.clientId }), shows: 'refused' },
+
+  // ── Documents, each call in a fresh data folder ──
+  'documents.list': {
+    arrange: async (k) => {
+      await stored(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  'documents.add': {
+    arrange: (k) => {
+      const d = desk()
+      d.platform.chosen = [d.file('Made-up engagement letter.pdf')]
+      return { clientId: k.clientId, category: 'engagement' }
+    },
+    shows: 'refused'
+  },
+  'documents.open': { arrange: async (k) => ({ id: await stored(k) }), shows: 'refused' },
+  'documents.showInFolder': { arrange: async (k) => ({ id: await stored(k) }), shows: 'refused' },
+  'documents.openFolder': {
+    arrange: (k) => {
+      desk()
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  'documents.update': { arrange: async (k) => ({ id: await stored(k), values: { note: 'Made-up note: signed copy to follow' } }), shows: 'refused' },
+  // A record the practice must keep: partners only.
+  'documents.delete': { arrange: async (k) => ({ id: await stored(k) }), shows: 'refused', minRole: 'partner' },
+
+  // ── The practice page: staff see only their own clients' authorisations waiting ──
+  'practice.overview': {
+    arrange: async (k) => {
+      await authorisation(k)
+    },
+    shows: (overview, k) => overview.waiting.some((w) => w.client.id === k.clientId)
+  },
+
+  // ── A client's references and authorisations ──
+  'references.forClient': {
+    arrange: async (k) => {
+      await identifier(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused'
+  },
+  'references.saveIdentifier': { arrange: (k) => ({ values: { clientId: k.clientId, kind: 'eori_gb', value: 'GB123456782000' } }), shows: 'refused' },
+  'references.removeIdentifier': { arrange: async (k) => ({ id: await identifier(k) }), shows: 'refused' },
+  'references.saveAuthorisation': { arrange: (k) => ({ values: { clientId: k.clientId, service: 'paye', method: 'online_code', status: 'requested' } }), shows: 'refused' },
+  'references.removeAuthorisation': { arrange: async (k) => ({ id: await authorisation(k) }), shows: 'refused' },
+  // The vault is unlocked, so the code is sealed for anyone who may work on the client.
+  'references.setAuthorisationCode': {
+    arrange: async (k) => {
+      await vault(k)
+      return { id: await authorisation(k), code: 'MADE 12UP' }
+    },
+    shows: 'refused'
+  },
+  // A posted code is shown only to a manager or a partner who has just entered their password again (OD-7, P1.58).
+  'references.revealAuthorisationCode': {
+    arrange: async (k) => {
+      const id = await postedCode(k)
+      withPasswordEntered(k)
+      return { id }
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
+  // Whose reference is this? The client's Corporation Tax UTR, typed with a space.
+  'references.lookup': {
+    arrange: async (k) => {
+      await seed(k, 'clients.update', { id: k.clientId, values: { ctUtr: '1234567802' } })
+      return { query: '12345 67802' }
+    },
+    shows: (found, k) => found.some((m) => m.owner.kind === 'client' && m.owner.id === k.clientId)
+  },
+
+  // ── The vault: managers and partners ──
+  'vault.recordConsent': { arrange: (k) => ({ clientId: k.clientId, givenOn: '2026-10-20', method: 'signed_agreement' }), shows: 'refused', minRole: 'manager' },
+  // Permission for several clients at once: partners only.
+  'vault.recordConsents': { arrange: (k) => ({ clientIds: [k.clientId], givenOn: '2026-10-20', method: 'engagement_letter' }), shows: 'refused', minRole: 'partner' },
+  'vault.withdrawConsent': {
+    arrange: async (k) => {
+      await consent(k)
+      return { clientId: k.clientId }
+    },
+    shows: 'refused',
+    minRole: 'manager'
+  },
+  'vault.saveLogin': { arrange: (k) => ({ values: { owner: 'client', clientId: k.clientId, platform: 'Made-up Payroll Portal', loginId: 'payroll@alder-scoping.example' } }), shows: 'refused', minRole: 'manager' },
+  'vault.removeLogin': { arrange: async (k) => ({ id: (await login(k)).id }), shows: 'refused', minRole: 'manager' },
+  'vault.removeSecret': { arrange: async (k) => ({ id: (await login(k, true)).secrets[0].id }), shows: 'refused', minRole: 'manager' },
+  'vault.reveal': { arrange: async (k) => ({ secretId: (await login(k, true)).secrets[0].id }), shows: 'refused', minRole: 'manager' }
+})
+
+describe('client scoping, by a second route', () => {
+  it('comms.conversations keeps a member of staff to the clients assigned to them when searching by name, or showing follow-ups', async () => {
+    for (const req of [{ search: 'Alder Scoping' }, { filter: 'followUps' as const }]) {
+      await checkClientScoping('comms.conversations', {
+        arrange: async (k) => {
+          await item(k)
+          return req
+        },
+        shows: (list, k) => list.rows.some((r) => r.client.id === k.clientId)
+      })
+    }
+  })
+
+  // The outsider logged the call while he looked after the client; it has since moved to Sam Staff.
+  it('comms.update keeps an item out of its own author’s reach once the client is no longer his', () =>
+    checkClientScoping('comms.update', {
+      arrange: async (k) => {
+        await seed(k, 'clients.assign', { ids: [k.clientId], userId: OUTSIDER.id })
+        const { id } = await seed(k, 'comms.log', { clientId: k.clientId, channel: 'call', body: 'Made-up: asked for the payroll summary', followUpOn: '2026-11-09' }, 'outsider')
+        await seed(k, 'clients.assign', { ids: [k.clientId], userId: actorFor('staff').id })
+        return { id, values: { followUpOn: '2026-11-16' } }
+      },
+      shows: 'refused'
+    }))
+
+  it('documents.add keeps a member of staff to the clients assigned to them when the file dialog asks', () =>
+    checkClientScoping('documents.add', {
+      arrange: (k) => {
+        desk().platform.chosen = null
+        return { clientId: k.clientId }
+      },
+      shows: 'refused'
+    }))
+
+  it('references.saveIdentifier and references.saveAuthorisation keep a member of staff to the clients assigned to them when changing one', async () => {
+    await checkClientScoping('references.saveIdentifier', { arrange: async (k) => ({ id: await identifier(k), values: { notes: 'Made-up note: confirmed by HMRC' } }), shows: 'refused' })
+    await checkClientScoping('references.saveAuthorisation', { arrange: async (k) => ({ id: await authorisation(k), values: { status: 'active' } }), shows: 'refused' })
+  })
+
+  it('references.setAuthorisationCode keeps a member of staff to the clients assigned to them when clearing a code', () =>
+    checkClientScoping('references.setAuthorisationCode', { arrange: async (k) => ({ id: await postedCode(k), code: null }), shows: 'refused' }))
+
+  it('references.lookup keeps a member of staff to the clients assigned to them for a further reference and a payroll reference', async () => {
+    await checkClientScoping('references.lookup', {
+      arrange: async (k) => {
+        await identifier(k)
+        return { query: 'gb 123 456 782 000' }
+      },
+      shows: (found, k) => found.some((m) => m.owner.kind === 'client' && m.owner.id === k.clientId && m.where === 'Further references')
+    })
+    await checkClientScoping('references.lookup', {
+      arrange: async (k) => {
+        await seed(k, 'clients.savePayrollScheme', { clientId: k.clientId, values: { payeReference: '475/ZZ12345' } })
+        return { query: '475 zz12345' }
+      },
+      shows: (found, k) => found.some((m) => m.owner.kind === 'client' && m.owner.id === k.clientId && m.where === 'Payroll register')
+    })
+  })
+
+  it('vault.saveLogin keeps stored logins to managers and partners when changing one and sealing its password', () =>
+    checkClientScoping('vault.saveLogin', {
+      arrange: async (k) => {
+        const { id } = await login(k)
+        await vault(k)
+        return { id, values: { secrets: [{ field: 'password', value: 'made-up-new-secret' }] } }
+      },
+      shows: 'refused',
+      minRole: 'manager'
+    }))
+
+  // The switch is on and the client's permission is on record; the look is recorded with the client present.
+  it('vault.reveal keeps a client’s government sign-in to managers and partners, shown with the client present', () =>
+    checkClientScoping('vault.reveal', {
+      arrange: async (k) => {
+        await vault(k)
+        await seed(k, 'vault.setGovernmentSignIn', { allowed: true })
+        await consent(k)
+        const gateway = await seed(k, 'vault.saveLogin', {
+          values: { owner: 'client', clientId: k.clientId, platform: 'HMRC Government Gateway', loginId: '112233445566', secrets: [{ field: 'password', value: 'made-up-gateway-secret' }] }
+        })
+        return { secretId: gateway.secrets[0].id, clientPresent: true }
+      },
+      shows: 'refused',
+      minRole: 'manager'
+    }))
+})
+
+describe('a member of staff turned away', () => {
+  it('opens nothing, copies nothing and records nothing for a client not assigned to them', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const d = desk()
+    const id = await stored(k, d)
+    const folder = join(d.documents, codeOf(k))
+    const refusal = async <C extends Channel>(channel: C, req: Req<C>): Promise<string> => {
+      k.signInAs('outsider')
+      const r = await k.ipc.call(channel, req)
+      return r.ok ? 'served' : r.error.code
+    }
+    expect(await refusal('email.send', { clientId: k.clientId, to: 'office@alder-scoping.example', subject: 'Made-up: hello', body: 'Made-up: hello.' })).toBe('forbidden')
+    expect(await refusal('whatsapp.open', { clientId: k.clientId, phone: '07700 900123', message: 'Made-up: hello.' })).toBe('forbidden')
+    d.platform.chosen = [d.file('Made-up letter.pdf')]
+    expect(await refusal('documents.add', { clientId: k.clientId })).toBe('forbidden')
+    expect(await refusal('documents.open', { id })).toBe('forbidden')
+    expect(await refusal('documents.showInFolder', { id })).toBe('forbidden')
+    expect(await refusal('documents.openFolder', { clientId: k.clientId })).toBe('forbidden')
+    expect({ opened: d.platform.opened, openedPaths: d.platform.openedPaths, shown: d.platform.shown, clipboard: d.platform.clipboard }).toEqual({ opened: [], openedPaths: [], shown: [], clipboard: [] })
+    expect({ files: readdirSync(folder), documents: count(k, 'documents'), communications: count(k, 'communications') }).toEqual({ files: ['Made-up accounts 2026.pdf'], documents: 1, communications: 0 })
+    // Sam Staff, who looks after the client, gets through the same stand-ins.
+    await seed(k, 'email.send', { clientId: k.clientId, to: 'office@alder-scoping.example', subject: 'Made-up: hello', body: 'Made-up: hello.' }, 'staff')
+    await seed(k, 'documents.open', { id }, 'staff')
+    expect({ opened: d.platform.opened.length, openedPaths: d.platform.openedPaths, communications: count(k, 'communications') }).toEqual({ opened: 1, openedPaths: [join(folder, 'Made-up accounts 2026.pdf')], communications: 1 })
+  })
+
+  it('can’t change, remove or count an item they logged once the client is no longer theirs', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: OUTSIDER.id })
+    const { id } = await seed(k, 'comms.log', { clientId: k.clientId, channel: 'call', body: 'Made-up: asked for the payroll summary', followUpOn: '2026-11-09' }, 'outsider')
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: actorFor('staff').id })
+    k.signInAs('outsider')
+    for (const r of [
+      await k.ipc.call('comms.get', { id }),
+      await k.ipc.call('comms.update', { id, values: { body: 'Made-up: asked for the payroll summary again' } }),
+      await k.ipc.call('comms.completeFollowUp', { id, done: true }),
+      await k.ipc.call('comms.delete', { id })
+    ]) {
+      expect(r.ok ? 'served' : r.error.code).toBe('forbidden')
+    }
+    const mine = await k.ipc.ok('comms.conversations', { filter: 'mine' })
+    const summary = await k.ipc.ok('comms.summary', undefined)
+    expect({ mine: mine.rows.filter((r) => r.client.id === k.clientId), followUps: summary.followUps.mine.open, items: count(k, 'communications') }).toEqual({ mine: [], followUps: 0, items: 1 })
+  })
+
+  // P1.46a: the follow-up check reminds whoever looks after the client now, not the item's author once it has moved from him.
+  it('isn’t reminded of a follow-up they logged once the client is no longer theirs, and the person now looking after it is', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const reminders = async (who: Caller, view: 'open' | 'done' = 'open') =>
+      (await seed(k, 'notifications.list', { view, group: 'followUps' }, who)).filter((n) => n.client?.id === k.clientId).map((n) => ({ id: n.id, title: n.title, body: n.body, doneReason: n.doneReason }))
+    const counts = (who: Caller) => seed(k, 'notifications.count', undefined, who)
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: OUTSIDER.id })
+    await seed(k, 'comms.log', { clientId: k.clientId, channel: 'call', body: 'Made-up: asked for the payroll summary', followUpOn: '2026-11-02' }, 'outsider')
+    const reminder = { title: 'Follow up Alder Scoping Ltd', body: 'A call with Alder Scoping Ltd on 2 Nov 2026 — follow-up due today.', doneReason: null }
+    // While the client is his, he is reminded.
+    expect(followUpNotices(k.db, k.now())).toBe(1)
+    const his = await reminders('outsider')
+    expect(his).toMatchObject([reminder])
+    // The client moves to Sam Staff: the next check hands the reminder to her.
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: actorFor('staff').id })
+    expect(followUpNotices(k.db, k.now())).toBe(1)
+    expect({ list: await reminders('outsider'), count: await counts('outsider') }).toEqual({ list: [], count: { open: 0, unread: 0, urgent: 0 } })
+    expect(await reminders('outsider', 'done')).toEqual([{ ...his[0], doneReason: 'expired' }])
+    const sams = await reminders('staff')
+    expect({ list: sams, count: await counts('staff') }).toMatchObject({ list: [reminder], count: { open: 1, unread: 1, urgent: 0 } })
+    // Seen on her bell, it stays as it is when the check runs again.
+    await seed(k, 'notifications.markRead', undefined, 'staff')
+    expect(followUpNotices(k.db, k.now())).toBe(1)
+    expect({ list: await reminders('staff'), count: await counts('staff') }).toEqual({ list: sams, count: { open: 1, unread: 0, urgent: 0 } })
+    expect({ list: await reminders('outsider'), count: await counts('outsider') }).toEqual({ list: [], count: { open: 0, unread: 0, urgent: 0 } })
+  })
+
+  it('leaves a follow-up a manager logged on the manager’s bell when the client moves, and gives one whose author can’t sign in to the person looking after the client', async () => {
+    registerAllForTest()
+    const k = scopeKit()
+    const bodies = async (who: Caller) => (await seed(k, 'notifications.list', { group: 'followUps' }, who)).filter((n) => n.client?.id === k.clientId).map((n) => n.body)
+    await seed(k, 'comms.log', { clientId: k.clientId, channel: 'meeting', body: 'Made-up: year-end planning', followUpOn: '2026-11-02' }, 'manager')
+    await seed(k, 'comms.log', { clientId: k.clientId, channel: 'call', body: 'Made-up: chased the statements', followUpOn: '2026-11-01' }, 'partner')
+    await seed(k, 'clients.assign', { ids: [k.clientId], userId: OUTSIDER.id })
+    // The partner who logged the call has since left, so can no longer sign in.
+    k.db.prepare('UPDATE users SET active = 0 WHERE id = ?').run(actorFor('partner').id)
+    expect(followUpNotices(k.db, k.now())).toBe(2)
+    expect(await bodies('manager')).toEqual(['A meeting with Alder Scoping Ltd on 2 Nov 2026 — follow-up due today.'])
+    expect(await bodies('outsider')).toEqual(['A call with Alder Scoping Ltd on 2 Nov 2026 — follow-up 1 day overdue.'])
+    expect(await bodies('staff')).toEqual([])
+  })
+})

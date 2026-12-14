@@ -1,0 +1,75 @@
+# AETERNA CRM — A11's single-PC Installer checks on GitHub's Windows machine
+# (docs/06_Plan.md P9.9a). The owner has no Windows PC, so this builds the
+# installer as build.yml's Windows job does (no signing), installs it
+# silently on the runner (a real Windows Server machine with Defender on) and
+# drives the installed app: scripts/release/windows-acceptance.mjs has the
+# checks. Then the import items of the hand check (docs/06_Plan.md P5.40a):
+# scripts/release/windows-import-check.mjs installs it afresh, imports the
+# made-up workbook tests/fixtures/workbook.ts writes, runs the installer over
+# the app and imports the workbook again. The reports, screenshots and the
+# app's logs are kept as the run's download, also when a check fails.
+#
+# OneDrive is simulated here (its variable, folders and registry keys; no
+# OneDrive client runs). A real OneDrive client and the two-PC part of A11
+# stay with the owner.
+#
+# Runs only when started (docs/06_Plan.md OD-131, P9.9c): by hand
+# (gh workflow run windows-acceptance.yml --ref <branch>, or Actions → Windows
+# acceptance → Run workflow), or by a push to the branch ci/windows-acceptance,
+# which needs no copy of this file on the default branch (main). It runs on
+# GitHub's own Windows machine, which needs the account's billing; GitHub has
+# refused this private repository's jobs for billing since 6 Dec 2026.
+name: Windows acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/windows-acceptance
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    name: Install and check the Windows installer (x64)
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      # No signing: an unsigned installer, as build.yml makes without the signing secrets.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx electron-vite build
+      - name: Package the installer (unsigned)
+        run: npx electron-builder --win --publish never
+      - name: Make sure Defender's real-time protection is on
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $false
+          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled, AntivirusEnabled, AMServiceEnabled, AMRunningMode | Format-List
+      - name: Install the installer and run the checks
+        run: node scripts/release/windows-acceptance.mjs
+      # P5.40's import items of the hand check (docs/RELEASING.md section 3), on the same installer, whether or not
+      # A11's checks passed: a made-up workbook imported, the installer run over the app, the workbook imported again.
+      - name: Import a made-up workbook, run the installer over the app, and import the workbook again
+        if: ${{ !cancelled() }}
+        run: node scripts/release/windows-import-check.mjs
+      - name: Keep the report, screenshots and logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-acceptance-report
+          path: test-results/windows-acceptance/
+          if-no-files-found: warn
+          retention-days: 30

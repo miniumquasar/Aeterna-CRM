@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>probe</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 14px system-ui; color: #eee; }
+  body { background: linear-gradient(145deg, #2b0a16, #110a11 50%, #090a10); }
+  .glow { position: fixed; inset: 0; background: radial-gradient(64rem 44rem at 6% -8%, rgb(150 22 60 / .38), transparent 62%), radial-gradient(60rem 38rem at 50% 112%, rgb(58 80 116 / .26), transparent 66%); }
+  .shell { position: fixed; inset: 40px 12px 12px 12px; display: flex; gap: 12px; }
+  .panel { --blur: 20px; border-radius: 24px; background: rgb(60 18 36 / .5); border: 1px solid rgb(255 200 222 / .1); backdrop-filter: blur(var(--blur)) saturate(150%); }
+  .side { width: 244px; }
+  .main { flex: 1; position: relative; overflow: hidden; view-transition-name: none; }
+  .card { margin: 16px; height: 120px; border-radius: 16px; background: rgb(255 226 238 / .05); }
+  .under { position: fixed; left: 300px; top: 200px; width: 500px; height: 300px; background: #d3395d; border-radius: 30px; z-index: -1; }
+  .mover { position: fixed; left: 50%; top: 120px; width: 576px; height: 360px; margin-left: -288px; border-radius: 22px; background: rgb(60 18 36 / .65); backdrop-filter: blur(var(--pop, 28px)) saturate(150%); border: 1px solid rgb(255 200 222 / .2); }
+  @keyframes slide { from { transform: translateY(40px) scale(.96); opacity: .2 } to { transform: none; opacity: 1 } }
+  @keyframes under { from { transform: translateX(-200px) } to { transform: translateX(200px) } }
+  @keyframes tick { from { opacity: 1 } to { opacity: .99 } }
+  .ticker { position: fixed; width: 1px; height: 1px; animation: tick 100ms linear infinite; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+  .auto-h { overflow: hidden; height: 0; transition: height 200ms; interpolate-size: allow-keywords; }
+  .auto-h.open { height: auto; }
+  .ss { transition: opacity 200ms, translate 200ms; opacity: 1; }
+  @starting-style { .ss { opacity: 0; translate: 0 10px; } }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="shell">
+  <div class="panel side" id="side"></div>
+  <div class="panel main" id="main"><div class="card"></div><div class="card"></div><div class="card"></div></div>
+</div>
+<div class="ticker" id="ticker"></div>
+<div class="auto-h" id="autoh"><p>one</p><p>two</p><p>three</p></div>
+<div id="tablehost" style="position:fixed;left:-99999px;top:0;width:1100px;height:600px;overflow:auto"></div>
+<script src="renderer.js"></script>
+</body>
+</html>

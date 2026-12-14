@@ -1,0 +1,156 @@
+/**
+ * What the backup domain needs from Electron — the system's file dialogs,
+ * Explorer, desktop notifications, drawing and printing the recovery sheet,
+ * and restarting — behind one interface, so the rest of the domain runs
+ * (and is tested) under plain Node. The default loads Electron only when a
+ * call needs it; tests install their own with setBackupPlatform().
+ *
+ * The recovery sheet is drawn in a hidden window of its own: sandboxed, no
+ * preload, scripts off, the page passed as a data: address. Its errors are
+ * replaced with a plain sentence before they go anywhere, because an
+ * Electron error naming the address would carry the key into a log.
+ */
+import type * as ElectronApi from 'electron'
+import { PRODUCT_NAME } from '@shared/product'
+
+export interface SaveDialog {
+  title: string
+  defaultPath: string
+  filters: Array<{ name: string; extensions: string[] }>
+}
+
+export interface BackupPlatform {
+  /** A folder for backups, or null when the person cancelled. */
+  chooseFolder(title: string): Promise<string | null>
+  /** A backup file to restore, or null when cancelled. */
+  chooseBackupFile(): Promise<string | null>
+  /** Where to save a file, or null when cancelled. */
+  chooseSavePath(o: SaveDialog): Promise<string | null>
+  /** Opens a folder in Explorer; resolves '' when it opened, otherwise why not. */
+  openPath(path: string): Promise<string>
+  /** Draws an HTML page as an A4 PDF. */
+  renderPdf(html: string): Promise<Buffer>
+  /** Prints an HTML page through the system's print dialog; false when the person cancelled. */
+  printHtml(html: string): Promise<boolean>
+  /** A desktop notification, when the system can show one. */
+  notify(title: string, body: string): void
+  /** Restarts the app (after a restore is prepared). */
+  relaunch(): void
+}
+
+export class SheetDrawingError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SheetDrawingError'
+  }
+}
+
+type ElectronModule = typeof ElectronApi
+
+async function electron(): Promise<ElectronModule> {
+  return import('electron')
+}
+
+async function parentWindow(): Promise<Electron.BrowserWindow | null> {
+  const { getMainWindow } = await import('../app/window')
+  return getMainWindow()
+}
+
+/** A hidden, script-free window holding `html`; always destroyed by `use`'s end. */
+async function withSheetWindow<T>(html: string, use: (wc: Electron.WebContents) => Promise<T>): Promise<T> {
+  const { BrowserWindow } = await electron()
+  const win = new BrowserWindow({
+    show: false,
+    width: 794,
+    height: 1123,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, webSecurity: true, devTools: false, spellcheck: false }
+  })
+  try {
+    try {
+      await win.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html, 'utf8').toString('base64')}`)
+    } catch {
+      throw new SheetDrawingError('The recovery sheet couldn’t be drawn.')
+    }
+    return await use(win.webContents)
+  } finally {
+    if (!win.isDestroyed()) win.destroy()
+  }
+}
+
+export const electronPlatform: BackupPlatform = {
+  async chooseFolder(title) {
+    const { dialog } = await electron()
+    const parent = await parentWindow()
+    const options: Electron.OpenDialogOptions = { title, buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] }
+    const r = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+  },
+  async chooseBackupFile() {
+    const { dialog } = await electron()
+    const parent = await parentWindow()
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose the backup to restore',
+      buttonLabel: 'Choose backup',
+      properties: ['openFile'],
+      filters: [{ name: `${PRODUCT_NAME} backups`, extensions: ['aeterna'] }]
+    }
+    const r = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+  },
+  async chooseSavePath(o) {
+    const { dialog } = await electron()
+    const parent = await parentWindow()
+    const options: Electron.SaveDialogOptions = { title: o.title, defaultPath: o.defaultPath, filters: o.filters }
+    const r = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options)
+    return r.canceled || !r.filePath ? null : r.filePath
+  },
+  async openPath(path) {
+    const { shell } = await electron()
+    return shell.openPath(path)
+  },
+  async renderPdf(html) {
+    return withSheetWindow(html, async (wc) => {
+      try {
+        return await wc.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } })
+      } catch {
+        throw new SheetDrawingError('The recovery sheet couldn’t be made into a PDF.')
+      }
+    })
+  },
+  async printHtml(html) {
+    return withSheetWindow(
+      html,
+      (wc) =>
+        new Promise<boolean>((resolve, reject) => {
+          wc.print({ silent: false, printBackground: true }, (success, reason) => {
+            if (success) resolve(true)
+            else if (/cancel/i.test(reason ?? '')) resolve(false)
+            else reject(new SheetDrawingError('The recovery sheet couldn’t be printed. Check the printer is on and connected, or save the sheet as a PDF and print that.'))
+          })
+        })
+    )
+  },
+  notify(title, body) {
+    void electron()
+      .then(({ Notification }) => {
+        if (Notification.isSupported()) new Notification({ title, body }).show()
+      })
+      .catch(() => undefined)
+  },
+  relaunch() {
+    void electron().then(({ app }) => {
+      app.relaunch()
+      app.quit()
+    })
+  }
+}
+
+let current: BackupPlatform = electronPlatform
+
+export function setBackupPlatform(next: BackupPlatform | null): void {
+  current = next ?? electronPlatform
+}
+
+export function backupPlatform(): BackupPlatform {
+  return current
+}

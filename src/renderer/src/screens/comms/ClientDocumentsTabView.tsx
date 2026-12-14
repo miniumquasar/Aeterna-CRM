@@ -1,0 +1,154 @@
+/**
+ * The client file's Documents tab, drawn: the files stored for the client in
+ * the data folder's documents folder (so backups carry them), with Add (under
+ * the category chosen for new documents), Open, Show in folder, Change (name,
+ * category, note, in the Document dialog) and, for partners, Delete. Visual
+ * only (CLAUDE.md, State Separation; 03_UI_Spec §7.1): everything the tab
+ * shows and does comes from useClientDocumentsTab(), and the dialog's from
+ * useDocumentDialog(). Owned by the comms domain.
+ */
+import type { ReactNode } from 'react'
+import { ExternalLink, FileText, FolderOpen, FolderPlus, Image, FileSpreadsheet, FileArchive, Mail, Pencil, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
+import type { ClientDocument } from '@shared/contracts/comms'
+import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS } from '@shared/domain/comms'
+import { Field, GlassBadge, GlassButton, GlassCard, GlassTable, Select, TextArea, TextInput, Tooltip, type Column } from '@renderer/components/ui'
+import { WriteButton } from '@renderer/components/licence/WriteButton'
+import { formatBytes } from '@renderer/components/system/format'
+import { formatDate, plural } from '@renderer/lib/format'
+import { PersonChip, QuietEmpty } from '@renderer/screens/clients/kit/ui'
+import { CommsFormDialog, Sub } from './kit'
+import type { ClientDocumentsTabReady, DocumentDialogState } from './useClientDocumentsTab'
+
+const CATEGORY_OPTIONS = DOCUMENT_CATEGORIES.map((c) => ({ value: c, label: DOCUMENT_CATEGORY_LABELS[c] }))
+
+function iconFor(ext: string): LucideIcon {
+  if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'webp'].includes(ext)) return Image
+  if (['xls', 'xlsx', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers'].includes(ext)) return FileSpreadsheet
+  if (ext === 'zip') return FileArchive
+  if (ext === 'eml' || ext === 'msg') return Mail
+  return FileText
+}
+
+/** The table's columns, with each row's Show in folder, Change and (for partners) Delete. */
+function documentColumns({ showInFolder, edit, remove }: Pick<ClientDocumentsTabReady, 'showInFolder' | 'edit' | 'remove'>): Array<Column<ClientDocument>> {
+  return [
+    {
+      id: 'name',
+      header: 'Document',
+      sortValue: (x) => x.fileName,
+      cell: (x) => {
+        const Icon = iconFor(x.extension)
+        return (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text" aria-hidden>
+              <Icon size={15} strokeWidth={1.8} />
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-2">
+                <span className="truncate font-medium text-fg">{x.fileName}</span>
+                {!x.present && (
+                  <GlassBadge tone="warning" size="sm" icon={TriangleAlert}>
+                    Missing
+                  </GlassBadge>
+                )}
+              </span>
+              {x.note && <Sub>{x.note}</Sub>}
+            </span>
+          </span>
+        )
+      }
+    },
+    { id: 'category', header: 'Category', width: '11rem', sortValue: (x) => x.categoryLabel, cell: (x) => <GlassBadge size="sm">{x.categoryLabel}</GlassBadge> },
+    { id: 'size', header: 'Size', width: '6rem', align: 'end', hideBelow: 'md', sortValue: (x) => x.sizeBytes, cell: (x) => <span className="tabular text-fg-muted">{formatBytes(x.sizeBytes)}</span> },
+    {
+      id: 'added',
+      header: 'Added',
+      width: '12rem',
+      hideBelow: 'lg',
+      sortValue: (x) => x.addedAt,
+      cell: (x) => (
+        <span className="block min-w-0">
+          <span className="tabular block text-fg">{formatDate(x.addedAt.slice(0, 10))}</span>
+          <PersonChip person={x.addedBy} fallback="—" />
+        </span>
+      )
+    },
+    {
+      id: 'actions',
+      header: '',
+      width: '11rem',
+      align: 'end',
+      cell: (x) => (
+        <span className="flex justify-end gap-0.5" data-print="hide">
+          <Tooltip content="Show in its folder" describe={false}>
+            <GlassButton size="sm" variant="ghost" iconOnly icon={ExternalLink} aria-label={`Show ${x.fileName} in its folder`} disabled={!x.present} onClick={(e) => (e.stopPropagation(), showInFolder(x))} />
+          </Tooltip>
+          <Tooltip content="Change the name, category or note" describe={false}>
+            <GlassButton size="sm" variant="ghost" iconOnly icon={Pencil} aria-label={`Change ${x.fileName}`} onClick={(e) => (e.stopPropagation(), edit(x))} />
+          </Tooltip>
+          {x.can.delete && (
+            <Tooltip content="Delete (partners only)" describe={false}>
+              <WriteButton size="sm" variant="ghost" iconOnly icon={Trash2} aria-label={`Delete ${x.fileName}`} onClick={(e) => (e.stopPropagation(), void remove(x))} />
+            </Tooltip>
+          )}
+        </span>
+      )
+    }
+  ]
+}
+
+export interface ClientDocumentsTabViewProps extends ClientDocumentsTabReady {
+  /** The Document dialog while it is open on a document (the container draws it from useDocumentDialog()). */
+  dialog?: ReactNode
+}
+
+export function ClientDocumentsTabView({ documents, folder, totalBytes, category, setCategory, addFiles, adding, openDocument, showInFolder, openFolder, openingFolder, edit, remove, dialog }: ClientDocumentsTabViewProps): JSX.Element {
+  const columns = documentColumns({ showInFolder, edit, remove })
+  return (
+    <div className="flex flex-col gap-[var(--gap-section)]">
+      <GlassCard
+        title="Documents"
+        subtitle={documents.length ? `${plural(documents.length, 'document')} · ${formatBytes(totalBytes)} · kept in the documents folder and in every backup` : 'Kept in the documents folder, so every backup carries them'}
+        padding="sm"
+        actions={
+          <>
+            <GlassButton size="sm" variant="ghost" icon={FolderOpen} loading={openingFolder} onClick={openFolder}>
+              Open folder
+            </GlassButton>
+            <Select size="sm" aria-label="Category for new documents" value={category} options={CATEGORY_OPTIONS} onChange={setCategory} className="w-40" />
+            <WriteButton size="sm" variant="primary" icon={FolderPlus} loading={adding} onClick={addFiles} data-testid="documents-add">
+              Add documents
+            </WriteButton>
+          </>
+        }
+        footer={documents.length > 0 ? <p className="truncate text-xs text-fg-muted">Folder: {folder}</p> : undefined}
+      >
+        {documents.length === 0 ? (
+          <div className="px-2 py-2">
+            <QuietEmpty icon={FileText} title="No documents yet" body="Add the engagement letter, identity copies, signed accounts and anything else worth keeping. Files are copied into the client’s folder; the original stays where it was. Opening one uses its own app." />
+          </div>
+        ) : (
+          <GlassTable caption="Documents" columns={columns} rows={documents} rowKey={(x) => x.id} onRowClick={openDocument} rowLabel={(x) => `Open ${x.fileName}`} initialSort={null} dense />
+        )}
+      </GlassCard>
+      {dialog}
+    </div>
+  )
+}
+
+/** The Document dialog, drawn: the file name, category and note. */
+export function DocumentDialogView({ clientName, onClose, fileName, setFileName, category, setCategory, note, setNote, errors, problem, save, saving }: DocumentDialogState): JSX.Element {
+  return (
+    <CommsFormDialog open onClose={onClose} title="Document" description={clientName} saveLabel="Save" saving={saving} onSave={save} problem={problem} what="change documents" testId="document-save">
+      <Field label="File name" required hint="The file is renamed in the documents folder too. Keep its ending (.pdf, .docx…) so it still opens." error={errors.fileName ?? null}>
+        <TextInput value={fileName} onChange={(e) => setFileName(e.target.value)} data-autofocus />
+      </Field>
+      <Field label="Category" error={errors.category ?? null}>
+        <Select value={category} options={CATEGORY_OPTIONS} onChange={setCategory} />
+      </Field>
+      <Field label="Note" optional error={errors.note ?? null}>
+        <TextArea value={note} rows={3} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+    </CommsFormDialog>
+  )
+}

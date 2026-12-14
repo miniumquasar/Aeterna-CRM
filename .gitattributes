@@ -1,0 +1,12 @@
+# Check every text file out with LF endings on every platform (P1.5a).
+# Windows runners otherwise convert to CRLF, which breaks tests that read
+# source files byte for byte.
+* text=auto eol=lf
+
+# Binary types the repository holds.
+*.png binary
+*.ico binary
+*.icns binary
+*.bmp binary
+*.woff2 binary
+*.bdic binary

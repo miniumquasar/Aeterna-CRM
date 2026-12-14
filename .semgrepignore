@@ -1,0 +1,9 @@
+# Semgrep's ignore file (docs/04_TRD.md §12.8, docs/06_Plan.md P1.16n). It ignores nothing, on purpose.
+#
+# While no .semgrepignore exists, Semgrep CE skips the paths on a built-in list without a word: any folder
+# named test, tests, build, dist, vendor or node_modules, and *.min.js files, among others. A file of the app
+# or of the scripts in such a folder would then go unscanned. This file, holding only comments, turns that
+# list off.
+#
+# The scan's scope is set in one place, scripts/semgrep.mjs (TARGETS, inScope), which fails on any file in
+# its scope that Semgrep did not scan. Add no pattern here: change the scope in the script instead.

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Pre-commit gate (docs/06_Plan.md P1.3, P4.2): the secret scan, typecheck and lint, then the
+# tests related to the staged source files. A failing check, or a failing test, refuses the commit.
+# Installed by `npm install` (package.json "prepare" sets core.hooksPath).
+npm run --silent precommit || exit 1
+
+# The staged source files, one to a line; the extensions are the gate's (scripts/gate.mjs).
+staged=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.mts' '*.mjs' '*.js' '*.jsx') || exit 1
+[ -n "$staged" ] || exit 0
+
+# Some tests run git in a folder of their own (tests/repo). For a hook, git sets variables that
+# name this repository and the index of this commit, and such a command would follow them back
+# here, so they are dropped before the tests start.
+unset $(git rev-parse --local-env-vars)
+
+# One file to a word, whatever spaces its name holds, and no wildcard expanded.
+IFS='
+'
+set -f
+exec npm run --silent precommit:tests -- $staged

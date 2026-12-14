@@ -1,0 +1,612 @@
+# Handover: where the build stands
+
+This file says where the build stands, which repository to use, how to run the next batch, what the owner has to do and what waits for his answer.
+The rules themselves stay in `CLAUDE.md` and `docs/06_Plan.md`. The plan's header line gives the current code baseline and last pass.
+
+## Two repositories (from 13 December 2026)
+
+On 13 December 2026 the owner decided that future Mac work goes into a second GitHub repository: "yes, do future Mac work in Aeterna-CRM-MAC" (OD-144, `06_Plan.md`).
+Earlier that day he had asked for a copy of the full Mac build there, with the Windows version kept here.
+
+| | `Aeterna-CRM` (this repository) | `Aeterna-CRM-MAC` |
+|---|---|---|
+| What it is | The Windows version: the integration branch `claude/aeterna-crm-build`, its plan, documents and passes | The Mac version: blocks 9G and 9I and every later Mac-only task |
+| Visibility | Private | Public, with an MIT licence file the owner added (its `package.json` still says `UNLICENSED`); he will make it private later |
+| Its start | This history | `main` at `0cc1c7e`: one snapshot commit of the combined Mac test build (`scratch/mac-preview-9i` at `c6fd096`), with no history |
+| Passes | Its own `docs/PASSES.md`; 365 is the review of OD-144's records, 368 the review of the Windows research (14 Dec 2026, pass 368, R1-14; was "365 is the review of OD-144's records") | Its own `docs/PASSES.md`: 366 and 367, continuing this log's numbers (14 Dec 2026, pass 368, R1-14; was "from 366") |
+
+- **What moves there:** blocks 9G and 9I and their Close (9G's P9.61 to P9.68c, with P9.62c to P9.68g, were built and ticked here on `chore/merge-9g`, passes 348 to 353, and the snapshot there holds them ticked); P9.69, the Mac Installer pass on the owner's M4 Max (A15's Mac half); the Mac test builds; P9.77b;
+  the splits of the eleven files the combined Mac work made too long for the size ratchet (P4.17); and every later Mac-only task.
+- **What stays here:** the Windows version. The integration branch never merges `chore/merge-9g`, 9G's five lane branches
+  (`feat/mac-packaging`, `fix/mac-runtime`, `feat/mac-words-and-keys`, `feat/mac-displays`, `feat/mac-wide-colour`), `feat/mac-touch-id` or the 9I branches
+  (`docs/mac-9i-records`, `feat/mac-9i-shell`, `feat/mac-9i-documents`, `feat/mac-9i-look`, `feat/mac-9i-performance`, `feat/mac-9i-notices`, `docs/mac-9i-guides`).
+  They stay here, pushed and unmerged; no session deletes a branch or a worktree.
+  Block 9G's rows stay in the plan, P9.61 to P9.69 unticked (P9.61 to P9.68c ticked only on `chore/merge-9g`), each with a dated pointer to OD-144.
+  (13 Dec 2026, pass 365, F1, F7, F8.) Was: "never merges `chore/merge-9g`, `feat/mac-touch-id` or the 9I branches", "pushed and unmerged, for the owner to delete when he chooses;" and "What moves there: blocks 9G and 9I and their Close;".
+- **Fixes for both platforms:** `fix/key-and-temp-store` (OD-141 (b)) still merges here, at a Close of its own with its *Full check*, which waits on OD-134 (a fixed exceljs).
+  Aeterna-CRM-MAC already holds it. Any later fix that applies to both platforms still goes to both (the owner's words). How is this session's proposal, for the owner to confirm:
+  the fix is written in each repository, on a branch of its own there, and no commit or patch is carried from here into Aeterna-CRM-MAC.
+  (13 Dec 2026, pass 365, F2.) Was: "Any later fix that applies to both platforms is built here and ported to Aeterna-CRM-MAC by patch."
+- **While Aeterna-CRM-MAC is public:** nothing from this repository's history or its `recovered-from-claude-chat/` folder goes into it,
+  and no file, commit or branch there names the practice, its workbook or the owner. Check before every push there: the privacy counts and `node scripts/secret-scan.mjs --all`.
+- **Its records at its start:** its documents hold both sides of each scratch merge side by side (rows repeated, a task both ticked and unticked),
+  and its size check fails on the eleven files above. Both are its own first tasks, recorded in its own passes.
+- **`CLAUDE.md` and `.cursorrules`** still say the project uses one GitHub repository. No agent edits either file; the new wording waits for the owner to apply it.
+  Proposed for both: replace "The project uses one GitHub repository, `<owner>/Aeterna-CRM` (from 3 November 2026, named `Aterna-CRM` until 8 November 2026;
+  `docs/HANDOVER.md` says why). It is private, but treat it as if public:" with "The project uses two GitHub repositories: `<owner>/Aeterna-CRM`
+  (from 3 November 2026, named `Aterna-CRM` until 8 November 2026; `docs/HANDOVER.md` says why), private, the Windows version; and `<owner>/Aeterna-CRM-MAC`
+  (from 13 December 2026, OD-144), public for now, the Mac version, which never takes anything from the first's history or its `recovered-from-claude-chat/` folder.
+  Treat both as if public:". `<owner>` is the account both files name today; the rest of the paragraph stays as it is.
+
+## Windows enhancements (from 13 December 2026)
+
+On 13 December 2026 the owner asked for the Windows version what the research of 10 December gave the Mac: "like mac research do a windows based hardware and software enhancement and animation and other features and keep all the research findings on windows repository so that the development can carried from there."
+
+- **Where it is:** `docs/WINDOWS-ENHANCEMENTS.md` is the way in. The folder `docs/windows-enhancements/` holds the catalogue (`catalogue.json`, rendered as `CATALOGUE.md` and one file per group),
+  every checked fact (`FACTS.md`), what was ruled out (`NOT-ADOPTED.md`), the comparison with the Mac (`MAC-PARITY.md`), what each research area returned (`research/`) and the probes it ran (`research/probes/`).
+  `python3 -I docs/windows-enhancements/render.py` renders the Markdown, `WINDOWS-ENHANCEMENTS.md` included, from the JSON; `--check` fails when any of it disagrees.
+- **What it found:** 366 enhancements, W-001 to W-366, in 16 groups: 6 the Windows version already has (A), 96 that can be built now (B), 213 that need the owner's ruling (C), 27 that need new parts (D), 8 that need signing or a package (E), 7 that need special hardware (F) and 9 that cannot or should not be done (G). W-366 was added on review (pass 368).
+- **Nothing is built.** No task is filed and no code has changed. OD-145 (`06_Plan.md`) holds the choice of entries and the owner's twelve questions, DEC-W1 to DEC-W12; the plan's *Parked* table has its row.
+- **How to carry on:** `WINDOWS-ENHANCEMENTS.md` §8. Record the owner's answers as owner decisions; check each chosen entry again against its sources and the code;
+  design a block the way 9G was designed (P9.60), with its entry in `01_PRD.md`; set `plannedAs` on the entry and run `python3 -I docs/windows-enhancements/render.py` (then `--check`) in the same commit;
+  build on branches; and prove on a real Windows PC what Linux cannot show.
+- **The Mac:** `MAC-PARITY.md` sets each Mac catalogue entry and each built Mac task against Windows. A Windows task may read the Mac code (in `Aeterna-CRM-MAC`, and on the unmerged 9G and 9I branches here),
+  but writes and tests its own on a branch here (OD-144 (2); how a both-platform fix travels awaits the owner, OD-144 (3), `WINDOWS-ENHANCEMENTS.md` §10, *Conflicts between areas* (5)).
+- **Checked:** the research areas each had a second reviewer; the research and its records were reviewed as pass 368 (`PASSES.md`) and repaired on the same branch. Nothing was run on a Windows PC.
+- (14 Dec 2026, pass 368, R1-6 to R1-8, R3-2, R4-5.) Was: "and what each research area returned (`research/`)", "`python3 docs/windows-enhancements/render.py` renders the Markdown from the JSON; `--check` fails when they disagree",
+  "365 enhancements, W-001 to W-365, … 99 that can be built now (B), 209 that need the owner's ruling (C)", "design a block the way 9G was designed (P9.60); set `plannedAs` on the entry; build on branches",
+  "but writes and tests its own on a branch here (OD-144)" and "the records were reviewed as pass 368".
+
+## Where the build stands (7 December 2026)
+
+- **Since 7 December** (13 Dec 2026): the integration branch is past `575f8d6`, the app's code still as at `929ee82`. Only documents were merged after `dec03bc`, with `--no-ff` and no *Full check*:
+  P9.60 and block 9G filed (`28392e8`), then OD-133 to OD-140 recorded, then OD-144 (`docs/od-144-mac-repo`, pass 365, merged as `575f8d6`), then the Windows enhancements research (`docs/windows-enhancements`, OD-145, pass 368). Pushed and unmerged: `fix/key-and-temp-store` (OD-141 (b)), which merges here once OD-134 lets a *Full check* pass;
+  and the Mac branches (`chore/merge-9g` with 9G's five lanes, `feat/mac-touch-id` and the seven 9I branches), which never merge here (OD-144, *Two repositories*). Passes 348 to 364 are recorded on those branches; 365 is the review of OD-144's records, and 368 the review of the Windows research.
+  (13 Dec 2026, pass 365, F3, F4.) Was: "(`chore/merge-9g`, `feat/mac-touch-id` and the six 9I branches)" and "365 records OD-144".
+  (14 Dec 2026, pass 368, R1-5, R1-14.) Was: "the integration branch is at `9930b14`", "then OD-133 to OD-140 recorded." and "365 is the review of OD-144's records."
+- **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `929ee82` (P1.16r), on `fix/p1-16m-close`, from `43f29d3`, merged with its *Full check*, pass 346,
+  straight after this writing; the next batch's records name that merge, as pass 345 named `43f29d3`.
+  (7 Dec 2026, pass 345's repair.) Was: "The app's code is as at `1e55ade` (P1.16p), on `ci/full-check-audits`, merged with its *Full check*, pass 344, straight after this writing."
+  That merge is `43f29d3`, at 06:18:08 UTC on 7 December (pass 345, A3).
+  (7 Dec 2026, P1.16m merged.) Was: "The app's code is as at `57aac88`, the last of the five merges on `chore/merge-local-checks`."
+  Five lanes of 7 December were combined on `chore/merge-local-checks`, from `a27e714`, and merged with its *Full check*, pass 340, as `12277ff`:
+  `ci/local-checks-semgrep` (OD-131 and OD-124's change to Semgrep: P1.4a and P9.9c, GitHub's workflows start only by hand; P1.15f, CodeQL's workflow removed;
+  P1.15g, a test that no workflow starts on its own; P1.16i to P1.16l, P1.16n and P1.16o, Semgrep CE 1.186.0 in the *Full check*),
+  `fix/gcm-tag-length` (P8.1aa, P8.1ca, P9.26b, P2.12b, P2.12c and P2.48d: Semgrep's five `gcm-no-tag-length` findings fixed; data sealed before still opens),
+  and pass 336's six code findings: `fix/scan-followups` (P1.3d to P1.3g, the secret scan and `.gitignore`), `fix/spellcheck-stat-test` (P1.15e)
+  and `fix/import-names-followups` (P7.10i, P7.10j and P6.21a, the screenshot scripts and the firm's names). Passes 337 to 339 are the lanes' reviews; every finding was fixed on its lane before the merge.
+  Pass 341 audited that batch, `a27e714` to `12c427d`: six minor findings, fixed in the documents on `fix/local-checks-close` (documents only, merged with `--no-ff` and no *Full check*, rule 7),
+  with CodeQL's entry in GitHub's list of workflows disabled (F5).
+  Before them, pass 336 audited the public-exposure batch, `e541a92` to `35afed4` (its three lanes merged with pass 335 as `35afed4`);
+  its findings in documents were fixed on `docs/close-public-audit` (documents only, merged with `--no-ff` and no *Full check*, rule 7), and its six in code are the follow-ups above.
+  Work goes on feature branches cut from the integration branch, each merged with `--no-ff` and a *Full check* (plan rules 4 and 7).
+- **Last merged:** `fix/p1-16m-close`, from `43f29d3` (in `/home/user/p4-e`), merged into the integration branch with `--no-ff` straight after its *Full check*, pass 346, on `b21820d`.
+  It closes pass 345, the audit of the P1.16m batch (`f74c857` to `43f29d3`), whose row went in first (`0961047`): P1.16q (`f23686a`), both audits give npm `--offline=false`,
+  so npm's own `offline` setting can't make them pass without asking the registry (A1, major); P1.16r (`929ee82`), the gate's test holds the secret scan's cut to its last
+  advice line and to a scan that prints none (A2); and the records (A3 to A6). Nothing is in progress.
+  (7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits`, from `f74c857` (in `/home/user/p4-b`), merged into the integration branch with `--no-ff` straight after its *Full check*, pass 344,
+  on `131927f`." That merge is `43f29d3` (06:18:08 UTC, pushed at 06:19:43; pass 345, A3). What follows is that branch's record:
+  It builds P1.16m (`0d73713`): `npm run gate -- --full` first runs the two dependency audits and the secret scan over every tracked file,
+  the `node` steps of `build.yml`'s `checks` job, each a check of its own. Its first *Full check* was pass 342, on `a7dfabb`.
+  The branch's review (pass 343, 7 December, at `0dfa6f1`) found four things, all minor, each fixed on the branch:
+  the gate's cut could hide every file the scan refuses behind a name starting with a space or holding a line break (P1.16p, `1e55ade`),
+  and three in the documents (these status lines, GAP-TRD-21's row in `04_TRD.md` §13, a parenthesis in P1.16m's note).
+  P1.16p changed code after pass 342, so the merge took a *Full check* again, pass 344. Nothing is in progress.
+  (7 Dec 2026, merged.) Was: "**In progress:** `ci/full-check-audits`, from `f74c857` (in `/home/user/p4-b`), pushed and not merged at this writing. […]
+  Its *Full check* is pass 342, on `a7dfabb`. The branch's review (7 December, at `0dfa6f1`) found four things […]
+  P1.16p changes code after pass 342, so the merge takes a *Full check* again (rule 7)."
+- **Last pass:** 346, the *Full check* of `fix/p1-16m-close` on `b21820d`: `npm run gate -- --full` passed in 5 min 52 s (06:56:54 to 07:02:46 UTC),
+  audit (shipped dependencies) 0.6 s, audit (whole tree) 2.0 s, secret scan (every tracked file) 0.2 s, typecheck 6.9 s, lint 1.4 s, the full tests with the coverage floors 308.0 s, build 11.3 s,
+  bundle budget 0.1 s and semgrep 21.8 s (997 files, no finding). Coverage over 963 files 88.04, 80.51, 84.27 and 90.57 % (statements, branches, functions, lines); every floor held.
+  Both audits alone after it exit 0, the 20 `tar` advisories excepted; the scan: 1,714 files, nothing refused. No screen changed, so no smoke test.
+  Before it, 345, the audit of the P1.16m batch at `43f29d3`, a review, read only, recorded before its repair (`0961047`): six findings, one major (A1, npm's `offline` setting),
+  each fixed on `fix/p1-16m-close` (above).
+  Before it, 344, the *Full check* of `ci/full-check-audits` on `131927f`, after its review: `npm run gate -- --full` passed in 5 min 35 s, audit (shipped dependencies) 0.6 s,
+  audit (whole tree) 1.7 s, secret scan (every tracked file) 0.1 s, typecheck 5.3 s, lint 1.1 s, the full tests with the coverage floors 293.0 s (every floor held), build 11.5 s,
+  bundle budget 0.1 s and semgrep 21.8 s (997 files, no finding). No screen changed, so no smoke test.
+  Before it, 343, the branch's review at `0dfa6f1`, read only, in two lenses (correctness and records): four findings, all minor, each fixed on the branch (above).
+  Before it, 342, the *Full check* of the same branch on `a7dfabb`, before P1.16p: `npm run gate -- --full` passed in 5 min 4 s, audit (shipped dependencies) 0.6 s,
+  audit (whole tree) 1.3 s, secret scan (every tracked file) 0.1 s, typecheck 5.3 s, lint 1.0 s, the full tests with the coverage floors 266.4 s, build 10.5 s,
+  bundle budget 0.0 s and semgrep 18.4 s. No screen changed, so no smoke test.
+  Before it, 341, the audit of the local-checks batch at `12c427d`, a review, read only: six findings, all minor, each recorded in `docs/PASSES.md` with where it went.
+  The findings: `build.yml`'s line references left 9 lines early by P1.4a's header, two statements about the push trigger, A20's closing note, three merge messages ending with git's `# Conflicts:` lines,
+  CodeQL still listed as active on GitHub, and two nits (Semgrep's time, A18's italics).
+  The *Full check* before 342 is 340, of `chore/merge-local-checks` on `57aac88` (the commits after it change only `docs/**`). `npm run gate -- --full` passed: typecheck, lint,
+  the full `npm test` with coverage (297 files; 6,488 passed, 1 skipped, 7 todo of 6,496; every coverage floor held), the build, the bundle budget (the entry chunk 753,680 of 768,000 bytes)
+  and Semgrep CE 1.186.0 (74 rules, 997 files, no finding; 8 files parsed in part, each but for one `export type * from` line).
+  Then `npm run smoke -- --flows`: 54 route visits, each scanned by axe with no violation, and all 4 business flows.
+  Before it, 337 to 339, the lanes' reviews (four findings on `ci/local-checks-semgrep`, one major; none on `fix/gcm-tag-length`; three on the follow-ups),
+  and 336, the audit of the public-exposure batch at `35afed4`, a review, read only (*The public interval*, below), with 332 to 334, the reviews of that batch's lanes, and 331, the public-exposure audit.
+  The *Full check* before 340 is 335, of `chore/merge-public-audit`'s merge (`35afed4`).
+- **CI:** since OD-131 (6 December, 23:13 UTC) GitHub's workflows start only by hand (P1.4a, P9.9c, on the integration branch since pass 340's merge), and the *Full check* in the session is the gate.
+  The merge, `12277ff`, pushed at 04:32 UTC on 7 December, started no run: none for its push, none for pull request #1's update to it (the PR's head moved at 04:32:52 UTC),
+  and none for `chore/merge-local-checks` (`gh api .../actions/runs`, 04:34 UTC: `total_count` 0 for each head; the newest run is still 47745032246, from before). The history below is from before.
+  `fix/local-checks-close`'s first push (`22ff570`, 05:14 UTC) started none either. CodeQL's entry in GitHub's list of workflows, still active after P1.15f, was disabled at 05:06 UTC (pass 341, F5).
+  `ci/full-check-audits`' pushes and its merge `43f29d3`, pushed at 06:19:43 UTC, started none, nor did pull request #1's test merges rebuilt for them (`02c1b87` for `43f29d3`):
+  `total_count` 0 for each of the 13 commits `f74c857..43f29d3` and for `02c1b87`; the newest run still 47745032246, 1,804 in all (pass 345, A3).
+  `fix/p1-16m-close` holds P1.4a's `build.yml` too, so its pushes and its merge start none; each is checked after its push and reported with the batch.
+  The newest green `Build` run on the integration branch is push run 47699519304 on `e541a92`, at its second attempt (21:08 UTC), while the repository was public;
+  before it, push run 47677875169, on `e09f6e0` (6 December 2026, 17:14 UTC), with pull-request run 47677879078;
+  push runs there have been green since 47656725947, on `7f4a845` (13:44 UTC). Both legs passed in each, `ubuntu-latest` and `windows-latest`; a push skips the installer job.
+  Each run read with `gh run view` on 6 December.
+  From 18:19 UTC GitHub refused every job for billing (A18): first push run 47684560853 on `432415f`, then on the integration branch push run 47684601008 and pull-request run 47684606089 on `91825f8`.
+  While the repository was public that evening (*The public interval*), jobs ran: push runs 47699519304 (`Build`, both legs) and 47699519278 (CodeQL) on `e541a92` passed at their second attempt.
+  Private again, GitHub refused every job for billing again (push runs 47712654358 and 47712913788, 22:51 and 22:54 UTC), and does still; A18, whose first step it was, is closed.
+  The three lanes' later pushes were refused the same way, each within seconds: 47714806128 and 47720138768 (`docs/public-interval-6-dec`),
+  47718583812 (`fix/scan-and-codeql-alerts`) and 47718996587 (`fix/practice-name-out`); so was the first push of `chore/merge-public-audit`, run 47722764826 on `4d00a33`,
+  and after the merge: 47723259471, 47723429820, 47723429804, 47723435317 and 47723435315 (CodeQL, pull request), each refused within seconds; none retried.
+  `docs/close-public-audit`'s first push, run 47727719759 on `a91fd6f`, was refused the same way. Runs started after this writing are not listed here:
+  each run on GitHub's machines is refused the same way until the account's billing is fixed (`gh run list --limit 20`, in a checkout of this repository, lists them).
+  A18 is closed (OD-124's change and OD-131): the checks no longer need GitHub; only the runs the release needs on Windows do, or the owner's own PC (*How the checks run*).
+- **Last installer recorded:** pass 320, run 47637620776 on `4aa9268`: `AETERNA CRM Setup 5.1.0.exe`, SHA-256 `ea1ec85e…fce2`, with the third-party notices file. It was built before the code changes of P4.25c, P4.25d and P4.27j.
+- **Progress** (with `fix/p1-16m-close`, merged after pass 346): 1571 of 1582 plan tasks. Phase 1: 157 of 157; Phase 2: 85 of 85; Phase 3: 537 of 537; Phase 4: 108 of 110;
+  Phase 5: 90 of 90; Phase 6: 52 of 52; Phase 7: 139 of 139; Phase 8: 331 of 339; Phase 9: 72 of 73.
+  Phase 1 is complete with P1.16m and P1.16p, its last two, on that branch (7 Dec 2026).
+  Was: "The one open in Phase 1, P1.16m, filed by `ci/local-checks-semgrep`, waits on no one."
+  (7 Dec 2026, pass 345's repair.) P1.16q and P1.16r, filed from pass 345, are built on `fix/p1-16m-close`, so Phase 1 is complete again, at 157 of 157.
+  Was: "(with `ci/full-check-audits`, merged after pass 344): 1569 of 1580 plan tasks. Phase 1: 155 of 155".
+  The owner's actions and the stage steps (*Build order*): 16 of 44 (A19 and A20 added on 6 December; A18 closed on 6 December).
+- **Done since 17 November 2026 (passes 240 to 346):**
+  - the owner restored GitHub billing on 22 November (OD-18), and from P4.24 every push ran the checks on Linux and on Windows, until P1.4a (OD-131). CI was not green since without a break (each run read with `gh run view`):
+    both jobs first passed on the integration branch in run 45028269469 (pass 245); push run 45054033906 (`533e5cc`) failed at the smoke test that evening;
+    from 22:57 UTC on 22 November (45080532369, on `fix/screen-states`) GitHub refused every job for the Actions budget: on the integration branch from 23:18 UTC until 19:23 UTC on 23 November (push runs 45082509215 to 45248410417),
+    and on other branches until 30 November (the last, 46381488352, 08:24 UTC); jobs ran again from 2 December (46835598883, 07:47 UTC);
+    the whole-tree audit step failed on 2 December (46958570809, 46959109675, 46963338217, 46990935847) and on 5 December (47570046480), until OD-122 (b) and P1.10b, after which push run 47570671619 (`950b98c`) passed;
+    on 6 December push run 47642347787 (`6484739`) failed at the Windows smoke test, the stall P4.25c fixed; push runs have been green since 47656725947 (`7f4a845`), the newest 47677875169 (`e09f6e0`);
+    since 22 November four pull-request runs (pull request #1) failed where the push run on the same commit did not, each at a cause since fixed:
+    45067678599 (`d6b90dd`), 45072648981 (`cdeca96`) and 45075165613 (`697e54c`, whose push run was cancelled) on 22 November at the smoke test's *Show more tabs* step, which P4.18a made wait;
+    and 47572461813 (`5ce1041`) on 5 December at the deadline-filed flow, the lost message P3.113b fixed that evening (`270b666`);
+  - Phases 1, 2, 3, 5, 6 and 7 are finished (P2.53, passes 244 to 246, closed Phases 1 and 2), and Phase 4 but for P4.31 and P4.32;
+  - Phase 9's blocks 9A and 9B are switched on (P9.10, P9.32), and 9D is built behind its switch (P9.59);
+  - the owner ran P9.10's Installer pass on a real Windows 11 PC with OneDrive on 23 November (pass 304), and signed the OD-54 sheet (A17);
+  - the first installers kept as a run's download from GitHub's Windows machine were run 45024906666's (on `ci/windows-tests`, pass 243) and run 45028269469's (pass 245); run 45021790450 (pass 242) built one before them,
+    which failed its tamper check and was not kept;
+    the Windows acceptance workflow first built and installed one in runs 45033242091 and 45033963501 (pass 252), and again for pass 265 (45077009661); passes 316, 318 and 320 are the first Windows-built installers recorded with their SHA-256;
+  - on 6 December: the final audit of Phase 4's records (OD-124 came from it), and P4.25c, a Windows-only stall in Settings → Assistant, fixed at its cause (pass 321);
+    then the audit at `5420433` (pass 325), which recorded the day's reviews (passes 322 to 324), raised OD-125 to OD-129 and filed P4.32a; the review of its branch (pass 326) filed and built P1.8a, the shipped `glob` advisory assessed and accepted;
+    and the audit's two branches were merged (pass 327): P4.27j, the SBOM command runs whatever path it is started by; P4.27ja, its comments; P4.25d, `generate()` and `pullModel()` refuse at once when nothing answers on Ollama's address;
+    then the audit at `e09f6e0` (pass 329), which recorded the review of the code lane (pass 328), dated the corrections made after five ticks and named OD-125 to OD-129 where each is to be recorded;
+    then OD-124 (b) (pass 330), and that evening the public interval and its audit (pass 331), which raised A19, A20 and OD-130;
+  - on 7 December the audit's three lanes, reviewed (passes 332 to 334) and merged (pass 335): the practice's name out of the code, tests and documents (P7.10b to P7.10h),
+    the secret scan widened to other spreadsheets, databases, key files, tokens, backups and saved import reports (P1.3b, P1.3c), and CodeQL's two shipped alerts fixed (P1.15a to P1.15d);
+    then the audit of that batch (pass 336), whose findings in documents were fixed and whose six in code were filed (P1.3d to P1.3f, P1.15e, P7.10i, P7.10j);
+  - the owner's OD-131 and OD-124's change to Semgrep (6 December, 23:13 UTC), built on `ci/local-checks-semgrep` (*How the checks run*), with Semgrep's five findings fixed
+    on `fix/gcm-tag-length` and pass 336's six follow-ups on three branches; reviewed (passes 337 to 339) and merged (pass 340);
+    then the audit of that batch (pass 341), whose six minor findings were fixed in the documents on `fix/local-checks-close`, and CodeQL's workflow entry disabled on GitHub;
+  - on 7 December, P1.16m on `ci/full-check-audits`: the *Full check* runs the two dependency audits and the secret scan over every tracked file, as CI's `checks` job did
+    on every push until P1.4a (OD-131); checked by pass 342; then, from the branch's review, P1.16p, every file the scan refuses shown in the gate's lines, whatever its name;
+    the review recorded as pass 343, its four findings fixed on the branch, and the branch merged after its *Full check*, pass 344.
+  - then the audit of that batch (pass 345), recorded before its repair: npm's `offline` setting let both audits pass without the registry, fixed by P1.16q;
+    the gate's test held to two choices of `between()` by P1.16r; four in the records; all on `fix/p1-16m-close`, merged after its *Full check*, pass 346.
+- **What is buildable now:** block 9G, the Mac app, on the owner's yes of 9 December 2026 (OD-132; *Block 9G* below): first P9.60, the records, on `docs/mac-9g-records`, reviewed and merged;
+  then its five lane branches, P9.61 to P9.68c, which need no one; P9.69, the Mac Installer pass, is the owner's. Nothing else is buildable without the owner.
+  `next_runs.py` builds 9G only when its ids are named as the prelude (*Starting a batch*, step 4).
+  (9 Dec 2026, OD-132.) Was: "nothing without the owner. `fix/p1-16m-close`, which closes pass 345, is merged (pass 346)."
+  (7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits`, the last step that needed no one, is merged (pass 344)."
+  (7 Dec 2026, merged.) Was: "The one step left that needs no one is the merge of `ci/full-check-audits`, with its *Full check* (rule 7)."
+  Of the 38 open plan tasks (`grep -n "^- \[ \]" docs/06_Plan.md`), the 26 from P9.61 to P9.68c need no one; the other 12 wait on the owner or on an outside answer:
+  P4.31, P4.32, P8.1b, P8.65c, P8.91, P8.92, P8.96, P8.97, P8.99, P8.100, P9.59 and P9.69 (*The open rows*).
+  So do the 28 open owner actions and stage steps: A1 to A4, A6, A8, A11 to A16, A19 and A20;
+  S4.5, S4.7, S5.1 to S5.4, S6.1 to S6.5 and S7.1 to S7.3 (*What the owner needs to do*, and the stage steps' table below).
+  `next_runs.py` lists the HMRC path, which is built (`python3 tools/plan-runner/next_runs.py 32 P1.16m` gives no run, `tasks 0 runs 0`, since P1.16m is ticked),
+  and 9G when its ids are named as the prelude (`next_runs.py 40 P9.61 … P9.69` gives its five lane branches and P9.69, `tasks 27 runs 6`).
+  Every open task but those 26 waits on the owner or on an outside answer, as below.
+  (9 Dec 2026, OD-132.) P9.60 filed block 9G's 28 tasks (1610 in all); once P9.60 is ticked, 27 of them are open, and all but P9.69 can be built without the owner.
+  (9 Dec 2026, pass 347, R2.) Was: "Every one of the 11 open plan tasks waits on the owner or on an outside answer […]: P4.31, P4.32, P8.1b, P8.65c, P8.91, P8.92,
+  P8.96, P8.97, P8.99, P8.100 and P9.59 (*The open rows*).", "`next_runs.py` lists only the HMRC path, which is built"
+  and "Every open task waits on the owner or on an outside answer, as below."
+  (7 Dec 2026, P1.16m and P1.16p built.) Was: "P1.16m (the *Full check* runs the secret scan over every tracked file and the two dependency audits, as CI's `checks` job did
+  on every push until P1.4a), and nothing else without the owner. […] `python3 tools/plan-runner/next_runs.py 32 P1.16m` gives one run, `ci/full-check-audits` (P1.16m),
+  which merges with a *Full check*. Every other open task waits on the owner or on an outside answer, as below."
+
+### What waits, and on whom
+
+| Waits on | Tasks | What unblocks it |
+|---|---|---|
+| A clean Windows 10 and Windows 11 PC (the owner's) | P4.31, then P4.32 | `RELEASING.md` §3a's twelve items run on each and recorded; then the release candidate's checks |
+| S5.1 and S5.2, the owner's sandbox secrets | P8.96, P8.65c; S5.3, S5.4 | The secrets stored as `docs/HMRC.md` §10 says, and a scheduled run that passes |
+| A2, then the owner's steps with HMRC | P8.91, then P8.97 | The production application set up, then HMRC's approval for VAT |
+| A6, publishing on bitopi.co.uk | P8.92, then P8.97 | The two pages live; the drafts in `docs/legal/` are ready |
+| A4 (a), SDST's answer | P8.99, then P8.1b | The letter in `docs/hmrc/A4-SDST-LETTER.md` sent and answered |
+| The first practice, when the owner starts one | S4.5 and S4.7 (S4.6 is ticked); S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
+| A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59, after P9.69 | The owner's Installer pass with two PCs and his Mac on the NAS. (9 Dec 2026, OD-132.) Was: "P9.59", "The owner's Installer pass with two PCs on the NAS" |
+| A fixed exceljs release (OD-134, the owner's choice on 11 Dec 2026) | Every merge that needs a *Full check*; first `fix/key-and-temp-store` (OD-141 (b)). (13 Dec 2026, OD-144.) Was: "first, block 9G's `chore/merge-9g` (at `991ba2e`, finished and pushed; pass 353 records its failing Full check)"; 9G's Close is now Aeterna-CRM-MAC's | exceljs released with unzipper 0.12.4 or later; then the Full check again and `fix/key-and-temp-store`'s merge. (13 Dec 2026, OD-144.) Was: "then the Full check again, both builds, and 9G's merge and audit". If none comes, the owner's other choices stand open: an npm override of unzipper, or replacing exceljs. (13 Dec 2026, pass 365, F9.) Merged after OD-144's records, `fix/key-and-temp-store` stops on `docs/06_Plan.md` and `docs/PASSES.md` (`git merge-tree`): both add a decision row after OD-140 and both rewrite the plan header's last pass and the PASSES last-pass line. Its Close resolves them: OD-141 goes before OD-144, and the last-pass text keeps both branches' passes |
+| The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*). (13 Dec 2026, OD-144.) Now waits in Aeterna-CRM-MAC, which builds and records P9.69 |
+| The owner's yes under OD-113 | 9C, the cloud gate, 9E, 9F and 9H, Phase 10's host (none filed); 9G has it (OD-132) | His yes, recorded under OD-113. (9 Dec 2026.) Was: "9C, the cloud gate, 9E onward, Phase 10's host (none filed)" |
+| OD-123 and OD-125 to OD-130 | Nothing waits on them | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them". (14 Dec 2026, pass 368, R1-4.) Was: "OD-123, OD-125 to OD-130 and OD-133" and "Nothing waits on them (on OD-133, only the parked Touch ID row)"; the owner decided OD-133 on 11 Dec 2026, (b) |
+| OD-145, the Windows enhancements | No task; every entry of `docs/windows-enhancements/catalogue.json` and the parked *Windows enhancements* row | His answers to DEC-W1 to DEC-W12 and his choice of entries, recorded as rows of their own (`WINDOWS-ENHANCEMENTS.md` §4, §8). (14 Dec 2026, pass 368, R1-3, R4-2.) |
+| GitHub's billing, or the owner's Windows PC (OD-131) | Runs on GitHub: the installer and release CI (P4.31, P4.32), *Windows acceptance*, P8.96 | The payment fixed, or the checks and `npm run dist:win` on his PC (`RELEASING.md` §2) |
+| A19, partly done: the share link deleted (6 December) | No task; a possible breach report for the practice | The owner's check of the conversation and of the release-plan artifact's sharing, recorded (`06_Plan.md`, A19) |
+| A20, the repository's settings | No task yet; the `release` environment's code task is filed once it exists | Dependabot alerts and *Keep my email addresses private* now; the rest only with a paid plan or a public repository (`06_Plan.md`, A20) |
+
+### The open rows
+
+Each open task, what it waits on and what unblocks it (`grep -n "^- \[ \]" docs/06_Plan.md`):
+
+- **P4.31**, the real-Windows checklist: waits on someone with a clean Windows 10 (22H2) and a clean Windows 11 PC or virtual machine, both x64; this machine has neither.
+  It is done when `RELEASING.md` §3a's twelve items have run on each and each version has its own *Installer* row in `docs/PASSES.md` (§3a, *Recording a run*). A failure becomes a task first.
+  - **The twelve items:** a clean install and the unsigned-installer prompt; first-run setup; where the data is; printing and PDF; Companies House against the live service; the assistant with Ollama on the PC;
+    restore, and the app coming back by itself; an edited `app.asar` refused; the database key tied to the Windows account; uninstalling and what it leaves; the licence's record outside the data folder; upgrading from an earlier installer.
+  - **What a run needs** (§3a, *Before you start*): an ordinary Windows account and a second one, made-up data only, the vendor's own Companies House live and streaming keys, a printer or *Microsoft Print to PDF*,
+    Node.js 22 and a checkout of the release commit, and an earlier installer for item 12.
+  - **Where the installer comes from:** for the run that is recorded, the `windows` job's installer from one `Build` run on the release commit: the version tag's (`RELEASING.md` §2, the normal way) or one started by hand
+    (Actions → *Build* → *Run workflow*, *Build the installer* ticked).
+    Two runs on one commit make different files (runs 47646924212 and 47651774205 on `ebfed83`), so the file the checklist runs on, named by its run and SHA-256, is the one P4.32 records and §4 publishes.
+    Download its *Artifacts* → `AETERNA-CRM-windows-x64`: the installer, `SHA256SUMS.txt` and the SBOM, kept 30 days (`RELEASING.md` §2).
+    For a practice run: pass 320's (run 47637620776), or runs 47646924212 and 47651774205, which built `ebfed83`'s code (on `fix/windows-smoke-settings`) and are not recorded as passes.
+    All three are kept until 5 January 2027. None holds P4.25d's change to `ollama.ts` (`bbdf9f5`), so no kept installer holds the current code.
+    A run on GitHub's machines needs the account's billing fixed (OD-131); until then the installer can only come from the owner's own Windows PC (`npm run dist:win`, `RELEASING.md` §2).
+- **P4.32**, the release candidate's checks: waits on P4.31 (it depends on every task above it). Then, on the release commit: CI green on both machines, a *Full check* row and an *Installer* row.
+  Its *Acceptance* and *Verify* name the installer P4.31's checklist ran on, which `RELEASING.md` §4 publishes: the `windows` job's, from that `Build` run on the release commit (the tag's or one started by hand), with the SHA-256 P4.31's rows give,
+  its download fetched with `gh run download` and checked with `sha256sum -c SHA256SUMS.txt` (P4.32a, which corrected the *Verify*'s `npm run dist:win:linux`).
+- **P8.96**, the weekly sandbox regression: built on 23 November (`.github/workflows/hmrc-sandbox.yml`); without the secrets it skips and passes. Waits on S5.2 and a scheduled run that passes with the secrets.
+  GitHub runs a schedule only from the default branch, `main`, which holds only its first commit, so no scheduled run can start until the workflow is on `main` or the owner makes another branch the default.
+  Its runs are on GitHub's machines, so they also need the account's billing fixed (OD-131).
+- **P8.65c**, the scenario matrix's fixtures recorded from the sandbox: waits on S5.2.
+- **P8.91**, the production application: an owner action. Waits on A2 (A5 is done: it is named Bitopi). Done when the owner records a dated line, with no identifiers, saying it exists and which APIs it is subscribed to.
+- **P8.92**, the privacy policy and terms: the drafts in `docs/legal/` describe the HMRC data (`e540752`), and `docs/legal/PUBLISHING.md` says where each goes. Waits on A6: the owner publishes them and records the URLs.
+- **P8.97**, HMRC's approval for VAT: an owner action. Waits on P8.91, P8.92 and the sandbox testing with fraud headers, which needs the sandbox secret (S5.1). Then SDST is emailed, the two questionnaires sent and HMRC answers.
+- **P8.99**, HMRC's approval for Income Tax: an owner action. Waits on SDST's answer to A4 (a) and on P8.97.
+- **P8.1b**, the Income Tax scope in production: a code task (`feat/hmrc-income-tax-scope`). Waits on P8.99.
+- **P8.100**, the production pilot: waits on P8.97 and on a practice using the app (S6.1 to S6.4). Then shadow mode for at least 14 days and 10 runs, and the pilot at 5, 25 and all clients, each recorded.
+- **P9.59**, the network folder switched on: waits on A14 (an x86-64 Synology "Plus" NAS) and A15 (a spare Windows PC and a Mac).
+  Its branch `feat/network-folders-on` merges only after the owner's Installer pass with two PCs on that NAS.
+  (9 Dec 2026, OD-132.) It also waits on P9.69, the Mac Installer pass, and its pass includes the owner's Mac on the same share (way 2 on a Mac; 07 §62 row 13).
+- **P9.61 to P9.69**, block 9G, the Mac app: P9.61 to P9.68c are code tasks that need no one; P9.69, the Mac Installer pass, waits on 9G's Close and the owner's Mac (*Block 9G*).
+  (13 Dec 2026, OD-144, pass 365, F6.) P9.61 to P9.68c were built and ticked on `chore/merge-9g` (passes 348 to 353), which never merges here; 9G's Close and P9.69 are done in Aeterna-CRM-MAC (*Two repositories*), so none of these rows is taken here. P9.59's *Depends on* P9.69 is met when that repository records P9.69.
+  P9.60, the records, is ticked (`88f591f`). (9 Dec 2026, pass 347, R2.) Was: "**P9.60 to P9.69**, block 9G, the Mac app: P9.60 is the records;".
+
+The open stage steps (*Build order* → *Owner actions and stage steps*):
+
+| Step | Waits on |
+|---|---|
+| S4.5, the first release (rule 5) | The owner starting the first practice. Its hand check also opens a data folder on a network share, whose rules stay off until P9.59 |
+| S4.7, the first import's Data check | S4.5 and the practice's one import (OD-117 (a), OD-118 (a)) |
+| S5.1, a fresh sandbox secret, the old one deleted | The owner. The plan put it before P8.20, which is long built |
+| S5.2, the sandbox secrets in GitHub | S5.1; the owner stores them (`docs/HMRC.md` §10) |
+| S5.3, the manual acceptance script of 07 §29.10 | S5.1, and a spare PC with a new, empty data folder |
+| S5.4, the Stage 5 exit | P8.65c, P8.96's first passing scheduled run, and S5.3 |
+| S6.1 to S6.5, Stage 6 | P4.32 installed at a practice, P8.97, the licence update with the sealed secret, the readiness counts, P8.100 |
+| S7.1 to S7.3, Stage 7 | P8.1b released, a partner's reconnect, and the Income Tax counts, shadow mode and pilot |
+
+## Block 9G: the Mac app (from 9 December 2026)
+
+(13 Dec 2026, OD-144.) P9.61 to P9.68c, with P9.62c to P9.68g, were built and ticked here on `chore/merge-9g` (passes 348 to 353), which never merges into the integration branch; block 9G's Close, P9.69 and every later Mac task are done and recorded in Aeterna-CRM-MAC (*Two repositories*). (Pass 365, F1.) Was: "Block 9G's Close, P9.61 to P9.69 and every later Mac task are built and recorded in Aeterna-CRM-MAC".
+What follows is the record of 9 to 11 December; this repository never merges its lanes or `chore/merge-9g`.
+
+On 9 December 2026 the owner wrote: "keep the windows version intact, build one mac app considering apple silicon and pro display xdr enhancements", then "This is a m4 max macbook, recognise this macbook".
+OD-132 records it as his yes to block 9G under OD-113, ahead of A13; OD-133, Touch ID on the Mac, was open then, and the owner decided it on 11 Dec 2026, (b) (`06_Plan.md`, *Owner decisions needed*).
+(14 Dec 2026, pass 368, R1-4.) Was: "OD-133, Touch ID on the Mac, is open".
+
+- **What 9G is:** one app for Apple silicon (arm64), with no Intel and no universal build, signed ad hoc until A13. It recognises the Mac and its displays at run time through Electron
+  (`screen.getAllDisplays()`, `screen.getDisplayNearestPoint()`, `process.getSystemVersion()`), never through a table of models: the owner's MacBook Pro with M4 Max,
+  its built-in Liquid Retina XDR panel (ProMotion, Display P3, the notch) and an external Pro Display XDR. 28 tasks, P9.60 to P9.69 with their letters (`06_Plan.md` Phase 9, *9G*).
+  Way 1 on a Mac is proved by P9.69; way 2 by P9.59's Installer pass with the Mac on A14's NAS, so P9.59 now depends on P9.69; way 3 after 9E and 9F. No buyer gets the Mac app before A13 (07 §42.4).
+- **Windows stays exactly as it is.** Every change is Mac-only packaging configuration or scripts, run-time code behind `process.platform === 'darwin'` or `html[data-platform='darwin']`,
+  or a change on every platform whose Windows output a test pins; each task's *Acceptance* gives its Windows proof. 9G's code still ships in the Windows `app.asar`,
+  so the Close runs the smoke and a `dist:win:linux` Build pass, and the next Windows release takes a new Installer pass (A11). No dependency, migration or Electron change.
+- **The records first:** P9.60 on `docs/mac-9g-records` in /home/user/p4-b, documents only, reviewed, then merged with `--no-ff`; a documents-only merge takes no *Full check* (rule 7). No lane branch is cut before that merge.
+- **Five branches in three worktrees**, each cut from `origin/claude/aeterna-crm-build` after P9.60's merge, the second in a worktree once the first's branch is pushed:
+
+  | Lane | Branch | Tasks | Worktree |
+  |---|---|---|---|
+  | A1 | `feat/mac-packaging` | P9.61 to P9.62b | /home/user/p4-b |
+  | A2 | `fix/mac-runtime` | P9.63 to P9.63c | /home/user/p4-b, after A1 |
+  | B | `feat/mac-words-and-keys` | P9.64 to P9.66b | /home/user/p4-e |
+  | C1 | `feat/mac-displays` | P9.67 to P9.67d | /home/user/mac-c (new) |
+  | C2 | `feat/mac-wide-colour` | P9.68 to P9.68c | /home/user/mac-c, after C1 |
+
+  The new worktree: `git -C /home/user/aterna-crm worktree add /home/user/mac-c -b feat/mac-displays origin/claude/aeterna-crm-build`, then
+  `ln -s /home/user/aterna-crm/node_modules /home/user/mac-c/node_modules`. Never run `npm install` or `npm ci` in a worktree whose `node_modules` is a link (*Starting a batch*, step 6).
+- **The lanes never edit `docs/PASSES.md`.** Each task's gate results go in its note. The Close records every pass in one commit.
+- **The Close**, in the main checkout: cut `chore/merge-9g` from the integration branch and merge A1, A2, B, C1 and C2 into it with `--no-ff`. On its head run the *Full check* (`npm run gate -- --full`),
+  `npx electron-vite build && xvfb-run -a npm run smoke -- --flows`, `npm run dist:win:linux` and `npm run dist:mac:linux`. Merge it into the integration branch with `--no-ff`, then record the *Full check*
+  with `record_merge.py`, and the Smoke pass and the two Build passes, numbered in turn, in the same commit, and push. Then P9.69, the owner's Mac Installer pass.
+- **Plan-tick conflicts:** each lane ticks its own rows, so merging the lanes conflicts on `06_Plan.md`'s progress table, its **All** line, the stage table and the header's *Code baseline*.
+  Take either side of each conflicted hunk, then recount from `tools/plan-runner`:
+  `python3 -c "from common import *; s = open(PLAN, encoding='utf-8').read(); open(PLAN, 'w', encoding='utf-8').write(recount(s))"`; `record_merge.py` sets the header after the merge.
+  `python3 tools/plan-runner/order.py` must stay clean.
+- **The owner's route on his Mac** (learnt on 9 December 2026): he can't sign in to GitHub on the Mac, so he can't clone. The session sent him the code as a zip, a one-commit copy of the integration branch
+  with its `.git` (`git clone --depth 1 --single-branch`, zipped), which he unzipped into a folder on his Desktop. He added that folder to Remote Control, but the Mac doesn't offer it to cloud sessions,
+  so a build on the Mac (`npm run dist:mac`, P9.62) runs on the Mac itself, from a clone or from the copy of the code the session sends him:
+  by his own hand, or in a Claude Code session there only with his yes to its signing.
+  `codesign` and `hdiutil` are part of macOS (`/usr/bin`); the Xcode Command Line Tools give git and a compiler, and the compiler is needed only if the database module's prebuilt binary can't be fetched.
+  The other route is the unsigned app this machine builds (`npm run dist:mac:linux`, P9.62b), sent as a file with its SHA-256, which he signs ad hoc with Apple's own `codesign` (OD-132 (4)).
+  No session here downloads, builds or runs a signing tool or a Mac binary. On the Mac, `npm run dist:mac` signs ad hoc with Apple's own `codesign` (through electron-builder),
+  so a session on the Mac runs it only with the owner's yes. Whether a session may sign is his decision (OD-132 (4)). Without that yes, he runs `npm run dist:mac` himself.
+  (9 Dec 2026, pass 347, R1.) Was: "so a build on the Mac (`npm run dist:mac`, P9.62) runs in a Claude Code session on the Mac itself, from a clone or from the copy of the code
+  the session sends him." and "No session downloads, builds or runs a signing tool, or runs a Mac binary."
+- **What the owner does for 9G:** take the app one of those two ways; on a downloaded copy's first open, System Settings → Privacy & Security → Open Anyway, once; after each update, Always Allow
+  when macOS asks for "AETERNA CRM Safe Storage" (denying it locks the database until its recovery sheet is used); allow notifications and say whether they appear; run P9.69's checklist
+  on the built-in panel and the Pro Display XDR; send the Licence screen's machine code if he wants a key for the Mac; A13 when he wants a signed, notarised release; OD-133 is decided, (b) (11 Dec 2026).
+  Optional, and his decision alone: allow a signing tool in a Claude Code session's permissions on the Mac if he wants that session to run `npm run dist:mac`, which signs;
+  until then, that build and the tarball's `codesign` step stay his (9 Dec 2026, pass 347, R1). (14 Dec 2026, pass 368, R1-4.) Was: "OD-133 when he chooses".
+- **Drift in `CLAUDE.md` and `.cursorrules`:** neither has P9.40d's 9D wording. P9.40d's commit `3aeee38` widened their third exception to 9D ("decided by the owner on 16 November 2026 and widened on 24 November 2026"),
+  but merge `c7ee19a` (parents `224af34` and `a1f43ce`, 2 December) took `224af34`'s side, which lacks it; `a1f43ce` has it (`git show a1f43ce:CLAUDE.md`, `git show a1f43ce:.cursorrules`), and so does `3aeee38`;
+  `dec03bc` lacks it in both. No agent edits either file: the main session prepares the patch from `a1f43ce`'s text for the owner to apply or approve. The drift changes nothing for 9G:
+  with Phases 1 and 2 fully ticked, the freeze that exception lifts no longer holds back new features, and OD-113's own rule, the owner's yes, is what OD-132 records.
+
+## Questions for the owner
+
+Each open question, and where it is recorded:
+
+- **OD-123**, whether `buffers@0.1.1` may ship stating no licence: the decision table in `docs/06_Plan.md` (*Owner decisions needed*), with `04_TRD.md` §13 and GAP-TRD-04.
+  Nothing waits on it; until he answers, every installer ships it as option (a).
+- **OD-125**, whether to turn on `noUncheckedIndexedAccess` (1,897 errors) and `exactOptionalPropertyTypes` (335), the two TypeScript flags P4.15 left off: the same table, with `04_TRD.md` §3.2 and GAP-TRD-07.
+  The row recommends (a), both off, until the release candidate (P4.32), then (b), `noUncheckedIndexedAccess`, if he wants the stricter check.
+- **OD-126**, whether the four fields whose `autoFocus` P4.12 removed should take the first focus (the log dialog's body, the invoice editor's first line, the receipt's amount and the time dialog's description; none ever took it).
+  The row recommends (a), as built. From P4.12p's, P4.12t's and P4.12u's notes, which left the choice to the owner.
+- **OD-127**, where the first focus goes in a dialog opened while the app is read-only: the row recommends (a), the read-only note's button, as P4.12aa built it and `03_UI_Spec.md`'s *First focus* row records.
+- **OD-128**, whether the assistant asks again when Ollama resets a kept-alive connection (P4.2a's note; P4.2a fixed the test's stand-in, not `ollama.ts`).
+  The row recommends (a), as built; if he wants the case closed, (c), keeping no connection to Ollama, rather than (b), asking again once.
+- **OD-129**, whether backups made with another key still count for *Last backup*, the next automatic backup and the warnings (`lastOf()` and `tidyAutomatic()` in `src/main/backup/service.ts` don't look at the key; P4.22b's note).
+  The row recommends (b): those three count only the current key's backups, and the newest 14 kept still counts every automatic backup.
+- **OD-130**, whether `recovered-from-claude-chat/` stays in the repository (it names the practice and describes its client book; OD-10 kept it as a record): the same table, with `04_TRD.md` §4.1.
+  The row recommends (b): a private place outside the repository, with a one-line pointer. It also notes the archive branch, the owner's to keep or delete after a git bundle.
+- OD-125 to OD-129 were raised by the audit of 6 December 2026 at `5420433` (pass 325), and OD-130 by the public-exposure audit (pass 331).
+  Nothing waits on any of them; until he answers, the app works as built and the folder stays.
+  Since pass 329 each is named as open in the documents its row gives under *Record in*, and OD-128 and OD-129 cite `04_TRD.md` §10.4 and US-BAK-02 as what asks for them.
+- **OD-145**, the Windows enhancements (13 December 2026, from the research he asked for that day): which of the 366 entries are built, and DEC-W1 to DEC-W12, each with its options,
+  the session's recommendation and the answer he gave the same kind of question for the Mac (`WINDOWS-ENHANCEMENTS.md` §4). Nothing waits on it but the parked *Windows enhancements* row; no task is filed until he answers.
+  (14 Dec 2026, pass 368, R1-3, R1-4, R4-2.) Was: a bullet for OD-133, "Touch ID on the Mac (9 December 2026, from 9G's design): … the parked Touch ID row in `06_Plan.md` waits for his answer."; the owner decided OD-133 on 11 Dec 2026, (b).
+
+## The public interval (6 December 2026)
+
+- **When:** the owner made the repository public that evening and, after a read-only audit, private again (his answer: "Make it private again (Recommended)").
+  Public from between 20:44 UTC (pull-request runs 47699522943 and 47699522915 still refused for billing) and 21:07:52 UTC, when the owner said he had made it public (the API read public at 21:08:18).
+  Still public at 22:04 UTC (the audit read its pages without signing in); private again at 22:14:15 UTC (`updated_at`; the developer's session read private at 22:14:39).
+  GitHub's events list one `PublicEvent` (22471744489) after the day's pushes and before the 21:11 UTC code-scanning comment, but its time field holds the repository's creation date.
+  No event records the change back. The repository's `updated_at` reads 22:14:15 UTC, which falls between the question put to the owner (22:10:40) and the read of private (22:14:39).
+  The end is known to the second; the start only to the bounds above.
+- **The audit** (pass 331): four sweeps, secrets, personal data, CI and settings, records, each checked by a skeptic. No secret, forbidden file or real client record anywhere in history.
+  `docs/PASSES.md` gives each confirmed finding and where it went: the names to P7.10b to P7.10h; the secret scan to P1.3b and P1.3c; the shipped code's CodeQL alerts to P1.15a to P1.15d (all merged, pass 335);
+  the share link to A19 (this lane replaced it in the folder's `README.md` with plain words); settings to A20; `recovered-from-claude-chat/` to OD-130.
+- **The audit of that batch** (pass 336, 7 December, at `35afed4`): no private name, address or number, and no share link, in any line or message the batch added; fourteen findings.
+  The major one: the batch's lanes had saved the protected words as grep pattern files in the session's scratchpad, outside the repository; the nine files were deleted (*Privacy searches*).
+  The documents' findings were fixed on `docs/close-public-audit`; the six in code are P1.3d to P1.3f, P1.15e, P7.10i and P7.10j, built and merged with pass 340 (with P1.3g and P6.21a, their review's).
+- **What was visible while it was public:**
+  - every branch, its history and pull request #1: the practice's name in code, tests and documents, the owner's name in two tests, and the claude.ai share link (A19);
+  - the owner's personal email address, as author or committer of 7 commits: the root of every branch but the archive, five on the archive branch, and GitHub's test merge of pull request #1.
+    It can't change without a history rewrite, which the rules forbid; the repository is private again.
+    GitHub rebuilds pull request #1's test merge on every push to the integration branch, each time with the address (`4edee4b` on 7 December, pass 336), so the count grows while it is open;
+    closing pull request #1, or turning A20's setting on before any return to public, stops that (A20).
+    With *Keep my email addresses private* on (A20), GitHub's own web commits use a no-reply address; the commits already made keep theirs.
+  - the archive branch, with the owner's name and mobile number and a `LICENSE` calling the code confidential (OD-130's note: his to keep or delete after a git bundle);
+  - the runs' downloads, to any signed-in GitHub user: 9 unsigned installers (`AETERNA-CRM-windows-x64`), whose import vocabulary holds the practice's name,
+    and the smoke and acceptance reports (made-up data only); all are kept until between 17 December 2026 and 5 January 2027;
+  - CodeQL's check on `e541a92` (146248929068): 40 alerts, "35 high severity", as annotations on pull request #1 with the code-scanning bot's comment and review, readable without signing in;
+    two are in shipped code (`router.ts:32`, `spellcheck.ts:62`), fixed by P1.15a and P1.15b with P1.15c and P1.15d (pass 335); P1.15b's note triages the other 38;
+  - the run logs: the audit sampled them and found nothing secret (secrets masked, the signing secrets empty).
+  No fork was made: forks 0 at the audit and after it.
+
+## Where the build stood (11 November 2026)
+
+- **Branch:** work happens on feature branches cut from `claude/aeterna-crm-build` in `miniumquasar/Aeterna-CRM`; each merges with a *Full check*. No branch is in progress at this writing: pass 142's corrections are all merged,
+  and the tasks from the owner's rulings on OD-68 to OD-80 come next.
+- **Last check of the app's code:** pass 150 on `f61d1d2`, the full check of `fix/review-142-docs`'s merge (`docs/PASSES.md`).
+- **Progress:** 420 of 929 plan tasks are ticked. By phase:
+
+  | Phase | Done |
+  |---|---|
+  | 1. Foundation alignment | 55 of 93 |
+  | 2. Core backend and IPC | 12 of 55 |
+  | 3. Dumb UI integration | 26 of 221 |
+  | 4. Edge cases and integration | 0 of 32 |
+  | 5. Import corrections | 2 of 59 |
+  | 6. Part B: data folder, Companies House watch, vault | 23 of 36 |
+  | 7. Deadline corrections | 21 of 105 |
+  | 8. HMRC | 281 of 328 |
+
+- **What waits:** the HMRC tasks that need real credentials or HMRC's approval (P8.91 to P8.94, P8.96 to P8.100 and P8.1b), the owner's actions below, and the Phase 1 to 5 tasks outside the HMRC path, which the feature freeze (OD-64,
+  OD-65) holds back until the app is built.
+- **Reviews:** pass 142 was the clean-slate review since pass 46; its findings are the lettered tasks P8.105a onwards.
+
+### Continuing on the owner's Mac (from 11 November 2026)
+
+History: the plan of 11 November. On 6 December 2026 the build runs in the cloud container (4 processors).
+
+1. On the Mac: `git clone https://github.com/miniumquasar/Aeterna-CRM.git ~/Aeterna-CRM`, `cd ~/Aeterna-CRM`, `git checkout claude/aeterna-crm-build`, `npm install` (it rebuilds the database library for Apple Silicon),
+   then `npm run gate -- --full` once to prove the machine: typecheck, lint, the full tests, the app build and the renderer's size budget must pass.
+2. Start a session in that folder and follow *Starting a batch* below. Use the session's own scratchpad and trailer lines.
+3. **State at the hand-over:** review pass 142's fixes are all built (passes 143 to 150). The owner ruled on OD-68 to OD-80 on 10 November 2026 (every recommended option, with an addition to OD-78 recorded in its row);
+   their 33 tasks are filed and are what `next_runs.py` gives next, on nine branches from `feat/od-68-vat-drafts` to `docs/od-76-migration-pairs`. If the cloud session has already built some, `next_runs.py` skips them: always `git pull` first,
+   and never run a batch in two places at once.
+4. **Checks (the owner, 10 November 2026):** a task runs `npm run gate` (typecheck, cached lint, related tests); a branch's merge runs `npm run gate -- --full`, and `npm run smoke` when a screen changed.
+   Pass `docsOnly` from `next_runs.py` to the workflow, and `docsModel` if the session offers a smaller model.
+5. **Not in the repository:** two obsolete stashes on the cloud machine (P8.29g and P8.18a work in progress, both since rebuilt) hold nothing that is needed. The HMRC sandbox secret and credentials (S5.1,
+   S5.2) are still the owner's to supply and never go in the repository.
+6. The plan runner works one branch at a time in one working copy. To use the Mac's cores for more than tests, the next improvement is running independent branches in separate `git worktree`s; that is not built yet,
+   so file it as a task before relying on it.
+
+### History: the stopping point of 3 November 2026
+
+The build stopped for a week on 3 November 2026 at pass 68 on `f503766` (91 of 731 tasks), after the merge of `chore/week-handover`. Nothing was half done.
+Since then the HMRC integration, the Companies House watch, the second factor and the pass 142 corrections were built.
+
+## One repository: `miniumquasar/Aeterna-CRM`
+
+(13 Dec 2026, OD-144.) From 13 December 2026 there is a second repository, Aeterna-CRM-MAC, for the Mac version (*Two repositories*). What follows is the history of 3 to 8 November.
+
+There were two repositories on GitHub. From 3 November the project uses one: **`miniumquasar/Aeterna-CRM`**.
+It was created as `aterna-crm`, renamed `Aterna-CRM`, and renamed `Aeterna-CRM` by the owner on 8 November 2026. GitHub redirects both old names for git: the clone in `/home/user/aterna-crm` still fetches from `miniumquasar/aterna-crm`.
+
+| | This repository (kept) | The other repository (deleted 8 Nov 2026) |
+|---|---|---|
+| The current build | `claude/aeterna-crm-build`: 4,030 commits at `e09f6e0`, passes 1 to 327 (328 and 329 since) | An older copy of the same branch, stopped at pass 19 (`5571469`) and already contained in the kept repository |
+| Plan, documents, passes | All of them | Out of date |
+| Feature branches | All merged, except the five under *Loose ends* and the archive below | None |
+| The earlier build 5.0.0 | Now the branch `archive/earlier-build-5.0.0` | Its `main`: 5 commits from 25 Oct 2026, with a history of their own |
+
+The kept repository holds all the work. The other one held nothing that isn't now in the kept one: its copy of the integration branch is already in this history. Its `main`, the earlier build 5.0.0 with its Windows and Mac installer set-up,
+was pushed here on 3 November as `archive/earlier-build-5.0.0`. That branch is for reference only, for example for OD-1 (the version line) or for comparing with the build the practice uses now. It must never be merged,
+because its history is unrelated. Its CI workflow runs on pushes to `main`, on `v*` tags and on pull requests, so the archive branch starts no CI runs unless someone opens a pull request from it. Don't.
+
+This repository's default branch is `main`, which holds only `Initial commit` (`67c232d`, 20 October 2026).
+Pull request #1, from the integration branch into `main`, has been open since 27 October 2026: each push to the integration branch ran `Build` and CodeQL twice, once for the push and once for the pull request,
+until P1.4a and P1.15f (OD-131): a pull request starts no run now.
+
+### What happened on 8 November 2026
+
+- **The other repository was deleted** by the owner, at about 16:54 UTC, after a check that this one holds all its git data: every one of its commits and branches is here, and its `main` is `archive/earlier-build-5.0.0` at `30a3178`.
+- **Its installers:** its two draft releases held the six installers of the earlier build 5.0.0. They were never copied to GitHub here; the owner keeps all six offline.
+- **Its CI run logs** (8 runs) went with it. Nothing in the plan depends on them; `docs/04_TRD.md` quotes what they showed.
+- **This repository was renamed** from `Aterna-CRM` to `Aeterna-CRM`. Use the new name in clones and in GitHub API calls: git follows the redirect, but some API calls under the old name fail.
+
+## Starting a batch
+
+1. Open the session on `miniumquasar/Aeterna-CRM`, with only that repository selected, on the branch `claude/aeterna-crm-build`. Check that `git status` is clean, then pull.
+2. Read `CLAUDE.md`, this file, and lines 1 to 30 of `docs/06_Plan.md` (its rules 1 to 11). Search the plan; don't read it whole: it has over 16,000 lines.
+3. Run `python3 tools/plan-runner/order.py`. It must print `dups [] missing [] unknown []` and `dependency after task: []` (on 7 December 2026, after `fix/p1-16m-close`'s merge: 1582 tasks, all in the order;
+   after `ci/full-check-audits`' merge, 1580, before P1.16q and P1.16r; on 9 December, with block 9G filed by P9.60, 1610).
+4. Make the next batch: `python3 tools/plan-runner/next_runs.py 32 > <scratchpad>/batch.json`. On 6 December 2026 it is empty (`path left 0`): the HMRC path is built.
+   To build other open tasks, name them after the number as its prelude (*What is buildable now*): for 9G's first lane, `python3 tools/plan-runner/next_runs.py 40 P9.61 P9.61a P9.62 P9.62a P9.62b`.
+5. A non-empty batch runs with the workflow `tools/plan-runner/build-hmrc-path.workflow`; the arguments are in `tools/plan-runner/README.md`.
+6. In December 2026 the work ran as lanes: each branch in its own `git worktree` beside `/home/user/aterna-crm`, with `node_modules` a symbolic link to that checkout's.
+   The lanes are merged into one `chore/merge-…` branch, which takes the *Full check* and is merged into the integration branch with `--no-ff`. Never run `npm install` or `npm ci` in a worktree whose `node_modules` is a link.
+
+### The next tasks
+
+Block 9G is buildable now, on the owner's yes of 9 December 2026 (OD-132): P9.60's records first, then the five lanes and the Close (*Block 9G*); nothing else is without the owner (*What waits, and on whom*).
+(9 Dec 2026, OD-132.) Was: "Nothing is buildable now without the owner (*What is buildable now*, *What waits, and on whom*); `fix/p1-16m-close` is merged (pass 346)."
+(7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits` is merged (pass 344)."
+(7 Dec 2026, merged.) Was: "`ci/full-check-audits` waits only for its merge with a *Full check*."
+(7 Dec 2026, P1.16m and P1.16p built.) Was: "P1.16m is buildable now (*What is buildable now*); nothing else is (*What waits, and on whom*)."
+When an answer unblocks a task, build it on the branch its row names, or file a lettered task first (rule 2), and merge with a *Full check* (rule 7).
+An owner action or stage step is ticked in *Owner actions and stage steps* with its date.
+
+### Rules in force
+
+- **Privacy searches:** derive the protected words at run time; never save them. To look for the practice's name, the real workbook's file name, or the owner's names, username,
+  email address or mobile number, take them with `git show e541a92:<file>` into shell variables (the last entry of `OWN_PRACTICE_WORDS` in `src/main/import/adapters/master-workbook.vocab.ts`;
+  `tests/main/auth.test.ts:33`), search with `grep -F -e "$P"` (`-w` for a short word), print counts or masked lines only, and write them into no file, the scratchpad included (pass 336, P1).
+- **Feature freeze:** `CLAUDE.md` holds new features back until every Phase 1 and Phase 2 task is ticked, which they are. The later blocks of Phase 9 still wait for the owner's yes under OD-113; 9G has it (OD-132, 9 December 2026).
+- **File limit:** at most three code files per task, but a prompt may take several tasks in a row, each committed, gated and ticked on its own. A regenerated `schema.generated.ts` doesn't count (OD-60).
+- **Checks:** a task runs `npm run gate` (typecheck, lint and the tests related to what it changed).
+  A branch's merge runs `npm run gate -- --full` (with the full `npm test`, the app build, since P4.28g the bundle budget, and since P1.16l Semgrep's scan) and `npm run smoke -- --flows` when a screen changed.
+  Since P1.16m it first runs the two dependency audits and the secret scan over every tracked file, the `node` steps of `build.yml`'s `checks` job, each a check of its own.
+  Both print one line for each check and only a failing check's failing lines (P1.16h, `docs/BUILDING.md`). The *Full check* is the gate (OD-131, *How the checks run*).
+  No push of a branch that holds P1.4a's `build.yml`, on the integration branch since pass 340's merge, starts a run on GitHub; cut each branch from the integration branch.
+  A branch cut before it still starts a `Build` run on each push, refused for billing in seconds (on 7 December: 47737113509 on `fix/gcm-tag-length`,
+  47739030844, 47739472193 and 47740676774 on the follow-up lanes, and 47744203683 and 47745032246 after their reviews).
+  On 7 December 327 of the 445 branches on GitHub held the old `build.yml` and 320 `codeql.yml` (whose entry is disabled, pass 341): before pushing such a branch again, merge the integration branch into it.
+  Deleting merged branches on GitHub is the owner's call (the session's attempt to delete one was refused, HTTP 403; *Loose ends*).
+  Semgrep's scan needs Semgrep CE 1.186.0 on the PATH and the network: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`); without it the *Full check* fails.
+  The audits need the npm registry: an audit that can't reach it fails the *Full check* too (`scripts/audit-gate.mjs`'s fault, exit 2).
+  (7 Dec 2026, P1.16q) Whatever npm's own `offline` setting says: each audit gives npm `--offline=false`; until then that setting let both pass without asking the registry (pass 345, A1).
+- **Merge messages:** every commit message ends with the two trailers. Finish a conflicted merge with `git commit --cleanup=strip -F <file>`, or delete git's `# Conflicts:` block from the message file,
+  so the trailers stay last: `12b44b7`, `9b7a06f` and `57aac88` end with that block after them (pass 341, F4; git still finds both trailers). Pushed history is never rewritten.
+- **Reviews:** `CLAUDE.md` and plan rule 9 still pause the five-task review gate until the app is built (OD-64). Pass 142 was the clean-slate review since pass 46.
+  A review's or audit's row goes in `docs/PASSES.md` before its repair commits, each finding marked with where it goes; the commits that fix them are added to the row after them.
+  (7 Dec 2026, pass 345, A4: review 343's row followed its seven repair commits, as passes 337 to 339 did; pass 345's row came first, `0961047`.)
+
+## What the owner needs to do
+
+**Where the list is.** The owner's actions A1 to A20 and the stage steps are in `docs/06_Plan.md`, *Build order* → *Owner actions and stage steps* (from line 270 on 7 December 2026); A1 to A8 are written out in 07 §32, A10 to A16 in 07 §64.
+A5, A7, A9, A10 and A17 are done. A1 is the only one with a date: **before about 11 January 2027**.
+A19 is the most urgent: the share link is deleted, but if the conversation shows client data, the ICO's 72 hours run from becoming aware of the breach.
+A18 is closed: the checks run in the session (OD-131), and the account's billing matters only for the runs the release needs on GitHub's Windows machines. A14 and A16 are due before a block: 9D's switch (P9.59) and 9E. A13 is due before any buyer gets the Mac app, which 9G builds now, signed ad hoc for the owner's own Mac (OD-132).
+(9 Dec 2026, OD-132.) Was: "A13, A14 and A16 are due before a block: 9G, 9D's switch (P9.59) and 9E."
+
+**The open owner actions**
+
+- **A1:** one sandbox API call **before about 11 January 2027**, then at least every 6 months until P8.96 runs weekly. HMRC deletes a sandbox application that makes no call for 6 months. No call is recorded yet.
+- **A2:** prune the sandbox subscriptions, keep Create Test User, subscribe Hello World, and register for Check a UK VAT number (about 2 weeks). P8.91 waits for it.
+- **A3:** register the four fallback redirect addresses.
+- **A4:** send the letter to SDST, drafted in `docs/hmrc/A4-SDST-LETTER.md`. The answer to (a) gates Stage 7 (P8.99, P8.1b).
+- **A6:** publish the privacy policy and terms on bitopi.co.uk (`docs/legal/PUBLISHING.md`). P8.92 waits for it.
+- **A8:** keep the research bundle outside the repository.
+- **A11:** the two-PC part: two PCs sharing one OneDrive folder, for the cloud gate and 9F. The single-PC part ran for 9B on GitHub's Windows machine (pass 265) and for 9A on a real Windows 11 PC (pass 304, 23 November 2026).
+- **A12:** a solicitor confirms the privacy notice's wording for each way, the position on iCloud Drive, and the business cloud account with a data-processing agreement.
+- **A13:** dropped on 11 Dec 2026 (OD-136): the owner won't buy it, and the Mac app ships ad hoc only. Was: an Apple Developer ID, for a signed, notarised Mac release, before any buyer gets the Mac app (07 §42.4); 9G's app, signed ad hoc, doesn't wait for it (OD-132).
+  (9 Dec 2026.) Was: "an Apple Developer ID, before 9G."
+- **A14** and **A15:** a NAS (an x86-64 Synology "Plus", DS224+ class) and a spare Windows PC and a Mac, for P9.59's Installer pass.
+  (9 Dec 2026, OD-132.) A15's Mac is the owner's MacBook Pro (M4 Max): first for P9.69's Mac Installer pass, then on the share in P9.59's.
+- **A16:** whether licence keys carry a number of PCs and a binding to the practice (OD-109, decided as recommended, which he may overturn), before 9E.
+- **A18:** closed on 6 December by OD-124's change to Semgrep and OD-131: no organisation, Code Security or billing fix is needed for the checks, which run in the session's *Full check*.
+  The billing matters only for runs started by hand on GitHub's machines: the Windows installer built there, a *Windows acceptance* run and P8.96's weekly job (*How the checks run*).
+- **A19:** partly done: the owner deleted the claude.ai share link of the earlier build's conversation on 6 December ("The shared link is deleted"); this session could not confirm it from outside, so his word is the record.
+  Still to do: open the conversation signed in and check its command output for client data. If it shows any, treat it as a possible personal-data breach for the practice
+  (the ICO as soon as possible, within 72 hours where feasible, if a risk is likely; the people too, without undue delay, if it is high); record the check and the decision either way, without the data.
+  Also check that the release-plan artifact linked in `recovered-from-claude-chat/CONVERSATION.md` is not shared; if it is, stop sharing it.
+- **A20:** the repository's settings, revised on 7 December (the repository stays private on the free plan): Dependabot alerts and *Keep my email addresses private* on now.
+  Rulesets on `main`, the integration branch and `v*` tags, and a `release` environment with the signing secrets limited to `v*` tags, only if he buys GitHub Pro or Team or makes the repository public;
+  GitHub Secret Protection only on GitHub Team, bought, or on a public repository. On the free plan nothing on GitHub blocks a force push to a private branch: the house rule is the guard. A20 names each GitHub Docs page.
+  Before any return to public, close pull request #1 or let its test merge be rebuilt after the setting is on: its test merges carry his personal address (`4edee4b` on 7 December).
+- **S5.1** and **S5.2:** a fresh sandbox secret, the old one deleted, then the sandbox secrets stored in GitHub (`docs/HMRC.md` §10). The plan put S5.1 before P8.20, which is built, so S5.1 is overdue.
+  Keep the secret in a password manager, never in the repository, a document or a chat.
+
+Real HMRC data can flow only after the sandbox credentials (S5.2, before P8.96) and HMRC's approval (Stage 6), and only for clients the practice's agent services account is authorised for. Until then,
+everything is built and tested against fakes and fixtures.
+
+**How the checks run (OD-131 and OD-124, decided by the owner at 23:13 UTC on 6 December 2026).** He chose "Local only (Recommended)": the *Full check* runs in the session before every merge, as it did,
+and is the gate; GitHub's automatic runs are switched to manual-only, so nothing queues or shows red. And "Swap in Semgrep (Recommended)": Semgrep CE runs in the *Full check*, and CodeQL's workflow is removed.
+- `Build` (`.github/workflows/build.yml`) starts only on a run started by hand (`gh workflow run build.yml --ref <branch>`, or Actions → *Build* → *Run workflow*), a pushed `v*` tag,
+  or a push to `ci/build` (`git push origin <commit>:refs/heads/ci/build`; delete the branch on GitHub first if it holds other commits, never force-push), which builds the installer too (P1.4a).
+- *Windows acceptance* (`windows-acceptance.yml`) starts by hand or on a push to `ci/windows-acceptance` (P9.9c). `hmrc-sandbox.yml` already started only by hand or on its own branch (OD-131's row).
+- CodeQL's workflow is removed (P1.15f). Semgrep CE 1.186.0, pinned, scans `src`, `scripts`, `tools` and the root's configuration files with the registry's JavaScript and TypeScript rules:
+  `npm run semgrep`, and the last check of `npm run gate -- --full` (P1.16i to P1.16o, `04_TRD.md` §12.8). Install it once: `python -m pip install semgrep==1.186.0` (or `pipx install semgrep==1.186.0`).
+  A finding fails it; mark one reviewed only with the reason and `// nosemgrep: <rule>`. So does a file in its scope it did not scan (P1.16n), or a line it skipped that is not a type re-export (P1.16o).
+  The scope is set in `scripts/semgrep.mjs` alone: `.semgrepignore` holds only comments, which turns Semgrep's own list of skipped folders off; add no pattern to it.
+- Its first scan (7 December, at `a27e714`) found seven: five `gcm-no-tag-length` (AES-GCM decryption without the tag length), fixed on `fix/gcm-tag-length` (merged with pass 340, whose scan found nothing),
+  and two requests to the app's own DevTools address in the Windows release scripts, marked reviewed (P1.16j). One file it could not parse was renamed out of the problem (P1.16k).
+- A run on GitHub's machines still needs the account's billing fixed: the Windows installer built on GitHub and CI on the release commit (P4.31, P4.32), a *Windows acceptance* run (P9.9a, P5.40a) and P8.96's weekly job.
+  Until then they wait on him, or run on his own Windows PC (`RELEASING.md` §2). The *Full check* runs the secret scan over every tracked file and the two audits, which CI ran on every push (P1.16m).
+  (7 Dec 2026, P1.16m built on `ci/full-check-audits`.) Was: "What CI ran on every push that the *Full check* doesn't yet, the secret scan over every tracked file and the two audits, is P1.16m."
+
+**GitHub billing and the Actions budget (OD-18).** Since OD-131 only runs started by hand need it (*How the checks run*).
+The owner restored billing on 22 November 2026, but from 22:57 UTC that day GitHub refused every job before it started, first on `fix/screen-states` (45080532369):
+"The job was not started because an Actions budget is preventing further use" (on the integration branch from 23:18 UTC to 19:23 UTC on 23 November, push runs 45082509215 to 45248410417, read with `gh run view`).
+Runs on other branches were refused the same way on 22, 23, 24 and 30 November (the last, 46381488352);
+no run was started between 30 November 08:24 UTC and 2 December 07:47 UTC, and jobs started again from 46835598883.
+From about 18:19 UTC on 6 December GitHub has again refused every job before it started, "The job was not started because recent account payments have failed or your spending limit needs to be increased":
+first push run 47684560853 on `432415f`, then 47684601008 and 47684606089 on `91825f8`. Fixing it was A18's first step; A18 is closed (OD-131), and the billing matters only for runs started by hand.
+That evening the repository was public for a short while, and standard runners are free on a public repository (GitHub Docs, *GitHub Actions billing*), so jobs ran (47699519304).
+Private again, the refusals came back (47712654358, 22:51 UTC): the payment is still to be fixed.
+The budget may need raising for the Windows runs, because Windows minutes count double. In push run 47656725947 the Linux leg took 17.3 minutes and the Windows leg 23.4, about 64 minutes of the budget.
+Until P1.4a's `build.yml` reached the integration branch (pass 340's merge), pull request #1 ran the same again for each push there; since then a pull request starts nothing.
+A run started by hand with the installers adds the installer job (26.6 minutes in run 47637620776, about 53 more). This session cannot read the account's usage: it is under Settings → Billing and licensing.
+Since OD-131 a refusal for billing stops no work: the *Full check* in the session is the gate. Only the runs the release needs on GitHub's Windows machines wait for the owner to fix the billing, or run on his own PC.
+
+**CodeQL (OD-124), removed.** `.github/workflows/codeql.yml` ran on every push to the integration branch and every pull request from P1.15 until P1.15f (7 December 2026).
+It passed once in 360 runs, push run 47699519278 on `e541a92`, while the repository was public: code scanning is not enabled on this private repository, and its terms needed a paid licence.
+The last two, on `a27e714` (01:18 UTC on 7 December, push 47728158202 and pull request 47728166109), were refused for billing before `ci/local-checks-semgrep` began (`gh api`, 7 December).
+The owner first decided (b), "I'll buy Code Security" (A18), then changed OD-124 to Semgrep that night (*How the checks run*); A18 is closed. OD-124's row keeps the old decision after *Was*,
+P1.15 carries dated notes, and `04_TRD.md` §12.6 item 6 keeps the 40 alerts its check posted, two in shipped code, fixed by P1.15a to P1.15d.
+GitHub kept listing the workflow as active after P1.15f; 320 of the 445 branches on GitHub still hold `codeql.yml`, whose `pull_request` trigger would start it for a pull request from one of them,
+so its entry was disabled at 05:06 UTC on 7 December (`gh workflow disable`, `disabled_manually`; pass 341, OD-124). `gh workflow enable CodeQL` undoes it.
+
+**`CLAUDE.md` and `.cursorrules`.** On the integration branch both lack P9.40d's change (`3aeee38`, 24 November 2026), which widens the third exception to block 9D.
+`git diff --stat origin/claude/aeterna-crm-build origin/docs/part-b-records -- CLAUDE.md .cursorrules` shows 2 lines changed in each file. The owner said he would restore them himself; build sessions may not edit either file.
+
+**Worktrees on this machine.** `/home/user` holds 24 worktrees of `/home/user/aterna-crm` besides its main checkout (`git worktree list`), all on merged branches, with three scratch folders and a clone of `main` in `/home/user/aeterna-crm`.
+They are the owner's to remove if he wants; none was removed. `/home/user/wt-legal` has 155 staged, uncommitted changes on `docs/hmrc-production-readiness`: look before removing it.
+Merged on 7 December with pass 340, so safe to delete, on GitHub and here (none deleted): `ci/local-checks-semgrep` (`p4-e`), `fix/gcm-tag-length` (`p4-a`), `fix/scan-followups`,
+`fix/spellcheck-stat-test`, `fix/import-names-followups` (`p4-c`) and `chore/merge-local-checks` (`merge-lanes`). `p4-e` holds the real `node_modules` that `merge-lanes` links to: remove `merge-lanes` first.
+Merged on 7 December with pass 341's records, documents only: `fix/local-checks-close` (`p4-b`). `p4-b`'s `node_modules` links to the main checkout's.
+`p4-e` now holds `fix/p1-16m-close`, pass 345's repair, merged on 7 December after pass 346, so safe to delete on GitHub (not deleted); here, `merge-lanes` first, as above.
+`ci/local-checks-semgrep` is no longer checked out in any worktree (7 Dec 2026).
+`p4-b` now holds `ci/full-check-audits`, merged on 7 December after pass 344, so safe to delete, on GitHub and here (not deleted). (7 Dec 2026, merged.) Was: "not yet merged".
+
+**Decisions.** Every decision-table row but OD-123, OD-125 to OD-130 and OD-145 is decided (*Questions for the owner*).
+OD-54 was signed off on 23 November 2026 (A17), the owner said yes to block 9D on 24 November 2026 (OD-113), and to block 9G on 9 December 2026 (OD-132).
+(9 Dec 2026, pass 347, R3.) Was: "Every decision-table row but OD-123 and OD-125 to OD-130 is decided" and "and the owner said yes to block 9D on 24 November 2026 (OD-113)."
+(14 Dec 2026, pass 368, R1-2, R4-2.) Was: "Every decision-table row but OD-123, OD-125 to OD-130 and OD-133 is decided"
+
+## Loose ends
+
+- **P1.40b:** the member-dialog screenshot was not taken before the stop of 3 November, and no later pass records it.
+  Run `xvfb-run -a node tests/renderer/clients/screenshots.mjs` against a build and look at `test-results/clients/night-member-dialog.png`.
+- **One `isMain()` for the five scripts that have one** (audit-gate, bundle-budget, gate, notices, sbom):
+  P4.27j gave `scripts/release/sbom.mjs` the real-path `isMain()` P4.27h and P4.28i gave the notices command and the gate (merged, pass 327).
+  Left for a task of its own, one `isMain()` shared by the five, which changes more than three code files: each one's `catch` returns `false`,
+  so where `realpathSync.native` throws (it is said to on some Windows volumes, such as RAM disks; not seen here) the command would exit 0 without a word,
+  where falling back to `fs.realpathSync` would run it;
+  and `scripts/gate.mjs`'s comment still lists a `subst` drive among the paths its old guard failed on, which P4.27ja's Why shows it didn't.
+- **`ollama.ts`'s comment on `verifyResponder()`** (line 63) still says the program is checked "before anything is asked of it", where since P4.25c and P4.25d its version is asked first,
+  as the file's header and `04_TRD.md` §10.4 say. It is a code file: correct it when `ollama.ts` next changes, or in a lettered task of one file (pass 329; not filed).
+- **Branches on GitHub not in the integration branch:** `scratch/measure-assistant-stall` (`1d02be8`) must never be merged; deleting it was refused to the session (HTTP 403), so the owner deletes it.
+  `chore/electron-44-trial` and `chore/electron-45-trial` are pass 204's trials; `fix/ollama-verify`'s work came in as `fix/ollama-verify-2` (pass 273); `wip/database-gate-p9.21` is a safety copy, not for merging.
+  `fix/windows-smoke-settings`, `fix/sbom-guard-ollama-refusals`, `docs/audit-gaps-6-dec`, `chore/merge-audit-gaps` and `docs/close-audit-gaps` are merged and could be deleted,
+  as are `docs/od-124-code-security`, `fix/practice-name-out`, `fix/scan-and-codeql-alerts`, `docs/public-interval-6-dec` and `chore/merge-public-audit` (pass 335), and `docs/close-public-audit` (pass 336's records, merged documents-only).
+- **The old container:** it held a stash of an interrupted attempt at P7.7d. P7.7d was done again since (`bbc010f`), so the stash is obsolete and is not carried over.
+  The build scripts that lived in the session's scratchpad are now in `tools/plan-runner/`.

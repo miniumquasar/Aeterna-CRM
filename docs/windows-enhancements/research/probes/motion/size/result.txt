@@ -1,0 +1,16 @@
+esbuild 0.25.12
+MotionConfig only (today)                            unminified     3865 B   minified     1637 B
+MotionConfig + LazyMotion + m                        unminified    49375 B   minified    16456 B
+MotionConfig + LazyMotion + m + AnimatePresence      unminified    58345 B   minified    19844 B
+m only (framer-motion/m)                             unminified    45943 B   minified    15441 B
+domAnimation (feature pack)                          unminified   162263 B   minified    60895 B
+domMax (feature pack)                                unminified   255714 B   minified   104451 B
+motion                                               unminified   279201 B   minified   112329 B
+motion + AnimatePresence + MotionConfig              unminified   288219 B   minified   115766 B
+motion + AnimatePresence + LayoutGroup + Reorder     unminified   298833 B   minified   119301 B
+AnimatePresence only                                 unminified    11081 B   minified     3876 B
+animate (framer-motion/dom/mini, WAAPI)              unminified    19463 B   minified     7206 B
+animate (framer-motion/dom)                          unminified   149902 B   minified    55635 B
+useSpring + useMotionValue + useTransform            unminified    75441 B   minified    27294 B
+spring() generator only                              unminified    11311 B   minified     3273 B
+nothing (react only baseline)                        unminified       78 B   minified       54 B
