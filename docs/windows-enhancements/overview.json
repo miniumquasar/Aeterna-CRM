@@ -531,11 +531,11 @@
    "macAnswer": "OD-140 (b): look-and-feel changes only after he has seen the build; the Mac was not asked about following the system accent colour; the Mac research put following the accent colour in its not-possible tier (M-169)"
   }
  ],
- "notPossibleIntro": "As the app is built today: no native code, unsigned and unpackaged. After an item, *In the catalogue* names the entries that say what it would take and those that meet the same need another way, with their kinds; an item with neither has none.",
+ "notPossibleIntro": "As the app is built today: no native code, unsigned and unpackaged. After an item, *In the catalogue* names, with their kinds, the entries that would do what the item describes (*what it would take*) and those that meet the same need another way (*instead*); an item with neither has none.",
  "notPossible": [
   {
    "name": "Windows Hello from the app's own pages",
-   "why": "Electron has no Windows Hello call (promptTouchID and configureWebAuthn are macOS only, and none was added from Electron 38 to the 46 beta), and Chromium refuses WebAuthn and passkeys on the app's aeterna:// address. Every route needs native code.",
+   "why": "Electron has no Windows Hello call (promptTouchID and configureWebAuthn are macOS only, and none was added from Electron 38 to the 46 beta), and Chromium refuses WebAuthn and passkeys on the app's aeterna:// address. Every route needs native code, or serving the app's pages from an https address, which would weaken the window's security design.",
    "entries": {
     "takes": [
      "W-141",
@@ -675,15 +675,16 @@
   },
   {
    "name": "A top-level entry in Windows 11's File Explorer right-click menu",
-   "why": "It needs a native COM program and package identity.",
+   "why": "It needs a native COM program, which no entry offers, and package identity.",
    "entries": {
     "takes": [
-     "W-043",
      "W-317",
      "W-319",
      "W-321"
     ],
-    "instead": []
+    "instead": [
+     "W-043"
+    ]
    }
   },
   {
@@ -709,15 +710,15 @@
    "why": "Electron has no call for any of them; reading them needs native code. Windows holds notification banners back by itself.",
    "entries": {
     "takes": [
-     "W-036",
-     "W-166",
-     "W-172",
-     "W-244"
+     "W-172"
     ],
     "instead": [
+     "W-036",
      "W-037",
      "W-119",
-     "W-211"
+     "W-166",
+     "W-211",
+     "W-244"
     ]
    }
   },
@@ -764,10 +765,9 @@
    "name": "Adding the app to Recall's filter list from the app",
    "why": "Only the person, in Settings, or an Enterprise or Education policy can; the app's own route is capture protection.",
    "entries": {
-    "takes": [
-     "W-118"
-    ],
+    "takes": [],
     "instead": [
+     "W-118",
      "W-121",
      "W-127"
     ]
@@ -779,14 +779,14 @@
    "entries": {
     "takes": [
      "W-112",
-     "W-113",
      "W-293"
     ],
     "instead": [
      "W-075",
      "W-096",
      "W-103",
-     "W-105"
+     "W-105",
+     "W-113"
     ]
    }
   },
@@ -846,8 +846,8 @@
    }
   },
   {
-   "name": "HDR or wide-colour (P3) colours in the interface",
-   "why": "Chromium 148 rejects HDR colour notations, the app shows no photographs, and Windows maps ordinary colours correctly itself.",
+   "name": "Brighter-than-white (HDR) colours in the interface",
+   "why": "Chromium 148 rejects HDR colour notations, the app shows no photographs, and Windows maps ordinary colours correctly itself. Wide-colour (P3) tones can be drawn today.",
    "entries": {
     "takes": [
      "W-209"
@@ -903,10 +903,10 @@
    "name": "Reading BitLocker's state automatically (unknown)",
    "why": "Unknown: Microsoft's documented route (manage-bde, Win32_EncryptableVolume) needs administrator rights; whether the shell's BitLockerProtection property can be read without them has not been checked on a PC.",
    "entries": {
-    "takes": [
+    "takes": [],
+    "instead": [
      "W-067"
-    ],
-    "instead": []
+    ]
    }
   },
   {
