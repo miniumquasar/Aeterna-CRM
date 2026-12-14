@@ -4,9 +4,9 @@
 
 Keeping client details out of places Windows gathers them, such as Recall, screenshots, screen sharing, clipboard history, notification text and voice typing, and what happens when Windows locks.
 
-20 entries: 8 can build now, 11 needs your ruling, 1 needs new parts. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
+20 entries: 6 can build now, 13 needs your ruling, 1 needs new parts. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
 
-## Can build now (8)
+## Can build now (6)
 
 ### W-116 Clear leftover document copies at start-up
 
@@ -30,6 +30,7 @@ An IT provider who installs Microsoft PowerToys would know which parts to switch
 
 - **In AETERNA:** The administrator's guide (docs/ADMIN-GUIDE.md).
 - **Needs:** any Windows PC · Windows 10 or 11 with PowerToys installed · works unsigned · no new parts
+- **Today:** No: docs/ADMIN-GUIDE.md has no PowerToys section; its security list (docs/ADMIN-GUIDE.md:109-121) covers encryption, cloud folders and what leaves the PC, and no guide in docs/ mentions PowerToys, Advanced Paste or Mouse Without Borders.
 - **How:** A section in docs/ADMIN-GUIDE.md: keep 'Paste with AI' off (it is off by default and can use local providers such as Foundry Local, Ollama or Phi Silica as well as online ones) or set the PowerToys policy 'Allow using online AI models' to disabled, and keep Mouse Without Borders' clipboard and file sharing off; Peek and Text Extractor work on the PC only, and Peek shows only file details for the encrypted database (SQLCipher, src/main/db/connection.ts:61), so its reach is plain files such as exports and opened document copies.
 - **Risk:** PowerToys changes every month, so the section needs checking at each of its releases; it follows the owner's Mac answer OD-137 (a) by analogy (for Windows, DEC-W6).
 - **Sources:** https://learn.microsoft.com/en-us/windows/powertoys/advanced-paste (updated 17 Nov 2026) · https://learn.microsoft.com/en-us/windows/powertoys/mouse-without-borders (updated 13 Jun 2026) · https://learn.microsoft.com/en-us/windows/powertoys/peek (updated 21 Oct 2026: a file that isn't a valid SQLite database shows only its details)
@@ -37,13 +38,14 @@ An IT provider who installs Microsoft PowerToys would know which parts to switch
 
 ### W-118 Guide: what Windows' AI features can see
 
-**Can build now** · Windows 11 only · leaves today's app as it is · small job · confidence high · on the Mac: M-172; M-171 for keeping the app out
+**Can build now** · every supported PC · leaves today's app as it is · small job · confidence high · on the Mac: M-172; M-171 for keeping the app out
 
 One plain, dated page tells the practice what Recall, Click to Do, Copilot, AI actions in File Explorer, AI agents and voice typing can see or hear of client work, whether anything leaves the PC, and the exact switches, including how to keep the app out of Recall while screenshots and screen sharing go on working.
 
 - **In AETERNA:** The install and security guides that come with each release (docs/ADMIN-GUIDE.md, docs/USER-GUIDE.md), with a short entry among the in-app guides on the About screen, which 'Guides and help' in the Help menu opens (src/main/release/menu-template.ts:90).
 - **Needs:** any Windows PC for the page; Recall and Click to Do exist only on Copilot+ PCs (40 TOPS NPU, 16 GB memory, 256 GB storage, device encryption or BitLocker, and Windows Hello Enhanced Sign-in Security with a fingerprint reader or face camera) · Windows 10 22H2 or later for the page; the AI features need Windows 11 24H2 or later · works unsigned · no new parts
-- **How:** Guide text only: Settings > Privacy & security > Recall & snapshots, 'Apps to filter' (give the program file name), with sensitive-information filtering on by default and remote-desktop client windows left out by default; for IT providers the policy SetDenyAppListForRecall (Enterprise and Education only; app id or executable name; the app sets its id with app.setAppUserModelId, src/main/index.ts:207), DisableAIDataAnalysis and DisableClickToDo; Speech > online speech recognition for Windows key + H voice typing, which sends speech to Microsoft (fluid dictation on Copilot+ PCs works on the PC); Taskbar behaviours > 'Share any window from my taskbar' for Copilot; the six folders agents are given (Documents, Downloads, Desktop, Music, Pictures, Videos), which leave out the app's data only while it stays in its standard place (a practice can move it, src/main/app/paths.ts:12-16, and exports go wherever they are saved); what Windows itself may keep (Recall snapshots, recent files, clipboard history). The window-capture switch is a separate entry.
+- **Today:** No: none of the nine guides on the About screen (src/renderer/src/screens/about/guides.ts:19-120), nor docs/ADMIN-GUIDE.md, docs/USER-GUIDE.md or docs/INSTALLING.md, mentions Recall, Click to Do, Copilot, Windows agents or voice typing; a grep for those words found nothing.
+- **How:** Guide text only: Settings > Privacy & security > Recall & snapshots, 'Apps to filter' (give the program file name), with sensitive-information filtering on by default and remote-desktop client windows left out by default; for IT providers the policy SetDenyAppListForRecall (Enterprise and Education only; app id or executable name; the app sets its id with app.setAppUserModelId, src/main/index.ts:207), DisableAIDataAnalysis and DisableClickToDo; Speech > online speech recognition for Windows key + H voice typing, which sends speech to Microsoft (Microsoft's page does not say that fluid dictation on Copilot+ PCs keeps the speech on the PC, so the guide treats voice typing as online on every PC, as W-269 does); Taskbar behaviours > 'Share any window from my taskbar' for Copilot; the six folders agents are given (Documents, Downloads, Desktop, Music, Pictures, Videos), which leave out the app's data only while it stays in its standard place (a practice can move it, src/main/app/paths.ts:12-16, and exports go wherever they are saved); what Windows itself may keep (Recall snapshots, recent files, clipboard history). The window-capture switch is a separate entry.
 - **Risk:** Microsoft changes these features month by month, so each line carries its status and date: Recall (since 25 Apr 2025, though the admin page still says preview) and Click to Do are released on Copilot+ PCs, where managed PCs have Recall removed by default; sharing a window with Copilot arrived in KB5070311 (1 Dec 2025); agents are a preview, off by default. Say 'AppData is not among the folders Microsoft lists for agents', not 'agents cannot reach it'. Follows the owner's Mac answer OD-137 (a) (for Windows, DEC-W6).
 - **Sources:** https://learn.microsoft.com/en-us/windows/client-management/manage-recall (updated 10 Dec 2025: filter list and policy, removed by default on managed devices) · https://learn.microsoft.com/en-us/windows/client-management/manage-click-to-do (date shown 15 Dec 2025) · https://support.microsoft.com/en-us/windows/experimental-agentic-features-a25ede8a-e4c2-4841-85a8-44839191dfb3 (updated 5 Dec 2025: off by default, six known folders)
 - **Research items:** system-7, hardware-17, shell-v6, security-10, app-24, exemplars-v2, news2026-16, gapA-7
@@ -56,6 +58,7 @@ One short, dated page tells the practice which Windows settings matter with this
 
 - **In AETERNA:** The user and admin guides that come with each release (docs/USER-GUIDE.md, docs/ADMIN-GUIDE.md), with a short entry among the in-app guides on the About screen, which 'Guides and help' in the Help menu opens (src/main/release/menu-template.ts:90; src/renderer/src/screens/about/guides.ts).
 - **Needs:** any Windows PC · Windows 10 22H2 or later (Do not disturb as described is Windows 11) · works unsigned · no new parts
+- **Today:** Partly: the admin guide keeps the data folder out of sync folders and says OneDrive's folder backup leaves it alone (docs/ADMIN-GUIDE.md:34, 50); no guide, in-app ones included (src/renderer/src/screens/about/guides.ts), covers Do not disturb, the lock screen, clipboard history, start-up apps, indexing or taskbar sharing.
 - **How:** Guide text only, naming the Windows pages (ms-settings:notifications, ms-settings:quiethours, ms-settings:clipboard, ms-settings:startupapps) and saying: Do not disturb can switch on by itself when the display is duplicated to a projector, yet still lets reminders and alarms through; a timed clipboard wipe cannot take back a copy Windows' clipboard history or cloud clipboard already holds; Windows Backup and File History do not copy the app's data folder in its standard place; stored documents keep readable file names; 'Share any window from my taskbar' and 'Show badges on taskbar apps' sit under Taskbar behaviours. Recall and the other AI features go on the AI guide page.
 - **Risk:** Windows' wording changes between releases, so the page needs a date and a check at each feature update; Microsoft's page does not say which automatic Do not disturb rules are on by default.
 - **Sources:** https://support.microsoft.com/en-us/windows/experience/notifications-and-do-not-disturb-in-windows (no page date; read 13 Dec 2026: automatic Do not disturb when duplicating the display; alarms and reminders still show) · https://support.microsoft.com/en-us/windows/clipboard-in-windows-10-c436501e-985d-1c8d-97ea-fe46ddf338c6 (no page date; read 13 Dec 2026) · https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings (updated 2 Nov 2026: ms-settings addresses)
@@ -75,34 +78,6 @@ Copies of client papers that the app unlocks for viewing would be marked so that
 - **Sources:** https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/attrib (updated 22 Oct 2025: +i sets the Not Content Indexed attribute) · https://support.microsoft.com/en-us/windows/search-indexing-in-windows-da061c83-af6b-095c-0f7a-4dfecda4d15a (no page date; read 13 Dec 2026) · src/main/records/comms/documents.ts:169, 223-236, 266, 278
 - **Research items:** office-21
 
-### W-121 Keep the window out of screenshots and Recall
-
-**Can build now** · every supported PC · off until switched on in Settings · small job · confidence high · on the Mac: M-051
-
-With a setting switched on, the app's window would be left out of Windows Recall's snapshots, the Snipping Tool, screen recordings and screen sharing in Teams or Zoom, so pictures of the screen would not show client records (Microsoft calls it no guarantee); people who share their screen or send a support screenshot leave it off. Even without it, a person can already add the app to Recall's own list of filtered apps.
-
-- **In AETERNA:** A new switch in Settings, off by default, applied to the main window when it opens and whenever it is changed.
-- **Needs:** any Windows PC (Recall itself runs only on Copilot+ PCs) · Windows 10 version 2004 or later (Windows 10 22H2 and 11 qualify); Recall is Windows 11 only · works unsigned · no new parts
-- **Today:** No: setContentProtection is called nowhere in src.
-- **How:** BrowserWindow.setContentProtection(true) and isContentProtected() (electron.d.ts:6065, 5646; BaseWindow 3273) in src/main/app/window.ts from a per-PC setting; Electron 42.11.18's own window host sets SetWindowDisplayAffinity WDA_EXCLUDEFROMCAPTURE once the window is visible and first makes it layered below Windows 11 22H2 (shell/browser/ui/win/electron_desktop_window_tree_host_win.cc:233-246; one record read Chromium's base class, which sets WDA_MONITOR, but Electron's own override is what runs, re-read 13 Dec 2026), the flag Microsoft names for keeping a window out of Recall; Signal (on by default on Windows 11) and Bitwarden (a setting) use the same call with no native code.
-- **Risk:** In line with the owner's Mac answer OD-137 (a) (for Windows, DEC-W6; the capture switch itself is DEC-W7), but Microsoft says it is no guarantee, it blanks the window for remote support and the user's own screenshots, Signal reports some screen readers and magnifiers may misbehave, and its look on Windows 10 (layered window), over Remote Desktop and against Click to Do and Copilot's 'Share any window from my taskbar' must be tried on a PC.
-- **Sources:** https://learn.microsoft.com/en-us/windows/client-management/manage-recall (updated 10 Dec 2025: 'By setting the flag WDA_EXCLUDEFROMCAPTURE, the window content won't show up in Recall or any other screenshot application'; Recall's app filter list) · https://github.com/electron/electron/blob/v42.11.18/shell/browser/ui/win/electron_desktop_window_tree_host_win.cc (lines 211-246, read 13 Dec 2026) · https://signal.org/blog/signal-doesnt-recall/ (21 May 2025)
-- **Research items:** news2026-6, hardware-16, shell-4, system-6, electron-7, security-9, app-23, parity-29, exemplars-3, complaints-22
-
-### W-122 Neutral names for opened client documents
-
-**Can build now** · every supported PC · off until switched on in Settings · small job · confidence medium · on the Mac: M-025
-
-With a setting switched on, a client document opened in Word, Excel or Acrobat would carry a neutral name such as 'AETERNA document 4821', so client names stop collecting in those programs' recent lists, Quick Access and thumbnails, including Office's recent list, which follows the person's Microsoft account to other devices.
-
-- **In AETERNA:** Opening a client's stored document from the app.
-- **Needs:** any Windows PC · any supported Windows 10 or 11 · works unsigned · no new parts
-- **Today:** Partly: opened copies are read-only (src/main/records/comms/documents.ts:266), marked as from the internet (:223), removed after 30 minutes (:169), at sign-out and at exit (:278), but keep the client's file name (:251).
-- **How:** With the setting on, the opened-copy step in src/main/records/comms/documents.ts:251 (today join(dir, safeFileName(row.file_name))) uses a neutral name before shell.openPath; the guide adds Office's 'Show this number of Recent Documents' set to 0 and Explorer's NoRecentDocsHistory policy (neither wording re-checked on a Microsoft page).
-- **Risk:** Staff could not tell from Word's title bar which client's document is open, and the recent lists still gain entries, only without client names.
-- **Sources:** src/main/records/comms/documents.ts:169, 223, 251, 266, 278 · https://support.microsoft.com/en-us/topic/b70b195a-eaba-4750-87d3-d9723820137e (Customize the list of recently used files in Office apps; no page date; read 13 Dec 2026: 'Your recently used files list synchronizes with your Microsoft Account') · https://learn.microsoft.com/en-us/previous-versions/cc940394(v=technet.10) (legacy, undated: do not keep history of recently opened documents)
-- **Research items:** gapB-8
-
 ### W-123 Privacy notice: what the app keeps on PCs
 
 **Can build now** · every supported PC · leaves today's app as it is · small job · confidence high
@@ -117,7 +92,35 @@ The practice would get one plain list of every place the app keeps or leaves per
 - **Sources:** docs/legal/PRIVACY-NOTICE.md:23-31 and :80 · src/main/app/key-store.ts:14-24 (safeStorage seals the key) · src/main/integrations/hmrc/platform.ts:263-267 (device id under %ProgramData%)
 - **Research items:** gapB-9
 
-## Needs your ruling (11)
+## Needs your ruling (13)
+
+### W-121 Keep the window out of screenshots and Recall
+
+**Needs your ruling** · every supported PC · off until switched on in Settings · small job · confidence high · on the Mac: M-051
+
+With a setting switched on, the app's window would be left out of Windows Recall's snapshots, the Snipping Tool, screen recordings and screen sharing in Teams or Zoom, so pictures of the screen would not show client records (Microsoft calls it no guarantee); people who share their screen or send a support screenshot leave it off. Even without it, a person can already add the app to Recall's own list of filtered apps.
+
+- **In AETERNA:** A new switch in Settings, off by default, applied to the main window when it opens and whenever it is changed.
+- **Needs:** any Windows PC (Recall itself runs only on Copilot+ PCs) · Windows 10 version 2004 or later (Windows 10 22H2 and 11 qualify); Recall is Windows 11 only · works unsigned · no new parts
+- **Today:** No: setContentProtection is called nowhere in src.
+- **How:** BrowserWindow.setContentProtection(true) and isContentProtected() (electron.d.ts:6065, 5646; BaseWindow 3273) in src/main/app/window.ts from a per-PC setting; Electron 42.11.18's own window host sets SetWindowDisplayAffinity WDA_EXCLUDEFROMCAPTURE once the window is visible and first makes it layered below Windows 11 22H2 (shell/browser/ui/win/electron_desktop_window_tree_host_win.cc:233-246; one record read Chromium's base class, which sets WDA_MONITOR, but Electron's own override is what runs, re-read 13 Dec 2026), the flag Microsoft names for keeping a window out of Recall; Signal (on by default on Windows 11) and Bitwarden (a setting) use the same call with no native code.
+- **Risk:** In line with the owner's Mac answer OD-137 (a) (for Windows, DEC-W6; the capture switch itself is DEC-W7), but Microsoft says it is no guarantee, it blanks the window for remote support and the user's own screenshots, Signal reports some screen readers and magnifiers may misbehave, and its look on Windows 10 (layered window), over Remote Desktop and against Click to Do and Copilot's 'Share any window from my taskbar' must be tried on a PC.
+- **Sources:** https://learn.microsoft.com/en-us/windows/client-management/manage-recall (updated 10 Dec 2025: 'By setting the flag WDA_EXCLUDEFROMCAPTURE, the window content won't show up in Recall or any other screenshot application'; Recall's app filter list) · https://github.com/electron/electron/blob/v42.11.18/shell/browser/ui/win/electron_desktop_window_tree_host_win.cc (lines 211-246, read 13 Dec 2026) · https://signal.org/blog/signal-doesnt-recall/ (21 May 2025)
+- **Research items:** news2026-6, hardware-16, shell-4, system-6, electron-7, security-9, app-23, parity-29, exemplars-3, complaints-22
+
+### W-122 Neutral names for opened client documents
+
+**Needs your ruling** · every supported PC · off until switched on in Settings · small job · confidence medium · on the Mac: M-025
+
+With a setting switched on, a client document opened in Word, Excel or Acrobat would carry a neutral name such as 'AETERNA document 4821', so client names stop collecting in those programs' recent lists, Quick Access and thumbnails, including Office's recent list, which follows the person's Microsoft account to other devices.
+
+- **In AETERNA:** Opening a client's stored document from the app.
+- **Needs:** any Windows PC · any supported Windows 10 or 11 · works unsigned · no new parts
+- **Today:** Partly: opened copies are read-only (src/main/records/comms/documents.ts:266), marked as from the internet (:223), removed after 30 minutes (:169), at sign-out and at exit (:278), but keep the client's file name (:251).
+- **How:** With the setting on, the opened-copy step in src/main/records/comms/documents.ts:251 (today join(dir, safeFileName(row.file_name))) uses a neutral name before shell.openPath; the guide adds Office's 'Show this number of Recent Documents' set to 0 and Explorer's NoRecentDocsHistory policy (neither wording re-checked on a Microsoft page).
+- **Risk:** Staff could not tell from Word's title bar which client's document is open, and the recent lists still gain entries, only without client names.
+- **Sources:** src/main/records/comms/documents.ts:169, 223, 251, 266, 278 · https://support.microsoft.com/en-us/topic/b70b195a-eaba-4750-87d3-d9723820137e (Customize the list of recently used files in Office apps; no page date; read 13 Dec 2026: 'Your recently used files list synchronizes with your Microsoft Account') · https://learn.microsoft.com/en-us/previous-versions/cc940394(v=technet.10) (legacy, undated: do not keep history of recently opened documents)
+- **Research items:** gapB-8
 
 ### W-124 A timed clear for other copied secrets
 
@@ -137,7 +140,7 @@ A client's revealed NI number or other sealed detail, a new colleague's temporar
 
 **Needs your ruling** · every supported PC · changes what every Windows user sees · small job · confidence medium
 
-A password or recovery code copied from the app would be wiped from the clipboard when the app closes, if it is still there, instead of staying until the 30 seconds are up. Today closing the app within those 30 seconds leaves it on the clipboard.
+A password or recovery code copied from the app would be wiped from the clipboard when the app closes, if it is still there. Today the 30-second clear rarely works (W-132), and closing the app leaves a copied secret on the clipboard.
 
 - **In AETERNA:** Closing the app, or Windows shutting down, after a vault secret was copied.
 - **Needs:** any Windows PC · any supported Windows 10 or 11 · works unsigned · no new parts
@@ -183,6 +186,7 @@ Files picked or saved through the app's own Open and Save windows, such as backu
 
 - **In AETERNA:** The Open and Save windows for backups, restores, the workbook import, adding client documents and saving PDFs.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: the five Open and Save dialogs set only openDirectory, createDirectory, openFile or multiSelections, the Save one none (src/main/backup/platform.ts:84, 94, 103; src/main/import/platform.ts:27; src/main/records/comms/platform.ts:44); nothing in src sets dontAddToRecent.
 - **How:** Add 'dontAddToRecent' (Windows' FOS_DONTADDTORECENT) to the properties of all five dialog calls (dialog.showOpenDialog and showSaveDialog, electron.d.ts:22867, 22915, 23385, 23448): src/main/backup/platform.ts:85, 97, 104, src/main/import/platform.ts:33 and src/main/records/comms/platform.ts:45, three code files and so one task; do not pair it with app.clearRecentDocuments (electron.d.ts:1024).
 - **Risk:** Someone who used Windows' Recent list to find a just-saved export will no longer see it there, so the release notes say so; Word or a PDF reader that later opens the file adds its own entry; clearRecentDocuments may clear Windows' usage data for every item, not only the app's; how much Windows lists today for a program with no registered file type was not tried on a PC.
 - **Sources:** node_modules/electron/electron.d.ts:22867, 23385 ('dontAddToRecent', Windows) · https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/ne-shobjidl_core-_fileopendialogoptions (updated 22 Feb 2024: 'Do not add the item being opened or saved to the recent documents list') · https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shaddtorecentdocs (updated 1 Jul 2025: the file dialog adds to Recent; NULL clears all usage data)
@@ -196,6 +200,7 @@ The app warns when its data folder sits where Windows Search indexes file names,
 
 - **In AETERNA:** The data folder that holds client documents, one folder per client code.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: the start-up sync guard looks for sync programs, links and a second PC (src/main/startup/sync-guard.ts:10-18) and counts Desktop and Documents only on a Mac (src/main/app/sync-folders.ts:202-203); no guide mentions Windows Search. Stored files keep their names and are encrypted (src/main/records/comms/documents.ts:5-8, 16).
 - **How:** A guide line to keep the data folder out of indexed places (Settings > Privacy & security > Search: Classic or Enhanced, and Customise search locations), and a warning from the start-up sync guard (src/main/startup/sync-guard.ts) when the data folder sits inside Documents, Desktop, Pictures or Music, found with app.getPath('documents' | 'desktop' | 'pictures' | 'music'); documents are stored encrypted under a client-code folder with their own file names (src/main/records/comms/documents.ts:123-124; docs/05_Schema.md:2581), and the standard data folder under AppData is outside what Classic indexing covers by default.
 - **Risk:** The warning would show on PCs whose data folder already sits in Documents or on the Desktop, which is why it needs the owner's yes; the guide line alone changes nothing. Under Enhanced indexing Windows indexes the whole PC and Microsoft does not say whether AppData is left out; Windows 11 26H2 can add frequently used folders to the index by itself.
 - **Sources:** https://support.microsoft.com/en-us/windows/search-indexing-in-windows-da061c83-af6b-095c-0f7a-4dfecda4d15a (no page date; read 13 Dec 2026: Classic indexes Documents, Pictures, Music and the desktop; Enhanced the whole PC, file names and paths included) · https://learn.microsoft.com/en-us/windows/whats-new/whats-new-windows-11-version-26h2 (updated 29 Sep 2026: frequently used folders indexed automatically) · src/main/records/comms/documents.ts:123-124

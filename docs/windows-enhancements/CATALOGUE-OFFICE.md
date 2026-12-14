@@ -4,9 +4,9 @@
 
 Working with the programs and devices a practice already has: email drafts and attachments, tables copied into Word and Excel, printed sheets and reports, scanned papers, Teams and phone links, calendars and contacts, workbook import and other accountancy programs.
 
-41 entries: 7 can build now, 26 needs your ruling, 6 needs new parts, 1 needs signing or a package, 1 needs special hardware. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
+41 entries: 6 can build now, 27 needs your ruling, 6 needs new parts, 1 needs signing or a package, 1 needs special hardware. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
 
-## Can build now (7)
+## Can build now (6)
 
 ### W-075 A scan inbox folder for the office scanner
 
@@ -92,9 +92,11 @@ Each person can choose once, in Settings, which printer to use for letters and w
 - **Sources:** node_modules/electron/electron.d.ts:18067, 11157, 24200, 24235 · src/main/backup/platform.ts:125
 - **Research items:** office-16
 
+## Needs your ruling (27)
+
 ### W-081 Save exports as real Excel workbooks
 
-**Can build now** · every supported PC · off until switched on in Settings · medium job · confidence high · on the Mac: M-106 (nearest)
+**Needs your ruling** · every supported PC · changes what every Windows user sees · medium job · confidence high · on the Mac: M-106 (nearest)
 
 Beside each 'Save as CSV', a 'Save as Excel workbook' choice keeps reference numbers as text with their leading zeros, dates as dates and pounds as numbers, with the heading row frozen and filterable. Today Excel can strip leading zeros from the app's CSV files and round long numbers.
 
@@ -106,8 +108,6 @@ Beside each 'Save as CSV', a 'Save as Excel workbook' choice keeps reference num
 - **Sources:** https://techcommunity.microsoft.com/blog/microsoft365insiderblog/control-data-conversions-in-excel-for-windows-and-mac/4215336 (first published 19 Oct 2023, updated 25 Aug 2024: Excel's automatic conversions) · src/main/records/aml/csv.ts:12-18 · node_modules/exceljs/index.d.ts:1495-1500 (writeBuffer, writeFile)
 - **Research items:** complaints-15, office-3
 
-## Needs your ruling (26)
-
 ### W-082 Click a client's phone number to call
 
 **Needs your ruling** · every supported PC · off until switched on in Settings · small job · confidence high · on the Mac: M-130 (call half)
@@ -116,6 +116,7 @@ Clicking a client's number hands it to the PC's phone program, such as Teams, Ph
 
 - **In AETERNA:** Phone numbers on a client's record and its contacts.
 - **Needs:** a phone program on the PC (Teams calling, Phone Link or a softphone) or a link to a desk phone · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: phone numbers on a client's overview and contacts are plain text (src/renderer/src/screens/clients/tabs/OverviewTabView.tsx:251-255, ContactsTabView.tsx:50) and tel: links are refused (src/main/app/external-links.ts:17-18; src/main/records/comms/platform.ts:56); a number is handed on only as a WhatsApp message link (src/main/records/comms/whatsapp.ts:21-29).
 - **How:** Make the number a tel: link opened with shell.openExternal, add tel: to isAllowedExternalUrl (src/main/app/external-links.ts:10-23) and the comms check (src/main/records/comms/platform.ts:56), and show in Settings which program would dial with app.getApplicationNameForProtocol('tel:') (electron.d.ts:1148).
 - **Risk:** Not yet decided for clients' numbers: OD-14 (23 Nov 2026) kept tel: off the allow-list for the vendor's support phone on the About screen only, so this is a new owner decision; the number goes to whichever program owns tel: on that PC, which may be a cloud dialler the practice never chose.
 - **Sources:** docs/06_Plan.md:95 (OD-14, support phone on About) · src/main/app/external-links.ts:7-23 · node_modules/electron/electron.d.ts:1148 (getApplicationNameForProtocol)
@@ -185,6 +186,7 @@ Deadlines appear in the person's Outlook calendar or Microsoft To Do list, and s
 
 - **In AETERNA:** The Deadlines screen, through a switch under the Microsoft 365 sign-in in Settings, off by default.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned (a Microsoft 365 account) · no new parts
+- **Today:** No: the Microsoft 365 sign-in asks only for User.Read and Mail.Send (src/main/email/microsoft.ts:89); deadlines are shown only inside the app, in its Deadlines list and calendar (src/main/ipc/compliance.ts:138; insights.ts:64); nothing in src writes Outlook events or To Do tasks, or makes .ics files.
 - **How:** Microsoft Graph POST /me/events (Calendars.ReadWrite; entries carry no attendees, because the server invites every attendee) or POST /me/todo/lists/{id}/tasks (Tasks.ReadWrite, delegated only), with updates and deletions as deadlines change; new scopes in src/main/email/microsoft.ts:89, a background sync job, and a record of which deadline matches which Outlook entry (a schema change through a migration).
 - **Risk:** It goes against the product's promise that everything stays on the PC (docs/01_PRD.md:31): client names and deadline types would live in Microsoft 365 unless only client codes are sent, read with OD-88's rule on business accounts; keeping both sides in step across edits, deletions and several PCs is the hard part.
 - **Sources:** https://learn.microsoft.com/en-us/graph/api/todotasklist-post-tasks (updated 3 Dec 2025: POST /me/todo/lists/{id}/tasks, delegated Tasks.ReadWrite, application not supported) · https://learn.microsoft.com/en-us/graph/api/user-post-events (updated 3 Aug 2026: Calendars.ReadWrite; invitations go to every attendee) · src/main/email/microsoft.ts:89
@@ -192,12 +194,13 @@ Deadlines appear in the person's Outlook calendar or Microsoft To Do list, and s
 
 ### W-088 Deadlines to Outlook calendar, contacts as cards
 
-**Needs your ruling** · every supported PC · off until switched on in Settings · medium job · confidence medium · on the Mac: M-131 (held on the Mac under OD-143, which is still open)
+**Needs your ruling** · every supported PC · changes what every Windows user sees · medium job · confidence medium · on the Mac: M-131 (held on the Mac under OD-143, which is still open)
 
 Save one deadline, a client's deadlines or your own week as all-day calendar entries with a reminder, or a client contact as a contact card, and open them in Outlook or any calendar or address book.
 
 - **In AETERNA:** The Deadlines screen, a client's record and its contacts, as 'Add to calendar' and 'Save contact card' actions.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: deadlines appear only inside the app, as on its calendar screen (src/main/records/insights/calendar.ts:1-4); nothing in src writes iCalendar or vCard text (no VCALENDAR, VEVENT or VCARD), and the Microsoft 365 link may only send mail (src/main/email/microsoft.ts:89).
 - **How:** Write iCalendar text (RFC 5545: VEVENT with UID, SEQUENCE, DTSTART;VALUE=DATE and VALARM; METHOD:CANCEL from RFC 5546 for a removed deadline) and vCard text (RFC 6350 or version 3.0) in the main process, save through dialog.showSaveDialog (electron.d.ts:7895) and open with shell.openPath (electron.d.ts:13856), with an audit entry for each file.
 - **Risk:** Client data leaves the encrypted store as a plain file, and a calendar or address book that syncs to Microsoft 365 or a phone carries the client's name off the PC, so offer 'client code only'; whether Outlook updates rather than duplicates an entry when a changed file is opened again was not established, and new Outlook lists .ics support as partly available.
 - **Sources:** https://support.microsoft.com/en-us/office/feature-comparison-between-new-outlook-and-classic-outlook-de453583-1e76-48bf-975a-2e9cd2ee16dd (updated 23 Sep 2026: .ics partly available in new Outlook) · Aeterna-CRM-MAC: docs/06_Plan.md:224 (OD-143 holds M-131) · node_modules/electron/electron.d.ts:7895 (showSaveDialog), 13856 (openPath)
@@ -225,6 +228,7 @@ Print DL or C5 envelopes, or a sheet of address labels, for the clients you pick
 
 - **In AETERNA:** A 'Labels and envelopes' choice on client lists.
 - **Needs:** any Windows PC with a printer that feeds envelopes or label sheets, or a label printer · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: ticked clients can only be assigned or given a new status (src/renderer/src/screens/clients/ClientsScreenView.tsx:254-275), and nothing in src makes envelopes or labels; PDFs already follow a sheet's @page size, but print names no page size or printer (src/main/backup/platform.ts:114, 125).
 - **How:** CSS @page sizes in millimetres and named pages, printed with printToPDF and preferCSSPageSize (electron.d.ts:11257) or webContents.print with pageSize as a Size in microns (24245-24250; Size 13940) and deviceName for a label printer, through the helper in src/main/backup/platform.ts.
 - **Risk:** Printers shift and scale pages slightly, so label sheets need a test page and a nudge setting, and how each driver treats a page size set by the document was not tested.
 - **Sources:** node_modules/electron/electron.d.ts:11257, 24245-24250, 13940
@@ -280,6 +284,7 @@ A Map link beside a client's address opens it on a web map such as Bing Maps in 
 
 - **In AETERNA:** The address on a client's record.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: links may open only gov.uk, ollama.com, the vendor's site and Microsoft's sign-in page, besides email and WhatsApp (src/main/app/external-links.ts:7-22); the egress register lists no map host (src/main/app/egress.ts:67), and nothing in src puts a map link beside an address.
 - **How:** shell.openExternal of a map search address, which needs the map site's host added to ALLOWED_HOSTS (src/main/app/external-links.ts:7) and to the egress register (src/main/app/egress.ts:67); Windows' own Maps app is no longer an option.
 - **Risk:** It sends a client's address to a third-party map site, a privacy decision for the owner; Microsoft removed the Windows Maps app from the Store in July 2025 and made it stop working.
 - **Sources:** https://learn.microsoft.com/en-us/windows/whats-new/deprecated-features-resources (updated 25 Sep 2026: Maps removed from the Store in July 2025, made nonfunctional, pointing to Bing Maps) · src/main/app/external-links.ts:7
@@ -293,6 +298,7 @@ Printed and saved invoices, the practice report and the recovery and vault sheet
 
 - **In AETERNA:** Invoices, the practice report, the recovery sheet and the vault sheet, printed or saved as PDF.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: the four templates' @page rules set only size and margins (src/main/records/work/invoice-html.ts:47, src/main/records/analytics/practice-report.ts:147, src/main/security/recovery-sheet.ts:68, src/main/references/vault-sheet.ts:55), and nothing in src uses counter(page) or a printToPDF footer.
 - **How:** Add CSS @page margin boxes (@bottom-center with counter(page) and counter(pages); Chromium 131 and later) to the four main-process templates, src/main/records/work/invoice-html.ts:47, src/main/records/analytics/practice-report.ts:147, src/main/security/recovery-sheet.ts:68 and src/main/references/vault-sheet.ts:55, as the Mac build already does behind a Mac-only check (P9.74q); their 14 to 20 mm page margins already leave room and renderPdf passes preferCSSPageSize (src/main/backup/platform.ts:114); printToPDF's displayHeaderFooter with footerTemplate (electron.d.ts:11208, 11213) is a second route for saved PDFs only; closes the known limitation KL-24 (docs/01_PRD.md:755).
 - **Risk:** Every printed page and saved PDF changes, so pinned output tests move; four template files make two plan tasks under the three-file rule; only a saved PDF on Linux was tried, so one page per sheet needs a check on a Windows printer.
 - **Sources:** https://developer.chrome.com/blog/print-margins (30 Oct 2024: page-margin content from Chrome 131; the app runs Chromium 148) · Aeterna-CRM-MAC: src/main/records/work/invoice-html.ts:24 (the Mac build's page numbers behind a Mac-only check) · docs/01_PRD.md:755 (KL-24)
@@ -404,6 +410,7 @@ Pressing Scan on a client's Documents tab may make the office's network printer-
 
 - **In AETERNA:** The Documents tab on a client's record, with the scanner's address typed once in Settings.
 - **Needs:** a network scanner or multifunction printer that supports eSCL (Mopria or AirScan) · Windows 10 22H2 or later · works unsigned · new parts: none (a small hand-written client; unverified)
+- **Today:** No: a person adds a client's documents only through Add documents, which opens a file picker (src/renderer/src/screens/comms/ClientDocumentsTabView.tsx:119-121, src/main/records/comms/platform.ts:45); nothing in src speaks eSCL or looks for scanners, and the egress register lists none (src/main/app/egress.ts:67).
 - **How:** The main process speaks eSCL over HTTP (ScannerCapabilities, ScanJobs, NextDocument) with net.fetch (electron.d.ts:10197) or Node http, optionally finding scanners by mDNS with Node dgram; the scanner becomes a new destination in the egress register (src/main/app/egress.ts:67) and TRD section 10.1.
 - **Risk:** Unverified: only Microsoft's statement that network devices scan through WS-Scan or eSCL was confirmed, not the eSCL specification or real devices, and device quirks are likely; scans may cross the office network unencrypted unless the device offers HTTPS; USB scanners are a separate entry.
 - **Sources:** https://learn.microsoft.com/en-us/windows-hardware/drivers/print/end-of-servicing-plan-for-third-party-printer-drivers-on-windows (updated 18 Jul 2025: network devices scan through WS-Scan or eSCL) · src/main/app/egress.ts:67-205 · node_modules/electron/electron.d.ts:10197 (net.fetch)
@@ -417,6 +424,7 @@ Emails the app sends through Microsoft 365 go out from the practice's shared add
 
 - **In AETERNA:** Email from a client's record, with an optional 'Send as' address under the Microsoft 365 method in Settings.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned (Microsoft 365 with Send As or Send on Behalf granted) · no new parts
+- **Today:** No: Microsoft 365 email goes from the signed-in mailbox: graphSendMail posts to /me/sendMail with no 'from' (src/main/email/microsoft.ts:302-318), SCOPES has only User.Read and Mail.Send (microsoft.ts:89), and the Microsoft 365 settings hold no 'Send as' address (src/main/email/service.ts:120-125).
 - **How:** Set the message's 'from' to the shared address in graphSendMail's POST /me/sendMail (src/main/email/microsoft.ts:301-341) and add the delegated Mail.Send.Shared permission to SCOPES (microsoft.ts:89); the practice's administrator first grants Send As or Send on Behalf in Exchange.
 - **Risk:** A wider permission, so the owner's decision; the administrator must grant Send As or Send on Behalf first; the sent copy lands in the person's own Sent Items unless they also have Full Access to the shared mailbox; real Microsoft 365 sending is still tested only against stand-ins (KL-15).
 - **Sources:** https://learn.microsoft.com/en-us/graph/outlook-send-mail-from-other-user (updated 6 Aug 2025: Mail.Send.Shared, Send As or Send on Behalf, the 'from' property, Sent Items behaviour) · src/main/email/microsoft.ts:89, 301-341
@@ -430,6 +438,7 @@ On Windows 11, a guide page shows how to copy the text or a table out of a scann
 
 - **In AETERNA:** The user guide, next to the separate entry for pasting a screen capture into a client's documents.
 - **Needs:** any Windows PC · Windows 11 (the Windows 10 Snipping Tool has none of these) · works unsigned · no new parts
+- **Today:** No: the user guide's documents section (docs/USER-GUIDE.md:96-98) and the in-app guides (src/renderer/src/screens/about/guides.ts:19-120) say nothing about the Snipping Tool; a search of src and the user guide for it finds nothing.
 - **How:** Guide text only, on the Snipping Tool's Text actions, Copy as table and Quick redact (Windows 11); no app code.
 - **Risk:** Microsoft says the text recognition runs on the PC, but it is still a Windows feature working on client text, which meets the owner's Mac ruling OD-137 (a), so even a guide page needs his answer for Windows (DEC-W6).
 - **Sources:** https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b (no page date; read 13 Dec 2026: text actions on the device, Copy as table, Quick redact; none in the Windows 10 section)
@@ -437,13 +446,14 @@ On Windows 11, a guide page shows how to copy the text or a table out of a scann
 
 ### W-106 Start a Teams chat, call or meeting
 
-**Needs your ruling** · every supported PC · off until switched on in Settings · small job · confidence high
+**Needs your ruling** · every supported PC · changes what every Windows user sees · small job · confidence high
 
 A Teams button on a contact opens a Teams chat or call with them, or a new meeting with the subject filled in. It only works for contacts whose address is a Microsoft work sign-in, so many clients' ordinary addresses will not open.
 
 - **In AETERNA:** A contact on a client's record, beside today's email and WhatsApp actions.
 - **Needs:** any Windows PC (a headset for calls) · Windows 10 22H2 or later · works unsigned · no new parts
-- **How:** shell.openExternal of https://teams.microsoft.com/l/chat/0/0?users=..., /l/call/0/0?users=...&withVideo=true or /l/meeting/new?subject=...&attendees=...; add teams.microsoft.com to ALLOWED_HOSTS (src/main/app/external-links.ts:7; today gov.uk, ollama.com, the vendor's site, the Microsoft sign-in page, mailto: and wa.me only), widen the comms check (src/main/records/comms/platform.ts:56) and the egress register (src/main/app/egress.ts:67), and log the action as 'opened' as for WhatsApp.
+- **Today:** No: nothing in src mentions Teams links; the allow-list holds gov.uk, ollama.com, the vendor's site and the Microsoft sign-in page, plus mailto: and wa.me (src/main/app/external-links.ts:7-22), and the comms opener refuses anything but mailto: and wa.me (src/main/records/comms/platform.ts:56).
+- **How:** shell.openExternal of https://teams.microsoft.com/l/chat/0/0?users=..., /l/call/0/0?users=...&withVideo=true or /l/meeting/new?subject=...&attendees=...; add teams.microsoft.com to ALLOWED_HOSTS (src/main/app/external-links.ts:7), widen the comms check (src/main/records/comms/platform.ts:56) and the egress register (src/main/app/egress.ts:67), and log the action as 'opened' as for WhatsApp.
 - **Risk:** The contact's address and any prepared text go through the browser to Microsoft Teams, a cloud step the owner must approve, and TRD section 9.11 and the egress register change first; calling a phone number through Teams needs Teams calling, which was not checked.
 - **Sources:** https://learn.microsoft.com/en-us/microsoftteams/platform/concepts/build-and-test/deep-link-workflow (updated 13 Jul 2026: chat, call and meeting links; users given as Microsoft Entra sign-in names) · src/main/app/external-links.ts:7-23 · src/main/app/egress.ts:67
 - **Research items:** office-33
@@ -494,12 +504,13 @@ A practice whose client list is an old Excel .xls file, an OpenDocument .ods fil
 
 ### W-110 Join PDFs into one pack, or split one
 
-**Needs new parts** · every supported PC · off until switched on in Settings · medium job · confidence medium
+**Needs new parts** · every supported PC · changes what every Windows user sees · medium job · confidence medium
 
 Pick several of a client's stored documents and get one PDF pack to send or print, or cut a scanned bundle into separate documents. Password-protected or signed PDFs will not join cleanly.
 
 - **In AETERNA:** The Documents tab on a client's record: 'Join into one PDF' for the chosen documents and 'Split by pages' on a stored PDF.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · new parts: pdf-lib (MIT), a new dependency for the owner to approve; how well it is kept up was not established
+- **Today:** No: the Documents tab only adds, opens, shows, edits and deletes files (src/renderer/src/screens/comms/ClientDocumentsTabView.tsx:82-131); nothing in src joins or splits PDFs, and pdf-lib is not a dependency. printToPDF (src/main/backup/platform.ts:111-119) makes only the recovery and vault sheets, invoices and the practice report.
 - **How:** Read the stored files into memory and copy pages between them with pdf-lib (PDFDocument.load, copyPages, save) in a separate background process (utilityProcess.fork, electron.d.ts:15670), because the PDFs come from outside, then store the result as a new document; a pack made only of the app's own pages needs no library (webContents.printToPDF, electron.d.ts:18318); touches the documents service under src/main/records/comms/, a contract in src/shared/contracts and the Documents tab.
 - **Risk:** PDFs from outside can be malformed, so they are read outside the main process; pdf-lib does not open encrypted PDFs.
 - **Sources:** https://github.com/Hopding/pdf-lib (read 13 Dec 2026: MIT; copies pages between documents; 'does not currently support encrypted documents') · node_modules/electron/electron.d.ts:18318 (printToPDF), 15670 (utilityProcess.fork)
@@ -521,12 +532,13 @@ Get a letter as a Word document to adjust before sending, instead of a fixed PDF
 
 ### W-112 Scan button for a USB scanner
 
-**Needs new parts** · only PCs with the hardware named · off until switched on in Settings · large job · confidence low · on the Mac: M-125, M-126
+**Needs new parts** · only PCs with the hardware named · changes what every Windows user sees · large job · confidence low · on the Mac: M-125, M-126
 
 A Scan button for a scanner plugged into the PC by USB, which may put the scanned page straight onto the client's file.
 
 - **In AETERNA:** The Documents tab on a client's record.
 - **Needs:** a scanner with a Windows driver · Windows 10 22H2 or later · works unsigned · new parts: helper code (a PowerShell script or a native add-on), for the owner to approve
+- **Today:** No: the Documents tab adds files only through a file picker (src/renderer/src/screens/comms/ClientDocumentsTabView.tsx:119-121; src/main/records/comms/platform.ts:40-46); nothing in src talks to WIA or TWAIN or watches a scan folder.
 - **How:** Helper code outside Electron asks Windows Image Acquisition (WIA.CommonDialog, WIA.DeviceManager) for a page, from a PowerShell script shipped with the app or a native add-on, or through a TWAIN library; the main process then files the page like any added document.
 - **Risk:** Meets the owner's Mac ruling of no native helper code (OD-135 (a); for Windows, DEC-W4); offices often block PowerShell and antivirus programs distrust apps that start it; a watched scan folder, as the Mac build has, gives a similar result with no helper; WIA's details were not checked.
 - **Sources:** Aeterna-CRM-MAC: docs/06_Plan.md:216 (OD-135, native helper code) · Aeterna-CRM-MAC: src/main/records/comms/scan-inbox.ts:92-94 (the Mac's scan folder)
@@ -540,6 +552,7 @@ Find a scanned letter by the words inside it, and copy text out of a scan. The r
 
 - **In AETERNA:** Client documents and searching them, through a background job switched on in Settings that reads each stored picture or scanned page.
 - **Needs:** any Windows PC (slow on a 2018 desktop) · Windows 10 22H2 or later · works unsigned · new parts: tesseract.js (Apache-2.0) and its English language data, a new dependency for the owner to approve
+- **Today:** No: nothing in src or package.json reads text from pictures (no tesseract or other OCR code); a client's documents are listed by date with no search of their contents (src/main/records/comms/documents.ts:335-346), and the page's content policy has no 'wasm-unsafe-eval' (src/main/app/window.ts:108).
 - **How:** tesseract.js (WebAssembly) with its worker, core and English data bundled in the installer (workerPath, corePath and langPath pointing at local files, never the jsDelivr default), run in a Node worker or utilityProcess on the main side because the page's content policy (script-src 'self', src/main/app/window.ts:108) has no 'wasm-unsafe-eval'; scanned PDFs are first turned into page pictures; the text is kept encrypted with the document.
 - **Risk:** Slow on an older PC, so it runs one page at a time in the background and is off by default; the installer grows by the engine and language data (not measured); Windows' own text recognition (Windows.Media.Ocr) is for apps with package identity, so it is closed to today's build.
 - **Sources:** https://github.com/naptha/tesseract.js (read 13 Dec 2026: Apache-2.0; does not read PDF files) · https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr (updated 8 Dec 2020) · src/main/app/window.ts:108 (content policy without 'wasm-unsafe-eval')
@@ -555,6 +568,7 @@ From any program, such as an HMRC page in the browser, another accountancy progr
 
 - **In AETERNA:** Filing printed pages into a client's documents, as with a scan.
 - **Needs:** any Windows PC · Windows 10 version 1703 or later · package identity: a signed MSIX package and a code-signing certificate · new parts: MSIX packaging
+- **Today:** No: Windows gets one unsigned NSIS installer and no MSIX target (electron-builder.yml:107-117), so no app printer can be declared, and the second-instance handler only restores and focuses the window, ignoring any file path (src/main/index.ts:208-213).
 - **How:** Only in a signed MSIX package: declare desktop2:AppPrinter (DisplayName; Parameters with %1 as the print file's path; uap11:DataFormat pdf or xps) in the package manifest; Windows prints to a file and starts the app with its path, which arrives through the 'second-instance' event (electron.d.ts:737) for the app to offer for filing; no printer driver is written; electron-builder.yml gains an MSIX (appx) target.
 - **Risk:** Needs signing, which collides with the PRD's 'Code signing (this release)' row that keeps signing off (docs/01_PRD.md:686) and mirrors the owner's Mac ruling of no paid signing account (OD-136 (c); for Windows, DEC-W3); whether a sparse package may declare an app printer was not established; printed client pages wait in a Windows print file until filed.
 - **Sources:** https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-desktop2-appprinter (updated 17 Jun 2026: software file printers for Desktop Bridge apps; %1 is the print file; minimum Windows 10 1703) · electron-builder.yml:125-126 · docs/01_PRD.md:686
@@ -570,6 +584,7 @@ Letters may come out on headed paper without choosing the tray each time, by add
 
 - **In AETERNA:** Printing letters and invoices, as a section of the user guide.
 - **Needs:** a printer with more than one tray · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: invoices print through the Windows print window with no printer or tray set by the app (src/main/backup/platform.ts:120-131, called from src/main/records/work/invoices.ts:741), the app prints no letters, and the user guide only says invoices print through Billing (docs/USER-GUIDE.md:94).
 - **How:** No code: a guide to add a second Windows printer entry for the same printer with the headed-paper tray as its default, then choose that entry (deviceName, electron.d.ts:24200, if the remembered-printer idea is built); WebContentsPrintOptions has no tray or paper-source option (electron.d.ts:24187-24259).
 - **Risk:** No primary source confirms that each printer entry keeps its own tray default; it depends on each printer's driver, so it may not work and the tray would then be chosen in the Windows print window each time.
 - **Sources:** node_modules/electron/electron.d.ts:24187-24259

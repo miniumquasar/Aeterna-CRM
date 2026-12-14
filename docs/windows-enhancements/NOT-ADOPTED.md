@@ -6,12 +6,14 @@ Three lists, so that nobody researches the same idea twice: what cannot be done,
 
 ## What cannot be done (37)
 
+As the app is built today: no native code, unsigned and unpackaged. Where a catalogue entry says what it would take, it is named.
+
 - **Windows Hello from the app's own pages.** Electron has no Windows Hello call (promptTouchID and configureWebAuthn are macOS only, and none was added from Electron 38 to the 46 beta), and Chromium refuses WebAuthn and passkeys on the app's aeterna:// address. Every route needs native code.
 - **Using Windows Hello to unlock the database key.** Only with native code, and unproven: UserConsentVerifier answers only yes or no and accepts the PIN, so a yes releases no key; a key could in principle be derived from a signature made with a Windows Hello key (KeyCredentialManager), but only if that signature comes out the same each time, which Microsoft's two pages leave unclear (they disagree on the padding), and Microsoft documents those signatures for answering a challenge, not for making keys. Out unless DEC-W4 allows native code.
 - **Using the NPU.** WebNN is off by default and behind a flag in Chromium 148 (its Chrome trial was switched off early on 27 March 2026); turning it on with an engine switch is unsupported and untested, and the app's content rule forbids WebAssembly (window.ts:108), which WebNN libraries usually need. Windows ML and the Windows AI APIs (Phi Silica, to be replaced by Aion Instruct from January 2027) need native code, and most need a packaged app.
 - **Chrome's built-in AI (Gemini Nano, Prompt API).** These are Chrome features, not part of Electron; Electron 45's experimental local-AI hook bundles no model.
-- **Opening the app with the Copilot key.** Only packaged (MSIX) and signed apps can be launched by it (Microsoft, 26 Sep 2026).
-- **The Windows share sheet, and receiving shares.** navigator.share is not available in Electron, Electron's ShareMenu is macOS only, and being a share target needs package identity.
+- **Opening the app with the Copilot key.** Only packaged (MSIX) and signed apps can be launched by it (Microsoft, 26 Sep 2026). (W-285, kind E)
+- **Receiving shares (being a share target).** Being a share target needs package identity (DEC-W10). Sharing out is another matter: navigator.share is not available in Electron and Electron's ShareMenu is macOS only, so sharing through Windows' Share window needs native helper code (W-051, kind D).
 - **App Actions, agent connectors and MCP registration.** All need package identity, and they would let Windows agents act on client data.
 - **Widgets, live tiles and lock-screen status.** A widget provider must be a packaged app or a web app, and it would show client details outside the app's sign-in.
 - **Finding clients from Windows Search or Start.** It would copy client names into Windows' search index, outside the encrypted database.
@@ -24,7 +26,7 @@ Three lists, so that nobody researches the same idea twice: what cannot be done,
 - **Keeping a copied password out of clipboard history with Electron 42's own clipboard.** Windows needs special marks written together with the text, and Electron 42's clipboard writes one format at a time, emptying the clipboard first. A Windows PowerShell route (.NET DataObject) may do it, untested; Electron 44's raw formats may too, untested.
 - **Hiding one panel of the window from screenshots.** Windows protects whole top-level windows only, and never covers native dialogs or the print dialog, so the recovery and vault sheets on their way to print are outside it.
 - **Adding the app to Recall's filter list from the app.** Only the person, in Settings, or an Enterprise or Education policy can; the app's own route is capture protection.
-- **Driving a scanner (WIA or TWAIN), and Windows' own text recognition.** Both need native code, and Windows OCR also needs package identity; a watched scan folder covers the need.
+- **Driving a scanner, or Windows' own text recognition, from Electron alone.** Both need helper code outside Electron (for WIA, a PowerShell script shipped with the app or a native add-on, W-112, kind D), and Windows OCR also needs package identity; a watched scan folder covers the need.
 - **Driving Outlook through MAPI or COM.** It needs native code, and new Outlook does not support either, while Microsoft recommends new Outlook as the default from March 2027.
 - **Attachments through the default mail link.** A mailto: link has no attachment field (RFC 6068).
 - **An Outlook add-in button that files mail into the app.** It is a separate hosted web project in Microsoft 365 that cannot reach a local, offline app without a local web server.
@@ -38,7 +40,7 @@ Three lists, so that nobody researches the same idea twice: what cannot be done,
 - **Chromium's app-bound encryption or Windows Credential Manager for the key.** App-bound encryption rests on a service only Chrome installs; Credential Manager has no Electron call and no shown gain over today's DPAPI seal for the same Windows user.
 - **An instant SmartScreen pass from any certificate.** EV certificates stopped bypassing SmartScreen in 2024, and Microsoft's page of 10 Nov 2026 says no certificate, Artifact Signing included, gives instant trust.
 - **Artifact Signing as a UK individual.** Individual developers must be in the US or Canada; a UK business must apply as an organisation.
-- **A Store individual account for a business.** Microsoft says individual accounts are not for trade or business; the company account has been free since 7 May 2026.
+- **A Store individual account for a business.** Microsoft says individual accounts are not for trade or business (its developer-account page, 29 Oct 2026; the company account also covers independent developers and freelancers working as a business); the company account has been free since 7 May 2026.
 - **A 32-bit Windows build after Electron 43, or Windows 10 on Arm.** A 32-bit build is possible only on Electron 42 and 43, both out of support by 5 January 2027 (the database module's ready-made 32-bit file exists only for Electron 42); Electron 44 removed it, and Windows 11 is 64-bit only. Windows 10 on Arm cannot run x64 programs and is out of support.
 - **A useful portable (no-installer) build.** Possible to build (the installed builder has a 'portable' target), but pointless: the database key is sealed to the Windows user, and the data stays on each PC, so a copy carried to another PC would not open the practice's data.
 - **Memory-mapped database reads.** This SQLite build never memory-maps an encrypted database, so the setting does nothing.

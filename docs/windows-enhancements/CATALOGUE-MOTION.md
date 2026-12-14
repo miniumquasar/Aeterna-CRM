@@ -175,7 +175,7 @@ Dialogs and their dimmed backdrop, toast messages, tooltips and the notification
 - **Today:** Partly: entrances only (src/renderer/src/components/ui/Dialog.tsx:76 and 91; Toast.tsx:48; Tooltip.tsx:57); closed overlays are removed at once, Tooltip's LEAVE_MS (Tooltip.tsx:10) is a hover grace rather than a fade, and the notification panel has no motion (src/renderer/src/components/notifications/NotificationBellView.tsx:22-33).
 - **How:** One shared leave hook keeps a closing element on the page for its token time with data-state='closing' and inert, returns focus at once and removes it on a setTimeout, never waiting for transitionend (which did not fire while the window was hidden in a probe); CSS transitions on opacity, translate and scale with @starting-style and transition-behavior: allow-discrete (dialog exit about 167 ms, tooltip 83 ms); remaining toasts (five at most) move by a translate from old to new position; the notification panel fades back towards the bell; touches a new hook, Dialog.tsx, Toast.tsx, Tooltip.tsx and NotificationBellView.tsx over two plan tasks.
 - **Risk:** A closing dialog must not catch clicks or keep focus (WCAG 2.4.3), and under software drawing with blur a dialog's exit measured 100 to 200 ms a frame, so the fade is skipped there and under Off.
-- **Sources:** Measured here 13 Dec 2026 (scratchpad win-research/motion/probe/result3.json): with the window hidden, transitionend fired only once shown again and a 250 ms timer fired at 788 ms · https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/motion (updated 14 Jul 2026: exits 167 ms, bare minimum 83 ms) · src/renderer/src/components/ui/Dialog.tsx:76, 91
+- **Sources:** Measured here 13 Dec 2026 (research/probes/motion/probe/result3.json): with the window hidden, transitionend fired only once shown again and a 250 ms timer fired at 788 ms · https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/motion (updated 14 Jul 2026: exits 167 ms, bare minimum 83 ms) · src/renderer/src/components/ui/Dialog.tsx:76, 91
 - **Research items:** motion-4, motion-9, motion-12, motion-33
 
 ### W-222 Folding sections open and close smoothly
@@ -189,7 +189,7 @@ Help panels, expandable rows, the figures under charts and the sidebar's groups 
 - **Today:** No: they toggle at once (src/renderer/src/components/layout/Sidebar.tsx:109 and 115-124; src/renderer/src/screens/risk/RiskScreenView.tsx:49; src/renderer/src/components/charts/Charts.tsx:313-320).
 - **How:** Height between 0 and auto with interpolate-size: allow-keywords, plus @starting-style and transition-behavior: allow-discrete on display, for blocks that toggle hidden (src/renderer/src/components/charts/Charts.tsx:313-320; screens/risk/RiskScreenView.tsx:49); sidebar groups re-render with only the active item (src/renderer/src/components/layout/Sidebar.tsx:109), so they need every item kept on the page with inactive ones collapsed to height 0, or a fade; Gentle fades without the height change.
 - **Risk:** A height animation re-lays-out the page each frame, so it is kept to small blocks to stay smooth on a 2018 desktop, and a box whose height changes only because its content changed does not animate.
-- **Sources:** Probe 13 Dec 2026 in Electron 42.11.18 (scratchpad win-research/motion/probe/result.json): explicit height transitions run; an auto-height box growing with its content does not animate · MDN browser-compat-data 8.1.13 (10 Dec 2026): interpolate-size Chrome 129 · src/renderer/src/components/layout/Sidebar.tsx:109
+- **Sources:** Probe 13 Dec 2026 in Electron 42.11.18 (research/probes/motion/probe/result.json): explicit height transitions run; an auto-height box growing with its content does not animate · MDN browser-compat-data 8.1.13 (10 Dec 2026): interpolate-size Chrome 129 · src/renderer/src/components/layout/Sidebar.tsx:109
 - **Research items:** motion-19
 
 ### W-223 Go to results: highlight glides, list fades
@@ -315,7 +315,7 @@ If the glass effects make this PC's animations stutter, for example old built-in
 - **Today:** Nothing in src measures frame timing; Lite and Reduce transparency exist only as manual choices (src/shared/theme/appearance.ts:12-14 and 46).
 - **How:** Time requestAnimationFrame intervals and PerformanceObserver 'long-animation-frame' entries only while an animation runs after start-up, judged against Display.displayFrequency (electron.d.ts:7972); if the median frame stays above about 33 ms with glass on, show one suggestion of Lite or Reduce transparency and Gentle motion; touches src/renderer/src/theme/ThemeProvider.tsx, a new frame-timing hook and the Appearance settings view.
 - **Risk:** Offering a different look meets the owner's Mac ruling on look changes (OD-140 (b); for Windows, DEC-W12); busy start-up work can look like slow drawing, so it measures only during an animation and only suggests, and whether a Remote Desktop link capped at 30 frames a second shows in the page's frame timing is unknown.
-- **Sources:** node_modules/electron/electron.d.ts:7972 (Display.displayFrequency) · Measured here 13 Dec 2026 under software drawing (scratchpad win-research/motion/probe/result.json): 33-50 ms frames with blur at 1360x860, about 100 ms at 1920x1080, 367-450 ms at 3840x2160, against 16.7 ms with solid panels · docs/03_UI_Spec.md section 3.3 (blur 28/36px Full, 20/28px Balanced, 10px Lite)
+- **Sources:** node_modules/electron/electron.d.ts:7972 (Display.displayFrequency) · Measured here 13 Dec 2026 under software drawing (research/probes/motion/probe/result.json): 33-50 ms frames with blur at 1360x860, about 100 ms at 1920x1080, 367-450 ms at 3840x2160, against 16.7 ms with solid panels · docs/03_UI_Spec.md section 3.3 (blur 28/36px Full, 20/28px Balanced, 10px Lite)
 - **Research items:** hardware-12, motion-v3
 
 ### W-232 Placeholder shimmer that costs less and stops
@@ -368,6 +368,7 @@ On a long page such as Reports, sections may ease in once as they come into view
 
 - **In AETERNA:** Long scrolling pages such as Reports.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: nothing in src/renderer uses animation-trigger, a scroll timeline, an IntersectionObserver or whileInView, so Reports' sections appear at once; entry animations (tailwind.config.ts:136-150) run only on dialogs, toasts, tooltips and full-screen pages such as the splash (src/renderer/src/components/layout/Splash.tsx:51).
 - **How:** CSS scroll-triggered animations (animation-trigger and trigger-scope, Chromium 146; accepted by Electron 42.11.18 in a probe) in the style sheets, under the reduce rule and off on Lite. Files: src/renderer/src/styles/glass.css and the views that opt in, for example src/renderer/src/screens/reports/ReportsScreenView.tsx.
 - **Risk:** OD-140 (b) held the Mac's look-and-feel changes until the owner had seen the build (for Windows, DEC-W1). Decoration only and easy to overdo in a work tool; a section must never stay hidden if the trigger does not fire.
 - **Sources:** https://developer.chrome.com/release-notes/146 (10 Mar 2026: scroll-triggered animations)
@@ -424,9 +425,9 @@ On a hosted desktop or a PC drawing without graphics acceleration, the frosted g
 - **In AETERNA:** The look of the whole window, through the existing Settings, Appearance choices (Full, Balanced, Lite and Reduce transparency), with a note there and a way to override it.
 - **Needs:** any Windows PC; it helps PCs and hosted desktops with no usable graphics chip · Windows 10 22H2 or Windows 11, including Remote Desktop, Azure Virtual Desktop and Windows 365 sessions · works unsigned · no new parts
 - **Today:** Partly: Full, Balanced (the default) and Lite, described as for older PCs and remote desktops, and a Reduce transparency switch exist as manual choices (src/shared/theme/appearance.ts:12-14 and 46; src/renderer/src/styles/index.css:126-147), and the page follows Windows' reduce-motion and reduce-transparency settings (src/renderer/src/theme/ThemeProvider.tsx:29-34); nothing reads the graphics status, and .glass-header keeps blur(14px) even at Lite (glass.css:169-178).
-- **How:** After the app 'gpu-info-update' event (electron.d.ts:504), read app.getGPUFeatureStatus().gpu_compositing (1190, 8600) and app.isHardwareAccelerationEnabled() (1437); on 'disabled_software' or 'unavailable_software' (the Microsoft Basic Render Driver, vendor 0x1414, counts as software) tell the page to use the solid surfaces of html[data-transparency='reduce'], and make .glass-header follow the level's blur instead of a fixed 14px (src/renderer/src/styles/glass.css:169-178); touches src/main/ipc/appearance.ts, src/renderer/src/theme/apply.ts and glass.css; the owner chooses whether it switches by itself with a note, offers once, becomes an 'Auto' level or only sets the first-run starting value.
+- **How:** After the app 'gpu-info-update' event (electron.d.ts:504), read app.getGPUFeatureStatus().gpu_compositing (1190, 8600) and app.isHardwareAccelerationEnabled() (1437); on 'disabled_software' or 'unavailable_software' (the Microsoft Basic Render Driver, vendor 0x1414, counts as software) tell the page to use the solid surfaces of html[data-transparency='reduce'], and make .glass-header follow the level's blur instead of a fixed 14px (src/renderer/src/styles/glass.css:169-178); touches src/main/ipc/appearance.ts, src/renderer/src/theme/apply.ts and glass.css; a Remote Desktop session may also be detected through the app's existing Windows PowerShell route with [System.Windows.Forms.SystemInformation]::TerminalServerSession (hardware-4; untested on a PC); the owner chooses whether it switches by itself with a note, offers once, becomes an 'Auto' level or only sets the first-run starting value.
 - **Risk:** Electron has no call that detects a Remote Desktop session (getAnimationSettings only mirrors Windows' Animation effects setting, and SESSIONNAME was not verified), so a hosted desktop with graphics acceleration keeps today's look, and changing the look by itself is what the owner held back on the Mac (OD-140 (b), OD-143; for Windows, DEC-W12).
-- **Sources:** Measured here 13 Dec 2026 (scratchpad win-research/motion/probe/result2.json): solid panels held 16.7 ms frames at 1360x860 to 3840x2160 under software drawing, while any backdrop-filter layer cost 33 to 450 ms · https://learn.microsoft.com/en-us/azure/virtual-desktop/graphics-enable-gpu-acceleration (updated 17 Nov 2026: sessions drawn by the processor by default) · node_modules/electron/electron.d.ts:504, 1190, 1437, 8600
+- **Sources:** Measured here 13 Dec 2026 (research/probes/motion/probe/result2.json): solid panels held 16.7 ms frames at 1360x860 to 3840x2160 under software drawing, while any backdrop-filter layer cost 33 to 450 ms · https://learn.microsoft.com/en-us/azure/virtual-desktop/graphics-enable-gpu-acceleration (updated 17 Nov 2026: sessions drawn by the processor by default) · node_modules/electron/electron.d.ts:504, 1190, 1437, 8600
 - **Research items:** motion-1, hardware-4, electron-9, web-8, motion-42, perf-10, app-21, news2026-14
 
 ### W-240 Tables show that a sort or filter happened
@@ -440,7 +441,7 @@ When a table is re-sorted or filtered, its rows would pass through a very quick 
 - **Today:** No: rows re-render in place with no transition (src/renderer/src/components/ui/GlassTable.tsx:194-208).
 - **How:** The table body replays an 83 ms opacity animation keyed to the sort or filter state in src/renderer/src/components/ui/GlassTable.tsx (rows drawn at :208); moving each row to its new place (view-transition-name: match-element or an element-scoped view transition) only on short lists.
 - **Risk:** The table draws every row with no windowing (2,000 eight-cell rows took about 190 ms to lay out here), so any per-row effect grows with the list, while the body fade is one animation.
-- **Sources:** src/renderer/src/components/ui/GlassTable.tsx:208 · Measured here 13 Dec 2026 (scratchpad win-research/motion/probe/result.json)
+- **Sources:** src/renderer/src/components/ui/GlassTable.tsx:208 · Measured here 13 Dec 2026 (research/probes/motion/probe/result.json)
 - **Research items:** motion-17
 
 ### W-241 Tabs with a sliding highlight
@@ -468,7 +469,7 @@ The small coloured bar beside the current section would slide to the newly chose
 - **Today:** No: each sidebar item draws its own still bar (src/renderer/src/components/layout/Sidebar.tsx:134).
 - **How:** One marker element moved with a CSS transform transition (or anchor-name and position-anchor with a transition) to the active item, in place of the per-item bar at src/renderer/src/components/layout/Sidebar.tsx:134; measured at 16.7 ms a frame even with blur under software drawing; Gentle fades it, Off jumps.
 - **Risk:** Folding a sidebar group moves the target, so the marker must follow without a second animation.
-- **Sources:** src/renderer/src/components/layout/Sidebar.tsx:134 · Measured here 13 Dec 2026 (scratchpad win-research/motion/probe/result2.json): markerSlideInSidebar 16.7 ms p50 with blur at 1360x860 and 1920x1080
+- **Sources:** src/renderer/src/components/layout/Sidebar.tsx:134 · Measured here 13 Dec 2026 (research/probes/motion/probe/result2.json): markerSlideInSidebar 16.7 ms p50 with blur at 1360x860 and 1920x1080
 - **Research items:** motion-13
 
 ### W-243 Title bar text fades; Windows animates the window
@@ -525,6 +526,7 @@ Lists would bounce softly when scrolled past their ends, as on a Mac. Chromium k
 
 - **In AETERNA:** Every scrolling list and table.
 - **Needs:** none · unknown · works unsigned · no new parts
+- **Today:** No: the main window's webPreferences set no scrollBounce (src/main/app/window.ts:340-352), the only Chromium switch the app adds is lang (src/main/index.ts:173), and nothing in src sets overscroll behaviour.
 - **How:** Not available: Electron's webPreferences.scrollBounce is macOS only (electron.d.ts:19326-19332), and Chromium 148's ElasticOverscroll feature is off on every platform except Android (ui/base/ui_base_features.cc:179-188), reachable only through an experimental command-line switch (status: preview).
 - **Risk:** Only an experimental Chromium switch reaches it, and such a switch could change or vanish in any release.
 - **Sources:** https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/ui/base/ui_base_features.cc (lines 179-188: ElasticOverscroll disabled except on Android) · node_modules/electron/electron.d.ts:19326-19332 (scrollBounce, darwin only)

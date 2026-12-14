@@ -186,6 +186,7 @@ A small 'Offline' mark shows in the title bar when the PC has no network, so the
 
 - **In AETERNA:** The title bar, the HMRC sync and the Companies House watch.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: nothing in src reads net.isOnline or navigator.onLine, and the title bar has no offline mark (src/renderer/src/components/layout/useTitleBar.ts:18-27). Offline, HMRC reads fail after two retries (src/main/integrations/hmrc/http/client.ts:308-313); the Companies House check stops after five failures in a row (src/main/integrations/companies-house/service.ts:282-289).
 - **How:** Port the Mac repository's code (the Windows repository has none): the main process checks net.isOnline() (electron.d.ts:10206, no platform mark; false is a strong sign, true only a hint) before a background run, as the Mac's holdBackground (src/main/system/mac-conditions.ts:56-73 there), and the renderer shows the mark from navigator.onLine and the window's 'online' and 'offline' events, as useTitleBar.ts:76-78 there; real connection errors are still handled as now.
 - **Risk:** 'Online' only means a network is connected, not that HMRC answers (a hosted desktop, a proxy-only office or a sign-in page may always report online), and the new title-bar mark is a visible change the Mac ruling OD-140 (b) suggests the owner sees first (for Windows, DEC-W1).
 - **Sources:** node_modules/electron/electron.d.ts:10198-10206 (net.isOnline) · Mac repository src/main/system/mac-conditions.ts:56-73 and src/renderer/src/components/layout/useTitleBar.ts:76-78 (the Mac-only checks) · Mac repository docs/06_Plan.md:19792 (P9.74o built)
@@ -213,6 +214,7 @@ On a Windows 10 PC the app says once, politely, that Microsoft stopped routine s
 
 - **In AETERNA:** A line on the About screen or in the health check, shown only on Windows 10.
 - **Needs:** any Windows PC · shown only on Windows 10 22H2 · works unsigned · no new parts
+- **Today:** No: the app's runtime facts hold the platform but not the Windows build (src/main/app/runtime.ts:6-15), and nothing in src mentions Windows 10's end of support; os.release() is read only for HMRC's headers (src/main/integrations/hmrc/platform.ts:397).
 - **How:** process.getSystemVersion() (electron.d.ts:26956) read in src/main/app/runtime.ts: a build number below 22000 is Windows 10 (10.0.19045 is 22H2), since Windows 11 also reports 10.0; a dismissible line in src/renderer/src/screens/about/AboutScreenView.tsx (smoke run needed).
 - **Risk:** The app cannot tell whether a PC is enrolled for extended updates (consumer enrolment runs to 12 October 2027 and is not open to domain-joined, Entra-joined or managed PCs, whose organisations pay), so the wording must not claim the PC gets no fixes.
 - **Sources:** https://learn.microsoft.com/en-us/windows/whats-new/extended-security-updates (2026-11-12) · https://www.microsoft.com/en-us/windows/extended-security-updates (no page date; read 13 Dec 2026) · node_modules/electron/electron.d.ts:26956 (process.getSystemVersion)

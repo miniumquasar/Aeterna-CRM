@@ -4,7 +4,7 @@
 
 Using the app by keyboard, mouse, touchpad, touchscreen or pen, with screen readers, contrast themes, Windows text size and the en-GB language settings, plus find on this screen, the Go to box and wording.
 
-40 entries: 1 already there, 15 can build now, 19 needs your ruling, 3 needs new parts, 1 needs signing or a package, 1 not possible. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
+40 entries: 1 already there, 14 can build now, 20 needs your ruling, 3 needs new parts, 1 needs signing or a package, 1 not possible. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
 
 ## Already there (1)
 
@@ -22,7 +22,7 @@ Dates stay day first, money stays in pounds and 'today' follows UK time even on 
 - **Sources:** src/main/index.ts:170-173 · src/renderer/src/components/ui/DateInput.tsx:28 · src/shared/domain/dates.ts:41
 - **Research items:** system-35, look-35
 
-## Can build now (15)
+## Can build now (14)
 
 ### W-248 A key combination that brings the app forward
 
@@ -32,6 +32,7 @@ One key combination, chosen by the person and pressed in any program, would brin
 
 - **In AETERNA:** The Go to box (Ctrl+K), reached from Outlook, Excel or any other program.
 - **Needs:** any Windows PC · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: nothing in src uses globalShortcut; Go to… opens only inside the app, by Ctrl+K (src/renderer/src/components/layout/useAppShell.ts:66-69) or the menu item (src/main/release/menu-template.ts:73), which shows the window and sends menu.openGoTo (src/main/app/menu.ts:38-43).
 - **How:** globalShortcut.register, isRegistered, unregisterAll and setSuspended (electron.d.ts:8537, 8514, 8566; no platform marks) in the main process, then BrowserWindow.show and focus and the existing menu.openGoTo event (src/renderer/src/components/layout/useAppShell.ts:71-72); the chosen combination kept as a personal setting, empty by default.
 - **Risk:** While the app runs it takes that combination from every other program, registering fails quietly if another program already holds it, and the Mac catalogue judged the same idea not worth building.
 - **Sources:** node_modules/electron/electron.d.ts:8537 (register), 8514 (isRegistered), 8566 (setSuspended) · src/renderer/src/components/layout/useAppShell.ts:71-72 (menu.openGoTo)
@@ -93,19 +94,6 @@ Staff who raise Text size in Windows' Accessibility settings should already get 
 - **Sources:** https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/ui/display/win/screen_win.cc (lines 73-93) · https://developer.chrome.com/release-notes/146 (10 Mar 2026: the text-scale meta tag) · https://support.microsoft.com/en-us/windows/change-the-size-of-text-in-windows-1d5830c3-eee3-8eaa-836b-abcc37d99b9a (no page date)
 - **Research items:** web-6, news2026-28
 
-### W-253 Find a word on this screen
-
-**Can build now** · every supported PC · off until switched on in Settings · medium job · confidence medium
-
-Pressing Ctrl+F would open a small find bar that highlights every match of a word on the screen in front of you, in the app's own colours, with the current match standing out and a count of matches. Nothing shows unless Ctrl+F is pressed.
-
-- **In AETERNA:** Long screens such as a client's file, deadline tables and reports.
-- **Needs:** any Windows PC · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
-- **How:** webContents.findInPage (electron.d.ts:18006), stopFindInPage (18533) and the 'found-in-page' event (17093) in the main process, a small find bar in the page through the preload, and CSS ::search-text and ::search-text:current (Chromium 144) for the colours; main process, preload and renderer make three files.
-- **Risk:** Find sees only what is drawn, so rows a long list has not put on screen are missed and the bar must say 'on this screen'; Ctrl+F can do only one thing, so the owner chooses between this and the list's search box in the standard-keys entry.
-- **Sources:** node_modules/electron/electron.d.ts:18006, 18533, 17093 · https://developer.chrome.com/release-notes/144 (13 Jan 2026: ::search-text)
-- **Research items:** news2026-23
-
 ### W-254 Find on this screen opens folded sections
 
 **Can build now** · every supported PC · leaves today's app as it is · small job · confidence medium
@@ -114,7 +102,8 @@ When someone searches a screen with Ctrl+F, text inside a folded section may be 
 
 - **In AETERNA:** The folded parts of the client file and of Settings, once the find-on-this-screen bar exists.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · new parts: none; depends on the find-bar entry
-- **How:** Folded content stays in the page with hidden='until-found' set through a React ref (element.setAttribute, because React 18.3.1 renders hidden as a plain boolean, react-dom.development.js:519) and a beforematch listener that keeps each section's open state in step; found through webContents.findInPage; touches the folding components in src/renderer/src (none uses until-found today; they fold with aria-expanded in 18 places).
+- **Today:** No: nothing in src calls findInPage or uses hidden='until-found' or beforematch. Folds set aria-expanded (18 uses in src/renderer/src, some on menus) and hide with a plain hidden attribute or leave the content out (src/renderer/src/screens/risk/RiskScreenView.tsx:229-230; src/renderer/src/components/charts/Charts.tsx:317-321).
+- **How:** Folded content stays in the page with hidden='until-found' set through a React ref (element.setAttribute, because React 18.3.1 renders hidden as a plain boolean, react-dom.development.js:519) and a beforematch listener that keeps each section's open state in step; found through webContents.findInPage; touches the folding components in src/renderer/src.
 - **Risk:** Whether Electron's webContents.findInPage opens until-found content as Chrome's own find bar does is untested, and keeping folded content in the page costs some memory on old PCs for very long lists.
 - **Sources:** https://developer.chrome.com/docs/css-ui/hidden-until-found (no page date, read 13 Dec 2026: available from Chrome 102) · node_modules/react-dom/cjs/react-dom.development.js:519 (hidden is a boolean property in React 18)
 - **Research items:** gapB-16
@@ -127,7 +116,8 @@ Someone who has told Windows to keep notifications on screen longer, say 30 seco
 
 - **In AETERNA:** The small pop-up messages (toasts) that confirm a save or report an error on every screen.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · new parts: none (reg.exe is part of Windows and the app already uses it)
-- **How:** At start the main process reads HKCU\Control Panel\Accessibility, value MessageDuration, with reg.exe through child_process.execFile (as src/main/licence/machine.ts already reads MachineGuid) and hands it to the page, which uses the longer of it and today's fixed default of 5 seconds, 9 for errors (src/renderer/src/lib/design/toastCard.ts:28; src/renderer/src/components/ui/Toast.tsx:25); Electron has no call for it, and the documented SPI_GETMESSAGEDURATION would need native code.
+- **Today:** No: a toast goes after 5 seconds, 9 for an error, unless the caller sets its own time (src/renderer/src/lib/design/toastCard.ts:28; src/renderer/src/components/ui/Toast.tsx:25), and its timer only pauses while the pointer or focus is on it (toastCard.ts:29-33); nothing in src reads MessageDuration.
+- **How:** At start the main process reads HKCU\Control Panel\Accessibility, value MessageDuration, with reg.exe through child_process.execFile (as src/main/licence/machine.ts already reads MachineGuid) and hands it to the page, which uses the longer of it and the default in src/renderer/src/lib/design/toastCard.ts:28; Electron has no call for it, and the documented SPI_GETMESSAGEDURATION would need native code.
 - **Risk:** The registry place, the Settings wording ('Dismiss notifications after this amount of time') and Windows' default of 5 seconds come from secondary sources only, so only PCs where someone has lengthened the setting should see a change, and the read must fall back quietly to 5 seconds.
 - **Sources:** https://learn.microsoft.com/en-us/windows/win32/winauto/message-duration (updated 2025-07-16: applications should not hard-code the duration) · https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow (updated 2026-12-04) · src/renderer/src/lib/design/toastCard.ts:28
 - **Research items:** gapA-10
@@ -154,6 +144,7 @@ An Appearance option would put a shape in each status chip (a tick for done, ! f
 
 - **In AETERNA:** Status chips on the deadline, task and client lists, and warning and danger text across the app.
 - **Needs:** any Windows PC · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: the appearance preferences have no shapes option (src/shared/theme/appearance.ts:20-27) and a status chip keeps its coloured dot (src/renderer/src/components/ui/GlassBadge.tsx:38); its word beside the dot already means colour is never the only signal (GlassBadge.tsx:8-11).
 - **How:** A per-person switch in the appearance preferences (src/shared/theme/appearance.ts) set as a root attribute, with CSS that swaps GlassBadge's dot (src/renderer/src/components/ui/GlassBadge.tsx:38; DOT_TONE in tones.ts:34) for a glyph through ::before, as the Mac's P9.74f does; nativeTheme.shouldDifferentiateWithoutColor (electron.d.ts:10005) is macOS only, so Windows cannot follow a system switch.
 - **Risk:** The gain is modest, because a status chip already shows its word beside the coloured dot, never colour alone (src/renderer/src/components/ui/GlassBadge.tsx:8-11, 38); the glyphs must stay readable in Windows contrast themes.
 - **Sources:** src/renderer/src/components/ui/GlassBadge.tsx:8-11, 38 · node_modules/electron/electron.d.ts:10005 (shouldDifferentiateWithoutColor, macOS only) · Mac repository Aeterna-CRM-MAC: docs/06_Plan.md:19625 (P9.74f, status shapes)
@@ -181,6 +172,7 @@ People who use a screen reader such as Narrator or NVDA would hear the app's sea
 
 - **In AETERNA:** The search boxes on the client and other lists, and the Go to box (command palette).
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: list search boxes are inputs with role searchbox (src/renderer/src/components/ui/SearchInput.tsx:37-38) and the Go to box is a combobox (src/renderer/src/components/layout/CommandPalette.tsx:100-104), but nothing in src/renderer uses a <search> element or role search, so there is no search landmark.
 - **How:** Wrap the list search boxes and the command palette's input in the HTML <search> element (an implicit search landmark, Baseline since October 2023) in src/renderer/src/components/ui/SearchInput.tsx and src/renderer/src/components/layout/CommandPalette.tsx; the palette already has role combobox and aria-autocomplete (CommandPalette.tsx:100-104); CSS reading-flow (Chrome 137) is not needed, as no screen reorders content visually (no order-, col-start-, grid-flow-dense or grid-template-areas in src/renderer/src).
 - **Risk:** Must be checked with Narrator and NVDA.
 - **Sources:** https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/search (last modified 14 Oct 2026) · https://developer.chrome.com/blog/new-in-chrome-137 (27 May 2025) · src/renderer/src/components/layout/CommandPalette.tsx:100-104
@@ -228,7 +220,21 @@ Someone who has set Windows to a slower or non-blinking text cursor should alrea
 - **Sources:** Chromium 148.0.7778.280 ui/native_theme/os_settings_provider_win.cc:135-148 · https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow (updated 2026-12-04)
 - **Research items:** gapA-17
 
-## Needs your ruling (19)
+## Needs your ruling (20)
+
+### W-253 Find a word on this screen
+
+**Needs your ruling** · every supported PC · changes what every Windows user sees · medium job · confidence medium
+
+Pressing Ctrl+F would open a small find bar that highlights every match of a word on the screen in front of you, in the app's own colours, with the current match standing out and a count of matches. Nothing shows unless Ctrl+F is pressed.
+
+- **In AETERNA:** Long screens such as a client's file, deadline tables and reports.
+- **Needs:** any Windows PC · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: nothing in src calls findInPage or stopFindInPage or listens for 'found-in-page', and no screen binds Ctrl+F; the long lists bind '/' to their own search box (src/renderer/src/screens/clients/useClientsScreen.ts:188-192, src/renderer/src/screens/compliance/useDeadlinesScreen.ts:122-126).
+- **How:** webContents.findInPage (electron.d.ts:18006), stopFindInPage (18533) and the 'found-in-page' event (17093) in the main process, a small find bar in the page through the preload, and CSS ::search-text and ::search-text:current (Chromium 144) for the colours; main process, preload and renderer make three files.
+- **Risk:** Find sees only what is drawn, so rows a long list has not put on screen are missed and the bar must say 'on this screen'; Ctrl+F can do only one thing, so the owner chooses between this and the list's search box in the standard-keys entry.
+- **Sources:** node_modules/electron/electron.d.ts:18006, 18533, 17093 · https://developer.chrome.com/release-notes/144 (13 Jan 2026: ::search-text)
+- **Research items:** news2026-23
 
 ### W-263 'Emoji and symbols' in the right-click menu
 
@@ -322,6 +328,7 @@ The user guide would warn that Windows key + H voice typing sends what you say t
 
 - **In AETERNA:** The user guide, for notes and letters typed into the app's text boxes.
 - **Needs:** any Windows PC; a microphone for voice typing · Windows 10 22H2 or later (dictation on Windows 10); Voice access: Windows 11 22H2 or later · works unsigned · no new parts
+- **Today:** No: the user guide says nothing about voice typing, dictation or Win+H (a search of docs/USER-GUIDE.md and docs/ADMIN-GUIDE.md for voice, dictation and speech finds nothing), and nothing in src uses speech recognition.
 - **How:** A paragraph in docs/USER-GUIDE.md naming Win+H (called dictation on Windows 10) and Win+. and treating voice typing as online on every PC, Copilot+ PCs included; nothing is built, and the app cannot switch Win+H off through Electron or web standards.
 - **Risk:** The guide is the only control over client details spoken aloud leaving the PC, and voice typing is an operating-system AI service near client text, which OD-137 (a) kept out on the Mac (for Windows, DEC-W6); Microsoft's page does not say fluid dictation on Copilot+ PCs keeps the speech on the PC, so the note treats it as online everywhere.
 - **Sources:** https://support.microsoft.com/en-us/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc-fec94565-c4bd-329d-e59a-af033fa5689f (undated; read 13 Dec 2026: online speech recognition powered by Azure Speech services) · https://support.microsoft.com/en-US/accessibility/windows/voice-access/set-up-voice-access (undated; read 13 Dec 2026)
@@ -349,9 +356,10 @@ Typing in a search box or the Go to box would mark the matching part of each res
 
 - **In AETERNA:** The Go to box (Ctrl+K) and the search boxes above the client, deadline and task lists.
 - **Needs:** any Windows PC · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: the Go to box shows each result's title as plain text (src/renderer/src/components/layout/CommandPalette.tsx:146), and nothing in src/renderer uses CSS.highlights, ::highlight() or <mark> to mark the matching letters.
 - **How:** CSS Custom Highlight API (CSS.highlights, Highlight, Range, ::highlight()) in src/renderer/src/components/layout/CommandPalette.tsx and the list search, which paints matches without changing the page's structure, so tables and screen readers are untouched; a colour rule inside the forced-colors block (src/renderer/src/styles/glass.css:408).
 - **Risk:** Low, but it changes what every user sees in search results, and the highlight colour needs its own rule for Windows contrast themes.
-- **Sources:** MDN browser-compat-data: CSS Custom Highlight API, Chrome 105 · scratch/win-research/web/probe-deny.json (CSS.highlights, Highlight and ::highlight() present in Electron 42.11.18; Linux build)
+- **Sources:** MDN browser-compat-data: CSS Custom Highlight API, Chrome 105 · research/probes/web/probe-deny.json (CSS.highlights, Highlight and ::highlight() present in Electron 42.11.18; Linux build)
 - **Research items:** web-15
 
 ### W-272 No stuck hover effects after a finger tap
@@ -362,6 +370,7 @@ On a touchscreen, cards and buttons would no longer stay lifted or lit after a t
 
 - **In AETERNA:** The lifting cards, buttons and glass highlight used on every screen.
 - **Needs:** a touchscreen or pen to see any difference · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: the buttons' :hover lift and .lift:hover apply whatever the pointer (src/renderer/src/styles/glass.css:275-324, 339-345), the specular pointermove handler ignores pointerType (src/renderer/src/lib/design/specular.ts:26-36), and nothing in src/renderer reads pointerType or a hover media query.
 - **How:** Record the pointerType of the last pointerdown on the root (data-pointer 'touch', 'mouse' or 'pen') and apply .lift, the buttons' --hover-lift and .specular only when it is not 'touch' (src/renderer/src/styles/glass.css:255-361); make the pointermove listener in src/renderer/src/lib/design/specular.ts:26-36 ignore pointerType 'touch'; keep @media (hover: hover) and (pointer: fine) for tablet use only, since Chromium on Windows reports hover and a fine pointer on any PC with a mouse or touchpad.
 - **Risk:** Cannot be seen without a touchscreen PC, and it meets the Mac ruling OD-138 (a) (no touch work for hardware nobody here owns; for Windows, DEC-W5); a hybrid laptop switches between finger and mouse, which the last-pointer rule follows.
 - **Sources:** https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/ui/base/pointer/pointer_device_win.cc (lines 50-67: hover none only in tablet use) · src/renderer/src/styles/glass.css:255-361 · src/renderer/src/lib/design/specular.ts:26-36
@@ -389,6 +398,7 @@ Two fingers on a laptop's touchpad or a touchscreen would magnify part of a scre
 
 - **In AETERNA:** Every screen of the main window, most useful on dense tables and reports.
 - **Needs:** a precision touchpad or a touchscreen · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: nothing in src calls setVisualZoomLevelLimits, so pinch zoom stays off as Electron's default; the only zoom is the View menu's Actual size, Zoom in and Zoom out (src/main/release/menu-template.ts:75-77).
 - **How:** webContents.setVisualZoomLevelLimits(1, 3) (electron.d.ts:18468; 'Visual zoom is disabled by default in Electron') once the page has loaded, in src/main/app/window.ts, as the Mac repository's applyMacWindow does for the Mac only (src/main/app/mac-window.ts:134 there).
 - **Risk:** An accidental pinch can leave a screen magnified with the title bar and sidebar out of view, so Actual size must be easy to reach; on a touchscreen it meets the Mac ruling OD-138 (a) (for Windows, DEC-W5), and it was not tried on a Windows touchpad or touchscreen.
 - **Sources:** node_modules/electron/electron.d.ts:18464-18468 · Mac repository Aeterna-CRM-MAC: src/main/app/mac-window.ts:134 (pinch turned on for the Mac only)
@@ -396,12 +406,13 @@ Two fingers on a laptop's touchpad or a touchscreen would magnify part of a scre
 
 ### W-275 Read a note or deadline summary aloud
 
-**Needs your ruling** · every supported PC · off until switched on in Settings · small job · confidence medium · on the Mac: M-143 (held on the Mac under OD-143, whose option (a) keeps speech off under OD-137 (a))
+**Needs your ruling** · every supported PC · changes what every Windows user sees · small job · confidence medium · on the Mac: M-143 (held on the Mac under OD-143, whose option (a) keeps speech off under OD-137 (a))
 
 A Read aloud button would speak a selected note, a reminder or the day's deadline summary in one of Windows' own voices, without the internet and without starting Narrator. Which voices it may offer, and whether a British one is among them, varies from PC to PC and must be tried.
 
 - **In AETERNA:** Notes and letters on a client's file and the day's deadline summary, started only by a deliberate click.
 - **Needs:** speakers or headphones · Windows 10 22H2 or Windows 11; which English (UK) voices are installed by default is unknown · works unsigned · no new parts
+- **Today:** No: nothing in src calls speechSynthesis or SpeechSynthesisUtterance, and a search of src for 'speech' finds nothing, so notes, reminders and the deadline summary have no Read aloud button.
 - **How:** speechSynthesis.speak(new SpeechSynthesisUtterance(text)), speechSynthesis.getVoices and cancel in the page; Chromium 148 uses Windows' OneCore voices, else SAPI (content/browser/speech/tts_win.cc:53-54, 505-506), and Electron 42 leaves speech to that engine (shell/browser/electron_browser_client.cc:436-438); a stop button, and the chosen voice kept in the person's preferences.
 - **Risk:** It reads client details aloud in an office, a privacy point, and the Mac's Speech waits for the owner under OD-143 beside OD-137 (a) (for Windows, DEC-W6), so both platforms are best decided together; whether the packaged app lists Windows' voices must be tried on a PC.
 - **Sources:** https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/content/browser/speech/tts_win.cc (lines 53-54, 505-506) · https://raw.githubusercontent.com/electron/electron/v42.11.18/shell/browser/electron_browser_client.cc (lines 436-438) · Mac repository Aeterna-CRM-MAC: docs/06_Plan.md:224 (OD-143, M-143)
@@ -501,6 +512,7 @@ Tab would move between groups of controls and the arrow keys within a group, as 
 
 - **In AETERNA:** Toolbars, tab strips and button groups on every screen.
 - **Needs:** any Windows PC · Windows 10 22H2 or Windows 11 · works unsigned · new parts: the move to Electron 43 or later (OD-141), which waits for the owner
+- **Today:** Partly: tabs and segmented choices take arrow keys through hand-written code (src/renderer/src/lib/design/tabs.ts:103-114, src/renderer/src/components/ui/Segmented.tsx:46); chip groups such as the Deadlines filters are Tab-only (src/renderer/src/screens/compliance/DeadlinesScreenView.tsx:70-76). No focusgroup.
 - **How:** The HTML focusgroup attribute (shipped in Chromium 150 on 30 Jun 2026, an origin trial in 146) on the renderer's toolbars, tab strips and button groups; Electron 42 (Chromium 148) lacks it, so it needs Electron 43 (Chromium 150) or later.
 - **Risk:** New in the engine in mid-2026, so screen-reader behaviour may be rough, and mixed with the tabs' own hand-written arrow-key handling (src/renderer/src/components/ui/Tabs.tsx:15-16, src/renderer/src/lib/design/tabs.ts) it can move the focus twice; nothing can start until the engine moves off Electron 42, whose line went out of support on 20 Oct 2026.
 - **Sources:** https://chromestatus.com/api/v0/features?milestone=150 (fetched 13 Dec 2026) · https://developer.chrome.com/release-notes/146 (10 Mar 2026: focusgroup origin trial) · https://releases.electronjs.org/releases.json (fetched 13 Dec 2026: Electron 43 is Chromium 150)
@@ -514,6 +526,7 @@ With the setting on, a person could move a text cursor through any screen with t
 
 - **In AETERNA:** A switch in Settings that turns it on for the app's window, useful on every screen that shows references, dates and amounts.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · new parts: Electron 44 or later: the engine move planned under OD-141, waiting for the owner
+- **Today:** No: the app is on Electron 42.11.18 (package.json:57), whose electron.d.ts has no setCaretBrowsingEnabled, and nothing in src mentions caret browsing, neither src/main/app/window.ts nor the Settings screens.
 - **How:** webContents.setCaretBrowsingEnabled(enabled), isCaretBrowsingEnabled() and the caretBrowsingEnabled property (added in Electron 44, #53035; absent from the installed electron.d.ts 42.11.18), switched from a stored setting in src/main/app/window.ts with a switch in the Settings screen.
 - **Risk:** Not tried on any build: with it on, the arrow keys move the text cursor and may clash with the app's own arrow keys in tables and menus, so it must start off and be tried with Narrator and NVDA.
 - **Sources:** https://www.electronjs.org/blog/electron-44-0 (25 Aug 2026: 'Added webContents.caretBrowsingEnabled', #53035) · https://raw.githubusercontent.com/electron/electron/v44.12.2/docs/api/web-contents.md lines 1533-1555 (tag of 8 Dec 2026) · node_modules/electron/electron.d.ts (42.11.18): no caretBrowsing entry
@@ -543,8 +556,9 @@ On a PC with a Copilot key, the person could choose in Windows' settings to have
 
 - **In AETERNA:** Bringing the app to the front from anywhere, beside its taskbar button.
 - **Needs:** a keyboard with the Copilot key, or any keyboard for Windows key + C · Windows 11, build 22621 or later · package identity and a code-signing certificate · new parts: an MSIX or sparse-package step in the build
+- **Today:** No: the Windows build makes only an unsigned x64 NSIS installer (electron-builder.yml:104-117), with no MSIX or sparse package and so no package identity for a Copilot key extension; nothing in src registers a global shortcut.
 - **How:** A packaged, signed app (MSIX, or a sparse package with an external location) declaring uap3:AppExtension Name='com.microsoft.windows.copilotkeyprovider' (DisplayName, Description, PublicFolder) in Package.appxmanifest; electron-builder.yml would gain a package target. Windows records the choice under HKCU\Software\Microsoft\Windows\Shell\BrandedKey, and IT can fix the key's target with the WindowsAI/SetCopilotHardwareKey policy.
-- **Risk:** Needs package identity and signing, a large change to how the app is installed and updated, and organisations can fix the key's target by policy; it opens AETERNA, not an assistant, so it does not meet the Mac ruling OD-137 (a) (for Windows, DEC-W6).
+- **Risk:** Needs package identity (DEC-W10 (b) or W-321) and signing, a large change to how the app is installed and updated, and organisations can fix the key's target by policy; it opens AETERNA, not an assistant, so it does not meet the Mac ruling OD-137 (a) (for Windows, DEC-W6).
 - **Sources:** https://learn.microsoft.com/en-us/windows/apps/develop/windows-integration/microsoft-copilot-key-provider (updated 28 Sep 2026: 'Starting with Windows Build 22621', 'An app must be packaged in order to register', 'Provider apps must be signed in order to be enabled as a target')
 - **Research items:** web-v4
 
@@ -558,7 +572,8 @@ On a pen laptop, writing in a field would turn into typed text. The browser engi
 
 - **In AETERNA:** Text boxes on forms and notes, for staff with a pen.
 - **Needs:** a pen digitiser · unknown · works unsigned · new parts: an experimental engine switch (not a product)
+- **Today:** No: the only engine switch the app sets is the language (src/main/index.ts:173); nothing in src turns on Chromium's StylusHandwritingWin feature, sets enableBlinkFeatures or uses touch-action: handwriting.
 - **How:** Status preview: Chromium 148's StylusHandwritingWin feature is disabled by default (components/stylus_handwriting/win/features.cc:9), and the handwriting attribute and touch-action: handwriting are absent from the engine; only an experimental Chromium switch could turn it on.
 - **Risk:** Experimental engine switches can break between versions, and pen hardware nobody here owns meets the spirit of the Mac ruling OD-138 (a) (for Windows, DEC-W5); look again if a later Chromium turns it on by default.
-- **Sources:** https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/components/stylus_handwriting/win/features.cc (line 9: kStylusHandwritingWin disabled) · scratch/win-research/web/probe-deny.json (handwriting attribute and touch-action: handwriting absent; Linux build)
+- **Sources:** https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/components/stylus_handwriting/win/features.cc (line 9: kStylusHandwritingWin disabled) · research/probes/web/probe-deny.json (handwriting attribute and touch-action: handwriting absent; Linux build)
 - **Research items:** web-36

@@ -72,6 +72,7 @@ The guide warns that Windows 11's point-in-time restore puts the whole PC back b
 
 - **In AETERNA:** The installing guide, the admin guide and the backup help.
 - **Needs:** any Windows PC; on by default only where the Windows drive is 200 GB or more · Windows 11 26H2 (on by default on Home and on unmanaged Pro); not Windows 10 · works unsigned · no new parts
+- **Today:** No: the install guide (docs/INSTALLING.md:33-46), the admin guide's backups section (docs/ADMIN-GUIDE.md:21-29) and the backup help (src/renderer/src/screens/about/guides.ts:76-86) advise backing up onto another drive but never mention Windows point-in-time restore or restore points.
 - **How:** Documentation in docs/INSTALLING.md (near lines 33-42), docs/ADMIN-GUIDE.md and the backup help: restore points about every 24 hours, kept 72 hours, started from the Windows Recovery Environment, only the Windows drive rolled back, OneDrive's cloud copy untouched; a line beside the backup-folder setting or a start-up 'data went back in time' check would be separate decisions that change what users see.
 - **Risk:** Microsoft still calls how a restore is started a preview, and whether the database opens after a roll-back (keys roll back too) was not tried.
 - **Sources:** https://learn.microsoft.com/en-us/windows/configuration/point-in-time-restore (updated 18 Nov 2026) · https://learn.microsoft.com/en-us/windows/whats-new/whats-new-windows-11-version-26h2 (updated 29 Sep 2026) · docs/INSTALLING.md:33-42
@@ -85,6 +86,7 @@ The guides say plainly that Windows Backup and File History do not copy the app'
 
 - **In AETERNA:** The installing guide's 'Moving to a new computer' section and the admin guide.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: the guides name the data folder (docs/INSTALLING.md:33-41) and move a practice by the app's own backup and recovery sheet (docs/INSTALLING.md:68-70, docs/ADMIN-GUIDE.md:142-147), but neither mentions Windows Backup or File History; docs/ADMIN-GUIDE.md:50 says only that OneDrive's folder backup leaves AppData alone.
 - **How:** Documentation only, in docs/INSTALLING.md (near lines 33-43 and 68-70) and docs/ADMIN-GUIDE.md: Windows Backup syncs Desktop, Documents, Pictures, Videos and Music and remembers an app list (installers not from the Store are fetched from the web again); File History copies the libraries and Desktop; neither lists the data folder %APPDATA%\AETERNA CRM.
 - **Risk:** Microsoft's pages leave AppData out by not listing it rather than saying so, and their coverage may change, so recheck them at each Windows feature update.
 - **Sources:** https://support.microsoft.com/en-us/windows/experience/backup-recovery/back-up-and-restore-with-windows-backup (no page date, read 13 Dec 2026) · https://support.microsoft.com/en-us/windows/experience/backup-recovery/backup-and-restore-with-file-history (no page date, read 13 Dec 2026) · docs/INSTALLING.md:33-43, 68-70
@@ -226,6 +228,7 @@ The install guide, and a line in the health check that the person ticks by hand,
 
 - **In AETERNA:** The installing guide and the health check's security overview.
 - **Needs:** any Windows PC · Windows 10 22H2 or later; automatic device encryption on qualifying Windows 11 24H2 clean installs with a Microsoft, work or school account · works unsigned · no new parts
+- **Today:** No: docs/INSTALLING.md has no step on disk encryption, and the Security overview's tiles are only the database, licence, backups, recovery sheet, vault and audit log (src/main/records/analytics/security.ts:228-235); docs/ADMIN-GUIDE.md:195 and 199 name disk encryption only for a lost PC.
 - **How:** A paragraph in docs/INSTALLING.md pointing to Settings > Privacy & security > Device encryption (Home) or BitLocker (Pro, Enterprise, Education), then an optional hand-ticked health-check line; the app cannot read the state itself, because Win32_EncryptableVolume and manage-bde -status need administrator rights and a PowerShell or native reader would meet the owner's Mac ruling OD-135 (a) (for Windows, DEC-W4).
 - **Risk:** A hand-ticked line can be wrong, and Settings does not show encryption as on until it has finished, so a line that cannot read the state must say 'not checked', never 'not in use'.
 - **Sources:** https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/ (updated 17 Nov 2026: local-account devices 'remain unprotected even though the data is encrypted') · https://support.microsoft.com/en-us/windows/security/encryption/device-encryption-in-windows (28 Sep 2026) · https://learn.microsoft.com/en-us/windows/win32/secprov/win32-encryptablevolume (updated 3 Jan 2024: administrator rights needed)
@@ -297,7 +300,8 @@ Someone who starts the app with 'Run as administrator' would no longer land in a
 
 - **In AETERNA:** Start-up, before any data is opened.
 - **Needs:** any Windows PC · any supported Windows · works unsigned · new parts: Electron 46 (preview: beta on 13 Dec 2026, stable planned for 5 Jan 2027), an engine move the owner must approve (OD-141)
-- **How:** app.canDeElevate() and app.relaunch({ deElevate: true }) (Windows only) at the top of start-up in src/main/index.ts, at most once; both are in Electron 46.0.0-beta.3's documents (docs/api/app.md lines 588-642) and not in electron.d.ts 42.11.18 (relaunch is at electron.d.ts:1532 without deElevate) or the documents of 43.9.2, 44.12.2 and 45.7.0; nothing in src/main checks for elevation today, and electron-builder's installer already starts the app un-elevated after an install (node_modules/app-builder-lib/templates/nsis/common.nsh:131).
+- **Today:** No: nothing in src checks for elevation and no guide warns against 'Run as administrator'; start-up calls app.relaunch() only for the sync-folder guard (src/main/index.ts:241-244). The installer starts the app as the ordinary user (node_modules/app-builder-lib/templates/nsis/common.nsh:131).
+- **How:** app.canDeElevate() and app.relaunch({ deElevate: true }) (Windows only) at the top of start-up in src/main/index.ts, at most once; both are in Electron 46.0.0-beta.3's documents (docs/api/app.md lines 588-642) and not in electron.d.ts 42.11.18 (relaunch is at electron.d.ts:1532 without deElevate) or the documents of 43.9.2, 44.12.2 and 45.7.0.
 - **Risk:** A beta call whose name or behaviour may change before Electron 46 is stable; what it returns under Windows 11 administrator protection is neither stated nor tried, and a restart loop must be made impossible.
 - **Sources:** https://raw.githubusercontent.com/electron/electron/v46.0.0-beta.3/docs/api/app.md (lines 588-642; tag of 10 Dec 2026) · https://learn.microsoft.com/windows/security/application-security/application-control/administrator-protection/ (2 Dec 2026) · https://releases.electronjs.org/schedule (fetched 13 Dec 2026)
 - **Research items:** news2026-v4
@@ -310,7 +314,8 @@ If Windows has been set to keep an offline copy of the shared data folder, the a
 
 - **In AETERNA:** Choosing the shared network folder, and start-up, once that way of working (way 2) is offered.
 - **Needs:** a NAS or a Windows file server · unknown (Offline Files is on Pro and above; whether Home has the provider is unknown) · works unsigned · new parts: an in-box PowerShell call, which the owner may count as a helper under his Mac ruling OD-135 (a) (for Windows, DEC-W4)
-- **How:** Read Win32_OfflineFilesItem (ItemPath and its ConnectionInfo) and Win32_OfflineFilesCache through Get-CimInstance in the in-box Windows PowerShell 5.1 that the app already runs (src/main/integrations/assistant/verify.ts:77-80), called from src/main/app/network-folder.ts, which today refuses sync and local folders (lines 1-40) but does not look at Offline Files.
+- **Today:** No: choosing the shared folder refuses a sync-program folder and a local one (src/main/app/network-folder.ts:217-228) but never asks about Offline Files, nothing in src mentions them, and the chooser is off behind a switch (src/shared/several-pcs.ts:38).
+- **How:** Read Win32_OfflineFilesItem (ItemPath and its ConnectionInfo) and Win32_OfflineFilesCache through Get-CimInstance in the in-box Windows PowerShell 5.1 that the app already runs (src/main/integrations/assistant/verify.ts:77-80), called from src/main/app/network-folder.ts.
 - **Risk:** PowerShell takes 0.7 to 3.7 seconds to start and may be blocked by App Control; whether a standard user can query the provider and what it returns for a NAS share were not tested, and a missing provider or refused query would give a false all-clear.
 - **Sources:** https://learn.microsoft.com/en-us/previous-versions/windows/desktop/offlinefiles/win32-offlinefilesitem (archived page, updated 26 Oct 2021) · src/main/app/network-folder.ts:1-40 · src/main/integrations/assistant/ollama.ts:133
 - **Research items:** gapB-3
@@ -325,6 +330,7 @@ On the rare PC whose data sits on a ReFS volume or a Dev Drive, Windows 11 24H2 
 
 - **In AETERNA:** The safety copy before an upgrade and the database copy inside a backup.
 - **Needs:** any Windows PC · Windows 11 24H2 or later, with the data on a ReFS volume or Dev Drive · works unsigned · no new parts
+- **Today:** No: the database is copied with a plain copyFileSync and no clone flag (src/main/backup/database-copy.ts:99), for both the pre-upgrade copy (src/main/startup/database.ts:133) and a backup (src/main/backup/create.ts:266); nothing asks Windows for block cloning or checks for ReFS.
 - **How:** Nothing to build: from Windows 11 24H2 Windows clones blocks inside its own copy operations on one ReFS volume; whether Node's fs.copyFileSync (src/main/backup/database-copy.ts:92-110) reaches that path was not established.
 - **Risk:** Unproved for the app's own copy, so it must never be promised.
 - **Sources:** https://learn.microsoft.com/en-us/windows-server/storage/refs/block-cloning (updated 16 Feb 2026) · <https://learn.microsoft.com/en-us/windows/win32/fileio/block-cloning> · <https://learn.microsoft.com/en-us/windows/dev-drive/>

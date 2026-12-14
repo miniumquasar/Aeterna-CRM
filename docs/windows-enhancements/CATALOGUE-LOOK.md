@@ -216,7 +216,8 @@ A notes or message box would start small and grow with the text up to a limit, s
 
 - **In AETERNA:** Every multi-line notes and message box, which all share one text-box part.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
-- **How:** CSS field-sizing: content (Chrome 123) with a max-height on the shared TextArea (src/renderer/src/components/ui/TextArea.tsx:17-21, today a fixed four lines that can be dragged taller) or its .field-control styles (src/renderer/src/styles/glass.css:216-251).
+- **Today:** No: the shared TextArea shows a fixed number of lines, four unless a form passes rows, which can be dragged taller (src/renderer/src/components/ui/TextArea.tsx:17-21); nothing in src/renderer uses field-sizing or sizes a box to its text.
+- **How:** CSS field-sizing: content (Chrome 123) with a max-height on the shared TextArea (src/renderer/src/components/ui/TextArea.tsx:17-21) or its .field-control styles (src/renderer/src/styles/glass.css:216-251).
 - **Risk:** Forms shift as a box grows, so it needs a height cap, and it changes every form's look (the Mac ruling OD-140 (b) asks to see such changes first; for Windows, DEC-W1).
 - **Sources:** https://developer.mozilla.org/en-US/docs/Web/CSS/field-sizing (no page date; Chrome 123) · src/renderer/src/components/ui/TextArea.tsx:17-21 (at 575f8d6)
 - **Research items:** web-14
@@ -344,7 +345,7 @@ Paragraphs would avoid a lone word on their last line, and text would sit truly 
 - **Today:** Partly: headings already balance their lines with text-wrap: balance (src/renderer/src/styles/index.css:198-203).
 - **How:** CSS text-wrap: pretty on body text, and text-box-trim with text-box-edge on compact labels, in src/renderer/src/styles/index.css beside the headings' text-wrap: balance (lines 198-203); both accepted by Electron 42.11.18 in a probe.
 - **Risk:** A subtle look change on every screen, so it meets the Mac ruling OD-140 (b) (see it first; for Windows, DEC-W1); it is also part of the Mac look set (parity-34).
-- **Sources:** scratch/win-research/web/probe-deny.json (text-wrap: pretty, text-box-trim, text-box-edge accepted) · MDN browser-compat-data: text-wrap: pretty from Chrome 117 · src/renderer/src/styles/index.css:198-203
+- **Sources:** research/probes/web/probe-deny.json (text-wrap: pretty, text-box-trim, text-box-edge accepted) · MDN browser-compat-data: text-wrap: pretty from Chrome 117 · src/renderer/src/styles/index.css:198-203
 - **Research items:** web-25
 
 ### W-201 Tooltips that place themselves and name the shortcut
@@ -358,7 +359,7 @@ Tooltips would flip to the side with room instead of being cut off at the window
 - **Today:** Partly: a fixed side (bottom by default), a 350 ms delay and no shortcut text (src/renderer/src/components/ui/Tooltip.tsx:24-43); no anchor rules in the Windows stylesheets.
 - **How:** CSS anchor positioning (anchor-name, position-anchor, position-area, position-try-fallbacks) and popover='hint' in the shared src/renderer/src/components/ui/Tooltip.tsx and src/renderer/src/lib/design/tooltip.ts, ported from the Mac repository, where the same file holds it behind a Mac-only check (its src/renderer/src/lib/design/tooltip.ts:65); the shortcut line reuses src/renderer/src/components/ui/Kbd.tsx. A probe of Electron 42.11.18 (Linux build) accepts all of these.
 - **Risk:** A visible change to every tooltip, shared with the Mac build, so every tooltip and menu needs rechecking at 125% and 150% scaling and in the smoke run.
-- **Sources:** https://developer.chrome.com/blog/anchor-positioning-api (10 May 2024; shipped in Chrome 125, position-try-fallbacks from 129) · scratch/win-research/web/probe-deny.json (anchor positioning and popover accepted) · src/renderer/src/components/ui/Tooltip.tsx:24-43
+- **Sources:** https://developer.chrome.com/blog/anchor-positioning-api (10 May 2024; shipped in Chrome 125, position-try-fallbacks from 129) · research/probes/web/probe-deny.json (anchor positioning and popover accepted) · src/renderer/src/components/ui/Tooltip.tsx:24-43
 - **Research items:** look-22, web-10, parity-21
 
 ### W-202 Window border colour: Windows', none, or the brand's
@@ -385,7 +386,7 @@ On Windows 11 the window may show Windows' own softly tinted Mica background and
 - **Needs:** any Windows PC · Windows 11 22H2 or later for Mica; the accent colour and matching menus also work on Windows 10 22H2 · works unsigned · no new parts
 - **Today:** Partly: the title-bar buttons already take the theme's colours (src/main/app/window.ts:312-314 and 422-431); nothing in src sets a backdrop material, reads the Windows accent colour or sets nativeTheme.themeSource.
 - **How:** BrowserWindow.setBackgroundMaterial('mica' | 'acrylic') (electron.d.ts:6015, win32, Windows 11 22H2 and up) with see-through page areas; BrowserWindow.getAccentColor (5471, win32; it returns a colour only when the window has one of its own, otherwise true or false, 5458-5471) and the systemPreferences 'accent-color-changed' event (13955, win32 and linux, which carries the new colour), not systemPreferences.getAccentColor (14045, documented macOS only in 42); nativeTheme.themeSource (10075) set to 'light' or 'dark' for Day and Night and left 'system' for Auto; touches src/main/app/window.ts, src/main/ipc/appearance.ts and src/renderer/src/styles/glass.css.
-- **Risk:** The three parts are separate decisions with entries of their own; Mica only shows through see-through areas that the app's own glass layers now cover, a Windows accent colour can fail the palettes' contrast checks, and themeSource must stay 'system' under Auto because the app follows Windows by reading nativeTheme.shouldUseDarkColors (src/main/ipc/appearance.ts:24).
+- **Risk:** The three parts are separate decisions with entries of their own, and DEC-W12 decides whether any is taken; Mica only shows through see-through areas that the app's own glass layers now cover, a Windows accent colour can fail the palettes' contrast checks, and themeSource must stay 'system' under Auto because the app follows Windows by reading nativeTheme.shouldUseDarkColors (src/main/ipc/appearance.ts:24).
 - **Sources:** node_modules/electron/electron.d.ts:6003-6015 (setBackgroundMaterial, Windows 11 22H2 and up) · node_modules/electron/electron.d.ts:5471, 13955, 14045 (accent colour: win32 calls; systemPreferences.getAccentColor documented macOS only) · node_modules/electron/electron.d.ts:10040-10075 (themeSource: context menus on Windows follow it)
 - **Research items:** parity-45
 
@@ -457,6 +458,7 @@ On a laptop with HDR switched on, a very bright HDR photo would be shown at norm
 
 - **In AETERNA:** Pictures and document previews, if the app ever shows them; today only the avatar can hold a picture and no screen passes it one.
 - **Needs:** an HDR display with HDR switched on in Windows · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: nothing in src sets dynamic-range-limit; the one image element is the avatar's (src/renderer/src/components/ui/Avatar.tsx:37), and every screen that uses the avatar passes no picture (for example src/renderer/src/components/layout/Sidebar.tsx:83).
 - **How:** CSS dynamic-range-limit: standard (Chrome 136; CSSDynamicRangeLimit stable in Chromium 148) on img and preview elements, starting with the avatar (src/renderer/src/components/ui/Avatar.tsx:37).
 - **Risk:** Nothing to guard today, so the gain is tiny until the app shows pictures.
 - **Sources:** https://chromestatus.com/feature/5146250411769856 (updated 25 Mar 2025; on by default from 136) · https://developer.chrome.com/release-notes/136 (29 Apr 2025) · https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/third_party/blink/renderer/platform/runtime_enabled_features.json5 (CSSDynamicRangeLimit stable)
@@ -472,6 +474,7 @@ On an HDR screen a highlight could glow brighter than white. The app's engine ca
 
 - **In AETERNA:** Would have applied to status highlights on any screen; nothing in the app needs it.
 - **Needs:** an HDR display · Windows 10 22H2 or Windows 11 with HDR on · works unsigned · new parts: none (no engine support)
+- **Today:** No: no stylesheet in src/renderer/src/styles, nor src/renderer/index.html, uses rec2100, color-hdr or a dynamic-range query, the renderer draws no canvas, and the only Chromium switch the app sets is the language (src/main/index.ts:173).
 - **How:** Would need color(rec2100-pq ...), color(rec2100-linear ...) or color-hdr() in CSS, or an HDR canvas; Chromium 148 rejects all three colour notations, and its CanvasHDR is still experimental.
-- **Sources:** scratch/win-research/web/probe-deny.json (all three notations rejected) · https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/third_party/blink/renderer/platform/runtime_enabled_features.json5 (CanvasHDR experimental, line 1004)
+- **Sources:** research/probes/web/probe-deny.json (all three notations rejected) · https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/third_party/blink/renderer/platform/runtime_enabled_features.json5 (CanvasHDR experimental, line 1004)
 - **Research items:** web-34

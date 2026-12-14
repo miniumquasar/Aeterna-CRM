@@ -4,9 +4,9 @@
 
 Keeping the app quick and steady on everything from a 2018 office PC with a hard disk to a 2026 laptop: start-up, long jobs, the database, battery and measuring.
 
-31 entries: 19 can build now, 7 needs your ruling, 3 needs new parts, 2 needs special hardware. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
+32 entries: 20 can build now, 7 needs your ruling, 3 needs new parts, 2 needs special hardware. The index and the meaning of each field are in [`CATALOGUE.md`](CATALOGUE.md).
 
-## Can build now (19)
+## Can build now (20)
 
 ### W-146 A lighter count-up for the Home figures
 
@@ -44,9 +44,10 @@ A change that makes the app freeze or stutter is caught before a release instead
 
 - **In AETERNA:** The automated smoke run that starts the built app before a release.
 - **Needs:** none (runs on the Linux runner, and could run on the Windows build machine) · none · works unsigned · no new parts
+- **Today:** Partly: the smoke run fails a screen still loading after 8 seconds (e2e/smoke.mjs:209-211) and a test fails a list or summary read over 200 ms on the main thread (tests/main/performance.test.ts:24, 114), but nothing in e2e, tests or src uses a PerformanceObserver or measures the window's long frames.
 - **How:** In the smoke run (e2e/), a PerformanceObserver for 'long-animation-frame' and 'event' (durationThreshold 16) adds up PerformanceLongAnimationFrameTiming.blockingDuration and fails past a budget; it counts blocking time, not the number of long frames, because software drawing on the Linux runner gives 70-111 ms frames with zero blocking, while a 120 ms busy task gives 70 ms of blocking.
 - **Risk:** Only frames over 50 ms are reported, so smaller drops at 60 to 240 Hz still need a real PC, and the runner's figures are not Windows figures.
-- **Sources:** https://developer.chrome.com/docs/web-platform/long-animation-frames (undated; shipped in Chrome 123) · scratchpad win-research/motion/probe/result3.json (probe in Electron 42.11.18) · Mac repository src/renderer/src/lib/long-frames.ts (a development-only log, P9.74p)
+- **Sources:** https://developer.chrome.com/docs/web-platform/long-animation-frames (undated; shipped in Chrome 123) · research/probes/motion/probe/result3.json (probe in Electron 42.11.18) · Mac repository src/renderer/src/lib/long-frames.ts (a development-only log, P9.74p)
 - **Research items:** motion-7
 
 ### W-149 Background jobs that give way to other programs
@@ -57,6 +58,7 @@ While a backup or import runs in its own helper process, other programs and the 
 
 - **In AETERNA:** The backup, restore checks and workbook import, once they run in a separate helper process.
 - **Needs:** any Windows PC (more cores, more gain) · Windows 10 22H2 or later · works unsigned · new parts: none (needs the helper-process change first)
+- **Today:** No: the backup (makeBackup, src/main/backup/create.ts:253) and the workbook import (src/main/import/pipeline.ts:82-107) run in the main process, and nothing in src starts a utilityProcess or calls os.setPriority or os.availableParallelism.
 - **How:** After the separate-process change, os.setPriority(utilityProcess.pid, os.constants.priority.PRIORITY_BELOW_NORMAL) (Windows' BELOW_NORMAL_PRIORITY_CLASS) and size any pool from os.availableParallelism() minus one, capped at a few workers (one on a two-core PC).
 - **Risk:** Windows sets priority for a whole process, so it suits only a separate helper process (lowering the main process would slow the window too), and it waits for that change.
 - **Sources:** https://nodejs.org/docs/latest-v24.x/api/os.html (read 13 Dec 2026) · https://learn.microsoft.com/en-us/windows/win32/procthread/quality-of-service (updated 9 Dec 2025)
@@ -84,6 +86,7 @@ When the backup folder is on a sleeping USB disk, an unreachable network share o
 
 - **In AETERNA:** The search for backups missing from the Backups list, which runs with the five-minute backup check.
 - **Needs:** any Windows PC (matters with a backup folder on a USB disk, a network share or a cloud folder) · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: the search for stray backups checks each folder with existsSync and readdirSync, which block the main process (src/main/backup/service.ts:644-645, src/main/backup/store.ts:95-103), and it runs in the backup job every five minutes (src/main/ipc/backup.ts:158, :208).
 - **How:** Replace existsSync and readdirSync in adoptStrayBackups (src/main/backup/service.ts:636-656) and backupFilesIn (src/main/backup/store.ts:95-103) with fs.promises.access and fs.promises.readdir, and run the search at start-up and then hourly instead of on every dailyTick (src/main/ipc/backup.ts:153-163); three files, one task.
 - **Risk:** How long the blocking calls stall on a sleeping disk was not measured, so the gain is unproven, and it must not duplicate block 9E's larger change (every cloud-folder read off the main thread, docs/07_Onboarding_Corrections.md:3618), which waits for the owner under OD-113.
 - **Sources:** src/main/ipc/backup.ts:153-163 (at 575f8d6) · src/main/backup/service.ts:636-656 and src/main/backup/store.ts:95-103 (at 575f8d6) · docs/07_Onboarding_Corrections.md:3618
@@ -97,6 +100,7 @@ The window would keep answering while the app checks the database before its hou
 
 - **In AETERNA:** The HMRC sync's safety check, the backup's check of its copy and the restore's full check.
 - **Needs:** any Windows PC · any supported Windows · works unsigned · no new parts
+- **Today:** No: the HMRC sync's checks (src/main/integrations/hmrc/sync/service.ts:374-377), the backup's check of its copy (src/main/backup/create.ts:274) and the integrity checks when testing or restoring a backup (src/main/backup/restore.ts:156, 346) all run in the main process; nothing in src/main starts a worker thread.
 - **How:** Run PRAGMA quick_check, foreign_key_check and integrity_check on a second keyed connection inside a node:worker_threads Worker (better-sqlite3-multiple-ciphers supports worker threads, one connection each; the key passed in memory only) at src/main/integrations/hmrc/sync/service.ts:373-377 (hourly, only when HMRC is connected and after the read-only and lease checks, 1510-1521), src/main/backup/create.ts:274, src/main/backup/database-copy.ts:57 and src/main/backup/restore.ts:156 and 346; the start-up check (src/main/db/connection.ts:299) runs before the window opens (src/main/index.ts:455-485), so it stays.
 - **Risk:** On a network folder (no WAL) a second connection's check holds a read lock, so saves wait up to the 5-second busy timeout, the database module inside a worker must first be proved on Windows, and whether a worker can be stopped mid-query is unknown.
 - **Sources:** https://github.com/WiseLibs/better-sqlite3/blob/master/docs/threads.md (undated; fetched 13 Dec 2026) · src/main/integrations/hmrc/sync/service.ts:373-377, 1510-1521 · <https://www.electronjs.org/docs/latest/tutorial/performance>
@@ -138,6 +142,7 @@ Lists and searches would stay quick as the practice's records grow over the year
 
 - **In AETERNA:** Every list, search and report that reads the encrypted database.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: applyConnectionPragmas sets only busy_timeout, the journal mode, foreign_keys and synchronous (src/main/db/connection.ts:82-88), and nothing in src runs PRAGMA optimize or ANALYZE.
 - **How:** Run PRAGMA optimize=0x10002 when each connection opens (applyConnectionPragmas, src/main/db/connection.ts:82-88), PRAGMA optimize every few hours in a long session and again after migrations; PRAGMA analysis_limit is not needed because the bundled SQLite 3.53.2 limits the work itself (since 3.46.0); STAT4 is built in (node_modules/better-sqlite3-multiple-ciphers/deps/defines.gypi:30).
 - **Risk:** It writes statistics into the database, so on a network folder it may run only while this PC holds the lease and never in the shutdown handler; connection.ts is also changed by the open fix/key-and-temp-store branch, and the gain is unmeasured.
 - **Sources:** https://www.sqlite.org/pragma.html#pragma_optimize (read 13 Dec 2026) · node_modules/better-sqlite3-multiple-ciphers/deps/defines.gypi:30 (STAT4) · src/main/db/connection.ts:82-88 (at 575f8d6)
@@ -154,7 +159,7 @@ Nothing visible: the app keeps opening as fast as today, while richer movement s
 - **Today:** Partly: framer-motion 11.18.2 is installed, but only its MotionConfig (about 4,000 bytes) is used (src/renderer/src/theme/ThemeProvider.tsx:10, 75); the entry bundle is 753,521 of 768,000 bytes.
 - **How:** Shell movement uses CSS, the Web Animations API and view transitions; framer-motion's m with LazyMotion (domAnimation or domMax) is imported by dynamic import() only inside lazily loaded screens, never from the package root (a 373 KB chunk) or as its motion component; scripts/release/bundle-budget.mjs already fails a build that passes the 768,000-byte entry budget.
 - **Risk:** A single motion component imported by the shell (LazyMotion with m is about 49,900 bytes unminified) would break the entry budget, which has 14,479 bytes of room.
-- **Sources:** scratchpad win-research/motion/size/result.txt (measured with esbuild 0.25.12, 13 Dec 2026) · scripts/release/bundle-budget.mjs (entry 753,521 of 768,000 bytes) · src/renderer/src/theme/ThemeProvider.tsx:10, 75
+- **Sources:** research/probes/motion/size/result.txt (measured with esbuild 0.25.12, 13 Dec 2026) · scripts/release/bundle-budget.mjs (entry 753,521 of 768,000 bytes) · src/renderer/src/theme/ThemeProvider.tsx:10, 75
 - **Research items:** motion-6
 
 ### W-157 Load spreadsheet and email code only when needed
@@ -165,7 +170,8 @@ The app may open a little sooner, most on a PC with a hard disk or a busy antivi
 
 - **In AETERNA:** Start-up, and the first workbook import or email of a session.
 - **Needs:** any Windows PC (helps most on a spinning disk) · any supported Windows · works unsigned · no new parts
-- **How:** Replace the top-level imports of exceljs (src/main/import/core/xlsx.ts:11) and nodemailer (src/main/email/transports.ts:14) with await import() at first use, so electron-vite (Rollup) splits them out of out/main/index.js, which today loads both at every start (lines 37-38); compare the step times in the start-up log (src/main/startup/steps.ts:71-79) before and after.
+- **Today:** No: exceljs and nodemailer are top-level imports (src/main/import/core/xlsx.ts:11, src/main/email/transports.ts:14) reached statically from handlers registered at start (src/main/ipc/import.ts:20, src/main/ipc/comms.ts:24), and nothing imports them lazily, so both load at every start.
+- **How:** Replace the top-level imports of exceljs (src/main/import/core/xlsx.ts:11) and nodemailer (src/main/email/transports.ts:14) with await import() at first use, so electron-vite (Rollup) splits them out of out/main/index.js; compare the step times in the start-up log (src/main/startup/steps.ts:71-79) before and after.
 - **Risk:** The saving on Windows is unmeasured, the first import or email then carries the load, and a library that fails to load shows up then instead of at start.
 - **Sources:** <https://www.electronjs.org/docs/latest/tutorial/performance> · src/main/import/core/xlsx.ts:11; src/main/email/transports.ts:14 · src/main/startup/steps.ts:71-79 (step timings in the start-up log)
 - **Research items:** perf-8, parity-25
@@ -178,9 +184,10 @@ A list of thousands of clients or deadlines may open and scroll about as quickly
 
 - **In AETERNA:** The shared table behind the client, deadline and other long lists.
 - **Needs:** any Windows PC · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: GlassTable draws every row it is given (src/renderer/src/components/ui/GlassTable.tsx:208), and nothing in src/renderer draws only the visible rows. Clients come 50 a page, at most 200 (src/shared/contracts/clients.ts:105-106); deadlines 500 by default (src/shared/contracts/compliance.ts:426).
 - **How:** GlassTable (src/renderer/src/components/ui/GlassTable.tsx:194-208) either draws only the rows in view (a windowing calculation or IntersectionObserver) or turns rows into CSS grid blocks with content-visibility: auto and contain-intrinsic-size: auto; on real table rows content-visibility gave no reliable gain (2,000 rows: about 150-190 ms as a table either way, 17-27 ms as grid rows with it; 5,000 rows: 458, 368 and 54 ms).
 - **Risk:** It changes the table's building blocks, so keyboard movement, the sticky header, find, printing and screen readers must all be rechecked, and how long real lists get is unknown.
-- **Sources:** scratchpad win-research/motion/probe/result.json (layout timings, Electron 42.11.18 on Linux) · src/renderer/src/components/ui/GlassTable.tsx:208 (every row drawn) · <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/content-visibility>
+- **Sources:** research/probes/motion/probe/result.json (layout timings, Electron 42.11.18 on Linux) · src/renderer/src/components/ui/GlassTable.tsx:208 (every row drawn) · <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/content-visibility>
 - **Research items:** motion-37, web-12, perf-26
 
 ### W-159 No animation work while the window is hidden
@@ -194,7 +201,7 @@ A minimised or hidden app spends nothing on movement, which saves battery and le
 - **Today:** Partly: Chromium pauses a hidden page on its own, and the Home count-up already lands its figure on a timer for this reason (src/renderer/src/lib/design/countUp.ts:96-97).
 - **How:** Chromium already stops animation frames and CSS clocks for a hidden page (measured); add a document.visibilityState and visibilitychange guard so nothing starts a transition or waits on an end event while hidden (a view transition started while hidden rejects with InvalidStateError), and a test that webPreferences.backgroundThrottling stays on in src/main/app/window.ts.
 - **Risk:** Whether a fully covered, not minimised, window counts as hidden on Windows is unsettled, since Electron's documentation says no while Chromium 148 turns covered-window detection on by default, and only a real PC shows.
-- **Sources:** scratchpad win-research/motion/probe/result.json (hidden page: no frames, no CSS time) · https://www.electronjs.org/docs/latest/api/browser-window (Page visibility; read 13 Dec 2026) · https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/ui/base/ui_base_features.cc (line 38, CalculateNativeWinOcclusion)
+- **Sources:** research/probes/motion/probe/result.json (hidden page: no frames, no CSS time) · https://www.electronjs.org/docs/latest/api/browser-window (Page visibility; read 13 Dec 2026) · https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/ui/base/ui_base_features.cc (line 38, CalculateNativeWinOcclusion)
 - **Research items:** motion-22
 
 ### W-160 Note slow, jerky moments in the log
@@ -205,6 +212,7 @@ When a screen stutters on a real office PC, the app's log would say which screen
 
 - **In AETERNA:** The app's own log and the support bundle, for every screen.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** Partly: the log notes only a page that stops responding altogether and when it answers again (src/main/app/window.ts:280-291, 381-382), and the page reports nothing to the main process but its errors, saved as crash reports (src/main/ipc/system.ts:114-121, 201-205); nothing in src uses PerformanceObserver or long-animation-frame.
 - **How:** A PerformanceObserver for 'long-animation-frame' entries (Chrome 123) in the page sends only the duration, the script's name and the current route name to the main log over one IPC channel, capped per hour; scheduler.yield (Chrome 129) can later break up the long jobs it finds.
 - **Risk:** Log durations, script names and route names only, never anything typed or a record's identifier, and cap the entries so a slow PC does not fill the log.
 - **Sources:** https://developer.chrome.com/docs/web-platform/long-animation-frames (undated; shipped in Chrome 123) · <https://developer.chrome.com/blog/loaf-has-shipped> · src/main/startup/steps.ts:70-77
@@ -232,6 +240,7 @@ A very large workbook could be imported on a 4 or 8 GB PC without the app runnin
 
 - **In AETERNA:** The workbook import's reading step.
 - **Needs:** any Windows PC (helps PCs with 4 or 8 GB of memory) · Windows 10 22H2 or later · works unsigned · new parts: none (exceljs is already a dependency)
+- **Today:** No: readWorkbook reads the whole file into one buffer, hashes it and parses it with wb.xlsx.load (src/main/import/core/xlsx.ts:43-49); nothing in src uses exceljs's streaming WorkbookReader.
 - **How:** In readWorkbook (src/main/import/core/xlsx.ts:43-49) use exceljs 4.4.0's streaming reader (new ExcelJS.stream.xlsx.WorkbookReader, iterated with for await; node_modules/exceljs/README.md:2443-2466) instead of wb.xlsx.load on the whole file, hashing the bytes as they are read.
 - **Risk:** The streaming reader exposes less of a workbook (no images) and today's code parses exactly the bytes it hashed, so the import's checks and that guarantee must be kept and tested again; worth doing only if a real workbook proves too big, and none has been measured.
 - **Sources:** node_modules/exceljs/README.md:2443-2466 (exceljs 4.4.0, Streaming XLSX Reader) · src/main/import/core/xlsx.ts:43-49 (at 575f8d6)
@@ -245,6 +254,7 @@ Typing in a search or filter box would not stutter, even on an older PC, because
 
 - **In AETERNA:** The search and filter boxes above the client, deadline and other long lists.
 - **Needs:** any Windows PC (most gain on older PCs) · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** Partly: list screens search 150 ms after the last key (useDebounced, src/renderer/src/lib/hooks.ts:55-62, used for example at src/renderer/src/screens/clients/useClientsScreen.ts:155), but nothing in src uses useDeferredValue, useTransition or startTransition.
 - **How:** React 18.3.1's useDeferredValue, or useTransition and startTransition, in the list hooks (not in the visual components), so the typed text updates first and the list's redraw can be interrupted.
 - **Risk:** Lists are already paged in the main process (clients 50 at a time, at most 200), so the gain is on the longest lists only and is unmeasured.
 - **Sources:** <https://react.dev/reference/react/useDeferredValue> · <https://react.dev/reference/react/useTransition> · package.json (react 18.3.1)
@@ -258,10 +268,25 @@ On a PC with plenty of memory, big lists and reports would read and decrypt less
 
 - **In AETERNA:** Lists, searches and reports that read pages from the encrypted database.
 - **Needs:** any Windows PC (gains on PCs with 16 GB or more) · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: applyConnectionPragmas sets only busy_timeout, journal_mode, foreign_keys and synchronous (src/main/db/connection.ts:82-88), so SQLite's built-in cache of about 16 MB stays; nothing in src sets cache_size or calls getSystemMemoryInfo.
 - **How:** Set PRAGMA cache_size in applyConnectionPragmas (src/main/db/connection.ts:82-88) from process.getSystemMemoryInfo() (electron.d.ts:26947): keep the built-in 16 MB (deps/defines.gypi:13) below 16 GB of memory and raise it in fixed steps above; mmap_size is no alternative because this build never memory-maps an encrypted database (deps/sqlite3/sqlite3.c:60803).
 - **Risk:** The app holds more memory for a gain nobody has measured, and connection.ts is also changed by the open fix/key-and-temp-store branch.
 - **Sources:** https://www.sqlite.org/pragma.html#pragma_cache_size (read 13 Dec 2026) · node_modules/better-sqlite3-multiple-ciphers/deps/defines.gypi:13 · node_modules/electron/electron.d.ts:26947 (getSystemMemoryInfo)
 - **Research items:** perf-22
+
+### W-366 Fresh status when the window comes back to the front
+
+**Can build now** · every supported PC · leaves today's app as it is · small job · confidence high · on the Mac: M-072 (built on the Mac as P9.71j), M-057 (its unlock half)
+
+When someone clicks back into AETERNA after working in other programs, or unlocks Windows, the app checks at once that it still holds the shared data folder and reads the database's health and start-up notices again, so a window left open for days shows what is true now. At most once a minute; nothing else changes.
+
+- **In AETERNA:** The status banner and the network folder's claim (the lease), on every screen.
+- **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: the main process listens only for 'resume', to re-check a network folder's lease on waking from sleep (src/main/index.ts:493-495); nothing listens for the window coming back to the front or for Windows unlocking, and the renderer's refetchOnWindowFocus is off (src/renderer/src/App.tsx:55). Home and the bell refresh every five minutes (src/renderer/src/screens/home/useHomeScreen.ts:241; src/renderer/src/components/notifications/useNotificationBell.ts:85).
+- **How:** In the main process, listen for the main window's 'focus' event (BrowserWindow, electron.d.ts:4355) and powerMonitor 'unlock-screen' (electron.d.ts:10988, darwin and win32); at most once a minute run the strict lease check that waking from sleep already runs (strictLeaseCheckNow, src/main/index.ts:149 and 489-495) and emit 'system.statusChanged' (as src/main/ipc/system.ts:131 does), which makes the banner read again. The Mac's P9.71j (Aeterna-CRM-MAC's src/main/app/app-active.ts, 'did-become-active', which Windows lacks) is the model, with its once-a-minute limit and an injected clock so a test drives it under vitest with the platform stubbed as win32. The renderer's refetchOnWindowFocus stays off (src/renderer/src/App.tsx:55): only the banner and the lease are refreshed, not every list. This is the half of research item parity-14 ('fresh when back') that was left out when parity-14 was folded into W-153.
+- **Risk:** Focus comes often (every click back from another program), so the once-a-minute limit matters; refreshing on unlock changes nothing at lock, which DEC-W8 keeps as it is. A lease found lost closes the data, as waking from sleep already does.
+- **Sources:** node_modules/electron/electron.d.ts:4355 (BrowserWindow 'focus') · node_modules/electron/electron.d.ts:10984-10988 (powerMonitor 'unlock-screen', darwin and win32) · src/main/index.ts:149, 489-495 · src/renderer/src/App.tsx:55 · Aeterna-CRM-MAC: src/main/app/app-active.ts (P9.71j) · research/13-parity.json parity-f20 and parity-14; mac-parity.json M-072, M-057
+- **Research items:** parity-f20
 
 ## Needs your ruling (7)
 
@@ -287,6 +312,7 @@ On a laptop running on battery, an opt-in setting would let the app put off heav
 
 - **In AETERNA:** The background jobs: the HMRC check, the Companies House watch and the scheduled backup.
 - **Needs:** a laptop or tablet with a battery, or a desktop on a USB UPS that Windows sees as a battery · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: the job runner's one check before a run is the network folder's lease (src/main/jobs.ts:63-74; src/main/index.ts:490-491), and powerMonitor is used only for waking from sleep (src/main/index.ts:493, src/main/ipc/hmrc.ts:1693); nothing in src reads isOnBatteryPower or listens for on-battery or on-ac.
 - **How:** A battery check beside mayRunNow in src/main/jobs.ts (63-74, used by intervalJob at 81-112) for the backup tick, and the same check in the HMRC sync's and the Companies House watch's own schedules (src/main/ipc/hmrc.ts:2049, src/main/ipc/integrations.ts:182): ask powerMonitor.isOnBatteryPower() (electron.d.ts:11078) before a job marked as able to wait, release it on 'on-ac' (10846) and cap the delay; 'on-battery' (10868) is typed macOS-only in Electron 42 but Electron's documentation and source send it on Windows, so prove it on a laptop; ignore the battery in a Remote Desktop or Azure Virtual Desktop session (process.env.SESSIONNAME, untested there); 'speed-limit-change' (10925, darwin,win32) as an optional extra signal; a switch in Settings; messages worded for a desktop on a UPS too, and a guide line asking for Windows' 'Critical battery action' to be Shut down or Hibernate, not Sleep.
 - **Risk:** A held backup or deadline check trades safety for battery, so the delay must be capped and the owner must say which jobs may wait (the Mac's same question is open under OD-143); in Azure Virtual Desktop and Windows 365 the battery reported is the user's own laptop's, and Windows 11's Energy Saver cannot be read without native code.
 - **Sources:** node_modules/electron/electron.d.ts:10846, 10868, 11078 (Electron 42.11.18) · https://www.electronjs.org/docs/latest/api/power-monitor (undated, read 13 Dec 2026; lists 'on-battery' for macOS and Windows) · https://learn.microsoft.com/en-us/azure/virtual-desktop/redirection-remote-desktop-protocol (updated 17 Nov 2026: battery redirected from the local device, automatic)
@@ -300,6 +326,7 @@ Search results may appear at once even with many thousands of clients and notes,
 
 - **In AETERNA:** Client search and the other searches that match words across records.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · new parts: none (a schema migration)
+- **Today:** No: client search scores every client row in JavaScript (src/main/records/clients/list.ts:234-243, 392-400), and the deadline, task, WIP, invoice and receipt lists run instr(aeterna_words(...)) on every row (src/main/db/sql.ts:123-130); no migration creates an FTS table.
 - **How:** A new migration adds an FTS5 virtual table (SQLITE_ENABLE_FTS5 is built in, deps/defines.gypi:24) over the fields wordsMatchSql searches with instr(aeterna_words(...)) (src/main/db/sql.ts:123-130), kept in step by triggers or by the services, described in docs/05_Schema.md and src/shared/contracts/import-dictionary.ts; FTS5's trigram tokenizer if parts of words must still match.
 - **Risk:** A schema change under the migration rules that can change which records a search finds; today's matching function is direct-only so triggers cannot call it (src/main/db/connection.ts:90-101), the index holds client text (inside the encrypted file), and today's search time on real data is unmeasured.
 - **Sources:** src/main/db/sql.ts:123-130 (at 575f8d6) · node_modules/better-sqlite3-multiple-ciphers/deps/defines.gypi:24 (FTS5 enabled) · https://www.sqlite.org/fts5.html (undated; not re-read in this research)
@@ -313,6 +340,7 @@ On mains power, a backup, restore, workbook import or HMRC run would not be cut 
 
 - **In AETERNA:** The backup, restore, workbook import and HMRC runs, with nothing new on screen.
 - **Needs:** any Windows PC · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: nothing in src calls powerSaveBlocker and src/main/system has no keep-awake helper, so a backup (src/main/backup/service.ts:398-413), restore, workbook import or HMRC run does nothing to stop Windows sleeping part-way.
 - **How:** powerSaveBlocker.start('prevent-app-suspension') (electron.d.ts:11110) when a job starts and powerSaveBlocker.stop(id) (11116) in a finally step, isStarted (11094) in tests; Windows receives a PowerRequestExecutionRequired request (Chromium 148 services/device/wake_lock/power_save_blocker/power_save_blocker_win.cc:110); a small helper like the Mac's src/main/system/keep-awake.ts, hung on src/main/backup/service.ts:413, src/main/ipc/backup.ts:76 and the import runner.
 - **Risk:** It touches sleep, where the Mac ruling OD-139 (a) said nothing new (the Mac built it anyway as changing nothing at lock or lid close; for Windows, DEC-W8), and Microsoft's pages differ on whether a lid close ends the hold on Modern Standby laptops, while on battery Windows ends it five minutes after the sleep timer, so the hold must always be released and jobs must survive an interruption.
 - **Sources:** node_modules/electron/electron.d.ts:11094-11116 (powerSaveBlocker) · https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-powersetrequest (2025-07-01: requests end at a user-initiated sleep; on Modern Standby on battery, five minutes after the sleep timeout) · https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/prepare-software-for-modern-standby (2024-06-25: requests hold the first standby phase indefinitely on mains, up to five minutes on battery)
@@ -340,6 +368,7 @@ The app would stop writing and deleting a small test file in the practice's data
 
 - **In AETERNA:** The once-a-minute health check behind the data folder warning banner.
 - **Needs:** any Windows PC (most gain with the data on a network folder) · Windows 10 22H2 or later · works unsigned · no new parts
+- **Today:** No: the system.health job runs every 60 seconds (src/main/ipc/system.ts:127), and each run writes and deletes a .aeterna-health-<pid> file in the data folder unless the database's write lock is held (src/main/system/health.ts:37-46, 68-75).
 - **How:** In src/main/system/health.ts:37-46 keep the free-space (statfsSync) and write-lock checks each minute but run canWrite's writeFileSync and rmSync only at start-up, after a failed save and every 15 minutes or so; the job is intervalJob('system.health', everyMs 60_000) in src/main/ipc/system.ts:127.
 - **Risk:** The health warning is a safety feature, so a folder that turns read-only would be noticed later unless a failed save also runs the test; the trade needs the owner's yes and the saving is unmeasured.
 - **Sources:** src/main/system/health.ts:37-46 (at 575f8d6) · src/main/ipc/system.ts:127 (at 575f8d6)
@@ -353,6 +382,7 @@ On a laptop that is nearly flat and not charging, or a desktop on a USB UPS that
 
 - **In AETERNA:** The backup, restore and workbook import dialogs.
 - **Needs:** a battery: a laptop or tablet, or a USB UPS that Windows sees as a battery · Windows 10 22H2 or Windows 11 · works unsigned · no new parts
+- **Today:** No: nothing in src calls navigator.getBattery or powerMonitor.isOnBatteryPower or mentions a battery; the main process listens only for powerMonitor's 'resume' (src/main/index.ts:493, src/main/ipc/hmrc.ts:1693), and no guide mentions Windows' critical battery action.
 - **How:** navigator.getBattery() (level and charging; needs a secure context, and the aeterna:// scheme is registered secure at src/main/index.ts:179) below about 20 % and not charging, with powerMonitor.isOnBatteryPower() (electron.d.ts:11078) and 'on-ac' (10846) or 'on-battery' (10868, marked macOS only in the installed types but sent on Windows; to be proved on a PC) in the main process; battery state is ignored in a remote session; plus a guide line to set Windows' 'Critical battery action' to Shut down or Hibernate, not Sleep, for a desktop on a UPS. Holding background work on battery is a separate entry.
 - **Risk:** Nothing was tried on a laptop or a UPS, and some UPS models need their maker's own software and never show as a battery; on Azure Virtual Desktop and Windows 365 Windows passes in the person's own laptop battery, so the warning must skip a remote session, a check that is untested.
 - **Sources:** node_modules/electron/electron.d.ts:10846, 10868, 11078 · <https://chromium.googlesource.com/chromium/src/+/refs/tags/148.0.7778.280/third_party/blink/renderer/modules/battery/navigator_battery.idl> · https://learn.microsoft.com/en-us/azure/virtual-desktop/redirection-remote-desktop-protocol (2026-11-17; battery redirected into the session)
@@ -382,6 +412,7 @@ Screens and their files may load a little faster and with less memory, because t
 
 - **In AETERNA:** Loading every screen's files at start-up and on each move between screens.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · new parts: Electron 44.6.0 or later (the engine move planned under OD-141)
+- **Today:** No: the app's own handler serves the screens, protocol.handle (src/main/index.ts:182-188) calling answerAppScheme, which checks each path with resolveAppFile and reads it with net.fetch (src/main/app/window.ts:124-190); Electron 42.11.18 (package.json:57) has no protocol.registerSource.
 - **How:** Replace the app scheme's handler (answerAppScheme and resolveAppFile with net.fetch, src/main/app/window.ts:134-170) with protocol.registerSource(), experimental in Electron 44.6.0 (5 Oct 2026) and 45 and absent from electron.d.ts 42.11.18.
 - **Risk:** Experimental, so its name or behaviour may change; a replacement must keep today's check on which files may be served, and the gain was not measured.
 - **Sources:** https://www.electronjs.org/blog/electron-45-0 (21 Oct 2026; registerSource 'also in 44.6.0') · https://releases.electronjs.org/releases.json (44.6.0 dated 5 Oct 2026) · src/main/app/window.ts:134-170 (at 575f8d6)
@@ -395,6 +426,7 @@ Windows 11 can run a program's background work slowly on its power-saving proces
 
 - **In AETERNA:** The scheduled backup and overnight checks, once they run in a helper process.
 - **Needs:** any PC (most gain on processors with performance and efficiency cores) · Windows 11 · works unsigned · new parts: a native add-on or helper program
+- **Today:** No: the scheduled backup and the other background checks run as timer jobs inside the main process, not in a helper process (src/main/jobs.ts:81-105; src/main/ipc/backup.ts:208), and nothing in src calls SetProcessInformation or os.setPriority.
 - **How:** A native call to SetProcessInformation with ProcessPowerThrottling and PROCESS_POWER_THROTTLING_EXECUTION_SPEED (or SetThreadInformation) on the helper process; the stand-in without native code is os.setPriority (the lower-priority entry).
 - **Risk:** Needs native code, which the owner ruled out for the Mac (OD-135 (a); for Windows, DEC-W4), and Windows already gives a minimised or covered window's process low priority.
 - **Sources:** https://learn.microsoft.com/en-us/windows/win32/procthread/quality-of-service (updated 9 Dec 2025) · <https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation>
@@ -410,7 +442,8 @@ On a laptop with two graphics chips, the guide would show how to make the app us
 
 - **In AETERNA:** The user guide's Windows set-up advice.
 - **Needs:** a laptop with both built-in and separate graphics · Windows 10 or 11 (the Graphics settings page) · works unsigned · no new parts
-- **How:** Document Settings > System > Display > Graphics, add the app, Options, Power saving; Electron's --force_low_power_gpu and --force_high_performance_gpu switches exist, but the app should not set them blindly (today it sets only lang=en-GB, src/main/index.ts:173).
+- **Today:** No: neither docs/USER-GUIDE.md nor docs/INSTALLING.md mentions graphics chips or Windows' Graphics settings, and the app sets only the lang=en-GB switch (src/main/index.ts:173), no GPU switch.
+- **How:** Document Settings > System > Display > Graphics, add the app, Options, Power saving; Electron's --force_low_power_gpu and --force_high_performance_gpu switches exist, but the app should not set them blindly.
 - **Risk:** Which chip Chromium picks by default was not established and the saving is unmeasured, so the guide should describe the setting without promising a result.
 - **Sources:** https://www.electronjs.org/docs/latest/api/command-line-switches (undated, read 13 Dec 2026) · https://support.microsoft.com/en-us/windows/optimizations-for-windowed-games-in-windows-11-3f006843-2c7e-4ed0-9a5e-f9389e535952 (undated)
 - **Research items:** perf-31
@@ -423,7 +456,8 @@ On a desktop plugged into a UPS, an opt-in setting may make the app finish its s
 
 - **In AETERNA:** Settings, and the database and network-folder lease when the mains fails.
 - **Needs:** a UPS connected by USB that Windows sees as a battery · Windows 10 22H2 or later · works unsigned · no new parts
-- **How:** A 'This PC is on a UPS' switch: on powerMonitor 'on-battery' (electron.d.ts:10867-10868, typed darwin but emitted on Windows by electron_api_power_monitor.cc:101-110 at v42.11.18) or isOnBatteryPower() (11078), wait a few minutes, then save, close the database and release the lease, cancelled by 'on-ac' (10846); never on a laptop and off in a Remote Desktop session; today's close-down (src/main/index.ts:532-549) runs on will-quit, which Windows shutdown skips; docs/ADMIN-GUIDE.md:160 already advises a UPS for the NAS.
+- **Today:** No: the app listens only for powerMonitor's 'resume' (src/main/index.ts:493; src/main/ipc/hmrc.ts:1693), never on-battery or on-ac; its close-down (database closed, lease released) runs on will-quit (src/main/index.ts:532-550), which Windows shutdown skips. docs/ADMIN-GUIDE.md:160 advises a UPS for the NAS only.
+- **How:** A 'This PC is on a UPS' switch: on powerMonitor 'on-battery' (electron.d.ts:10867-10868, typed darwin but emitted on Windows by electron_api_power_monitor.cc:101-110 at v42.11.18) or isOnBatteryPower() (11078), wait a few minutes, then save, close the database and release the lease, cancelled by 'on-ac' (10846); never on a laptop and off in a Remote Desktop session.
 - **Risk:** Settled across this research: a desktop on a USB UPS reports battery power during a power cut, but some makers' own software takes over and nothing was tried on a real UPS, so a Windows PC with one must prove it; laptops must never use this rule, and in a hosted desktop the battery state is the user's own device's.
 - **Sources:** https://raw.githubusercontent.com/electron/electron/v42.11.18/shell/browser/api/electron_api_power_monitor.cc (lines 101-110, read 13 Dec 2026) · https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/system-power-policy (updated 18 Jul 2025: 'DC (battery or UPS)') · https://learn.microsoft.com/en-us/azure/virtual-desktop/redirection-remote-desktop-protocol (updated 17 Nov 2026)
 - **Research items:** gapB-20

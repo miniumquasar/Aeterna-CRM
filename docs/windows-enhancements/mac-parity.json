@@ -340,7 +340,7 @@
   {
    "what": "M-057 Close cleanly at shutdown, refresh on unlock",
    "class": "windows-equivalent",
-   "found": "W-347 would close the database and remove opened copies when Windows shuts down or signs out; today Windows ends the app before its clean close runs. Refreshing on unlock has no Windows entry: nothing listens for an unlock, waking from sleep only re-checks a network folder's lease (src/main/index.ts:493) and stops an HMRC look in progress (src/main/ipc/hmrc.ts:1693), and Home and the bell refresh on a five-minute timer. Windows: W-347.",
+   "found": "W-347 would close the database and remove opened copies when Windows shuts down or signs out; today Windows ends the app before its clean close runs. Refreshing on unlock is W-366 (added on review, 14 Dec 2026, pass 368); until then it had no Windows entry: nothing listens for an unlock, waking from sleep only re-checks a network folder's lease (src/main/index.ts:493) and stops an HMRC look in progress (src/main/ipc/hmrc.ts:1693), and Home and the bell refresh on a five-minute timer. Windows: W-347, W-366.",
    "verdict": "checked"
   },
   {
@@ -430,7 +430,7 @@
   {
    "what": "M-072 Refresh when the app returns to the front",
    "class": "windows-equivalent",
-   "found": "No Windows entry covers this. The Windows version does not refresh when its window comes back to the front (refetchOnWindowFocus is off, src/renderer/src/App.tsx:55); Home and the bell refresh every five minutes (useHomeScreen.ts:241, useNotificationBell.ts:85) and waking from sleep only re-checks a network folder's lease (src/main/index.ts:493). The BrowserWindow 'focus' event would do the Mac's job.",
+   "found": "W-366 covers this (added on review, 14 Dec 2026, pass 368; until then no Windows entry did). The Windows version does not refresh when its window comes back to the front (refetchOnWindowFocus is off, src/renderer/src/App.tsx:55); Home and the bell refresh every five minutes (useHomeScreen.ts:241, useNotificationBell.ts:85) and waking from sleep only re-checks a network folder's lease (src/main/index.ts:493). The BrowserWindow 'focus' event would do the Mac's job. Windows: W-366.",
    "verdict": "checked"
   },
   {

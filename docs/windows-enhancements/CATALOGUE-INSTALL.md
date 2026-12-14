@@ -46,6 +46,7 @@ The owner would not pay extra for an EV certificate expecting it to remove Windo
 
 - **In AETERNA:** The release guide's signing section, read when the owner decides to buy a certificate.
 - **Needs:** none · any supported Windows · works unsigned · no new parts
+- **Today:** No: the release guide still says an EV certificate removes the SmartScreen warning at once (docs/RELEASING.md:178) and calls the service Azure Trusted Signing (docs/RELEASING.md:176).
 - **How:** Edit docs/RELEASING.md:176-178: replace 'An EV certificate removes the SmartScreen warning at once' (Microsoft: EV certificates no longer bypass SmartScreen) and rename 'Azure Trusted Signing' to Artifact Signing.
 - **Risk:** Microsoft's page does not say when the rule changed.
 - **Sources:** https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation (17 Aug 2026: 'EV certificates no longer bypass SmartScreen') · https://learn.microsoft.com/en-us/azure/artifact-signing/overview (3 Aug 2026) · docs/RELEASING.md:176, 178
@@ -101,7 +102,8 @@ About 97 MB of disk space back on every PC, and nothing of the app left in a hid
 
 - **In AETERNA:** Installing, upgrading and removing the app.
 - **Needs:** none · any supported Windows · works unsigned · no new parts
-- **How:** Today nothing deletes the copy on upgrade or uninstall and docs/ never mentions the folder. In build/installer.nsh's customInstall and customUnInstall macros, delete $LOCALAPPDATA\aeterna-crm-updater\installer.exe and its folder, which electron-builder's NSIS script copies there on every install for an updater the app does not use (app-builder-lib templates/nsis/include/installer.nsh:93; NsisTarget.js:519; appInfo.js:126-128).
+- **Today:** No: build/installer.nsh has no customInstall macro, and its customUnInstall removes only the data folder when the person ticks it (build/installer.nsh:59-72), so nothing deletes the installer copy in %LOCALAPPDATA%\aeterna-crm-updater; only the Windows research in docs/ names that folder.
+- **How:** In build/installer.nsh's customInstall and customUnInstall macros, delete $LOCALAPPDATA\aeterna-crm-updater\installer.exe and its folder, which electron-builder's NSIS script copies there on every install for an updater the app does not use (app-builder-lib templates/nsis/include/installer.nsh:93; NsisTarget.js:519; appInfo.js:126-128).
 - **Risk:** Read from the installer's script, not seen on a real PC (release checklist item 10, docs/RELEASING.md:142, would show it); a winget listing may depend on it, and a self-updater, if ever switched on, expects this folder.
 - **Sources:** node_modules/app-builder-lib/templates/nsis/include/installer.nsh:84-96 · node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js:519 · node_modules/app-builder-lib/out/appInfo.js:126-128
 - **Research items:** deploy-13
@@ -110,7 +112,7 @@ About 97 MB of disk space back on every PC, and nothing of the app left in a hid
 
 ### W-303 A 'Check for updates' button, nothing more
 
-**Needs your ruling** · every supported PC · off until switched on in Settings · medium job · confidence high
+**Needs your ruling** · every supported PC · changes what every Windows user sees · medium job · confidence high
 
 One click in About would say 'You have the latest version' or 'Version X is out', with a link to the download page. Nothing downloads or installs by itself, and nothing is checked unless the button is pressed.
 
@@ -118,13 +120,13 @@ One click in About would say 'You have the latest version' or 'Version X is out'
 - **Needs:** none · Windows 10 22H2 or later · works unsigned · new parts: none in the app; one static version file on the vendor's website
 - **Today:** Partly: Help, Download page opens the vendor's download page in the browser and makes no request (src/main/release/menu-template.ts:92); nothing compares versions, publish is null (electron-builder.yml:77) and docs/01_PRD.md:685 lists an update feed as not present.
 - **How:** On the button only: net.fetch (electron.d.ts:10197) of one small version file on the vendor's site, compared with app.getVersion (1369), then shell.openExternal (13849) to the download page (src/shared/product.ts:17); a new destination in the allow-list in src/main/app/egress.ts, policed by tests/main/egress.test.ts.
-- **Risk:** The app is sold as offline, and each press would tell the vendor's web server the PC's internet address, the time and the app version (no client data), so it must never run by itself and must fail quietly offline or behind a proxy; a reminder based on the build's age, with no network at all, is a separate choice, and the Mac catalogue put the fuller idea, updates from inside the app (M-194), at 'not now'.
+- **Risk:** The app is sold as offline, and each press would tell the vendor's web server the PC's internet address, the time and the app version (no client data), so it must never run by itself and must fail quietly offline or behind a proxy; a reminder based on the build's age, with no network at all, is a separate choice (W-310), and the Mac catalogue put the fuller idea, updates from inside the app (M-194), at 'not now'. This is DEC-W9 (b).
 - **Sources:** node_modules/electron/electron.d.ts:10197, 1369, 13849 · https://www.gov.uk/government/publications/basic-paye-tools-user-guide/basic-paye-tools-user-guide (updated 21 Jul 2026: 'Check now') · https://kb.taxcalc.com/2149 (23 Oct 2024: F9 checks for updates)
 - **Research items:** deploy-9, exemplars-14
 
 ### W-304 Go back a version, guided
 
-**Needs your ruling** · every supported PC · off until switched on in Settings · medium job · confidence high
+**Needs your ruling** · every supported PC · changes what every Windows user sees · medium job · confidence high
 
 If a new version misbehaves and the older one is reinstalled, a plain screen would offer to put the data back as it was before the upgrade, using the safety copy the app already makes, and say clearly what would be lost.
 
@@ -186,6 +188,7 @@ A firm's IT person could install or upgrade the app with one standard Windows co
 
 - **In AETERNA:** Releasing: a small description file for each version, pointing at the installer on the vendor's own website.
 - **Needs:** any Windows PC · Windows 10 22H2 or later with winget (winget's own minimum not re-checked) · unknown: Microsoft states no signing rule, but its antivirus and URL-reputation tests may treat an unsigned installer worse · new parts: none in the app; a fixed HTTPS download address on the vendor's own site, with no redirect
+- **Today:** No: a release is the installer and its SHA-256 put on the vendor's download page by hand (docs/RELEASING.md:3, 165); no winget manifest exists, and winget is mentioned only in docs/windows-enhancements, not in docs/RELEASING.md or scripts.
 - **How:** A winget manifest (PackageIdentifier, InstallerUrl, InstallerSha256, Scope user, silent switch /S) checked with winget validate and submitted as a pull request to github.com/microsoft/winget-pkgs at every release; no app code changes, one more step in docs/RELEASING.md.
 - **Risk:** Microsoft may refuse any submission, and its tests require the app to install and uninstall correctly for both administrators and standard users and fail a package whose uninstall does not clean up completely, while this app deliberately keeps the practice's data, a licence marker in HKCU (src/main/licence/store.ts:220) and today a 97 MB updater copy (research item deploy-13), so the listing may need deploy-13 fixed and the kept data explained; a manifest not renewed at each release offers an old version.
 - **Sources:** https://learn.microsoft.com/en-us/windows/package-manager/package/repository (updated 14 Jul 2026, re-read 13 Dec 2026) · src/main/licence/store.ts:220 · docs/INSTALLING.md:66
@@ -215,7 +218,7 @@ When the installed version is older than a set age, the app says so about once a
 - **Needs:** any Windows PC · Windows 10 22H2 or later · works unsigned · no new parts
 - **Today:** Partly: the Help menu's Download page entry opens the vendor's download page (src/main/release/menu-template.ts:92); there is no age check, reminder or build-date constant in src/, and updates are a manual full installer (docs/01_PRD.md:664).
 - **How:** A build date written in at build time (a define in electron.vite.config.ts), compared with today's date at start-up in the main process, with the last reminder's date kept in the app's settings; app.getVersion (electron.d.ts:1369); no network call and no update feed.
-- **Risk:** A PC with a wrong clock reminds early or never, and it must only remind, never block: Teams blocks clients over three months old, which would be wrong for an app that works offline.
+- **Risk:** A PC with a wrong clock reminds early or never, and it must only remind, never block: Teams blocks clients over three months old, which would be wrong for an app that works offline. It can sit beside DEC-W9 (a) or (b).
 - **Sources:** microsoft/vscode src/vs/platform/update/common/update.config.contribution.ts:129-136 (reminds once a build is two months old, at most once a month) · https://learn.microsoft.com/en-us/microsoftteams/teams-client-update (updated 9 Dec 2026) · src/main/release/menu-template.ts:92
 - **Research items:** exemplars-6
 
@@ -255,7 +258,7 @@ A firm's IT could prove the installer they downloaded is exactly the one the ven
 
 - **In AETERNA:** Releasing: the SHA256SUMS.txt list that already comes with each installer would carry the vendor's signature.
 - **Needs:** any Windows PC · any supported Windows · works unsigned · new parts: a second offline signing key for the owner to keep; how IT checks the signature on a stock Windows PC without an extra tool is not settled
-- **Today:** Partly: SHA256SUMS.txt is produced for each release (package.json:29; .github/workflows/build.yml:180-193) and the install guide shows how to check it with Get-FileHash (docs/INSTALLING.md:11-19); signing it, with build provenance, is a parked row waiting for a certificate (docs/06_Plan.md:17665).
+- **Today:** Partly: SHA256SUMS.txt is produced for each release (package.json:29; .github/workflows/build.yml:180-193) and the install guide shows how to check it with Get-FileHash (docs/INSTALLING.md:11-19); signing it, with build provenance, is a row in the plan's *Outside this plan's sequence*, blocked on a signing certificate (docs/06_Plan.md:17665).
 - **How:** Sign release/SHA256SUMS.txt (written by scripts/release/checksums.mjs; package.json:29; .github/workflows/build.yml:180-181) with a detached Ed25519 signature from a key kept offline like the licence key (Node's own crypto, as src/main/licence/ed25519.ts already uses), publish the public key away from the download page, and add a checking step beside Get-FileHash in docs/INSTALLING.md:11-19.
 - **Risk:** Once the installer itself is signed this adds little for most buyers, provenance records from a build service sit awkwardly with the owner's local-only builds (OD-131), and builds are not reproducible (docs/RELEASING.md:68), so only the vendor's own list can vouch for a file.
 - **Sources:** docs/06_Plan.md:17665 · package.json:29; scripts/release/checksums.mjs · .github/workflows/build.yml:180-193
@@ -315,7 +318,7 @@ People could install the app from the Microsoft Store with no warning screens, a
 - **Needs:** any Windows PC · Windows 10 22H2 or later · a Microsoft Store package identity · new parts: a free Store developer account (company accounts need a D-U-N-S number or business documents); a Windows build PC, as AppX cannot be built on today's Linux build host
 - **Today:** No: one NSIS installer (electron-builder.yml:107-110); the data folder sits under AppData (src/main/app/paths.ts:139) and the licence marker in HKCU (src/main/licence/store.ts:220), both of which a package redirects.
 - **How:** electron-builder 'appx' target (26.17.0; the 'msix' target is beta in the unreleased v27) built on a Windows PC and submitted through Partner Center; the restricted capability unvirtualizedResources with desktop6:FileSystemWriteVirtualization off (or Windows 11's virtualization:ExcludedDirectories) through appx.customManifestPath so AppData is not redirected; process.windowsStore (electron.d.ts:27083) to tell the edition apart; updates from the Store only.
-- **Risk:** Windows sends a packaged app's new AppData files and registry writes to a private place deleted at uninstall while changing existing files in place, so without the restricted capability (which Microsoft may refuse at review) the practice's database, backups, licence and sealed key could split or vanish with an uninstall, and the licence check, backups, printing and the local assistant have never run packaged.
+- **Risk:** Windows sends a packaged app's new AppData files and registry writes to a private place deleted at uninstall while changing existing files in place, so without the restricted capability (which Microsoft may refuse at review) the practice's database, backups, licence and sealed key could split or vanish with an uninstall, and the licence check, backups, printing and the local assistant have never run packaged. This is DEC-W10 (b).
 - **Sources:** https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes (updated 12 Oct 2026) · https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization (updated 28 Jan 2026) · https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options (updated 10 Nov 2026)
 - **Research items:** news2026-10, electron-40, deploy-41, exemplars-31, complaints-31
 
@@ -327,8 +330,9 @@ People could find and install the app from the Microsoft Store, and an install f
 
 - **In AETERNA:** Installing and releasing: a Store page that points at the same installer on the vendor's website, resubmitted at every version.
 - **Needs:** any Windows PC · Windows 10 22H2 or later · installer and every program file signed by a Trusted Root Program authority, and a Store account · new parts: a free Company developer account (a sole trader counts; a D-U-N-S number or business documents, a work email on the firm's own domain, 2 to 5 business days' review)
+- **Today:** No: the build makes one x64 NSIS installer, unsigned until a certificate is given (electron-builder.yml:107-117), nothing is published (electron-builder.yml:77), and no Store or MSIX target, Partner Center step or signExts setting is in the config, scripts or docs/RELEASING.md.
 - **How:** A Partner Center EXE/MSI app submission with a versioned HTTPS installer address that never changes, the silent switch /S and a standalone offline installer; it needs the signing entry first, with win.signExts covering every program file in the installer.
-- **Risk:** It cannot come before signing, and Microsoft's Artifact Signing page says that service's authorities are no longer in the Trusted Root Program, so an Artifact Signing signature alone may not meet the Store rule (ask Microsoft, or plan on an OV certificate); the installer's address may never change once submitted, and on the Mac a store edition was recommended against.
+- **Risk:** It cannot come before signing, and Microsoft's Artifact Signing page says that service's authorities are no longer in the Trusted Root Program, so an Artifact Signing signature alone may not meet the Store rule (ask Microsoft, or plan on an OV certificate); the installer's address may never change once submitted, and on the Mac a store edition was recommended against. This is DEC-W10 (c).
 - **Sources:** https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements (24 Aug 2026) · https://learn.microsoft.com/en-us/azure/artifact-signing/concept-certificate-management (24 Nov 2026) · https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account (29 Oct 2026)
 - **Research items:** deploy-39
 
@@ -354,8 +358,9 @@ The app would fetch a new version itself and install it when it is next closed, 
 
 - **In AETERNA:** Updating every PC in the practice, which today means running each new installer by hand.
 - **Needs:** none · Windows 10 22H2 or later · code signing first; package identity as well for the MSIX route · new parts: electron-updater (npm) or MSIX packaging, and a host for the update files
-- **How:** Either electron-updater (NsisUpdater; not installed) with electron-builder publish and a hosted latest.yml (publish: null today, electron-builder.yml:77; differentialPackage: false, :144) and win.verifyUpdateCodeSignature, or Electron's own autoUpdater with an MSIX feed (since Electron 41, electron.d.ts:21604-21622; quitAndInstall :2111) for an MSIX build (electron-builder 26.x appx target, msix target from 27.0.0-alpha.6); electron-builder v27, unreleased, adds signed update manifests and an install-at-next-start option; a new updater module in src/main and an allow-list entry in src/main/app/egress.ts.
-- **Risk:** Unsigned, the installed electron-builder 26.17.0's updater makes no publisher check and accepts any installer whose hash matches the hosted update file, so signing must come first; it would also be the app's first scheduled contact with the vendor's servers, an all-users install needs an administrator at each update, managed-installer rules do not cover self-updating apps, and on a shared database one PC updating itself locks out the others.
+- **Today:** No: electron-builder.yml writes no update feed (publish: null, electron-builder.yml:74-77; differentialPackage: false, :144), electron-updater is not in package.json, and nothing in src uses autoUpdater; each update is a full installer run by hand (docs/INSTALLING.md:44-53).
+- **How:** Either electron-updater (NsisUpdater) with electron-builder publish and a hosted latest.yml and win.verifyUpdateCodeSignature, or Electron's own autoUpdater with an MSIX feed (since Electron 41, electron.d.ts:21604-21622; quitAndInstall :2111) for an MSIX build (electron-builder 26.x appx target, msix target from 27.0.0-alpha.6); electron-builder v27, unreleased, adds signed update manifests and an install-at-next-start option; a new updater module in src/main and an allow-list entry in src/main/app/egress.ts.
+- **Risk:** Unsigned, the installed electron-builder 26.17.0's updater makes no publisher check and accepts any installer whose hash matches the hosted update file, so signing must come first; it would also be the app's first scheduled contact with the vendor's servers, an all-users install needs an administrator at each update, managed-installer rules do not cover self-updating apps, and on a shared database one PC updating itself locks out the others. This is DEC-W9 (c).
 - **Sources:** github.com/electron-userland/electron-builder, tag electron-builder@26.17.0, packages/electron-updater/src/NsisUpdater.ts:110-123 (fetched 13 Dec 2026) · https://www.electronjs.org/blog/electron-41-0 (10 Mar 2026: MSIX auto-update) · https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/configure-authorized-apps-deployed-with-a-managed-installer (17 Nov 2026)
 - **Research items:** deploy-26, electron-21, exemplars-30, news2026-38
 
@@ -367,8 +372,9 @@ Nothing visible on its own. It would let the app use Windows features that only 
 
 - **In AETERNA:** Installing: the installer would also register a small signed identity package beside the normal installation.
 - **Needs:** any Windows PC · Windows 10 2004 (build 19041) or later · a package identity, signed with a trusted certificate · new parts: a PowerShell or Windows-API registration step in the installer
+- **Today:** No: Windows gets one x64 NSIS installer, unsigned unless a certificate is supplied (electron-builder.yml:104-117), and build/installer.nsh adds only the uninstaller's data page (build/installer.nsh:17-72); nothing in electron-builder.yml, build/ or src mentions AppX, MSIX or a package identity.
 - **How:** A package with external location: a signed AppxManifest.xml with AllowExternalContent, an <msix> element in the app .exe's embedded manifest, and registration by Add-AppxPackage -ExternalLocation (per user), Add-AppxPackage -Stage plus Add-AppxProvisionedPackage (per machine) or the PackageManager API, run from build/installer.nsh.
-- **Risk:** It needs signing first and changes both the installer and the program file, and its registration step is native Windows code, which meets the owner's Mac ruling OD-135 (a) on native helpers (for Windows, DEC-W4); nothing in this part of the catalogue needs identity, so revisit it only if another entry does.
+- **Risk:** It needs signing first and changes both the installer and the program file, and its registration step is native Windows code, which meets the owner's Mac ruling OD-135 (a) on native helpers (for Windows, DEC-W4); nothing in this part of the catalogue needs identity, so revisit it only if another entry does. It gives identity without the Store, the alternative to DEC-W10 (b).
 - **Sources:** https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps-overview (3 Oct 2026) · https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps (3 Oct 2026)
 - **Research items:** deploy-40
 
@@ -382,7 +388,8 @@ On a Snapdragon or other Arm laptop, the log and the support details would recor
 
 - **In AETERNA:** The start-up log and the support details from About and help, and later the About screen.
 - **Needs:** a Windows-on-Arm PC · Windows 11 on Arm (Windows 10 on Arm emulates only 32-bit x86 apps, so today's x64 build does not run there) · works unsigned · no new parts
-- **How:** app.runningUnderARM64Translation (electron.d.ts:1985) read into RuntimeInfo in src/main/app/runtime.ts (today arch is process.arch, :21, which reads x64 under translation) and added to the support details (src/renderer/src/screens/about/support.ts:40); the on-screen notice waits for an Arm64 installer.
+- **Today:** No: RuntimeInfo's arch is process.arch (src/main/app/runtime.ts:21), which reads x64 under translation, and the support details print that (src/renderer/src/screens/about/support.ts:40); nothing in src reads app.runningUnderARM64Translation.
+- **How:** app.runningUnderARM64Translation (electron.d.ts:1985) read into RuntimeInfo in src/main/app/runtime.ts and added to the support details (src/renderer/src/screens/about/support.ts:40); the on-screen notice waits for an Arm64 installer.
 - **Risk:** Only an Arm PC can prove it.
 - **Sources:** node_modules/electron/electron.d.ts:1985 · https://learn.microsoft.com/en-us/windows/arm/apps-on-arm-x86-emulation (updated 2025-11-07: Windows 10 on Arm emulates x86 apps only) · src/main/app/runtime.ts:21
 - **Research items:** hardware-19

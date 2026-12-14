@@ -1,0 +1,488 @@
+{
+ "versions": {
+  "electron": "42.11.18",
+  "chrome": "148.0.7778.280",
+  "node": "24.19.0",
+  "v8": "14.8.178.38-electron.0"
+ },
+ "platform": "linux",
+ "animationSettings": {
+  "shouldRenderRichAnimation": true,
+  "scrollAnimationsEnabledBySystem": true,
+  "prefersReducedMotion": false
+ },
+ "nativeTheme": {
+  "prefersReducedTransparency": false,
+  "shouldUseDarkColors": false
+ },
+ "power": {
+  "isOnBatteryPower": false
+ },
+ "display": {
+  "displayFrequency": 0,
+  "colorDepth": 24,
+  "depthPerComponent": 8,
+  "scaleFactor": 1,
+  "size": {
+   "width": 3840,
+   "height": 2160
+  }
+ },
+ "sessionEnv": {
+  "SESSIONNAME": null
+ },
+ "gpuFeatureStatus": {
+  "2d_canvas": "unavailable_software",
+  "direct_rendering_display_compositor": "disabled_off_ok",
+  "gpu_compositing": "disabled_software",
+  "multiple_raster_threads": "enabled_on",
+  "opengl": "unavailable_off",
+  "rasterization": "unavailable_off",
+  "raw_draw": "disabled_off_ok",
+  "skia_graphite": "disabled_off",
+  "trees_in_viz": "disabled_off",
+  "video_decode": "unavailable_off",
+  "video_encode": "disabled_software",
+  "vulkan": "disabled_off",
+  "webgl": "unavailable_off",
+  "webgpu": "unavailable_software",
+  "webgpu_on_vk_via_gl_interop": "disabled_off",
+  "webnn": "disabled_off"
+ },
+ "hardwareAcceleration": true,
+ "gpuInfoBasic": {
+  "gpuDevice": [
+   {
+    "active": false,
+    "deviceId": 0,
+    "gpuPreference": 0,
+    "vendorId": 0
+   }
+  ],
+  "auxAttributes": {}
+ },
+ "renderer": {
+  "cases": {
+   "1360x860 none still": {
+    "n": 44,
+    "avg": 16.2,
+    "p50": 16.7,
+    "p95": 16.8,
+    "max": 16.8
+   },
+   "1360x860 none spinnerInPanel": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 none markerSlideInSidebar": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 none skeletonBackgroundPosition": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 none skeletonTransformSweep": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 none pageRiseIn": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 none pageFadeOnly": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 none dialogMoveScaleWithScrim": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 none dialogFadeOnlyWithScrim": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 none dialogOpenStill": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 lite still": {
+    "n": 44,
+    "avg": 16.2,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 lite spinnerInPanel": {
+    "n": 17,
+    "avg": 43.2,
+    "p50": 49.9,
+    "p95": 50.1,
+    "max": 50.1
+   },
+   "1360x860 lite markerSlideInSidebar": {
+    "n": 43,
+    "avg": 16.4,
+    "p50": 16.7,
+    "p95": 16.8,
+    "max": 16.8
+   },
+   "1360x860 lite skeletonBackgroundPosition": {
+    "n": 15,
+    "avg": 46.8,
+    "p50": 50,
+    "p95": 66.7,
+    "max": 66.7
+   },
+   "1360x860 lite skeletonTransformSweep": {
+    "n": 18,
+    "avg": 38.8,
+    "p50": 49.9,
+    "p95": 50.1,
+    "max": 50.1
+   },
+   "1360x860 lite pageRiseIn": {
+    "n": 14,
+    "avg": 50.7,
+    "p50": 50,
+    "p95": 66.7,
+    "max": 66.7
+   },
+   "1360x860 lite pageFadeOnly": {
+    "n": 14,
+    "avg": 49.8,
+    "p50": 50,
+    "p95": 66.6,
+    "max": 66.6
+   },
+   "1360x860 lite dialogMoveScaleWithScrim": {
+    "n": 13,
+    "avg": 54.6,
+    "p50": 50.1,
+    "p95": 66.7,
+    "max": 66.7
+   },
+   "1360x860 lite dialogFadeOnlyWithScrim": {
+    "n": 13,
+    "avg": 55.3,
+    "p50": 50.1,
+    "p95": 66.8,
+    "max": 66.8
+   },
+   "1360x860 lite dialogOpenStill": {
+    "n": 44,
+    "avg": 16.2,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 blur still": {
+    "n": 44,
+    "avg": 16.2,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 blur spinnerInPanel": {
+    "n": 18,
+    "avg": 39.9,
+    "p50": 49.9,
+    "p95": 50.1,
+    "max": 50.1
+   },
+   "1360x860 blur markerSlideInSidebar": {
+    "n": 43,
+    "avg": 16.4,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1360x860 blur skeletonBackgroundPosition": {
+    "n": 16,
+    "avg": 45.9,
+    "p50": 50,
+    "p95": 50.1,
+    "max": 50.1
+   },
+   "1360x860 blur skeletonTransformSweep": {
+    "n": 15,
+    "avg": 48.5,
+    "p50": 50,
+    "p95": 66.6,
+    "max": 66.6
+   },
+   "1360x860 blur pageRiseIn": {
+    "n": 15,
+    "avg": 46.1,
+    "p50": 50,
+    "p95": 66.7,
+    "max": 66.7
+   },
+   "1360x860 blur pageFadeOnly": {
+    "n": 15,
+    "avg": 48.4,
+    "p50": 50,
+    "p95": 66.7,
+    "max": 66.7
+   },
+   "1360x860 blur dialogMoveScaleWithScrim": {
+    "n": 7,
+    "avg": 107.1,
+    "p50": 116.7,
+    "p95": 133.3,
+    "max": 133.3
+   },
+   "1360x860 blur dialogFadeOnlyWithScrim": {
+    "n": 7,
+    "avg": 103.7,
+    "p50": 116.6,
+    "p95": 133.4,
+    "max": 133.4
+   },
+   "1360x860 blur dialogOpenStill": {
+    "n": 44,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 none still": {
+    "n": 44,
+    "avg": 16.2,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 none spinnerInPanel": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 none markerSlideInSidebar": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 none skeletonBackgroundPosition": {
+    "n": 40,
+    "avg": 17.4,
+    "p50": 16.7,
+    "p95": 33.3,
+    "max": 33.3
+   },
+   "1920x1080 none skeletonTransformSweep": {
+    "n": 43,
+    "avg": 16.6,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 none pageRiseIn": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 none pageFadeOnly": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.8,
+    "max": 16.8
+   },
+   "1920x1080 none dialogMoveScaleWithScrim": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 none dialogFadeOnlyWithScrim": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 none dialogOpenStill": {
+    "n": 44,
+    "avg": 15.9,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 lite still": {
+    "n": 44,
+    "avg": 16.2,
+    "p50": 16.7,
+    "p95": 16.8,
+    "max": 16.8
+   },
+   "1920x1080 lite spinnerInPanel": {
+    "n": 9,
+    "avg": 79.8,
+    "p50": 83.3,
+    "p95": 83.4,
+    "max": 83.4
+   },
+   "1920x1080 lite markerSlideInSidebar": {
+    "n": 43,
+    "avg": 16.6,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 lite skeletonBackgroundPosition": {
+    "n": 9,
+    "avg": 81.7,
+    "p50": 83.4,
+    "p95": 100,
+    "max": 100
+   },
+   "1920x1080 lite skeletonTransformSweep": {
+    "n": 10,
+    "avg": 72.7,
+    "p50": 83.3,
+    "p95": 100,
+    "max": 100
+   },
+   "1920x1080 lite pageRiseIn": {
+    "n": 9,
+    "avg": 82.3,
+    "p50": 99.9,
+    "p95": 100.1,
+    "max": 100.1
+   },
+   "1920x1080 lite pageFadeOnly": {
+    "n": 8,
+    "avg": 87.9,
+    "p50": 83.4,
+    "p95": 116.6,
+    "max": 116.6
+   },
+   "1920x1080 lite dialogMoveScaleWithScrim": {
+    "n": 9,
+    "avg": 78.8,
+    "p50": 83.3,
+    "p95": 100.1,
+    "max": 100.1
+   },
+   "1920x1080 lite dialogFadeOnlyWithScrim": {
+    "n": 9,
+    "avg": 82.3,
+    "p50": 83.4,
+    "p95": 100,
+    "max": 100
+   },
+   "1920x1080 lite dialogOpenStill": {
+    "n": 39,
+    "avg": 18.1,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 99.9
+   },
+   "1920x1080 blur still": {
+    "n": 42,
+    "avg": 17,
+    "p50": 16.7,
+    "p95": 16.8,
+    "max": 50
+   },
+   "1920x1080 blur spinnerInPanel": {
+    "n": 11,
+    "avg": 68.3,
+    "p50": 66.7,
+    "p95": 83.4,
+    "max": 83.4
+   },
+   "1920x1080 blur markerSlideInSidebar": {
+    "n": 43,
+    "avg": 16.3,
+    "p50": 16.7,
+    "p95": 16.7,
+    "max": 16.8
+   },
+   "1920x1080 blur skeletonBackgroundPosition": {
+    "n": 8,
+    "avg": 89.8,
+    "p50": 83.4,
+    "p95": 183.3,
+    "max": 183.3
+   },
+   "1920x1080 blur skeletonTransformSweep": {
+    "n": 12,
+    "avg": 62.8,
+    "p50": 83.3,
+    "p95": 100,
+    "max": 100
+   },
+   "1920x1080 blur pageRiseIn": {
+    "n": 8,
+    "avg": 86.9,
+    "p50": 100,
+    "p95": 150,
+    "max": 150
+   },
+   "1920x1080 blur pageFadeOnly": {
+    "n": 8,
+    "avg": 87.1,
+    "p50": 99.9,
+    "p95": 116.6,
+    "max": 116.6
+   },
+   "1920x1080 blur dialogMoveScaleWithScrim": {
+    "n": 4,
+    "avg": 198.9,
+    "p50": 216.6,
+    "p95": 250,
+    "max": 250
+   },
+   "1920x1080 blur dialogFadeOnlyWithScrim": {
+    "n": 5,
+    "avg": 159.2,
+    "p50": 200,
+    "p95": 250.1,
+    "max": 250.1
+   },
+   "1920x1080 blur dialogOpenStill": {
+    "n": 27,
+    "avg": 26.4,
+    "p50": 16.7,
+    "p95": 99.9,
+    "max": 183.2
+   }
+  }
+ }
+}
