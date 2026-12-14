@@ -4,7 +4,7 @@
 
 366 enhancements for the Windows version of AETERNA CRM, researched on 13 December 2026. Nothing in it is built until the owner says yes (OD-145 in `docs/06_Plan.md`). `docs/WINDOWS-ENHANCEMENTS.md` explains the research and how to carry on from it.
 
-An entry that applies to Windows an owner decision made for the Mac (OD-132, OD-133, OD-135 to OD-140) names the Windows question that meets it (*for Windows, DEC-Wn*); a ruling cited only to describe the Mac twin, under *Mac twin*, needs none. OD-142 and OD-143 have no DEC-W question: entries that cite them are chosen one by one under OD-145. OD-141, OD-142 and OD-143 have no row in this repository's plan yet: OD-141 is recorded on the unmerged branch `fix/key-and-temp-store`, OD-142 and OD-143 on `docs/mac-9i-records`, and all three in Aeterna-CRM-MAC's `docs/06_Plan.md`.
+An entry that applies to Windows an owner decision made for the Mac (OD-132, OD-133, OD-135 to OD-140) names the Windows question that meets it (*for Windows, DEC-Wn*); a ruling cited only to describe the Mac twin, under *Mac twin*, needs none. OD-143 answers no DEC-W question, and OD-142 only DEC-W1, which governs every entry: entries that cite either are chosen one by one under OD-145. OD-141, OD-142 and OD-143 have no row in this repository's plan yet: OD-141 is recorded on the unmerged branch `fix/key-and-temp-store`, OD-142 and OD-143 on `docs/mac-9i-records`, and all three in Aeterna-CRM-MAC's `docs/06_Plan.md`.
 
 ## The seven kinds of answer
 

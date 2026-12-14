@@ -4,7 +4,8 @@ AETERNA CRM: the Windows enhancement research, rendered for reading.
 
 The data in this folder is the record:
   catalogue.json   every enhancement, one per line (ids W-001 onward)
-  overview.json    the owner's request, Windows today, the PC part by part, the decisions, what cannot be done, the editors' notes and the catalogue page's link
+  overview.json    the owner's request, Windows today, the PC part by part, the decisions, what cannot be done (with the entries
+                   beside each item), the editors' notes and the catalogue page's link
   research/*.json  what each research area returned, with the second reviewer's verdict on every item and fact
   research/probes/ the probe scripts the research ran, and their output (README.md there)
 
@@ -92,6 +93,27 @@ def entry(e, tiers):
 ADDED_ON_REVIEW = {'W-366': 'pass 368'}
 
 
+def np_refs(x, cat):
+    """The catalogue entries beside a not-possible item: what it would take, and what meets the same need instead."""
+    kind = {e['id']: e['tier'] for e in cat['items']}
+    ent = x.get('entries') or {}
+    unknown = [i for i in ent.get('takes', []) + ent.get('instead', []) if i not in kind]
+    if unknown:
+        raise SystemExit(f"overview.json: {x['name']!r} names entries that are not in catalogue.json: {unknown}")
+
+    def by_kind(ids):
+        groups = {}
+        for i in ids:
+            groups.setdefault(kind[i], []).append(i)
+        return ', '.join(f"{', '.join(v)} (kind {k})" for k, v in sorted(groups.items()))
+    bits = []
+    if ent.get('takes'):
+        bits.append('what it would take, ' + by_kind(ent['takes']))
+    if ent.get('instead'):
+        bits.append('instead, ' + by_kind(ent['instead']))
+    return (' *In the catalogue:* ' + '; '.join(bits) + '.') if bits else ''
+
+
 def main_document(cat, over, lanes):
     """docs/WINDOWS-ENHANCEMENTS.md: the way in to the research."""
     items = cat['items']
@@ -167,7 +189,7 @@ def main_document(cat, over, lanes):
     L += ['## 5. What cannot be done', '']
     if over.get('notPossibleIntro'):
         L += [one_line(over['notPossibleIntro']), '']
-    L += [f"- **{one_line(x['name']).rstrip('.')}.** {one_line(x['why'])}" for x in over['notPossible']]
+    L += [f"- **{one_line(x['name']).rstrip('.')}.** {one_line(x['why'])}{np_refs(x, cat)}" for x in over['notPossible']]
     L += ['', f"[`windows-enhancements/NOT-ADOPTED.md`](windows-enhancements/NOT-ADOPTED.md) also lists the {count.get('G', 0)} catalogue entries of kind G, what the second reviewer refuted and what the researchers left out, each with its reason.", '']
 
     # 6. A first block
@@ -192,7 +214,7 @@ def main_document(cat, over, lanes):
           '- **Sources.** Microsoft\'s, Electron\'s and Chromium\'s own pages, with dates; `node_modules/electron/electron.d.ts` (Electron 42.11.18) for what Electron exposes; this repository\'s code and documents for what the app does today. '
           'A rumour or a preview is never listed as a product: each fact carries a status.',
           '- **Probes.** Where a fact rests on a probe the research ran (Electron on Linux, a page in Chromium, a check of an installer), the script and its output are kept in [`windows-enhancements/research/probes/`](windows-enhancements/research/probes/), whose README says what each one probed. '
-          'A source that reads `scratch/win-research/...` names a working file of the research session that was not kept (notes, a downloaded copy of a public page or of Electron\'s or Chromium\'s source, a browser profile); a fact resting only on one is read again before an entry relies on it. A source that names `merged/...` or `items.json` and the like names the research\'s combined working files, whose content is in `research/*.json` (`FACTS.md` says where).',
+          'A source that reads `scratch/win-research/...` names a working file of the research session that was not kept (notes, a downloaded copy of a public page or of Electron\'s or Chromium\'s source, a browser profile, or a PDF a probe printed, which the repository refuses); a fact resting only on one is read again before an entry relies on it. A source that names `merged/...` or `items.json` and the like names the research\'s combined working files, whose content is in `research/*.json` (`FACTS.md` says where).',
           '- **What was not done.** Nothing was run on a Windows PC, nothing was built, and no test was written. The research ran on Linux; where an entry\'s behaviour could only be read, not seen, its *How* says what a real Windows PC must prove. '
           'An entry marked *confidence low* could not be confirmed from a primary source.', '']
     added = [i for i in ADDED_ON_REVIEW if any(e['id'] == i for e in items)]
@@ -234,7 +256,7 @@ def main_document(cat, over, lanes):
           '| File | What it holds |', '|---|---|',
           '| `windows-enhancements/catalogue.json` | The catalogue: every entry, one per line. The record; the Markdown is rendered from it |',
           '| `windows-enhancements/CATALOGUE.md` and `CATALOGUE-<GROUP>.md` | The catalogue for reading: the index, then one file per group |',
-          '| `windows-enhancements/overview.json` | This document\'s words as data: the owner\'s request (section 1), Windows today (every source of each key fact; this document shows the first three), the PC part by part, the decisions and what cannot be done (sections 2 to 5), the catalogue page\'s link (section 8) and the editors\' notes (section 10); the groups come from `catalogue.json` |',
+          '| `windows-enhancements/overview.json` | This document\'s words as data: the owner\'s request (the opening, before section 1), Windows today (every source of each key fact; this document shows the first three), the PC part by part, the decisions and what cannot be done (sections 2 to 5), the catalogue page\'s link (section 8) and the editors\' notes (section 10); the groups come from `catalogue.json` |',
           '| `windows-enhancements/FACTS.md` | Every checked fact, by research area, with the second reviewer\'s verdict and the source |',
           '| `windows-enhancements/NOT-ADOPTED.md` | What cannot be done, what was refuted and what was left out, with reasons |',
           '| `windows-enhancements/MAC-PARITY.md` and `mac-parity.json` | Each Mac catalogue entry and each built Mac task against Windows |',
@@ -259,7 +281,7 @@ def build():
     out = ['# The Windows enhancement catalogue', '', GENERATED, '',
            f"{len(cat['items'])} enhancements for the Windows version of AETERNA CRM, researched on 13 December 2026. "
            'Nothing in it is built until the owner says yes (OD-145 in `docs/06_Plan.md`). `docs/WINDOWS-ENHANCEMENTS.md` explains the research and how to carry on from it.', '',
-           'An entry that applies to Windows an owner decision made for the Mac (OD-132, OD-133, OD-135 to OD-140) names the Windows question that meets it (*for Windows, DEC-Wn*); a ruling cited only to describe the Mac twin, under *Mac twin*, needs none. OD-142 and OD-143 have no DEC-W question: entries that cite them are chosen one by one under OD-145. '
+           'An entry that applies to Windows an owner decision made for the Mac (OD-132, OD-133, OD-135 to OD-140) names the Windows question that meets it (*for Windows, DEC-Wn*); a ruling cited only to describe the Mac twin, under *Mac twin*, needs none. OD-143 answers no DEC-W question, and OD-142 only DEC-W1, which governs every entry: entries that cite either are chosen one by one under OD-145. '
            'OD-141, OD-142 and OD-143 have no row in this repository\'s plan yet: OD-141 is recorded on the unmerged branch `fix/key-and-temp-store`, OD-142 and OD-143 on `docs/mac-9i-records`, and all three in Aeterna-CRM-MAC\'s `docs/06_Plan.md`.', '',
            '## The seven kinds of answer', '', '| Kind | Name | What it means | Entries |', '|---|---|---|---|']
     for t in cat['tiers']:
@@ -310,7 +332,7 @@ def build():
            f'{nfacts} facts the research rests on, by research area, as they stood on 13 December 2026. A researcher stated each one with its source; a second reviewer then tried to refute it. '
            'The verdict is the reviewer\'s: *confirmed* (independent support found), *corrected* (true in part; the correction replaces the wrong part), '
            '*refuted* (false; kept here so nobody relies on it), *unverifiable* (no primary source either way) or *unchecked* (the reviewer gave no verdict).', '',
-           'A source that reads `research/probes/...` is a probe the research ran, kept in this folder (`research/probes/README.md`). One that reads `scratch/win-research/...` names a working file of the research session that was not kept: notes, a downloaded copy of a public page or of Electron\'s or Chromium\'s source, or a browser profile. '
+           'A source that reads `research/probes/...` is a probe the research ran, kept in this folder (`research/probes/README.md`). One that reads `scratch/win-research/...` names a working file of the research session that was not kept: notes, a downloaded copy of a public page or of Electron\'s or Chromium\'s source, a browser profile, or a PDF a probe printed (the repository refuses PDFs; `research/probes/README.md`). '
            'A source that names `items.json`, `facts.json`, `excluded.json`, `refuted.json`, `lanes.json` or `listing.md` (often as `merged/...`) means the research\'s combined working files, which were not kept either; '
            'their content is in `research/*.json`: each area\'s items and facts by id, what it left out (`excluded`), what was refuted (`refuted`) and its second reviewer\'s notes (`scepticNotes`); `listing.md` listed the same items one to a line. '
            'Citations of this repository\'s `docs/06_Plan.md` here and in `research/` are as at `575f8d6`: commit `21b4b70` added a line at 223 and another at 17657, so a cited line from 223 to 17655 is one higher from then on, and from 17656 on two higher. Citations of Aeterna-CRM-MAC\'s plan are unaffected.', '',
@@ -350,7 +372,7 @@ def build():
     if over.get('notPossibleIntro'):
         out += [one_line(over['notPossibleIntro']), '']
     for n in over.get('notPossible', []):
-        out.append(f"- **{one_line(n['name']).rstrip('.')}.** {one_line(n['why'])}")
+        out.append(f"- **{one_line(n['name']).rstrip('.')}.** {one_line(n['why'])}{np_refs(n, cat)}")
     g_items = [e for e in cat['items'] if e['tier'] == 'G']
     if g_items:
         out += ['', f'The catalogue also holds {len(g_items)} entries of kind G (not possible), each with its reason:', '']
