@@ -531,7 +531,7 @@
    "macAnswer": "OD-140 (b): look-and-feel changes only after he has seen the build; the Mac was not asked about following the system accent colour; the Mac research put following the accent colour in its not-possible tier (M-169)"
   }
  ],
- "notPossibleIntro": "As the app is built today: no native code, unsigned and unpackaged. After an item, *In the catalogue* names, with their kinds, the entries that would do what the item describes (*what it would take*) and those that meet the same need another way (*instead*); an item with neither has none.",
+ "notPossibleIntro": "As the app is built today: no native code, unsigned and unpackaged. After an item, *In the catalogue* names, with their kinds, the entries that would do what the item describes (*what it would take*) and those that meet the same need another way (*instead*); an item with neither has none. What an entry needs first, such as signing or a package identity, is not listed again: its kind says so (E).",
  "notPossible": [
   {
    "name": "Windows Hello from the app's own pages",
@@ -560,15 +560,12 @@
    }
   },
   {
-   "name": "Using the NPU",
-   "why": "WebNN is off by default and behind a flag in Chromium 148 (its Chrome trial was switched off early on 27 March 2026); turning it on with an engine switch is unsupported and untested, and the app's content rule forbids WebAssembly (window.ts:108), which WebNN libraries usually need. Windows ML and the Windows AI APIs (Phi Silica, to be replaced by Aion Instruct from January 2027) need native code, and most need a packaged app.",
+   "name": "Using the NPU from the app's own code",
+   "why": "WebNN is off by default and behind a flag in Chromium 148 (its Chrome trial was switched off early on 27 March 2026); turning it on with an engine switch is unsupported and untested, and the app's content rule forbids WebAssembly (window.ts:108), which WebNN libraries usually need. Windows ML and the Windows AI APIs (Phi Silica, to be replaced by Aion Instruct from January 2027) need native code, and most need a packaged app. A model server the person installs, such as Microsoft's Foundry Local, can use the NPU for the Assistant.",
    "entries": {
     "takes": [
      "W-293",
-     "W-294",
-     "W-317",
-     "W-319",
-     "W-321"
+     "W-294"
     ],
     "instead": [
      "W-292"
@@ -576,8 +573,8 @@
    }
   },
   {
-   "name": "Chrome's built-in AI (Gemini Nano, Prompt API)",
-   "why": "These are Chrome features, not part of Electron; Electron 45's experimental local-AI hook bundles no model.",
+   "name": "Chrome's built-in AI models (Gemini Nano, Prompt API)",
+   "why": "Electron 42's pages do have the built-in AI objects (LanguageModel, Summarizer, Translator, LanguageDetector), but Electron ships no model: create() fails without a user gesture, no model-delivery code was found in Electron's source, and whether a model could ever arrive is unknown and unlikely. Electron 45's experimental local-AI hook bundles no model either.",
    "entries": {
     "takes": [
      "W-294"
@@ -593,10 +590,7 @@
    "why": "Only packaged (MSIX) and signed apps can be launched by it (Microsoft, 26 Sep 2026).",
    "entries": {
     "takes": [
-     "W-285",
-     "W-317",
-     "W-319",
-     "W-321"
+     "W-285"
     ],
     "instead": [
      "W-248"
@@ -608,9 +602,7 @@
    "why": "Being a share target needs package identity (DEC-W10). Sharing out is another matter: navigator.share is not available in Electron and Electron's ShareMenu is macOS only, so sharing through Windows' Share window needs native helper code.",
    "entries": {
     "takes": [
-     "W-051",
-     "W-317",
-     "W-321"
+     "W-051"
     ],
     "instead": [
      "W-041",
@@ -628,10 +620,7 @@
    "why": "All need package identity, and they would let Windows agents act on client data.",
    "entries": {
     "takes": [
-     "W-295",
-     "W-317",
-     "W-319",
-     "W-321"
+     "W-295"
     ],
     "instead": []
    }
@@ -640,10 +629,7 @@
    "name": "Widgets, live tiles and lock-screen status",
    "why": "A widget provider must be a packaged app or a web app, and it would show client details outside the app's sign-in.",
    "entries": {
-    "takes": [
-     "W-317",
-     "W-321"
-    ],
+    "takes": [],
     "instead": [
      "W-019",
      "W-023",
@@ -677,11 +663,7 @@
    "name": "A top-level entry in Windows 11's File Explorer right-click menu",
    "why": "It needs a native COM program, which no entry offers, and package identity.",
    "entries": {
-    "takes": [
-     "W-317",
-     "W-319",
-     "W-321"
-    ],
+    "takes": [],
     "instead": [
      "W-043"
     ]
@@ -730,6 +712,7 @@
     "instead": [
      "W-021",
      "W-024",
+     "W-028",
      "W-032",
      "W-035",
      "W-088"
@@ -738,7 +721,7 @@
   },
   {
    "name": "Keeping a copied password out of clipboard history with Electron 42's own clipboard",
-   "why": "Windows needs special marks written together with the text, and Electron 42's clipboard writes one format at a time, emptying the clipboard first. A Windows PowerShell route (.NET DataObject) may do it, untested; Electron 44's raw formats may too, untested.",
+   "why": "Windows needs special marks written together with the text, and Electron 42's clipboard writes one format at a time, emptying the clipboard first. A Windows PowerShell route (.NET DataObject) may do it, untested; Electron 44's raw formats may too, untested. Copies made in the page are another matter: with an in-memory browser session, Chromium 148 already marks them to stay out of clipboard history and the cloud clipboard, though not out of clipboard monitors.",
    "entries": {
     "takes": [
      "W-135"
@@ -869,8 +852,8 @@
    }
   },
   {
-   "name": "Touchpad or pen haptics",
-   "why": "No Chromium 148 route makes a Windows touchpad or pen click or buzz. Rubber-band scrolling is a separate case: Chromium 148 keeps it off on Windows behind an experimental switch, and Electron's scrollBounce is macOS only; not worth turning on.",
+   "name": "Touchpad or pen haptics, and rubber-band scrolling",
+   "why": "No Chromium 148 route makes a Windows touchpad or pen click or buzz. Nor is there rubber-band scrolling: Chromium 148 keeps it off on Windows behind an experimental switch, and Electron's scrollBounce is macOS only; not worth turning on.",
    "entries": {
     "takes": [
      "W-246"
@@ -915,6 +898,7 @@
    "entries": {
     "takes": [],
     "instead": [
+     "W-140",
      "W-142"
     ]
    }
@@ -935,11 +919,10 @@
    "name": "Artifact Signing as a UK individual",
    "why": "Individual developers must be in the US or Canada; a UK business must apply as an organisation.",
    "entries": {
-    "takes": [
-     "W-319"
-    ],
+    "takes": [],
     "instead": [
-     "W-317"
+     "W-317",
+     "W-319"
     ]
    }
   },
@@ -955,13 +938,13 @@
    }
   },
   {
-   "name": "A 32-bit Windows build after Electron 43, or Windows 10 on Arm",
-   "why": "A 32-bit build is possible only on Electron 42 and 43, both out of support by 5 January 2027 (the database module's ready-made 32-bit file exists only for Electron 42); Electron 44 removed it, and Windows 11 is 64-bit only. Windows 10 on Arm cannot run x64 programs and is out of support.",
+   "name": "A 32-bit Windows build after Electron 43",
+   "why": "A 32-bit build is possible only on Electron 42 and 43, both out of support by 5 January 2027 (the database module's ready-made 32-bit file exists only for Electron 42); Electron 44 removed it, and Windows 11 is 64-bit only. Windows 10 on Arm, which cannot run today's x64 installer, is not out of reach: a native Arm build would run there, although that Windows is out of support.",
    "entries": {
-    "takes": [
+    "takes": [],
+    "instead": [
      "W-309"
-    ],
-    "instead": []
+    ]
    }
   },
   {
