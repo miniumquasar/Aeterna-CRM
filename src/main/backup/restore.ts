@@ -17,10 +17,13 @@
  *             takes the live one's place (the live one, with its -wal and -shm,
  *             is kept as a safety copy); when the backup came with a key typed
  *             from the recovery sheet, the key file is set aside and the new key
- *             written (never over a key file); the database must open with the
- *             key — or everything is put back — and only then is the list of
- *             backups carried over from the safety copy (carryBackupList) and
- *             do the staged documents move in. A document already there with
+ *             written (never over a key file; the request carries the key
+ *             sealed by the key store, and on Windows and a Mac a restore whose
+ *             key can't be sealed or opened waits for a later start, P1.20d);
+ *             the database must open with the key — or everything is put
+ *             back — and only then is the list of backups carried over from
+ *             the safety copy (carryBackupList) and do the staged documents
+ *             move in. A document already there with
  *             different content is kept aside, never overwritten. A restore
  *             that changed the key brought in another installation's database,
  *             whose audit log this PC's audit key never keyed: once it opens,
@@ -44,7 +47,7 @@ import { recordChange, type SystemActor } from '../access/audit'
 import { AUDIT_KEY_FILE, setAuditKeyAsideAfterRestore } from '../access/audit-key'
 import { nullLogger } from '../app/logger'
 import type { Db } from '../db/connection'
-import { isDatabaseKey, readDatabaseKey, writeDatabaseKey } from '../db/key-file'
+import { isDatabaseKey, keyProtectionProblem, KeyNotProtectedError, readDatabaseKey, sealDatabaseKey, unsealDatabaseKey, writeDatabaseKey } from '../db/key-file'
 import { migrate } from '../db/migrate'
 import { MIGRATIONS } from '../db/migrations'
 import { keyFingerprint } from '../security/recovery-sheet'
@@ -213,7 +216,13 @@ interface RestoreMarker {
   database: string
   /** Prepared documents (paths below it mirror the documents folder), relative to the data folder. */
   documentsDir: string | null
-  /** The key to put in the key file with the database, when it differs from this PC's. */
+  /**
+   * The key to put in the key file with the database, when it differs from
+   * this PC's, sealed by the key store (sealDatabaseKey(), P1.20d): never in
+   * the clear where there is a key store, and never on Windows or a Mac.
+   */
+  wrappedKey?: string
+  /** The same key in the clear: written by an earlier build, or where a plain key file is still allowed (no key store, not Windows or a Mac). */
   key?: string
   fileName: string
   backupMadeAt: string | null
@@ -238,6 +247,23 @@ function writeMarker(dataDir: string, marker: RestoreMarker): void {
   writeFileAtomic(restoreMarkerPath(dataDir), JSON.stringify(marker), { mode: 0o600 })
 }
 
+/**
+ * The key as a request carries it (P1.20d, OD-141): sealed where there is a
+ * key store, plain only where a plain key file is still allowed. On Windows
+ * and a Mac with no key store, or one that won't seal, it throws a
+ * KeyNotProtectedError.
+ */
+function carriedKey(key: string): Pick<RestoreMarker, 'key' | 'wrappedKey'> {
+  const wrappedKey = sealDatabaseKey(key)
+  return wrappedKey === null ? { key } : { wrappedKey }
+}
+
+/** The key a request carries, or null: none, or a sealed one this account's key store can't open just now. */
+function keyOfRequest(m: RestoreMarker): string | null {
+  if (typeof m.wrappedKey === 'string') return unsealDatabaseKey(m.wrappedKey)
+  return typeof m.key === 'string' && isDatabaseKey(m.key) ? m.key : null
+}
+
 function pendingOf(m: RestoreMarker): PendingRestore {
   return {
     fileName: m.fileName,
@@ -246,7 +272,7 @@ function pendingOf(m: RestoreMarker): PendingRestore {
     requestedAt: m.requestedAt,
     clients: m.clients,
     documents: m.documentCount,
-    changesKey: typeof m.key === 'string'
+    changesKey: typeof m.key === 'string' || typeof m.wrappedKey === 'string'
   }
 }
 
@@ -285,6 +311,17 @@ export async function stageRestore(path: string, databaseKey: string, o: StageOp
   if (!existsSync(path)) throw new RestoreError('That backup file isn’t there any more.')
   const { header, dataStart } = await headerOf(path)
   const keys = genuineHeader(header, databaseKey)
+  // A key the request carries is sealed first (P1.20d, OD-141): on Windows and a Mac, without the key store or with one
+  // that won't seal, nothing is staged or changed.
+  let carried: Pick<RestoreMarker, 'key' | 'wrappedKey'> = {}
+  if (o.writeKey) {
+    try {
+      carried = carriedKey(databaseKey)
+    } catch (err) {
+      const why = err instanceof KeyNotProtectedError ? err.message : 'The key couldn’t be protected by this computer’s key store.'
+      throw new RestoreError(`The restore wasn’t prepared, and nothing was changed. ${why}`, { cause: err })
+    }
+  }
   const staging = join(o.dataDir, STAGING)
   cancelStagedRestore(o.dataDir)
   mkdirSync(staging, { recursive: true, mode: 0o700 })
@@ -389,7 +426,7 @@ export async function stageRestore(path: string, databaseKey: string, o: StageOp
       version: 3,
       database: relative(o.dataDir, stagedDb),
       documentsDir: docs.toRestore ? relative(o.dataDir, stagedDocs) : null,
-      key: o.writeKey ? databaseKey : undefined,
+      ...carried,
       fileName: basename(path),
       backupMadeAt: header.createdAt ?? null,
       requestedBy: 'kind' in o.actor ? null : o.actor.name,
@@ -563,7 +600,7 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
   }
   const dbPath = paths.database
   const keyFile = paths.keyFile
-  const newKey = typeof m.key === 'string' && isDatabaseKey(m.key) ? m.key : null
+  const newKey = keyOfRequest(m)
   const stamp = stampOf(now)
   const inRoot = (rel: string | undefined): string | null => (rel && isInside(root, join(root, rel)) ? join(root, rel) : null)
 
@@ -579,6 +616,12 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
     cancelStagedRestore(root)
     return { restored: false, level: 'warning', notice: `The restore of ${m.fileName} didn’t work (${why}), so the database is as it was before.` }
   }
+  /** The staged restore is kept for the next start (P1.20c, P1.20d). */
+  const waiting = (state: string, why: string): RestoreOutcome => ({
+    restored: false,
+    level: 'warning',
+    notice: `The restore of ${m.fileName} is waiting, and ${state}. ${why} It is tried again at the next start.`
+  })
 
   // An earlier start stopped part-way through the swap.
   const earlierSafety = inRoot(m.safety)
@@ -618,12 +661,32 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
       return { restored: false, level: 'warning', notice: 'The backup prepared for restoring was missing, so nothing was changed.' }
     }
     const currentKey = readKey(keyFile)
+    // A key the request carries sealed that this account's key store can't open just now: nothing moves, and the restore waits (P1.20d).
+    if (typeof m.wrappedKey === 'string' && !newKey) {
+      const why =
+        keyProtectionProblem()?.message ??
+        'The key that came with it couldn’t be opened by this computer’s key store just now. If the restore was prepared on another computer or in another account, cancel it in Settings, under Backups, and prepare it again here.'
+      return waiting('nothing has been changed', why)
+    }
     const changingKey = !!newKey && newKey !== currentKey
+    // On Windows and a Mac a new key is written only protected (OD-141). It is sealed here, before anything moves, for the request written
+    // again below: without the key store, or with one that won't seal, nothing moves and the restore waits. A request from an earlier
+    // build with a plain key has it sealed now; one whose key isn't changing doesn't carry it on.
+    let carried: Pick<RestoreMarker, 'key' | 'wrappedKey'> = typeof m.wrappedKey === 'string' ? { wrappedKey: m.wrappedKey } : {}
+    if (changingKey && newKey) {
+      try {
+        carried = carriedKey(newKey)
+      } catch (err) {
+        if (err instanceof KeyNotProtectedError) return waiting('nothing has been changed', err.message)
+        return failed('the key couldn’t be protected by this computer’s key store')
+      }
+    }
+    const { key: _plain, wrappedKey: _sealed, ...request } = m
     const safety = unused(join(dirname(dbPath), `aeterna.before-restore-${stamp}`), '.db')
     const keyAside = changingKey && existsSync(keyFile) ? unused(`${keyFile}.before-restore-${stamp}`, '') : null
     const hadDb = existsSync(dbPath) || existsSync(`${dbPath}-wal`)
     try {
-      writeMarker(root, { ...m, safety: relative(root, safety), keyAside: keyAside ? relative(root, keyAside) : undefined, auditKeyAfresh: changingKey || undefined })
+      writeMarker(root, { ...request, ...carried, safety: relative(root, safety), keyAside: keyAside ? relative(root, keyAside) : undefined, auditKeyAfresh: changingKey || undefined })
       if (hadDb) moveSet(dbPath, safety)
       if (changingKey) {
         if (keyAside) renameWithRetry(keyFile, keyAside)
@@ -638,6 +701,8 @@ export function applyPendingRestore(paths: RestorePaths, now: Date = new Date(),
       } catch {
         // What could be put back has been.
       }
+      // A key store that sealed the key a moment ago and now won't: everything is back, and the staged restore is kept (P1.20d).
+      if (err instanceof KeyNotProtectedError) return waiting('the database is as it was before', err.message)
       return failed(err instanceof Error && err.message.startsWith('the restored') ? err.message : 'a file couldn’t be moved')
     }
     safetyName = hadDb ? basename(safety) : null

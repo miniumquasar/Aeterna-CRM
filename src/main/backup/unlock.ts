@@ -7,14 +7,17 @@
  *     group) and open the database read-only; nothing is written until it does;
  *   - then a damaged or wrong key file is renamed aside (never deleted) and
  *     the key written with writeDatabaseKey(), which never overwrites one;
- *   - the key is never logged.
+ *   - the key is never logged;
+ *   - on Windows and a Mac the key is never written unprotected (OD-141):
+ *     without the key store the unlock is refused before anything moves, and
+ *     a key store that won't seal puts the set-aside file back.
  *
  * unlockWindow.ts opens the window (the app's own page at #/unlock) and
  * answers its channels with these, before the IPC registry exists.
  */
 import { existsSync } from 'node:fs'
 import type { UnlockProblem } from '@shared/contracts/backup'
-import { isDatabaseKey, writeDatabaseKey } from '../db/key-file'
+import { isDatabaseKey, keyProtectionProblem, KeyNotProtectedError, writeDatabaseKey } from '../db/key-file'
 import { keyFromSheet } from '../security/recovery-sheet'
 import { renameWithRetry } from '../system/atomic-write'
 import { opensWithKey } from './database-copy'
@@ -56,13 +59,24 @@ export function unlockWithSheet(
       `This key (fingerprint ${sheet.fingerprint}) doesn’t open the practice database on this computer. Check the recovery sheet is this practice’s, and the newest one.`
     )
   }
+  // Before anything moves: on Windows and a Mac the key is written only protected (OD-141).
+  const unprotected = keyProtectionProblem()
+  if (unprotected) throw new UnlockRefused(unprotected.message)
+  let aside: string | null = null
   if (existsSync(files.keyFile)) {
     // A damaged or wrong key file is kept, renamed, never overwritten or deleted.
     const label = problem === 'wrong_key' ? 'wrong-key' : 'damaged'
-    let aside = `${files.keyFile}.${label}-${stampOf(now)}`
+    aside = `${files.keyFile}.${label}-${stampOf(now)}`
     for (let i = 2; existsSync(aside); i++) aside = `${files.keyFile}.${label}-${stampOf(now)}-${i}`
     renameWithRetry(files.keyFile, aside)
   }
-  writeDatabaseKey(files.keyFile, sheet.key, now)
+  try {
+    writeDatabaseKey(files.keyFile, sheet.key, now)
+  } catch (err) {
+    if (!(err instanceof KeyNotProtectedError)) throw err
+    // The key store wouldn't seal the key, so nothing was written: the file set aside goes back as it was.
+    if (aside && !existsSync(files.keyFile)) renameWithRetry(aside, files.keyFile)
+    throw new UnlockRefused(err.message)
+  }
   return { key: sheet.key, fingerprint: sheet.fingerprint }
 }

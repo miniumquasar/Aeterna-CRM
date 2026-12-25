@@ -10,8 +10,8 @@
  *
  *   { "version": 2, "wrappedKey": "<base64>", "createdAt": "2026-10-20T15:36:18.992Z" }
  *
- * Earlier builds wrote the key in the clear, and a PC without a key store
- * still does:
+ * Earlier builds wrote the key in the clear, and so did a PC without a key
+ * store until OD-141:
  *
  *   { "version": 1, "key": "<64 hex>", "createdAt": "2026-10-20T15:36:18.992Z" }
  *
@@ -19,6 +19,14 @@
  * one time a key file is written over, with the same key). A wrapped file
  * opens only for the account and PC that wrapped it; anywhere else the key
  * comes from the recovery sheet.
+ *
+ * On Windows and a Mac a key is never written in the clear (OD-141): with no
+ * key store, or one that won't seal, writing a key throws a
+ * KeyNotProtectedError and nothing is written. Only Linux, which no buyer
+ * runs (its `basic_text` store protects nothing), and a key store that names
+ * no platform (the tests' fakes, or none) still write a plain file. A key
+ * carried in another file, a staged restore's request, is sealed the same
+ * way (sealDatabaseKey(), P1.20d).
  */
 import { randomBytes } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
@@ -46,6 +54,12 @@ export type KeyFileContents = PlainKeyFileContents | WrappedKeyFileContents
  * another account or PC.
  */
 export interface KeyProtector {
+  /**
+   * The platform whose key store this is (OD-141). On `win32` and `darwin` a
+   * key is never written unprotected; absent, or any other platform, a key
+   * file is written plain where there is no key store.
+   */
+  platform?: NodeJS.Platform
   available(): boolean
   protect(plain: string): Buffer
   unprotect(sealed: Buffer): string
@@ -64,6 +78,51 @@ function keyStore(): KeyProtector | null {
   } catch {
     return null
   }
+}
+
+/** The platforms whose key store must seal every key written (OD-141): the two the app ships for. */
+export type ProtectedPlatform = 'win32' | 'darwin'
+
+const NOT_PROTECTED: Record<ProtectedPlatform, string> = {
+  darwin:
+    'The database key couldn’t be protected by the Mac’s Keychain, so it hasn’t been written: AETERNA CRM never keeps the key unprotected. ' +
+    'Quit AETERNA CRM, open it again, and choose Allow when the Mac asks whether AETERNA CRM may use the Keychain.',
+  win32:
+    'The database key couldn’t be protected by Windows (its data protection for this account isn’t available just now), so it hasn’t been written: ' +
+    'AETERNA CRM never keeps the key unprotected. Sign out of Windows and in again, or restart the PC, then open AETERNA CRM again.'
+}
+
+/**
+ * A key that would have been written in the clear on Windows or a Mac
+ * (OD-141): nothing was written. A PlainError, not a KeyFileError, so
+ * start-up shows it as it stands and never offers the recovery sheet for it.
+ */
+export class KeyNotProtectedError extends PlainError {
+  readonly platform: ProtectedPlatform
+
+  constructor(platform: ProtectedPlatform, options?: { cause?: unknown }) {
+    super(NOT_PROTECTED[platform], options)
+    this.name = 'KeyNotProtectedError'
+    this.platform = platform
+  }
+}
+
+/** The platform whose key store must seal every key written, or null where a plain file is still allowed. */
+function protectedPlatform(): ProtectedPlatform | null {
+  const platform = protector?.platform
+  return platform === 'win32' || platform === 'darwin' ? platform : null
+}
+
+/**
+ * Why a key couldn't be written protected just now, or null: for a caller
+ * that must check before it changes anything (the recovery sheet's unlock, a
+ * restore that changes the key). Writes nothing. A key store that is there
+ * can still refuse to seal (a Keychain question answered Deny): the write
+ * itself then throws the same error.
+ */
+export function keyProtectionProblem(): KeyNotProtectedError | null {
+  const platform = protectedPlatform()
+  return platform && !keyStore() ? new KeyNotProtectedError(platform) : null
 }
 
 /**
@@ -138,12 +197,46 @@ function unwrap(path: string, wrapped: string): string {
   return key
 }
 
-/** The file's text for `key`: wrapped when there is a key store, plain when there is none. */
-function contentsFor(key: string, createdAt: string): string {
+/**
+ * `key` sealed by the key store, in base64: for the key file, and for a file
+ * that has to carry a key beside it, a staged restore's request (P1.20d).
+ * Null where a plain key is still allowed (no key store, on a platform that
+ * isn't Windows or a Mac). On Windows and a Mac, with no key store or one
+ * that won't seal, it throws a KeyNotProtectedError (OD-141).
+ */
+export function sealDatabaseKey(key: string): string | null {
+  const problem = keyProtectionProblem()
+  if (problem) throw problem
   const store = keyStore()
-  const contents: KeyFileContents = store
-    ? { version: 2, wrappedKey: store.protect(key).toString('base64'), createdAt }
-    : { version: 1, key, createdAt }
+  if (!store) return null
+  try {
+    return store.protect(key).toString('base64')
+  } catch (cause) {
+    const platform = protectedPlatform()
+    throw platform ? new KeyNotProtectedError(platform, { cause }) : cause
+  }
+}
+
+/** The key sealDatabaseKey() sealed, or null when this account's key store can't open it just now. */
+export function unsealDatabaseKey(sealed: string): string | null {
+  const store = keyStore()
+  if (!store) return null
+  try {
+    const key = store.unprotect(Buffer.from(sealed, 'base64'))
+    return isDatabaseKey(key) ? key : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The file's text for `key`: wrapped when there is a key store. Without one,
+ * plain only where that is still allowed; on Windows and a Mac it throws a
+ * KeyNotProtectedError, as it does when the key store refuses to seal.
+ */
+function contentsFor(key: string, createdAt: string): string {
+  const wrappedKey = sealDatabaseKey(key)
+  const contents: KeyFileContents = wrappedKey === null ? { version: 1, key, createdAt } : { version: 2, wrappedKey, createdAt }
   return `${JSON.stringify(contents, null, 2)}\n`
 }
 
@@ -190,9 +283,11 @@ export function wrapPlainKeyFile(path: string): boolean {
 
 /**
  * Writes a new key file and returns its key. Refuses if a key file already
- * exists. The file is written in full under a temporary name, flushed to
- * disk, then linked into place, so a crash leaves either no key file or a
- * complete one, and an existing file is never overwritten.
+ * exists, and on Windows and a Mac if the key can't be protected
+ * (KeyNotProtectedError, nothing written). The file is written in full
+ * under a temporary name, flushed to disk, then linked into place, so a
+ * crash leaves either no key file or a complete one, and an existing file
+ * is never overwritten.
  */
 export function createDatabaseKey(path: string, now: Date = new Date()): string {
   return writeDatabaseKey(path, randomBytes(32).toString('hex'), now)
