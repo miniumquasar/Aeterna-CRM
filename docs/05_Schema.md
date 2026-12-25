@@ -21,7 +21,7 @@ Paths are relative to the repository root. `src/main/…` is the Electron main p
 3. Conventions and type safety
 4. Migrations
 5. Relationships and delete behaviour
-6. Table reference (all 78 tables, by data-dictionary domain)
+6. Table reference (all 82 tables, by data-dictionary domain)
 7. Data-access permissions (the Row-Level Security equivalent)
 8. Encryption at rest
 9. The audit log and its hash chain
@@ -82,7 +82,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 
 ### 3.1 STRICT tables
 
-**All 78 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (717 columns), `INTEGER` (375) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
+**All 82 tables are `STRICT`** (verified on every `CREATE TABLE` in the dump). STRICT makes SQLite refuse a value whose storage class does not match the declared type instead of silently coercing it: `'12.50'` into an `INTEGER` column fails (`tests/main/schema.test.ts:13`). The schema uses three types only: `TEXT` (758 columns), `INTEGER` (404) and `REAL` (2: `backup_document_hashes.mtime_ms`, `ctime_ms`). There are no `BLOB` or `ANY` columns.
 
 ### 3.2 Column conventions
 
@@ -96,7 +96,7 @@ AETERNA CRM is a local-first desktop app with no web server and no database serv
 | JSON | `TEXT` | `CHECK (json_valid(c))` (`sa_registrations.filing_routes` also `json_type = 'array'`) | — | Current on every JSON column |
 | Field-crypto sealed | `TEXT` `v1:<base64>`, column `*_enc` | `CHECK (c IS NULL OR c GLOB 'v[0-9]*:*')` (a plain NI number is refused, `schema.test.ts:12`) | `encryptedCheck()` `sql.ts:17` | Current (4 columns) |
 | Vault sealed | `TEXT` `vault1:<base64>` | `CHECK (… GLOB 'vault[0-9]*:*')` | local `vaultSealed()` in 0901 | Current (2 columns) |
-| Row timestamps | `created_at` on 60 of 78 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, `hmrc_payment_journeys` and `hmrc_sync_runs`, which have `started_at`, `hmrc_sync_client_results`, which takes its time from its run, `hmrc_snapshots`, which has `fetched_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_penalties` and `itsa_biss`, which have `first_seen_at` and `last_seen_at`, or `sa_account_snapshots`, which has `retrieved_at` and `changed_at`); `updated_at` on 47 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
+| Row timestamps | `created_at` on 64 of 82 tables (not `notification_seen`, which has `seen_at`, `schema_migrations`, which has `applied_at`, `hmrc_payment_journeys` and `hmrc_sync_runs`, which have `started_at`, `hmrc_sync_client_results`, which takes its time from its run, `hmrc_snapshots`, which has `fetched_at`, or `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_penalties` and `itsa_biss`, which have `first_seen_at` and `last_seen_at`, or `sa_account_snapshots`, which has `retrieved_at` and `changed_at`); `updated_at` on 51 tables, where rows change | `NOT NULL DEFAULT NOW`, except `audit_log.created_at`, `credential_consents.created_at` and `vault_keys.created_at`, which are `NOT NULL` with no default (the code sets them) | `TIMESTAMPS` `sql.ts:22` | Current. `updated_at` is set by the code on update; there is no trigger. |
 | Who changed it | `created_by`, `updated_by` → `users(id) ON DELETE SET NULL` | FK | local `BY` constant per migration | Current |
 | Codes and names compared without case | `COLLATE NOCASE` | `users.username`, `invites.username`, `clients.code`, `invoices.number`; indexes `clients_name` and `sign_in_events_username` | — | Current |
 | Enumerations | `TEXT` | `CHECK (c IN (…))` with the list written out in the migration "so this migration never changes once released" (e.g. `0501_compliance.ts:21`–`:22`) | — | Current; drift risk (GAP-SC-02) |
@@ -161,7 +161,7 @@ Beyond column CHECKs, the schema itself holds these business rules (all listed p
 
 ### 4.1 The range-per-domain scheme
 
-Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core's migration is `src/main/db/migrations/0001_core.ts`; every other domain keeps its own in `src/main/db/migrations/<range>_<domain>/`, lists them in that folder's `index.ts`, and `src/main/db/migrations/index.ts:30` (`MIGRATION_GROUPS`) composes the folders with each domain's number range. Of the 15 domains in `docs/DOMAINS.md`, *design* and *release* own no tables and have no range.
+Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core's migration is `src/main/db/migrations/0001_core.ts`; every other domain keeps its own in `src/main/db/migrations/<range>_<domain>/`, lists them in that folder's `index.ts`, and `src/main/db/migrations/index.ts:30` (`MIGRATION_GROUPS`) composes the folders with each domain's number range. Of the 16 domains in `docs/DOMAINS.md`, *design* and *release* own no tables and have no range.
 
 | Domain | Range | Folder | Migrations today | Creates | Alters |
 |---|---|---|---|---|---|
@@ -179,10 +179,11 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 | insights | 1100–1149 | `1100_insights/` | `1101_notification_seen`, `1102_notification_client`, `1103_instant_shape` | `notification_seen` | `notifications` (2 indexes in 1101; `notifications_client` in 1102); the two instant triggers (OD-9) on every table of 1000–1199 with an `*_at` column, 4 tables, in 1103 |
 | analytics | 1150–1199 | `1150_analytics/` | none (empty list) | — | — |
 | integrations | 1200–1299 | `1200_integrations/` | `1201_companies_house`, `1202_assistant`, `1203_conversation_client`, `1210_hmrc_connections`, `1211_hmrc_api_log`, `1212_hmrc_relationships`, `1213_hmrc_invitations`, `1214_vat_obligations`, `1215_vat_liabilities`, `1216_vat_payments`, `1217_vat_penalties`, `1218_vat_customer_info`, `1219_vat_returns`, `1220_hmrc_payment_journeys`, `1221_hmrc_sync_runs`, `1222_hmrc_sync_client_results`, `1223_hmrc_snapshots`, `1224_itsa_status`, `1225_itsa_businesses`, `1226_itsa_obligations`, `1227_itsa_calculations`, `1228_sa_account_snapshots`, `1229_sa_penalties`, `1230_vat_return_drafts`, `1231_hmrc_identity_fp`, `1232_itsa_biss`, `1233_instant_shape` | `ch_company_state`, `ch_changes`, `assistant_conversations`, `assistant_messages`, `hmrc_connections`, `hmrc_api_log`, `hmrc_relationships`, `hmrc_invitations`, `vat_obligations`, `vat_liabilities`, `vat_payments`, `vat_penalties`, `vat_customer_info`, `vat_returns`, `hmrc_payment_journeys`, `hmrc_sync_runs`, `hmrc_sync_client_results`, `hmrc_snapshots`, `itsa_status`, `itsa_businesses`, `itsa_obligations`, `itsa_calculations`, `sa_account_snapshots`, `sa_penalties`, `vat_return_drafts`, `itsa_biss` | `assistant_conversations` (`assistant_conversations_client` in 1203); the two instant triggers (OD-9) on every table of 1200–1299 with an `*_at` column the app writes, 25 tables, in 1233 |
+| files | 1300–1399 | `1300_files/` | `1301_client_files` | `file_folders`, `client_files`, `file_scans`, each with its own two instant triggers (OD-9) | — |
 
 **HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1230 and 1232, is in the code and has its full entry below (§6.3.5 to §6.3.19, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so is `1231_hmrc_identity_fp`, which adds a column and triggers to `hmrc_relationships` and no table (§6.8.7, OD-72 (b)); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) is in the code too. So is compliance `0505_accounting_periods` (§6.3.20, P7.45; 0504 went to the instant triggers), with `0506_ct_notice_served`, which adds `ct_notice_served_on` to it and no table (§6.3.20, P7.46b; OD-54, row 12 as corrected). So is import `1003_import_held_rows` (§6.10.4, P5.1; it makes its own instant triggers, as `1103_instant_shape` ran its fixed list without it). So is aml `0704_issue_params` (`data_issues.params_json`, §6.5.2, P5.37; the plan proposed 0703, which went to the instant triggers). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
 
-**Target (Phase 11, block 11B; `DOMAINS.md`, *files*).** A sixteenth domain, *files*, takes the range 1300–1399 in the folder `1300_files/`, above every range in use, so its tables can refer to `clients`, `users` and `documents` without changing them. `1301_client_files` (P11.9) creates `file_folders`, `client_files` and `file_scans` (§6.7.4 to §6.7.6); `1302_file_tags` (P11.29) creates `file_tags` and `client_file_tags` and seeds the ready-made tags (§6.7.7, §6.7.8). The backup domain's `0303_backup_client_folders` (P11.63a) adds four columns to `backups`: `client_folders` (`none`, `included` or `unreachable`), `client_files`, `client_files_bytes` and `client_files_missing`. The client-intake domain (1400–1499) and the messages domain (1500–1599) are named by the designs of blocks 11C and 11D (08 §12.2). None of these migrations exists yet.
+**Phase 11, block 11B (`DOMAINS.md`, *files*).** The sixteenth domain, *files*, has the range 1300–1399 in the folder `1300_files/`, above every range in use, so its tables can refer to `clients`, `users` and `documents` without changing them. *Current since P11.9a:* `1301_client_files` creates `file_folders`, `client_files` and `file_scans` (§6.7.4 to §6.7.6). No code writes a row to them yet, and the `clientFolders` switch stays off until P11.71. *Target:* `1302_file_tags` (P11.29) creates `file_tags` and `client_file_tags` and seeds the ready-made tags (§6.7.7, §6.7.8). The backup domain's `0303_backup_client_folders` (P11.63a) adds four columns to `backups`: `client_folders` (`none`, `included` or `unreachable`), `client_files`, `client_files_bytes` and `client_files_missing`. The client-intake domain (1400–1499) and the messages domain (1500–1599) are named by the designs of blocks 11C and 11D (08 §12.2). None of those migrations exists yet.
 
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
@@ -206,8 +207,8 @@ Tested in `tests/main/migrate.test.ts`: order and idempotence (`:10`), ranges an
 | 2 | The id's number lies inside your domain's range and is not shared | `migrate.test.ts:22`; `validateMigrations()` | Current |
 | 3 | A released migration is never edited or renamed; write a new one | `CLAUDE.md` (*Schema changes only through migrations*: "no edits to a released migration"); `migrate.ts:5` (comment); applied ids stay in `schema_migrations`; `tests/main/migration-rules.test.ts` (*released migrations*) against `tests/fixtures/released-migrations.json` | Rule (`CLAUDE.md`, since `acd6f22`), tested since P1.26: each released migration's file must still exist, still hold its id, and match the SHA-256 it shipped with, and its id must still be in `MIGRATIONS`, so an edit, move or rename fails CI (GAP-SC-08) |
 | 4 | Never drop user data, and change the schema only by a migration: no `CREATE`, `ALTER` or `DROP` run by hand, from a script or from a handler | `CLAUDE.md` (*Schema changes only through migrations*); `migrate.ts:4` (comment); `tests/main/migration-rules.test.ts` (*released migrations*) | Rule (`CLAUDE.md`, since `acd6f22`); partly tested since P1.26: the checksum test holds each released migration as it shipped, so a schema change has to be a new migration. A new migration that drops data, and DDL run from a script or a handler, are caught only in review (GAP-SC-08) |
-| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 78 tables |
-| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 169 keys. |
+| 5 | STRICT tables, the `sql.ts` helpers, `*_pence` money, `TEXT` dates, `created_at`/`updated_at`, `*_enc` for sealed values | `docs/BUILDING.md` (Migrations) | Convention; STRICT holds today on all 82 tables |
+| 6 | Reference core tables and lower-numbered domains only | each folder's `index.ts` comment; `tests/main/migration-rules.test.ts` (*foreign keys between migrations*) | Tested since P1.26 (GAP-SC-08): the migrations are applied to a fresh database one at a time, each foreign key is traced to the migration that added it (a `CREATE TABLE`, or an `ALTER TABLE … ADD COLUMN … REFERENCES`), and it must point at a table created by that migration or an earlier one, and still there at the end. As ranges rise domain by domain, that is core or a lower-numbered domain. Holds today for all 187 keys. |
 | 7 | Write enum lists out in the migration rather than importing them | comments in 0501, 0601, 0701, 0801, 0802, 0901; for 0801's template seed, `tests/main/schema.test.ts` (*migration 0801's template seed*) against `tests/fixtures/email-templates-0801.json`; for 0802's, the same file (*migration 0802's template seed*) against a literal copy in the test | Convention; broken once by 0801's template seed, which still imports `DEFAULT_TEMPLATES`: 0801 is left as released (OD-59 (b)) and the test pins what it seeds, so a change to the constant fails it (P1.25; GAP-SC-02). `0802_hmrc_authorisation_template` writes its template out; the test pins it and holds it equal to `HMRC_AUTHORISATION_TEMPLATE`, the wording `templates.reset` puts back (P8.29f) |
 | 8 | Changing a core table: in your own range, by `ALTER TABLE … ADD COLUMN` or an index (as 0410 and 0702 do) | `docs/DOMAINS.md` (shared files) | Current |
 | 9 | Describe every new table in the data dictionary (`src/shared/contracts/import-dictionary.ts`) with a `browse` level | `tests/main/import/explorer.test.ts:14` fails if a table is not described | Current |
@@ -262,9 +263,9 @@ Tables with no foreign keys at all: `app_meta`, `audit_log` (deliberately: entri
 
 | ON DELETE | Count | Meaning | Examples |
 |---|---|---|---|
-| CASCADE | 48 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties, VAT customer information, HMRC payment journeys, HMRC sync results, HMRC snapshots, Income Tax statuses, Income Tax businesses, Income Tax obligations, Income Tax calculations, Self Assessment account snapshots, Income Tax penalties, VAT return drafts and Income Tax year-to-date summaries; a VAT obligation's draft; a sync run's client results; a person's sessions and second factor; an invoice's lines. |
-| SET NULL | 88 | The child stays; the link is cleared. | Who-did-it stamps, among them who triggered an Income Tax calculation; a task's deadline; a VAT return's deadline and client approval document; a VAT return draft's client approval document, who prepared it and who last changed it; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection; an HMRC snapshot's sync run. |
-| NO ACTION | 34 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, VAT returns and their obligations, AML checks, documents, consents); **attribution** of people on those records and on deadlines, tasks and communications; the import journal; vault key versions. |
+| CASCADE | 52 | The child belongs to the parent and goes with it. | A client's contacts, registers, deadlines, tasks, conversation, HMRC relationships, authorisation requests, VAT obligations, VAT liabilities, VAT payments, VAT penalties, VAT customer information, HMRC payment journeys, HMRC sync results, HMRC snapshots, Income Tax statuses, Income Tax businesses, Income Tax obligations, Income Tax calculations, Self Assessment account snapshots, Income Tax penalties, VAT return drafts and Income Tax year-to-date summaries; a VAT obligation's draft; a sync run's client results; a person's sessions and second factor; an invoice's lines; a client's folder record, while the folder holds no file's record (§6.7.4); a sealed file's record with the stored document it became (§6.7.5). |
+| SET NULL | 99 | The child stays; the link is cleared. | Who-did-it stamps, among them who triggered an Income Tax calculation; a task's deadline; a VAT return's deadline and client approval document; a VAT return draft's client approval document, who prepared it and who last changed it; a receipt's or WIP entry's invoice; a credit note's original; an assistant conversation's client; an HMRC API log row's connection, person and client; an HMRC relationship's connection and who confirmed its identity; an HMRC authorisation request's connection; an HMRC snapshot's sync run. |
+| NO ACTION | 36 | The parent cannot be deleted while the child names it. | **Kept records** on clients (invoices, receipts, WIP, HMRC submissions, VAT returns and their obligations, AML checks, documents, consents); the files in a client's folder, which keep the folder's record and, through it, the client (`client_files.folder_id`, §6.7.5); **attribution** of people on those records and on deadlines, tasks and communications, and of who added a file; the import journal; vault key versions. |
 
 The code turns each NO ACTION refusal into a plain sentence *before* the database refuses: kept-record delete checks for clients (§7.4) and person-link checks for people (§7.5). The schema is the last line of defence (`tests/main/schema.test.ts:30`).
 
@@ -2452,7 +2453,7 @@ Indexes:
 
 ### 6.7 Communications and documents
 
-Emails, calls, meetings and notes, templates and stored documents. (3 tables: `communications`, `email_templates`, `documents`.)
+Emails, calls, meetings and notes, templates, stored documents, and the client folders with the index of their files. (6 tables: `communications`, `email_templates`, `documents`, `file_folders`, `client_files`, `file_scans`.)
 
 #### 6.7.1 `communications` — Communications
 
@@ -2607,11 +2608,11 @@ Indexes:
 | `documents_client` | client_id, created_at |  |  | A client's documents, newest first. |
 | `sqlite_autoindex_documents_1` | rel_path | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
 
-#### 6.7.4 `file_folders` — Client folders (target, P11.9)
+#### 6.7.4 `file_folders` — Client folders
 
 | | |
 |---|---|
-| Purpose | One row for each client's folder in the client-folders place (08 §5.1): its name there, and whether the app has made it, seen it or lost it. The place itself is not here: the database holds only an id for it (the setting `files` / `location`), and each PC keeps its own path (`04_TRD.md` §9.19). A record the practice must keep while the folder has files. |
+| Purpose | One row for each client's folder in the client-folders place (08 §5.1): its name there, and whether the app has made it, seen it or lost it. The place itself is not here: the database holds only an id for it (the setting `files` / `location`), and each PC keeps its own path (`04_TRD.md` §9.19). A record the practice must keep while the folder has files: `client_files.folder_id` holds it, and its client with it. Current since P11.9a; no code writes a row yet (P11.17 is the first). |
 | Grain | One row per client folder; `enquiry` folders come with block 11C. |
 | Created by | `1301_client_files` (`src/main/db/migrations/1300_files/1301_client_files.ts`), with its own pair of instant triggers (OD-9) |
 | Owning domain | files |
@@ -2625,24 +2626,26 @@ Columns:
 | Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
 |---|---|---|---|---|---|
 | `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
-| `kind` | TEXT | yes | `'client'` | one of `client`, `enquiry` | `enquiry` is unused until block 11C. |
-| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE NO ACTION; required when `kind` is `client`; one folder a client | No CASCADE: a client with a folder of files can't be deleted. |
-| `folder_name` | TEXT | yes |  | not blank; unique within its `kind`, without regard to case | The folder's own name in the place: 'CL0042 Harbour Bakery Ltd'. |
-| `made_at` | TEXT |  |  |  | When the app made the folder, or adopted one already there; NULL until then. |
-| `seen_at` | TEXT |  |  |  | When a scan last found the folder. |
-| `missing_since` | TEXT |  |  |  | When a scan first failed to find a folder that had been made. |
+| `kind` | TEXT | yes | `'client'` | one of `client`, `enquiry` | `FILE_FOLDER_KINDS` (`src/shared/domain/files.ts`). `enquiry` is unused until block 11C. |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE; required when `kind` is `client`; one folder a client | The record belongs to its client and goes with it. A folder that still has a file's record is kept by `client_files.folder_id`, so a client with files can't be deleted, and a client whose folder holds none still can. *(25 Dec 2026, on building P11.9: P11.6 proposed NO ACTION here, which would have kept every client that has an empty folder.)* The folder on the disk is never touched. |
+| `folder_name` | TEXT | yes |  | not blank; one part of a path: no `/`, no backslash and no leading dot; unique within its `kind`, without regard to case | The folder's own name in the place: 'CL0042 Harbour Bakery Ltd'. |
+| `made_at` | TEXT |  |  |  | instant. When the app made the folder, or adopted one already there; NULL until then. |
+| `seen_at` | TEXT |  |  |  | instant. When a scan last found the folder. |
+| `missing_since` | TEXT |  |  | only once `made_at` is set | instant. When a scan first failed to find a folder that had been made. |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
 | `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
 
-Indexes: `file_folders_client` (UNIQUE on `client_id` where it is not NULL), `file_folders_name` (UNIQUE on `kind`, `lower(folder_name)`), `file_folders_created_by` and `file_folders_updated_by` (partial, where not NULL).
+Indexes: `file_folders_client` (UNIQUE on `client_id` where it is not NULL), `file_folders_name` (UNIQUE on `kind`, `folder_name COLLATE NOCASE`: SQLite's case-blind comparison covers the letters A to Z, and the files domain compares the whole name before it makes a folder, P11.17), `file_folders_created_by` and `file_folders_updated_by` (partial, where not NULL).
 
-#### 6.7.5 `client_files` — Client files (target, P11.9)
+Triggers: `file_folders_instant_insert` and `file_folders_instant_update`, over `made_at`, `seen_at`, `missing_since`, `created_at` and `updated_at` (`FILE_FOLDERS_INSTANTS`). `tests/main/files/tables.test.ts` holds every rule above (P11.9b).
+
+#### 6.7.5 `client_files` — Client files
 
 | | |
 |---|---|
-| Purpose | The index of every file in a client's folder (08 §5.2): where it is, how big, when changed, and what finds it again after a rename or a move (the operating system's file ID, then a SHA-256 of its content). It holds no content. A file sealed into the encrypted store keeps its row, with the stored document it became. |
+| Purpose | The index of every file in a client's folder (08 §5.2): where it is, how big, when changed, and what finds it again after a rename or a move (the operating system's file ID, then a SHA-256 of its content). It holds no content. A file sealed into the encrypted store keeps its row, with the stored document it became. Current since P11.9a; no code writes a row yet (P11.22 is the first). |
 | Grain | One row per file the app has seen, present, missing or sealed. |
 | Created by | `1301_client_files`, with its own pair of instant triggers (OD-9) |
 | Owning domain | files |
@@ -2656,20 +2659,20 @@ Columns:
 | Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
 |---|---|---|---|---|---|
 | `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
-| `folder_id` | INTEGER | yes |  | → `file_folders.id` ON DELETE NO ACTION |  |
-| `rel_path` | TEXT | yes |  | not empty; unique within its folder among present files | Inside the folder, with / between parts: 'Accounts/Accounts 2026.pdf'. |
-| `file_name` | TEXT | yes |  | not blank | The last part of `rel_path`. |
+| `folder_id` | INTEGER | yes |  | → `file_folders.id` ON DELETE NO ACTION | No CASCADE: a folder with files is kept, and so is its client (§6.7.4). |
+| `rel_path` | TEXT | yes |  | not empty; no empty part, no `.` or `..` part and no backslash, so a row can never name a place outside its folder; unique within its folder among present files | Inside the folder, with / between parts: 'Accounts/Accounts 2026.pdf'. A name that holds a backslash, which only macOS and Linux allow, can't be indexed. |
+| `file_name` | TEXT | yes |  | not blank; no `/`; the last part of `rel_path` | The last part of `rel_path`. |
 | `size_bytes` | INTEGER | yes |  | ≥ 0 |  |
-| `modified_at` | TEXT |  |  |  | The file's own modified time when last seen. |
-| `os_file_id` | TEXT |  |  |  | '<device>:<file number>' from the operating system; NULL where it gives none. |
+| `modified_at` | TEXT |  |  |  | instant. The file's own modified time when last seen. |
+| `os_file_id` | TEXT |  |  | NULL, or not empty | '<device>:<file number>' from the operating system; NULL where it gives none. |
 | `sha256` | TEXT |  |  | NULL, or 64 lower-case hex characters | The content's fingerprint; NULL until read, and for a file over 200 MB. |
-| `state` | TEXT | yes | `'present'` | one of `present`, `missing`, `sealed` |  |
-| `missing_since` | TEXT |  |  |  | When a scan first failed to find it. |
-| `source` | TEXT | yes | `'folder'` | one of `app`, `folder`, `email`, `whatsapp`, `scan`, `generated` | `app`: added through the app; `folder`: found by a scan; the others arrive with later blocks. |
-| `document_id` | INTEGER |  |  | → `documents.id` ON DELETE CASCADE | The stored document a sealed file became; the row goes with it. |
+| `state` | TEXT | yes | `'present'` | one of `present`, `missing`, `sealed` | `CLIENT_FILE_STATES` (`src/shared/domain/files.ts`). |
+| `missing_since` | TEXT |  |  | set exactly while `state` is `missing` | instant. When a scan first failed to find it. |
+| `source` | TEXT | yes | `'folder'` | one of `app`, `folder`, `email`, `whatsapp`, `scan`, `generated` | `CLIENT_FILE_SOURCES`. `app`: added through the app; `folder`: found by a scan; the others arrive with later blocks. |
+| `document_id` | INTEGER |  |  | → `documents.id` ON DELETE CASCADE; set exactly while `state` is `sealed` | The stored document a sealed file became; the row goes with it. Unsealing clears it in the same change that makes the row `present` again, before the stored document is removed (P11.45). |
 | `note` | TEXT |  |  |  |  |
 | `added_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | Who added it through the app; NULL for a file found by a scan. |
-| `last_seen_at` | TEXT |  |  |  | When a scan last found it. |
+| `last_seen_at` | TEXT |  |  |  | instant. When a scan last found it. |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
@@ -2677,11 +2680,13 @@ Columns:
 
 Indexes: `client_files_place` (UNIQUE on `folder_id`, `rel_path` where `state` is `present`), `client_files_folder` (`folder_id`, `state`), `client_files_file_id` (where not NULL), `client_files_sha` (where not NULL), `client_files_document` (where not NULL), `client_files_added_by`, `client_files_created_by` and `client_files_updated_by` (partial, where not NULL).
 
-#### 6.7.6 `file_scans` — Scans of the client folders (target, P11.9)
+Triggers: `client_files_instant_insert` and `client_files_instant_update`, over `modified_at`, `missing_since`, `last_seen_at`, `created_at` and `updated_at` (`CLIENT_FILES_INSTANTS`). A file's own modified time that can't be written as an instant (a year outside 0000 to 9999) is stored as NULL by the scan (P11.21). `tests/main/files/tables.test.ts` holds every rule above (P11.9b).
+
+#### 6.7.6 `file_scans` — Scans of the client folders
 
 | | |
 |---|---|
-| Purpose | A record of each scan of the client folders (08 §5.2): why it ran, how long, what it found, and whether it finished. Settings → Client folders shows the last one. The newest 200 are kept. |
+| Purpose | A record of each scan of the client folders (08 §5.2): why it ran, how long, what it found, and whether it finished. It names no client, no file and no path. Current since P11.9a; no code writes a row yet. Target: Settings → Client folders shows the last one (P11.28), and the newest 200 are kept (P11.24). |
 | Grain | One row per scan. |
 | Created by | `1301_client_files`, with its own pair of instant triggers (OD-9) |
 | Owning domain | files |
@@ -2695,10 +2700,10 @@ Columns:
 | Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
 |---|---|---|---|---|---|
 | `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
-| `cause` | TEXT | yes |  | one of `startup`, `hourly`, `manual`, `change` |  |
+| `cause` | TEXT | yes |  | one of `startup`, `hourly`, `manual`, `change` | `FILE_SCAN_CAUSES`. |
 | `started_at` | TEXT | yes |  |  | instant |
-| `finished_at` | TEXT |  |  |  | instant; NULL while it runs, and for a run that was cut short. |
-| `complete` | INTEGER | yes | `0` | 0 or 1 | 0 when files were left for the next run. |
+| `finished_at` | TEXT |  |  | not before `started_at` | instant; NULL while it runs, and for a run that was cut short. |
+| `complete` | INTEGER | yes | `0` | 0 or 1; 1 only once `finished_at` is set | 0 when files were left for the next run. |
 | `folders` | INTEGER | yes | `0` | ≥ 0 | Client folders walked. |
 | `files` | INTEGER | yes | `0` | ≥ 0 | Files found. |
 | `added` | INTEGER | yes | `0` | ≥ 0 |  |
@@ -2709,11 +2714,13 @@ Columns:
 | `left_over` | INTEGER | yes | `0` | ≥ 0 | New files not yet read when the time ran out. |
 | `problem` | TEXT |  |  |  | Why it stopped, in words, without a path. |
 | `pc_name` | TEXT |  |  |  | The computer that ran it. |
-| `started_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who pressed Scan now; NULL for a job's run. |
+| `started_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL; only on a `manual` scan | Who pressed Scan now; NULL for a job's run. |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 
 Indexes: `file_scans_started` (`started_at`), `file_scans_started_by` (partial, where not NULL).
+
+Triggers: `file_scans_instant_insert` and `file_scans_instant_update`, over `started_at`, `finished_at`, `created_at` and `updated_at` (`FILE_SCANS_INSTANTS`). `tests/main/files/tables.test.ts` holds every rule above (P11.9b).
 
 #### 6.7.7 `file_tags` — File tags (target, P11.29)
 
@@ -4615,6 +4622,9 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `communications` | everyone | Client access (lists via clientScopeSql) | Log: client access. Edit: the author or manager+ | The author or manager+ | `records/comms/communications.ts` |
 | `email_templates` | everyone | Everyone (no client link) | Manager+ | Manager+ (built-in: reset, not delete) | `records/comms/templates.ts` |
 | `documents` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/comms/documents.ts` |
+| `file_folders` | everyone | Nothing reads it yet. Target (block 11B): client access, through the files domain's channels | Target: made with its client (P11.17, P11.19) and kept in step by the scan (P11.18) | Never by the app; it goes with its client, and a folder with files keeps its client | `1301_client_files`; `files/folders.ts` (target) |
+| `client_files` | everyone | Nothing reads it yet. Target: client access (`files.list`, `files.search`) | Target: client access to add, rename, move, tag and seal; the scan; unsealing manager+ (P11.46) | Target: **partner only**, and only a missing file's record (`files.forget`, P11.43); blocks client delete | `1301_client_files`; `files/index-store.ts` (target) |
+| `file_scans` | managers | Nothing reads it yet. Target: Settings → Client folders (P11.28) | Target: the scan only (P11.24) | Target: the scan keeps the newest 200 | `1301_client_files`; `files/scan.ts` (target) |
 | `client_identifiers` | everyone | Client access | Client access | Client access | `references/identifiers.ts` |
 | `agent_authorisations` | everyone | Client access; code shown only through `references.revealAuthorisationCode`, with the vault unlocked, to a manager or a partner who entered their password in the last 5 minutes (OD-7), audited | Client access; setting a code needs the vault unlocked | Client access | `references/authorisations.ts`, `vault.ts` |
 | `hmrc_relationships` | managers (the identifier fingerprint and the confirmation's fingerprint hidden) | Client access: `hmrcAgent.authorisation` (the client file's HMRC tab); the preview, risk reasons and sync read it in the main process | The Agent Authorisation channels `hmrcAgent.request`, `refresh`, `cancel`, `check` (client access) and `deauthorise` (partner with re-entered password), and the sync (`integrations/hmrc/relationships.ts`, `sync/facts.ts`, `sync/service.ts`) | With the client (CASCADE) | `integrations/hmrc/relationships.ts`, `ipc/hmrc.ts`, `db/migrations/1200_integrations/1212_hmrc_relationships.ts`
@@ -4672,7 +4682,9 @@ Deleting a client needs a manager or partner with access to it (`clients.ts:604`
 | `references.consents` | `credential_consents` | `src/main/ipc/references.ts:60` |
 | *schema fallback* | any table whose foreign key to `clients` is neither CASCADE nor SET NULL and is not covered above | `blockingReferences()`, `hooks.ts:69` |
 
-The seven NO ACTION foreign keys to `clients` (§5.2) are exactly the seven tables above, so the fallback finds nothing extra today; it exists so a new kept table cannot be missed. Partner-only deletion of the kept records themselves:
+Of the eight NO ACTION foreign keys to `clients` (§5.2), seven are the tables above; the fallback catches the eighth, `vat_returns.client_id` (a VAT return filed through the CRM is kept, §4.3 rule 10). It exists so a new kept table cannot be missed.
+
+A client's files are kept one step further down (P11.9a): `file_folders.client_id` is CASCADE, so the folder's record goes with its client, and `client_files.folder_id` is NO ACTION, so the database refuses the delete while the folder holds a file's record, present, missing or sealed. The fallback reads only keys that point at `clients` itself, so it doesn't see this one. No code writes these rows yet; P11.19 registers `files.clientFiles` ("3 files in its client folder"), with or without the `clientFolders` switch, before anything does. Partner-only deletion of the kept records themselves:
 
 | Record | Rule | Source |
 |---|---|---|
@@ -4701,7 +4713,7 @@ Removing a person is a partner's action (`src/main/auth/people.ts:92`) and is re
 | `backup.backups`, `backup.recoverySheets` | `backups.made_by` or `tested_by`; `recovery_sheets.user_id` | `src/main/ipc/backup.ts:191`, `:196` |
 | `licence.keys` | `licence_keys.entered_by` | `src/main/ipc/licence.ts:61` |
 
-All 18 NO ACTION foreign keys to `users` are covered. `backups`, `recovery_sheets` and `licence_keys` are SET NULL in the schema but are still checked, so their history keeps naming a current person.
+The 18 NO ACTION foreign keys to `users` in the table above are all covered, and so are `hmrc_payment_journeys.started_by` and `vat_returns.confirmed_by` (`hmrc.paymentJourneys` and `hmrc.vatReturns`, `src/main/ipc/hmrc.ts`). The twenty-first, `client_files.added_by` (P11.9a), has none yet: no code writes that column, a removal a foreign key refuses is turned into the same answer in any case, and P11.19 registers `files.addedBy` before anything writes it. `backups`, `recovery_sheets` and `licence_keys` are SET NULL in the schema but are still checked, so their history keeps naming a current person.
 
 ### 7.6 What never reaches the renderer
 
