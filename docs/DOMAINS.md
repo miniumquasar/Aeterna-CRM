@@ -381,3 +381,48 @@ schema and these contracts.
 - **Port:** `project/electron-builder.yml`, `project/build/*`, `project/scripts/*`,
   `project/.github/workflows/build.yml`, `project/src/main/{app-menu,menu-template}.ts`,
   `project/docs/{INSTALLING,RELEASING}.md`, `project/tests/packaging/*`.
+
+---
+
+## Phase 11
+
+Domains added for client files, messages and onboarding (`08_Client_Files_Messages_Onboarding.md`; OD-146).
+Each is *proposed* until its block's tasks build it; the block's design task fixes the names here, and its
+last task before the switch brings this entry in line with the code (P11.69 for block 11B).
+
+### files — client folders, the index, tags (block 11B; proposed, P11.6)
+- **Owns:** `src/shared/contracts/files.ts`, `src/shared/domain/files.ts`, `src/shared/files-and-messages.ts`
+  (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts`, migrations `1300`–`1399`
+  (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's
+  `ClientFilesTab.tsx`, which takes the place of the comms domain's Documents tab when the switch is on, and
+  the Files list shown as a tab of Clients), `src/renderer/src/screens/settings/ClientFoldersSection.tsx`,
+  `src/renderer/src/lib/switches.ts`, the tests under `tests/*/files/` and `tests/main/access/files.test.ts`,
+  `e2e/flows/client-files.mjs`.
+- **Uses, and does not own:** the comms domain's encrypted store, as the sealed store (`storeSealedFile` and
+  `releaseSealedFile` in `src/main/records/comms/documents.ts`; the `documents.*` channels still open, change
+  and delete a sealed file); the backup domain's store and index, for the folders in a backup
+  (`src/main/backup/client-folders.ts` is the backup domain's); the clients domain's change listener and
+  delete check; this PC's folder (`src/main/app/paths.ts`).
+- **Must (08 §5; OD-147):** one plain folder per client in a place the practice chooses, each PC with its own
+  path to it; a live index of every file (place, size, date, the operating system's file ID, a SHA-256
+  fingerprint) that never moves or rewrites a file by itself; a full scan at start-up and every hour,
+  listening for changes in between, and Scan now; a renamed or moved file found again with its tags; a
+  deleted file shown as missing; tags in the database (name, colour, parent), with category, tax year and
+  source ready-made; the client file's Files tab and the Files list across clients (filter as you type,
+  sort, group, act on many); add by file dialog, drop and paste, open where it is, show in folder, rename,
+  move, tag, seal and unseal; a duplicate notice; no file path from a screen; nothing leaves the PC; backups
+  that hold the folders and put them back.
+- **Channels (target):** `fileLocation.get`, `.choose`, `.connect`, `.open`; `files.list`, `.add`, `.addDropped`,
+  `.paste`, `.open`, `.show`, `.openFolder`, `.makeFolder`, `.update`, `.move`, `.tag`, `.forget`, `.seal`,
+  `.unseal`, `.search`, `.scanNow`; `fileTags.list`, `.save`, `.remove`; and the backup domain's
+  `backup.restoreClientFolders`. Event `files.changed`. Jobs `files.scan` and `files.watch`.
+- **Shared files it changes, each by a task of its own:** `src/shared/ipc/contract.ts`,
+  `src/main/ipc/register-all.ts` and `src/main/db/migrations/index.ts` (the sixteenth domain);
+  `src/shared/ipc/events.ts` (its block); `src/shared/ipc/bridge.ts`, `src/preload/index.ts` and
+  `src/main/app/window.ts` (the switches the page is told, and dropped files); `src/renderer/src/lib/api.ts`;
+  `src/renderer/src/screens/settings/sections.ts` and
+  `src/renderer/src/screens/clients/{clientFileTabs.ts,ClientsScreen.tsx}`; `src/main/app/paths.ts`.
+
+The client-intake domain (enquiries and onboarding, migrations 1400 to 1499) and the messages domain
+(mailboxes, the WhatsApp link, the review list and group reminders, migrations 1500 to 1599) are named by
+the design tasks of blocks 11C and 11D (08 §12.2).

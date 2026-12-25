@@ -45,9 +45,9 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way, now; then client folders and tags (11B), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 7 of 8 done |
-| **All** | | **1583 of 1622 done** |
-| Build order | The owner's actions A1–A25 and the stage steps S2.1–S7.3 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44 | 16 of 49 done |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 7 of 99 done |
+| **All** | | **1583 of 1713 done** |
+| Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49 | 16 of 51 done |
 
 ---
 
@@ -271,7 +271,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 500 (496 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task | 8 (7 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A25) |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 99 (7 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -294,7 +294,7 @@ Only the code spans are the order; the words around them say what each group is.
   - **6A.** The rest of Phase 3, then Phase 4 (with P1.3b to P1.3g, the secret scan widened and `.gitignore` with it, straight after P4.1), ending in the release candidate: `P3.53–P3.59, P3.62, P3.62a, P3.63, P3.63a, P3.64, P3.64a, P3.66–P3.71a, P3.74–P3.81a, P3.86, P3.86a, P3.82–P3.85a, P3.87–P3.91a, P3.93, P3.93a, P3.95–P3.108a, P3.110, P3.110a, P3.111, P3.111c, P3.112, P3.112a, P3.114, P3.114a, P3.115, P3.115a, P3.115b, P3.117–P3.122b, P3.124, P3.124a, P3.124b, P3.125, P3.125a, P3.127, P3.127a, P3.128, P3.128a, P3.128b, P3.130–P3.140a, P3.142–P3.152a, P3.154, P3.154a, P3.156–P3.170va, P3.172, P3.172aa–P3.172dp, P3.173, P3.173a, P3.173b, P3.173c, P3.173d, P3.173e, P3.174, P4.1, P1.3b, P1.3c, P1.3d, P1.3e, P1.3f, P1.3g, P4.1a, P4.2, P4.2a, P4.17, P4.17a, P4.3–P4.16e, P4.18–P4.25d, P4.27, P4.27a, P4.27b, P4.27c, P4.27d, P4.27e, P4.27f, P4.27g, P4.27h, P4.27i, P4.27j, P4.27ja, P4.26, P4.28–P4.30a, P4.32a, P4.31, P4.32`. Then S6.1.
   - **6B.** The evidence pack, which follows 6A's accessibility statement, then HMRC's approval and the pilot: `P8.93, P8.97, P8.100`. S6.2 to S6.4 come between HMRC's approval and the pilot, and S6.5 closes the stage.
 - **Stage 7.** `P8.99, P8.1b`, then S7.1 to S7.3.
-- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.3, P11.4, P11.5, P11.6`. Each later block's rows join this bullet when its design task files them.
+- **Stage 11. Phase 11 (OD-146), taken now.** The owner's approval of 25 Dec 2026. Block 11A first: the records; then the unzipper override, what else the audits report and the plan tools on one branch, merged with the first *Full check* since pass 346; then the Close of the fix branch that has waited on that check since 11 Dec 2026; then block 11B's design: `P11.1, P11.2, P11.2a, P11.2b, P11.3, P11.4, P11.5, P11.6`. Then block 11B, client folders and tags (filed by that design on 25 Dec 2026), branch by branch in the order of its table, each branch merged before the next is cut: `P11.7, P11.8, P11.8a, P11.8b, P11.8c, P11.9, P11.9a, P11.9b, P11.10, P11.11, P11.12, P11.13, P11.14, P11.15, P11.16, P11.16a, P11.17, P11.18, P11.19, P11.20, P11.21, P11.22, P11.23, P11.24, P11.25, P11.26, P11.27, P11.28, P11.29, P11.29a, P11.29b, P11.30, P11.31, P11.32, P11.33, P11.34, P11.35, P11.36, P11.37, P11.38, P11.38a, P11.39, P11.40, P11.41, P11.42, P11.43, P11.43a, P11.44, P11.45, P11.46, P11.47, P11.48, P11.49, P11.49a, P11.50, P11.50a, P11.51, P11.51a, P11.52, P11.52a, P11.53, P11.54, P11.54a, P11.55, P11.56, P11.57, P11.58, P11.59, P11.59a, P11.59b, P11.60, P11.60a, P11.61, P11.61a, P11.61b, P11.61c, P11.62, P11.63, P11.63a, P11.63b, P11.64, P11.65, P11.65a, P11.65b, P11.66, P11.67, P11.68, P11.69, P11.70, P11.71, P11.72`. The switch goes on with the last branch but one, after the owner's Installer pass on real PCs (A26); the design of block 11C can be done while that pass is awaited. Each later block's rows join this bullet when its design task files them.
 
 ### Owner actions and stage steps
 
@@ -320,17 +320,18 @@ Only the code spans are the order; the words around them say what each group is.
 - [x] **A18** Turn on GitHub's code scanning for this repository (OD-124 (b), 6 Dec 2026). First fix the account's billing: from about 18:19 UTC on 6 Dec 2026 GitHub has refused every job, CI's and CodeQL's, because "recent account payments have failed or your spending limit needs to be increased" (first push run 47684560853 on `432415f`; on the integration branch runs 47684601008 and 47684606089 on `91825f8`). Then move the repository from the personal account to an organisation on a GitHub Team or Enterprise plan, buy GitHub Code Security and enable it for the repository (Settings → Advanced Security), and leave CodeQL's default setup off. Don't commit the workflow that *Set up → Advanced* generates: the existing `.github/workflows/codeql.yml` is the advanced setup, and its upload is accepted once Code Security is on. Then tell the developer the organisation's name: `CLAUDE.md` and `.cursorrules` name `miniumquasar/Aeterna-CRM` and are the owner's to change, and a lettered documents task changes the other documents. Done when a CodeQL run on the integration branch passes. *(6 Dec 2026, late evening): run 47699519278 passed while the repository was public for a short while (pass 331, OD-124's row); none of the steps above was done, so it does not count: A18 stands, and is done when a run passes with the repository private.* *Closed (6 Dec 2026) by OD-124's change to Semgrep and OD-131: no organisation, Code Security or billing fix is needed for the checks, which run in the session's Full check (Semgrep with them, P1.16i to P1.16l); the billing matters only for GitHub-hosted runs started by hand (OD-131): the Windows installer built on GitHub, the Windows acceptance run and P8.96's weekly job.* *(7 Dec 2026, pass 341)* Markup only: the asterisks around Full check in the note above were taken out, as they sat inside its italics and ended them early; no word changed. Was: `which run in the session's *Full check* (Semgrep with them`.
 - [ ] **A19** Revoke the claude.ai share link of the conversation the earlier build was made in (6 Dec 2026, pass 331). `recovered-from-claude-chat/README.md` quoted it from `261aec0` until 6 Dec 2026, and the history keeps every commit in between, so revoking the link, not the README's edit, is what closes it. In claude.ai: Settings → shared chats, or the conversation's Share menu. Also check that the release-plan artifact linked in `recovered-from-claude-chat/CONVERSATION.md` is not shared (claude.ai artifacts are private unless shared); if it is, stop sharing it. Then open the conversation while signed in and check whether any command output in it shows client data: it ran commands on the practice's real master workbook, and a shared copy keeps up to about 4 KB of each command's output (the README). If it does, treat it as a possible personal-data breach for the practice, which assesses the likely risk to people's rights and freedoms: if a risk is likely, it tells the ICO as soon as possible and, where feasible, within 72 hours of becoming aware; if the risk to people is high, it also tells those people without undue delay (ICO, *UK GDPR data breach reporting (DPA 2018)*, read 6 Dec 2026). A breach unlikely to bring a risk is not reported, but the breach and the assessment are still recorded (ICO, *Personal data breaches: a guide*: "You must also keep a record of any personal data breaches, regardless of whether you are required to notify", read 7 Dec 2026). Record here the date the link was revoked, whether the artifact was shared, what the check found and what was decided, never the data itself. Done when the link no longer opens and the check is recorded. *(7 Dec 2026)* The owner deleted the share link: "The shared link is deleted" (6 Dec 2026, 23:09 UTC), so it was revoked on 6 Dec 2026. This session could not confirm it from outside: one `curl` of the old address on 7 Dec 2026 (the address is not written here) and one of a made-up share address both gave status 200 and the same 210,305-byte page, because claude.ai shows whether a shared conversation exists only when its page runs in a browser; his word is the record. Not reported yet: whether the release-plan artifact linked in `recovered-from-claude-chat/CONVERSATION.md` is shared, and whether the conversation's command output shows client data, with the assessment and decision that follow. A19 stays open for them.
 - [ ] **A20** The repository's settings (6 Dec 2026, pass 331; revised 7 Dec 2026 for OD-131 and OD-124's change to Semgrep: the repository stays private on the personal account's free plan, and there is no move to an organisation). Each claim below was checked against GitHub Docs on 6 Dec 2026, or on the date given, and the page is named; each kept was read again on 7 Dec 2026:
-- [ ] **A21** (25 Dec 2026, OD-147) Choose where the practice's client folders live before block 11B is switched on on his own PCs: a folder on the PC, an external drive or a network share, on a disk with BitLocker or FileVault turned on, and inside what his backups already cover (08 §5.1, §5.6). The location is chosen in the app, and is never written into the repository, a document or a chat.
-- [ ] **A22** (25 Dec 2026, OD-150) A mailbox for trying mail reading in block 11D's Installer pass: its IMAP and SMTP server names, a user name and a password or app password, kept in a password manager and typed only into the app. A mailbox of test messages is best; the practice's real one only when he chooses.
-- [ ] **A23** (25 Dec 2026, OD-148) A spare WhatsApp number for the trial of 08 §8.4 and for block 11F's Installer pass: a SIM he can afford to lose, never the practice's main number, linked by scanning the QR code on his own PC. Block 11F waits for it.
-- [ ] **A24** (25 Dec 2026, OD-158) The practice's own engagement-letter wording and fee table, entered in Settings once block 11H is built; the app ships none (08 §10).
-- [ ] **A25** (25 Dec 2026, OD-157) Give the build session push access to Aeterna-CRM-MAC when the first stage is ready to carry there, and say who finishes that repository's close before it (its P9.77of and its *Full check*; 08 §12.3).
   - **Now:** turn Dependabot alerts on (Settings → Advanced Security → *Dependabot alerts* → Enable; *Configuring Dependabot alerts*). They come with every plan (*About GitHub Advanced Security*: "included in all plans, such as dependency graph and Dependabot alerts"), and on 6 Dec 2026 they were off (`gh api`: "Dependabot alerts are disabled for this repository"). Dependabot scans only the default branch (*Dependabot alerts*), which is `main`, holding only `Initial commit`, so they find nothing until the default branch holds `package-lock.json` (pull request #1 merged, or another default branch). And, in GitHub → Settings → Emails, turn on *Keep my email addresses private* (with *Block command line pushes that expose my email*), so the commits GitHub makes for the owner use his no-reply address: the setting covers "web-based Git operations" (*Setting your commit email address*, read 7 Dec 2026), and the push block refuses a push whose latest commit carries one of his private addresses (*Blocking command line pushes that expose your personal email address*, read 7 Dec 2026). Pull request #1's test merges carry his personal address as author (`fb8d69b`, 20:44 UTC on 6 Dec 2026), and GitHub rebuilds one whenever the integration branch moves; the page doesn't say whether test merges follow the setting, so check the next one after turning it on. *(7 Dec 2026, pass 336)* GitHub rebuilt it as `4edee4b` (parents `67c232d` and `35afed4`) at 00:35:42 UTC on 7 Dec 2026, again with the personal address as author: each push to the integration branch makes another such commit until the setting is on or pull request #1 is closed. Nothing new is exposed while the repository is private. *(Read again 7 Dec 2026: *GitHub's plans* lists Dependabot alerts in GitHub Free; *About GitHub Advanced Security* and *About Dependabot alerts* as quoted; *Setting your commit email address* and *Blocking command line pushes that expose your personal email address* as quoted.)*
   - **Only if the owner later buys GitHub Pro or Team (paid), or makes the repository public:** rulesets that block force pushes and deletion on `main` and on the integration branch, and a ruleset on `v*` tags that limits who may create, update or delete them. "Rulesets are available in public repositories with GitHub Free and GitHub Free for organizations, and in public and private repositories with GitHub Pro, GitHub Team, and GitHub Enterprise Cloud" (*About rulesets*, read 7 Dec 2026), and protected branches the same (*About protected branches*: "available in public repositories with GitHub Free and GitHub Free for organizations" and "in public and private repositories with GitHub Pro, GitHub Team, GitHub Enterprise Cloud, and GitHub Enterprise Server", read 7 Dec 2026). So on the free plan nothing on GitHub blocks a force push to a private repository's branches: the house rule (never force-push, `CLAUDE.md` *Clean reversals*) is the guard. GitHub Pro is the personal account's paid plan; Team is an organisation's.
   - **Optionally, only if the owner later moves the repository to an organisation on GitHub Team (paid) and buys it, or makes the repository public:** secret scanning and push protection. On a public repository both come free; on a private one they need GitHub Secret Protection (*About GitHub Advanced Security*: "GitHub Code Security and GitHub Secret Protection are available for accounts on GitHub Team and GitHub Enterprise Cloud", and its table gives neither to a private repository without it, read 7 Dec 2026), and a user-owned repository has secret scanning only "on GitHub Enterprise Cloud with Enterprise Managed Users" (*Secret scanning*, read 7 Dec 2026), so GitHub Pro alone doesn't bring it. Until then the secret scan in the pre-commit hook (`04_TRD.md` §9.15) is the guard.
   - **Only if the owner later buys GitHub Pro or Team (paid), or makes the repository public, and before any signing certificate is stored:** a `release` environment holding `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`, `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` (the secrets `.github/workflows/build.yml` reads), with *Deployment branches and tags* set to *Selected branches and tags* and the one tag pattern `v*`: an environment's secrets reach only the jobs that name it, and only refs that match its patterns can deploy to it (*Deployments and environments*; read again 7 Dec 2026: "For users on GitHub Pro or GitHub Team plans, deployment branches and tags are also available for private repositories"). On a private repository environments, environment secrets and deployment branches and tags need GitHub Pro, Team or Enterprise; required reviewers and wait timers need Enterprise (on Free, Pro and Team they "are only available for public repositories", read again 7 Dec 2026), so neither is asked for. On the personal account's Free plan a private repository has no environments (*Managing environments for deployment*: "Users with GitHub Free plans can only configure environments for public repositories" and "Organizations with GitHub Team and users with GitHub Pro can configure environments for private repositories", read 7 Dec 2026; the rulesets API answers this repository "Upgrade to GitHub Pro or make this repository public"), so no signing secret is stored while the repository is private on the free plan. Naming the environment in `build.yml`'s `windows` and `mac` jobs is a code task, filed once the environment exists; it decides how a run started by hand on a branch, which the environment would refuse, still builds the unsigned installer that `RELEASING.md` §2 and P4.31 use.
   - **Before the repository is ever made public again:** close pull request #1, or turn the setting on first and let GitHub rebuild its test merge, then check that merge's author (`gh api repos/{owner}/Aeterna-CRM/commits/<sha> --jq .commit.author.email` gives a no-reply address); pull request #1's test merges since 6 Dec 2026 (`fb8d69b`, `4edee4b` and any later) carry the personal address (pass 336).
   Done when the two settings under *Now* are in place, dated here; each of the others is done once its condition holds and it is in place, or stays undone while the repository is private on the free plan. *(7 Dec 2026)* Revised for OD-131 and OD-124's change: the bullets that waited on A18's move to an organisation (rulesets, Secret Protection and the `release` environment) now wait on the owner buying GitHub Pro or Team, or making the repository public; A18 is closed. *(7 Dec 2026, pass 341, correction)* That note claims more than the bullets: rulesets and the `release` environment wait on GitHub Pro or Team (paid), or a public repository; secret scanning and push protection wait on a move to an organisation on GitHub Team that buys GitHub Secret Protection, or a public repository, as the Secret Protection bullet says (GitHub Pro alone doesn't bring them). The note's words are kept above.
+- [ ] **A21** (25 Dec 2026, OD-147) Choose where the practice's client folders live before block 11B is switched on on his own PCs: a folder on the PC, an external drive or a network share, on a disk with BitLocker or FileVault turned on, and inside what his backups already cover (08 §5.1, §5.6). The location is chosen in the app, and is never written into the repository, a document or a chat.
+- [ ] **A22** (25 Dec 2026, OD-150) A mailbox for trying mail reading in block 11D's Installer pass: its IMAP and SMTP server names, a user name and a password or app password, kept in a password manager and typed only into the app. A mailbox of test messages is best; the practice's real one only when he chooses.
+- [ ] **A23** (25 Dec 2026, OD-148) A spare WhatsApp number for the trial of 08 §8.4 and for block 11F's Installer pass: a SIM he can afford to lose, never the practice's main number, linked by scanning the QR code on his own PC. Block 11F waits for it.
+- [ ] **A24** (25 Dec 2026, OD-158) The practice's own engagement-letter wording and fee table, entered in Settings once block 11H is built; the app ships none (08 §10).
+- [ ] **A25** (25 Dec 2026, OD-157) Give the build session push access to Aeterna-CRM-MAC when the first stage is ready to carry there, and say who finishes that repository's close before it (its P9.77of and its *Full check*; 08 §12.3).
+- [ ] **A26** (25 Dec 2026, P11.6; OD-147) The Installer pass for stage 1, client folders and tags, on a real Windows PC and on his Mac, before P11.71 merges: `RELEASING.md` §3c's list, which P11.68 writes (File Explorer and Finder opening a folder and a file from the app; a file renamed or moved outside the app keeping its tags; the same on a network share; a change showing without *Scan now* on a local disk; drag in and paste; seal and unseal; a backup and *Put the client folders back* on a second PC). The build sessions run on Linux and cannot show these (08 §12.4). Made-up clients and files only, unless he chooses his own.
 - [x] **S2.1** Release Stage 2 (rule 5). *Closed (22 Nov 2026) by OD-119 (a): no practice data yet; no release before S4.5.*
 - [x] **S2.2** Take the health check before the re-import: A9's counts again, on a fresh copy, deleted afterwards as A9's is. The in-app panel arrives with P7.18b in Stage 4. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; S4.7 takes its place.*
 - [x] **S2.3** A partner re-imports the workbook (Settings → Import → *Import again, or load the passwords*), after a backup (Settings → Backups → **Back up now**). Before pressing Import, read the preview's warning "*N rows imported before were deleted here since and will be added again*" (07 §24). If N is not 0, stop and tell the developer: either wait for Part A's omission tools (P5.6–P5.9), or import and delete those rows again at once, and the pass says which. Then press Compliance → Onboarding gaps → **Recheck all clients** (07 §29.2). That button settles the onboarding marks; the deadline rules have already rerun at the import's commit for the clients it touched, and the background check reruns them for every client a minute after the app starts. *Closed (22 Nov 2026) by OD-118 (a): no practice data yet; one import, after S4.5 (OD-117 (a)).*
@@ -369,6 +370,7 @@ Only the code spans are the order; the words around them say what each group is.
 - [ ] **S7.1** Release P8.1b (rule 5). *What's new* says that reading Income Tax needs one reconnect, with 2-step verification.
 - [ ] **S7.2** A partner reconnects Settings → HMRC with 2-step verification, so that the grant includes `read:self-assessment` (07 §25.3).
 - [ ] **S7.3** Take the NINO and postcode counts of 07 §29.3 again (P8.64b) and fix or accept them; then run Income Tax shadow mode, the sign-off and the pilot as in 07 §29.11, and record them. This is the Stage 7 exit: Income Tax quarterly updates and the tax return come from HMRC for authorised clients.
+- [ ] **S11.1** (25 Dec 2026, P11.6; OD-157) Carry stage 1 to Aeterna-CRM-MAC by patch, once P11.71 has merged here and A25 has given push access and settled that repository's close: export block 11B's commits with `git format-patch`, search each patch's author and committer lines, its message and its changed lines for the protected words (derived at run time, never saved), apply with `git am` on a branch there, repair what does not apply in commits of its own, and follow that repository's rules to its *Full check* and merge (08 §12.3). Recorded in that repository's log; this plan cites its pass.
 
 ### Decisions in the order they're needed
 
@@ -382,7 +384,7 @@ Only the code spans are the order; the words around them say what each group is.
 | Stage 4 | OD-21 and OD-41 (4B); OD-52, decided, for the sweep (4B, 4E); OD-2, which opens Phase 3, and OD-14 (4C); OD-61, decided, for P3.37a to P3.37h (4C); OD-46, decided, and OD-56 (4D); OD-19, OD-20, OD-22, OD-23, OD-24, OD-34 and OD-43 (4E) |
 | Stage 5 | OD-45, and any of OD-30 to OD-44 not yet recorded for the documents; OD-33 also settles whether P8.95–P8.95e run; OD-47 to OD-51 are decided |
 | Stage 6A | OD-120, decided (P3.170, which makes the presenter rule an error); OD-121, decided (P3.170n to P3.170v, which close the rule's relative-path gap) |
-| Phase 11 | OD-146 to OD-158, all decided on 25 Dec 2026 (P11.1 records them); OD-134 as changed that day, for P11.2 |
+| Phase 11 | OD-146 to OD-158, all decided on 25 Dec 2026 (P11.1 records them); OD-134 as changed that day, for P11.2. Block 11B needs no further decision to be built: OD-147 and OD-156 govern it, and what its design proposes is listed under *11B* for the owner to change. Before P11.71 switches it on: A21 and A26 |
 
 ### Why this order
 
@@ -17718,7 +17720,7 @@ Five branches in three worktrees, each cut from the integration branch after P9.
 
 ## Phase 11 — Client files, messages and onboarding (the owner's approval of 25 Dec 2026)
 
-`08_Client_Files_Messages_Onboarding.md`. On 25 Dec 2026 the owner asked for three things as one programme: the client onboarding he had built as a separate platform, brought into this app; WhatsApp and email correspondence with clients, checked about every hour and filed under each client; and a file system for client documents that works from the app and from Finder or File Explorer. He answered seventeen questions that day and approved the combined plan: "Approve the whole plan" (OD-146; OD-147 to OD-158 are his other answers, and he changed OD-134). The plan is built in nine stages, one block each (08 §11): 11A clears the way; 11B is client folders and tags, first by his choice (OD-156); 11C enquiries and the review list; 11D email in and out; 11E group reminders by email; 11F the WhatsApp link, after its trial; 11G onboarding; 11H proposals and letters; 11I Microsoft 365 mailboxes. Only block 11A is filed here. Each later block is filed by its own design task, the way P9.60 designed block 9G: P11.6 files 11B, and each block's last task files the next. Phases 1 and 2 are complete (157 of 157 and 85 of 85), so `CLAUDE.md`'s bar on new features does not hold this phase. Its number is 11 because 10 is kept for the practice's host (07 §61).
+`08_Client_Files_Messages_Onboarding.md`. On 25 Dec 2026 the owner asked for three things as one programme: the client onboarding he had built as a separate platform, brought into this app; WhatsApp and email correspondence with clients, checked about every hour and filed under each client; and a file system for client documents that works from the app and from Finder or File Explorer. He answered seventeen questions that day and approved the combined plan: "Approve the whole plan" (OD-146; OD-147 to OD-158 are his other answers, and he changed OD-134). The plan is built in nine stages, one block each (08 §11): 11A clears the way; 11B is client folders and tags, first by his choice (OD-156); 11C enquiries and the review list; 11D email in and out; 11E group reminders by email; 11F the WhatsApp link, after its trial; 11G onboarding; 11H proposals and letters; 11I Microsoft 365 mailboxes. Blocks 11A and 11B are filed here. *(25 Dec 2026, P11.6)* Was: "Only block 11A is filed here." Each later block is filed by its own design task, the way P9.60 designed block 9G: P11.6 files 11B, and each block's last task files the next. Phases 1 and 2 are complete (160 of 160 and 85 of 85; *(25 Dec 2026, P11.5)* was "157 of 157", before `fix/key-and-temp-store` merged), so `CLAUDE.md`'s bar on new features does not hold this phase. Its number is 11 because 10 is kept for the practice's host (07 §61).
 
 Every code task changes at most three code files, tests counted (plan rule 2), and runs `npm run gate` (typecheck, lint and the related tests); the full `npm test`, the app build and the rest of the *Full check* run at each branch's merge (`npm run gate -- --full`). Each stage's behaviour merges behind a switch that is off, as `networkFolders` is for block 9D, until its switch-on task, whose Installer pass is the owner's. A package is added only by the task that first needs it. Each finished stage is carried to Aeterna-CRM-MAC by patch, after the checks of 08 §12.3 (OD-157). Until P11.4 the plan tools count phases 1 to 9 only: progress row 11 and the stage table's row 11 are set by hand at each tick.
 
@@ -17815,6 +17817,916 @@ Stage 0 of 08 §11. The records first, in one documents-only merge. Then one bra
   - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs`
   - Branch: `docs/phase-11b-design`
   - Commit: `docs(plan): design block 11B, client folders and tags`
+
+### 11B. Client folders and tags (stage 1; OD-147, OD-156)
+
+Stage 1 of 08 §11, filed by P11.6 on 25 Dec 2026. 08 §5 is the plan. `01_PRD.md` §4.16, `02_AppFlow.md` (§11.4, §11.17, §12.2, §13.12), `03_UI_Spec.md` §7.6, `04_TRD.md` (§4.2, §5.8, §6.3, §9.19) and `05_Schema.md` (§6.7.4 to §6.7.8) hold its stories, screens, channels, rules and tables, each marked *target* until its task builds it; `DOMAINS.md` names the new domain, *files*, with migrations 1300 to 1399. 91 tasks, P11.7 to P11.72, on twelve feature branches and one documents branch, taken in this order. Each branch is cut from the integration branch once the one before it has merged, and merges with `--no-ff` after its *Full check*:
+
+| Branch | Tasks | What it brings |
+|---|---|---|
+| `feat/files-domain` | P11.7 to P11.11 (10) | The switch, off; the files domain in the contract; the page told which switches are on; the first tables; this PC's folder in the data paths; folder names |
+| `feat/files-location` | P11.12 to P11.16a (6) | The location: its marker, this PC's own path, what is refused, choosing and connecting, Settings → Client folders |
+| `feat/files-folders` | P11.17 to P11.19 (3) | A folder for each client: its record, the folder on the disk, folders already there adopted |
+| `feat/files-index` | P11.20 to P11.28 (9) | The index: file IDs, the walk, matching, the scan and its record, the hourly job, listening for changes, Scan now |
+| `feat/files-tags` | P11.29 to P11.32 (6) | Tags: the tables, the ready-made tags, the practice's list, tax years |
+| `feat/files-actions` | P11.33 to P11.43a (13) | What the app does with a file: list, add, open, show, make the folder, rename, move, tag, forget |
+| `feat/files-sealed` | P11.44 to P11.48 (5) | The sealed store: seal, unseal, stored documents shown as sealed, identity documents sealed from the start |
+| `feat/files-tab` | P11.49 to P11.56 (13) | The client file's Files tab: the list, the file dialog, the tag picker, filter, sort and group, many at once, sealing, duplicates and missing files, live |
+| `feat/files-screen` | P11.57 to P11.59b (5) | Clients → Files: the search across clients, its tab, and Go to… |
+| `feat/files-drop-paste` | P11.60 to P11.62 (7) | Paste, and files dropped on the tab through the bridge |
+| `feat/files-backup` | P11.63 to P11.65b (7) | Backups that hold the client folders, their test, and putting the folders back |
+| `feat/files-on` | P11.66 to P11.71 (6) | The flow in the built app, the guides, the checks for real PCs, the specifications brought in line, the review, and the switch |
+| `docs/phase-11c-design` | P11.72 (1) | Block 11C's design and rows (documents only) |
+
+What every task of the block keeps to:
+
+- **Behind the switch.** `clientFolders` (`src/shared/files-and-messages.ts`) is off until P11.71. With it off, every channel of the block answers `unavailable`, no job of the block runs and no screen shows anything new: the app is exactly as it was. A copy run from source can turn the switch on for itself with `AETERNA_CLIENT_FOLDERS=1` (tests, the smoke test, the flows); an installed copy ignores the variable.
+- **No path from a screen.** A screen names a client or a file by its record (08 §5.4; `04_TRD.md` §5.8). The one new way in is a dropped file, whose path the bridge reads, never the page (P11.61a).
+- **Inside the location.** Every path the files domain opens, moves, writes or removes is taken by its real path and checked to lie inside the client-folders location, or inside the app's own store for a sealed file (`04_TRD.md` §9.19).
+- **Nothing leaves the PC.** The block adds no package and no outbound call (`tests/main/egress.test.ts`); watching uses Node's own `fs.watch`.
+- **No path and no content in a log.** The app's log and the audit log name a file by its record and its name, never by its full path, and never hold what is in it.
+- **Made-up data only** in tests, fixtures and documents.
+
+What this design settles that 08 §5 left open. Each is *proposed* until its task builds it, and each is the owner's to change:
+
+1. The Files tab takes the place of the client file's Documents tab, under the same id, so every link to it still works. Clients gains a Files tab chosen by the route, so the sidebar stays at 16 entries (OD-67).
+2. A folder that a cloud sync program keeps (OneDrive, iCloud Drive, Dropbox, Google Drive, Box) is refused as the location, as it is for the data folder (07 §40.3): it would copy client files off the PC.
+3. Documents already in the encrypted store stay sealed when the switch goes on. A manager or partner unseals any that should be plain files, one or many at a time. Nothing is made plain by itself.
+4. The app never deletes a file from a client's folder. Deleting is done in Finder or File Explorer; the record then shows as missing, and a partner can forget it.
+5. Who may do what: a partner chooses the location; a manager or partner connects another PC, unseals, and removes a tag from the practice's list; anyone with the client adds, opens, renames, moves, tags and seals; a partner forgets a missing file's record and puts folders back from a backup.
+6. A tag's colour is one of the design system's six tones, so every tag is readable in each palette, Day and Night.
+7. On Windows, paste takes one copied file at a time, or a picture: Electron gives no more. Dropping takes many.
+8. A restore puts the database back at the next start, as today. The client folders are put back by an action of their own (Settings → Backups → *Put the client folders back…*), into the place that PC is connected to, and never over a different file.
+
+What only real PCs can show is listed by P11.68 and checked by the owner as A26, before P11.71 merges. The finished stage is then carried to Aeterna-CRM-MAC by patch (S11.1; 08 §12.3; OD-157).
+
+- [ ] P11.7 Add the `clientFolders` switch, off
+  - Why: OD-146 (2): each stage merges behind a switch that is off, as `networkFolders` is for block 9D (`src/shared/several-pcs.ts`). Block 11B's switch comes first, so that every later task of the block can take it as a parameter.
+  - Files: `src/shared/files-and-messages.ts` (new), `tests/shared/files/switches.test.ts` (new)
+  - Depends on: P11.6
+  - Acceptance: `FilesAndMessagesSwitches` has one member, `clientFolders`, and `FILES_AND_MESSAGES` is frozen with it `false`. The file's comment says what the switch guards (08 §5), that guarded code takes the switch as a parameter and that only the calls that start guarded work read the constant, and names P11.71 as the task that turns it on. Nothing reads it yet. The test holds it off and frozen.
+  - Verify: `npm run gate`
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): add the clientFolders switch, off`
+  - Documents in the same commit: `04_TRD.md` §4.5 (the shared switches)
+
+- [ ] P11.8 Start the files domain: its contract and its handlers, with the location's state
+  - Why: OD-147; 08 §12.2. Client files are a domain of their own, so that their channels, tables and screens can be built without touching the comms domain's files (`DOMAINS.md`). The first channel says whether client folders can be used on this PC, and every later channel of the block refuses while the switch is off.
+  - Files: `src/shared/contracts/files.ts` (new), `src/main/ipc/files.ts` (new), `src/main/files/switch.ts` (new)
+  - Depends on: P11.7
+  - Acceptance: `files.ts` declares `FilesContract` and `filesChannels` with one channel, `fileLocation.get` (read), which answers `{ state: 'off' }` while the switch is off and `{ state: 'unset' }` while it is on, until P11.14 gives it the rest. `switch.ts` holds the switches the handlers read, `filesSwitches()`, with `setFilesSwitches()` for tests, as a platform stand-in is set; In a copy run from source, `AETERNA_CLIENT_FOLDERS=1` turns the switch on for that run (tests, the smoke test and the flows, as `AETERNA_ROOT_KIND` forces a kind of root); an installed copy ignores the variable and says so in a warning line for the start-up log. `requireClientFolders()` throws `unavailable`, "Client folders aren't switched on in this version of AETERNA CRM.", while the switch is off. `registerFilesHandlers()` handles the channel. Nothing imports the three files yet, so the app is unchanged; P11.8a wires them. One unit with P11.8a: ticked together, the gates on the pair's last commit.
+  - Verify: `npm run gate` on P11.8a's commit
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): start the files domain with the location's state`
+  - Documents in the same commit: `04_TRD.md` §11 (the variable)
+
+- [ ] P11.8a Wire the files domain into the contract and the registrars
+  - Why: The composed contract and the list of registrars are shared files (`DOMAINS.md`); `tests/contract.test.ts` holds that every domain in one is in the other, so both change in one commit. Split from P11.8 under plan rule 2.
+  - Files: `src/shared/ipc/contract.ts`, `src/main/ipc/register-all.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.8
+  - Acceptance: `ApiContract` extends `FilesContract`; `CHANNEL_TABLES` and the composed table gain `files`; `DOMAIN_REGISTRARS` gains `['files', registerFilesHandlers]`, last. `fileLocation.get` is classified *no client data* in the access matrix's `ACCESS`. `tests/contract.test.ts`, `tests/main/access-matrix.test.ts`, `tests/main/malformed-input.test.ts` and `tests/main/registry.test.ts` pass. With the switch off the channel answers `off` and no screen calls it.
+  - Verify: `npm run gate`; `npm test -- tests/contract.test.ts tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts tests/main/registry.test.ts`
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): wire the files domain into the contract`
+  - Documents in the same commit: `04_TRD.md` §4.2 and §5 (the sixteenth domain), `DOMAINS.md` (*files*: the contract and handlers are current)
+
+- [ ] P11.8b Tell the page which switches are on
+  - Why: The page's registries (settings sections, client-file tabs) must show block 11B's screens exactly when the main process serves them, also in a run from source that turned the switch on for itself (P11.8). The bridge already tells the page the platform and the versions (`BridgeInfo`).
+  - Files: `src/shared/ipc/bridge.ts`, `src/main/app/window.ts`, `src/preload/index.ts`
+  - Depends on: P11.8a
+  - Acceptance: `BridgeInfo` gains `switches`, a `FilesAndMessagesSwitches`. The main window is made with `additionalArguments: ['--aeterna-switches=…']`, the names of the switches that are on (`filesSwitches()`), and the preload reads that argument into `info.switches`, frozen; a name it doesn't know is ignored, and no argument means every switch off. Nothing else about the window or the bridge changes: `contextIsolation`, `sandbox` and the rest of `webPreferences` are as they were (`tests/main/app.test.ts`, `tests/tools/process-boundary.test.ts`). With the switch off the page is told `clientFolders: false`. One unit with P11.8c.
+  - Verify: `npm run typecheck`, `npm run lint`; the tests run once P11.8c is done
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): tell the page which switches are on`
+  - Documents in the same commit: `04_TRD.md` §5.6, §9.8
+
+- [ ] P11.8c Read the switches in the page
+  - Why: Split from P11.8b under plan rule 2. The registries are also imported under Node, by the smoke test and by tests, where there is no bridge.
+  - Files: `src/renderer/src/lib/switches.ts` (new), `tests/renderer/files/switches.test.ts` (new)
+  - Depends on: P11.8b
+  - Acceptance: `currentSwitches()` gives the bridge's `info.switches` when the page has a bridge that carries them; under Node, where there is no window, `AETERNA_CLIENT_FOLDERS=1` gives the switch on (so the smoke test's import of the registries agrees with the app it drives); otherwise the constant `FILES_AND_MESSAGES`. The file has no browser-only code at module level. The test covers the three cases. `npm run gate` passes on this commit for the unit, and `npx electron-vite build` with `npm run smoke` passes with and without the variable: nothing a person sees has changed.
+  - Verify: `npm run gate`; `npx electron-vite build`; `npm run smoke`; `AETERNA_CLIENT_FOLDERS=1 npm run smoke`
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): read the switches in the page`
+  - Documents in the same commit: `04_TRD.md` §5.7
+
+- [ ] P11.9 Add the files domain's tables: `file_folders`, `client_files` and `file_scans` (migration 1301)
+  - Why: OD-147; 08 §5.1, §5.2, §12.2; `05_Schema.md` §6.7.4 to §6.7.6 (target). The index needs a row for each client folder, a row for each file with what finds it again after a rename or a move (the operating system's file ID, then a SHA-256 fingerprint), and a record of each scan.
+  - Files: `src/main/db/migrations/1300_files/1301_client_files.ts` (new), `src/main/db/migrations/1300_files/index.ts` (new), `src/main/db/migrations/index.ts`; `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P11.8a
+  - Acceptance: A new migration `{ id: '1301_client_files', up(db) }` in a new group `{ domain: 'files', from: 1300, to: 1399 }` creates the three tables exactly as `05_Schema.md` §6.7.4 to §6.7.6 give them: STRICT, each value list written out in the migration, every foreign key indexed (the `*_by` keys by partial indexes), and each table's own pair of instant triggers (`instantTriggers()`, OD-9). `client_files` is unique on `(folder_id, rel_path)` among present files only, so a missing file's record never blocks a new file of the same name. `file_folders.client_id` and `client_files.added_by` take no CASCADE: a client with files, or a person who added one, is kept (P11.19 registers the checks). `schema.generated.ts` is regenerated. One unit with P11.9a and P11.9b: built on one branch and ticked together after the unit's gates.
+  - Verify: `npm run typecheck`, `npm run lint`; the tests run once P11.9a and P11.9b are done
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): add the client folders, client files and file scans tables`
+
+- [ ] P11.9a Describe the three tables in the import dictionary and the schema document
+  - Why: `CLAUDE.md` (*Schema changes only through migrations*); `05_Schema.md` §4.3 rules 9 and 11. Split from P11.9 under plan rule 2.
+  - Files: `src/shared/contracts/import-dictionary.ts`, `tests/main/migrate.test.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P11.9
+  - Acceptance: The dictionary describes `file_folders`, `client_files` and `file_scans` under *Communications and documents*, with a label for each column: `file_folders` and `client_files` belong to a client (staff see their own clients' rows), `file_scans` is for managers and partners. `migrate.test.ts` covers the group's range, the three pairs of instant triggers and each CHECK. `05_Schema.md` §4.1 gains the *files* row and §6.7.4 to §6.7.6 lose "(target, P11.9)", with the columns as built. `tests/main/migrate.test.ts`, `tests/main/schema.test.ts`, `tests/main/schema-fk-index.test.ts`, `tests/main/schema-generated.test.ts`, `tests/main/import/explorer.test.ts` and `tests/docs/schema-doc.test.ts` pass.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/schema-fk-index.test.ts tests/main/schema-generated.test.ts tests/main/import/explorer.test.ts tests/docs/schema-doc.test.ts`
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): describe the files domain's tables`
+
+- [ ] P11.9b Export the files domain's value lists and tie them to the tables' CHECKs
+  - Why: `tests/main/schema-enums.test.ts` (P1.27, GAP-SC-02) fails for any CHECK list with no counterpart, and `MAIN_ONLY` only shrinks (rule 8). Split from P11.9 under plan rule 2.
+  - Files: `src/shared/domain/files.ts` (new), `tests/main/schema-enums.test.ts`
+  - Depends on: P11.9
+  - Acceptance: `FILE_FOLDER_KINDS` (`client`, `enquiry`), `CLIENT_FILE_STATES` (`present`, `missing`, `sealed`), `CLIENT_FILE_SOURCES` (`app`, `folder`, `email`, `whatsapp`, `scan`, `generated`) and `FILE_SCAN_CAUSES` (`startup`, `hourly`, `manual`, `change`) are exported with their types and labels, and `schema-enums.test.ts` lists each under `SHARED`, so each CHECK allows exactly the shared values. `npm run gate` passes on this commit for the unit.
+  - Verify: `npm run gate`; `npm test -- tests/main/schema-enums.test.ts`
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): share the files domain's value lists`
+
+- [ ] P11.10 Let the data paths name this PC's folder
+  - Why: 08 §5.1: each PC records its own path to the client-folders location, because a share can have a different drive letter on each PC. That path belongs in this PC's folder (07 §56.2), which start-up works out (`pcFolderFor`) but hands on only to the network folder's key and logs.
+  - Files: `src/main/app/paths.ts`, `tests/main/app/paths.test.ts`
+  - Depends on: P11.7
+  - Acceptance: `DataPaths` gains `pcFolder`, the folder `dataPathsFor()` was given, or `undefined` when none was; nothing else about the paths changes, on a local or a network root, with `networkFolders` on or off. Start-up already passes it (`src/main/index.ts`). The test covers a given folder, none, and both kinds of root.
+  - Verify: `npm run gate`; `npm test -- tests/main/app/paths.test.ts tests/main/startup-data-folder.test.ts`
+  - Branch: `feat/files-domain`
+  - Commit: `feat(system): let the data paths name this PC's folder`
+  - Documents in the same commit: `04_TRD.md` §7 (local storage: this PC's folder)
+
+- [ ] P11.11 Name client folders and their sub-folders
+  - Why: 08 §5.1: one folder per client, named by code and name, recognised by the code at the start of its name; sub-folders that match the document categories without Identity, and `Incoming`.
+  - Files: `src/main/files/names.ts` (new), `tests/main/files/names.test.ts` (new)
+  - Depends on: P11.9b
+  - Acceptance: `clientFolderName(code, name)` gives "`CODE Name`" made safe as stored documents' names are (`safeFileName`: no character Windows or macOS refuses, no reserved name, no trailing dot or space), at most 120 characters, and never empty. `codeOfFolder(folderName, codes)` gives the client code a folder's name starts with, whatever follows it and whatever its case, or null; a code that is the start of a longer code never matches the longer one's folder. `SUB_FOLDERS` lists `Accounts`, `Tax returns`, `VAT`, `Payroll`, `Companies House`, `Engagement and letters`, `Correspondence`, `Bank and finance`, `General`, `Other` and `Incoming`, each tied to its document category, with none for `identity`; `subFolderOf(relPath)` gives a file's top sub-folder. Tests use made-up codes and names.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/names.test.ts`
+  - Branch: `feat/files-domain`
+  - Commit: `feat(files): name client folders and their sub-folders`
+
+- [ ] P11.12 Keep the location's marker and this PC's own path to it
+  - Why: 08 §5.1. The practice chooses one location; each PC reaches it by its own path. The database records only that a location exists and an id for it; a small marker file in the location carries the same id, so that a PC pointed at the wrong folder is told so; this PC's path is kept in this PC's folder (P11.10).
+  - Files: `src/main/files/location.ts` (new), `tests/main/files/location.test.ts` (new)
+  - Depends on: P11.10, P11.9
+  - Acceptance: The practice's location is the setting `files` / `location`, `{ id, chosenAt, chosenBy }`, with a random id. The marker is `.aeterna-client-folders.json` at the location's root, `{ version: 1, id }`, written atomically; nothing else about the practice is in it. This PC's path is in `<pcFolder>/client-folders.json`, `{ version: 1, locations: { <id>: <path> } }`, written atomically. `locationState(db, paths)` answers `unset` (no location chosen), `unconnected` (chosen, but this PC has no path), `unreachable` (the path can't be read), `mismatch` (a folder is there but its marker is missing or names another id) or `ready`, with the path. A newer version of either file is refused, not rewritten. No path is ever written to the database, the audit log or the app's log. Tests cover each state on made-up folders.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/location.test.ts`
+  - Branch: `feat/files-location`
+  - Commit: `feat(files): keep the location's marker and this PC's path`
+
+- [ ] P11.13 Refuse a client-folders location the app must not use
+  - Why: 08 §5.1, §5.6; 07 §40.3 (a sync program's folder); `04_TRD.md` §5.8. The folders hold plain files, so where they are is the protection. Some places can never be right: inside the app's own data, where a restore would overwrite them; a folder a cloud sync program keeps, which would copy client files off the PC (the owner's standing rule that nothing is kept in the cloud).
+  - Files: `src/main/files/location.ts`, `tests/main/files/location.test.ts`
+  - Depends on: P11.12
+  - Acceptance: `checkLocation(folder, paths, probe)` takes the folder by its real path and refuses, in this order and writing nothing: a folder that isn't there or isn't a folder; the data folder, anything inside it, or a folder that contains it; this PC's folder; a folder that `syncFolderOf()` finds inside OneDrive, iCloud Drive, Dropbox, Google Drive or Box, naming the program; a folder the app can't write to; a folder that holds another practice's marker; a folder that isn't empty and has no marker of this practice, unless the person has confirmed that its folders are the practice's own client folders. A network share and an external drive are allowed. Each refusal has its own sentence for the screen. Tests cover each refusal and the three allowed kinds.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/location.test.ts tests/main/app/sync-folders.test.ts`
+  - Branch: `feat/files-location`
+  - Commit: `feat(files): refuse a location the app must not use`
+
+- [ ] P11.14 Choose the location: `fileLocation.choose`, and the whole of `fileLocation.get`
+  - Why: 08 §5.1: a partner chooses the location once, in Settings. `04_TRD.md` §5.8: the folder comes from the main process's own dialog, never from a screen.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.13
+  - Acceptance: `fileLocation.get` (read, staff) answers the state of P11.12, this PC's path to people who may see it (managers and partners; staff get the state only), when the location was chosen and the last scan's time and counts (none yet). `fileLocation.choose` (write, partners, audited as `files.location.choose` without the path) shows the folder dialog (`backupPlatform().chooseFolder`), checks the folder (P11.13), and on a pass writes the marker, the setting and this PC's path in that order, undoing the marker if the setting fails. A request that carries a path is refused before the dialog. Choosing again while a location is set is refused, "The client folders already have a place. To move them, move the folder outside the app, then connect this PC to it." Both answer `unavailable` while the switch is off. Both are classified *no client data*.
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-location`
+  - Commit: `feat(files): choose the client-folders location`
+  - Documents in the same commit: `02_AppFlow.md` §12.2, `04_TRD.md` §5.8
+
+- [ ] P11.15 Connect another PC to the location, and open it: `fileLocation.connect` and `fileLocation.open`
+  - Why: 08 §5.1: each PC records its own path. A second PC, or the first after the folder was moved, is pointed at the location that already exists; it must be the same one.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.14
+  - Acceptance: `fileLocation.connect` (write, managers and partners, audited without the path) shows the folder dialog and accepts only a folder whose marker carries the practice's id; it then writes this PC's path and nothing else. Any other folder is refused with why (no marker; another practice's; a sync program's folder; inside the app's data). It is refused while no location is chosen. `fileLocation.open` (read, managers and partners) opens the location's own folder in File Explorer or Finder when it is `ready`, and takes no path. Both answer `unavailable` while the switch is off; both are *no client data* (the folder's names are the clients', so staff, who see only their own clients, are refused it).
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts`
+  - Branch: `feat/files-location`
+  - Commit: `feat(files): connect a PC to the client-folders location`
+  - Documents in the same commit: `02_AppFlow.md` §12.2
+
+- [ ] P11.16 Settings → Client folders: the section
+  - Why: 08 §4, §5.1: Settings gains Client folders. `03_UI_Spec.md` §7.1 (OD-2 strict): a hook holds the calls, a view draws them.
+  - Files: `src/renderer/src/screens/settings/ClientFoldersSection.tsx` (new), `src/renderer/src/screens/settings/useClientFoldersSection.ts` (new), `src/renderer/src/screens/settings/ClientFoldersSectionView.tsx` (new)
+  - Depends on: P11.15
+  - Acceptance: The section shows the location's state in words: none chosen, with **Choose where client folders are kept** (partners; others read "A partner chooses this"); chosen but not connected on this PC, with **Connect this PC**; can't be reached, with **Try again**; the wrong folder, with **Connect this PC**; ready, with the path and **Open the folder** (both for managers and partners), the last scan and **Scan now** (P11.28 gives it its channel; until then the button is absent). A refusal from the main process is shown in its own words beside the button. Above the buttons the section says in two sentences that files there are plain files anyone who can open the folder can read, and that identity documents stay sealed in the app (08 §5.6). The view calls nothing; the hook holds every call.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/files-location`
+  - Commit: `feat(files): add the Client folders settings section`
+  - Documents in the same commit: `02_AppFlow.md` §12.2, `03_UI_Spec.md` §7.6
+
+- [ ] P11.16a List the section behind the switch, and test it
+  - Why: The settings registry is a shared file (`DOMAINS.md`). The section must not appear while the switch is off. Split from P11.16 under plan rule 2.
+  - Files: `src/renderer/src/screens/settings/sections.ts`, `tests/renderer/files/client-folders-section.test.tsx` (new)
+  - Depends on: P11.16, P11.8c
+  - Acceptance: `sectionsFor(switches)` gives today's thirteen sections with the switch off and adds `clientFolders` ("Client folders", "Where client files are kept, and the scan"; staff) after `backups` with it on; `SETTINGS_SECTIONS` is `sectionsFor(currentSwitches())` (P11.8c), so today's list is unchanged while the switch is off. The test draws the section in each state against a stand-in API, and checks that a member of staff sees no path and no **Choose** button. `tests/renderer/slots.test.tsx` and the smoke test are unchanged with the switch off.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/renderer/slots.test.tsx`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-location`
+  - Commit: `feat(files): list the Client folders section behind the switch`
+
+- [ ] P11.17 Record a folder for each client
+  - Why: 08 §5.1: each client has one folder. The record is made in the database first, inside the change that makes the client, so that a failure on the disk never undoes a new client.
+  - Files: `src/main/files/folders.ts` (new), `tests/main/files/folders.test.ts` (new)
+  - Depends on: P11.11, P11.9a
+  - Acceptance: `ensureFolderRow(db, clientId, actor, now)` gives the client's `file_folders` row, making it with `clientFolderName()` if there is none; two clients whose names would give the same folder name (compared without case) get distinct names, the later with its code repeated. `ensureFolderRows(db)` does so for every client that has none, whatever its status. The row is made with `made_at` null: nothing touches the disk here. A client's later change of name doesn't rename its folder. Tests use made-up clients.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/folders.test.ts`
+  - Branch: `feat/files-folders`
+  - Commit: `feat(files): record a folder for each client`
+
+- [ ] P11.18 Make the folders on the disk, and adopt ones already there
+  - Why: 08 §5.1: a new folder starts with its sub-folders; the app recognises a folder by the code at the start of its name, so a renamed folder is still found. 08 §5.2: the app never moves or rewrites what a person put there.
+  - Files: `src/main/files/folders.ts`, `tests/main/files/folders.test.ts`
+  - Depends on: P11.17
+  - Acceptance: `makeFolders(db, root, now)` goes through the folders at the location's top level once. A folder whose name starts with a client's code is that client's: its row takes the name found, and `made_at` and `seen_at` are set. For a row still without a folder it makes the folder and its sub-folders (`SUB_FOLDERS`), then sets `made_at`. A row whose folder was made and is gone gets `missing_since` and is not made again by itself; `remakeFolder()` makes it again when a person asks. A top-level folder that matches no client is left alone and counted as not recognised, and `Enquiries` is left for block 11C. Nothing is ever renamed, moved or deleted. A failure on one folder is recorded and the rest carry on.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/folders.test.ts`
+  - Branch: `feat/files-folders`
+  - Commit: `feat(files): make client folders on the disk and adopt existing ones`
+
+- [ ] P11.19 Give a new client its folder record, and keep clients and people that files point at
+  - Why: `src/main/records/clients/hooks.ts`: a domain that keeps something in step with a client listens for its changes, inside the change's transaction. `05_Schema.md` §4.3 rule 10: a key to `clients` or `users` without CASCADE needs its check, so that the refusal names the records in words.
+  - Files: `src/main/ipc/files.ts`, `tests/main/files/wiring.test.ts` (new)
+  - Depends on: P11.18
+  - Acceptance: With the switch on, `registerFilesHandlers()` registers a client change listener, `files.folders`, that calls `ensureFolderRow()` for a client just created; a client delete check, `files.clientFiles` ("3 files in its client folder"), over `file_folders` and `client_files`; and a person link check, `files.addedBy`, for `client_files.added_by`. With the switch off it registers none of them, and a new client gets no row. Tests cover both settings through the registry.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/wiring.test.ts tests/main/clients`
+  - Branch: `feat/files-folders`
+  - Commit: `feat(files): give a new client its folder record`
+  - Documents in the same commit: `05_Schema.md` §7.4 and §7.5
+
+- [ ] P11.20 Read a file's operating-system ID
+  - Why: 08 §5.2: a file renamed or moved outside the app keeps its record and its tags, found again by its file ID and, failing that, by its fingerprint.
+  - Files: `src/main/files/file-id.ts` (new), `tests/main/files/file-id.test.ts` (new)
+  - Depends on: P11.9b
+  - Acceptance: `fileIdOf(stats)` gives "`<device>:<file number>`" from `fs.stat` read with `bigint: true`, or null when the system gives no file number (0), as some shares do. The same file gives the same ID after a rename and after a move within its volume; a copy gives another. Tested on the build machine's own file system; what NTFS, APFS and a share give is A26's check on real PCs (`RELEASING.md` §3c).
+  - Verify: `npm run gate`; `npm test -- tests/main/files/file-id.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): read a file's operating-system ID`
+
+- [ ] P11.21 Walk a client folder without leaving it
+  - Why: 08 §5.2; `04_TRD.md` §9.19 (target): the scan reads only what lies inside the location, never follows a link out of it, and passes over files that are not documents.
+  - Files: `src/main/files/walk.ts` (new), `tests/main/files/walk.test.ts` (new)
+  - Depends on: P11.20
+  - Acceptance: `walkFolder(dir)` yields each regular file under `dir`, asynchronously, with its path relative to `dir` (`/` between parts), size, modified time and file ID. It follows no symbolic link, junction or shortcut, and yields none. It passes over names starting with a dot or with `~$`, `Thumbs.db`, `desktop.ini`, files ending `.partial`, `.tmp` or `.crdownload`, and the marker file. It stops going deeper after 12 levels and counts what it left out. A folder that can't be read is reported and the walk carries on. Paths are normalised to NFC, so a name typed on a Mac and on Windows compares equal.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/walk.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): walk a client folder`
+
+- [ ] P11.22 Read and write the index's rows
+  - Why: 08 §5.2. One module writes `client_files`, so that every rule about a file's record is in one place, as `documents.ts` is for stored documents.
+  - Files: `src/main/files/index-store.ts` (new), `tests/main/files/index-store.test.ts` (new)
+  - Depends on: P11.9b, P11.17
+  - Acceptance: Typed by the generated row types, never a hand-written row interface (`tests/main/row-types-ratchet.test.ts` stays at its count): `presentIn(folderId)`, `missingRows()`, `byFileId(id)`, `insertFound()`, `markSeen()`, `markChanged()` (new size and time, fingerprint cleared), `markMoved()` (new folder, path and name), `markMissing()` (with `missing_since`), `markBack()`, `setFingerprint()`. Each write sets `updated_at`; none deletes a row. A present row can't take a path another present row of its folder holds (the unique index), and the refusal is a plain error the scan records.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/index-store.test.ts tests/main/row-types-ratchet.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): read and write the index's rows`
+
+- [ ] P11.23 Match what a scan finds to the index
+  - Why: 08 §5.2: a renamed or moved file keeps its record; a deleted one is shown as missing; nothing is erased.
+  - Files: `src/main/files/match.ts` (new), `tests/main/files/match.test.ts` (new)
+  - Depends on: P11.22, P11.21
+  - Acceptance: `matchFound(rows, found)` is a pure function over the index's rows and the files a walk found, across every folder at once, and gives what to write. In order: a file at a present row's own place with the same size and time is *seen*; with another size or time, *changed*; a file at a place the index doesn't know whose file ID is that of a row not found at its own place is that row, *moved*; failing that, a file whose fingerprint and size are those of a row that is missing or not found is that row, *moved* or *back*; otherwise *new*. A present row matched to nothing is *missing*. A sealed row is never matched or changed. Two rows are never matched to one file, nor two files to one row; when a file ID and a fingerprint point at different rows, the file ID wins. Tests cover a rename, a move between sub-folders, a move between two clients' folders, a delete, a file put back, a copy (a new row), and an edit in place.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/match.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): match what a scan finds to the index`
+
+- [ ] P11.24 Scan the location and record the run
+  - Why: 08 §5.2: a full scan runs when the app opens and every hour. The scan reads files, so it must give way: everything in the main process shares one thread (`04_TRD.md` GAP-TRD-10).
+  - Files: `src/main/files/scan.ts` (new), `tests/main/files/scan.test.ts` (new)
+  - Depends on: P11.23, P11.18, P11.12
+  - Acceptance: `scanLocation(db, root, { cause, budgetMs, startedBy }, now)` makes and adopts the folders (P11.18), walks each client's folder, matches (P11.23) and writes the result in one transaction per folder, then records the run in `file_scans` with its counts and keeps the newest 200 runs. Fingerprints are read with `hashFile()` (`src/main/backup/crypto.ts`), one file at a time and never on the event loop's own time. A new file is recorded only once its fingerprint is known; when the budget runs out, the files not yet read are left for the next run and the run is recorded as not complete. Nothing is scanned unless the location is `ready`: an unreachable location marks nothing missing. Two scans never run at once; a second call waits for the first. A file larger than 200 MB is recorded without a fingerprint and matched by file ID alone.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/scan.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): scan the location and record the run`
+  - Risk: medium: the first scan of a large existing folder tree reads every file once. Guard: the budget, the not-complete record and the scan's own tests on a tree of made-up files.
+
+- [ ] P11.25 Tell open screens that files changed
+  - Why: 08 §5.2: the app keeps a live index. A screen showing a client's files re-reads when a scan or an action changed them.
+  - Files: `src/shared/ipc/events.ts`, `src/main/files/scan.ts`, `tests/main/files/scan.test.ts`
+  - Depends on: P11.24
+  - Acceptance: The event `files.changed`, `{ clientIds: number[] | null, at }`, is declared in both places of `events.ts`, in a block for the files domain. A scan emits it once at its end when it wrote anything, with the clients whose rows changed, or `null` for more than 50. `tests/contract.test.ts` passes.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/scan.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): tell open screens that files changed`
+  - Documents in the same commit: `04_TRD.md` §5.5
+
+- [ ] P11.26 Scan at start-up and every hour
+  - Why: 08 §5.2. A job, as every other background check is (`src/main/jobs.ts`), so that it stops with the data and never runs in tests.
+  - Files: `src/main/ipc/files.ts`, `tests/main/files/job.test.ts` (new)
+  - Depends on: P11.25, P11.19
+  - Acceptance: With the switch on, `registerFilesHandlers()` registers the job `files.scan`: first run 45 seconds after start-up, cause `startup`, then every 60 minutes, cause `hourly`, each with a budget of 60 seconds of reading. A run does nothing, and records nothing, while the location is not `ready`. A failing run is logged without any file name or path and the job carries on. With the switch off the job is not registered.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/job.test.ts tests/main/jobs.test.ts tests/main/log-leak.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): scan at start-up and every hour`
+  - Documents in the same commit: `04_TRD.md` §6.3, `02_AppFlow.md` §3.4
+
+- [ ] P11.27 Listen for changes between scans
+  - Why: 08 §5.2: between scans the app listens for changes in the folders; on a network share, where change notices are unreliable, the hourly scan and Scan now cover the gap. 08 §5.2: watching uses what Node already provides, so the index adds no package.
+  - Files: `src/main/files/watch.ts` (new), `src/main/ipc/files.ts`, `tests/main/files/watch.test.ts` (new)
+  - Depends on: P11.26
+  - Acceptance: `watchLocation(root, onChange)` uses `fs.watch` with `recursive`, and calls back with the top-level folder a change was in, once it has been quiet for two seconds, at most once every ten seconds for a folder. The job `files.watch` starts it when the location is `ready` and is on a local disk, and scans only the folders that changed (cause `change`, a budget of 20 seconds). On a network root (`dataRootKind`'s probe) it isn't started. An error from the watcher stops it and logs once; the hourly scan carries on. It stops with the jobs. With the switch off the job is not registered.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/watch.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): listen for changes between scans`
+  - Documents in the same commit: `04_TRD.md` §6.3
+  - Risk: medium: what `fs.watch` reports differs by platform. Guard: the hourly scan never depends on it, and A26 checks it on real PCs.
+
+- [ ] P11.28 Scan now: `files.scanNow`
+  - Why: 08 §5.2: a Scan now button covers a share's unreliable notices.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.26
+  - Acceptance: `files.scanNow` (write, staff, not audited, allowed while read-only: it records what the disk holds and changes no client record) runs `scanLocation()` with cause `manual` and a budget of ten minutes, and answers the run's counts and whether it was complete. It is refused with the state's own words while the location is not `ready`. `fileLocation.get` now answers the last run. *No client data*: the answer holds counts only. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts`
+  - Branch: `feat/files-index`
+  - Commit: `feat(files): add Scan now`
+  - Documents in the same commit: `02_AppFlow.md` §12.2
+
+- [ ] P11.29 Add the tag tables: `file_tags` and `client_file_tags` (migration 1302)
+  - Why: OD-147; 08 §5.3: tags live in the database; a tag has a name, a colour and an optional parent; a file can carry any number; the category, the tax year and the source are offered ready-made.
+  - Files: `src/main/db/migrations/1300_files/1302_file_tags.ts` (new), `src/main/db/migrations/1300_files/index.ts`, `tests/main/migrate.test.ts`; `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P11.9b
+  - Acceptance: Migration `1302_file_tags` creates the two tables as `05_Schema.md` §6.7.7 and §6.7.8 give them, with their instant triggers and indexes, and seeds the ready-made tags, written out in the migration: the parents `Category`, `Tax year` and `Source`; under `Category` the ten sub-folder names of P11.11 without `Incoming`; under `Source`, `Email`, `WhatsApp` and `Scan`. A tag's name is unique under its parent without regard to case. A link goes with its file and with its tag (CASCADE); a tag with children can't be deleted (no CASCADE on `parent_id`). One unit with P11.29a and P11.29b.
+  - Verify: `npm run typecheck`, `npm run lint`; the tests run once P11.29a and P11.29b are done
+  - Branch: `feat/files-tags`
+  - Commit: `feat(files): add the tag tables`
+
+- [ ] P11.29a Describe the tag tables in the import dictionary and the schema document
+  - Why: `CLAUDE.md` (*Schema changes only through migrations*); `05_Schema.md` §4.3 rules 9 and 11. Split from P11.29 under plan rule 2.
+  - Files: `src/shared/contracts/import-dictionary.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P11.29
+  - Acceptance: The dictionary describes `file_tags` (everyone) and `client_file_tags` (belongs to a client through its file; staff see their own clients' rows) under *Communications and documents*. `05_Schema.md` §4.1's *files* row gains 1302 and §6.7.7 and §6.7.8 lose "(target, P11.29)". The tests of P11.9a pass.
+  - Verify: `npm test -- tests/main/migrate.test.ts tests/main/schema.test.ts tests/main/schema-fk-index.test.ts tests/main/schema-generated.test.ts tests/main/import/explorer.test.ts tests/docs/schema-doc.test.ts`
+  - Branch: `feat/files-tags`
+  - Commit: `feat(files): describe the tag tables`
+
+- [ ] P11.29b Export the tag kinds and colours and tie them to the CHECKs
+  - Why: `tests/main/schema-enums.test.ts` (P1.27). A tag's colour is one of the design system's six tones, so every tag is readable in all eight palettes, Day and Night (`03_UI_Spec.md` §2.7; `tones.ts`). Split from P11.29 under plan rule 2.
+  - Files: `src/shared/domain/files.ts`, `tests/main/schema-enums.test.ts`
+  - Depends on: P11.29
+  - Acceptance: `FILE_TAG_KINDS` (`custom`, `category`, `tax_year`, `source`) and `FILE_TAG_COLOURS` (`neutral`, `accent`, `success`, `warning`, `danger`, `info`) are exported with their types and labels, and listed under `SHARED`. `npm run gate` passes on this commit for the unit.
+  - Verify: `npm run gate`; `npm test -- tests/main/schema-enums.test.ts`
+  - Branch: `feat/files-tags`
+  - Commit: `feat(files): share the tag kinds and colours`
+
+- [ ] P11.30 Keep the tags: list, add, change and remove
+  - Why: 08 §5.3. Removing a tag never removes a file.
+  - Files: `src/main/files/tags.ts` (new), `tests/main/files/tags.test.ts` (new)
+  - Depends on: P11.29b
+  - Acceptance: `listTags(db)` gives the tags as a tree with how many files carry each. `saveTag()` adds a tag or changes its name, colour or parent: a name is 1 to 60 characters and unique under its parent; a parent can't be the tag itself or one of its children, and a tag is at most three levels deep. A ready-made tag keeps its name, kind and parent; only its colour changes. `removeTag()` (managers and partners) removes a custom tag and its links, never a file, and is refused for a ready-made tag and for a tag that has children. `setTags(fileIds, add, remove)` adds and removes links and is the same whether a file is present, missing or sealed. Every change is audited (`files.tag.save`, `files.tag.remove`), a link change as one entry with its counts.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/tags.test.ts`
+  - Branch: `feat/files-tags`
+  - Commit: `feat(files): keep the tags`
+
+- [ ] P11.31 The tag channels: `fileTags.list`, `fileTags.save`, `fileTags.remove`
+  - Why: 08 §5.3. Tags are the practice's own list, the same for every client, so the three channels carry no client data.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.30
+  - Acceptance: `fileTags.list` (read, staff), `fileTags.save` (write, staff) and `fileTags.remove` (write, managers and partners) are declared, handled and classified *no client data*. Each refuses while the switch is off and while read-only, as other writes do. Malformed input is refused as `invalid`.
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-tags`
+  - Commit: `feat(files): add the tag channels`
+  - Documents in the same commit: `02_AppFlow.md` §13.12
+
+- [ ] P11.32 Offer tax-year tags ready-made
+  - Why: 08 §5.3: the tax year is offered ready-made.
+  - Files: `src/shared/domain/files.ts`, `src/main/files/tags.ts`, `tests/main/files/tags.test.ts`
+  - Depends on: P11.30
+  - Acceptance: `taxYearsOffered(today)` gives the tax year in progress and the six before it, as "2026-27", from the date in the practice's time zone (`src/shared/domain/dates.ts`). `taxYearTag(db, label)` gives that year's tag under `Tax year`, making it the first time it is used; a label that isn't a tax year is refused. Tests fix the date, so they pass on any day.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/tags.test.ts`
+  - Branch: `feat/files-tags`
+  - Commit: `feat(files): offer tax-year tags ready-made`
+
+- [ ] P11.33 List a client's files
+  - Why: 08 §5.3: each client's file has a Files tab that shows that client's folder. 08 §5.4: a duplicate notice when the same content is already filed.
+  - Files: `src/main/files/listing.ts` (new), `tests/main/files/listing.test.ts` (new)
+  - Depends on: P11.30, P11.22
+  - Acceptance: `listClientFiles(db, actor, clientId, deps)` checks access to the client (`assertClientAccess`) and answers the location's state, the client's folder (its name, its path on this PC when the location is `ready`, whether it is made or missing), its sub-folders, and each file of the index: name, sub-folder, size, modified time, state (present, missing, sealed), source, note, tags, who added it and when, when it went missing, whether it opens in its own program (`opensDirectly`), and how many other files hold the same content, under this client and, as a count only, under clients the person may not see. Nothing is read from the disk here. Staff are refused a client that isn't theirs.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/listing.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): list a client's files`
+
+- [ ] P11.34 The channel `files.list`
+  - Why: The access matrix (GAP-SC-09, P1.47a): a client-scoped channel is declared, handled and proved in one task.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts` (new)
+  - Depends on: P11.33
+  - Acceptance: `files.list` (read, staff) takes `{ clientId }` and answers `ClientFiles`. The fixture proves it client-scoped with `proveClientScoping()`: a member of staff the client isn't assigned to is refused; the one it is, a manager and a partner each see the client's file. The fixture sets the switch on (`setFilesSwitches`) and uses a made-up location in a temporary folder. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): add the files.list channel`
+  - Documents in the same commit: `02_AppFlow.md` §11.17
+
+- [ ] P11.35 Copy chosen files into a client's folder
+  - Why: 08 §5.4: add a file. The file is copied in, never moved, as a stored document is today; it stays a plain file.
+  - Files: `src/main/files/add.ts` (new), `tests/main/files/add.test.ts` (new)
+  - Depends on: P11.33
+  - Acceptance: `addFiles(db, actor, { clientId, subFolder }, sources, source, deps, now)` copies each source into the client's folder, in the sub-folder given or `General`: written under a `.partial` name, made durable, then renamed into place, so a half-written file is never indexed; a name already taken gets a number, "name (2).pdf". A source is skipped, with why, when it can't be found, is not a regular file, is larger than 200 MB (`MAX_DOCUMENT_BYTES`), lies inside the app's data or is already inside this client's folder. Each copy gets its index row at once (source `app`, who added it, its file ID and fingerprint) and an audit entry (`files.add`). The answer lists what was added, what was skipped and, for each added file, how many files already hold the same content. The sub-folder must be one the folder has or one of `SUB_FOLDERS`; a name that would leave the folder is refused. A missing folder is refused with "Make the folder again first".
+  - Verify: `npm run gate`; `npm test -- tests/main/files/add.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): copy chosen files into a client's folder`
+
+- [ ] P11.36 The channel `files.add`
+  - Why: `04_TRD.md` §5.8: the files come only from the main process's own dialog. The access matrix (P1.47a).
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.35
+  - Acceptance: `files.add` (write, staff) takes `{ clientId, subFolder? }`, shows the file dialog (`commsPlatform().chooseDocuments`) and hands what was chosen to `addFiles()`; a cancelled dialog answers `cancelled`. A request that carries `paths` is refused before the dialog is shown. Proved client-scoped; the outsider is refused before any dialog. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): add the files.add channel`
+  - Documents in the same commit: `02_AppFlow.md` §11.17, `04_TRD.md` §5.8
+
+- [ ] P11.37 Open a file where it is, show it, and open the folder
+  - Why: 08 §5.4: open a file in its own program, show it in Finder or File Explorer; a file is opened where it is, so edits are kept. 08 §5.4: a screen never sends a file path; it names a file by its record, and the main process works out the path and checks that it lies inside the location.
+  - Files: `src/main/files/open.ts` (new), `tests/main/files/open.test.ts` (new)
+  - Depends on: P11.33
+  - Acceptance: `openFile()`, `showFile()` and `openClientFolder()` take a record id or a client id, never a path. The path is built from this PC's location, the folder's name and the row's relative path, taken by its real path and refused unless it lies inside the location (`isInside`), so a link placed in a folder can't lead the app out. A present file of a type that opens (`opensDirectly`, the list stored documents use) is opened in its own program where it is; any other type is shown in its folder instead, so opening a file can never start software. A missing file answers `not_found`, "… is missing from the client's folder. It may have been moved or deleted outside the app." A sealed file is handed to the documents store, which opens its read-only copy as today. Nothing here marks, copies or changes a file.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/open.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): open a file where it is`
+
+- [ ] P11.38 The channels `files.open`, `files.show` and `files.openFolder`
+  - Why: The access matrix (P1.47a).
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.37
+  - Acceptance: `files.open` and `files.show` (read, staff) take `{ id }`; `files.openFolder` (read, staff) takes `{ clientId, subFolder? }`. Each is proved client-scoped: the outsider is refused and nothing is opened. Explorer and the programs are stand-ins in the tests. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): add the open, show and open-folder channels`
+  - Documents in the same commit: `02_AppFlow.md` §11.17
+
+- [ ] P11.38a Make a client's folder when asked: `files.makeFolder`
+  - Why: 08 §5.1. A folder is made by the scan; a person looking at a client whose folder isn't made yet, or was deleted, must not have to wait an hour (P11.18's `remakeFolder()`).
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.38
+  - Acceptance: `files.makeFolder` (write, staff) takes `{ clientId }`, makes the client's folder record if there is none, and makes the folder and its sub-folders on the disk now, or again if it was made and is gone; a folder already there is adopted. It is refused while the location is not `ready`. Audited (`files.folder.make`). Proved client-scoped. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): make a client's folder when asked`
+  - Documents in the same commit: `02_AppFlow.md` §11.17
+
+- [ ] P11.39 Rename a file and keep a note on it
+  - Why: 08 §5.4: rename it.
+  - Files: `src/main/files/change.ts` (new), `tests/main/files/change.test.ts` (new)
+  - Depends on: P11.37
+  - Acceptance: `updateFile(db, actor, { id, values })` changes a present file's name (made safe as `safeFileName` does, its extension kept unless the person typed another, refused when the name is taken on the disk or in the index) and its note (at most 2,000 characters). The file is renamed on the disk first and the row in the same transaction; if the row can't be written the file is renamed back. A missing file's name can't be changed; its note can. A sealed file is changed through `documents.update`, as today. Audited (`files.update`) with the old and new name.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/change.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): rename a file and keep a note on it`
+
+- [ ] P11.40 Move files between sub-folders, or to another client
+  - Why: 08 §5.4: move it between sub-folders. 08 §13 (a message filed under the wrong client): any filing can be moved to another client, and the move is audited.
+  - Files: `src/main/files/change.ts`, `tests/main/files/change.test.ts`
+  - Depends on: P11.39
+  - Acceptance: `moveFiles(db, actor, { ids, subFolder, clientId? })` moves present files into a sub-folder of their own client's folder, or, with `clientId`, of another client's whom the person may also see. A name taken at the destination gets a number. Each file is moved on the disk and its row in one transaction, undone together on a failure; a file that can't be moved is reported and the rest carry on. A move within one volume keeps the file ID; across volumes the row keeps its fingerprint. Tags, the note and who added the file go with it. Each move is audited (`files.move`), naming both clients when the client changes.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/change.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): move files between sub-folders or clients`
+
+- [ ] P11.41 The channels `files.update` and `files.move`
+  - Why: The access matrix (P1.47a).
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.40
+  - Acceptance: `files.update` (write, staff) takes `{ id, values: { fileName?, note? } }`; `files.move` (write, staff) takes `{ ids, subFolder, clientId? }` with at most 500 ids. Both are proved client-scoped; a move to a client the person may not see is refused whole, with nothing moved. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): add the update and move channels`
+  - Documents in the same commit: `02_AppFlow.md` §13.12
+
+- [ ] P11.42 Tag files: the channel `files.tag`
+  - Why: 08 §5.3, §5.4: tag it; bulk tagging.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.40, P11.32
+  - Acceptance: `files.tag` (write, staff) takes `{ ids, add, remove, taxYears? }` with at most 500 ids and calls `setTags()`; a tax year in `taxYears` is turned into its tag first (P11.32). Every file must belong to a client the person may see, or the whole request is refused. An unknown tag is refused. Proved client-scoped. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): add the files.tag channel`
+  - Documents in the same commit: `02_AppFlow.md` §13.12
+
+- [ ] P11.43 Forget the record of a file that is gone
+  - Why: 08 §5.2: a file deleted outside the app is shown as missing, and its history is not erased. A record that will never come back still has to be removable, by the same person who may delete a stored document.
+  - Files: `src/main/files/change.ts`, `tests/main/files/change.test.ts`
+  - Depends on: P11.40
+  - Acceptance: `forgetFile(db, actor, { id })` removes the index row and its tag links of a file whose state is `missing`, for a partner only (`requirePartnerToDelete`), audited (`files.forget`) with the row as it was. A present or sealed file is refused: the app deletes no file from a client's folder; that is done in Finder or File Explorer.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/change.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): forget the record of a file that is gone`
+
+- [ ] P11.43a The channel `files.forget`
+  - Why: The access matrix (P1.47a). Split from P11.43 under plan rule 2.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.43
+  - Acceptance: `files.forget` (write, partners) takes `{ id }`. Proved client-scoped; staff and managers are refused `forbidden`. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-actions`
+  - Commit: `feat(files): add the files.forget channel`
+  - Documents in the same commit: `02_AppFlow.md` §13.12
+
+- [ ] P11.44 Seal a file: move it from its folder into the encrypted store
+  - Why: OD-147; 08 §5.5: any file a person seals is kept encrypted inside the app's data folder, as every document is today; sealing moves a file from its folder into the store and is written to the audit log.
+  - Files: `src/main/records/comms/documents.ts`, `src/main/files/seal.ts` (new), `tests/main/files/seal.test.ts` (new)
+  - Depends on: P11.40
+  - Acceptance: `documents.ts` exports `storeSealedFile()`, which encrypts a file from a path into the documents store exactly as `addDocuments()` stores a chosen file (same keys, working name, rename into place, size limit, record and audit), so the `documents` table keeps one writer. `sealFiles(db, actor, { ids, category })` takes each present file in turn: stores it sealed, reads the encrypted copy back and compares its fingerprint with the plain file's, sets the index row to `sealed` with its `document_id`, and only then removes the plain file. If any step fails, the plain file stays, the encrypted copy and its record are removed, and the file is reported. Tags, the note and who added the file stay on the row. Audited (`files.seal`) for each file. `documents.ts` stays under 800 lines.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/seal.test.ts tests/main/comms/documents.test.ts tests/repo/size-ratchet.test.ts`
+  - Branch: `feat/files-sealed`
+  - Commit: `feat(files): seal a file into the encrypted store`
+  - Risk: medium: the one place the app removes a file from a client's folder. Guard: the plain file goes only after the encrypted copy has read back with the same fingerprint, and the test fails each step in turn.
+
+- [ ] P11.45 Unseal a file: move it out of the store into the client's folder
+  - Why: 08 §5.5: unsealing moves a file out and needs a manager or partner; it is written to the audit log.
+  - Files: `src/main/records/comms/documents.ts`, `src/main/files/seal.ts`, `tests/main/files/seal.test.ts`
+  - Depends on: P11.44
+  - Acceptance: `documents.ts` exports `releaseSealedFile()`, which decrypts a stored document to a path under a working name, checks its size and fingerprint, renames it into place, and then removes the record and the encrypted file (audited `documents.release`). `unsealFiles(db, actor, { ids, subFolder })` needs a manager or a partner (`requireRole`), puts each file in the sub-folder given, numbered if the name is taken, and sets its row back to `present` with its new file ID. An identity document asks for the request's `confirmIdentity`: without it the file is refused with "This is an identity document. Unsealing it puts a plain copy in the client's folder." On a failure the document stays sealed and nothing is left in the folder. Audited (`files.unseal`).
+  - Verify: `npm run gate`; `npm test -- tests/main/files/seal.test.ts tests/main/comms/documents.test.ts`
+  - Branch: `feat/files-sealed`
+  - Commit: `feat(files): unseal a file into the client's folder`
+
+- [ ] P11.46 The channels `files.seal` and `files.unseal`
+  - Why: The access matrix (P1.47a).
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.45
+  - Acceptance: `files.seal` (write, staff) takes `{ ids, category }`; `files.unseal` (write, managers and partners) takes `{ ids, subFolder, confirmIdentity? }`; at most 200 ids each. Both are proved client-scoped; staff are refused `files.unseal` as `forbidden`. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-sealed`
+  - Commit: `feat(files): add the seal and unseal channels`
+  - Documents in the same commit: `02_AppFlow.md` §13.12
+
+- [ ] P11.47 Show every stored document in the index as sealed
+  - Why: 08 §5.5: identity documents, and any file a person seals, are in the store. Documents stored before the switch are there too, and so are the files the app makes itself (an HMRC receipt, `storeGeneratedDocument`). They stay sealed; the Files tab must still list them, and tags must work on them.
+  - Files: `src/main/files/seal.ts`, `src/main/files/listing.ts`, `tests/main/files/seal.test.ts`
+  - Depends on: P11.44
+  - Acceptance: `reconcileSealed(db, clientId?)` gives every `documents` row that has no index row one in state `sealed`, with its `document_id`, name, size, who added it and when, and source `app` (or `generated` for a file the app made, told by its audit entry's action); it changes nothing else and removes nothing. `listClientFiles()` calls it for its client before it reads, and the full scan calls it for all. Nothing is moved out of the store by itself: a document stored before the switch stays sealed until a manager or partner unseals it.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/seal.test.ts tests/main/files/listing.test.ts`
+  - Branch: `feat/files-sealed`
+  - Commit: `feat(files): show every stored document in the index as sealed`
+
+- [ ] P11.48 Store an identity document sealed from the start
+  - Why: 08 §5.5: identity documents are kept encrypted; a new folder has no Identity sub-folder (08 §5.1), so an identity document never lies in the open.
+  - Files: `src/main/files/add.ts`, `src/shared/contracts/files.ts`, `tests/main/files/add.test.ts`
+  - Depends on: P11.46
+  - Acceptance: `files.add` takes `sealAs`, a document category. With it, each chosen file is stored straight into the encrypted store (`storeSealedFile`) and indexed as `sealed`: no plain copy is written to the client's folder at any moment. `sealAs: 'identity'` is how the tab's Add offers *Identity document (sealed)*. A file found by a scan in a folder a person named *Identity* is indexed like any other; the tab marks it with "Identity documents belong in the sealed store" and offers **Seal**.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/add.test.ts tests/main/access tests/main/malformed-input.test.ts`
+  - Branch: `feat/files-sealed`
+  - Commit: `feat(files): store an identity document sealed from the start`
+  - Documents in the same commit: `02_AppFlow.md` §11.17
+
+- [ ] P11.49 The client file's Files tab
+  - Why: 08 §5.3: each client's file has a Files tab that shows that client's folder. `03_UI_Spec.md` §7.1 (OD-2 strict): a hook holds the calls, a view draws them.
+  - Files: `src/renderer/src/screens/files/ClientFilesTab.tsx` (new), `src/renderer/src/screens/files/useClientFilesTab.ts` (new), `src/renderer/src/screens/files/ClientFilesTabView.tsx` (new)
+  - Depends on: P11.48, P11.42, P11.38a
+  - Acceptance: The tab lists the client's files in a `GlassTable`: name, folder, tags, size, modified, added by, with a row's **Open** and **Show in folder**, and above it **Add files** (with the sub-folder, or *Identity document (sealed)*) and **Open the folder**. A sealed file shows a lock and "Sealed"; it opens as a read-only copy, as stored documents do today. States, each in words with its one action: client folders have no place yet (partners: **Open Settings**); this PC isn't connected; the place can't be reached (**Try again**); the folder isn't made yet or is missing (**Make the folder**); no files yet (**Add files**); loading; an error (`ClientProblem`, "The files"). The view calls nothing. Sizes and dates use `lib/format.ts`.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): add the client file's Files tab`
+  - Documents in the same commit: `02_AppFlow.md` §11.17, `03_UI_Spec.md` §7.6
+
+- [ ] P11.49a Show the Files tab in place of Documents behind the switch, and test it
+  - Why: The tab registry is the clients domain's (`DOMAINS.md`). With the switch off the Documents tab must be exactly today's. Split from P11.49 under plan rule 2.
+  - Files: `src/renderer/src/screens/clients/clientFileTabs.ts`, `tests/renderer/files/client-files-tab.test.tsx` (new)
+  - Depends on: P11.49
+  - Acceptance: `clientFileTabsFor(switches)` gives today's twelve tabs with the switch off; with it on, the tab whose id is `documents` is titled "Files" and draws `ClientFilesTab`, its id unchanged so that every link to it still works. `CLIENT_FILE_TABS` is `clientFileTabsFor(currentSwitches())` (P11.8c). The test draws the tab in each state of P11.49 against a stand-in API. `tests/renderer/slots.test.tsx` passes.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/renderer/slots.test.tsx tests/renderer/clients`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): show the Files tab behind the switch`
+
+- [ ] P11.50 The file dialog: rename, note and move
+  - Why: 08 §5.4: rename it, move it between sub-folders.
+  - Files: `src/renderer/src/screens/files/FileDialog.tsx` (new), `src/renderer/src/screens/files/useFileDialog.ts` (new), `src/renderer/src/screens/files/FileDialogView.tsx` (new)
+  - Depends on: P11.49a
+  - Acceptance: A dialog for one file with its name, its note and its folder (the client's sub-folders), and, for a manager or partner who chooses it, *Move to another client* with a client search. **Save** calls `files.update` and, when the folder or client changed, `files.move`; a refusal shows beside its field in the main process's words. A missing file shows only the note. Keyboard: Enter saves, Escape closes, focus returns to the row.
+  - Verify: `npm run gate`
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): add the file dialog`
+  - Documents in the same commit: `02_AppFlow.md` §13.12
+
+- [ ] P11.50a Open the file dialog from the tab, and test it
+  - Why: Split from P11.50 under plan rule 2.
+  - Files: `src/renderer/src/screens/files/ClientFilesTab.tsx`, `src/renderer/src/screens/files/useClientFilesTab.ts`, `tests/renderer/files/file-dialog.test.tsx` (new)
+  - Depends on: P11.50
+  - Acceptance: A row's **Change** opens the dialog in the tab's dialog slot, as `ClientDocumentsTab` does; saving closes it and re-reads the list. The test covers a rename, a note, a move, a taken name refused, and a missing file.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): open the file dialog from the tab`
+
+- [ ] P11.51 The tag picker
+  - Why: 08 §5.3: a file can carry any number of tags; the category, the tax year and the source are offered ready-made.
+  - Files: `src/renderer/src/screens/files/TagPicker.tsx` (new), `src/renderer/src/screens/files/useTagPicker.ts` (new), `src/renderer/src/screens/files/TagPickerView.tsx` (new)
+  - Depends on: P11.49a
+  - Acceptance: A popover for one file or many: the tags as a tree with a tick box each (mixed when only some of the chosen files carry a tag), a search box, the tax years of P11.32, and **New tag** (name, colour from the six tones, parent). **Apply** calls `files.tag` once. A tag is drawn as a `GlassBadge` in its tone with its name in text, never by colour alone. Keyboard: arrows move, Space ticks, Enter applies.
+  - Verify: `npm run gate`
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): add the tag picker`
+  - Documents in the same commit: `02_AppFlow.md` §13.12, `03_UI_Spec.md` §7.6
+
+- [ ] P11.51a Open the tag picker from the tab, and test it
+  - Why: Split from P11.51 under plan rule 2.
+  - Files: `src/renderer/src/screens/files/ClientFilesTab.tsx`, `src/renderer/src/screens/files/useClientFilesTab.ts`, `tests/renderer/files/tag-picker.test.tsx` (new)
+  - Depends on: P11.51
+  - Acceptance: A row's **Tags** opens the picker for that file. The test covers adding and removing a tag, a new tag, a tax year, a mixed tick box and the keyboard.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): open the tag picker from the tab`
+
+- [ ] P11.52 Filter as you type, sort and group
+  - Why: 08 §5.4: filter as you type, with sorting and grouping by tag, type or date.
+  - Files: `src/renderer/src/screens/files/filesState.ts` (new), `src/renderer/src/screens/files/useClientFilesTab.ts`, `src/renderer/src/screens/files/ClientFilesTabView.tsx`
+  - Depends on: P11.51a
+  - Acceptance: `filesState.ts` holds pure functions: `filterFiles(files, text, tagIds, kinds)` (every word typed must be in the name, a tag or the note; without regard to case or accents), `sortFiles()` (name, folder, size, modified, added) and `groupFiles()` (by folder, tag, type or month). The tab gains a search box that filters as each key is pressed, the column headers sort, and a **Group by** control. Type groups are Documents, Spreadsheets, PDFs, Pictures, Emails and Other, from the extension. The count shown is "12 of 40 files".
+  - Verify: `npm run gate`
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): filter, sort and group the Files tab`
+
+- [ ] P11.52a Test the filter, the sort and the groups
+  - Why: Split from P11.52 under plan rule 2.
+  - Files: `tests/renderer/files/files-state.test.ts` (new)
+  - Depends on: P11.52
+  - Acceptance: The pure functions are tested on made-up files: words in any order, accents, a tag filter with a parent tag (its children count), each sort both ways with ties broken by name, and each grouping, with files that have no tag or no date in a last group.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`
+  - Branch: `feat/files-tab`
+  - Commit: `test(files): cover the filter, the sort and the groups`
+
+- [ ] P11.53 Tick files and act on many at once
+  - Why: 08 §5.4: bulk tagging, moving and sealing.
+  - Files: `src/renderer/src/screens/files/useClientFilesTab.ts`, `src/renderer/src/screens/files/ClientFilesTabView.tsx`, `tests/renderer/files/client-files-tab.test.tsx`
+  - Depends on: P11.52
+  - Acceptance: Each row has a tick box, with tick all for the rows shown and **Untick all**. With files ticked, a bar shows "3 files chosen" and **Tags**, **Move**, **Seal** and, for managers and partners with sealed files ticked, **Unseal**. An action that some files can't take says how many it applied to and lists the rest with why. Ticks are kept while the filter changes and dropped when the client changes.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): act on many files at once`
+
+- [ ] P11.54 The seal and unseal dialogs
+  - Why: 08 §5.5.
+  - Files: `src/renderer/src/screens/files/SealDialog.tsx` (new), `src/renderer/src/screens/files/useSealDialog.ts` (new), `src/renderer/src/screens/files/SealDialogView.tsx` (new)
+  - Depends on: P11.53
+  - Acceptance: **Seal** asks for the category and says what sealing does: "The file is encrypted inside the app and removed from the client's folder. It then opens only through the app, as a read-only copy." **Unseal** (managers and partners) asks for the sub-folder and says: "A plain copy is put in the client's folder, where anyone who can open the folder can read it." For an identity document it asks for a second confirmation. Each shows the files it will act on and, afterwards, any it could not.
+  - Verify: `npm run gate`
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): add the seal and unseal dialogs`
+  - Documents in the same commit: `02_AppFlow.md` §13.12
+
+- [ ] P11.54a Open the seal dialogs from the tab, and test them
+  - Why: Split from P11.54 under plan rule 2.
+  - Files: `src/renderer/src/screens/files/ClientFilesTab.tsx`, `src/renderer/src/screens/files/useClientFilesTab.ts`, `tests/renderer/files/seal-dialog.test.tsx` (new)
+  - Depends on: P11.54
+  - Acceptance: A row's **Seal** or **Unseal**, and the bar's, open the dialog. The test covers sealing one and many, a member of staff who has no **Unseal**, the identity confirmation, and a file that could not be sealed.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): open the seal dialogs from the tab`
+
+- [ ] P11.55 Show duplicates and missing files
+  - Why: 08 §5.4: a duplicate notice when the same content is already filed, under this client or another. 08 §5.2: a deleted file is shown as missing, with who added it and when.
+  - Files: `src/renderer/src/screens/files/useClientFilesTab.ts`, `src/renderer/src/screens/files/ClientFilesTabView.tsx`, `tests/renderer/files/client-files-tab.test.tsx`
+  - Depends on: P11.54a
+  - Acceptance: After an add, a notice names each added file whose content is already filed: "Already filed here as … (Accounts)" or "Already filed under another client", never naming a client the person may not see. A row whose content is filed more than once carries a "Copy" badge that lists the others. Missing files are listed last under *Missing from the folder*, each with who added it, when, and when it went missing, with **Forget** for partners (a confirm that says the record and its tags go, and that no file is deleted).
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): show duplicates and missing files`
+
+- [ ] P11.56 Keep the tab live
+  - Why: 08 §5: the app keeps a live index.
+  - Files: `src/renderer/src/screens/files/useClientFilesTab.ts`, `tests/renderer/files/client-files-tab.test.tsx`
+  - Depends on: P11.55
+  - Acceptance: The hook listens for `files.changed` and re-reads when the event names this client or names none; it re-reads when the window gets the focus back, at most once in five seconds. Ticks and the open dialog survive a re-read. The test sends the event and sees the new file.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`
+  - Branch: `feat/files-tab`
+  - Commit: `feat(files): keep the Files tab live`
+
+- [ ] P11.57 Search every client's files
+  - Why: 08 §5.3: one Files screen searches every client's files by tag, name, type and date.
+  - Files: `src/main/files/search.ts` (new), `tests/main/files/search.test.ts` (new)
+  - Depends on: P11.47
+  - Acceptance: `searchFiles(db, actor, { text, tagIds, kinds, from, to, states, clientId?, sort, page })` answers pages of 50 from the index alone, each row with its client, and the total. Staff get only their own clients' files (`clientScopeSql`), in the count as in the rows. Words must all be found in the name or the note; a parent tag finds its children's files; dates are the file's modified date. The query uses the index's own indexes and never reads the disk; it is timed on 20,000 made-up rows within the list budget of `04_TRD.md` §6.4.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/search.test.ts`
+  - Branch: `feat/files-screen`
+  - Commit: `feat(files): search every client's files`
+
+- [ ] P11.58 The channel `files.search`
+  - Why: The access matrix (P1.47a): a list drawn from clients' records is client-scoped, proved by what it shows.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.57
+  - Acceptance: `files.search` (read, staff) is proved client-scoped with a `shows` function: the outsider's answer and its total leave the client's files out; the assigned member of staff, a manager and a partner see them. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-screen`
+  - Commit: `feat(files): add the files.search channel`
+  - Documents in the same commit: `02_AppFlow.md` §11.4
+
+- [ ] P11.59 The Files list across clients
+  - Why: 08 §4, §5.3: Clients gains the tab Files.
+  - Files: `src/renderer/src/screens/files/FilesTab.tsx` (new), `src/renderer/src/screens/files/useFilesTab.ts` (new), `src/renderer/src/screens/files/FilesTabView.tsx` (new)
+  - Depends on: P11.58, P11.56
+  - Acceptance: A list of files across clients: a search box, filters for tags, type, date and state (present, sealed, missing), the columns of the client's tab with the client first, sorting, and paging **Previous** / **Next**. A row opens the file, shows it in its folder, or goes to its client's Files tab. Ticked rows take **Tags** and **Seal**. The search is sent 300 milliseconds after the last key. Empty: "No files match"; with no location chosen, the words of P11.49. The view calls nothing.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/presenter-ratchet.test.ts`
+  - Branch: `feat/files-screen`
+  - Commit: `feat(files): add the Files list across clients`
+  - Documents in the same commit: `02_AppFlow.md` §11.4, `03_UI_Spec.md` §7.6
+
+- [ ] P11.59a Give the Clients screen its Files tab behind the switch, and test it
+  - Why: The sidebar stays at 16 entries (OD-67; 08 §4), so Files is a tab of Clients, chosen by the route as Communications' tabs are. Split from P11.59 under plan rule 2.
+  - Files: `src/renderer/src/screens/clients/ClientsScreen.tsx`, `src/renderer/src/screens/clients/ClientsTabsView.tsx` (new), `tests/renderer/files/files-tab.test.tsx` (new)
+  - Depends on: P11.59
+  - Acceptance: With the switch on (`currentSwitches()`, P11.8c), the Clients screen draws a tab strip, *Clients* and *Files*, under its title; `#/clients?tab=files` shows the Files list and anything else the client list as today. With the switch off there is no strip and the screen is exactly today's. The strip is a `Tabs` with the arrow keys of the others. The test covers both settings, the route and a member of staff who sees only their own clients' files.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/renderer/clients tests/renderer/router.test.ts`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-screen`
+  - Commit: `feat(files): give the Clients screen its Files tab`
+  - Documents in the same commit: `02_AppFlow.md` §9, §11.4
+
+- [ ] P11.59b Let Go to… find the Files list
+  - Why: `02_AppFlow.md` §8.4: every screen a person can reach is found by Go to… (Ctrl K). The Files list is a tab, not a route, so it needs a provider of its own (`navigation/searchProviders.ts`). Split from P11.59a under plan rule 2.
+  - Files: `src/renderer/src/screens/files/searchProvider.ts` (new), `src/renderer/src/navigation/searchProviders.ts`, `tests/renderer/files/files-tab.test.tsx`
+  - Depends on: P11.59a
+  - Acceptance: With the switch on (`currentSwitches()`), typing "files" in Go to… offers "Files: every client's files", which opens `clients { tab: 'files' }`. With the switch off the provider gives nothing, and Go to… is exactly today's. The provider calls no channel. `tests/renderer/slots.test.tsx` passes.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/renderer/slots.test.tsx`
+  - Branch: `feat/files-screen`
+  - Commit: `feat(files): let Go to… find the Files list`
+  - Documents in the same commit: `02_AppFlow.md` §8.4
+
+- [ ] P11.60 Read what the clipboard holds to file
+  - Why: 08 §5.4: add a file by paste. The main process reads the clipboard itself, so no path comes from a screen (`04_TRD.md` §5.8).
+  - Files: `src/main/files/clipboard.ts` (new), `tests/main/files/clipboard.test.ts` (new)
+  - Depends on: P11.36
+  - Acceptance: `readClipboardForFiling()` gives a file copied in File Explorer (the clipboard's `FileNameW`, one file), a file copied in Finder (`public.file-url`), a picture as PNG, or nothing. The two parsers are pure and tested on made-up buffers: a UTF-16 name ended by a null; a `file://` address with escapes; anything else gives nothing. Electron's clipboard is behind a seam with a stand-in for tests, loaded only when a call needs it.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/clipboard.test.ts`
+  - Branch: `feat/files-drop-paste`
+  - Commit: `feat(files): read what the clipboard holds to file`
+  - Risk: low: Windows gives one copied file through Electron, not several. Guard: the tab says "Paste files one at a time", and A26 checks it.
+
+- [ ] P11.60a The channel `files.paste`
+  - Why: The access matrix (P1.47a). Split from P11.60 under plan rule 2.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.60
+  - Acceptance: `files.paste` (write, staff) takes `{ clientId, subFolder?, sealAs? }`, reads the clipboard and adds what it holds with `addFiles()`; a picture is saved as "Pasted picture 2026-12-25 1432.png", the time in the practice's time zone. Nothing to file answers `invalid`, "There is nothing on the clipboard that can be filed." Proved client-scoped, the clipboard a stand-in. `unavailable` while the switch is off.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-drop-paste`
+  - Commit: `feat(files): add the files.paste channel`
+  - Documents in the same commit: `02_AppFlow.md` §11.17
+
+- [ ] P11.61 The channel `files.addDropped`
+  - Why: 08 §5.4: add a file by dragging it in. A dropped file's path is known only to Chromium; the bridge, not the page, reads it (P11.61a), and this channel takes what the bridge read.
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
+  - Depends on: P11.60a
+  - Acceptance: `files.addDropped` (write, staff) takes `{ clientId, subFolder?, sealAs?, paths }` with 1 to 50 paths and hands them to `addFiles()`, which checks each as it checks a chosen file: absolute, a regular file, not a link, not inside the app's data, at most 200 MB. A folder is skipped with "Only files can be added". Proved client-scoped. `unavailable` while the switch is off. Until P11.61a nothing can call it from a page.
+  - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-drop-paste`
+  - Commit: `feat(files): add the files.addDropped channel`
+
+- [ ] P11.61a Let the bridge, and only the bridge, read dropped files' paths
+  - Why: `04_TRD.md` §5.8: file paths never come from the renderer. Electron gives a dropped file's path only to code that holds the real `File` object (`webUtils.getPathForFile`), so the preload reads it, and the page can pass files but never a path of its own making.
+  - Files: `src/shared/ipc/bridge.ts`, `src/preload/index.ts`, `tests/shared/files/bridge.test.ts` (new)
+  - Depends on: P11.61
+  - Acceptance: The bridge gains `addDropped(req, files)`: the preload reads each file's path with `webUtils.getPathForFile`, drops any that has none, and invokes `files.addDropped` with the paths; with none left it answers `invalid` without a call. `BRIDGE_ONLY` (in `bridge.ts`) lists the channels only the bridge may call, `files.addDropped`, and the bridge's `invoke` refuses them with `forbidden`, so a page can never send that channel a path. `window.aeterna` is now `{ invoke, on, info, addDropped }`. The test holds the list, and reads the preload's source to hold that `invoke` checks it and that `ipcRenderer.invoke` is called nowhere else for it.
+  - Verify: `npm run gate`; `npm test -- tests/shared/files tests/tools/process-boundary.test.ts tests/contract.test.ts`
+  - Branch: `feat/files-drop-paste`
+  - Commit: `feat(files): let the bridge read dropped files' paths`
+  - Documents in the same commit: `04_TRD.md` §5.6, §5.8 and §9.8
+  - Risk: medium: a new member of the bridge. Guard: it takes `File` objects only, the channel behind it is refused to `invoke`, and the main process checks every path as it checks a chosen file.
+
+- [ ] P11.61b Drop files on the tab
+  - Why: 08 §5.4. Split from P11.61a under plan rule 2.
+  - Files: `src/renderer/src/lib/api.ts`, `src/renderer/src/screens/files/useClientFilesTab.ts`, `src/renderer/src/screens/files/ClientFilesTabView.tsx`
+  - Depends on: P11.61a
+  - Acceptance: `lib/api.ts` gains `addDropped()`, the one way a screen reaches the bridge's new member. Files dragged over the tab show a drop area, "Drop to add to …" with the sub-folder a row or group under the pointer names; dropping adds them and shows what was added and skipped, as **Add files** does. Dropping a folder, or anything that isn't a file, says so. The area is also reachable without a pointer: **Add files** does the same.
+  - Verify: `npm run gate`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-drop-paste`
+  - Commit: `feat(files): drop files on the Files tab`
+  - Documents in the same commit: `02_AppFlow.md` §11.17, `04_TRD.md` §5.7
+
+- [ ] P11.61c Test dropping files
+  - Why: Split from P11.61b under plan rule 2.
+  - Files: `tests/renderer/files/drop.test.tsx` (new)
+  - Depends on: P11.61b
+  - Acceptance: The test drops made-up files on the tab against a stand-in bridge: they are added to the sub-folder under the pointer; a drop with no file says so; a refusal is shown in the main process's words.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files tests/renderer/api.test.tsx`
+  - Branch: `feat/files-drop-paste`
+  - Commit: `test(files): cover dropping files on the Files tab`
+
+- [ ] P11.62 Paste on the tab
+  - Why: 08 §5.4.
+  - Files: `src/renderer/src/screens/files/useClientFilesTab.ts`, `src/renderer/src/screens/files/ClientFilesTabView.tsx`, `tests/renderer/files/client-files-tab.test.tsx`
+  - Depends on: P11.61b
+  - Acceptance: **Paste** beside **Add files**, and Ctrl+V (Cmd+V on a Mac) while the tab has the focus and no text box does, call `files.paste` for the sub-folder shown. What was pasted is listed as an add is. "There is nothing on the clipboard that can be filed" is shown as a quiet notice, not an error.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/files`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-drop-paste`
+  - Commit: `feat(files): paste on the Files tab`
+  - Documents in the same commit: `02_AppFlow.md` §11.17
+
+- [ ] P11.63 Put the client folders' files in a backup
+  - Why: 08 §5.6: a backup will also hold the client folders, encrypted inside the backup and kept once per content.
+  - Files: `src/main/backup/file.ts`, `src/main/backup/create.ts`, `tests/main/backup/client-folders.test.ts` (new)
+  - Depends on: P11.24
+  - Acceptance: A backup's source can name a client-folders location. Each file under it (walked as stored documents are, without working files, dot files and the marker) is encrypted into the backup folder's store, only if the store doesn't already hold that content, and listed in the sealed index under `folders`, with its path inside the location. The header gains `clientFolders`, `{ state: 'included' | 'unreachable' | 'none', listed, stored, bytes, missing }`, covered by its MAC; a backup made before this has none and restores as before. A file that can't be read is listed as missing and the backup goes on. With no location, or one that can't be reached, the backup is made without the folders and says so in the header. `AETBAK03` stays the format.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): put the client folders' files in a backup`
+  - Documents in the same commit: `04_TRD.md` §9.6
+
+- [ ] P11.63a Record what a backup holds of the client folders (backup migration 0303)
+  - Why: `CLAUDE.md` (*Schema changes only through migrations*). The Backups list says what each backup holds.
+  - Files: `src/main/db/migrations/0300_backup/0303_backup_client_folders.ts` (new), `src/main/db/migrations/0300_backup/index.ts`, `tests/main/migrate.test.ts`; `src/main/db/schema.generated.ts` (regenerated)
+  - Depends on: P11.63
+  - Acceptance: Migration `0303_backup_client_folders` adds to `backups`: `client_folders` (`none`, `included` or `unreachable`; default `none`), `client_files`, `client_files_bytes` and `client_files_missing` (each not negative, default 0). Rows already there read `none` and 0. One unit with P11.63b.
+  - Verify: `npm run typecheck`, `npm run lint`; the tests run once P11.63b is done
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): record what a backup holds of the client folders`
+
+- [ ] P11.63b Describe the new backup columns
+  - Why: `05_Schema.md` §4.3 rules 9 and 11; `tests/main/schema-enums.test.ts`. Split from P11.63a under plan rule 2.
+  - Files: `src/shared/contracts/import-dictionary.ts`, `src/shared/contracts/backup.ts`, `tests/main/schema-enums.test.ts`; `docs/05_Schema.md` — the document edit is not a code file
+  - Depends on: P11.63a
+  - Acceptance: The dictionary labels the four columns. `BACKUP_CLIENT_FOLDERS` is exported from the backup contract and listed under `SHARED`. `05_Schema.md` §4.1's backup row and §6.11.2 gain them. The tests of P11.9a pass.
+  - Verify: `npm run gate`; `npm test -- tests/main/migrate.test.ts tests/main/schema-enums.test.ts tests/main/schema-generated.test.ts tests/main/import/explorer.test.ts tests/docs/schema-doc.test.ts`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): describe the client-folders columns of backups`
+
+- [ ] P11.64 Give every backup the location, and say when it could not be reached
+  - Why: 08 §5.6. The backup domain is below the files domain, so the files domain hands it the location, as other domains hand in their sources (`src/main/app/cross-domain.ts`).
+  - Files: `src/main/backup/service.ts`, `src/main/ipc/files.ts`, `tests/main/backup/client-folders.test.ts`
+  - Depends on: P11.63b
+  - Acceptance: The backup service takes a source for the client folders, `setClientFoldersSource()`, which `registerFilesHandlers()` sets with the switch on: it answers the location's path when `ready`, `unreachable` when chosen but not reached, or `none`. A manual and a scheduled backup both use it, and the row written to `backups` holds the four columns. A backup made while the location was chosen and not reached is still made, is marked `unreachable`, and raises the notice "The last backup doesn't hold the client folders: their place couldn't be reached." With the switch off nothing is set and backups are exactly today's. `service.ts` stays under 800 lines.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup tests/repo/size-ratchet.test.ts`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): give every backup the client-folders location`
+  - Documents in the same commit: `02_AppFlow.md` §12 (Backups)
+
+- [ ] P11.65 Test a backup's client-folder files, and put them back
+  - Why: 08 §5.6: a restore puts the folders back. A restore replaces the database at the next start; the folders are plain files outside the app's data, so they are put back by an action of their own, into the place this PC is connected to.
+  - Files: `src/main/backup/client-folders.ts` (new), `src/main/backup/restore.ts`, `tests/main/backup/client-folders.test.ts`
+  - Depends on: P11.64
+  - Acceptance: `client-folders.ts` holds `checkFolderEntries()` and `restoreClientFolders()`. *Test this backup* also decrypts every listed client-folder file and checks its fingerprint, reporting how many are missing from the store or damaged, as it does for stored documents; `restore.ts` only calls it and stays under 800 lines. `restoreClientFolders(backup, keys, target, onProgress)` writes each listed file under `target` at its path: a file already there with the same content is left; a different file already there keeps its name and the restored one gets a number; nothing is deleted or overwritten. A path that would leave `target` is refused (`safeParts`). It answers how many were put back, were already there, were missing and were damaged.
+  - Verify: `npm run gate`; `npm test -- tests/main/backup tests/repo/size-ratchet.test.ts`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): test and put back a backup's client-folder files`
+  - Documents in the same commit: `04_TRD.md` §9.6
+
+- [ ] P11.65a The channel `backup.restoreClientFolders`
+  - Why: Restoring is a partner's action, as every restore is (`01_PRD.md` §3.2).
+  - Files: `src/shared/contracts/backup.ts`, `src/main/ipc/backup.ts`, `tests/main/access-matrix.test.ts`
+  - Depends on: P11.65
+  - Acceptance: `backup.restoreClientFolders` (write, partners, password just entered again as a restore asks) takes the token of a backup file chosen in the main process's dialog, never a path, and puts its client-folder files back into the location this PC is connected to (`ready`), with progress on `backup.progressed`. It is refused while no location is `ready`, with "Choose or connect the client folders' place first (Settings → Client folders)." Audited with the counts. Classified *no client data*, as the other whole-database channels are. `ipc/backup.ts` stays under 800 lines.
+  - Verify: `npm run gate`; `npm test -- tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts tests/main/backup`
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): add the channel that puts client folders back`
+  - Documents in the same commit: `02_AppFlow.md` §13.3
+
+- [ ] P11.65b Settings → Backups: what a backup holds, and Put the client folders back
+  - Why: 08 §5.6. The person must be able to see whether a backup holds the folders, and to put them back after a restore.
+  - Files: `src/renderer/src/screens/settings/useBackupsSection.ts`, `src/renderer/src/screens/settings/BackupsSectionView.tsx`, `tests/renderer/backup/screens.test.tsx`
+  - Depends on: P11.65a, P11.16a
+  - Acceptance: With the switch on, each backup in the list says "Client folders: 1,240 files" or "Client folders: not reached", and nothing for a backup made before. After a restore, and at any time from a backup's row, **Put the client folders back…** (partners) says where they will go and that nothing there is overwritten, asks for the password, shows the progress and then the counts. With the switch off the section is exactly today's.
+  - Verify: `npm run gate`; `npm test -- tests/renderer/backup`; when a screen changed, `npx electron-vite build` and `AETERNA_CLIENT_FOLDERS=1 npm run smoke`, with a look at the new screenshots
+  - Branch: `feat/files-backup`
+  - Commit: `feat(backup): show and put back a backup's client folders`
+  - Documents in the same commit: `02_AppFlow.md` §12 (Backups), §13.3
+
+- [ ] P11.66 Drive client folders end to end in the built app
+  - Why: `CLAUDE.md` (*Verification gates, exactly*): `npm run smoke` when a screen changed. The flows drive the built app on a new data folder (`e2e/flows/`).
+  - Files: `e2e/flows/client-files.mjs` (new), `e2e/launch.mjs`
+  - Depends on: P11.65b, P11.62, P11.59a
+  - Acceptance: A flow, run with the switch on for that run only (`AETERNA_CLIENT_FOLDERS=1`, P11.8; `launch.mjs` passes it to the flow that asks for it): a partner chooses a made-up location in a temporary folder (the dialog answered by the flow), adds a client, sees its folder and sub-folders on the disk, adds a file, tags it, renames it, finds it in Clients → Files, saves a second file straight into the folder and sees it after **Scan now**, renames that file on the disk and sees its tag kept, seals a file and sees it gone from the folder, unseals it, makes a backup that says it holds the folders, and puts them back into an empty place. Screenshots go to `test-results/flows/client-files/`. `npm run smoke -- --flows` passes with the other four flows unchanged.
+  - Verify: `npm run gate`; `npx electron-vite build`; `npm run smoke -- --flows`
+  - Branch: `feat/files-on`
+  - Commit: `test(files): drive client folders end to end in the built app`
+  - Documents in the same commit: `04_TRD.md` §12 (the flows)
+
+- [ ] P11.67 Write client folders into the guides
+  - Why: `01_PRD.md` §4.15 (release documents). A person must be told, before choosing a place, that the folders hold plain files (08 §5.6).
+  - Files: `docs/USER-GUIDE.md`, `docs/ADMIN-GUIDE.md` — documentation only
+  - Depends on: P11.66
+  - Acceptance: The user guide gains *Client files*: the Files tab, adding, dropping and pasting, tags, the Files list, sealing and what a sealed file is, missing files. The admin guide gains *Client folders*: choosing the place (a disk with BitLocker or FileVault; never a cloud sync folder; inside what the practice backs up), connecting another PC, a network share and its limits, the scan, backups and putting folders back, and moving the folders. Both say plainly that anyone who can open the folder can read a plain file there. No real name, client or path is used.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/files-on`
+  - Commit: `docs(files): write client folders into the guides`
+
+- [ ] P11.68 List stage 1's checks for a real Windows PC and a real Mac
+  - Why: 08 §12.4: the build sessions run on Linux; each stage ends with a short list of checks for real PCs.
+  - Files: `docs/RELEASING.md`, `docs/A11-WINDOWS-TEST.md` — documentation only
+  - Depends on: P11.66
+  - Acceptance: `RELEASING.md` gains §3c, *Stage 1 on real PCs* (A26), a numbered list with what to do and what to see: File Explorer and Finder each open a client's folder and a file from the app; a file renamed, and one moved to another sub-folder, in File Explorer and in Finder keeps its tags after **Scan now** (the file ID on NTFS and APFS); the same on a network share (the fingerprint); a change shows within seconds on a local disk without **Scan now**; a file open in Word or Excel while a scan runs; drag in; paste one file and a picture; seal and unseal; a path over 260 characters; a folder name with a trailing dot or a reserved name; a location on an external drive unplugged and plugged in again; OneDrive's folder refused; a backup and Put the client folders back on a second PC. The Windows test sheet points to it.
+  - Verify: `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/files-on`
+  - Commit: `docs(files): list stage 1's checks for real PCs`
+
+- [ ] P11.69 Bring the specifications in line with stage 1 as built
+  - Why: `CLAUDE.md` (the documents are read before every task); 08 §12.1. The numbered documents carry stage 1 as *target* from P11.6; before the switch goes on they must say what the code does.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/08_Client_Files_Messages_Onboarding.md` — documentation only
+  - Depends on: P11.68
+  - Acceptance: Every *target* entry P11.6 wrote for block 11B is read against the code: each becomes *current* with the file it is read from, or is corrected to what was built, with a dated note where the design changed. `08` §5 gains what was learnt. Nothing about a later block is changed. `tests/docs/schema-doc.test.ts` passes.
+  - Verify: `npm test -- tests/docs`; `node scripts/secret-scan.mjs --all`
+  - Branch: `feat/files-on`
+  - Commit: `docs(files): bring the specifications in line with stage 1 as built`
+
+- [ ] P11.70 Review stage 1 before it is switched on
+  - Why: `CLAUDE.md` (*Review & retrospective gate*), paused until the app is built (OD-64) with one review then; a stage that changes where client files are kept is reviewed before its switch, as each Mac lane was before its merge (passes 348 to 364).
+  - Files: `docs/PASSES.md`, `docs/06_Plan.md` — documentation only
+  - Depends on: P11.69
+  - Acceptance: A clean-slate review of block 11B's code and documents since P11.6, recorded as a *Review* pass: the code against 08 §5 and `01` to `05`; path safety (every path the files domain opens, moves, writes or removes lies inside the location or the store); what leaves the PC (nothing: `tests/main/egress.test.ts`); what the logs and the audit log hold (no path, no file content); the switch off (the app is exactly as before, screen by screen); the three-file rule and the gates of each task. Each finding is filed as a lettered task and done before P11.71.
+  - Verify: `git diff --stat <last-pass-commit> HEAD -- . ':!docs/PASSES.md'` before recording
+  - Branch: `feat/files-on`
+  - Commit: `docs(passes): record the review of stage 1`
+
+- [ ] P11.71 Switch client folders on
+  - Why: OD-146 (2); 08 §12.1 step 4: a last task switches the stage on after a smoke run and an Installer pass. OD-147 changes OD-13 from this task: everyday files are plain files in each client's folder, and identity documents and sealed files stay encrypted.
+  - Files: `src/shared/files-and-messages.ts` (`clientFolders: true`), `e2e/smoke.mjs` (Clients → Files), `tests/shared/files/switches.test.ts`
+  - Depends on: P11.70, A21, A26
+  - Acceptance: `clientFolders` is true, and the file's comment names every call that reads it. The smoke test, without the variable now, visits the client file's Files tab and Settings → Client folders through the registries and counts 14 settings sections; `smoke.mjs` gains the visit to Clients → Files, in Day and Night, with no node in violation. Every existing test passes with the switch on. Then the **Installer pass on a real Windows PC and a real Mac** (the owner's, A26; `RELEASING.md` §3c) before the branch merges. With it, GAP-29 closes and `01_PRD.md` §7's reworded rule is current.
+  - Verify: `npm run gate`; the full `npm test`; `npx electron-vite build`; `npm run smoke -- --flows`; then the **Installer pass** (the owner's action, A26) before the merge
+  - Branch: `feat/files-on`
+  - Commit: `feat(files): switch client folders on`
+  - Documents in the same commit: `01_PRD.md` §4.16, §7 and §10 (GAP-29), `02_AppFlow.md`, `03_UI_Spec.md`, `04_TRD.md`, `05_Schema.md` (*target* to *current* where the switch was the last step), `HANDOVER.md`, `08_Client_Files_Messages_Onboarding.md` §11
+  - Risk: medium: the first plain client files. Guard: the review (P11.70), the flow (P11.66) and the Installer pass on real PCs (A26).
+
+- [ ] P11.72 Design block 11C, enquiries and the review list, and file its rows
+  - Why: OD-151, OD-154; 08 §6, §11: each block is filed by its own design task, and a block's last task files the next.
+  - Files: `docs/01_PRD.md`, `docs/02_AppFlow.md`, `docs/03_UI_Spec.md`, `docs/04_TRD.md`, `docs/05_Schema.md`, `docs/DOMAINS.md`, `docs/06_Plan.md`, `docs/HANDOVER.md` — documentation only
+  - Depends on: P11.69
+  - Acceptance: The client-intake domain is named in `DOMAINS.md` with its migration range (1400 to 1499, proposed in 08 §12.2) and what it owns; `01_PRD.md` has its stories, and `02` to `05` its screens, channels, tables and rules, each marked *target*; block 11C's rows are in this phase with the house fields, at most three code files each, its switch and its switch-on task, and its last task designs the next block; the Stage 11 bullet lists them; `order.py` passes. It can be done while the owner's Installer pass for stage 1 (A26) is awaited, since it changes documents only.
+  - Verify: `python3 tools/plan-runner/order.py`; `node scripts/secret-scan.mjs --all`
+  - Branch: `docs/phase-11c-design`
+  - Commit: `docs(plan): design block 11C, enquiries and the review list`
 
 ## Parked until Phases 1 and 2 are complete
 

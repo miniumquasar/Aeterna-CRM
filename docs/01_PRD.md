@@ -170,6 +170,23 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 | Change the accounting period | — | Yes | Yes; a period over 18 months, or a second extension within 5 years, partner only with the recorded exception | `accountingPeriods.*` (P7.49) |
 | Set or clear `ceased_on` and `trading_ceased_on` | — | Only through *Stop deadlines…* and its undo | Same | Refused by `clients.update` (P7.39) |
 
+**Client files (Target, block 11B; proposed by P11.6, OD-147).** None of these is in the code yet; each row names the channel that will enforce it.
+
+| Capability | Staff | Manager | Partner | Enforced at (target) |
+|---|---|---|---|---|
+| See a client's files; add (file dialog, drop, paste), open, show in folder, make the folder, rename, move between sub-folders, tag, seal | Own | All | All | `files.list`, `.add`, `.addDropped`, `.paste`, `.open`, `.show`, `.openFolder`, `.makeFolder`, `.update`, `.move`, `.tag`, `.seal` |
+| Move a file to another client's folder | Between own clients | Any | Any | `files.move` |
+| Search files across clients | Own clients' files | All | All | `files.search` |
+| Unseal a file (an identity document asks twice) | — | Yes | Yes | `files.unseal` |
+| Forget the record of a file that is gone | — | — | Yes | `files.forget` |
+| Add a tag to the practice's list, or change one | Yes | Yes | Yes | `fileTags.save` |
+| Remove a tag from the practice's list (never a file) | — | Yes | Yes | `fileTags.remove` |
+| Choose where client folders are kept | — | — | Yes | `fileLocation.choose` |
+| Connect another PC to that place; see its path; open it | — | Yes | Yes | `fileLocation.connect`, `fileLocation.get`, `fileLocation.open` |
+| Scan now | Yes | Yes | Yes | `files.scanNow` |
+| Put the client folders back from a backup (password again) | — | — | Yes | `backup.restoreClientFolders` |
+| Delete a file from a client's folder | Not in the app: in Finder or File Explorer, by whoever can open the folder | | | — |
+
 **GAP-02 (documents disagree with code on roles).** `ROLE_DESCRIPTIONS.partner` said the partner owns "the licence" (`src/shared/contracts/auth.ts:475` before P1.53) and `docs/ADMIN-GUIDE.md` §1 and §4 presented the licence and the vault as partner matters; the code lets managers enter licence keys and unlock, read and add to the vault (table above), while Settings → Vault itself is `minRole: 'partner'` (`src/renderer/src/screens/settings/sections.ts:51`). **Required:** decide which is intended, then make the code, `ROLE_DESCRIPTIONS` and the admin guide say the same. **Decided (OD-5 (a)) and done (P1.53): the words follow the code.** Partners and managers enter licence keys, choose the trial and use the vault (unlock it, store, reveal and remove logins, record or withdraw a client's permission, on a client's References tab and Practice details); setting the vault up, its passphrase and sheet and the government sign-in switch are a partner's, and with where the vault stands they are what Settings → Vault holds, so its `minRole: 'partner'` stays; so is recording permission for several clients at once (Import's passwords panel). `ROLE_DESCRIPTIONS` gives a manager "enters licence keys and uses the vault" and a partner "setting up the vault" (`src/shared/contracts/auth.ts`), and the admin guide §1, §4 and §5 say the same. `tests/main/licence/handlers.test.ts` pins every way a key is entered by role, with the role words; `tests/main/references/vault.test.ts` pins the vault's split.
 
 **GAP-05 (route guards versus handler rules).** Forecast, Reports and Security are `minRole: 'manager'` in navigation, but their handlers serve staff a scoped view. Nothing leaks (data is scoped), but the specification must say which behaviour is intended. **Required:** either refuse in the handler, or lower the route's `minRole`; one rule, tested. **Decided (OD-3 (a)) and done: the handlers refuse staff.** Security's do (P1.51, pinned by `tests/main/analytics/security.test.ts`), and so do Forecast's and Reports' (P1.51a, pinned by `tests/main/analytics/practice-report.test.ts` and the scoping fixtures in `tests/main/access/other.test.ts`, which refuse both members of staff), and the assistant's Forecast briefing, `assistant.briefing` with kind `forecast`, shown only on the Forecast screen (P1.51b, pinned by `tests/main/integrations/assistant.test.ts` and its scoping fixture in `other.test.ts`); the client-file briefing stays open to anyone who may see that client. The records functions keep their own-scope branch for staff (`forecast.ts:99`, `practice-report.ts:37`, `security.ts:220`), unreachable through the registry.
@@ -180,7 +197,7 @@ Password re-entry (`auth.reauth`, valid `REAUTH_MINUTES = 5`, `src/shared/contra
 
 ## 4. MVP scope: user stories by domain
 
-Grouped by the 15 domains in `docs/DOMAINS.md` (Wave A: design, auth, licence, backup, clients, compliance, work, aml, comms; Wave B: references, import, insights, analytics, integrations, release). Acceptance criteria describe what the code does today; each is **Current** unless marked otherwise. Story IDs are stable for `06_Plan`.
+Grouped by the 15 domains in `docs/DOMAINS.md` (Wave A: design, auth, licence, backup, clients, compliance, work, aml, comms; Wave B: references, import, insights, analytics, integrations, release). *(25 Dec 2026, P11.6)* Phase 11 adds a sixteenth, *files*, whose stories are in §4.16 and are **Target** until block 11B builds them. Acceptance criteria describe what the code does today; each is **Current** unless marked otherwise. Story IDs are stable for `06_Plan`.
 
 ### 4.1 design — theme, design system, shell
 
@@ -515,6 +532,32 @@ Acceptance criteria:
 - About and help: the support form composes a `mailto:` to `info@bitopi.co.uk` with this copy's version and system for the PC's mail app (`src/renderer/src/screens/about/support.ts:65`).
 - **Target:** install, upgrade, uninstall and the asar-integrity refusal proven on real Windows 10 and 11 (`docs/RELEASING.md` §3; reported unproven in scratchpad `known-issues.md`).
 
+### 4.16 files — client folders, the index, tags (Target, block 11B)
+
+Filed by P11.6 on 25 Dec 2026 from the owner's decisions OD-147 and OD-156 (`08_Client_Files_Messages_Onboarding.md` §5). **Target** throughout: none of it is in the code, and it stays behind the `clientFolders` switch until P11.71. It closes GAP-29.
+
+| ID | Story |
+|---|---|
+| US-FIL-01 | As a partner, I want to choose once where the practice's client folders are kept, on a PC, an external drive or a network share. |
+| US-FIL-02 | As anyone, I want each client to have a folder I can open from the app and from Finder or File Explorer, and to save files there either way. |
+| US-FIL-03 | As anyone, I want the app to know every file in a client's folder, and to keep its record and tags when I rename or move it outside the app. |
+| US-FIL-04 | As anyone, I want to tag files, and to find any client's files by tag, name, type and date. |
+| US-FIL-05 | As anyone, I want to add a file by choosing it, dropping it or pasting it, and to open it in its own program so my edits are kept. |
+| US-FIL-06 | As a manager, I want identity documents, and any file I choose, kept encrypted in the app, and only a manager or partner able to take one out. |
+| US-FIL-07 | As a partner, I want backups to hold the client folders, and a way to put them back. |
+| US-FIL-08 | As anyone, I want to be told when the file I am adding is already filed. |
+
+Acceptance criteria (each **Target**):
+- **The place.** A partner chooses it once in Settings → Client folders, from the main process's own folder dialog. Each PC keeps its own path to it; a marker file in the place lets a PC tell the practice's folders from another folder. Refused: the app's own data folder, a folder that contains it, and a folder a cloud sync program keeps (OneDrive, iCloud Drive, Dropbox, Google Drive, Box). A network share and an external drive are allowed. The screen says, before the choice, that files there are plain files anyone who can open the folder can read (P11.12 to P11.16a).
+- **The folders.** One folder per client, named by code and name, recognised by the code at the start of its name, so a folder renamed by hand is still the client's. A new folder has the sub-folders Accounts, Tax returns, VAT, Payroll, Companies House, Engagement and letters, Correspondence, Bank and finance, General, Other and Incoming; none for identity documents. The app never renames, moves or deletes a folder (P11.11, P11.17 to P11.19).
+- **The index.** Each file's place, size, date, operating-system file ID and SHA-256 fingerprint. A full scan 45 seconds after start-up and every hour; between scans the app listens for changes on a local disk; **Scan now** for a share. A file renamed or moved outside the app keeps its record, tags and note: found by file ID, then by fingerprint. A file deleted outside the app is shown as missing, with who added it and when. A scan never runs against a place that can't be reached, so nothing is marked missing because a drive was unplugged (P11.20 to P11.28).
+- **Tags.** A name, a colour (one of the six tones) and an optional parent; any number on a file; Category, Tax year and Source ready-made; removing a tag never removes a file (P11.29 to P11.32).
+- **Working with files.** In the app: add, open where it is, show in folder, open the folder, rename, move between sub-folders or to another client, tag, seal, and act on many at once; filter as you type, sort, and group by folder, tag, type or month. A screen never sends a file path: it names a file by its record, and the main process checks that the path lies inside the place. Only document types open in their own program; anything else is shown in its folder. The app deletes no file from a client's folder (P11.33 to P11.43a, P11.49 to P11.62).
+- **The sealed store.** Identity documents, and any file a person seals, are encrypted in the app's data folder (AES-256-GCM, as every stored document is today) and open as a read-only copy removed after 30 minutes. Sealing removes the plain file only after the encrypted copy has read back with the same fingerprint. Unsealing needs a manager or partner. Both are audited. Documents stored before the switch stay sealed (P11.44 to P11.48).
+- **Duplicates.** Adding a file whose content is already filed says where, without naming a client the person may not see (P11.33, P11.55).
+- **Backups.** A backup holds the folders' files, encrypted and once per content, and says so; one made while the place couldn't be reached says that instead. *Test this backup* checks them. *Put the client folders back…* writes them into the place the PC is connected to and overwrites nothing (P11.63 to P11.65b).
+- **What stays out.** No preview pane, no folder sizes, no export of the tag list, no Finder tags (08 §5.4, §11). Nothing leaves the PC, and no package is added.
+
 ---
 
 ## 5. Success metrics
@@ -810,7 +853,7 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-26 | A second PC on a network root appends audit entries the first PC reports as changed | Each PC keys its own audit stretches with a key in its PC folder (OD-108; block 9D) |
 | GAP-27 | A share mounted on a Mac counts as a local folder, so none of the network folder's rules apply to it | Count a mounted share as a network folder (P9.45, block 9D) |
 | GAP-28 | No Mac app: the Mac build is configured but never built, lists an Intel image the owner's Apple-silicon Mac doesn't need, and nothing checks a Mac app or recognises a Mac's displays (opened 9 Dec 2026, OD-132) | Block 9G (P9.60–P9.69): one Apple-silicon app, signed ad hoc until A13. Open until P9.69's Mac Installer pass on the owner's M4 Max passes its lines 1 to 7 and 9 to 13 |
-| GAP-29 | No client folders a person can use outside the app: every stored document is encrypted in the app's own store, is added only through the app and opens as a read-only copy, and nothing indexes or tags files (opened 25 Dec 2026, OD-147) | Block 11B: plain client folders with a live index and tags, and a sealed store for identity documents. Open until 11B's switch-on task |
+| GAP-29 | No client folders a person can use outside the app: every stored document is encrypted in the app's own store, is added only through the app and opens as a read-only copy, and nothing indexes or tags files (opened 25 Dec 2026, OD-147) | Block 11B: plain client folders with a live index and tags, and a sealed store for identity documents. Open until 11B's switch-on task. *(25 Dec 2026, P11.6)* Designed: §4.16, US-FIL-01 to US-FIL-08; P11.7 to P11.71 build it, and P11.71 switches it on |
 | GAP-30 | The app reads no mailbox, files no incoming message or attachment, and sends no attachment (opened 25 Dec 2026, OD-150, OD-151, OD-153) | Blocks 11D, 11E and 11I: mailboxes read every hour, messages and attachments filed under the client, a review list for unknown senders, sending with attachments, group reminders. Open until their switch-on tasks |
 | GAP-31 | WhatsApp is a link that opens WhatsApp: the app reads and files nothing from it (opened 25 Dec 2026, OD-148, OD-149) | Block 11F, after the trial of 08 §8.4. Open until 11F's switch-on task, or closed by the owner's decision if the trial fails |
 | GAP-32 | There is nowhere to keep a person who is not yet a client; Prospect and Onboarding are labels only; nothing holds a client until onboarding is complete (opened 25 Dec 2026, OD-154, OD-155) | Blocks 11C and 11G: the Enquiries list, the onboarding checklist, Chasers due and the gate. Open until their switch-on tasks |

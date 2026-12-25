@@ -129,6 +129,22 @@ Each client gets one plain folder in a place the practice chooses, and the app k
 - A backup holds the database and every stored document today. It will also hold the client folders, encrypted inside the backup and kept once per content. A restore puts the folders back.
 - A plain file can be read by anyone who can open the folder, with or without the app. The protection is the choice of location, the disk's own encryption (BitLocker or FileVault) and the sealed store for anything that must not sit in the open.
 
+### 5.7 What block 11B's design settled (25 Dec 2026, P11.6)
+
+P11.6 designed the block from this section and the code, and filed it as P11.7 to P11.72 (`06_Plan.md`, *11B*). What it settled that this section had left open, each *proposed* until its task builds it and each the owner's to change:
+
+- **Where it shows.** The client file's Documents tab becomes Files, under the same id. Clients gains a Files tab, chosen by the route as Communications' tabs are, so the sidebar stays at 16 entries.
+- **Cloud sync folders are refused as the place.** OneDrive, iCloud Drive, Dropbox, Google Drive and Box copy what they hold off the PC. The app refuses their folders for the data folder already (07 §40.3), and it refuses them here for the same reason. A network share and an external drive are allowed.
+- **How a PC knows the place.** The database holds an id for the place, never a path. A small marker file in the place holds the same id. Each PC keeps its own path in its own folder, and is told when it is pointed at the wrong folder.
+- **Stored documents stay sealed.** A document already in the encrypted store when the switch goes on stays there, listed in the Files tab as sealed. A manager or partner unseals any that should be plain files, one or many at a time. Nothing is made plain by itself.
+- **The app deletes nothing from a folder.** Deleting is done in Finder or File Explorer; the record then shows as missing, and a partner can forget it. The one exception is sealing, which removes the plain file only after its encrypted copy has read back with the same fingerprint.
+- **Who may do what.** A partner chooses the place. A manager or partner connects another PC, unseals, and removes a tag from the practice's list. Anyone with the client adds, opens, renames, moves, tags and seals. A partner forgets a missing file's record and puts folders back from a backup.
+- **Tag colours.** One of the design system's six tones, so every tag is readable in each palette, in Day and in Night.
+- **Scans give way.** A scan reads files for at most a minute an hour (ten minutes for Scan now) and carries on where it stopped, so the first scan of a large folder tree never holds the app up. It never runs against a place that can't be reached, so an unplugged drive marks nothing missing.
+- **Drop and paste.** A dropped file's path is read by the bridge, never by the page, and the main process checks it as it checks a chosen file (`04_TRD.md` §5.8). Paste is read by the main process from the clipboard. On Windows, paste takes one copied file at a time, or a picture; dropping takes many.
+- **Putting folders back.** A restore puts the database back at the next start, as today. The folders are put back by an action of their own, into the place that PC is connected to, and never over a different file.
+- **Trying it before it is on.** A copy run from source can turn the switch on for itself (`AETERNA_CLIENT_FOLDERS=1`), for tests, the smoke test and the flows. An installed copy ignores it.
+
 ## 6. Enquiries and the review list (stage 2, block 11C)
 
 **Today.** The client statuses Prospect and Onboarding are labels only (`src/shared/domain/client-status.ts`): every client that isn't a "no longer" client counts as current. There is nowhere to keep a person who is not yet a client.
@@ -264,7 +280,7 @@ Nine stages, client folders and tags first (OD-156). Each stage is useful by its
 | Block | Stage | What it delivers | Rough size, tasks here | Starts |
 |---|---|---|---|---|
 | 11A | 0. Clear the way | The decisions recorded; the unzipper override with its *Full check*; what else the audits report; the plan tools count Phase 11; the waiting fix branch `fix/key-and-temp-store` merged; this plan's product documents and block 11B's rows | 6 filed (P11.1 to P11.6) | On approval |
-| 11B | 1. Client folders and tags | The client-folders location, a folder per client, the index and its scans, tags, the Files tab and Files screen, open and show in Finder or File Explorer, the sealed store, backups that include the folders | 90 to 110 | After stage 0 |
+| 11B | 1. Client folders and tags | The client-folders location, a folder per client, the index and its scans, tags, the Files tab and Files screen, open and show in Finder or File Explorer, the sealed store, backups that include the folders | 90 to 110; *(25 Dec 2026, P11.6)* 91 filed, P11.7 to P11.72 | After stage 0 |
 | 11C | 2. Enquiries and the review list | The Enquiries list with its folders, conversion to a client, and the review list, filled by hand until stage 3 feeds it | 60 to 75 | After stage 1 |
 | 11D | 3. Email in and out | Mailboxes by IMAP, the hourly check, matching and filing, sending with attachments | 110 to 130 | After stage 2 |
 | 11E | 4. Group reminders by email | Filtered groups, the preview, paced sending, bounces | 35 to 45 | After stage 3 |
@@ -289,7 +305,7 @@ Left for later, on the owner's word: client groups, referral tracking, conversio
 
 ### 12.2 New domains (proposed)
 
-Three new domains take migration ranges above every one in use, in build order, so their tables can refer to clients, tasks, AML checks, documents and communications without changing those tables: client files 1300 to 1399; client intake (enquiries and onboarding) 1400 to 1499; messages (mailboxes, the WhatsApp link, the review list and group reminders) 1500 to 1599. Block 11B's design task fixes the names and numbers in `DOMAINS.md` and `05_Schema.md`.
+Three new domains take migration ranges above every one in use, in build order, so their tables can refer to clients, tasks, AML checks, documents and communications without changing those tables: client files 1300 to 1399; client intake (enquiries and onboarding) 1400 to 1499; messages (mailboxes, the WhatsApp link, the review list and group reminders) 1500 to 1599. Block 11B's design task fixes the names and numbers in `DOMAINS.md` and `05_Schema.md`. *(25 Dec 2026, P11.6)* Done for client files: the domain is *files*, with migrations 1300 to 1399 (`DOMAINS.md`, *Phase 11*; `05_Schema.md` §4.1 and §6.7.4 to §6.7.8). The other two are named by the designs of blocks 11C and 11D.
 
 ### 12.3 The Mac repository, by patch (OD-157)
 
