@@ -1119,17 +1119,19 @@ stateDiagram-v2
 
 ### 12.2 Settings → Client folders (target)
 
-Block 11B (08 §5.1, §5.2, §5.6); P11.12 to P11.16a and P11.28. Current since P11.8aa: `fileLocation.get` (read, staff; `src/main/ipc/files.ts`), which answers `off` while the switch is off and `unset` while it is on; no screen calls it yet. The rest is target. The section is listed only while the `clientFolders` switch is on, after *Backups*. Above its buttons it says: files in the client folders are plain files that anyone who can open the folder can read; identity documents and files you seal stay encrypted in the app.
+Block 11B (08 §5.1, §5.2, §5.6); P11.12 to P11.16a and P11.28. Current, in `src/main/ipc/files.ts`: `fileLocation.get` (read, staff; since P11.8aa, and since P11.14 with every state below), which answers `off` while the switch is off, tells a member of staff the state alone, and tells a manager or a partner this PC's path, when the place was chosen, why a folder is the wrong one and the last scan; and `fileLocation.choose` (write, partners; P11.14). No screen calls them yet. The rest is target. The section is listed only while the `clientFolders` switch is on, after *Backups*. Above its buttons it says: files in the client folders are plain files that anyone who can open the folder can read; identity documents and files you seal stay encrypted in the app.
 
 | State (`fileLocation.get`) | Shown | Action | Status |
 |---|---|---|---|
-| `unset` | "Client folders have no place yet." | **Choose where client folders are kept** (partners; others read "A partner chooses this") → `fileLocation.choose`: the main process's folder dialog, then its checks | target |
+| `unset` | "Client folders have no place yet." | **Choose where client folders are kept** (partners; others read "A partner chooses this") → `fileLocation.choose`: the main process's folder dialog, then its checks | the channel current (P11.14); the screen target |
 | `unconnected` | "The practice's client folders have a place, but this PC hasn't been pointed at it." | **Connect this PC** (managers and partners) → `fileLocation.connect` | target |
 | `unreachable` | "The client folders can't be reached just now: {path}. A drive may be unplugged, or the share may be off." (the path to managers and partners only) | **Try again**; **Connect this PC** | target |
 | `mismatch` | "That folder isn't the practice's client folders." | **Connect this PC** | target |
 | `ready` | The path (managers and partners), when it was chosen, and the last scan: when, how many files, how many added, changed, moved, missing and found again, and "not finished: it carries on at the next scan" when it ran out of time | **Open the folder** (managers and partners) → `fileLocation.open`; **Scan now** → `files.scanNow` | target |
 
 Refusals of `fileLocation.choose` and `fileLocation.connect`, each shown beside the button in the main process's words: the folder is the app's own data folder, or inside it, or holds it; it is this PC's own folder; a sync program keeps it ("{folder} is kept by OneDrive, which copies its files to the internet. Choose a folder that stays on this PC, a drive or the practice's own share."); the app can't write there; it holds another practice's client folders; it isn't empty and isn't the practice's (asks: "This folder already has files in it. Are these the practice's client folders?"). Choosing again while a place is set is refused: the folder is moved outside the app, and each PC is connected again.
+
+As built (P11.13, P11.14): the sentences are `checkLocation()`'s (`src/main/files/location.ts`), one for each refusal and none with a path in it. A folder that already has things in it is refused with the field `confirmOwn`; the screen then offers the confirmation, and `fileLocation.choose` is called again with `{ confirmOwn: true }`, which shows the dialog again, since a screen never sends or keeps a folder. A cancelled dialog answers null and changes nothing. A request that carries anything but `confirmOwn` is refused before the dialog. The choice is audited as `files.location.choose` with the place's id and no path.
 
 ---
 

@@ -16,27 +16,86 @@
  * says so in its answer. The channels arrive task by task (docs/06_Plan.md,
  * block 11B); this file starts with the first.
  */
+import type { FileScanCause } from '../domain/files'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
 /**
- * What this PC knows about the client-folders place:
+ * Where the client-folders place stands on this PC (08 §5.1):
  *
- *   off     client folders are switched off in this version
- *   unset   no place has been chosen for the practice yet
- *
- * P11.14 adds the states of a place that has been chosen.
+ *   off          client folders are switched off in this version
+ *   unset        no place has been chosen for the practice yet
+ *   unconnected  one has, but this PC has no path to it
+ *   unreachable  this PC's path can't be read: an unplugged drive, a share
+ *                that is down, a folder that has gone
+ *   mismatch     a folder is there, but it is not the practice's place
+ *   ready        the folder is there and it is the practice's place
  */
-export type FileLocationState = 'off' | 'unset'
+export type FileLocationState = 'off' | 'unset' | 'unconnected' | 'unreachable' | 'mismatch' | 'ready'
 
+/** Why a folder that is there is not the practice's place: its marker is missing, damaged, a newer version's, or another practice's. */
+export type FileLocationMismatch = 'no_marker' | 'damaged_marker' | 'newer_marker' | 'other_practice'
+
+/** One scan of the client folders, as its record holds it (`file_scans`). It names no client, file or path. */
+export interface FileScanSummary {
+  cause: FileScanCause
+  /** Instants. `finishedAt` is null while it runs, and for a run that was cut short. */
+  startedAt: string
+  finishedAt: string | null
+  /** False when files were left for the next run. */
+  complete: boolean
+  folders: number
+  files: number
+  added: number
+  changed: number
+  moved: number
+  missing: number
+  back: number
+  leftOver: number
+  /** Why it stopped, in words, when it did. */
+  problem: string | null
+}
+
+/**
+ * What this PC knows about the client-folders place. A member of staff is
+ * told the state and nothing more; a manager or a partner is told the rest.
+ * The path is this PC's own, kept in this PC's folder and never in the
+ * database.
+ */
 export interface FileLocation {
   state: FileLocationState
+  /** When the place was chosen (an instant). */
+  chosenAt?: string
+  /** This PC's path to the place, when it has one. */
+  path?: string
+  /** For `mismatch`: why the folder there is not the practice's place. */
+  mismatch?: FileLocationMismatch
+  /** For `unconnected`: this PC's own note of the path was written by a newer version of the app. */
+  newerFile?: boolean
+  /** The last scan of the folders, or null when there has been none. */
+  lastScan?: FileScanSummary | null
+}
+
+/** Choosing the place. The folder comes from the dialog the main process shows, never from a screen. */
+export interface ChooseFileLocationInput {
+  /**
+   * The person has confirmed that what the folder already holds is this
+   * practice's own client folders. Without it, a folder with things in it is
+   * refused, and the screen asks.
+   */
+  confirmOwn?: boolean
 }
 
 export interface FilesContract {
-  /** Whether client folders can be used on this PC. */
+  /** Where the client-folders place stands on this PC. Answers `off` while client folders are switched off. */
   'fileLocation.get': ChannelSpec<void, FileLocation>
+  /**
+   * A partner chooses where the practice's client folders are kept, once
+   * (08 §5.1). Shows the folder dialog; null when the person cancelled it.
+   */
+  'fileLocation.choose': ChannelSpec<ChooseFileLocationInput | void, FileLocation | null>
 }
 
 export const filesChannels = {
-  'fileLocation.get': { kind: 'read' }
+  'fileLocation.get': { kind: 'read' },
+  'fileLocation.choose': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>
