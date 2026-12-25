@@ -50,6 +50,8 @@ On 13 December 2026 the owner asked for the Windows version what the research of
   `python3 -I docs/windows-enhancements/render.py` renders the Markdown, `WINDOWS-ENHANCEMENTS.md` included, from the JSON; `--check` fails when any of it disagrees.
 - **What it found:** 366 enhancements, W-001 to W-366, in 16 groups: 6 the Windows version already has (A), 96 that can be built now (B), 213 that need the owner's ruling (C), 27 that need new parts (D), 8 that need signing or a package (E), 7 that need special hardware (F) and 9 that cannot or should not be done (G). W-366 was added on review (pass 368).
 - **Nothing is built.** No task is filed and no code has changed. OD-145 (`06_Plan.md`) holds the choice of entries and the owner's twelve questions, DEC-W1 to DEC-W12; the plan's *Parked* table has its row.
+  (25 Dec 2026, P11.5.) One entry is done, by a task that was already decided: W-140, *Merge the decided key and scratch-data fix* (OD-141 (b)), is `fix/key-and-temp-store`'s merge (`d6eaf32`, pass 370).
+  Its `plannedAs` says so. The catalogue, `FACTS.md` and `MAC-PARITY.md` otherwise describe that branch as unmerged, as at `575f8d6`, the head they were checked against, and are left as the research wrote them.
 - **How to carry on:** `WINDOWS-ENHANCEMENTS.md` §8. Record the owner's answers as owner decisions; check each chosen entry again against its sources and the code;
   design a block the way 9G was designed (P9.60), with its entry in `01_PRD.md`; set `plannedAs` on the entry and run `python3 -I docs/windows-enhancements/render.py` (then `--check`) in the same commit;
   build on branches; and prove on a real Windows PC what Linux cannot show.
