@@ -1,17 +1,21 @@
 /**
- * P11.12: the client-folders place and this PC's own path to it
+ * P11.12 and P11.13: the client-folders place and this PC's own path to it
  * (src/main/files/location.ts; 08 §5.1): the setting that says a place has
  * been chosen, the marker at the place's root, this PC's file in this PC's
- * folder, and where things stand on this PC. Made-up folders only.
+ * folder, where things stand on this PC, and which folders may be the place.
+ * Made-up folders only.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { SyncProbe } from '@main/app/sync-folders'
 import type { Db } from '@main/db/connection'
 import { getSetting } from '@main/db/settings'
 import {
+  checkLocation,
   LOCATION_SETTING,
+  type LocationCheckOptions,
   locationState,
   MARKER_FILE,
   markerFile,
@@ -271,5 +275,164 @@ describe('where the place stands on this PC', () => {
     const text = everyTextIn(db)
     for (const secret of [scratch, 'made-up place', 'this-pc']) expect(text).not.toContain(secret)
     expect(text).toContain(id)
+  })
+})
+
+describe('what may be the client-folders place', () => {
+  /** The app's data folder, and a home folder where a sync program keeps a folder. */
+  let dataRoot: string
+  let home: string
+  const paths = (): { root: string; pcFolder: string } => ({ root: dataRoot, pcFolder })
+  /** A PC with no sync program but the ones this test puts under `home`. */
+  const probe = (): SyncProbe => ({
+    platform: process.platform,
+    home,
+    env: {},
+    realPath: (path) => {
+      try {
+        return realpathSync.native(path)
+      } catch {
+        return null
+      }
+    },
+    readText: () => null,
+    registryRoots: () => []
+  })
+  const check = (folder: string, options: LocationCheckOptions = {}) => checkLocation(folder, paths(), { syncProbe: probe(), ...options })
+
+  beforeEach(() => {
+    dataRoot = join(scratch, 'AppData', 'AETERNA CRM')
+    home = join(scratch, 'home')
+    mkdirSync(join(dataRoot, 'documents'), { recursive: true })
+    mkdirSync(home)
+  })
+
+  it('allows an empty folder, and gives its real path', async () => {
+    expect(await check(place)).toEqual({ ok: true, path: realpathSync.native(place), marker: 'none', empty: true })
+  })
+
+  it('counts a folder that holds only what the system keeps there as empty', async () => {
+    for (const name of ['.DS_Store', 'Thumbs.db', 'desktop.ini']) writeFileSync(join(place, name), '')
+    for (const name of ['$RECYCLE.BIN', 'System Volume Information', '.Trashes']) mkdirSync(join(place, name))
+    expect(await check(place)).toMatchObject({ ok: true, marker: 'none', empty: true })
+  })
+
+  it('follows a link to the folder it points at', async () => {
+    const link = join(scratch, 'shortcut to clients')
+    symlinkSync(place, link, 'dir')
+    expect(await check(link)).toMatchObject({ ok: true, path: realpathSync.native(place) })
+  })
+
+  it('refuses a folder that isn’t there, and something that isn’t a folder', async () => {
+    expect(await check(join(scratch, 'unplugged drive', 'Clients'))).toMatchObject({ ok: false, reason: 'not_there' })
+    writeFileSync(join(scratch, 'a file.txt'), 'x')
+    expect(await check(join(scratch, 'a file.txt'))).toMatchObject({ ok: false, reason: 'not_a_folder' })
+    expect(await check(join(scratch, 'a file.txt', 'inside'))).toMatchObject({ ok: false, reason: 'not_a_folder' })
+  })
+
+  it('refuses the app’s data folder, anything inside it, and any folder that holds it', async () => {
+    for (const folder of [dataRoot, join(dataRoot, 'documents'), join(scratch, 'AppData'), scratch]) {
+      expect(await check(folder), folder).toMatchObject({ ok: false, reason: 'data_folder' })
+    }
+    // A link into the data folder is the data folder.
+    const link = join(scratch, 'innocent name')
+    symlinkSync(join(dataRoot, 'documents'), link, 'dir')
+    expect(await check(link)).toMatchObject({ ok: false, reason: 'data_folder' })
+  })
+
+  it('refuses this PC’s folder, and anything inside it', async () => {
+    mkdirSync(join(pcFolder, 'keys'))
+    for (const folder of [pcFolder, join(pcFolder, 'keys')]) expect(await check(folder), folder).toMatchObject({ ok: false, reason: 'pc_folder' })
+  })
+
+  it('refuses a folder a sync program keeps, and names the program', async () => {
+    const synced = join(home, 'Dropbox', 'Clients')
+    mkdirSync(synced, { recursive: true })
+    const refused = await check(synced)
+    expect(refused).toMatchObject({ ok: false, reason: 'sync_folder', program: 'Dropbox' })
+    expect(refused.ok ? '' : refused.message).toMatch(/kept by Dropbox/)
+    // A folder beside it, under the same home folder, is not the sync program's.
+    mkdirSync(join(home, 'Clients'))
+    expect(await check(join(home, 'Clients'))).toMatchObject({ ok: true })
+  })
+
+  it('refuses a folder this account can’t write to', async () => {
+    const refused = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+    expect(await check(place, { writable: () => Promise.reject(refused) })).toMatchObject({ ok: false, reason: 'read_only' })
+    expect(await check(place, { writable: () => Promise.resolve() })).toMatchObject({ ok: true })
+  })
+
+  // An administrator's account may write anywhere, and Windows keeps permissions elsewhere, so the system's own answer is asked only where it can refuse.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('asks the system itself whether the folder can be written to', async () => {
+    chmodSync(place, 0o555)
+    try {
+      expect(await check(place)).toMatchObject({ ok: false, reason: 'read_only' })
+    } finally {
+      chmodSync(place, 0o755)
+    }
+  })
+
+  it('counts a folder that doesn’t answer in time as unreachable, not as read-only', async () => {
+    const never = (): Promise<void> => new Promise(() => undefined)
+    expect(await check(place, { writable: never, limitMs: 50 })).toMatchObject({ ok: false, reason: 'unreachable' })
+  })
+
+  it('refuses a folder set up by a newer version, and another practice’s place', async () => {
+    writeFileSync(markerFile(place), JSON.stringify({ version: 2, id: OTHER_ID }))
+    expect(await check(place, { practiceId: OTHER_ID })).toMatchObject({ ok: false, reason: 'newer_version' })
+    writeFileSync(markerFile(place), JSON.stringify({ version: 1, id: OTHER_ID }))
+    expect(await check(place)).toMatchObject({ ok: false, reason: 'other_practice' })
+    expect(await check(place, { practiceId: null })).toMatchObject({ ok: false, reason: 'other_practice' })
+    expect(await check(place, { practiceId: 'a'.repeat(32) })).toMatchObject({ ok: false, reason: 'other_practice' })
+    expect(await check(place, { practiceId: 'a'.repeat(32), confirmedOwn: true })).toMatchObject({ ok: false, reason: 'other_practice' })
+  })
+
+  it('allows the practice’s own place, whatever it holds', async () => {
+    const id = newLocationId()
+    await writeMarker(place, id)
+    expect(await check(place, { practiceId: id })).toEqual({ ok: true, path: realpathSync.native(place), marker: 'ours', empty: true })
+    mkdirSync(join(place, 'CL0042 Harbour Bakery Ltd'))
+    expect(await check(place, { practiceId: id })).toEqual({ ok: true, path: realpathSync.native(place), marker: 'ours', empty: false })
+  })
+
+  it('refuses a folder with things in it and no marker of the practice, until the person confirms they are its own', async () => {
+    mkdirSync(join(place, 'CL0042 Harbour Bakery Ltd'))
+    expect(await check(place)).toMatchObject({ ok: false, reason: 'not_empty' })
+    expect(await check(place, { confirmedOwn: false })).toMatchObject({ ok: false, reason: 'not_empty' })
+    expect(await check(place, { confirmedOwn: true })).toEqual({ ok: true, path: realpathSync.native(place), marker: 'none', empty: false })
+    // A damaged marker is no marker: the same question is asked.
+    writeFileSync(markerFile(place), 'not a marker')
+    expect(await check(place)).toMatchObject({ ok: false, reason: 'not_empty' })
+    expect(await check(place, { confirmedOwn: true })).toMatchObject({ ok: true, marker: 'none' })
+  })
+
+  it('refuses in the order the rules are given, and writes nothing', async () => {
+    // The data folder, read-only and not empty: the data folder is why.
+    expect(await check(join(dataRoot, 'documents'))).toMatchObject({ reason: 'data_folder' })
+    // A sync program's folder with another practice's marker: the sync program is why.
+    const synced = join(home, 'Dropbox')
+    mkdirSync(synced)
+    writeFileSync(markerFile(synced), JSON.stringify({ version: 1, id: OTHER_ID }))
+    expect(await check(synced)).toMatchObject({ reason: 'sync_folder' })
+    // Nothing was made anywhere.
+    expect(readdirSync(place)).toEqual([])
+    expect(readdirSync(pcFolder)).toEqual([])
+    expect(readdirSync(dataRoot)).toEqual(['documents'])
+  })
+
+  it('gives each refusal its own sentence', async () => {
+    mkdirSync(join(place, 'something'))
+    writeFileSync(markerFile(elsewhere), JSON.stringify({ version: 1, id: OTHER_ID }))
+    const answers = [
+      await check(join(scratch, 'gone')),
+      await check(dataRoot),
+      await check(pcFolder),
+      await check(place),
+      await check(elsewhere)
+    ]
+    const messages = answers.map((a) => (a.ok ? '' : a.message))
+    expect(messages.every((m) => m.length > 20)).toBe(true)
+    expect(new Set(messages).size).toBe(messages.length)
+    for (const m of messages) expect(m).not.toContain(scratch)
   })
 })

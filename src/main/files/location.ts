@@ -40,14 +40,15 @@
  * PC's file and to the people who may see it, and never to the database, the
  * audit log or the app's log.
  *
- * Owned by the files domain. Choosing and connecting are P11.14 and P11.15;
- * what may be a place is checkLocation() (P11.13).
+ * Owned by the files domain. What may be a place is checkLocation(), at the
+ * end of this file; choosing and connecting are P11.14 and P11.15.
  */
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { constants, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { access, readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { DataPaths } from '../app/paths'
+import { syncFolderOf, type SyncProbe, type SyncProgram } from '../app/sync-folders'
 import type { Db } from '../db/connection'
 import { getSetting, setSetting } from '../db/settings'
 import { conflict } from '../ipc/errors'
@@ -282,4 +283,143 @@ export async function locationState(db: Db, paths: Pick<DataPaths, 'pcFolder'>, 
     case 'ok':
       return marker.id === id ? { state: 'ready', id, path } : { state: 'mismatch', id, path, reason: 'other_practice' }
   }
+}
+
+// ── What may be the place ───────────────────────────────────────────────────
+
+/** Why a folder can't be the client-folders place. */
+export type LocationRefusal =
+  | 'not_there'
+  | 'not_a_folder'
+  | 'unreachable'
+  | 'data_folder'
+  | 'pc_folder'
+  | 'sync_folder'
+  | 'read_only'
+  | 'newer_version'
+  | 'other_practice'
+  | 'not_empty'
+
+export type LocationCheck =
+  /** `marker`: `ours` when the folder already carries the practice's marker; `empty`: nothing in it but what the system keeps there. */
+  | { ok: true; path: string; marker: 'ours' | 'none'; empty: boolean }
+  /** `message` is the sentence for the screen; `program` names the sync program for `sync_folder`. */
+  | { ok: false; reason: LocationRefusal; message: string; program?: SyncProgram }
+
+export interface LocationCheckOptions {
+  /** The id of the place the practice has chosen, when it has chosen one. */
+  practiceId?: string | null
+  /** The person has confirmed that what the folder holds is the practice's own client folders. */
+  confirmedOwn?: boolean
+  /** What the sync-folder check asks of the PC; the host's own by default. */
+  syncProbe?: SyncProbe
+  /** Resolves when this account may write into the folder, and rejects when it may not; the system's own answer by default. */
+  writable?: (folder: string) => Promise<void>
+  limitMs?: number
+}
+
+/** What the operating system keeps in a folder or at a drive's root: it doesn't make a folder "not empty". */
+const SYSTEM_NAMES = new Set(['.ds_store', 'thumbs.db', 'desktop.ini', '$recycle.bin', 'system volume information', '.spotlight-v100', '.trashes', '.fseventsd', '.temporaryitems'])
+
+const REFUSALS: Record<Exclude<LocationRefusal, 'sync_folder'>, string> = {
+  not_there: 'That folder isn’t there any more. Choose it again.',
+  not_a_folder: 'That isn’t a folder. Choose a folder.',
+  unreachable: 'That folder can’t be reached just now. Check the drive or the network, then try again.',
+  data_folder: 'Client folders can’t be kept inside AETERNA CRM’s own data folder, or in a folder that holds it. Choose a folder of their own.',
+  pc_folder: 'Client folders can’t be kept in the folder AETERNA CRM keeps for this PC, or in a folder that holds it. Choose a folder of their own.',
+  read_only: 'AETERNA CRM can’t save into that folder. Choose one this Windows or Mac account can change.',
+  newer_version: 'That folder was set up by a newer version of AETERNA CRM. Update this PC, then try again.',
+  other_practice: 'That folder already holds another practice’s client folders. Choose a different folder.',
+  not_empty: 'That folder already has things in it. Choose an empty folder, or confirm that what it holds is this practice’s own client folders.'
+}
+
+const refuse = (reason: Exclude<LocationRefusal, 'sync_folder'>): LocationCheck => ({ ok: false, reason, message: REFUSALS[reason] })
+
+/** True when the two folders are the same, or one lies inside the other. Case is ignored where the system ignores it. */
+function overlap(a: string, b: string): boolean {
+  const fold = (path: string): string => (process.platform === 'win32' || process.platform === 'darwin' ? path.toLowerCase() : path)
+  const inside = (outer: string, inner: string): boolean => {
+    const rel = relative(fold(outer), fold(inner))
+    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  }
+  return inside(a, b) || inside(b, a)
+}
+
+/** A folder by its real path, links resolved; as given when nothing is there to resolve. */
+async function realOrGiven(path: string, limitMs: number): Promise<string> {
+  try {
+    return await within(limitMs, () => realpath(path))
+  } catch {
+    return resolve(path)
+  }
+}
+
+/**
+ * Whether a folder may be the client-folders place (08 §5.1, §5.6;
+ * docs/04_TRD.md §9.19). The folders hold plain files, so where they are is
+ * their protection, and some places can never be right. The folder is taken
+ * by its real path and refused, in this order, when it:
+ *
+ *   1. isn't there, isn't a folder, or doesn't answer in time;
+ *   2. is the app's data folder, lies inside it, or holds it: a restore would
+ *      write over the files, and a scan would read the app's own data;
+ *   3. is this PC's folder, lies inside it, or holds it;
+ *   4. is kept by a sync program (OneDrive, iCloud Drive, Dropbox, Google
+ *      Drive, Box: syncFolderOf, the data folder's own guard, 07 §40.3),
+ *      which would copy client files off the PC;
+ *   5. can't be written to by this account;
+ *   6. carries a marker from a newer version, or another practice's marker;
+ *   7. has things in it and no marker of this practice, unless the person has
+ *      confirmed they are the practice's own client folders.
+ *
+ * A folder on this PC, an external drive and a network share are all allowed.
+ * It looks and writes nothing; each refusal has its own sentence for the
+ * screen. It never throws.
+ */
+export async function checkLocation(folder: string, paths: Pick<DataPaths, 'root' | 'pcFolder'>, options: LocationCheckOptions = {}): Promise<LocationCheck> {
+  const limitMs = options.limitMs ?? REACH_LIMIT_MS
+  let path: string
+  try {
+    path = await within(limitMs, () => realpath(folder))
+    const found = await within(limitMs, () => stat(path))
+    if (!found.isDirectory()) return refuse('not_a_folder')
+  } catch (err) {
+    return refuse(codeOf(err) === 'ENOENT' ? 'not_there' : codeOf(err) === 'ENOTDIR' ? 'not_a_folder' : 'unreachable')
+  }
+
+  if (overlap(path, await realOrGiven(paths.root, limitMs))) return refuse('data_folder')
+  if (paths.pcFolder && overlap(path, await realOrGiven(paths.pcFolder, limitMs))) return refuse('pc_folder')
+
+  const sync = syncFolderOf(path, options.syncProbe, { deep: true })
+  if (sync.recognised) {
+    return {
+      ok: false,
+      reason: 'sync_folder',
+      program: sync.program,
+      message: `That folder is kept by ${sync.program}, which copies what it holds to the internet. Client folders stay on the practice’s own PCs and drives: choose a folder on this PC, an external drive or a network share.`
+    }
+  }
+
+  try {
+    const writable = options.writable ?? ((folder: string): Promise<void> => access(folder, constants.W_OK))
+    await within(limitMs, () => writable(path))
+  } catch (err) {
+    return refuse(codeOf(err) === 'ETIMEDOUT' ? 'unreachable' : 'read_only')
+  }
+
+  const marker = await readMarker(path, limitMs)
+  if (marker.state === 'unreachable') return refuse('unreachable')
+  if (marker.state === 'newer') return refuse('newer_version')
+  if (marker.state === 'ok' && marker.id !== options.practiceId) return refuse('other_practice')
+
+  let names: string[]
+  try {
+    names = await within(limitMs, () => readdir(path))
+  } catch {
+    return refuse('unreachable')
+  }
+  const empty = names.every((name) => name === MARKER_FILE || SYSTEM_NAMES.has(name.toLowerCase()))
+  if (marker.state === 'ok') return { ok: true, path, marker: 'ours', empty }
+  if (!empty && options.confirmedOwn !== true) return refuse('not_empty')
+  return { ok: true, path, marker: 'none', empty }
 }
