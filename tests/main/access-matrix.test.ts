@@ -401,7 +401,10 @@ const ACCESS = {
   'hmrcSandbox.scenario': 'no client data',
   'hmrcSandbox.setScenario': 'no client data',
   // files (block 11B): the place the practice's client folders are kept, never a client's record
-  'fileLocation.get': 'no client data', // whether client folders can be used on this PC
+  'fileLocation.get': 'no client data', // where the client-folders place stands on this PC; the path only for a manager or a partner
+  'fileLocation.choose': 'no client data', // a partner chooses the place, in the main process's own dialog
+  'fileLocation.connect': 'no client data', // a manager or a partner points this PC at the place, in the same dialog
+  'fileLocation.open': 'no client data', // opens the place's own folder; its folder names are the clients', so staff are refused it
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
 /**

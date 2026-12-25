@@ -395,13 +395,17 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   composed contract and the registrars, sixteenth and last (P11.8a); its first channel, `fileLocation.get`, which answers `off` or `unset` (P11.8aa, P11.8ab); the page told which switches are on,
   through one argument to its process, the bridge's `info.switches` and `currentSwitches()` (P11.8b to P11.8c); its first migration, `1301_client_files`, with the tables `file_folders`,
   `client_files` and `file_scans`, their dictionary entries and the value lists in `src/shared/domain/files.ts` (P11.9 to P11.9b); this PC's folder named in the data paths (P11.10, `src/main/app/paths.ts`, the system's file); and the names of client folders and
-  their sub-folders (`src/main/files/names.ts`, P11.11). Nothing writes a row or touches a folder yet, and there is no screen.
+  their sub-folders (`src/main/files/names.ts`, P11.11). Then the place the folders are kept (`src/main/files/location.ts`, P11.12 and P11.13): its marker, this PC's own path to it, where
+  things stand on this PC, and which folders may be the place; the channels `fileLocation.get` in full, `fileLocation.choose`, `fileLocation.connect` and `fileLocation.open`
+  (`src/main/ipc/files.ts`, P11.14 to P11.15b), with a question and a token for a folder that needs the person's word first; and Settings → Client folders
+  (`screens/settings/ClientFoldersSection.tsx`, `useClientFoldersSection.ts`, `ClientFoldersSectionView.tsx`, P11.16), listed only while the switch is on (`sectionsFor()`, P11.16a).
+  The place's marker, one setting and this PC's own file are all that is written; nothing yet writes a row about a client or a file, or makes a client's folder.
 - **Owns:** `src/shared/contracts/files.ts`, `src/shared/domain/files.ts`, `src/shared/files-and-messages.ts`
   (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts`, migrations `1300`–`1399`
   (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's
   `ClientFilesTab.tsx`, which takes the place of the comms domain's Documents tab when the switch is on, and
-  the Files list shown as a tab of Clients), `src/renderer/src/screens/settings/ClientFoldersSection.tsx`,
-  `src/renderer/src/lib/switches.ts`, the tests under `tests/*/files/` and `tests/main/access/files.test.ts`,
+  the Files list shown as a tab of Clients), `src/renderer/src/screens/settings/ClientFoldersSection.tsx` with
+  `useClientFoldersSection.ts` and `ClientFoldersSectionView.tsx`, `src/renderer/src/lib/switches.ts`, the tests under `tests/*/files/` and `tests/main/access/files.test.ts`,
   `e2e/flows/client-files.mjs`.
 - **Uses, and does not own:** the comms domain's encrypted store, as the sealed store (`storeSealedFile` and
   `releaseSealedFile` in `src/main/records/comms/documents.ts`; the `documents.*` channels still open, change
@@ -417,7 +421,7 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   sort, group, act on many); add by file dialog, drop and paste, open where it is, show in folder, rename,
   move, tag, seal and unseal; a duplicate notice; no file path from a screen; nothing leaves the PC; backups
   that hold the folders and put them back.
-- **Channels (target):** `fileLocation.get`, `.choose`, `.connect`, `.open`; `files.list`, `.add`, `.addDropped`,
+- **Channels:** current, `fileLocation.get`, `.choose`, `.connect`, `.open`. Target: `files.list`, `.add`, `.addDropped`,
   `.paste`, `.open`, `.show`, `.openFolder`, `.makeFolder`, `.update`, `.move`, `.tag`, `.forget`, `.seal`,
   `.unseal`, `.search`, `.scanNow`; `fileTags.list`, `.save`, `.remove`; and the backup domain's
   `backup.restoreClientFolders`. Event `files.changed`. Jobs `files.scan` and `files.watch`.
