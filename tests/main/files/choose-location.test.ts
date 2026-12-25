@@ -3,10 +3,12 @@
  * then answers, through the registry (src/main/ipc/files.ts; 08 §5.1).
  *
  * A partner chooses the place once, in the dialog the main process shows; a
- * screen never sends a folder. The marker is written first, then the record
- * that a place exists, then this PC's path; a failure leaves nothing chosen.
- * No path reaches the database, the audit log or the app's log. Made-up
- * folders only; the dialog is stood in for.
+ * screen never sends a folder. A folder that already has things in it is
+ * answered with a question and a token; the token, sent back once and in
+ * time, takes the folder without the dialog. The marker is written first,
+ * then the record that a place exists, then this PC's path; a failure leaves
+ * nothing chosen. No path reaches the database, the audit log or the app's
+ * log. Made-up folders only; the dialog is stood in for.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,6 +19,8 @@ import { electronPlatform, setBackupPlatform } from '@main/backup/platform'
 import type { Db } from '@main/db/connection'
 import { MARKER_FILE, markerFile, pcLocationsFile, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
 import { setFilesSwitches } from '@main/files/switch'
+import { CONFIRM_FOLDER_MS, forgetFoldersToConfirm } from '@main/ipc/files'
+import type { FileLocationToConfirm } from '@shared/contracts/files'
 import type { Role } from '@shared/domain/roles'
 import { createTestDb } from '../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
@@ -32,6 +36,8 @@ let ipc: TestIpc
 /** What the folder dialog gives next (null: the person cancelled), and how often it was asked. */
 let chosen: string | null
 let asked: number
+/** The registry's clock: the real one unless a test moves it. */
+let clock: () => Date
 
 const as = (role: Role): TestIpc => {
   ipc.signInAs(role)
@@ -58,7 +64,8 @@ beforeEach(() => {
   for (const dir of [dataRoot, pcFolder, place]) mkdirSync(dir, { recursive: true })
   setDataPaths(dataPathsFor(dataRoot, undefined, { pcFolder }))
   db = createTestDb().db
-  ipc = createTestIpc(db)
+  clock = () => new Date()
+  ipc = createTestIpc(db, { now: () => clock() })
   chosen = place
   asked = 0
   setBackupPlatform({
@@ -71,6 +78,7 @@ beforeEach(() => {
   setFilesSwitches({ clientFolders: true })
 })
 afterEach(() => {
+  forgetFoldersToConfirm()
   setFilesSwitches(null)
   setBackupPlatform(null)
   rmSync(scratch, { recursive: true, force: true })
@@ -138,10 +146,12 @@ describe('fileLocation.choose', () => {
     ['a path', { path: '/somewhere/else' }],
     ['a folder', { folder: 'C:\\Clients' }],
     ['paths', { paths: ['/a', '/b'] }],
-    ['a path beside the confirmation', { confirmOwn: true, path: '/somewhere/else' }],
+    ['a path beside a token', { token: 'made-up', path: '/somewhere/else' }],
     ['a bare path', '/somewhere/else'],
     ['a list', ['/somewhere/else']],
-    ['a confirmation that is not yes or no', { confirmOwn: 'yes' }]
+    ['a confirmation with no token', { confirmOwn: true }],
+    ['a token that isn’t text', { token: 5 }],
+    ['an empty token', { token: '  ' }]
   ])('refuses a request that carries %s, before the dialog is asked', async (_what, req) => {
     expect(await refusal('partner', req)).toMatchObject({ code: 'invalid' })
     expect(asked).toBe(0)
@@ -149,20 +159,70 @@ describe('fileLocation.choose', () => {
     expect(readdirSync(place)).toEqual([])
   })
 
-  it('refuses a folder with things in it until the person confirms they are the practice’s own, and writes nothing meanwhile', async () => {
-    mkdirSync(join(place, 'CL0042 Harbour Bakery Ltd'))
-    const refused = await refusal('partner', undefined)
-    expect(refused).toMatchObject({ code: 'conflict', field: 'confirmOwn' })
-    expect(refused.message).toMatch(/already has things in it/)
-    expect(await refusal('partner', { confirmOwn: false })).toMatchObject({ code: 'conflict', field: 'confirmOwn' })
-    expect(practiceLocation(db)).toBeNull()
-    expect(readdirSync(place)).toEqual(['CL0042 Harbour Bakery Ltd'])
-    expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
+  describe('a folder that already has things in it', () => {
+    /** Chooses the folder and gives back the question it is answered with. */
+    const ask = async (): Promise<FileLocationToConfirm> => {
+      const answer = await as('partner').ok('fileLocation.choose', undefined)
+      if (!answer || !('confirm' in answer)) throw new Error('The folder was not asked about.')
+      return answer
+    }
+    beforeEach(() => mkdirSync(join(place, 'CL0042 Harbour Bakery Ltd')))
 
-    expect(await as('partner').ok('fileLocation.choose', { confirmOwn: true })).toMatchObject({ state: 'ready', path: place })
-    expect(readdirSync(place).sort()).toEqual([MARKER_FILE, 'CL0042 Harbour Bakery Ltd'])
-    expect(JSON.parse(audits()[0]?.after_json ?? 'null')).toMatchObject({ alreadyHeldFolders: true })
-    expect(asked).toBe(3)
+    it('is answered with a question and a token, never the path, and nothing is written', async () => {
+      const question = await ask()
+      expect(question).toEqual({ confirm: 'own', token: expect.stringMatching(/^[0-9a-f-]{36}$/), message: expect.stringMatching(/^That folder already has things in it\. /) })
+      expect(JSON.stringify(question)).not.toContain(scratch)
+      expect(practiceLocation(db)).toBeNull()
+      expect(readdirSync(place)).toEqual(['CL0042 Harbour Bakery Ltd'])
+      expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
+      expect(audits()).toEqual([])
+      expect(everythingWritten()).not.toContain(scratch)
+    })
+
+    it('is taken on the person’s word, without the dialog being shown again', async () => {
+      const { token } = await ask()
+      expect(await as('partner').ok('fileLocation.choose', { token })).toMatchObject({ state: 'ready', path: place })
+      expect(asked).toBe(1)
+      expect(readdirSync(place).sort()).toEqual([MARKER_FILE, 'CL0042 Harbour Bakery Ltd'])
+      expect(JSON.parse(audits()[0]?.after_json ?? 'null')).toMatchObject({ alreadyHeldFolders: true })
+      expect(readPcPath(pcFolder, practiceLocation(db)?.id ?? '')).toEqual({ state: 'ok', path: place })
+    })
+
+    it('is checked again when the answer comes, and its token is then used up', async () => {
+      const { token } = await ask()
+      await writeMarker(place, OTHER_ID)
+      const refused = await refusal('partner', { token })
+      expect(refused.code).toBe('conflict')
+      expect(refused.message).toMatch(/another practice’s/)
+      expect(await refusal('partner', { token })).toMatchObject({ code: 'invalid', field: 'token', message: 'Choose the folder again.' })
+      expect(practiceLocation(db)).toBeNull()
+      expect(asked).toBe(1)
+    })
+
+    it('takes only a token it gave', async () => {
+      expect(await refusal('partner', { token: '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f' })).toMatchObject({ code: 'invalid', field: 'token', message: 'Choose the folder again.' })
+      expect(asked).toBe(0)
+      expect(practiceLocation(db)).toBeNull()
+    })
+
+    it('gives a new token each time it is asked about, and one of them is enough', async () => {
+      const first = await ask()
+      const second = await ask()
+      expect(second.token).not.toBe(first.token)
+      expect(await as('partner').ok('fileLocation.choose', { token: first.token })).toMatchObject({ state: 'ready' })
+      // The place is chosen now, so the second token is refused as any second choice is.
+      expect((await refusal('partner', { token: second.token })).message).toMatch(/already have a place/)
+      expect(asked).toBe(2)
+    })
+
+    it('is forgotten after half an hour: the person chooses it again', async () => {
+      clock = () => new Date(Date.now() - CONFIRM_FOLDER_MS - 60_000)
+      const { token } = await ask()
+      clock = () => new Date()
+      expect(await refusal('partner', { token })).toMatchObject({ code: 'invalid', field: 'token', message: 'Choose the folder again.' })
+      expect(practiceLocation(db)).toBeNull()
+      expect(readdirSync(place)).toEqual(['CL0042 Harbour Bakery Ltd'])
+    })
   })
 
   it('refuses a place the app must not use, in the check’s own words, and writes nothing', async () => {
@@ -175,7 +235,7 @@ describe('fileLocation.choose', () => {
     expect((await refusal('partner', undefined)).message).toMatch(/isn’t there/)
     await writeMarker(place, OTHER_ID)
     chosen = place
-    expect((await refusal('partner', { confirmOwn: true })).message).toMatch(/another practice’s/)
+    expect((await refusal('partner', undefined)).message).toMatch(/another practice’s/)
     expect(practiceLocation(db)).toBeNull()
     expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
     expect(JSON.parse(readFileSync(markerFile(place), 'utf8'))).toEqual({ version: 1, id: OTHER_ID })

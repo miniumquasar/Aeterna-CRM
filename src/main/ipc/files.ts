@@ -13,12 +13,15 @@
  *
  * A folder is never taken from a screen (docs/04_TRD.md §5.8): the place is
  * chosen in the dialog the main process shows, and a request that carries a
- * path is refused before the dialog is asked. A path is told only to a
- * manager or a partner, and never written to the database, the audit log or
- * the app's log.
+ * path is refused before the dialog is asked. Where the person must confirm
+ * a folder first, the screen is given a token for it, never the folder: the
+ * main process keeps the folder it showed, for that person and that step,
+ * and takes the token once. A path is told only to a manager or a partner,
+ * and never written to the database, the audit log or the app's log.
  */
+import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import type { ChooseFileLocationInput, FileLocation, FileScanSummary } from '@shared/contracts/files'
+import type { ChooseFileLocationInput, FileLocation, FileLocationToConfirm, FileScanSummary } from '@shared/contracts/files'
 import type { FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -79,8 +82,51 @@ async function locationFor(db: Db, actor: Actor): Promise<FileLocation> {
   }
 }
 
-/** What a screen may send when a place is chosen or connected: nothing, or `confirmOwn`. Anything else, a path above all, is refused. */
-function chooseInput(req: unknown): Required<ChooseFileLocationInput> {
+/** How long a folder named by a `confirm` answer's token is kept: half an hour, as a folder chosen for the practice's data is (app/network-folder.ts). */
+export const CONFIRM_FOLDER_MS = 30 * 60_000
+
+type ConfirmStep = 'choose' | 'connect'
+
+/** Folders the main process showed in its dialog and is asking about, by token: who chose, in which step, and until when. Kept in memory only. */
+const toConfirm = new Map<string, { folder: string; actorId: number; step: ConfirmStep; until: number }>()
+
+/** Forgets every folder waiting on a person's confirmation (for tests). */
+export function forgetFoldersToConfirm(): void {
+  toConfirm.clear()
+}
+
+/** A question about the folder, with a token that names it for one further call. */
+function askAbout(folder: string, actor: Actor, step: ConfirmStep, now: Date, message: string): FileLocationToConfirm {
+  const at = now.getTime()
+  for (const [token, entry] of toConfirm) if (entry.until < at) toConfirm.delete(token)
+  const token = randomUUID()
+  toConfirm.set(token, { folder, actorId: actor.id, step, until: at + CONFIRM_FOLDER_MS })
+  return { confirm: 'own', token, message }
+}
+
+/** The folder a token names: for the person and the step it was given for, in time, and once only. */
+function confirmedFolder(token: string, actor: Actor, step: ConfirmStep, now: Date): string {
+  const entry = toConfirm.get(token)
+  if (!entry || entry.until < now.getTime() || entry.actorId !== actor.id || entry.step !== step) throw invalid('Choose the folder again.', 'token')
+  toConfirm.delete(token)
+  return entry.folder
+}
+
+/** What a screen may send when a place is chosen: nothing, or the token of a `confirm` answer. Anything else, a path above all, is refused. */
+function tokenOf(req: unknown): string | null {
+  if (req === undefined || req === null) return null
+  if (typeof req !== 'object' || Array.isArray(req)) throw invalid('The folder is chosen in the window AETERNA CRM shows, so nothing else is sent with it.')
+  const body = req as ChooseFileLocationInput & Record<string, unknown>
+  for (const key of Object.keys(body)) {
+    if (key !== 'token') throw invalid('The folder is chosen in the window AETERNA CRM shows, never sent by a screen.', key)
+  }
+  if (body.token === undefined || body.token === null) return null
+  if (typeof body.token !== 'string' || !body.token.trim()) throw invalid('Choose the folder again.', 'token')
+  return body.token.trim()
+}
+
+/** What a screen may send when a PC is connected: nothing, or `confirmOwn`. Anything else, a path above all, is refused. */
+function connectInput(req: unknown): { confirmOwn: boolean } {
   if (req === undefined || req === null) return { confirmOwn: false }
   if (typeof req !== 'object' || Array.isArray(req)) throw invalid('The folder is chosen in the window AETERNA CRM shows, so nothing else is sent with it.')
   const body = req as Record<string, unknown>
@@ -99,10 +145,10 @@ export function registerFilesHandlers(): void {
     return locationFor(ctx.db, actor)
   })
 
-  handle('fileLocation.choose', async (req, ctx): Promise<FileLocation | null> => {
+  handle('fileLocation.choose', async (req, ctx): Promise<FileLocation | FileLocationToConfirm | null> => {
     requireClientFolders()
     const actor = requireRole(ctx.actor, 'partner', 'choose where client folders are kept')
-    const { confirmOwn } = chooseInput(req)
+    const token = tokenOf(req)
     const paths = placePaths()
     if (!paths) throw new UserFacingError('unavailable', 'AETERNA CRM’s data folder isn’t ready yet. Try again in a moment.')
     if (practiceLocation(ctx.db)) {
@@ -110,11 +156,21 @@ export function registerFilesHandlers(): void {
     }
     if (!paths.pcFolder) throw conflict('This PC has no folder of its own to remember the place in, so a place can’t be chosen from it.')
 
-    const folder = await backupPlatform().chooseFolder('Choose where client folders are kept')
+    // A token names a folder this person chose in the dialog and has now confirmed; without one the dialog is shown.
+    const folder = token ? confirmedFolder(token, actor, 'choose', ctx.now()) : await backupPlatform().chooseFolder('Choose where client folders are kept')
     if (!folder) return null
-    const checked = await checkLocation(folder, paths, { practiceId: null, confirmedOwn: confirmOwn })
-    // `confirmOwn` as the field tells the screen that the person can confirm and choose again.
-    if (!checked.ok) throw new UserFacingError('conflict', checked.message, checked.reason === 'not_empty' ? 'confirmOwn' : undefined)
+    // The folder is checked on every call, so one that changed between the question and the answer is caught.
+    const checked = await checkLocation(folder, paths, { practiceId: null, confirmedOwn: token !== null })
+    if (!checked.ok) {
+      if (checked.reason !== 'not_empty') throw conflict(checked.message)
+      return askAbout(
+        folder,
+        actor,
+        'choose',
+        ctx.now(),
+        'That folder already has things in it. If they are this practice’s own client folders, AETERNA CRM uses the folder as it is and moves or changes nothing in it. If they are anything else, choose an empty folder.'
+      )
+    }
 
     // The marker first, then the record that a place exists, then this PC's path. A failure leaves nothing chosen.
     const id = newLocationId()
@@ -141,7 +197,7 @@ export function registerFilesHandlers(): void {
   handle('fileLocation.connect', async (req, ctx): Promise<FileLocation | null> => {
     requireClientFolders()
     const actor = requireRole(ctx.actor, 'manager', 'connect this PC to the client folders')
-    const { confirmOwn } = chooseInput(req)
+    const { confirmOwn } = connectInput(req)
     // Saying that a folder with no marker is the practice's own is a partner's call, settled before the dialog is asked.
     if (confirmOwn) requireRole(actor, 'partner', 'confirm that a folder holds the practice’s client folders')
     const paths = placePaths()

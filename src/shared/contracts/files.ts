@@ -75,14 +75,28 @@ export interface FileLocation {
   lastScan?: FileScanSummary | null
 }
 
+/**
+ * The folder the person chose needs their word before it is taken: it already
+ * has things in it, and they are asked whether those are this practice's own
+ * client folders. Nothing has been written. The folder is named by a token,
+ * never by its path: the main process keeps the folder it showed for half an
+ * hour, for this person and this step, and takes the token once.
+ */
+export interface FileLocationToConfirm {
+  confirm: 'own'
+  token: string
+  /** The question, in the main process's words. */
+  message: string
+}
+
 /** Choosing the place. The folder comes from the dialog the main process shows, never from a screen. */
 export interface ChooseFileLocationInput {
   /**
-   * The person has confirmed that what the folder already holds is this
-   * practice's own client folders. Without it, a folder with things in it is
-   * refused, and the screen asks.
+   * The token of a `confirm` answer: the person has confirmed that what the
+   * folder already holds is this practice's own client folders. The folder
+   * dialog is not shown again; the folder is checked again.
    */
-  confirmOwn?: boolean
+  token?: string
 }
 
 /** Pointing this PC at the place the practice already has. The folder comes from the dialog the main process shows, never from a screen. */
@@ -102,9 +116,11 @@ export interface FilesContract {
   'fileLocation.get': ChannelSpec<void, FileLocation>
   /**
    * A partner chooses where the practice's client folders are kept, once
-   * (08 §5.1). Shows the folder dialog; null when the person cancelled it.
+   * (08 §5.1). Shows the folder dialog; null when the person cancelled it. A
+   * folder that already has things in it is answered with a question
+   * (`confirm`), and taken when the call is made again with its token.
    */
-  'fileLocation.choose': ChannelSpec<ChooseFileLocationInput | void, FileLocation | null>
+  'fileLocation.choose': ChannelSpec<ChooseFileLocationInput | void, FileLocation | FileLocationToConfirm | null>
   /**
    * A manager or a partner points this PC at the place the practice already
    * has: a second PC, or the first after the folder was moved (08 §5.1).
