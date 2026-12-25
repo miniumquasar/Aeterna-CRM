@@ -1,0 +1,78 @@
+/**
+ * The files domain's vocabularies, for both processes (block 11B; OD-147;
+ * docs/08_Client_Files_Messages_Onboarding.md §5; docs/05_Schema.md §6.7.4 to
+ * §6.7.6): whose folder a folder is, the state of a file in the index, where
+ * a file came from, and why a scan ran. Each list is the value list of a
+ * column, and tests/main/schema-enums.test.ts holds it equal to the column's
+ * CHECK, which the migration writes out for itself (1301_client_files).
+ * Pure, with no channels: the request and response shapes and the channels
+ * are the contract's (src/shared/contracts/files.ts).
+ */
+
+// ── Whose folder ────────────────────────────────────────────────────────────
+
+/** `file_folders.kind`: a client's folder, or an enquiry's (unused until block 11C). */
+export const FILE_FOLDER_KINDS = ['client', 'enquiry'] as const
+export type FileFolderKind = (typeof FILE_FOLDER_KINDS)[number]
+
+export const FILE_FOLDER_KIND_LABELS: Record<FileFolderKind, string> = {
+  client: 'Client',
+  enquiry: 'Enquiry'
+}
+
+// ── A file in the index ─────────────────────────────────────────────────────
+
+/**
+ * `client_files.state`:
+ *   present  in the client's folder, where the index says
+ *   missing  a scan could not find it; its record, tags and history are kept
+ *   sealed   moved into the encrypted store, and opened only through the app
+ */
+export const CLIENT_FILE_STATES = ['present', 'missing', 'sealed'] as const
+export type ClientFileState = (typeof CLIENT_FILE_STATES)[number]
+
+export const CLIENT_FILE_STATE_LABELS: Record<ClientFileState, string> = {
+  present: 'In the folder',
+  missing: 'Missing',
+  sealed: 'Sealed'
+}
+
+/**
+ * `client_files.source`, where a file came from:
+ *   app        added through the app (the file dialog, a drop, a paste)
+ *   folder     put in the folder outside the app, and found by a scan
+ *   email      saved from an email (block 11D)
+ *   whatsapp   saved from a WhatsApp message (block 11F)
+ *   scan       a scanned paper document
+ *   generated  made by the app itself, such as a receipt from HMRC
+ */
+export const CLIENT_FILE_SOURCES = ['app', 'folder', 'email', 'whatsapp', 'scan', 'generated'] as const
+export type ClientFileSource = (typeof CLIENT_FILE_SOURCES)[number]
+
+export const CLIENT_FILE_SOURCE_LABELS: Record<ClientFileSource, string> = {
+  app: 'Added in the app',
+  folder: 'Found in the folder',
+  email: 'Email',
+  whatsapp: 'WhatsApp',
+  scan: 'Scanned',
+  generated: 'Made by the app'
+}
+
+// ── A scan of the folders ───────────────────────────────────────────────────
+
+/**
+ * `file_scans.cause`, why a scan ran:
+ *   startup  when the app opened
+ *   hourly   the hourly check
+ *   manual   someone pressed Scan now
+ *   change   a change was noticed in a folder
+ */
+export const FILE_SCAN_CAUSES = ['startup', 'hourly', 'manual', 'change'] as const
+export type FileScanCause = (typeof FILE_SCAN_CAUSES)[number]
+
+export const FILE_SCAN_CAUSE_LABELS: Record<FileScanCause, string> = {
+  startup: 'When the app opened',
+  hourly: 'Hourly check',
+  manual: 'Scan now',
+  change: 'A change in a folder'
+}
