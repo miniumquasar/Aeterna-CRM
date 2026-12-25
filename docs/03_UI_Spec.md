@@ -976,7 +976,7 @@ Seven files render their own `<table>`: the chart kit's `FiguresTable` and `Heat
 
 ### 7.6 Client files (target)
 
-Block 11B (08 §5; `02_AppFlow.md` §11.4, §11.17, §12.2, §13.12). Nothing here is in the code yet; P11.69 turns each line into *current* with its file. Every screen follows §7.1: a hook holds the calls, a view draws them, and the view calls nothing (`tests/renderer/presenter-ratchet.test.ts` stays at 0).
+Block 11B (08 §5; `02_AppFlow.md` §11.4, §11.17, §12.2, §13.12). Only Settings → Client folders is in the code yet (P11.16, shown only while the `clientFolders` switch is on); P11.69 turns each other line into *current* with its file. Every screen follows §7.1: a hook holds the calls, a view draws them, and the view calls nothing (`tests/renderer/presenter-ratchet.test.ts` stays at 0).
 
 | Piece | Files (`src/renderer/src/screens/files/` unless said) | Built from | Notes |
 |---|---|---|---|
@@ -985,7 +985,7 @@ Block 11B (08 §5; `02_AppFlow.md` §11.4, §11.17, §12.2, §13.12). Nothing he
 | The file dialog | `FileDialog.tsx`, `useFileDialog.ts`, `FileDialogView.tsx` | `Dialog`, `TextInput`, `TextArea`, `Select`, `WriteButton` | Enter saves, Escape closes, focus returns to the row |
 | The tag picker | `TagPicker.tsx`, `useTagPicker.ts`, `TagPickerView.tsx` | `Checkbox` (with its mixed state), `SearchInput`, `GlassBadge`, `RadioCards` (the colour) | Arrows move, Space ticks, Enter applies |
 | The seal dialogs | `SealDialog.tsx`, `useSealDialog.ts`, `SealDialogView.tsx` | `Dialog`, `Select`, `Confirm` | Each says in one sentence what it does to the file |
-| Settings → Client folders | `screens/settings/ClientFoldersSection.tsx`, `useClientFoldersSection.ts`, `ClientFoldersSectionView.tsx` | `GlassPanel`, `GlassButton`, `LoadProblem` | The path is shown to managers and partners only |
+| Settings → Client folders (current behind the switch, P11.16) | `screens/settings/ClientFoldersSection.tsx`, `useClientFoldersSection.ts`, `ClientFoldersSectionView.tsx` | `GlassBadge`, `GlassPanel` (sunken, for the path), `WriteButton` and `ReadOnlyNote` (choosing and connecting), `GlassButton`, `FormProblem` (a refusal, under the step), `Fact` (the last scan), `Loading`, `LoadProblem`, `EmptyState` | The path and the last scan are shown to managers and partners only. For someone who may not take a step, a sentence says who does, in the button's place. One block, *Where client folders are kept*, and *The last scan* once the place is ready |
 | Pure list rules | `filesState.ts` | — | Filter, sort and group, tested on their own |
 
 Rules for these screens:

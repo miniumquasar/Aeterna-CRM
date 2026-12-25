@@ -1,0 +1,158 @@
+/**
+ * Settings → Client folders: state and actions for
+ * ClientFoldersSectionView.tsx, which draws what this returns (03_UI_Spec
+ * §7.1, OD-2 strict). Owned by the files domain.
+ *
+ * The channels:
+ *  - `fileLocation.get`: where the practice's client folders stand on this
+ *    PC. A member of staff is told the state alone; a manager or a partner
+ *    is also told this PC's path, when the place was chosen, why a folder is
+ *    the wrong one, and the last scan. Read again through
+ *    FILE_LOCATION_QUERIES;
+ *  - `fileLocation.choose` (partners) and `fileLocation.connect` (managers
+ *    and partners): each shows the folder window from the main process, so
+ *    nothing here ever names a folder. A folder that needs the person's word
+ *    first comes back as a question with a token: the question is asked
+ *    (useConfirm), and on a yes the same call is made again with the token,
+ *    without the window. A refusal is kept in the main process's own words
+ *    and shown under the buttons until the next try;
+ *  - `fileLocation.open`: Open the folder.
+ *
+ * While AETERNA CRM is read-only the section is still shown; choosing and
+ * connecting are WriteButtons, which say why they can't be used.
+ *
+ *   const f = useClientFoldersSection()
+ *   if (f.state === 'ready') <ClientFoldersSectionView {...f} />
+ */
+import { useState } from 'react'
+import type { FileLocationMismatch, FileLocationState, FileScanSummary } from '@shared/contracts/files'
+import { roleAtLeast } from '@shared/domain/roles'
+import type { Channel } from '@shared/ipc/contract'
+import { useConfirm } from '@renderer/stores/confirm'
+import { toast } from '@renderer/stores/toast'
+import { errorMessage, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { useActor } from '@renderer/stores/session'
+
+/** What choosing or connecting the place makes stale. */
+export const FILE_LOCATION_QUERIES: readonly Channel[] = ['fileLocation.get']
+
+/** The two steps that take a folder from the main process's window. */
+type Step = 'choose' | 'connect'
+
+/** The question a step asks about a folder (the body is the main process's own words), and what it says once done. */
+const WORDS: Record<Step, { question: string; confirmLabel: string; done: string; doneDetail?: string }> = {
+  choose: {
+    question: 'Use this folder for the practice’s client folders?',
+    confirmLabel: 'Use this folder',
+    done: 'Client folders now have a place',
+    doneDetail: 'This PC is connected to it. Connect each other PC from its own Settings.'
+  },
+  connect: { question: 'Connect this PC to this folder?', confirmLabel: 'Connect this PC', done: 'This PC is connected to the client folders' }
+}
+
+export interface ClientFoldersSectionReady {
+  state: 'ready'
+  /** Where the place stands on this PC. */
+  place: Exclude<FileLocationState, 'off'>
+  /** Whether this person is told the path and the last scan: a manager or a partner. */
+  seesDetails: boolean
+  /** This PC's path to the place, when it has one and this person is told it. */
+  path: string | null
+  /** When the place was chosen (an instant), for those who are told. */
+  chosenAt: string | null
+  /** For `mismatch`: why the folder there isn't the practice's, for those who are told. */
+  mismatch: FileLocationMismatch | null
+  /** For `unconnected`: this PC's own note of the path was written by a newer version of AETERNA CRM. */
+  newerFile: boolean
+  /** The last scan as its record holds it; null when there has been none, and for staff, who aren't told. */
+  lastScan: FileScanSummary | null
+  /** Choose where client folders are kept: a partner's, while no place is chosen. */
+  canChoose: boolean
+  choose: () => void
+  choosing: boolean
+  /** Connect this PC: a manager's or a partner's, while this PC isn't at the place. */
+  canConnect: boolean
+  connect: () => void
+  connecting: boolean
+  /** Open the folder: a manager's or a partner's, while the place is ready. */
+  canOpen: boolean
+  openFolder: () => void
+  opening: boolean
+  /** Reads where the place stands again. */
+  tryAgain: () => void
+  checking: boolean
+  /** The main process's own words for the last refusal, until the next try; null when there is none. */
+  problem: string | null
+}
+
+export type ClientFoldersSectionState =
+  | { state: 'loading' }
+  | { state: 'error'; error: ApiCallError; retry: () => void; retrying: boolean }
+  /** Client folders are switched off in this version. */
+  | { state: 'off' }
+  | ClientFoldersSectionReady
+
+export function useClientFoldersSection(): ClientFoldersSectionState {
+  const role = useActor()?.role
+  const confirm = useConfirm()
+  const location = useApiQuery('fileLocation.get', undefined, { staleTime: 10_000 })
+  const [problem, setProblem] = useState<string | null>(null)
+  const choose = useApiMutation('fileLocation.choose', { invalidates: FILE_LOCATION_QUERIES })
+  const connect = useApiMutation('fileLocation.connect', { invalidates: FILE_LOCATION_QUERIES })
+  const open = useApiMutation('fileLocation.open', { onError: (err) => setProblem(errorMessage(err)) })
+
+  /** One step from the folder window to its end: the window, the question when there is one, then the same call again with its token. */
+  const run = async (step: Step, token?: string): Promise<void> => {
+    setProblem(null)
+    try {
+      const call = step === 'choose' ? choose.mutateAsync : connect.mutateAsync
+      const answer = await call(token ? { token } : undefined)
+      // Null: the person closed the folder window, and nothing changed.
+      if (!answer) return
+      if ('confirm' in answer) {
+        const yes = await confirm({ title: WORDS[step].question, body: answer.message, confirmLabel: WORDS[step].confirmLabel })
+        if (yes) await run(step, answer.token)
+        return
+      }
+      toast.success(WORDS[step].done, WORDS[step].doneDetail ? { description: WORDS[step].doneDetail } : undefined)
+    } catch (err) {
+      setProblem(errorMessage(err))
+    }
+  }
+
+  if (location.isPending) return { state: 'loading' }
+  if (location.isError) return { state: 'error', error: location.error, retry: () => void location.refetch(), retrying: location.isFetching }
+  const l = location.data
+  if (l.state === 'off') return { state: 'off' }
+
+  const manager = roleAtLeast(role, 'manager')
+  const away = l.state === 'unconnected' || l.state === 'unreachable' || l.state === 'mismatch'
+  return {
+    state: 'ready',
+    place: l.state,
+    seesDetails: manager,
+    path: l.path ?? null,
+    chosenAt: l.chosenAt ?? null,
+    mismatch: l.mismatch ?? null,
+    newerFile: l.newerFile === true,
+    lastScan: l.lastScan ?? null,
+    canChoose: l.state === 'unset' && roleAtLeast(role, 'partner'),
+    choose: () => void run('choose'),
+    choosing: choose.isPending,
+    canConnect: away && manager,
+    connect: () => void run('connect'),
+    connecting: connect.isPending,
+    canOpen: l.state === 'ready' && manager,
+    openFolder: () => {
+      setProblem(null)
+      open.mutate(undefined)
+    },
+    opening: open.isPending,
+    tryAgain: () => {
+      setProblem(null)
+      void location.refetch()
+    },
+    checking: location.isFetching,
+    problem
+  }
+}
