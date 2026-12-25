@@ -4,8 +4,10 @@
  *
  * `fileLocation.connect` takes a folder that carries the practice's marker
  * and writes this PC's path, nothing else. A folder that lost its marker is
- * taken only on a partner's confirmation, and gets the marker back. Another
- * practice's folder, a newer version's and an empty one are never taken.
+ * answered, for a partner, with a question and a token; the token, sent back
+ * once and in time by that partner, takes the folder without the dialog and
+ * gives it its marker back. Another practice's folder, a newer version's and
+ * an empty one are never taken.
  * `fileLocation.open` opens the place's own folder and takes no path. No
  * path reaches the database, the audit log or the app's log. Made-up folders
  * only; the dialog and the system's file manager are stood in for.
@@ -19,6 +21,8 @@ import { electronPlatform, setBackupPlatform } from '@main/backup/platform'
 import type { Db } from '@main/db/connection'
 import { MARKER_FILE, markerFile, pcLocationsFile, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
 import { setFilesSwitches } from '@main/files/switch'
+import { CONFIRM_FOLDER_MS, forgetFoldersToConfirm } from '@main/ipc/files'
+import type { FileLocationToConfirm } from '@shared/contracts/files'
 import type { Role } from '@shared/domain/roles'
 import { createTestDb } from '../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
@@ -40,6 +44,8 @@ let asked: number
 /** What the system's file manager was asked to open, and what it answers (empty: it opened). */
 let opened: string[]
 let openProblem: string
+/** The registry's clock: the real one unless a test moves it. */
+let clock: () => Date
 
 const as = (role: Role): TestIpc => {
   ipc.signInAs(role)
@@ -68,7 +74,8 @@ beforeEach(async () => {
   for (const dir of [dataRoot, pcFolder, join(place, CLIENT_FOLDER)]) mkdirSync(dir, { recursive: true })
   setDataPaths(dataPathsFor(dataRoot, undefined, { pcFolder }))
   db = createTestDb().db
-  ipc = createTestIpc(db)
+  clock = () => new Date()
+  ipc = createTestIpc(db, { now: () => clock() })
   // The practice has a place, with its marker, and this PC has no path to it yet: a second PC.
   recordPracticeLocation(db, OURS, 1, CHOSEN_AT)
   await writeMarker(place, OURS)
@@ -90,6 +97,7 @@ beforeEach(async () => {
   setFilesSwitches({ clientFolders: true })
 })
 afterEach(() => {
+  forgetFoldersToConfirm()
   setFilesSwitches(null)
   setBackupPlatform(null)
   rmSync(scratch, { recursive: true, force: true })
@@ -156,10 +164,11 @@ describe('fileLocation.connect', () => {
   it.each([
     ['a path', { path: '/somewhere/else' }],
     ['a folder', { folder: 'C:\\Clients' }],
-    ['a path beside the confirmation', { confirmOwn: true, path: '/somewhere/else' }],
+    ['a path beside a token', { token: 'made-up', path: '/somewhere/else' }],
     ['a bare path', '/somewhere/else'],
     ['a list', ['/somewhere/else']],
-    ['a confirmation that is not yes or no', { confirmOwn: 'yes' }]
+    ['a confirmation with no token', { confirmOwn: true }],
+    ['a token that isn’t text', { token: 5 }]
   ])('refuses a request that carries %s, before the dialog is asked', async (_what, req) => {
     expect(await refusal('partner', 'fileLocation.connect', req)).toMatchObject({ code: 'invalid' })
     expect(asked).toBe(0)
@@ -175,10 +184,10 @@ describe('fileLocation.connect', () => {
     expect(readPcPath(pcFolder, THEIRS)).toEqual({ state: 'ok', path: join(scratch, 'another practice') })
   })
 
-  it('refuses another practice’s folder and a newer version’s, whatever is confirmed, and leaves their markers alone', async () => {
+  it('refuses another practice’s folder and a newer version’s to everyone, and leaves their markers alone', async () => {
     await writeMarker(place, THEIRS)
-    for (const req of [undefined, { confirmOwn: true }]) {
-      const refused = await refusal('partner', 'fileLocation.connect', req)
+    for (const role of ['manager', 'partner'] as const) {
+      const refused = await refusal(role, 'fileLocation.connect')
       expect(refused.code).toBe('conflict')
       expect(refused.field).toBeUndefined()
       expect(refused.message).toMatch(/another practice’s/)
@@ -186,7 +195,7 @@ describe('fileLocation.connect', () => {
     expect(markerOf(place)).toEqual({ version: 1, id: THEIRS })
 
     writeFileSync(markerFile(place), JSON.stringify({ version: 2, id: OURS }))
-    expect((await refusal('partner', 'fileLocation.connect', { confirmOwn: true })).message).toMatch(/newer version of AETERNA CRM/)
+    expect((await refusal('partner', 'fileLocation.connect')).message).toMatch(/newer version of AETERNA CRM/)
     expect(markerOf(place)).toEqual({ version: 2, id: OURS })
     expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
     expect(audits()).toEqual([])
@@ -204,28 +213,49 @@ describe('fileLocation.connect', () => {
   })
 
   describe('a folder that has lost its marker', () => {
+    /** A partner chooses the folder, and is given the question it is answered with. */
+    const ask = async (): Promise<FileLocationToConfirm> => {
+      const answer = await as('partner').ok('fileLocation.connect', undefined)
+      if (!answer || !('confirm' in answer)) throw new Error('The folder was not asked about.')
+      return answer
+    }
+    const EMPTY = 'That folder is empty, so it isn’t where the practice’s client folders are. Choose the folder that holds them.'
     beforeEach(() => rmSync(markerFile(place)))
 
-    it('is refused with the field confirmOwn, and nothing is written', async () => {
+    it('is refused to a manager, in words that say a partner can confirm it, and nothing is written', async () => {
       const refused = await refusal('manager', 'fileLocation.connect')
-      expect(refused).toMatchObject({ code: 'conflict', field: 'confirmOwn' })
+      expect(refused.code).toBe('conflict')
+      expect(refused.field).toBeUndefined()
       expect(refused.message).toBe('That folder isn’t marked as this practice’s client folders. If it does hold them, a partner can confirm that and connect it.')
-      expect(await refusal('partner', 'fileLocation.connect', { confirmOwn: false })).toMatchObject({ code: 'conflict', field: 'confirmOwn' })
       expect(readdirSync(place)).toEqual([CLIENT_FOLDER])
       expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
       expect(audits()).toEqual([])
     })
 
-    it('is not a manager’s to confirm: that is refused before the dialog is asked', async () => {
-      const refused = await refusal('manager', 'fileLocation.connect', { confirmOwn: true })
-      expect(refused.code).toBe('forbidden')
-      expect(refused.message).toBe('Only a partner can confirm that a folder holds the practice’s client folders.')
-      expect(asked).toBe(0)
+    it('is answered for a partner with a question and a token, never the path, and nothing is written', async () => {
+      const question = await ask()
+      expect(question).toEqual({ confirm: 'own', token: expect.stringMatching(/^[0-9a-f-]{36}$/), message: expect.stringMatching(/^That folder isn’t marked as this practice’s client folders/) })
+      expect(JSON.stringify(question)).not.toContain(scratch)
       expect(readdirSync(place)).toEqual([CLIENT_FOLDER])
+      expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
+      expect(audits()).toEqual([])
+      expect(everythingWritten()).not.toContain(scratch)
     })
 
-    it('is connected on a partner’s confirmation, gets its marker back, and is audited as its own action', async () => {
-      expect(await as('partner').ok('fileLocation.connect', { confirmOwn: true })).toMatchObject({ state: 'ready', path: place })
+    it('is not a manager’s to confirm: a token from a manager is refused before anything is looked at, and stays good for the partner', async () => {
+      const { token } = await ask()
+      const refused = await refusal('manager', 'fileLocation.connect', { token })
+      expect(refused.code).toBe('forbidden')
+      expect(refused.message).toBe('Only a partner can confirm that a folder holds the practice’s client folders.')
+      expect(readdirSync(place)).toEqual([CLIENT_FOLDER])
+      expect(await as('partner').ok('fileLocation.connect', { token })).toMatchObject({ state: 'ready', path: place })
+      expect(asked).toBe(1)
+    })
+
+    it('is connected on a partner’s word without the dialog being shown again, gets its marker back, and is audited as its own action', async () => {
+      const { token } = await ask()
+      expect(await as('partner').ok('fileLocation.connect', { token })).toMatchObject({ state: 'ready', path: place })
+      expect(asked).toBe(1)
       expect(markerOf(place)).toEqual({ version: 1, id: OURS })
       expect(readPcPath(pcFolder, OURS)).toEqual({ state: 'ok', path: place })
       const entries = audits()
@@ -238,28 +268,71 @@ describe('fileLocation.connect', () => {
 
     it('is connected the same way when its marker is damaged', async () => {
       writeFileSync(markerFile(place), 'not a marker at all')
-      expect(await refusal('manager', 'fileLocation.connect')).toMatchObject({ code: 'conflict', field: 'confirmOwn' })
-      expect(await as('partner').ok('fileLocation.connect', { confirmOwn: true })).toMatchObject({ state: 'ready' })
+      expect((await refusal('manager', 'fileLocation.connect')).message).toMatch(/a partner can confirm/)
+      const { token } = await ask()
+      expect(await as('partner').ok('fileLocation.connect', { token })).toMatchObject({ state: 'ready' })
       expect(markerOf(place)).toEqual({ version: 1, id: OURS })
       expect(audits().map((a) => a.action)).toEqual(['files.location.adopt'])
     })
 
-    it('is never taken when it is empty, whatever is confirmed', async () => {
+    it('is checked again when the answer comes: another practice’s marker by then is refused, and the token is used up', async () => {
+      const { token } = await ask()
+      await writeMarker(place, THEIRS)
+      expect((await refusal('partner', 'fileLocation.connect', { token })).message).toMatch(/another practice’s/)
+      expect(markerOf(place)).toEqual({ version: 1, id: THEIRS })
+      expect(await refusal('partner', 'fileLocation.connect', { token })).toMatchObject({ code: 'invalid', field: 'token', message: 'Choose the folder again.' })
+      expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
+      expect(audits()).toEqual([])
+    })
+
+    it('is simply connected when its marker is back by the time the answer comes', async () => {
+      const { token } = await ask()
+      await writeMarker(place, OURS)
+      expect(await as('partner').ok('fileLocation.connect', { token })).toMatchObject({ state: 'ready' })
+      expect(audits().map((a) => a.action)).toEqual(['files.location.connect'])
+    })
+
+    it('is never taken when it is empty, by anyone, with or without a token', async () => {
+      const { token } = await ask()
       rmSync(join(place, CLIENT_FOLDER), { recursive: true })
-      for (const req of [undefined, { confirmOwn: true }]) {
-        const refused = await refusal('partner', 'fileLocation.connect', req)
-        expect(refused.code).toBe('conflict')
-        expect(refused.field).toBeUndefined()
-        expect(refused.message).toBe('That folder is empty, so it isn’t where the practice’s client folders are. Choose the folder that holds them.')
-      }
+      for (const role of ['manager', 'partner'] as const) expect(await refusal(role, 'fileLocation.connect')).toMatchObject({ code: 'conflict', message: EMPTY })
+      expect(await refusal('partner', 'fileLocation.connect', { token })).toMatchObject({ code: 'conflict', message: EMPTY })
       expect(readdirSync(place)).toEqual([])
       expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
       expect(audits()).toEqual([])
     })
 
+    it('takes only a token it gave, to the partner it gave it to, and forgets it after half an hour', async () => {
+      expect(await refusal('partner', 'fileLocation.connect', { token: '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f' })).toMatchObject({ code: 'invalid', field: 'token' })
+      // Another partner's token: the seeded manager is made a partner for this.
+      const { token: pats } = await ask()
+      db.prepare("UPDATE users SET role = 'partner' WHERE id = 2").run()
+      expect(await refusal('manager', 'fileLocation.connect', { token: pats })).toMatchObject({ code: 'invalid', field: 'token' })
+      // A token given more than half an hour ago.
+      clock = () => new Date(Date.now() - CONFIRM_FOLDER_MS - 60_000)
+      const { token: old } = await ask()
+      clock = () => new Date()
+      expect(await refusal('partner', 'fileLocation.connect', { token: old })).toMatchObject({ code: 'invalid', field: 'token', message: 'Choose the folder again.' })
+      expect(readdirSync(place)).toEqual([CLIENT_FOLDER])
+      expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
+      expect(audits()).toEqual([])
+    })
+
+    it('does not take a token that was given for choosing the place', async () => {
+      // With no place yet, a partner chooses this folder, which has things in it, and is asked about it.
+      db.prepare(`DELETE FROM settings WHERE "group" = 'files'`).run()
+      const question = await as('partner').ok('fileLocation.choose', undefined)
+      if (!question || !('confirm' in question)) throw new Error('The folder was not asked about.')
+      // The place is chosen meanwhile; that token was for choosing, not for connecting.
+      recordPracticeLocation(db, OURS, 1, CHOSEN_AT)
+      expect(await refusal('partner', 'fileLocation.connect', { token: question.token })).toMatchObject({ code: 'invalid', field: 'token' })
+      expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)
+    })
+
     it('takes the marker away again when this PC’s path can’t be written, and records nothing', async () => {
+      const { token } = await ask()
       writeFileSync(pcLocationsFile(pcFolder), JSON.stringify({ version: 2 }))
-      const refused = await refusal('partner', 'fileLocation.connect', { confirmOwn: true })
+      const refused = await refusal('partner', 'fileLocation.connect', { token })
       expect(refused.code).toBe('conflict')
       expect(refused.message).toMatch(/newer version of AETERNA CRM/)
       expect(readdirSync(place)).toEqual([CLIENT_FOLDER])

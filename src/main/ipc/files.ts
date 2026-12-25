@@ -21,7 +21,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import type { ChooseFileLocationInput, FileLocation, FileLocationToConfirm, FileScanSummary } from '@shared/contracts/files'
+import type { FileLocation, FileLocationToConfirm, FileScanSummary } from '@shared/contracts/files'
 import type { FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -112,29 +112,17 @@ function confirmedFolder(token: string, actor: Actor, step: ConfirmStep, now: Da
   return entry.folder
 }
 
-/** What a screen may send when a place is chosen: nothing, or the token of a `confirm` answer. Anything else, a path above all, is refused. */
+/** What a screen may send when a place is chosen or a PC connected: nothing, or the token of a `confirm` answer. Anything else, a path above all, is refused. */
 function tokenOf(req: unknown): string | null {
   if (req === undefined || req === null) return null
   if (typeof req !== 'object' || Array.isArray(req)) throw invalid('The folder is chosen in the window AETERNA CRM shows, so nothing else is sent with it.')
-  const body = req as ChooseFileLocationInput & Record<string, unknown>
+  const body = req as Record<string, unknown>
   for (const key of Object.keys(body)) {
     if (key !== 'token') throw invalid('The folder is chosen in the window AETERNA CRM shows, never sent by a screen.', key)
   }
   if (body.token === undefined || body.token === null) return null
   if (typeof body.token !== 'string' || !body.token.trim()) throw invalid('Choose the folder again.', 'token')
   return body.token.trim()
-}
-
-/** What a screen may send when a PC is connected: nothing, or `confirmOwn`. Anything else, a path above all, is refused. */
-function connectInput(req: unknown): { confirmOwn: boolean } {
-  if (req === undefined || req === null) return { confirmOwn: false }
-  if (typeof req !== 'object' || Array.isArray(req)) throw invalid('The folder is chosen in the window AETERNA CRM shows, so nothing else is sent with it.')
-  const body = req as Record<string, unknown>
-  for (const key of Object.keys(body)) {
-    if (key !== 'confirmOwn') throw invalid('The folder is chosen in the window AETERNA CRM shows, never sent by a screen.', key)
-  }
-  if (body.confirmOwn !== undefined && typeof body.confirmOwn !== 'boolean') throw invalid('Say yes or no to whether the folder holds this practice’s own client folders.', 'confirmOwn')
-  return { confirmOwn: body.confirmOwn === true }
 }
 
 export function registerFilesHandlers(): void {
@@ -194,12 +182,12 @@ export function registerFilesHandlers(): void {
     return locationFor(ctx.db, actor)
   })
 
-  handle('fileLocation.connect', async (req, ctx): Promise<FileLocation | null> => {
+  handle('fileLocation.connect', async (req, ctx): Promise<FileLocation | FileLocationToConfirm | null> => {
     requireClientFolders()
     const actor = requireRole(ctx.actor, 'manager', 'connect this PC to the client folders')
-    const { confirmOwn } = connectInput(req)
-    // Saying that a folder with no marker is the practice's own is a partner's call, settled before the dialog is asked.
-    if (confirmOwn) requireRole(actor, 'partner', 'confirm that a folder holds the practice’s client folders')
+    const token = tokenOf(req)
+    // Saying that a folder with no marker is the practice's own is a partner's call, settled before anything is looked at.
+    if (token) requireRole(actor, 'partner', 'confirm that a folder holds the practice’s client folders')
     const paths = placePaths()
     if (!paths) throw new UserFacingError('unavailable', 'AETERNA CRM’s data folder isn’t ready yet. Try again in a moment.')
     const practice = practiceLocation(ctx.db)
@@ -207,13 +195,24 @@ export function registerFilesHandlers(): void {
     const { pcFolder } = paths
     if (!pcFolder) throw conflict('This PC has no folder of its own to remember the place in, so it can’t be connected.')
 
-    const folder = await backupPlatform().chooseFolder('Choose the folder that holds the practice’s client folders')
+    // A token names a folder this partner chose in the dialog and has now confirmed; without one the dialog is shown.
+    const folder = token ? confirmedFolder(token, actor, 'connect', ctx.now()) : await backupPlatform().chooseFolder('Choose the folder that holds the practice’s client folders')
     if (!folder) return null
-    const checked = await checkLocation(folder, paths, { practiceId: practice.id, confirmedOwn: confirmOwn })
+    const checked = await checkLocation(folder, paths, { practiceId: practice.id, confirmedOwn: token !== null })
     if (!checked.ok) {
       if (checked.reason !== 'not_empty') throw conflict(checked.message)
-      // Things in it and no marker of this practice: only a partner's confirmation takes it.
-      throw conflict('That folder isn’t marked as this practice’s client folders. If it does hold them, a partner can confirm that and connect it.', 'confirmOwn')
+      // Things in it and no marker of this practice: a partner is asked; anyone else is told who can say.
+      if (!roleAtLeast(actor.role, 'partner')) {
+        throw conflict('That folder isn’t marked as this practice’s client folders. If it does hold them, a partner can confirm that and connect it.')
+      }
+      return askAbout(
+        folder,
+        actor,
+        'connect',
+        ctx.now(),
+        'That folder isn’t marked as this practice’s client folders: the small file that marks it is missing or can’t be read. ' +
+          'If it is the folder that holds them, AETERNA CRM marks it again and connects this PC, and moves or changes nothing else in it. If it is anything else, choose the right folder.'
+      )
     }
     // The place already has folders somewhere, so an empty folder is never it, whatever was confirmed.
     if (checked.marker === 'none' && checked.empty) {

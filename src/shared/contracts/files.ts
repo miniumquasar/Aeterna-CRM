@@ -76,11 +76,12 @@ export interface FileLocation {
 }
 
 /**
- * The folder the person chose needs their word before it is taken: it already
- * has things in it, and they are asked whether those are this practice's own
- * client folders. Nothing has been written. The folder is named by a token,
- * never by its path: the main process keeps the folder it showed for half an
- * hour, for this person and this step, and takes the token once.
+ * The folder the person chose needs their word before it is taken: it has
+ * things in it and no marker of this practice, and they are asked whether
+ * those are this practice's own client folders. Nothing has been written. The
+ * folder is named by a token, never by its path: the main process keeps the
+ * folder it showed for half an hour, for this person and this step, and
+ * takes the token once.
  */
 export interface FileLocationToConfirm {
   confirm: 'own'
@@ -102,13 +103,13 @@ export interface ChooseFileLocationInput {
 /** Pointing this PC at the place the practice already has. The folder comes from the dialog the main process shows, never from a screen. */
 export interface ConnectFileLocationInput {
   /**
-   * A partner has confirmed that the folder holds this practice's own client
-   * folders although it has lost its marker (a marker is a small file a person
-   * can leave behind when copying the folders to a new drive). The marker is
-   * then written again. Without it, only a folder that carries the practice's
-   * marker is taken.
+   * The token of a `confirm` answer: a partner has confirmed that the folder
+   * holds this practice's own client folders although it has lost its marker
+   * (a marker is a small file a person can leave behind when copying the
+   * folders to a new drive). The marker is then written again. Without a
+   * token, only a folder that carries the practice's marker is taken.
    */
-  confirmOwn?: boolean
+  token?: string
 }
 
 export interface FilesContract {
@@ -125,10 +126,11 @@ export interface FilesContract {
    * A manager or a partner points this PC at the place the practice already
    * has: a second PC, or the first after the folder was moved (08 §5.1).
    * Shows the folder dialog; null when the person cancelled it. A folder with
-   * things in it and no marker of this practice is refused with the field
-   * `confirmOwn`, which only a partner may then send.
+   * things in it and no marker of this practice is answered with a question
+   * (`confirm`) for a partner, and taken when the call is made again with its
+   * token; a manager is refused it, in words that say a partner can confirm.
    */
-  'fileLocation.connect': ChannelSpec<ConnectFileLocationInput | void, FileLocation | null>
+  'fileLocation.connect': ChannelSpec<ConnectFileLocationInput | void, FileLocation | FileLocationToConfirm | null>
   /** Opens the place's own folder in File Explorer or Finder, for a manager or a partner, when this PC is connected to it. Takes no path. */
   'fileLocation.open': ChannelSpec<void, { opened: true }>
 }
