@@ -12,6 +12,7 @@ import { registerBackupHandlers } from './backup'
 import { registerClientsHandlers } from './clients'
 import { registerCommsHandlers } from './comms'
 import { registerComplianceHandlers } from './compliance'
+import { registerFilesHandlers } from './files'
 import { registerImportHandlers } from './import'
 import { registerInsightsHandlers } from './insights'
 import { registerIntegrationsHandlers } from './integrations'
@@ -35,7 +36,8 @@ export const DOMAIN_REGISTRARS: ReadonlyArray<readonly [ContractDomain, () => vo
   ['import', registerImportHandlers],
   ['insights', registerInsightsHandlers],
   ['analytics', registerAnalyticsHandlers],
-  ['integrations', registerIntegrationsHandlers]
+  ['integrations', registerIntegrationsHandlers],
+  ['files', registerFilesHandlers]
 ]
 
 export function registerAllHandlers(): void {

@@ -391,6 +391,8 @@ Each is *proposed* until its block's tasks build it; the block's design task fix
 last task before the switch brings this entry in line with the code (P11.69 for block 11B).
 
 ### files — client folders, the index, tags (block 11B; proposed, P11.6)
+- **Built so far (25 Dec 2026):** the switch, off (`src/shared/files-and-messages.ts`, P11.7); the contract, the handlers file and the switches the handlers read (P11.8); the domain's place in the
+  composed contract and the registrars, sixteenth and last (P11.8a). No channel, table or screen yet.
 - **Owns:** `src/shared/contracts/files.ts`, `src/shared/domain/files.ts`, `src/shared/files-and-messages.ts`
   (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts`, migrations `1300`–`1399`
   (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's
