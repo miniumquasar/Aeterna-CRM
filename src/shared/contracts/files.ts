@@ -12,13 +12,31 @@
  * names a client or a file by its record.
  *
  * Every channel here answers `unavailable` while the `clientFolders` switch
- * is off (src/shared/files-and-messages.ts). The channels arrive task by task
- * (docs/06_Plan.md, block 11B); this file starts with none, and P11.8aa adds
- * the first.
+ * is off (src/shared/files-and-messages.ts), except `fileLocation.get`, which
+ * says so in its answer. The channels arrive task by task (docs/06_Plan.md,
+ * block 11B); this file starts with the first.
  */
-import type { ChannelTable } from '../ipc/spec'
+import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
-/** The files domain's channels: none yet. */
-export type FilesContract = Record<never, never>
+/**
+ * What this PC knows about the client-folders place:
+ *
+ *   off     client folders are switched off in this version
+ *   unset   no place has been chosen for the practice yet
+ *
+ * P11.14 adds the states of a place that has been chosen.
+ */
+export type FileLocationState = 'off' | 'unset'
 
-export const filesChannels = {} as const satisfies ChannelTable<FilesContract>
+export interface FileLocation {
+  state: FileLocationState
+}
+
+export interface FilesContract {
+  /** Whether client folders can be used on this PC. */
+  'fileLocation.get': ChannelSpec<void, FileLocation>
+}
+
+export const filesChannels = {
+  'fileLocation.get': { kind: 'read' }
+} as const satisfies ChannelTable<FilesContract>
