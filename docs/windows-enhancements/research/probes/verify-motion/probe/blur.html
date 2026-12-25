@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;height:100%;background:linear-gradient(135deg,#6b2737,#2b3a4a)}
+.bg{position:fixed;inset:0;background:radial-gradient(circle at 30% 30%,#c9a,transparent 40%),radial-gradient(circle at 70% 60%,#9ac,transparent 40%)}
+.panel{position:fixed;left:240px;top:40px;right:16px;bottom:16px;border-radius:16px;background:rgb(255 255 255/.35)}
+body.blur .panel{backdrop-filter:blur(20px) saturate(1.5)}
+body.solid .panel{background:#f4f1ee}
+.spin{position:absolute;left:40px;top:40px;width:16px;height:16px;border:2px solid #333;border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+</style></head><body><div class="bg"></div><div class="panel"><div class="spin"></div><p style="margin:80px 40px">Text</p></div></body></html>

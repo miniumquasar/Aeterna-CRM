@@ -1,0 +1,20 @@
+{
+ "ai": {
+  "lmCreate": "NotAllowedError: Requires a user gesture when availability is \"downloading\" or \"downloadable\".",
+  "sumCreate": "NotAllowedError: Requires a user gesture when availability is \"downloading\" or \"downloadable\"."
+ },
+ "copyChart": "ok 5106",
+ "clipboardImage": {
+  "width": 400,
+  "height": 200
+ },
+ "clipboardFormats": [
+  "image/png"
+ ],
+ "zoomEvents": [
+  "in",
+  "in"
+ ],
+ "zoomBefore": 1,
+ "zoomAfter": 1
+}

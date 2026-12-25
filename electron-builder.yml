@@ -39,6 +39,7 @@ files:
   - '!node_modules/github-from-package/**'
   - '!node_modules/ini/**'
   - '!node_modules/mimic-response/**'
+  - '!node_modules/minimist/**'
   - '!node_modules/mkdirp-classic/**'
   - '!node_modules/napi-build-utils/**'
   - '!node_modules/node-abi/**'

@@ -1,0 +1,138 @@
+{
+ "versions": {
+  "electron": "42.11.18",
+  "chrome": "148.0.7778.280",
+  "node": "24.19.0",
+  "v8": "14.8.178.38-electron.0"
+ },
+ "platform": "linux",
+ "animationSettings": {
+  "shouldRenderRichAnimation": true,
+  "scrollAnimationsEnabledBySystem": true,
+  "prefersReducedMotion": false
+ },
+ "nativeTheme": {
+  "prefersReducedTransparency": false,
+  "shouldUseDarkColors": false
+ },
+ "power": {
+  "isOnBatteryPower": false
+ },
+ "display": {
+  "displayFrequency": 0,
+  "colorDepth": 24,
+  "depthPerComponent": 8,
+  "scaleFactor": 1,
+  "size": {
+   "width": 1920,
+   "height": 1200
+  }
+ },
+ "sessionEnv": {
+  "SESSIONNAME": null
+ },
+ "gpuFeatureStatus": {
+  "2d_canvas": "unavailable_software",
+  "direct_rendering_display_compositor": "disabled_off_ok",
+  "gpu_compositing": "disabled_software",
+  "multiple_raster_threads": "enabled_on",
+  "opengl": "unavailable_off",
+  "rasterization": "unavailable_off",
+  "raw_draw": "disabled_off_ok",
+  "skia_graphite": "disabled_off",
+  "trees_in_viz": "disabled_off",
+  "video_decode": "unavailable_off",
+  "video_encode": "disabled_software",
+  "vulkan": "disabled_off",
+  "webgl": "unavailable_off",
+  "webgpu": "unavailable_software",
+  "webgpu_on_vk_via_gl_interop": "disabled_off",
+  "webnn": "disabled_off"
+ },
+ "hardwareAcceleration": true,
+ "gpuInfoBasic": {
+  "gpuDevice": [
+   {
+    "active": false,
+    "deviceId": 0,
+    "gpuPreference": 0,
+    "vendorId": 0
+   }
+  ],
+  "auxAttributes": {}
+ },
+ "renderer": {
+  "loaf none": {
+   "cssOnlySpinner2s": 0,
+   "withRafLoop2s": 0,
+   "rafCallbacks": 122,
+   "sample": []
+  },
+  "viewTransition none": {
+   "documentCallToReadyMs": 23,
+   "documentReadyToFinishedMs": 312,
+   "scopedCallToReadyMs": 63,
+   "scopedReadyToFinishedMs": 335
+  },
+  "loaf blur": {
+   "cssOnlySpinner2s": 0,
+   "withRafLoop2s": 7,
+   "rafCallbacks": 45,
+   "sample": [
+    {
+     "t": 8675,
+     "duration": 53,
+     "blocking": 0,
+     "scripts": 0
+    },
+    {
+     "t": 8728,
+     "duration": 57,
+     "blocking": 0,
+     "scripts": 0
+    },
+    {
+     "t": 8785,
+     "duration": 55,
+     "blocking": 0,
+     "scripts": 0
+    },
+    {
+     "t": 8840,
+     "duration": 59,
+     "blocking": 0,
+     "scripts": 0
+    },
+    {
+     "t": 8900,
+     "duration": 57,
+     "blocking": 0,
+     "scripts": 0
+    },
+    {
+     "t": 8957,
+     "duration": 57,
+     "blocking": 0,
+     "scripts": 0
+    }
+   ]
+  },
+  "viewTransition blur": {
+   "documentCallToReadyMs": 14,
+   "documentReadyToFinishedMs": 451,
+   "scopedCallToReadyMs": 172,
+   "scopedReadyToFinishedMs": 438
+  },
+  "whileHidden": {
+   "visibility": "hidden",
+   "transitionEndedAtMs": null,
+   "waapiFinishedAtMs": null,
+   "timerFiredAtMs": 685
+  },
+  "afterShownAgain": {
+   "transitionEndedAtMs": 1901,
+   "waapiFinishedAtMs": 1901,
+   "timerFiredAtMs": 685
+  }
+ }
+}

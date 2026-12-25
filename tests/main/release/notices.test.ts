@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 // @ts-expect-error — a plain .mjs script
 import { shippedPackages } from '../../../scripts/release/sbom.mjs'
 // @ts-expect-error — a plain .mjs script
-import { afterPack, BUILT_IN, compiledModules, declaredLicence, licenceFiles, NOTICES_FILE, SETTLED, SHA2_NOTICE, STANDARD, writeNotices } from '../../../scripts/release/notices.mjs'
+import { afterPack, BUILT_IN, compiledModules, licenceFiles, NOTICES_FILE, SETTLED, SHA2_NOTICE, STANDARD, writeNotices } from '../../../scripts/release/notices.mjs'
 
 const ROOT = resolve(__dirname, '../../..')
 const SCRIPT = join(ROOT, 'scripts', 'release', 'notices.mjs')
@@ -78,10 +78,21 @@ const PACKED: Pkg[] = [
   { name: 'exceljs', version: '4.4.0', license: 'MIT', files: { 'License.MD': `${MIT_TEXT}\r\n\r\n` } },
   { name: 'two-texts', version: '1.0.0', license: '(MIT OR Apache-2.0)', files: { 'LICENSE-MIT': 'The MIT text', 'LICENCE.apache.txt': 'The Apache text', 'licensed.js': 'code' } },
   { name: 'saxes', version: '5.0.1', license: 'ISC', author: 'Louis-Dominique Dubeau <ldd@lddubeau.com>' },
-  { name: 'victory-vendor', version: '36.9.2', license: 'MIT AND ISC', author: { name: 'Formidable', url: 'https://formidable.com' } },
-  { name: 'buffers', version: '0.1.1', author: 'James Halliday <mail@substack.net> (http://substack.net)' },
-  { name: 'chainsaw', version: '0.1.0', license: 'MIT/X11', author: 'James Halliday <mail@substack.net> (http://substack.net)' }
+  { name: 'victory-vendor', version: '36.9.2', license: 'MIT AND ISC', author: { name: 'Formidable', url: 'https://formidable.com' } }
 ]
+/**
+ * Two made-up packages npm could read no licence for, and a table that settles them: one states no licence, the other
+ * names one that is not an SPDX id. SETTLED itself is empty (P11.2b) and the command line takes no table, so these go
+ * only through the functions.
+ */
+const UNSETTLED: Pkg[] = [
+  { name: 'no-licence', version: '0.1.1', author: 'Ada Example <ada@example.test>' },
+  { name: 'old-mit', version: '0.1.0', license: 'MIT/X11', author: 'Ada Example <ada@example.test>' }
+]
+const TABLE = {
+  'no-licence@0.1.1': { licence: 'NONE', read: 'made up: no licence field, no licence file', says: 'The package states no licence: it ships no licence file.' },
+  'old-mit@0.1.0': { licence: 'MIT', read: 'made up: "license": "MIT/X11"', says: 'Its package.json names the licence "MIT/X11", the MIT licence.', standard: 'MIT' }
+}
 /** Electron, and a library the source imports that Vite bundles, with the package it depends on. */
 const DEV: Pkg[] = [
   { name: 'electron', version: '42.11.18', license: 'MIT', files: { LICENSE: 'Copyright (c) Electron contributors' } },
@@ -123,9 +134,9 @@ function made_up(packed: Pkg[] = PACKED): { app: string; asar: string; root: str
   return { app, asar, root }
 }
 
-/** The notices written for a made-up app: the file's text and each component's entry by `name version`. */
-function notices(m = made_up()): { text: string; entry: (id: string) => string } {
-  writeNotices(m.app, m.asar, m.root)
+/** The notices written for a made-up app, with a table of its own if given: the file's text and each component's entry by `name version`. */
+function notices(m = made_up(), table?: object): { text: string; entry: (id: string) => string } {
+  writeNotices(m.app, m.asar, m.root, table)
   const text = readFileSync(join(m.app, NOTICES_FILE), 'utf8')
   const entries = text.split(/\n={78}\n/).slice(1)
   return { text, entry: (id) => entries.find((e) => e.startsWith(`${id}\n`)) ?? `(no entry for ${id})` }
@@ -142,13 +153,13 @@ describe('the components listed', () => {
     const m = made_up()
     const { packed, electron, bundled } = shippedPackages(m.asar, m.root) as { packed: string[]; electron: string; bundled: string[] }
     const ids = [...new Set([...packed, electron, ...bundled])]
-    expect(ids).toHaveLength(9)
+    expect(ids).toHaveLength(7)
     const { text } = notices(m)
     const listed = [...text.matchAll(/^ {2,3}\d+\. (\S+) (\S+) \(/gm)].map((x) => `${x[1]}@${x[2]}`)
-    expect(listed).toEqual(['buffers@0.1.1', 'chainsaw@0.1.0', 'electron@42.11.18', 'exceljs@4.4.0', 'react@19.2.0', 'saxes@5.0.1', 'scheduler@0.27.0', 'two-texts@1.0.0', 'victory-vendor@36.9.2'])
+    expect(listed).toEqual(['electron@42.11.18', 'exceljs@4.4.0', 'react@19.2.0', 'saxes@5.0.1', 'scheduler@0.27.0', 'two-texts@1.0.0', 'victory-vendor@36.9.2'])
     expect(listed.slice().sort()).toEqual(ids.slice().sort())
-    expect(text).toContain('every package the installer ships (9)')
-    expect(text.split(/\n={78}\n/)).toHaveLength(10)
+    expect(text).toContain('every package the installer ships (7)')
+    expect(text.split(/\n={78}\n/)).toHaveLength(8)
   })
 
   it('point at Electron’s licence and Chromium’s notices in the same folder rather than repeat them', () => {
@@ -204,23 +215,22 @@ describe('each component’s text', () => {
     expect(victory).toContain(`The standard ISC text:\n\n${STANDARD.ISC('Formidable (https://formidable.com)')}`)
   })
 
-  it('is the table’s for buffers@0.1.1 and chainsaw@0.1.0, which npm records no licence for, each entry saying where it was read', () => {
-    const { entry } = notices()
-    expect(entry('buffers 0.1.1')).toBe(`buffers 0.1.1\nLicence: NONE: none stated\n${SETTLED['buffers@0.1.1'].says}\n`)
-    const chainsaw = entry('chainsaw 0.1.0')
-    expect(chainsaw).toContain(`Licence: MIT\n${SETTLED['chainsaw@0.1.0'].says}`)
-    expect(chainsaw).toContain(STANDARD.MIT('James Halliday <mail@substack.net> (http://substack.net)'))
-    expect(Object.keys(SETTLED)).toEqual(['buffers@0.1.1', 'chainsaw@0.1.0'])
-    expect(SETTLED['buffers@0.1.1'].read).toMatch(/^node_modules\/buffers: package\.json has no "license" or "licenses" field, README\.markdown names no licence/)
-    expect(SETTLED['chainsaw@0.1.0'].read).toMatch(/^node_modules\/chainsaw\/package\.json: "license": "MIT\/X11"/)
+  it('is the table’s for a package npm records no licence for: one that states none, and one given a standard text', () => {
+    const { entry } = notices(made_up([...PACKED, ...UNSETTLED]), TABLE)
+    expect(entry('no-licence 0.1.1')).toBe(`no-licence 0.1.1\nLicence: NONE: none stated\n${TABLE['no-licence@0.1.1'].says}\n`)
+    const old = entry('old-mit 0.1.0')
+    expect(old).toContain(`Licence: MIT\n${TABLE['old-mit@0.1.0'].says}`)
+    expect(old).toContain(STANDARD.MIT('Ada Example <ada@example.test>'))
   })
 
-  it('settles what the two packages in node_modules say: buffers names no licence, chainsaw "MIT/X11", neither has a licence file', () => {
-    const read = (name: string): { name: string; version: string } => JSON.parse(readFileSync(join(ROOT, 'node_modules', name, 'package.json'), 'utf8'))
-    expect([read('buffers').version, declaredLicence(read('buffers'))]).toEqual(['0.1.1', null])
-    expect([read('chainsaw').version, declaredLicence(read('chainsaw'))]).toEqual(['0.1.0', 'MIT/X11'])
-    expect([...licenceFiles(join(ROOT, 'node_modules', 'buffers')), ...licenceFiles(join(ROOT, 'node_modules', 'chainsaw'))]).toEqual([])
-    expect(readFileSync(join(ROOT, 'node_modules', 'buffers', 'README.markdown'), 'utf8')).not.toMatch(/licen[cs]e|copyright/i)
+  it('settles only packages the lock file ships: the table is empty since the two it named left the tree (P11.2b)', () => {
+    const lock = (JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')) as { packages: Record<string, { version?: string; dev?: boolean }> }).packages
+    const places = Object.entries(lock).filter(([place, e]) => place !== '' && e.dev !== true)
+    const shipped = new Set(places.map(([place, e]) => `${place.slice(place.lastIndexOf('node_modules/') + 'node_modules/'.length)}@${e.version}`))
+    expect(shipped.has('exceljs@4.4.0')).toBe(true)
+    expect(Object.keys(SETTLED as object).filter((id) => !shipped.has(id))).toEqual([])
+    expect(Object.keys(SETTLED as object)).toEqual([])
+    for (const gone of ['buffers', 'chainsaw']) expect([...shipped].filter((id) => id.startsWith(`${gone}@`)), gone).toEqual([])
   })
 })
 
@@ -232,12 +242,14 @@ describe('a package that can’t be given a notice', () => {
     expect(r.out).toContain('notices: no notice for 1 shipped package(s): nameless@2.0.0 has no licence id in its package.json, no licence file and no entry in SETTLED')
     expect(existsSync(join(m.app, NOTICES_FILE))).toBe(false)
     const ok = made_up()
-    expect(command(ok)).toEqual({ status: 0, out: `Third-party notices: 9 components in ${join(ok.app, NOTICES_FILE)}\n` })
+    expect(command(ok)).toEqual({ status: 0, out: `Third-party notices: 7 components in ${join(ok.app, NOTICES_FILE)}\n` })
   })
 
-  it('stops it too for a version the table doesn’t name, and for a licence with no standard text here', () => {
-    const later = made_up(PACKED.map((p) => (p.name === 'buffers' ? { ...p, version: '0.1.2' } : p)))
-    expect(() => writeNotices(later.app, later.asar, later.root)).toThrow(/buffers@0\.1\.2 has no licence id in its package\.json, no licence file and no entry in SETTLED/)
+  it('stops it too for a version the table doesn’t name, for a package the table doesn’t name at all, and for a licence with no standard text here', () => {
+    const later = made_up([...PACKED, ...UNSETTLED.map((p) => (p.name === 'no-licence' ? { ...p, version: '0.1.2' } : p))])
+    expect(() => writeNotices(later.app, later.asar, later.root, TABLE)).toThrow(/no-licence@0\.1\.2 has no licence id in its package\.json, no licence file and no entry in SETTLED/)
+    const unsettled = made_up([...PACKED, ...UNSETTLED])
+    expect(() => writeNotices(unsettled.app, unsettled.asar, unsettled.root)).toThrow(/no notice for 2 shipped package\(s\): no-licence@0\.1\.1 has no licence id/)
     const bsd = made_up([...PACKED, { name: 'bsd-only', version: '1.0.0', license: 'BSD-3-Clause', author: 'A' }])
     expect(() => writeNotices(bsd.app, bsd.asar, bsd.root)).toThrow(/bsd-only@1\.0\.0 ships no licence file, and there is no standard text here for BSD-3-Clause/)
   })
@@ -260,7 +272,7 @@ describe('the command started through a link (P4.27h)', () => {
     links.push(link)
     const linked = join(link, 'notices.mjs')
     const ok = made_up()
-    expect(command(ok, linked)).toEqual({ status: 0, out: `Third-party notices: 9 components in ${join(ok.app, NOTICES_FILE)}\n` })
+    expect(command(ok, linked)).toEqual({ status: 0, out: `Third-party notices: 7 components in ${join(ok.app, NOTICES_FILE)}\n` })
     const nameless = made_up([...PACKED, { name: 'nameless', version: '2.0.0', author: 'Someone' }])
     expect(command(nameless, linked)).toMatchObject({ status: 1, out: expect.stringContaining('notices: no notice for 1 shipped package(s): nameless@2.0.0') })
     const r = spawnSync(process.execPath, [linked], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
@@ -296,8 +308,8 @@ describe('code another project wrote, built into a package’s compiled module (
     expect(db).toContain(STANDARD.MIT('2023-2024 Frank Denis'))
     expect(db).toContain(SHA2_NOTICE)
     // The Windows job counts the lines that start "Licence: " (P4.27e): still one for each package.
-    expect(text.match(/^Licence: /gm)).toHaveLength(10)
-    expect(text).toContain('every package the installer ships (10)')
+    expect(text.match(/^Licence: /gm)).toHaveLength(8)
+    expect(text).toContain('every package the installer ships (8)')
     expect(text).toContain("Where a\npackage's compiled module holds code from other projects, its entry lists that code too")
     expect(text).toContain('The typefaces AETERNA CRM bundles are font files, not packages: their licences are on its About screen')
   })
