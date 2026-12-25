@@ -680,7 +680,7 @@ None of these is built. Each is a deliberate non-goal for this release unless `0
 | **Companies House filing** | Companies House use is read-only REST and streaming (`companies-house/client.ts`, `stream.ts`) |
 | **Taking payments: card or bank details, moving money, a payment provider, the app's own payment links, bank feeds** | Receipts are recorded by hand (`receipts.ts`); no payment provider code. The app may start HMRC's own payment journey and read its status (OD-38, below) |
 | **Bookkeeping, accounts production, tax-return or payroll calculation** | Not present; the app tracks deadlines, filings and billing only |
-| **Client portal, e-signature, client self-service** | Clients never sign in (§3.1); the engagement letter is a template and an onboarding item only |
+| **Client portal, e-signature, client self-service** | Clients never sign in (§3.1); the engagement letter is a template and an onboarding item only. *(25 Dec 2026, OD-158)* The owner confirmed it: documents come in by email and WhatsApp, and a letter's acceptance is recorded with the signed copy |
 | **Mobile apps; a browser-hosted version** | Only Electron targets in `electron-builder.yml`; `src/renderer/src/demo/backend.ts` is a development demo, not a product |
 | **Automatic updates / update feed** | `publish: null` (`electron-builder.yml:52`) |
 | **Code signing (this release)** | Signing step present and off (`electron-builder.yml`, `win`) |
@@ -707,6 +707,15 @@ None of these is built. Each is a deliberate non-goal for this release unless `0
   3. **OneDrive or iCloud Drive.** Each PC keeps its live database on its own disk and the cloud folder carries encrypted, signed snapshots written once. Everyone can look at once; one PC edits at a time, and the others see changes minutes later. A business cloud account with a data-processing agreement; iCloud Drive only once the firm's adviser approves the account (OD-112).
   4. **Everyone at once, through the practice's host.** An always-on office PC holds the one live database; the other PCs hold no data and no key. Nothing works on a PC that can't reach the host; the host needs disk encryption and a person to sign in to Windows after a restart; HMRC actions a person starts are made at the host's screen until HMRC confirms the arrangement in writing (OD-110). The vendor never hosts.
   Built in the order of 07 §61, each way switched off until its Installer pass: blocks 9A and 9B now (OD-113), the rest as the owner says yes to each. Until a way is switched on, the rows above describe the app.
+
+**Reworded by the owner's decisions of 25 Dec 2026 (`06_Plan.md` OD-146 to OD-158; `docs/08_Client_Files_Messages_Onboarding.md`):**
+- **OD-147.** Stored documents are no longer all kept in the app's own encrypted store. From block 11B, everyday files are plain files in each client's folder, in a place the practice chooses, which Finder and File Explorer can use; identity documents, and files a person seals, stay encrypted in the app (GAP-29).
+- **OD-148 to OD-150.** Two more things may go online, each only when a partner switches it on: reading the practice's mailboxes (by IMAP, and for Microsoft 365 through Microsoft's own sign-in), and a WhatsApp link through whatsapp-web.js, which WhatsApp does not authorise. Neither is a cloud service of the app's own: the app calls the practice's mail server and WhatsApp from the PC (GAP-30, GAP-31).
+- **OD-152 and OD-153.** Nothing is sent automatically: a person sends each message and starts each group reminder. Newsletters and marketing mailings stay out of scope.
+- **OD-154 and OD-155.** An enquiry is kept on a separate list until it is converted, and a client is held in Onboarding until its checklist is complete or a manager or partner overrides with a reason (GAP-32).
+- **OD-158.** "Client portal, e-signature, client self-service" stays a non-goal.
+
+Each is built in the order of 08 §11, switched off until its own task. Until a block is switched on, the rows above describe the app.
 
 ---
 
@@ -801,6 +810,11 @@ From the scratchpad `known-issues.md` (domain reports and review passes 12–16)
 | GAP-26 | A second PC on a network root appends audit entries the first PC reports as changed | Each PC keys its own audit stretches with a key in its PC folder (OD-108; block 9D) |
 | GAP-27 | A share mounted on a Mac counts as a local folder, so none of the network folder's rules apply to it | Count a mounted share as a network folder (P9.45, block 9D) |
 | GAP-28 | No Mac app: the Mac build is configured but never built, lists an Intel image the owner's Apple-silicon Mac doesn't need, and nothing checks a Mac app or recognises a Mac's displays (opened 9 Dec 2026, OD-132) | Block 9G (P9.60–P9.69): one Apple-silicon app, signed ad hoc until A13. Open until P9.69's Mac Installer pass on the owner's M4 Max passes its lines 1 to 7 and 9 to 13 |
+| GAP-29 | No client folders a person can use outside the app: every stored document is encrypted in the app's own store, is added only through the app and opens as a read-only copy, and nothing indexes or tags files (opened 25 Dec 2026, OD-147) | Block 11B: plain client folders with a live index and tags, and a sealed store for identity documents. Open until 11B's switch-on task |
+| GAP-30 | The app reads no mailbox, files no incoming message or attachment, and sends no attachment (opened 25 Dec 2026, OD-150, OD-151, OD-153) | Blocks 11D, 11E and 11I: mailboxes read every hour, messages and attachments filed under the client, a review list for unknown senders, sending with attachments, group reminders. Open until their switch-on tasks |
+| GAP-31 | WhatsApp is a link that opens WhatsApp: the app reads and files nothing from it (opened 25 Dec 2026, OD-148, OD-149) | Block 11F, after the trial of 08 §8.4. Open until 11F's switch-on task, or closed by the owner's decision if the trial fails |
+| GAP-32 | There is nowhere to keep a person who is not yet a client; Prospect and Onboarding are labels only; nothing holds a client until onboarding is complete (opened 25 Dec 2026, OD-154, OD-155) | Blocks 11C and 11G: the Enquiries list, the onboarding checklist, Chasers due and the gate. Open until their switch-on tasks |
+| GAP-33 | No proposal, no engagement letter produced from the practice's own wording, and no clearance letter (opened 25 Dec 2026, OD-146) | Block 11H. Open until its switch-on task |
 
 GAP-16 to GAP-18 come from Part B of `docs/07_Onboarding_Corrections.md` (the data folder, the Companies House watch and the vault at first run; P6.31).
 
