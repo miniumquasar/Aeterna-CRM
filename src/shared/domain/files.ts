@@ -7,7 +7,22 @@
  * CHECK, which the migration writes out for itself (1301_client_files).
  * Pure, with no channels: the request and response shapes and the channels
  * are the contract's (src/shared/contracts/files.ts).
+ *
+ * It also holds the words both processes use for one thing, so that they are
+ * written once (tests/shared/duplicate-messages.test.ts): FILE_LOCATION_STEPS.
  */
+
+// ── The place ──────────────────────────────────────────────────────────────
+
+/**
+ * The two steps a person takes on the place the client folders are kept, each
+ * as words that finish a sentence: the main process's refusal ("Only a
+ * partner can …") and the screen's read-only note ("You can’t … while …").
+ */
+export const FILE_LOCATION_STEPS = {
+  choose: 'choose where client folders are kept',
+  connect: 'connect this PC to the client folders'
+} as const
 
 // ── Whose folder ────────────────────────────────────────────────────────────
 

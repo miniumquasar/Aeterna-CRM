@@ -22,7 +22,7 @@
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import type { FileLocation, FileLocationToConfirm, FileScanSummary } from '@shared/contracts/files'
-import type { FileScanCause } from '@shared/domain/files'
+import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
@@ -135,7 +135,7 @@ export function registerFilesHandlers(): void {
 
   handle('fileLocation.choose', async (req, ctx): Promise<FileLocation | FileLocationToConfirm | null> => {
     requireClientFolders()
-    const actor = requireRole(ctx.actor, 'partner', 'choose where client folders are kept')
+    const actor = requireRole(ctx.actor, 'partner', FILE_LOCATION_STEPS.choose)
     const token = tokenOf(req)
     const paths = placePaths()
     if (!paths) throw new UserFacingError('unavailable', 'AETERNA CRM’s data folder isn’t ready yet. Try again in a moment.')
@@ -184,7 +184,7 @@ export function registerFilesHandlers(): void {
 
   handle('fileLocation.connect', async (req, ctx): Promise<FileLocation | FileLocationToConfirm | null> => {
     requireClientFolders()
-    const actor = requireRole(ctx.actor, 'manager', 'connect this PC to the client folders')
+    const actor = requireRole(ctx.actor, 'manager', FILE_LOCATION_STEPS.connect)
     const token = tokenOf(req)
     // Saying that a folder with no marker is the practice's own is a partner's call, settled before anything is looked at.
     if (token) requireRole(actor, 'partner', 'confirm that a folder holds the practice’s client folders')

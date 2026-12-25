@@ -12,7 +12,7 @@
 import type { ReactNode } from 'react'
 import { FolderInput, FolderOpen, Link2, RefreshCw } from 'lucide-react'
 import type { FileLocationMismatch, FileScanSummary } from '@shared/contracts/files'
-import { FILE_SCAN_CAUSE_LABELS } from '@shared/domain/files'
+import { FILE_LOCATION_STEPS, FILE_SCAN_CAUSE_LABELS } from '@shared/domain/files'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
 import { Fact, FormProblem, GlassBadge, GlassButton, GlassPanel, type BadgeTone } from '@renderer/components/ui'
@@ -130,7 +130,7 @@ export function ClientFoldersSectionView(p: ClientFoldersSectionReady): JSX.Elem
         description="Files in the client folders are plain files: anyone who can open the folder can read them, with or without AETERNA CRM. Identity documents, and any file you seal, stay encrypted in the app."
       >
         <div className="flex flex-col gap-3">
-          {(p.canChoose || p.canConnect) && <ReadOnlyNote what={p.canChoose ? 'choose where client folders are kept' : 'connect this PC to the client folders'} />}
+          {(p.canChoose || p.canConnect) && <ReadOnlyNote what={p.canChoose ? FILE_LOCATION_STEPS.choose : FILE_LOCATION_STEPS.connect} />}
           <p className="text-[13px] leading-5 text-fg" data-testid="client-folders-words">
             {s.words}
             {p.place === 'mismatch' && p.mismatch && ` ${MISMATCH[p.mismatch]}`}
