@@ -23,6 +23,7 @@ import type { FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
+import { thisComputer } from '../app/lease'
 import { dataPaths, type DataPaths } from '../app/paths'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
@@ -78,7 +79,7 @@ async function locationFor(db: Db, actor: Actor): Promise<FileLocation> {
   }
 }
 
-/** What a screen may send when a place is chosen: nothing, or `confirmOwn`. Anything else, a path above all, is refused. */
+/** What a screen may send when a place is chosen or connected: nothing, or `confirmOwn`. Anything else, a path above all, is refused. */
 function chooseInput(req: unknown): Required<ChooseFileLocationInput> {
   if (req === undefined || req === null) return { confirmOwn: false }
   if (typeof req !== 'object' || Array.isArray(req)) throw invalid('The folder is chosen in the window AETERNA CRM shows, so nothing else is sent with it.')
@@ -135,5 +136,66 @@ export function registerFilesHandlers(): void {
     writePcPath(paths.pcFolder, id, checked.path, ctx.now())
     ctx.log.info('The place for client folders was chosen.')
     return locationFor(ctx.db, actor)
+  })
+
+  handle('fileLocation.connect', async (req, ctx): Promise<FileLocation | null> => {
+    requireClientFolders()
+    const actor = requireRole(ctx.actor, 'manager', 'connect this PC to the client folders')
+    const { confirmOwn } = chooseInput(req)
+    // Saying that a folder with no marker is the practice's own is a partner's call, settled before the dialog is asked.
+    if (confirmOwn) requireRole(actor, 'partner', 'confirm that a folder holds the practice’s client folders')
+    const paths = placePaths()
+    if (!paths) throw new UserFacingError('unavailable', 'AETERNA CRM’s data folder isn’t ready yet. Try again in a moment.')
+    const practice = practiceLocation(ctx.db)
+    if (!practice) throw conflict('The client folders have no place yet. A partner chooses it first.')
+    const { pcFolder } = paths
+    if (!pcFolder) throw conflict('This PC has no folder of its own to remember the place in, so it can’t be connected.')
+
+    const folder = await backupPlatform().chooseFolder('Choose the folder that holds the practice’s client folders')
+    if (!folder) return null
+    const checked = await checkLocation(folder, paths, { practiceId: practice.id, confirmedOwn: confirmOwn })
+    if (!checked.ok) {
+      if (checked.reason !== 'not_empty') throw conflict(checked.message)
+      // Things in it and no marker of this practice: only a partner's confirmation takes it.
+      throw conflict('That folder isn’t marked as this practice’s client folders. If it does hold them, a partner can confirm that and connect it.', 'confirmOwn')
+    }
+    // The place already has folders somewhere, so an empty folder is never it, whatever was confirmed.
+    if (checked.marker === 'none' && checked.empty) {
+      throw conflict('That folder is empty, so it isn’t where the practice’s client folders are. Choose the folder that holds them.')
+    }
+
+    // A folder that lost its marker gets it back first; then the record and this PC's path together. A failure leaves things as they were.
+    const adopted = checked.marker === 'none'
+    const pc = thisComputer().pc
+    if (adopted) await writeMarker(checked.path, practice.id)
+    try {
+      ctx.db.transaction(() => {
+        recordChange(
+          ctx.db,
+          actor,
+          adopted
+            ? { action: 'files.location.adopt', entity: 'file_location', entityId: practice.id, summary: 'Confirmed a folder that had lost its marker as the practice’s client folders', after: { id: practice.id, pc } }
+            : { action: 'files.location.connect', entity: 'file_location', entityId: practice.id, summary: 'Connected a PC to the client folders', after: { id: practice.id, pc } },
+          ctx.now()
+        )
+        writePcPath(pcFolder, practice.id, checked.path, ctx.now())
+      })()
+    } catch (err) {
+      if (adopted) rmSync(markerFile(checked.path), { force: true })
+      throw err
+    }
+    ctx.log.info(adopted ? 'A folder that had lost its marker was confirmed as the client folders, and this PC was connected to it.' : 'This PC was connected to the client folders.')
+    return locationFor(ctx.db, actor)
+  })
+
+  handle('fileLocation.open', async (_req, ctx) => {
+    requireClientFolders()
+    requireRole(ctx.actor, 'manager', 'open the client folders')
+    const found = await locationState(ctx.db, { pcFolder: placePaths()?.pcFolder })
+    if (found.state !== 'ready') throw conflict('The client folders can’t be opened from this PC just now. Settings → Client folders says why.')
+    // The system's own words may hold the path, so they are neither passed on nor logged.
+    const problem = await backupPlatform().openPath(found.path)
+    if (problem) throw new UserFacingError('unavailable', 'The client folders couldn’t be opened in a window on this PC.')
+    return { opened: true as const }
   })
 }

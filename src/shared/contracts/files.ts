@@ -85,6 +85,18 @@ export interface ChooseFileLocationInput {
   confirmOwn?: boolean
 }
 
+/** Pointing this PC at the place the practice already has. The folder comes from the dialog the main process shows, never from a screen. */
+export interface ConnectFileLocationInput {
+  /**
+   * A partner has confirmed that the folder holds this practice's own client
+   * folders although it has lost its marker (a marker is a small file a person
+   * can leave behind when copying the folders to a new drive). The marker is
+   * then written again. Without it, only a folder that carries the practice's
+   * marker is taken.
+   */
+  confirmOwn?: boolean
+}
+
 export interface FilesContract {
   /** Where the client-folders place stands on this PC. Answers `off` while client folders are switched off. */
   'fileLocation.get': ChannelSpec<void, FileLocation>
@@ -93,9 +105,21 @@ export interface FilesContract {
    * (08 §5.1). Shows the folder dialog; null when the person cancelled it.
    */
   'fileLocation.choose': ChannelSpec<ChooseFileLocationInput | void, FileLocation | null>
+  /**
+   * A manager or a partner points this PC at the place the practice already
+   * has: a second PC, or the first after the folder was moved (08 §5.1).
+   * Shows the folder dialog; null when the person cancelled it. A folder with
+   * things in it and no marker of this practice is refused with the field
+   * `confirmOwn`, which only a partner may then send.
+   */
+  'fileLocation.connect': ChannelSpec<ConnectFileLocationInput | void, FileLocation | null>
+  /** Opens the place's own folder in File Explorer or Finder, for a manager or a partner, when this PC is connected to it. Takes no path. */
+  'fileLocation.open': ChannelSpec<void, { opened: true }>
 }
 
 export const filesChannels = {
   'fileLocation.get': { kind: 'read' },
-  'fileLocation.choose': { kind: 'write' }
+  'fileLocation.choose': { kind: 'write' },
+  'fileLocation.connect': { kind: 'write' },
+  'fileLocation.open': { kind: 'read' }
 } as const satisfies ChannelTable<FilesContract>
