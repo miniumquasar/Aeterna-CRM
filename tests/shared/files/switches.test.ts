@@ -1,0 +1,86 @@
+/**
+ * The switches of Phase 11 (src/shared/files-and-messages.ts): each stage's
+ * behaviour merges switched off, and only its own switch-on task turns it on
+ * (docs/06_Plan.md, block 11B: P11.71 for `clientFolders`). Then the one
+ * argument by which the main process tells the page's process which are on.
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  CLIENT_FOLDERS_OVERRIDE,
+  FILES_AND_MESSAGES,
+  SWITCH_NAMES,
+  SWITCHES_ARGUMENT,
+  switchesArgument,
+  switchesFromArguments,
+  type FilesAndMessagesSwitches
+} from '@shared/files-and-messages'
+
+describe('the switches for client files, messages and onboarding', () => {
+  it('keeps client folders off until their switch-on task', () => {
+    expect(FILES_AND_MESSAGES.clientFolders).toBe(false)
+  })
+
+  it('names every switch, and only those', () => {
+    const expected: Record<keyof FilesAndMessagesSwitches, boolean> = { clientFolders: false }
+    expect(FILES_AND_MESSAGES).toEqual(expected)
+  })
+
+  it('cannot be changed while the app runs', () => {
+    expect(Object.isFrozen(FILES_AND_MESSAGES)).toBe(true)
+    expect(() => {
+      ;(FILES_AND_MESSAGES as { clientFolders: boolean }).clientFolders = true
+    }).toThrow(TypeError)
+    expect(FILES_AND_MESSAGES.clientFolders).toBe(false)
+  })
+})
+
+describe('the argument that tells the page which switches are on', () => {
+  const ON: FilesAndMessagesSwitches = { clientFolders: true }
+  const OFF: FilesAndMessagesSwitches = { clientFolders: false }
+  /** What a page's process is started with, before the app's own argument. */
+  const CHROMIUM = ['/opt/AETERNA CRM/aeterna-crm', '--type=renderer', '--enable-sandbox', '--lang=en-GB']
+
+  it('names every switch once, and nothing else', () => {
+    expect([...SWITCH_NAMES].sort()).toEqual(Object.keys(FILES_AND_MESSAGES).sort())
+    expect(new Set(SWITCH_NAMES).size).toBe(SWITCH_NAMES.length)
+  })
+
+  it('holds the names that are on, and nothing after the = when none is', () => {
+    expect(switchesArgument(ON)).toBe('--aeterna-switches=clientFolders')
+    expect(switchesArgument(OFF)).toBe('--aeterna-switches=')
+    expect(switchesArgument(FILES_AND_MESSAGES)).toBe(SWITCHES_ARGUMENT)
+  })
+
+  it('is read back as the switches it was written from', () => {
+    for (const switches of [ON, OFF]) {
+      expect(switchesFromArguments([...CHROMIUM, switchesArgument(switches)])).toEqual(switches)
+    }
+  })
+
+  it('reads every switch off when the argument is not there', () => {
+    expect(switchesFromArguments(CHROMIUM)).toEqual(OFF)
+    expect(switchesFromArguments([])).toEqual(OFF)
+  })
+
+  it('goes by the last such argument, which is the one the app adds', () => {
+    expect(switchesFromArguments([...CHROMIUM, '--aeterna-switches=clientFolders', '--aeterna-switches='])).toEqual(OFF)
+    expect(switchesFromArguments([...CHROMIUM, '--aeterna-switches=', '--aeterna-switches=clientFolders'])).toEqual(ON)
+  })
+
+  it('ignores a name it does not know, a different case, and anything that only looks like the argument', () => {
+    expect(switchesFromArguments(['--aeterna-switches=everything,clientfolders,CLIENTFOLDERS'])).toEqual(OFF)
+    expect(switchesFromArguments(['--aeterna-switches=nothing, clientFolders ,'])).toEqual(ON)
+    expect(switchesFromArguments(['--aeterna-switches', 'clientFolders', '-aeterna-switches=clientFolders', 'x--aeterna-switches=clientFolders'])).toEqual(OFF)
+    expect(switchesFromArguments(['--aeterna-switches=__proto__,constructor,toString'])).toEqual(OFF)
+  })
+
+  it('gives switches that cannot be changed', () => {
+    const read = switchesFromArguments(['--aeterna-switches=clientFolders'])
+    expect(Object.isFrozen(read)).toBe(true)
+    expect(Object.keys(read)).toEqual(['clientFolders'])
+  })
+
+  it('names the source-only override the main process and a registry under Node both read', () => {
+    expect(CLIENT_FOLDERS_OVERRIDE).toBe('AETERNA_CLIENT_FOLDERS')
+  })
+})

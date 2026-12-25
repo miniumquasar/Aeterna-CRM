@@ -6,7 +6,9 @@
  *  - navigation away from the app's own page and every new window refused;
  *    a link opens in the OS only when it is on the allow-list
  *    (external-links.ts);
- *  - backgroundColor from the saved theme, so there is no white flash.
+ *  - backgroundColor from the saved theme, so there is no white flash;
+ *  - one argument added to the page's own process, naming the Phase 11
+ *    switches that are on (mainWindowWebPreferences), which the preload reads.
  *
  * Title bar: the window has no native title bar ('hidden'); the renderer
  * draws its own (components/layout/TitleBar.tsx) and marks it as the drag
@@ -24,6 +26,7 @@
 import { BrowserWindow, dialog, net, shell } from 'electron'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { switchesArgument, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { PRODUCT_NAME } from '@shared/product'
 import type { WindowColours } from '../preferences/appearance'
 import { plainPageHtml } from '../startup/error-window'
@@ -41,6 +44,8 @@ export interface MainWindowOptions {
   rendererFile: string
   colours: WindowColours
   isPackaged: boolean
+  /** The Phase 11 switches this run goes by; the page is told which are on. */
+  switches: FilesAndMessagesSwitches
   log: Logger
   /** Called with the webContents id once the page has gone (its session ends). */
   onPageGone?: (webContentsId: number) => void
@@ -321,6 +326,32 @@ export function openExternalIfAllowed(url: string, log: Logger): void {
   }
 }
 
+/**
+ * The main window's page settings: locked down as the head of this file says,
+ * with one argument for the page's own process that names the Phase 11
+ * switches that are on (switchesArgument(), src/shared/files-and-messages.ts).
+ * The preload reads it into `info.switches`, so the page shows a block's
+ * screens exactly when the main process serves them. It tells the page what
+ * to show and opens nothing: every channel of a block whose switch is off is
+ * refused in the main process, whatever a page was told.
+ */
+export function mainWindowWebPreferences(o: Pick<MainWindowOptions, 'preloadPath' | 'isPackaged' | 'switches'>): Electron.WebPreferences {
+  return {
+    preload: o.preloadPath,
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+    nodeIntegrationInWorker: false,
+    webSecurity: true,
+    allowRunningInsecureContent: false,
+    webviewTag: false,
+    navigateOnDragDrop: false,
+    spellcheck: true,
+    devTools: !o.isPackaged,
+    additionalArguments: [switchesArgument(o.switches)]
+  }
+}
+
 export function createMainWindow(o: MainWindowOptions): BrowserWindow {
   appPage = appPageFor(o)
   const mac = process.platform === 'darwin'
@@ -337,19 +368,7 @@ export function createMainWindow(o: MainWindowOptions): BrowserWindow {
     ...(mac
       ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 12 } }
       : { titleBarStyle: 'hidden' as const, titleBarOverlay: overlayFor(o.colours) }),
-    webPreferences: {
-      preload: o.preloadPath,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      nodeIntegrationInWorker: false,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      webviewTag: false,
-      navigateOnDragDrop: false,
-      spellcheck: true,
-      devTools: !o.isPackaged
-    }
+    webPreferences: mainWindowWebPreferences(o)
   })
   mainWindow = win
   const wc = win.webContents

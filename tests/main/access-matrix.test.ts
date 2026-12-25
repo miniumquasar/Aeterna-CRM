@@ -400,6 +400,8 @@ const ACCESS = {
   'hmrcSandbox.answerInvitation': 'no client data',
   'hmrcSandbox.scenario': 'no client data',
   'hmrcSandbox.setScenario': 'no client data',
+  // files (block 11B): the place the practice's client folders are kept, never a client's record
+  'fileLocation.get': 'no client data', // whether client folders can be used on this PC
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
 /**

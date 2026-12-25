@@ -1176,7 +1176,7 @@ describe("the shape of new instants in integrations", () => {
     migrate(before, upTo("1199_end"));
     const older = new Set(tableNames(before));
     const db = openMemoryDatabase();
-    migrate(db, MIGRATIONS);
+    migrate(db, upTo("1299_end")); // this range alone: a higher domain's tables are its own tests'
     const made = tableNames(db).filter(
       (t) => !older.has(t) && instantColumns(db, t).length > 0,
     );

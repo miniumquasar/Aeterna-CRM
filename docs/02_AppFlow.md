@@ -1119,7 +1119,7 @@ stateDiagram-v2
 
 ### 12.2 Settings → Client folders (target)
 
-Block 11B (08 §5.1, §5.2, §5.6); P11.12 to P11.16a and P11.28. The section is listed only while the `clientFolders` switch is on, after *Backups*. Above its buttons it says: files in the client folders are plain files that anyone who can open the folder can read; identity documents and files you seal stay encrypted in the app.
+Block 11B (08 §5.1, §5.2, §5.6); P11.12 to P11.16a and P11.28. Current since P11.8aa: `fileLocation.get` (read, staff; `src/main/ipc/files.ts`), which answers `off` while the switch is off and `unset` while it is on; no screen calls it yet. The rest is target. The section is listed only while the `clientFolders` switch is on, after *Backups*. Above its buttons it says: files in the client folders are plain files that anyone who can open the folder can read; identity documents and files you seal stay encrypted in the app.
 
 | State (`fileLocation.get`) | Shown | Action | Status |
 |---|---|---|---|

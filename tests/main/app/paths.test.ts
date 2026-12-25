@@ -429,3 +429,34 @@ describe("a network folder's logs and crash reports stay on this PC, with the ne
     expect(readdirSync(join(scratch, 'pc')).sort()).toEqual([PC_KEYS_FOLDER, 'logs'])
   })
 })
+
+describe("this PC's folder in the data paths (P11.10)", () => {
+  const pcFolder = join('/pc', 'AETERNA CRM')
+  const share = '\\\\office-nas\\practice\\AETERNA CRM'
+
+  it('is the folder the paths were built with, for a local root and a network one, with the switch on or off', () => {
+    for (const networkFolders of [true, false, undefined]) {
+      expect(dataPathsFor('C:\\Data', windows(), { networkFolders, pcFolder }).pcFolder).toBe(pcFolder)
+      expect(dataPathsFor(share, windows(), { networkFolders, pcFolder }).pcFolder).toBe(pcFolder)
+      expect(dataPathsFor('/data', undefined, { networkFolders, pcFolder }).pcFolder).toBe(pcFolder)
+    }
+  })
+
+  it('is absent when none was given, or a blank one', () => {
+    for (const options of [undefined, {}, { networkFolders: false }, { pcFolder: '' }, { pcFolder: '   ' }]) {
+      const paths = dataPathsFor('/data', undefined, options)
+      expect(paths.pcFolder).toBeUndefined()
+      expect('pcFolder' in paths).toBe(false)
+    }
+  })
+
+  it('changes nothing else about the paths', () => {
+    const { pcFolder: named, ...rest } = dataPathsFor('/data', undefined, { pcFolder })
+    expect(named).toBe(pcFolder)
+    expect(rest).toStrictEqual(dataPathsFor('/data'))
+    const { pcFolder: onShare, ...shared } = dataPathsFor(share, windows(), { networkFolders: true, pcFolder })
+    expect(onShare).toBe(pcFolder)
+    expect(shared).toMatchObject({ kind: 'network', database: join(share, DATABASE_FILE), logs: join(pcFolder, 'logs') })
+    expect(Object.keys(shared).sort()).toEqual(Object.keys(dataPathsFor('/data')).sort())
+  })
+})
