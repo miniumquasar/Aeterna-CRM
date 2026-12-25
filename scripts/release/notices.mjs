@@ -95,27 +95,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.`
  * Packages whose package.json gives no licence npm can read (the SBOM records none for them), settled by hand: by
  * name and version, so a new version is looked at again. `read` is where the licence was read (in node_modules, and
  * npm's registry); `says` is the sentence the notices give; `standard` names the standard text to give, if any.
+ *
+ * Empty since P11.2b (25 Dec 2026). The two packages it settled, buffers@0.1.1 (no licence stated) and chainsaw@0.1.0
+ * ("MIT/X11"), came only through exceljs's nested unzipper 0.10.14 (exceljs → unzipper → binary), which P11.2's pin on
+ * unzipper 0.12.5 took out of the tree. The table names only packages that are shipped: an entry goes when its package
+ * does, and tests/main/release/notices.test.ts holds it to package-lock.json.
  * @type {Record<string, Settled>}
  */
-export const SETTLED = {
-  // exceljs → unzipper → binary → buffers. Read on 6 Dec 2026.
-  'buffers@0.1.1': {
-    licence: 'NONE',
-    read:
-      'node_modules/buffers: package.json has no "license" or "licenses" field, README.markdown names no licence, and the package has no other file ' +
-      'that does; npm view buffers license gives nothing for any of its six versions (0.1.1, the last, published in 2011)',
-    says: 'The package states no licence: it ships no licence file, and neither its package.json nor its README names one.'
-  },
-  // exceljs → unzipper → binary → chainsaw. Read on 6 Dec 2026.
-  'chainsaw@0.1.0': {
-    licence: 'MIT',
-    read:
-      'node_modules/chainsaw/package.json: "license": "MIT/X11", the name npm packages of its day gave the MIT licence (not an SPDX id, so npm ' +
-      'records none); its README.markdown names no licence, and binary@0.3.0, by the same author, which depends on it, says "MIT"',
-    says: 'The package ships no licence file; its package.json names the licence "MIT/X11", the MIT licence. The text below is the standard MIT text, with the copyright line taken from its author field.',
-    standard: 'MIT'
-  }
-}
+export const SETTLED = {}
 
 /** sha2.c's own notice (Olivier Gay, BSD-3-Clause), as better-sqlite3-multiple-ciphers' deps/sqlite3/sqlite3.c gives it. */
 export const SHA2_NOTICE = [
@@ -265,10 +252,11 @@ function standardTexts(id, expression, pkg) {
  * Throws, naming it, when it can't be given one.
  * @param {string} id `name@version`
  * @param {string} dir the package's folder
+ * @param {Record<string, Settled>} [settled] the table of settled packages, SETTLED unless given (a test's own)
  * @returns {Notice}
  */
-export function noticeOf(id, dir) {
-  const own = ownNotice(id, dir)
+export function noticeOf(id, dir, settled = SETTLED) {
+  const own = ownNotice(id, dir, settled)
   const built = BUILT_IN[id]
   return built ? { ...own, says: `${own.says} ${built.says}`, built: built.parts } : own
 }
@@ -277,9 +265,10 @@ export function noticeOf(id, dir) {
  * A component's notice for its own code. Throws, naming it, when it can't be given one.
  * @param {string} id `name@version`
  * @param {string} dir the package's folder
+ * @param {Record<string, Settled>} settled the table of settled packages
  * @returns {Notice}
  */
-function ownNotice(id, dir) {
+function ownNotice(id, dir, settled) {
   /** @type {Manifest} */
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   const { name, version } = pkg
@@ -287,8 +276,8 @@ function ownNotice(id, dir) {
   if (name === 'electron') {
     return { name, version, licence: declared ?? 'MIT', says: `Electron's own licence is in ${ELECTRON_FILES[0]}, and the notices for Chromium, which Electron is built on, are in ${ELECTRON_FILES[1]}, both in this folder.`, texts: [] }
   }
-  const settled = SETTLED[id]
-  if (settled) return { name, version, licence: settled.licence, says: settled.says, texts: settled.standard ? standardTexts(id, settled.standard, pkg) : [] }
+  const entry = settled[id]
+  if (entry) return { name, version, licence: entry.licence, says: entry.says, texts: entry.standard ? standardTexts(id, entry.standard, pkg) : [] }
   const files = licenceFiles(dir)
   if (files.length > 0) {
     const which = files.length === 1 ? `its own ${files[0]}` : `its own ${files.slice(0, -1).join(', ')} and ${files[files.length - 1]}`
@@ -391,9 +380,10 @@ export function noticesText(notices, product) {
  * @param {string} folder the folder the app is installed from, which holds Electron's two files
  * @param {string} asarPath
  * @param {string} [root] the project folder, this repository unless given
+ * @param {Record<string, Settled>} [settled] the table of settled packages, SETTLED unless given (a test's own)
  * @returns {{ file: string, count: number }}
  */
-export function writeNotices(folder, asarPath, root = ROOT) {
+export function writeNotices(folder, asarPath, root = ROOT, settled = SETTLED) {
   const missingFiles = ELECTRON_FILES.filter((f) => !existsSync(join(folder, f)))
   if (missingFiles.length > 0) throw new Error(`${folder} has no ${missingFiles.join(' or ')}, which the notices point at`)
   const { packed, electron, bundled } = shippedPackages(asarPath, root)
@@ -414,7 +404,7 @@ export function writeNotices(folder, asarPath, root = ROOT) {
       continue
     }
     try {
-      notices.push(noticeOf(id, dir))
+      notices.push(noticeOf(id, dir, settled))
     } catch (err) {
       problems.push(err instanceof Error ? err.message : String(err))
     }

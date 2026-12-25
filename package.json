@@ -76,5 +76,10 @@
     "vite": "7.3.8",
     "vitest": "5.1.0",
     "zustand": "5.0.15"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5"
+    }
   }
 }
