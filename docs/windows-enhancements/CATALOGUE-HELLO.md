@@ -68,7 +68,7 @@ With a practice setting switched on, someone busy in a spreadsheet, email or HMR
 
 ### W-140 Merge the decided key and scratch-data fix
 
-**Needs your ruling** · every supported PC · changes what every Windows user sees · small job · confidence high · on the Mac: M-039, M-036
+**Needs your ruling** · every supported PC · changes what every Windows user sees · small job · confidence high · on the Mac: M-039, M-036 · planned as P11.5 (merged on 25 Dec 2026, pass 370)
 
 The key that opens the practice's data is never written to disk unprotected, and the database's scratch data stays in memory instead of a temporary file; on a PC where Windows cannot protect the key, the app stops with an explanation instead.
 

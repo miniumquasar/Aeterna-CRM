@@ -974,6 +974,30 @@ Every interactive component must support the states below. "Current" columns say
 
 Seven files render their own `<table>`: the chart kit's `FiguresTable` and `HeatTable` (`screens/forecast/charts/Charts.tsx`), `ForecastScreen.tsx`, `ReportsScreen.tsx`, `home/DeadlinesChart.tsx`, `calendar/CalendarScreen.tsx`, `security/AuditLogTab.tsx`, `companies-house/UpdateFromCompaniesHouseDialogView.tsx`. This document does not verify that each has a caption, header scopes, tabular figures and density behaviour, except the last: since P3.130 and P3.130a, Update the client from Companies House draws its comparison in its presenter, with a screen-reader caption, `scope="col"` on each heading, `tabular` on the `<table>` and `h-row` rows with GlassTable's vertical cell padding (a tick box only on the fields that differ keeps it a plain table). **Target:** each either uses `GlassTable` or meets the same checklist (listed with GAP-UI-07).
 
+### 7.6 Client files (target)
+
+Block 11B (08 §5; `02_AppFlow.md` §11.4, §11.17, §12.2, §13.12). Nothing here is in the code yet; P11.69 turns each line into *current* with its file. Every screen follows §7.1: a hook holds the calls, a view draws them, and the view calls nothing (`tests/renderer/presenter-ratchet.test.ts` stays at 0).
+
+| Piece | Files (`src/renderer/src/screens/files/` unless said) | Built from | Notes |
+|---|---|---|---|
+| The client file's Files tab | `ClientFilesTab.tsx`, `useClientFilesTab.ts`, `ClientFilesTabView.tsx` | `GlassTable`, `SearchInput`, `Segmented` (Group by), `GlassButton`, `EmptyState`, `Loading`, `ClientProblem` | Takes the Documents tab's place under the same id. Columns: name, folder, tags, size, modified, added by. A sealed file shows a lock and the word "Sealed", never the icon alone |
+| The Files list | `FilesTab.tsx`, `useFilesTab.ts`, `FilesTabView.tsx`; `screens/clients/ClientsTabsView.tsx` (the strip) | `Tabs`, `GlassTable`, `SearchInput`, `Select`, `DateInput` | A tab of Clients, so the sidebar stays at 16 entries (OD-67) |
+| The file dialog | `FileDialog.tsx`, `useFileDialog.ts`, `FileDialogView.tsx` | `Dialog`, `TextInput`, `TextArea`, `Select`, `WriteButton` | Enter saves, Escape closes, focus returns to the row |
+| The tag picker | `TagPicker.tsx`, `useTagPicker.ts`, `TagPickerView.tsx` | `Checkbox` (with its mixed state), `SearchInput`, `GlassBadge`, `RadioCards` (the colour) | Arrows move, Space ticks, Enter applies |
+| The seal dialogs | `SealDialog.tsx`, `useSealDialog.ts`, `SealDialogView.tsx` | `Dialog`, `Select`, `Confirm` | Each says in one sentence what it does to the file |
+| Settings → Client folders | `screens/settings/ClientFoldersSection.tsx`, `useClientFoldersSection.ts`, `ClientFoldersSectionView.tsx` | `GlassPanel`, `GlassButton`, `LoadProblem` | The path is shown to managers and partners only |
+| Pure list rules | `filesState.ts` | — | Filter, sort and group, tested on their own |
+
+Rules for these screens:
+
+- **A tag** is a `GlassBadge` in one of the six tones of `tones.ts` (`neutral`, `accent`, `success`, `warning`, `danger`, `info`), with its name in text. The tone is the tag's colour in the database, so a tag is readable in every palette, in Day and in Night (§2.7, §2.9), and is never told from another by colour alone.
+- **A file's state** is said in words: "Sealed", "Missing since 12 Dec 2026", "Copy" (the same content is filed elsewhere). An icon only accompanies the word.
+- **Sizes and dates** use `lib/format.ts`, with tabular figures (§4.5). A size is "1.2 MB"; a date follows §9.
+- **Dropping** shows one drop area over the table, "Drop to add to {sub-folder}", with a dashed outline in the accent text colour; the same action is always available from **Add files**, so nothing needs a pointer.
+- **Many at once.** Ticked rows show a bar above the table, "3 files chosen", with the actions; **Untick all** is beside it. The bar is announced to screen readers when it appears (`aria-live="polite"`).
+- **Wording.** "Show in folder" and "Open the folder", as today, on every platform. Buttons say what they do: **Add files**, **Seal**, **Unseal**, **Scan now**, **Make the folder**. An error says what happened and what to do next.
+- **Motion.** A row added or changed by a scan appears without animation; Reduce motion changes nothing here.
+
 ---
 
 ## 8. Accessibility

@@ -187,6 +187,8 @@ Registered by each domain with `registerJob()` (`src/main/jobs.ts`); never run i
 | `integrations.companiesHouse` | watch start/stop | `companiesHouse.changed`, `companiesHouse.checkProgressed` | `src/main/ipc/integrations.ts` |
 | `appearance.osTheme` | OS event | `appearance.osChanged`; recolours the window, from the appearance last read or saved while the database can't be read (07 §53.6) | `src/main/ipc/appearance.ts` |
 
+**Target (block 11B, P11.26 and P11.27; behind `clientFolders`).** Two jobs of the files domain, registered only with the switch on: `files.scan` (45 s after start-up, then every 60 min: makes and adopts the client folders, matches what is on the disk to the index and records the run; skipped while the client-folders place is not ready) and `files.watch` (listens for changes on a local disk and scans the folders that changed; not started on a network share). Each emits `files.changed`.
+
 Not a job, but HMRC's at start: before any job starts, a VAT return still `sending` (cut off by a crash, or brought back by a restore) is marked `unknown` and never re-posted; the start-up log says how many (`markSendingReturnsUnknown`, `src/main/index.ts:153`; 07 §28). *Refresh from HMRC* on a client file is the sync's one-client look, at most every 5 minutes per client, read from the ledger so a second PC or a restart keeps the limit (`refreshClient`, `schedule.ts`; channel `hmrcSync.refreshClient`).
 
 ---
@@ -724,6 +726,17 @@ Each table follows one pattern. "Loading / Empty / Error" quote the headline exa
 | Empty | No clients at all: staff "No clients are yours yet"; others "No clients yet" with **Add a client**, **Paste a list**, **Import the workbook** (partners who can import). List empty: "No clients match" / "No former clients" / "No current clients" | current |
 | Error | `LoadProblem` "The client list couldn’t be loaded" with Try again | current |
 
+**Target (block 11B, P11.57 to P11.59a; behind `clientFolders`).** With the switch on, the screen has a tab strip under its title, *Clients* and *Files*; `tab: 'files'` in the route shows the Files list and anything else the client list as above. With the switch off there is no strip.
+
+| Aspect (the Files tab) | Detail | Status |
+|---|---|---|
+| Channels | `files.search` (pages of 50, staff: their own clients' files), `fileTags.list`, `files.open`, `files.show`, `files.tag`, `files.seal`; event `files.changed` | target |
+| Actions | Search as you type (sent 300 ms after the last key); filters for tags, type, date and state (present, sealed, missing); column sort; **Previous** / **Next**; tick rows for **Tags** and **Seal** | target |
+| Transitions | A row's client → `clientFile { clientId, tab: 'documents' }` | target |
+| Loading | Table `loading` | target |
+| Empty | "No files match"; with no place chosen, "Client folders have no place yet" (partners: **Open Settings** → `settings { section: 'clientFolders' }`) | target |
+| Error | `LoadProblem` "The files couldn't be loaded" with Try again | target |
+
 ### 11.5 `communications` — Communications
 
 | Aspect | Detail | Status |
@@ -918,6 +931,19 @@ Every tab uses `ClientProblem` (`screens/clients/kit/ui.tsx`) for errors: `not_f
 | `issues` | `issues.list { clientId }` | "Loading the issues…" | "No data issues for this client" | "The issues" | — |
 | `hmrc` | `hmrcAgent.authorisation`, `hmrcAgent.refresh`, `.cancel`, `.deauthorise`; `hmrcSync.identity`, `.confirmIdentity`, `.chooseVatFiler`, `.suggestions`, `.applySuggestion`; `hmrcVat.client`; `hmrcPay.journeys`, `.start`, `.check`; `hmrcItsa.client`; the two dialogs (§13.6, §13.7); events `hmrcConnection.changed`, `hmrcData.changed` | One per card: "Reading the client’s HMRC record…", "Reading the business HMRC returns…", "Reading what HMRC’s record suggests…", "Reading the client’s VAT periods…", "…VAT account…", "…VAT penalties…", "Reading the client’s Income Tax…" | "Not connected to HMRC", "Not authorised", "No business name from HMRC yet", "Nothing to suggest", "No VAT periods yet", "Nothing owed on record", "No penalties on record", "No businesses on record", "No quarterly updates or tax return yet", "No estimate yet" | Each card's own `LoadProblem` ("The client’s HMRC record couldn’t be read", …) with Try again | `settings { section: 'hmrc' }` (**Open Settings → HMRC**, managers and partners); HMRC's payment page in the browser (**Pay now**) — §11.17a |
 
+The `documents` tab's target change (block 11B, 08 §5; P11.49 to P11.62; behind `clientFolders`): with the switch on the tab is titled **Files** and draws `ClientFilesTab` (`screens/files/`), under the same id, so every link to it still works. With the switch off it is the Documents tab above, unchanged. None of this is in the code yet.
+
+| Aspect (the Files tab) | Detail | Status |
+|---|---|---|
+| Channels | `files.list`, `files.add`, `files.paste`, the bridge's `addDropped` (`files.addDropped`), `files.open`, `files.show`, `files.openFolder`, `files.makeFolder`, `files.update`, `files.move`, `files.tag`, `files.seal`, `files.unseal`, `files.forget`; `fileTags.list`, `fileTags.save`; for a sealed file `documents.open`, `documents.update`, `documents.delete`; event `files.changed` | target |
+| Actions | **Add files** (to a sub-folder, or *Identity document (sealed)*), **Paste** (Ctrl+V), drop files on the tab, **Open the folder**; a row's **Open**, **Show in folder**, **Tags**, **Change** (name, note, folder, another client), **Seal** or **Unseal** (managers and partners); search as you type, column sort, **Group by** folder, tag, type or month; tick rows for **Tags**, **Move**, **Seal**, **Unseal** | target |
+| Loading | "Loading the files…" | target |
+| States | Client folders have no place yet (partners: **Open Settings**); this PC isn't connected to the place (managers and partners: **Open Settings**); the place can't be reached (**Try again**); the client's folder isn't made yet, or is missing (**Make the folder**); "No files yet" (**Add files**) | target |
+| Missing files | Listed last under *Missing from the folder*, each with who added it, when, and when it went missing; **Forget** for partners | target |
+| Notices | After an add: what was added, what was skipped and why, and "Already filed here as …" or "Already filed under another client" | target |
+| Error | `ClientProblem` "The files" | target |
+| Transitions | Opens files in their own program where they are; a sealed file as a read-only copy | target |
+
 The `deadlines` tab's target additions (07 §30.5, §36.3, §36.5–§36.7; C15.12, C15.16, C15.24, C15.30, C15.30a): the open card in two groups, *Due within 12 months* and *Later: periods under way*, each with a count; **Add a deadline** (§13.8); **Stop deadlines…** (managers, §13.9) and the banner "Deadlines stopped from {date}" (or, for a winding-down client without a date, "Add the date it stopped (Stop deadlines…)"); "{n} open deadlines are hidden because {client} is a former client"; the **Accounting periods** card with **Change the accounting period…** (managers, §13.10); the Historic periods card (P5.12). None of these is in the code yet.
 
 `recordId` on the tab (a data issue's way to its record, P5.35; `issueTarget` gives it for an import finding it traces to its CRM row): the `references` tab draws the further reference with that id with the focus tint and bar (`aria-current`) and brings it into view (`GlassTable` `highlightKey`, P5.35a); the `deadlines` tab opens the dialog of the client's deadline with that id (open, historic, or filed and not needed) once the deadlines have come, and closing it takes `recordId` out of the route, replaced, so Back doesn't reopen it; a deadline opened from a row opens as before (P5.35aa). A `recordId` naming none of the tab's records, one on another client's file, and every tab that can't open a record, ignores it.
@@ -1055,6 +1081,7 @@ The full table (Tiles, Actions, Transitions, assurance copy) is `docs/07_Onboard
 | `companiesHouse` | Companies House | manager | `companiesHouse.settings`, `companiesHouse.status`, `companiesHouse.testKey`, `companiesHouse.saveSettings`, `companiesHouse.checkNow`; events `companiesHouse.changed`, `companiesHouse.checkProgressed` | "Reading the Companies House settings…" | — | "The Companies House settings couldn’t be read"; "The Companies House watch couldn’t be read" |
 | `assistant` | Assistant | manager | `assistant.settings`, `assistant.saveSettings`, `assistant.status` | "Checking the assistant…" | — | "The assistant couldn’t be checked"; "The assistant’s settings couldn’t be read" |
 | `import` | Import | partner | `import.status` | "Reading the import’s status…" | — | "The import’s status couldn’t be read" |
+| `clientFolders` (target, block 11B, P11.16 and P11.16a; listed only with `clientFolders` on) | Client folders | staff | `fileLocation.get`, `fileLocation.choose` (partners), `fileLocation.connect` and `fileLocation.open` (managers and partners), `files.scanNow` | "Reading where client folders are kept…" | "Client folders have no place yet" | "Where client folders are kept couldn't be read" |
 | `hmrc` | HMRC | manager | `hmrcConnection.settings`, `.status`, `.saveSettings`, `.enterLicenceSecret`, `.connect`, `.disconnect`, `.diagnostics`, `.testConnection`, `.testHeaders`; `hmrcSync.status`, `.shadowDiff`, `.markExplained`, `.signOff`, `.setFeed`, `.setPilot`, `.held`, `.acceptHeld`, `.rejectHeld`, `.report`, `.coverage`; `hmrcApiLog.list`, `.export`; `hmrcSandbox.*` (run from source only); events `hmrcConnection.changed`, `hmrcSync.progressed` — §12.1 | "Reading the HMRC connection…", "Reading HMRC’s shadow mode…", "Reading HMRC’s report and coverage…", "Reading HMRC’s diagnostics…", "Reading the HMRC API log…" | "Not connected to HMRC"; "No sync has finished yet"; "Nothing is held"; "No deprecation notices" | "The HMRC settings couldn’t be read"; "HMRC’s shadow mode couldn’t be read"; "HMRC’s report and coverage couldn’t be read"; "HMRC’s diagnostics couldn’t be read"; "The HMRC API log couldn’t be read" |
 
 Every `LoadProblem` above offers Try again. **Vault step switch (current since P6.21; OD-28 (b), 07 §17.2):** once the vault is set up, the wizard's Vault step (§5, step 4) shows a partner the same *Store HMRC and GOV.UK sign-in details for this practice* `Toggle` as Settings → Vault, with the same notice beside it (`GOVERNMENT_SIGN_IN_NOTICE`), checked by default until someone has set the switch, then showing what is on record ("Switched on by {name}, {when}."). Nothing is saved until **Continue**, which saves through `vault.setGovernmentSignIn` (audited with the partner's name, as from Settings → Vault): a first answer is saved either way, a later one only when it changes the switch. A change is asked about first with Settings → Vault's question (**Allow them** / **Stop storing them**); Cancel stays on the step. A refused change shows the toast "The switch wasn’t changed" and stays on the step; a first answer of off that couldn't be recorded carries on, since the switch is off already. All of it is in `useVaultStep.ts`; `VaultStepView.tsx` draws it. **The two gates in words (current since P6.23; 07 §17.2 companions 1 and 3):** the wizard's Import step (§5, step 6) says in its third point "Passwords are loaded into the vault in the same step, once the practice’s switch is on and each client’s permission is recorded; they never go into the records.", and the passwords panel's first line, above **Preview the passwords** wherever the panel shows (the step and the Import screen, §11), reads "Logins are loaded into the vault, after this practice’s switch is on and each client’s permission is on record. Both can be done here." (`PasswordsPanelView.tsx`); *Record permission for n clients* stays the one-step path. **Still target:** the vault's idle lock is paused while the wizard is open (P6.22). Second factor setup states: Off (**Set up a second factor**), Being set up ("A setup was started but not finished…", **Start again** or stop), the secret and link with **Copy setup link** and the code field ("Code from the app", then **Turn on**), On ("On since {time}", **Turn off**; "If you lose your phone, a partner can turn it off for you in Settings → People"). Section transitions: Account → `settings { section: 'people' }`; Companies House → `companiesHouseWatch` (managers and partners; `{ tab: 'notFound' }` from the Not found tile); Firm → `practice`; Notifications → `activity { tab: 'notifications' }`; Assistant → `assistant`; Import → `import`, `data`; Licence → `licence`; HMRC → the browser for HMRC's sign-in, HMRC's *Manage authority* page and the Developer Hub's *Fraud prevention* page.
@@ -1089,6 +1116,20 @@ stateDiagram-v2
 | Diagnostics (`DiagnosticsView`, `useHmrcDiagnostics`) | Calls to HMRC today and 429s; **Test connection** (Hello World three ways); **Check the fraud-prevention headers** (the collector's check on this PC in both environments, HMRC's Test API in the sandbox only, the Developer Hub link in production; C13.8); deprecation notices with their dates | current |
 | API log (`ApiLogView`, `useHmrcApiLog`) | Filters (from, to, API, status, error code, client), **Show the next {n}**, **Save as CSV…** (`hmrcApiLog.export`, allowed read-only); retained 24 months (OD-44) | current |
 | Sandbox tools (`SandboxToolsView`, `useSandboxTools`) | Only in a copy run from source, partners only, against the sandbox only: the test scenario picker, **Create test user**, answering an authorisation request as the client would. An installed copy draws nothing here and calls nothing (07 §26.5) | current |
+
+### 12.2 Settings → Client folders (target)
+
+Block 11B (08 §5.1, §5.2, §5.6); P11.12 to P11.16a and P11.28. The section is listed only while the `clientFolders` switch is on, after *Backups*. Above its buttons it says: files in the client folders are plain files that anyone who can open the folder can read; identity documents and files you seal stay encrypted in the app.
+
+| State (`fileLocation.get`) | Shown | Action | Status |
+|---|---|---|---|
+| `unset` | "Client folders have no place yet." | **Choose where client folders are kept** (partners; others read "A partner chooses this") → `fileLocation.choose`: the main process's folder dialog, then its checks | target |
+| `unconnected` | "The practice's client folders have a place, but this PC hasn't been pointed at it." | **Connect this PC** (managers and partners) → `fileLocation.connect` | target |
+| `unreachable` | "The client folders can't be reached just now: {path}. A drive may be unplugged, or the share may be off." (the path to managers and partners only) | **Try again**; **Connect this PC** | target |
+| `mismatch` | "That folder isn't the practice's client folders." | **Connect this PC** | target |
+| `ready` | The path (managers and partners), when it was chosen, and the last scan: when, how many files, how many added, changed, moved, missing and found again, and "not finished: it carries on at the next scan" when it ran out of time | **Open the folder** (managers and partners) → `fileLocation.open`; **Scan now** → `files.scanNow` | target |
+
+Refusals of `fileLocation.choose` and `fileLocation.connect`, each shown beside the button in the main process's words: the folder is the app's own data folder, or inside it, or holds it; it is this PC's own folder; a sync program keeps it ("{folder} is kept by OneDrive, which copies its files to the internet. Choose a folder that stays on this PC, a drive or the practice's own share."); the app can't write there; it holds another practice's client folders; it isn't empty and isn't the practice's (asks: "This folder already has files in it. Are these the practice's client folders?"). Choosing again while a place is set is refused: the folder is moved outside the app, and each PC is connected again.
 
 ---
 
@@ -1339,6 +1380,21 @@ stateDiagram-v2
 ### 13.11 The deadline health check (target screen)
 
 `deadlines.health` (managers and partners, read-only; `src/main/ipc/compliance.ts:115`) runs `deadlineHealth()` (`src/main/records/compliance/health.ts`): counts only, never a name, a code or an id, with the background check's last run (C6.18d). It is current; the screen is not. Target (C6.18b, C6.18c): **Health check** on the Deadlines screen's header opens a panel listing each check (H1 to H8 and the named checks, then H9 to H18 as 07 §36.9 adds them) with its count and breakdown, a `Loading` line while it runs and a `LoadProblem` with Try again if it fails (the words are `03_UI_Spec.md`'s, P8.103), and nothing it shows can change data. Taken before and after a re-import and every sync (07 §29.2, §29.3).
+
+### 13.12 Client files: the file, tag, seal and move dialogs (target)
+
+Block 11B (08 §5.3 to §5.5); P11.30 to P11.56. All are writes, client-scoped, refused while read-only and while `clientFolders` is off, and audited.
+
+| Dialog or action | Behaviour | Status |
+|---|---|---|
+| **Change** (a present file) | Name (made safe for Windows and macOS; a taken name refused beside the field), note (2,000 characters), folder (the client's sub-folders) and, for someone who may see both clients, *Move to another client*. `files.update`, then `files.move` when the folder or client changed. A missing file shows only the note | target |
+| **Tags** (one file or many) | The practice's tags as a tree with tick boxes (mixed when only some chosen files carry a tag), a search box, the tax year in progress and the six before it, and **New tag** (name, one of six colours, parent). **Apply** → `files.tag`. A tag is drawn with its name, never by colour alone | target |
+| **Manage tags** (from the tag picker) | Rename, recolour or move a tag (`fileTags.save`); **Remove** (managers and partners; `fileTags.remove`) asks "Remove the tag {name} from {n} files? No file is deleted." A ready-made tag (Category, Tax year, Source and their children) keeps its name | target |
+| **Seal** (one file or many) | Asks for the category and says: "The file is encrypted inside the app and removed from the client's folder. It then opens only through the app, as a read-only copy." → `files.seal`. A file that can't be sealed stays where it is and is listed with why | target |
+| **Unseal** (managers and partners) | Asks for the sub-folder and says: "A plain copy is put in the client's folder, where anyone who can open the folder can read it." An identity document asks a second time. → `files.unseal` | target |
+| **Move** (many) | A sub-folder of the same client, or another client → `files.move`; a name taken at the destination gets a number | target |
+| **Forget** (a missing file; partners) | Confirm: "Forget {name}? Its record and tags go. No file is deleted." → `files.forget` | target |
+| **Make the folder** | `files.makeFolder`: makes the client's folder and sub-folders now, or again if it was deleted | target |
 
 ---
 

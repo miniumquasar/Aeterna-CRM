@@ -182,6 +182,8 @@ Migrations are the only source of the schema (`src/main/db/migrate.ts:1`). Core'
 
 **HMRC's tables and what is still to come (P8.104).** Every table of `docs/07_Onboarding_Corrections.md` §27.2, integrations 1210 to 1230 and 1232, is in the code and has its full entry below (§6.3.5 to §6.3.19, §6.8.7 and §6.8.8, §6.9.7 to §6.9.11); so is `1231_hmrc_identity_fp`, which adds a column and triggers to `hmrc_relationships` and no table (§6.8.7, OD-72 (b)); so are clients `0414_vat_registered_on` (OD-35 (a)) and compliance `0503_deadline_historic` (OD-21 (b)). Clients `0415_client_stop_dates` (`ceased_on`, `trading_ceased_on`; §6.1.1, P7.38) is in the code too. So is compliance `0505_accounting_periods` (§6.3.20, P7.45; 0504 went to the instant triggers), with `0506_ct_notice_served`, which adds `ct_notice_served_on` to it and no table (§6.3.20, P7.46b; OD-54, row 12 as corrected). So is import `1003_import_held_rows` (§6.10.4, P5.1; it makes its own instant triggers, as `1103_instant_shape` ran its fixed list without it). So is aml `0704_issue_params` (`data_issues.params_json`, §6.5.2, P5.37; the plan proposed 0703, which went to the instant triggers). The deadline rule markers (`manual`, `manual:override:`, `retired:`) need no migration; they are values of `deadlines.rule` (§6.3.1).
 
+**Target (Phase 11, block 11B; `DOMAINS.md`, *files*).** A sixteenth domain, *files*, takes the range 1300–1399 in the folder `1300_files/`, above every range in use, so its tables can refer to `clients`, `users` and `documents` without changing them. `1301_client_files` (P11.9) creates `file_folders`, `client_files` and `file_scans` (§6.7.4 to §6.7.6); `1302_file_tags` (P11.29) creates `file_tags` and `client_file_tags` and seeds the ready-made tags (§6.7.7, §6.7.8). The backup domain's `0303_backup_client_folders` (P11.63a) adds four columns to `backups`: `client_folders` (`none`, `included` or `unreachable`), `client_files`, `client_files_bytes` and `client_files_missing`. The client-intake domain (1400–1499) and the messages domain (1500–1599) are named by the designs of blocks 11C and 11D (08 §12.2). None of these migrations exists yet.
+
 `schema_migrations` is not created by a migration: `ensureMigrationTable()` (`migrate.ts:58`) creates it on first use.
 
 ### 4.2 How `migrate()` applies and records them
@@ -2604,6 +2606,167 @@ Indexes:
 | `documents_added_by` | added_by |  |  | Person-link count `comms.documents`. |
 | `documents_client` | client_id, created_at |  |  | A client's documents, newest first. |
 | `sqlite_autoindex_documents_1` | rel_path | yes (from UNIQUE) |  | Enforces the uniqueness rule; also serves look-ups by its leading column(s). |
+
+#### 6.7.4 `file_folders` — Client folders (target, P11.9)
+
+| | |
+|---|---|
+| Purpose | One row for each client's folder in the client-folders place (08 §5.1): its name there, and whether the app has made it, seen it or lost it. The place itself is not here: the database holds only an id for it (the setting `files` / `location`), and each PC keeps its own path (`04_TRD.md` §9.19). A record the practice must keep while the folder has files. |
+| Grain | One row per client folder; `enquiry` folders come with block 11C. |
+| Created by | `1301_client_files` (`src/main/db/migrations/1300_files/1301_client_files.ts`), with its own pair of instant triggers (OD-9) |
+| Owning domain | files |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | `client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `kind` | TEXT | yes | `'client'` | one of `client`, `enquiry` | `enquiry` is unused until block 11C. |
+| `client_id` | INTEGER |  |  | → `clients.id` ON DELETE NO ACTION; required when `kind` is `client`; one folder a client | No CASCADE: a client with a folder of files can't be deleted. |
+| `folder_name` | TEXT | yes |  | not blank; unique within its `kind`, without regard to case | The folder's own name in the place: 'CL0042 Harbour Bakery Ltd'. |
+| `made_at` | TEXT |  |  |  | When the app made the folder, or adopted one already there; NULL until then. |
+| `seen_at` | TEXT |  |  |  | When a scan last found the folder. |
+| `missing_since` | TEXT |  |  |  | When a scan first failed to find a folder that had been made. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `file_folders_client` (UNIQUE on `client_id` where it is not NULL), `file_folders_name` (UNIQUE on `kind`, `lower(folder_name)`), `file_folders_created_by` and `file_folders_updated_by` (partial, where not NULL).
+
+#### 6.7.5 `client_files` — Client files (target, P11.9)
+
+| | |
+|---|---|
+| Purpose | The index of every file in a client's folder (08 §5.2): where it is, how big, when changed, and what finds it again after a rename or a move (the operating system's file ID, then a SHA-256 of its content). It holds no content. A file sealed into the encrypted store keeps its row, with the stored document it became. |
+| Grain | One row per file the app has seen, present, missing or sealed. |
+| Created by | `1301_client_files`, with its own pair of instant triggers (OD-9) |
+| Owning domain | files |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | through `folder_id` → `file_folders.client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `folder_id` | INTEGER | yes |  | → `file_folders.id` ON DELETE NO ACTION |  |
+| `rel_path` | TEXT | yes |  | not empty; unique within its folder among present files | Inside the folder, with / between parts: 'Accounts/Accounts 2026.pdf'. |
+| `file_name` | TEXT | yes |  | not blank | The last part of `rel_path`. |
+| `size_bytes` | INTEGER | yes |  | ≥ 0 |  |
+| `modified_at` | TEXT |  |  |  | The file's own modified time when last seen. |
+| `os_file_id` | TEXT |  |  |  | '<device>:<file number>' from the operating system; NULL where it gives none. |
+| `sha256` | TEXT |  |  | NULL, or 64 lower-case hex characters | The content's fingerprint; NULL until read, and for a file over 200 MB. |
+| `state` | TEXT | yes | `'present'` | one of `present`, `missing`, `sealed` |  |
+| `missing_since` | TEXT |  |  |  | When a scan first failed to find it. |
+| `source` | TEXT | yes | `'folder'` | one of `app`, `folder`, `email`, `whatsapp`, `scan`, `generated` | `app`: added through the app; `folder`: found by a scan; the others arrive with later blocks. |
+| `document_id` | INTEGER |  |  | → `documents.id` ON DELETE CASCADE | The stored document a sealed file became; the row goes with it. |
+| `note` | TEXT |  |  |  |  |
+| `added_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | Who added it through the app; NULL for a file found by a scan. |
+| `last_seen_at` | TEXT |  |  |  | When a scan last found it. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `client_files_place` (UNIQUE on `folder_id`, `rel_path` where `state` is `present`), `client_files_folder` (`folder_id`, `state`), `client_files_file_id` (where not NULL), `client_files_sha` (where not NULL), `client_files_document` (where not NULL), `client_files_added_by`, `client_files_created_by` and `client_files_updated_by` (partial, where not NULL).
+
+#### 6.7.6 `file_scans` — Scans of the client folders (target, P11.9)
+
+| | |
+|---|---|
+| Purpose | A record of each scan of the client folders (08 §5.2): why it ran, how long, what it found, and whether it finished. Settings → Client folders shows the last one. The newest 200 are kept. |
+| Grain | One row per scan. |
+| Created by | `1301_client_files`, with its own pair of instant triggers (OD-9) |
+| Owning domain | files |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | managers and partners |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `cause` | TEXT | yes |  | one of `startup`, `hourly`, `manual`, `change` |  |
+| `started_at` | TEXT | yes |  |  | instant |
+| `finished_at` | TEXT |  |  |  | instant; NULL while it runs, and for a run that was cut short. |
+| `complete` | INTEGER | yes | `0` | 0 or 1 | 0 when files were left for the next run. |
+| `folders` | INTEGER | yes | `0` | ≥ 0 | Client folders walked. |
+| `files` | INTEGER | yes | `0` | ≥ 0 | Files found. |
+| `added` | INTEGER | yes | `0` | ≥ 0 |  |
+| `changed` | INTEGER | yes | `0` | ≥ 0 |  |
+| `moved` | INTEGER | yes | `0` | ≥ 0 | Renamed or moved, found again by file ID or fingerprint. |
+| `missing` | INTEGER | yes | `0` | ≥ 0 |  |
+| `back` | INTEGER | yes | `0` | ≥ 0 | Missing files found again. |
+| `left_over` | INTEGER | yes | `0` | ≥ 0 | New files not yet read when the time ran out. |
+| `problem` | TEXT |  |  |  | Why it stopped, in words, without a path. |
+| `pc_name` | TEXT |  |  |  | The computer that ran it. |
+| `started_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who pressed Scan now; NULL for a job's run. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+
+Indexes: `file_scans_started` (`started_at`), `file_scans_started_by` (partial, where not NULL).
+
+#### 6.7.7 `file_tags` — File tags (target, P11.29)
+
+| | |
+|---|---|
+| Purpose | The practice's tags for files (08 §5.3): a name, a colour and an optional parent, the same list for every client. Category, Tax year and Source, with their children, are ready-made and keep their names. |
+| Grain | One row per tag. |
+| Created by | `1302_file_tags` (`src/main/db/migrations/1300_files/1302_file_tags.ts`), which also seeds the ready-made tags, written out in the migration; with its own pair of instant triggers (OD-9) |
+| Owning domain | files |
+| STRICT | yes |
+| Primary key | `id` (INTEGER PRIMARY KEY, the rowid) |
+| Client link (dictionary) | none |
+| Data explorer | everyone |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
+| `name` | TEXT | yes |  | not blank; at most 60 characters; unique under its parent, without regard to case |  |
+| `colour` | TEXT | yes | `'neutral'` | one of `neutral`, `accent`, `success`, `warning`, `danger`, `info` | One of the design system's six tones (`03_UI_Spec.md` §7.6). |
+| `parent_id` | INTEGER |  |  | → `file_tags.id` ON DELETE NO ACTION | A tag with children can't be removed. |
+| `kind` | TEXT | yes | `'custom'` | one of `custom`, `category`, `tax_year`, `source` | Anything but `custom` is ready-made. |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: `file_tags_name` (UNIQUE on `coalesce(parent_id, 0)`, `lower(name)`), `file_tags_parent` (where not NULL), `file_tags_created_by` and `file_tags_updated_by` (partial, where not NULL).
+
+#### 6.7.8 `client_file_tags` — Tags on files (target, P11.29)
+
+| | |
+|---|---|
+| Purpose | Which file carries which tag (08 §5.3). Removing a tag removes its rows here and never a file; a file's rows go with its record. |
+| Grain | One row per file and tag. |
+| Created by | `1302_file_tags`, with its own instant trigger pair (OD-9) |
+| Owning domain | files |
+| STRICT | yes |
+| Primary key | (`file_id`, `tag_id`) |
+| Client link (dictionary) | through `file_id` → `client_files` → `file_folders.client_id` |
+| Data explorer | everyone (staff: their clients' rows only) |
+
+Columns:
+
+| Column | Type | Not null | Default | Rules (CHECK, UNIQUE, references) | Notes |
+|---|---|---|---|---|---|
+| `file_id` | INTEGER | yes |  | → `client_files.id` ON DELETE CASCADE; **PK** with `tag_id` |  |
+| `tag_id` | INTEGER | yes |  | → `file_tags.id` ON DELETE CASCADE; **PK** with `file_id` |  |
+| `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+
+Indexes: the primary key; `client_file_tags_tag` (`tag_id`), `client_file_tags_created_by` (partial, where not NULL).
 
 ### 6.8 References and access
 
