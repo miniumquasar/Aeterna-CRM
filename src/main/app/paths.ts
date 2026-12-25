@@ -50,6 +50,13 @@ export interface DataPaths {
   logs: string
   startupLog: string
   appLog: string
+  /**
+   * This PC's folder (pcFolderFor, 07 §56.2), when the paths were built with
+   * one, as start-up builds them: what this PC alone keeps lives in it, such
+   * as its own path to the client-folders place (block 11B, 08 §5.1). Absent
+   * when none was given.
+   */
+  pcFolder?: string
 }
 
 export const DATABASE_FILE = 'aeterna.db'
@@ -333,7 +340,8 @@ export interface DataPathsOptions extends RootKindOptions {
  * options. With `networkFolders` on, a `network` root's key file is
  * `<pcFolder>/keys/database-key-<dataRootDigest>.json` and its logs are in
  * `<pcFolder>/logs`; otherwise, and for every local root, they are
- * `<root>/database-key.json` and `<root>/logs`, as before.
+ * `<root>/database-key.json` and `<root>/logs`, as before. The PC folder
+ * given is handed on as `pcFolder`, whatever the root's kind and the switch.
  */
 export function dataPathsFor(root: string, probe: RootProbe = hostProbe, options: DataPathsOptions = {}): DataPaths {
   const kind = dataRootKind(root, probe, options)
@@ -348,7 +356,8 @@ export function dataPathsFor(root: string, probe: RootProbe = hostProbe, options
     backups: join(root, 'backups'),
     logs,
     startupLog: join(logs, 'startup.log'),
-    appLog: join(logs, 'app.log')
+    appLog: join(logs, 'app.log'),
+    ...(options.pcFolder?.trim() ? { pcFolder: options.pcFolder } : {})
   }
 }
 
