@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `chore/phase-11-clear-the-way`, from the integration branch at `0f38732`; the app's code is as at `a3374c0` · **Last recorded pass:** 368, on `862e078` (the review of `docs/windows-enhancements`, which keeps the Windows enhancements research and records OD-145, before its merge, recorded before its repair; 366 and 367 are in Aeterna-CRM-MAC's log, which continues this log's numbers; passes 348 to 364 are on unmerged branches; the last full check is 346, on `b21820d`, of `fix/p1-16m-close`, before its merge into the integration branch; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** the integration branch `claude/aeterna-crm-build` at `0ca569d`; the app's code is as at `a3374c0` · **Last recorded pass:** 369, on `0ca569d` (the full check of `chore/phase-11-clear-the-way`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
