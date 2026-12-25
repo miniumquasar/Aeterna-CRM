@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-domain`, from the integration branch at `37aac17`; the app's code is as at `9d47cf5` · **Last recorded pass:** 370, on `d6eaf32` (the full check of `fix/key-and-temp-store`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-domain`, from the integration branch at `37aac17`; the app's code is as at `845b848` · **Last recorded pass:** 370, on `d6eaf32` (the full check of `fix/key-and-temp-store`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 14 of 104 done |
-| **All** | | **1590 of 1718 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 15 of 104 done |
+| **All** | | **1591 of 1718 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49 | 16 of 51 done |
 
 ---
@@ -271,7 +271,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 500 (496 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 104 (14 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 104 (15 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -17926,7 +17926,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Documents in the same commit: `04_TRD.md` §4.5
   - Note: src/shared/files-and-messages.ts exports SWITCH_NAMES, SWITCHES_ARGUMENT, switchesArgument() and switchesFromArguments() (the last such argument; frozen; every switch off without it; an unknown name, or one in another case, ignored) and names CLIENT_FOLDERS_OVERRIDE, which src/main/files/switch.ts now takes from there and hands on. Nothing reads the argument yet. 04_TRD.md 4.5 says so. Gates on 9d47cf5: the pre-commit hook passed (secret scan, typecheck, lint and the tests related to the staged files, most of the suite, since the handlers read the switches); tests/shared/files and tests/main/files passed before the commit; no screen changed.
 
-- [ ] P11.8ba Give the main window the switches
+- [x] P11.8ba Give the main window the switches — 845b848
   - Why: Split from P11.8b (see there). The window's page settings had no test of their own: they were an object written inside `createMainWindow()`.
   - Files: `src/main/app/window.ts`, `src/main/index.ts`, `tests/main/files/page-switches.test.ts` (new)
   - Depends on: P11.8b
@@ -17935,6 +17935,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Branch: `feat/files-domain`
   - Commit: `feat(files): give the main window the switches`
   - Documents in the same commit: `04_TRD.md` §9.8
+  - Note: src/main/app/window.ts exports mainWindowWebPreferences(), the main window's page settings as one value, unchanged but for additionalArguments: [switchesArgument(o.switches)]; MainWindowOptions gains switches and start-up passes filesSwitches() (src/main/index.ts). tests/main/files/page-switches.test.ts holds every setting, the argument off and on, that an installed copy's page is told nothing the variable asked for, and that the argument reads back. 04_TRD.md 9.8 names the function and the argument. Gates on 845b848: the pre-commit hook passed (secret scan, typecheck, lint and the related tests); tests/main/files and tests/main/app.test.ts passed before the commit. The window itself is checked in the running app under P11.8bb and by the smoke test under P11.8c.
 
 - [ ] P11.8bb Hand the switches on through the bridge
   - Why: Split from P11.8b (see there). The bridge already tells the page the platform and the versions (`BridgeInfo`); it had no test.
