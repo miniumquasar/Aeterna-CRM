@@ -867,13 +867,14 @@ The audit log never records these values. Fields named like secrets are dropped,
 
 | Control | Current setting | Source | Status |
 |---|---|---|---|
-| `contextIsolation` | `true` | `src/main/app/window.ts:125` | current |
-| `sandbox` | `true` | `:126` | current |
-| `nodeIntegration` / `nodeIntegrationInWorker` | `false` / `false` | `:127-128` | current |
-| `webSecurity` / `allowRunningInsecureContent` | `true` / `false` | `:129-130` | current |
-| `webviewTag` | `false`; every `webContents` also blocks `will-attach-webview` | `:131`; `src/main/index.ts:193` | current |
-| `navigateOnDragDrop` | `false` | `:132` | current |
-| `devTools` | only when unpackaged (`!o.isPackaged`); the Reload and Toggle DevTools menu items only when unpackaged | `:134`; `src/main/release/menu-template.ts:80` | current |
+| `contextIsolation` | `true` | `src/main/app/window.ts` (`mainWindowWebPreferences()`, the main window's page settings as one value since P11.8ba; `tests/main/files/page-switches.test.ts` holds every one of them) | current |
+| `sandbox` | `true` | `mainWindowWebPreferences()` | current |
+| `nodeIntegration` / `nodeIntegrationInWorker` | `false` / `false` | `mainWindowWebPreferences()` | current |
+| `webSecurity` / `allowRunningInsecureContent` | `true` / `false` | `mainWindowWebPreferences()` | current |
+| `webviewTag` | `false`; every `webContents` also blocks `will-attach-webview` | `mainWindowWebPreferences()`; `src/main/index.ts:193` | current |
+| `navigateOnDragDrop` | `false` | `mainWindowWebPreferences()` | current |
+| `devTools` | only when unpackaged (`!o.isPackaged`); the Reload and Toggle DevTools menu items only when unpackaged | `mainWindowWebPreferences()`; `src/main/release/menu-template.ts:80` | current |
+| `additionalArguments` | One argument, `--aeterna-switches=…`: the names of the Phase 11 switches that are on in this run (`filesSwitches()`), and nothing after the `=` when none is. It tells the page's process what to show and opens nothing: every channel of a block whose switch is off is refused in the main process, whatever a page was told. Nothing else is added to the page's process | `mainWindowWebPreferences()`; `switchesArgument()` in `src/shared/files-and-messages.ts`; start-up passes the switches (`src/main/index.ts`) | current since P11.8ba |
 | New windows | `setWindowOpenHandler` → `deny`; an allow-listed URL is opened in the OS instead | `window.ts:141-144`; `index.ts:194` | current |
 | Navigation | `will-navigate` allowed only to the app page (`isUrlOfAppPage`: exactly the built `index.html` with any `#route` or `?query`); other `webContents` refuse all navigation; `will-redirect` likewise | `window.ts:57-74`, `:145-152`; `index.ts:195-197` | current |
 | Permission requests | Every request and check denied except `clipboard-sanitized-write` | `index.ts:159-161` | current |
