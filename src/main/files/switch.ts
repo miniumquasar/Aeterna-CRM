@@ -15,13 +15,13 @@
  * while the switch is off the domain answers `unavailable` and looks at
  * nothing. Owned by the files domain.
  */
-import { FILES_AND_MESSAGES, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
+import { CLIENT_FOLDERS_OVERRIDE, FILES_AND_MESSAGES, type FilesAndMessagesSwitches } from '@shared/files-and-messages'
 import { log } from '../app/logger'
 import { runtimeInfo } from '../app/runtime'
 import { UserFacingError } from '../ipc/errors'
 
-/** The source-only override that turns client folders on for one run. */
-export const CLIENT_FOLDERS_OVERRIDE = 'AETERNA_CLIENT_FOLDERS'
+/** The source-only override that turns client folders on for one run; named in src/shared/files-and-messages.ts. */
+export { CLIENT_FOLDERS_OVERRIDE }
 
 /** The warning logged when an installed copy finds AETERNA_CLIENT_FOLDERS set. */
 export const CLIENT_FOLDERS_IGNORED_WARNING = 'AETERNA_CLIENT_FOLDERS is set but ignored: an installed copy keeps client folders switched as it was built.'
