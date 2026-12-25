@@ -240,7 +240,7 @@ No release of `app-builder-lib` (26.18.0) or `node-gyp` (13.1.0) asks for `tar` 
 So after P1.10a `npm audit --audit-level=critical` exits 0 on the whole tree, and `npm audit --audit-level=high` exits 1 on `tar` alone (15 packages: the 14 moderate of 17 Nov, and `tar`).
 The whole-tree step of `build.yml` stays at `high` and fails there until P1.10b and P1.10c build what the owner chose on 2 Dec 2026 (OD-122 (b)):
 both steps stay at `high`, and a script fails on any high or critical advisory whose id is not on a list of assessed advisories kept beside this section,
-which holds the seventeen `tar` ones (nineteen since 3 Dec 2026 and twenty since 5 Dec 2026, below), so a new advisory, on `tar` or on anything else, still stops the run.
+which holds the seventeen `tar` ones (nineteen since 3 Dec 2026, twenty since 5 Dec 2026 and twenty-two since 25 Dec 2026, below), so a new advisory, on `tar` or on anything else, still stops the run.
 
 **The assessed advisories and the audit gate (P1.10b, OD-122 (b), 2 Dec 2026).**
 `node scripts/audit-gate.mjs` runs `npm audit --json` on the whole tree, and `node scripts/audit-gate.mjs --omit=dev` on the shipped dependencies alone.
@@ -264,7 +264,7 @@ with that setting on, `npm audit --json` asked no registry and printed a well-fo
 The script runs by any path to it, a symlinked folder or file included: it compares real paths to tell a run from an import (repaired on 2 Dec 2026, after two reviews ran it through a symlink and saw it exit 0 without a word).
 
 What is excepted: the twenty `tar` advisories npm reports on `tar` 7.5.24 (nineteen high and one moderate, GHSA-p96f-8xj2-g85p): the seventeen P1.10a counted,
-the two its count missed, which the owner added on 3 Dec 2026, and one published after the list was made, which he added on 5 Dec 2026 (below). Each is listed by its GHSA id with the package `tar`,
+the two its count missed, which the owner added on 3 Dec 2026, and one published after the list was made, which he added on 5 Dec 2026 (below). *(25 Dec 2026, P11.3)* Twenty-two since 25 Dec 2026, twenty-one high and one moderate: two more published after the list was made, which he added that day (below). Each is listed by its GHSA id with the package `tar`,
 its severity and title, the date it was assessed, why and what clears it. Why: `tar` 7.5.24 is reached only by `app-builder-lib` and `node-gyp`,
 build tools that unpack archives fetched over HTTPS from nodejs.org, electronjs.org and GitHub on a developer's PC or GitHub's runner; none of it is shipped, and each advisory needs an archive made to attack.
 What clears them: a release of `app-builder-lib` and of `node-gyp` that can use `tar` 8; once the tree has it, the gate names each entry as one the list can lose, and the entries go.
@@ -291,6 +291,16 @@ published after the list was made: GHSA-9239-v992-p74f (denial of service by mem
 It is of the same kind as the nineteen and reached the same way; `app-builder-lib` 26.18.0 and `node-gyp` 13.1.0, the newest that day, still ask for `tar` ^7.5.7.
 Asked whether it should go on the list, the owner answered on 5 Dec 2026 "Yes, add it (Recommended)" (OD-122), with the same assessment: it is on the list, assessed on that date,
 with the nineteen's reason and what clears it, and a note that he added it after the run it stopped. With the twenty listed, both commands exit 0 again.
+
+On 25 Dec 2026 the whole-tree audit failed on four high advisories, measured by P11.3 before the first *Full check* since pass 346: `unzipper`'s GHSA-2756-j7rr-9464 (cleared by P11.2's pin, above), `parse5`'s GHSA-wp8c-jm64-5g84, and two more on `tar` 7.5.24, which pass 353 had named on 11 Dec 2026.
+`parse5` 8.0.1 came in under `jsdom` 30.1.2, the tests' stand-in for a browser: a build and test tool, never shipped. Its advisory (*parse5: denial of service through incorrect low-surrogate pairing*, 7.0.0 to 8.1.0) is fixed in 8.1.1, inside `jsdom`'s `^8.0.1`,
+so P11.3 upgraded past it through the lock file alone: `parse5` 8.1.1, and the `entities` it asks for, from 8.1.0 to 9.0.0. Nothing else in the lock file changed.
+The two on `tar` are GHSA-5qxq-cgm8-6j7r (*node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS*) and
+GHSA-343g-5v7x-x325 (*node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS*), both high and both fixed only in `tar` 8.
+They are of the same kind as GHSA-xm6h-2993-3ch9 on the list (memory exhausted through `getDirs` by an archive made to attack) and reached the same way.
+`app-builder-lib` 26.18.0, the newest that day, still asks for `tar` `^7.5.7`. `node-gyp` 13.2.0 now asks for `tar` `^8.0.2`, but `@electron/rebuild` 4.2.1, the newest, asks for `node-gyp` `^12.2.0`, so the tree keeps `node-gyp` 12.4.0 and `tar` 7.5.24.
+Asked whether they should go on the list, the owner answered on 25 Dec 2026 "Yes, add both (Recommended)" (OD-122), with the same assessment: both are on the list, assessed on that date,
+with the twenty's reason, what clears them as it stands that day, and a note that he added them. With the twenty-two listed, both commands exit 0 again.
 
 - **GAP-TRD-01 (high; closed by P1.6 and P1.6a).** The Electron shipped on 28 Oct 2026, 41.2.1, predated fixes for advisories that bear directly on this app's isolation model, `contextIsolation` and `contextBridge` (§9.8). **Required:** move to a patched Electron 41.x release (or later), rerun the full check and installer passes, and re-verify the fuses. Done: P1.6 moved it to 41.10.7, which fixes them, and P1.6a to 42.11.18, at which `npm audit` lists no Electron advisory (above); the Full check and Installer passes 245 and 246 (22 Nov 2026) ran on 42.11.18, the second with the fuses set. OD-99 keeps it at 42 (above).
 - **GAP-TRD-02 (medium; closed by P1.7 and P1.8, 11 Nov 2026).** Shipped `nodemailer` 10.0.15 and `exceljs` (through `uuid`) carried advisories on 28 Oct 2026. `nodemailer` is upgraded to 10.2.1 (P1.7), which clears them. For `exceljs`, see the assessment above: the vulnerable path is not reachable, and the decision is to accept. GHSA-c6wh-w8c3-cv3g, on the `glob` 7.2.3 that `exceljs` also ships and listed from 6 Dec 2026, is assessed the same way by P1.8a (above): nothing the app runs calls `glob`, and the decision is to accept.
