@@ -23,7 +23,8 @@ Earlier that day he had asked for a copy of the full Mac build there, with the W
   They stay here, pushed and unmerged; no session deletes a branch or a worktree.
   Block 9G's rows stay in the plan, P9.61 to P9.69 unticked (P9.61 to P9.68c ticked only on `chore/merge-9g`), each with a dated pointer to OD-144.
   (13 Dec 2026, pass 365, F1, F7, F8.) Was: "never merges `chore/merge-9g`, `feat/mac-touch-id` or the 9I branches", "pushed and unmerged, for the owner to delete when he chooses;" and "What moves there: blocks 9G and 9I and their Close;".
-- **Fixes for both platforms:** `fix/key-and-temp-store` (OD-141 (b)) still merges here, at a Close of its own with its *Full check*, which waits on OD-134 (a fixed exceljs).
+- **Fixes for both platforms:** `fix/key-and-temp-store` (OD-141 (b)) merged here on 25 Dec 2026 (`d6eaf32`), at a Close of its own (P11.5) with its *Full check*, pass 370.
+  (25 Dec 2026, P11.5.) Was: "still merges here, at a Close of its own with its *Full check*, which waits on OD-134 (a fixed exceljs)".
   Aeterna-CRM-MAC already holds it. Any later fix that applies to both platforms still goes to both (the owner's words). How is this session's proposal, for the owner to confirm:
   the fix is written in each repository, on a branch of its own there, and no commit or patch is carried from here into Aeterna-CRM-MAC.
   (13 Dec 2026, pass 365, F2.) Was: "Any later fix that applies to both platforms is built here and ported to Aeterna-CRM-MAC by patch."
@@ -66,7 +67,10 @@ On 25 December 2026 the owner approved one programme of new work: client folders
 - **Where it is:** `docs/08_Client_Files_Messages_Onboarding.md` is the plan: his requests, the seventeen decisions, the research, each part's design, the nine stages, the risks and the sources. OD-146 to OD-158 (`06_Plan.md`) are his answers, each with every choice its card offered; OD-13, OD-134 and OD-144 carry dated notes.
 - **What is filed:** Phase 11's block 11A, P11.1 to P11.6 (*Phase 11* in the plan). Each later block, 11B to 11I, is filed by its own design task, the way P9.60 designed block 9G; nothing of it is built before that.
 - **The order:** P11.1, the records, merged with `--no-ff` and no *Full check* (documents only). Then `chore/phase-11-clear-the-way`: P11.2 (the unzipper override the owner chose for OD-134), P11.3 (what else the audits report) and P11.4 (the plan tools), merged with the first *Full check* since pass 346. Then P11.5, the Close of `fix/key-and-temp-store`. Then P11.6, block 11B's design, and block 11B itself: client folders and tags, first by his choice (OD-156).
-- **The plan tools:** until P11.4, `tick.py` leaves progress row 11 and the stage table's row 11 alone, because `recount()` reads one digit. Set both by hand in the tick's commit.
+- **Where stage 0 stands (25 Dec 2026):** P11.1 to P11.5 are done. `docs/phase-11-records` merged as `0f38732` (documents only). `chore/phase-11-clear-the-way` merged as `0ca569d` with pass 369,
+  the first *Full check* to pass since pass 346: the unzipper pin (P11.2, with P11.2a and P11.2b for what it changed in the packed app), `parse5` upgraded and two more `tar` advisories listed on the owner's answer (P11.3), and the plan tools (P11.4).
+  `fix/key-and-temp-store` merged as `d6eaf32` with pass 370 (P11.5). The app's code is as at `33f2edb`. Next is P11.6, block 11B's design, on `docs/phase-11b-design`.
+- **The plan tools:** until P11.4, `tick.py` leaves progress row 11 and the stage table's row 11 alone, because `recount()` reads one digit. Set both by hand in the tick's commit. (25 Dec 2026, P11.4.) Done: `recount()` counts any number of digits, and `tick.py` sets rows 11.
 - **Switches and packages:** each stage merges behind a switch that is off, as `networkFolders` is for block 9D, and its own task switches it on. A package is added only by the task that first needs it; the WhatsApp link's only after the trial of 08 §8.4.
 - **The Mac repository:** each finished stage is carried to Aeterna-CRM-MAC by patch (OD-157; 08 §12.3): `git format-patch` here, then, before `git am` there, a search of each patch's author and committer lines, message and changed lines for the protected words (*Rules in force*). Before the first stage is carried: that repository's close (its `fix/mac-close-prep`, its P9.77of and its *Full check*), the unzipper override there too, and push access for the session (A25).
 - **What the owner needs to do:** A21 to A25 (`06_Plan.md`, *Owner actions and stage steps*): the client-folders location, a mailbox for the mail trial, a spare WhatsApp number, the practice's letter wording and fee table, and push access to the Mac repository.
@@ -74,11 +78,14 @@ On 25 December 2026 the owner approved one programme of new work: client folders
 
 ## Where the build stands (7 December 2026)
 
+- **Since 14 December** (25 Dec 2026): code merged again on 25 Dec 2026, each branch with its *Full check*: `chore/phase-11-clear-the-way` (`0ca569d`, pass 369) and `fix/key-and-temp-store` (`d6eaf32`, pass 370),
+  after `docs/phase-11-records` (`0f38732`, documents only). The app's code is as at `33f2edb`. *Phase 11* above has the order and what comes next.
 - **Since 7 December** (13 Dec 2026): the integration branch is past `575f8d6`, the app's code still as at `929ee82`. Only documents were merged after `dec03bc`, with `--no-ff` and no *Full check*:
-  P9.60 and block 9G filed (`28392e8`), then OD-133 to OD-140 recorded, then OD-144 (`docs/od-144-mac-repo`, pass 365, merged as `575f8d6`), then the Windows enhancements research (`docs/windows-enhancements`, OD-145, pass 368). Pushed and unmerged: `fix/key-and-temp-store` (OD-141 (b)), which merges here once OD-134 lets a *Full check* pass;
-  and the Mac branches (`chore/merge-9g` with 9G's five lanes, `feat/mac-touch-id` and the seven 9I branches), which never merge here (OD-144, *Two repositories*). Passes 348 to 364 are recorded on those branches; 365 is the review of OD-144's records, and 368 the review of the Windows research.
+  P9.60 and block 9G filed (`28392e8`), then OD-133 to OD-140 recorded, then OD-144 (`docs/od-144-mac-repo`, pass 365, merged as `575f8d6`), then the Windows enhancements research (`docs/windows-enhancements`, OD-145, pass 368). `fix/key-and-temp-store` (OD-141 (b)) merged on 25 Dec 2026, at its Close (P11.5, `d6eaf32`, pass 370). Pushed and unmerged:
+  the Mac branches (`chore/merge-9g` with 9G's five lanes, `feat/mac-touch-id` and the seven 9I branches), which never merge here (OD-144, *Two repositories*). Passes 348 to 364 are recorded on those branches; 365 is the review of OD-144's records, and 368 the review of the Windows research.
   (13 Dec 2026, pass 365, F3, F4.) Was: "(`chore/merge-9g`, `feat/mac-touch-id` and the six 9I branches)" and "365 records OD-144".
   (14 Dec 2026, pass 368, R1-5, R1-14.) Was: "the integration branch is at `9930b14`", "then OD-133 to OD-140 recorded." and "365 is the review of OD-144's records."
+  (25 Dec 2026, P11.5.) Was: "Pushed and unmerged: `fix/key-and-temp-store` (OD-141 (b)), which merges here once OD-134 lets a *Full check* pass; and the Mac branches".
 - **Branch:** the integration branch `claude/aeterna-crm-build`. The app's code is as at `929ee82` (P1.16r), on `fix/p1-16m-close`, from `43f29d3`, merged with its *Full check*, pass 346,
   straight after this writing; the next batch's records name that merge, as pass 345 named `43f29d3`.
   (7 Dec 2026, pass 345's repair.) Was: "The app's code is as at `1e55ade` (P1.16p), on `ci/full-check-audits`, merged with its *Full check*, pass 344, straight after this writing."
@@ -216,6 +223,9 @@ On 25 December 2026 the owner approved one programme of new work: client folders
 
 ### What waits, and on whom
 
+(25 Dec 2026, P11.5.) The row "A fixed exceljs release (OD-134, the owner's choice on 11 Dec 2026)" is gone. The owner chose the unzipper override on 25 Dec 2026 (P11.2), the *Full check* passes again (pass 369),
+and `fix/key-and-temp-store`, the first merge that row held, is merged (`d6eaf32`, pass 370). OD-134's row in `06_Plan.md` keeps the history, and `04_TRD.md` §2.7 says what lifts the pin.
+
 | Waits on | Tasks | What unblocks it |
 |---|---|---|
 | A clean Windows 10 and Windows 11 PC (the owner's) | P4.31, then P4.32 | `RELEASING.md` §3a's twelve items run on each and recorded; then the release candidate's checks |
@@ -225,7 +235,6 @@ On 25 December 2026 the owner approved one programme of new work: client folders
 | A4 (a), SDST's answer | P8.99, then P8.1b | The letter in `docs/hmrc/A4-SDST-LETTER.md` sent and answered |
 | The first practice, when the owner starts one | S4.5 and S4.7 (S4.6 is ticked); S6.1 to S7.3; P8.100 | The first release (S4.5) and the one import after it (OD-117 (a), OD-119 (a)) |
 | A14 and A15: a NAS, a spare Windows PC and a Mac | P9.59, after P9.69 | The owner's Installer pass with two PCs and his Mac on the NAS. (9 Dec 2026, OD-132.) Was: "P9.59", "The owner's Installer pass with two PCs on the NAS" |
-| A fixed exceljs release (OD-134, the owner's choice on 11 Dec 2026) | Every merge that needs a *Full check*; first `fix/key-and-temp-store` (OD-141 (b)). (13 Dec 2026, OD-144.) Was: "first, block 9G's `chore/merge-9g` (at `991ba2e`, finished and pushed; pass 353 records its failing Full check)"; 9G's Close is now Aeterna-CRM-MAC's | exceljs released with unzipper 0.12.4 or later; then the Full check again and `fix/key-and-temp-store`'s merge. (13 Dec 2026, OD-144.) Was: "then the Full check again, both builds, and 9G's merge and audit". If none comes, the owner's other choices stand open: an npm override of unzipper, or replacing exceljs. (13 Dec 2026, pass 365, F9.) Merged after OD-144's records, `fix/key-and-temp-store` stops on `docs/06_Plan.md` and `docs/PASSES.md` (`git merge-tree`): both add a decision row after OD-140 and both rewrite the plan header's last pass and the PASSES last-pass line. Its Close resolves them: OD-141 goes before OD-144, and the last-pass text keeps both branches' passes. (25 Dec 2026, OD-146.) The owner chose the override that day: P11.2, then P11.3, clear the *Full check*, and `fix/key-and-temp-store` then merges as P11.5 |
 | The owner's Mac (A15's Mac half), after 9G's Close | P9.69 | The owner's Mac Installer pass on his MacBook Pro (M4 Max): `RELEASING.md` §3b's checklist, which P9.62b writes (*Block 9G*). (13 Dec 2026, OD-144.) Now waits in Aeterna-CRM-MAC, which builds and records P9.69 |
 | The owner's yes under OD-113 | 9C, the cloud gate, 9E, 9F and 9H, Phase 10's host (none filed); 9G has it (OD-132) | His yes, recorded under OD-113. (9 Dec 2026.) Was: "9C, the cloud gate, 9E onward, Phase 10's host (none filed)" |
 | OD-123 and OD-125 to OD-130 | Nothing waits on them | His answers (*Questions for the owner*). (9 Dec 2026, pass 347, R3.) Was: "OD-123 and OD-125 to OD-130", "Nothing waits on them". (14 Dec 2026, pass 368, R1-4.) Was: "OD-123, OD-125 to OD-130 and OD-133" and "Nothing waits on them (on OD-133, only the parked Touch ID row)"; the owner decided OD-133 on 11 Dec 2026, (b) |
@@ -481,7 +490,8 @@ until P1.4a and P1.15f (OD-131): a pull request starts no run now.
 
 ### The next tasks
 
-Phase 11's block 11A is buildable now, on the owner's approval of 25 December 2026 (OD-146): P11.1's records first, then `chore/phase-11-clear-the-way` (P11.2 to P11.4), P11.5 and P11.6 (*Phase 11*); nothing else is without the owner (*What waits, and on whom*).
+Phase 11's block 11A has one task left, P11.6, block 11B's design, on the owner's approval of 25 December 2026 (OD-146); P11.1 to P11.5 are done (*Phase 11*). Block 11B is buildable once P11.6 files its rows; nothing else is without the owner (*What waits, and on whom*).
+(25 Dec 2026, P11.5.) Was: "Phase 11's block 11A is buildable now, on the owner's approval of 25 December 2026 (OD-146): P11.1's records first, then `chore/phase-11-clear-the-way` (P11.2 to P11.4), P11.5 and P11.6 (*Phase 11*); nothing else is without the owner (*What waits, and on whom*)."
 (25 Dec 2026, OD-146.) Was: "Block 9G is buildable now, on the owner's yes of 9 December 2026 (OD-132): P9.60's records first, then the five lanes and the Close (*Block 9G*); nothing else is without the owner (*What waits, and on whom*)."
 (9 Dec 2026, OD-132.) Was: "Nothing is buildable now without the owner (*What is buildable now*, *What waits, and on whom*); `fix/p1-16m-close` is merged (pass 346)."
 (7 Dec 2026, pass 345's repair.) Was: "`ci/full-check-audits` is merged (pass 344)."
