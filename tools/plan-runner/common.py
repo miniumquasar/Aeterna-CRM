@@ -38,10 +38,11 @@ def expand(span, tasks, idx):
     return out
 
 def recount(s):
-    """Recompute the progress table and the stage table's task counts from the checkboxes."""
+    """Recompute the progress table and the stage table's task counts from the checkboxes.
+    A phase or stage number may have any number of digits (Phase 11, P11.4)."""
     L = s.split('\n'); tasks, done = parse(L); idx = {t: i for i, t in enumerate(tasks)}
     for i, l in enumerate(L):
-        m = re.match(r'^(\| (\d) \| .* \| )(\d+) of (\d+) done \|$', l)
+        m = re.match(r'^(\| (\d+) \| .* \| )(\d+) of (\d+) done \|$', l)
         if m:
             ph = m.group(2); ids = [t for t in tasks if t.startswith('P%s.' % ph)]
             L[i] = '%s%d of %d done |' % (m.group(1), len([t for t in ids if t in done]), len(ids))
@@ -53,11 +54,11 @@ def recount(s):
         if l.startswith('- **'):
             if l.startswith('- **The shortest path'): stage = 'H'
             else:
-                m = re.match(r'^- \*\*Stage (\d)', l); stage = m.group(1) if m else stage
+                m = re.match(r'^- \*\*Stage (\d+)', l); stage = m.group(1) if m else stage
         for span in re.findall(r'`([^`]*)`', l):
             ids = expand(span, tasks, idx); c = cnt.setdefault(stage, [0, 0]); c[0] += len(ids); c[1] += len([t for t in ids if t in done])
     for i, l in enumerate(L):
-        m = re.match(r'^\| \*\*(\d|H)\. ', l)
+        m = re.match(r'^\| \*\*(\d+|H)\. ', l)
         if not m or m.group(1) not in cnt: continue
         cells = l.split(' | ')
         if not re.match(r'^\d+( \(\d+ done\))?$', cells[2]): continue
