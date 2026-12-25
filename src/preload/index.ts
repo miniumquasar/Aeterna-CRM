@@ -2,10 +2,12 @@
  * The bridge: the only code with ipcRenderer. It exposes exactly
  * `window.aeterna` = { invoke, on, info } and refuses any channel or event
  * that isn't in the contract. The renderer reaches it only through
- * src/renderer/src/lib/api.ts.
+ * src/renderer/src/lib/api.ts. `info` carries the platform, the versions and
+ * the Phase 11 switches the main process told this process were on.
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { AeternaBridge, Platform } from '@shared/ipc/bridge'
+import { switchesFromArguments } from '@shared/files-and-messages'
 import { isChannel } from '@shared/ipc/contract'
 import { isEventName, type EventName } from '@shared/ipc/events'
 import { fail } from '@shared/ipc/result'
@@ -46,7 +48,9 @@ const bridge: AeternaBridge = {
   },
   info: Object.freeze({
     platform: process.platform as Platform,
-    versions: Object.freeze({ app: __APP_VERSION__, electron: process.versions.electron ?? '' })
+    versions: Object.freeze({ app: __APP_VERSION__, electron: process.versions.electron ?? '' }),
+    // What the main process told this process when it made the window; a page can't change it.
+    switches: switchesFromArguments(process.argv)
   })
 }
 

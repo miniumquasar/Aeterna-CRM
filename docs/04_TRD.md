@@ -575,9 +575,11 @@ There are 20 main → renderer events, declared in `ApiEvents` and `EVENT_NAMES`
 
 ### 5.6 The bridge (`src/preload/index.ts`)
 
-`contextBridge.exposeInMainWorld('aeterna', { invoke, on, info })`. `invoke` refuses a channel not in `CHANNELS` before it reaches IPC; `on` throws for an unknown event; `info` is frozen (`platform`, `versions.app` from `__APP_VERSION__`, `versions.electron`). Nothing else is exposed.
+`contextBridge.exposeInMainWorld('aeterna', { invoke, on, info })`. `invoke` refuses a channel not in `CHANNELS` before it reaches IPC; `on` throws for an unknown event; `info` is frozen (`platform`, `versions.app` from `__APP_VERSION__`, `versions.electron`, and `switches`). Nothing else is exposed. `tests/preload/bridge.test.ts` holds all of this against a stand-in for Electron (P11.8bb).
 
-**Target (block 11B).** `info` gains `switches` (P11.8b): the main process makes the window with `additionalArguments: ['--aeterna-switches=…']`, the names of the Phase 11 switches that are on, and the preload reads that argument, so the page's registries show a block's screens exactly when the main process serves them. The bridge gains a fourth member, `addDropped(req, files)` (P11.61a): it reads each dropped `File`'s path with `webUtils.getPathForFile` and invokes `files.addDropped`; `invoke` refuses the channels listed in `BRIDGE_ONLY` (`src/shared/ipc/bridge.ts`), so a page can pass files but never a path of its own making (§5.8).
+`info.switches` (P11.8bb) is the Phase 11 switches that are on in this run: the main process makes the window with one added argument, `--aeterna-switches=…` (§9.8), and the preload reads it from its own process's arguments (`switchesFromArguments(process.argv)`), frozen, with every switch off when it was told nothing (the unlock window and the in-use window, which use the same preload). So the page's registries show a block's screens exactly when the main process serves them, also in a copy run from source that turned a switch on for itself (§11). A page can't change what it was told, and being told opens nothing: the main process refuses every channel of a block whose switch is off.
+
+**Target (block 11B).** The bridge gains a fourth member, `addDropped(req, files)` (P11.61a): it reads each dropped `File`'s path with `webUtils.getPathForFile` and invokes `files.addDropped`; `invoke` refuses the channels listed in `BRIDGE_ONLY` (`src/shared/ipc/bridge.ts`), so a page can pass files but never a path of its own making (§5.8).
 
 ### 5.7 Renderer access (`src/renderer/src/lib/api.ts`)
 
