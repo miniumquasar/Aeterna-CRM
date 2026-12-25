@@ -12,10 +12,19 @@
  *   companiesHouse, assistant integrations CompaniesHouseSection.tsx, AssistantSection.tsx
  *   hmrc                      integrations HmrcSection.tsx
  *   import                    import       ImportSection.tsx
+ *   clientFolders             files        ClientFoldersSection.tsx (only while the clientFolders switch is on)
+ *
+ * sectionsFor(switches) gives the list for a set of Phase 11 switches
+ * (block 11B, 08 §5): today's thirteen, with Client folders after Backups
+ * while `clientFolders` is on. SETTINGS_SECTIONS is that list for the
+ * switches the page goes by (lib/switches.ts), so it is today's list while
+ * the switch is off.
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { BadgePoundSterling, Bell, Building, DatabaseBackup, FileSpreadsheet, KeyRound, Landmark, LockKeyhole, Mail, Palette, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { BadgePoundSterling, Bell, Building, DatabaseBackup, FileSpreadsheet, FolderTree, KeyRound, Landmark, LockKeyhole, Mail, Palette, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@shared/domain/roles'
+import type { FilesAndMessagesSwitches } from '@shared/files-and-messages'
+import { currentSwitches } from '@renderer/lib/switches'
 
 export type SettingsSectionId =
   | 'appearance'
@@ -31,6 +40,7 @@ export type SettingsSectionId =
   | 'hmrc'
   | 'assistant'
   | 'import'
+  | 'clientFolders'
 
 export interface SettingsSection {
   id: SettingsSectionId
@@ -41,7 +51,8 @@ export interface SettingsSection {
   component: LazyExoticComponent<ComponentType>
 }
 
-export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+/** The sections every copy has, in order. */
+const SECTIONS: readonly SettingsSection[] = [
   { id: 'appearance', title: 'Appearance', description: 'Day, Night or Auto, colour theme and effects', icon: Palette, minRole: 'staff', component: lazy(() => import('./AppearanceSection')) },
   { id: 'account', title: 'Your sign-in', description: 'Your password and when you are signed out', icon: UserRound, minRole: 'staff', component: lazy(() => import('./AccountSection')) },
   { id: 'firm', title: 'Firm details', description: 'The practice’s name, address and references', icon: Building, minRole: 'staff', component: lazy(() => import('./FirmSection')) },
@@ -56,3 +67,22 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'assistant', title: 'Assistant', description: 'The local assistant on this PC', icon: Sparkles, minRole: 'manager', component: lazy(() => import('./AssistantSection')) },
   { id: 'import', title: 'Import', description: 'The master workbook', icon: FileSpreadsheet, minRole: 'partner', component: lazy(() => import('./ImportSection')) }
 ]
+
+/** Settings → Client folders: listed after Backups, for everyone, only while client folders are switched on. */
+const CLIENT_FOLDERS: SettingsSection = {
+  id: 'clientFolders',
+  title: 'Client folders',
+  description: 'Where client files are kept, and the scan',
+  icon: FolderTree,
+  minRole: 'staff',
+  component: lazy(() => import('./ClientFoldersSection'))
+}
+
+/** The sections for these switches, in order. */
+export function sectionsFor(switches: FilesAndMessagesSwitches): readonly SettingsSection[] {
+  if (!switches.clientFolders) return SECTIONS
+  const after = SECTIONS.findIndex((s) => s.id === 'backups') + 1
+  return [...SECTIONS.slice(0, after), CLIENT_FOLDERS, ...SECTIONS.slice(after)]
+}
+
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = sectionsFor(currentSwitches())
