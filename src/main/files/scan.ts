@@ -34,6 +34,13 @@
  * not a person's change (OD-147). The run's record names no client, no file
  * and no path.
  *
+ * A scan of some folders only (`only`: those a change was noticed in) leaves
+ * every other folder's records as they are. A file moved in from a folder it
+ * did not walk is still followed, by its ID with its size and time; a record
+ * is never taken from such a folder by its fingerprint, since the file may be
+ * a copy. A file moved out to a folder it did not walk is missing until that
+ * folder is scanned, and is then back with its record.
+ *
  * Two scans never run at once on a PC: a second call waits for the first.
  */
 import { lstat, realpath } from 'node:fs/promises'
@@ -44,7 +51,7 @@ import { hashFile } from '../backup/crypto'
 import type { Db } from '../db/connection'
 import { nowIso } from '../db/sql'
 import { isInside } from '../records/comms/documents'
-import { makeFolders, type ClientFolder, type FoldersOptions } from './folders'
+import { clientFoldersNamed, makeFolders, type ClientFolder, type FoldersOptions } from './folders'
 import { fileIndex, IndexRefusal, type IndexedFile } from './index-store'
 import { practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
 import { matchFound, type FoundFolder, type Matched, type MatchResult, type Placed } from './match'
@@ -71,6 +78,13 @@ export interface ScanRequest {
   budgetMs: number
   /** Who pressed Scan now; nobody for a job's run. */
   startedBy?: number | null
+  /**
+   * The names of the top-level folders to walk, in place of every client's:
+   * those a change was noticed in. No folder is made or adopted then, a name
+   * that is no client's folder is passed over, and the records of the folders
+   * not walked are left as they are.
+   */
+  only?: readonly string[]
 }
 
 /** What a test stands in. */
@@ -148,10 +162,16 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
   }
   if (!(await ready())) return NOT_READY
 
-  const pass = await makeFolders(db, real, now, { limitMs, mkdir: deps.mkdir })
-  if (!pass.reached || (pass.stopped && !(await ready()))) return NOT_READY
-  const folders: ClientFolder[] = pass.present
-  const notMade = pass.problems.length
+  let folders: ClientFolder[]
+  let notMade = 0
+  if (request.only) {
+    folders = clientFoldersNamed(db, request.only)
+  } else {
+    const pass = await makeFolders(db, real, now, { limitMs, mkdir: deps.mkdir })
+    if (!pass.reached || (pass.stopped && !(await ready()))) return NOT_READY
+    folders = pass.present
+    notMade = pass.problems.length
+  }
 
   const at = nowIso(now)
   const scanId = Number(
@@ -405,9 +425,9 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
 let last: Promise<unknown> = Promise.resolve()
 
 /**
- * Scans the practice's client folders at `root` and records the run. Never
- * throws for what the disk does; a place that isn't ready answers
- * `{ ran: false }` and records no run.
+ * Scans the practice's client folders at `root`, or only the folders named
+ * in `request.only`, and records the run. Never throws for what the disk
+ * does; a place that isn't ready answers `{ ran: false }` and records no run.
  */
 export function scanLocation(db: Db, root: string, request: ScanRequest, now: Date = new Date(), deps: ScanDeps = {}): Promise<ScanOutcome> {
   const mine = last.then(() => run(db, root, request, now, deps))

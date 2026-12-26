@@ -293,6 +293,19 @@ async function readTopLevel(root: string, limitMs: number): Promise<TopLevel | '
   return { root: real, folders, others }
 }
 
+/**
+ * The client folders among those named that the app has made or adopted and
+ * has not lost: for a scan of the folders a change was noticed in (P11.24a).
+ * A name is compared as folder names are (foldName()), so the case of a
+ * letter and the form of an accent don't matter.
+ */
+export function clientFoldersNamed(db: Db, names: readonly string[]): ClientFolder[] {
+  const wanted = new Set(names.map(foldName))
+  if (wanted.size === 0) return []
+  const rows = db.prepare(`SELECT ${COLUMNS} FROM file_folders WHERE kind = 'client' AND made_at IS NOT NULL AND missing_since IS NULL ORDER BY id`).all() as FileFoldersRow[]
+  return rows.map(fromRow).filter((folder) => wanted.has(foldName(folder.folderName)))
+}
+
 interface FolderRecord extends ClientFolder {
   /** The client's code today. */
   code: string
