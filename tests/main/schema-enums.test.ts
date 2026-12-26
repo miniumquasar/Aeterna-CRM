@@ -91,7 +91,7 @@ import type { LicenceKeyRecord } from '@shared/contracts/licence'
 import { IDENTIFIER_STATUSES, type VaultEntry } from '@shared/contracts/references'
 import { INVOICE_KINDS, INVOICE_STATUSES, RECEIPT_METHODS, TASK_PRIORITIES, TASK_STATUSES, VAT_RATES, WIP_KINDS } from '@shared/domain/work'
 import { CLIENT_STATUSES } from '@shared/domain/client-status'
-import { CLIENT_FILE_SOURCES, CLIENT_FILE_STATES, FILE_FOLDER_KINDS, FILE_SCAN_CAUSES } from '@shared/domain/files'
+import { CLIENT_FILE_SOURCES, CLIENT_FILE_STATES, FILE_FOLDER_KINDS, FILE_SCAN_CAUSES, FILE_TAG_COLOURS, FILE_TAG_KINDS } from '@shared/domain/files'
 import { DEADLINE_KINDS, HMRC_SUBMISSION_KINDS, ITSA_YEAR_STATUSES } from '@shared/domain/deadlines'
 import { AUTHORISATION_METHODS, AUTHORISATION_STATUSES, CONSENT_METHODS, LOGIN_KINDS, SECRET_FIELDS } from '@shared/domain/reference-types'
 import type { ReferenceVerdict } from '@shared/domain/references'
@@ -142,6 +142,8 @@ const SHARED: Record<string, readonly string[]> = {
   'email_templates.channel': TEMPLATE_CHANNELS,
   'file_folders.kind': FILE_FOLDER_KINDS,
   'file_scans.cause': FILE_SCAN_CAUSES,
+  'file_tags.colour': FILE_TAG_COLOURS,
+  'file_tags.kind': FILE_TAG_KINDS,
   'hmrc_api_log.environment': HMRC_ENVIRONMENT_NAMES,
   'hmrc_connections.environment': HMRC_ENVIRONMENT_NAMES,
   'hmrc_invitations.agent_type': HMRC_AGENT_TYPES,

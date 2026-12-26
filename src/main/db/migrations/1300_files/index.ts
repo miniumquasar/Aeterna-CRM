@@ -5,5 +5,6 @@
  */
 import type { Migration } from '../../migrate'
 import { migration1301ClientFiles } from './1301_client_files'
+import { migration1302FileTags } from './1302_file_tags'
 
-export const filesMigrations: readonly Migration[] = [migration1301ClientFiles]
+export const filesMigrations: readonly Migration[] = [migration1301ClientFiles, migration1302FileTags]
