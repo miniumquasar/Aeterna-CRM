@@ -185,7 +185,10 @@ export function registerFilesHandlers(): void {
         actor,
         'choose',
         ctx.now(),
-        'That folder already has things in it. If they are this practice’s own client folders, AETERNA CRM uses the folder as it is and moves or changes nothing in it. If they are anything else, choose an empty folder.'
+        // What a pass will do there is said before the folder is taken (OD-159 (b)): nobody should find a new folder beside each of their own unwarned.
+        'That folder already has things in it. If they are this practice’s own client folders, AETERNA CRM uses the folder as it is. ' +
+          'A folder whose name starts with a client’s code becomes that client’s folder, and every other client gets a new one. ' +
+          'Nothing already there is moved, renamed or deleted. If they are anything else, choose an empty folder.'
       )
     }
 
@@ -240,7 +243,8 @@ export function registerFilesHandlers(): void {
         'connect',
         ctx.now(),
         'That folder isn’t marked as this practice’s client folders: the small file that marks it is missing or can’t be read. ' +
-          'If it is the folder that holds them, AETERNA CRM marks it again and connects this PC, and moves or changes nothing else in it. If it is anything else, choose the right folder.'
+          'If it is the folder that holds them, AETERNA CRM marks it again and connects this PC. ' +
+          'A client with no folder there gets a new one, and nothing already there is moved, renamed or deleted. If it is anything else, choose the right folder.'
       )
     }
     // The place already has folders somewhere, so an empty folder is never it, whatever was confirmed.

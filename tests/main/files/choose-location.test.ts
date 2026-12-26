@@ -171,6 +171,12 @@ describe('fileLocation.choose', () => {
     it('is answered with a question and a token, never the path, and nothing is written', async () => {
       const question = await ask()
       expect(question).toEqual({ confirm: 'own', token: expect.stringMatching(/^[0-9a-f-]{36}$/), message: expect.stringMatching(/^That folder already has things in it\. /) })
+      // The question says what a pass will do there, so nobody finds a new folder beside each of their own unwarned (OD-159 (b), P11.19a).
+      expect((question as { message: string }).message).toBe(
+        'That folder already has things in it. If they are this practice’s own client folders, AETERNA CRM uses the folder as it is. ' +
+          'A folder whose name starts with a client’s code becomes that client’s folder, and every other client gets a new one. ' +
+          'Nothing already there is moved, renamed or deleted. If they are anything else, choose an empty folder.'
+      )
       expect(JSON.stringify(question)).not.toContain(scratch)
       expect(practiceLocation(db)).toBeNull()
       expect(readdirSync(place)).toEqual(['CL0042 Harbour Bakery Ltd'])
