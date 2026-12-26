@@ -16,7 +16,7 @@
  * says so in its answer. The channels arrive task by task (docs/06_Plan.md,
  * block 11B); this file starts with the first.
  */
-import type { FileScanCause } from '../domain/files'
+import type { FileScanCause, FileTagColour, FileTagKind } from '../domain/files'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
 /**
@@ -110,6 +110,48 @@ export interface ConnectFileLocationInput {
    * token, only a folder that carries the practice's marker is taken.
    */
   token?: string
+}
+
+/** A tag of the practice's list for files (`file_tags`): one list, the same for every client (08 §5.3). */
+export interface FileTagSummary {
+  id: number
+  name: string
+  /** One of the design system's six tones. A tag is drawn with its name, never told by its colour alone. */
+  colour: FileTagColour
+  /** Anything but `custom` is ready-made: it keeps its name and its place, and only its colour changes. */
+  kind: FileTagKind
+  /** The tag it sits under, or null at the top of the list. */
+  parentId: number | null
+}
+
+/** A tag as the list gives it, with the tags under it in the order they are shown. */
+export interface FileTag extends FileTagSummary {
+  /** True for Category, Tax year and Source themselves: a heading for the tags under it, never put on a file. */
+  heading: boolean
+  /** How many files carry it, among the files of the clients the person may see. */
+  files: number
+  children: FileTag[]
+}
+
+/**
+ * Adding a tag (no `id`: a name is needed) or changing one (what is left out
+ * stays as it is). A tag sits at most three levels deep, and never under
+ * itself or under a tag of its own.
+ */
+export interface SaveFileTagInput {
+  id?: number
+  /** 1 to 60 characters, and no other tag under the same parent has it, however its letters are written. */
+  name?: string
+  colour?: FileTagColour
+  /** The tag to put it under; null for the top of the list. */
+  parentId?: number | null
+}
+
+/** A tag removed from the practice's list. No file is touched. */
+export interface FileTagRemoved {
+  removed: true
+  /** How many files it was taken off. */
+  files: number
 }
 
 export interface FilesContract {
