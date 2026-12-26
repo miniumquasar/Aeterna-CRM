@@ -56,7 +56,12 @@ export function clientFolderName(code: string, name: string): string {
   return safe || 'Client'
 }
 
-const fold = (text: string): string => text.normalize('NFC').toLowerCase()
+/**
+ * A folder's name as two names are compared: composed, and without regard to
+ * case, since Windows and macOS keep one folder for 'Smith' and 'SMITH'.
+ */
+export const foldName = (text: string): string => text.normalize('NFC').toLowerCase()
+const fold = foldName
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
 
 /**
