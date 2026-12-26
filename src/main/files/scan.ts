@@ -24,6 +24,11 @@
  * index has them are settled at once, and only what is left (new, changed,
  * moved, not found) is kept to be matched across the folders.
  *
+ * Its own work grows with the number of files, not with its square: what is
+ * left is matched once, and the new files are then read fifty at a time,
+ * each lot settled against the records still open by its own content
+ * (match.ts, settleRead()), never by matching every unread file again.
+ *
  * The order of the writes matters, because a place is held once among a
  * folder's present records: records are marked missing first, then moved,
  * then changed, then new ones added. Names passed round in a ring (two files
@@ -55,7 +60,7 @@ import { isInside } from '../records/comms/documents'
 import { clientFoldersNamed, makeFolders, type ClientFolder, type FoldersOptions } from './folders'
 import { fileIndex, IndexRefusal, type IndexedFile } from './index-store'
 import { practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
-import { matchFound, type FoundFolder, type Matched, type MatchResult, type Placed } from './match'
+import { matchFound, openRecords, settleRead, type FoundFolder, type Matched, type MatchResult, type Placed } from './match'
 import { filesUnder, modifiedInstant, type WalkedFile, type WalkOptions } from './walk'
 
 /** How many runs are kept in `file_scans`. */
@@ -320,8 +325,8 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
       return refused
     }
 
-    /** Writes what one matching settled. Answers false when the place went away before a record could be called missing. */
-    const write = async (result: MatchResult<ScanFile>): Promise<boolean> => {
+    /** Writes what a matching, or the settling of a lot of files read, came to. Answers false when the place went away before a record could be called missing. */
+    const write = async (result: Pick<MatchResult<ScanFile>, 'missing' | 'moved' | 'back' | 'added'> & { changed?: Matched<ScanFile>[] }): Promise<boolean> => {
       if (result.missing.length > 0 && !(await ready())) return false
       for (const part of parts(result.missing, WRITE_EVERY)) {
         db.transaction(() => {
@@ -334,7 +339,7 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
         await breathe()
       }
       waiting = writeMoves([...waiting, ...result.moved, ...result.back])
-      for (const part of parts(result.changed, WRITE_EVERY)) {
+      for (const part of parts(result.changed ?? [], WRITE_EVERY)) {
         db.transaction(() => {
           for (const change of part) {
             if (!index.markChanged(change.row.id, change.file, now)) continue
@@ -364,7 +369,8 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     }
 
     // What is left, across the folders: new, changed, moved and not found.
-    let unread: Placed<ScanFile>[] = []
+    /** New files this run has not read: the next run starts with them. */
+    let unread = 0
     if (openRows.length > 0 || openFound.some((folder) => folder.files.length > 0)) {
       const known = new Set(openRows.map((row) => row.id))
       const alsoOpen = (row: IndexedFile): void => {
@@ -382,35 +388,26 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
       }
       if (looked > 0) index.missingRows().forEach(alsoOpen)
 
-      let rows: IndexedFile[] = openRows
-      let found: FoundFolder<ScanFile>[] = openFound
-      /** Files that could not be read in this run. */
-      const skipped = new Set<ScanFile>()
+      const first = matchFound(openRows, openFound)
+      if (!(await write(first))) return finish(false, GONE)
+      // The new files are read a few at a time and each lot is settled as it is read, so a long first scan shows as it goes.
+      const open = openRecords(openRows, first)
+      const toRead = first.toRead
+      unread = toRead.length
+      let next = 0
       for (;;) {
-        const result = matchFound(rows, found)
-        if (!(await write(result))) return finish(false, GONE)
-        unread = result.toRead
-        // Read the next few new files, then match again with their fingerprints.
-        let read = 0
-        for (const next of unread) {
-          if (read >= SETTLE_EVERY || !timeLeft()) break
-          if (skipped.has(next.file)) continue
-          const sha256 = await fingerprintOf(next)
-          if (sha256 === null) {
-            skipped.add(next.file)
-          } else {
-            next.file.sha256 = sha256
-            read++
-          }
+        const lot: Placed<ScanFile>[] = []
+        while (next < toRead.length && lot.length < SETTLE_EVERY && timeLeft()) {
+          const found = toRead[next++]
+          const sha256 = await fingerprintOf(found)
+          // A file that can't be read now is left for the next run, and a record it could be stays held.
+          if (sha256 === null) continue
+          found.file.sha256 = sha256
+          lot.push(found)
         }
-        if (read === 0) break
-        // Still open: the records a file yet to be read could be, and the missing ones no file has claimed.
-        const backNow = new Set(result.back.map((match) => match.row.id))
-        rows = [...result.held, ...rows.filter((row) => row.state === 'missing' && !backNow.has(row.id))]
-        const byFolder = new Map<number, ScanFile[]>()
-        for (const row of result.held) if (!byFolder.has(row.folderId)) byFolder.set(row.folderId, [])
-        for (const { folderId, file } of unread) byFolder.set(folderId, [...(byFolder.get(folderId) ?? []), file])
-        found = [...byFolder].map(([folderId, files]) => ({ folderId, files, unread: [], stopped: false }))
+        if (lot.length === 0) break
+        unread -= lot.length
+        if (!(await write(settleRead(open, lot)))) return finish(false, GONE)
       }
     }
 
@@ -436,13 +433,13 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     }
     writeFingerprints()
 
-    counts.leftOver = unread.length + notReadAgain
+    counts.leftOver = unread + notReadAgain
     const problems: string[] = []
     if (unreadPlaces > 0) problems.push(`${many(unreadPlaces, 'place', 'places')} in the client folders could not be read.`)
     if (tooMany) problems.push('A client folder holds more files than AETERNA CRM indexes.')
     if (notMade > 0) problems.push(`${many(notMade, 'client folder', 'client folders')} could not be made or matched to a client.`)
     // A move that waits on a file still to be read is not a problem: the next run carries on.
-    const stuck = notWritten + (unread.length === 0 ? waiting.length : 0)
+    const stuck = notWritten + (unread === 0 ? waiting.length : 0)
     if (stuck > 0) problems.push(`${many(stuck, 'file’s record', 'files’ records')} could not be written.`)
     return finish(counts.leftOver === 0 && problems.length === 0 && waiting.length === 0, problems.length > 0 ? problems.join(' ') : null)
   } catch (err) {
