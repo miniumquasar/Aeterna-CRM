@@ -91,6 +91,7 @@ Each client gets one plain folder in a place the practice chooses, and the app k
 
 - A partner chooses the client-folders location once, in Settings: a folder on this PC, an external drive or a network share. Each PC records its own path to it, because a share can have a different drive letter on each PC.
 - Each client has one folder, named by code and name. The app recognises a folder by the code at the start of its name, so a renamed folder is still found.
+  *(26 Dec 2026, on building P11.18.)* Where two folders start with one client's code, or a folder's code could be two clients', the app takes neither and makes none: it doesn't guess. What a pass does in a place that already holds folders it can't match to any client, such as a practice's own folders named without a code, is OD-159, open for the owner.
 - Each enquiry has a folder under `Enquiries`. Converting the enquiry moves its folder to the new client.
 - A new folder starts with sub-folders that match the app's document categories (`DOCUMENT_CATEGORIES`, `src/shared/domain/comms.ts`), without Identity: Accounts, Tax returns, VAT, Payroll, Companies House, Engagement and letters, Correspondence, Bank and finance, General and Other. `Incoming` holds what the hourly check saves.
 
