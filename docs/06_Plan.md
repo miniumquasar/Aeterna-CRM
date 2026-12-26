@@ -18272,7 +18272,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Why: 08 §5.2: the app keeps a live index. A screen showing a client's files re-reads when a scan or an action changed them.
   - Files: `src/shared/ipc/events.ts`, `src/main/files/scan.ts`, `tests/main/files/scan-events.test.ts` (new; `scan.test.ts` is near the size ratchet's 800 lines)
   - Depends on: P11.24a
-  - Acceptance: The event `files.changed`, `{ clientIds: number[] | null, at }`, is declared in both places of `events.ts`, in a block for the files domain. A scan emits it once at its end when it wrote anything, with the clients whose rows changed, or `null` for more than 50. `tests/contract.test.ts` passes.
+  - Acceptance: The event `files.changed`, `{ clientIds: number[] | null, at }`, is declared in both places of `events.ts`, in a block for the files domain. A scan emits it once at its end when it wrote anything, with the clients whose rows changed, or `null` for more than 50. `tests/contract.test.ts` passes. *(26 Dec 2026, on building)* The scan is given `emit` by whoever runs it (the job, P11.26; Scan now, P11.28) and tells nobody without it. It names the clients of every folder a record was written in, the folder a file was moved away from among them though it was not walked, in order; a folder that is no client's adds nobody. A sighting written again is not told. A fingerprint read for a record left without one is, since it changes which files are shown as holding the same content. What was written before a fault stopped the scan is still told. `MOST_CLIENTS_NAMED` is 50.
   - Verify: `npm run gate`; `npm test -- tests/main/files/scan-events.test.ts tests/contract.test.ts`
   - Branch: `feat/files-index`
   - Commit: `feat(files): tell open screens that files changed`
@@ -18396,7 +18396,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Why: `04_TRD.md` §5.8: the files come only from the main process's own dialog. The access matrix (P1.47a).
   - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
   - Depends on: P11.35
-  - Acceptance: `files.add` (write, staff) takes `{ clientId, subFolder? }`, shows the file dialog (`commsPlatform().chooseDocuments`) and hands what was chosen to `addFiles()`; a cancelled dialog answers `cancelled`. A request that carries `paths` is refused before the dialog is shown. Proved client-scoped; the outsider is refused before any dialog. `unavailable` while the switch is off.
+  - Acceptance: `files.add` (write, staff) takes `{ clientId, subFolder? }`, shows the file dialog (`commsPlatform().chooseDocuments`) and hands what was chosen to `addFiles()`; a cancelled dialog answers `cancelled`. A request that carries `paths` is refused before the dialog is shown. Proved client-scoped; the outsider is refused before any dialog. `unavailable` while the switch is off. *(26 Dec 2026, from P11.25)* It sends `files.changed` for the client when it added anything, as every later channel that changes a file's record does (rename, move, tag, note, seal, unseal, forget): the event is for a scan or an action.
   - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/malformed-input.test.ts tests/contract.test.ts`
   - Branch: `feat/files-actions`
   - Commit: `feat(files): add the files.add channel`

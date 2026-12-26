@@ -50,6 +50,7 @@ import type { FileScanCause } from '@shared/domain/files'
 import { hashFile } from '../backup/crypto'
 import type { Db } from '../db/connection'
 import { nowIso } from '../db/sql'
+import type { Emit } from '../events'
 import { isInside } from '../records/comms/documents'
 import { clientFoldersNamed, makeFolders, type ClientFolder, type FoldersOptions } from './folders'
 import { fileIndex, IndexRefusal, type IndexedFile } from './index-store'
@@ -72,6 +73,9 @@ const WRITE_EVERY = 2_000
 /** The most file IDs looked up before the scan gives way. */
 const LOOK_UP_EVERY = 2_000
 
+/** `files.changed` names the clients whose files changed, up to this many; past it, it says only that files changed. */
+export const MOST_CLIENTS_NAMED = 50
+
 export interface ScanRequest {
   cause: FileScanCause
   /** How long this run may spend reading files' content, in milliseconds. */
@@ -87,7 +91,7 @@ export interface ScanRequest {
   only?: readonly string[]
 }
 
-/** What a test stands in. */
+/** What the caller gives the scan, and what a test stands in. */
 export interface ScanDeps {
   /** Reads a file's fingerprint; the backup's own by default. */
   hashFile?: (path: string) => Promise<{ sha256: string; bytes: number }>
@@ -101,6 +105,8 @@ export interface ScanDeps {
   readLimitMs?: (size: number) => number
   walk?: Pick<WalkOptions, 'readdir' | 'lstat' | 'mostFiles'>
   mkdir?: FoldersOptions['mkdir']
+  /** Tells open screens that files changed; nothing is told without it. */
+  emit?: Emit
 }
 
 export interface ScanCounts {
@@ -182,11 +188,26 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
   db.prepare('DELETE FROM file_scans WHERE id NOT IN (SELECT id FROM file_scans ORDER BY started_at DESC, id DESC LIMIT ?)').run(KEEP_RUNS)
 
   const counts: ScanCounts = { folders: 0, files: 0, added: 0, changed: 0, moved: 0, missing: 0, back: 0, leftOver: 0 }
+  /** The folders whose files' records this run changed: what a screen shows of them is out of date. A sighting written again changes nothing a screen shows. */
+  const touched = new Set<number>()
+  const sinceStart = (): string => nowIso(new Date(now.getTime() + Math.max(0, Math.round(clock() - startedMs))))
+  /** Tells open screens once, when the run wrote anything, whose files changed. */
+  const tell = (when?: string): void => {
+    if (deps.emit === undefined || touched.size === 0) return
+    const clientOf = db.prepare('SELECT client_id FROM file_folders WHERE id = ?').pluck()
+    const clients = new Set<number>()
+    for (const folderId of touched) {
+      const clientId = clientOf.get(folderId)
+      if (typeof clientId === 'number') clients.add(clientId)
+    }
+    deps.emit('files.changed', { clientIds: clients.size > MOST_CLIENTS_NAMED ? null : [...clients].sort((a, b) => a - b), at: when ?? sinceStart() })
+  }
   const finish = (complete: boolean, problem: string | null): ScanOutcome => {
-    const finishedAt = nowIso(new Date(now.getTime() + Math.max(0, Math.round(clock() - startedMs))))
+    const finishedAt = sinceStart()
     db.prepare(
       'UPDATE file_scans SET finished_at = ?, complete = ?, folders = ?, files = ?, added = ?, changed = ?, moved = ?, missing = ?, back = ?, left_over = ?, problem = ?, updated_at = ? WHERE id = ?'
     ).run(finishedAt, complete ? 1 : 0, counts.folders, counts.files, counts.added, counts.changed, counts.moved, counts.missing, counts.back, counts.leftOver, problem, finishedAt, scanId)
+    tell(finishedAt)
     return { ran: true, scanId, complete, problem, ...counts }
   }
 
@@ -278,8 +299,10 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
             try {
               // A record taken out of its place, in this write or one before it, is missing in the table by now: it goes back, at its new place.
               const took = (!wasMissing && index.markMoved(move.row.id, to, move.file, now)) || index.markBack(move.row.id, to, move.file, now)
-              if (took && wasMissing) counts.back++
-              else if (took) counts.moved++
+              if (!took) continue
+              if (wasMissing) counts.back++
+              else counts.moved++
+              touched.add(move.row.folderId).add(move.folderId)
             } catch (err) {
               if (!(err instanceof IndexRefusal)) throw err
               if (err.reason === 'place_taken') refused.push(move)
@@ -302,7 +325,11 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
       if (result.missing.length > 0 && !(await ready())) return false
       for (const part of parts(result.missing, WRITE_EVERY)) {
         db.transaction(() => {
-          for (const row of part) if (index.markMissing(row.id, now)) counts.missing++
+          for (const row of part) {
+            if (!index.markMissing(row.id, now)) continue
+            counts.missing++
+            touched.add(row.folderId)
+          }
         })()
         await breathe()
       }
@@ -312,6 +339,7 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
           for (const change of part) {
             if (!index.markChanged(change.row.id, change.file, now)) continue
             counts.changed++
+            touched.add(change.row.folderId)
             if (change.file.size <= MAX_DOCUMENT_BYTES) toReadAgain.push(change)
           }
         })()
@@ -323,6 +351,7 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
             try {
               index.insertFound({ folderId, relPath: file.relPath }, file, file.sha256 ?? null, now)
               counts.added++
+              touched.add(folderId)
             } catch (err) {
               if (!(err instanceof IndexRefusal)) throw err
               notWritten++
@@ -387,11 +416,12 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
 
     // With the time that is left: the content of the files that changed, and of those an earlier run left unread.
     let notReadAgain = 0
-    const fingerprints: Array<[number, string]> = []
+    const fingerprints: Array<[IndexedFile, string]> = []
     const writeFingerprints = (): void => {
       if (fingerprints.length === 0) return
       db.transaction(() => {
-        for (const [id, sha256] of fingerprints) index.setFingerprint(id, sha256, now)
+        // A fingerprint says which other files hold the same content, which a client's list of files shows.
+        for (const [row, sha256] of fingerprints) if (index.setFingerprint(row.id, sha256, now)) touched.add(row.folderId)
       })()
       fingerprints.length = 0
     }
@@ -401,7 +431,7 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
         notReadAgain++
         continue
       }
-      fingerprints.push([again.row.id, sha256])
+      fingerprints.push([again.row, sha256])
       if (fingerprints.length >= SETTLE_EVERY) writeFingerprints()
     }
     writeFingerprints()
@@ -416,8 +446,9 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     if (stuck > 0) problems.push(`${many(stuck, 'file’s record', 'files’ records')} could not be written.`)
     return finish(counts.leftOver === 0 && problems.length === 0 && waiting.length === 0, problems.length > 0 ? problems.join(' ') : null)
   } catch (err) {
-    // The run's record says it was cut short: no finish time, and why in words.
+    // The run's record says it was cut short: no finish time, and why in words. What it wrote before then is still told.
     db.prepare('UPDATE file_scans SET problem = ?, updated_at = ? WHERE id = ?').run('The scan stopped on an error.', nowIso(now), scanId)
+    tell()
     throw err
   }
 }
