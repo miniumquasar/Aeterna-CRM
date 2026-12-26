@@ -1,10 +1,11 @@
 /**
  * The files domain's vocabularies, for both processes (block 11B; OD-147;
  * docs/08_Client_Files_Messages_Onboarding.md §5; docs/05_Schema.md §6.7.4 to
- * §6.7.6): whose folder a folder is, the state of a file in the index, where
- * a file came from, and why a scan ran. Each list is the value list of a
- * column, and tests/main/schema-enums.test.ts holds it equal to the column's
- * CHECK, which the migration writes out for itself (1301_client_files).
+ * §6.7.8): whose folder a folder is, the state of a file in the index, where
+ * a file came from, why a scan ran, and a tag's kind and colour. Each list is
+ * the value list of a column, and tests/main/schema-enums.test.ts holds it
+ * equal to the column's CHECK, which the migration writes out for itself
+ * (1301_client_files, 1302_file_tags).
  * Pure, with no channels: the request and response shapes and the channels
  * are the contract's (src/shared/contracts/files.ts).
  *
@@ -90,4 +91,47 @@ export const FILE_SCAN_CAUSE_LABELS: Record<FileScanCause, string> = {
   hourly: 'Hourly check',
   manual: 'Scan now',
   change: 'A change in a folder'
+}
+
+// ── A tag ────────────────────────────────────────────────────────────────
+
+/**
+ * `file_tags.kind`:
+ *   custom    a tag the practice made: it can be renamed, moved and removed
+ *   category  ready-made: Category, and the kinds of document under it
+ *   tax_year  ready-made: Tax year, and each year under it
+ *   source    ready-made: Source, and where a file came from under it
+ * A ready-made tag keeps its name, its kind and its parent; only its colour changes.
+ */
+export const FILE_TAG_KINDS = ['custom', 'category', 'tax_year', 'source'] as const
+export type FileTagKind = (typeof FILE_TAG_KINDS)[number]
+
+export const FILE_TAG_KIND_LABELS: Record<FileTagKind, string> = {
+  custom: 'Made by the practice',
+  category: 'Category',
+  tax_year: 'Tax year',
+  source: 'Source'
+}
+
+/**
+ * `file_tags.colour`: the design system's six tones (docs/03_UI_Spec.md §2.7;
+ * the renderer's `Tone`), so a tag reads in every colour theme, in Day and in
+ * Night. A tag is always drawn with its name, never told by its colour alone.
+ */
+export const FILE_TAG_COLOURS = ['neutral', 'accent', 'success', 'warning', 'danger', 'info'] as const
+export type FileTagColour = (typeof FILE_TAG_COLOURS)[number]
+
+/**
+ * What a person reads beside each colour when choosing one. `accent` is the
+ * colour theme's own colour, so it has no fixed name; the other four keep
+ * their family in every theme, though a theme may move one a little (blue
+ * towards teal where the theme itself is blue: docs/03_UI_Spec.md §2.5).
+ */
+export const FILE_TAG_COLOUR_LABELS: Record<FileTagColour, string> = {
+  neutral: 'Grey',
+  accent: 'Theme colour',
+  success: 'Green',
+  warning: 'Amber',
+  danger: 'Red',
+  info: 'Blue'
 }

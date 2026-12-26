@@ -55,15 +55,17 @@ describe('the files domain’s migrations', () => {
   it('have the range 1300 to 1399, above every other domain’s, and start with 1301_client_files', () => {
     const group = MIGRATION_GROUPS.find((g) => g.domain === 'files')
     expect(group).toMatchObject({ from: 1300, to: 1399 })
-    expect(group?.migrations.map((m) => m.id)).toEqual(['1301_client_files'])
+    expect(group?.migrations[0]?.id).toBe('1301_client_files')
     expect(MIGRATION_GROUPS[MIGRATION_GROUPS.length - 1]?.domain).toBe('files')
     for (const other of MIGRATION_GROUPS) if (other.domain !== 'files') expect(other.to, other.domain).toBeLessThan(1300)
   })
 
-  it('make three STRICT tables and change no table that was there', () => {
+  it('make three STRICT tables in 1301_client_files and change no table that was there', () => {
     const before = openMemoryDatabase()
     migrate(before, MIGRATIONS.filter((m) => m.id < '1300'))
-    const { db } = setUp()
+    // Up to 1301 alone, so that a later migration of the range adds nothing to what is counted here.
+    const db = openMemoryDatabase()
+    migrate(db, MIGRATIONS.filter((m) => m.id < '1302'))
     const shape = (d: Db): Map<string, string> =>
       new Map((d.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string; sql: string }>).map((t) => [t.name, t.sql]))
     const was = shape(before)
