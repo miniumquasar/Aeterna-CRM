@@ -1,0 +1,417 @@
+/**
+ * Scans the client folders (block 11B; 08 §5.2). Owned by the files domain.
+ *
+ * scanLocation() brings the index up to date with the disk: it makes and
+ * adopts the folders (folders.ts), walks each client's folder (walk.ts),
+ * matches what it found to the index (match.ts), writes the result
+ * (index-store.ts) and records the run in `file_scans`.
+ *
+ * It only ever runs against the practice's own place, there and marked: the
+ * marker is read before anything else, again whenever a walk could not read
+ * something, and again before any record is marked missing. A drive pulled
+ * out, a share that stopped answering or another disk under the same letter
+ * marks nothing missing.
+ *
+ * It gives way. Everything in the main process shares one thread (04_TRD
+ * GAP-TRD-10), so the folders are taken one at a time, each with its own
+ * short writes; long lists are written in parts with a pause between; and
+ * files' content is read one file at a time, only for as long as the run's
+ * budget allows. A new file is recorded once its fingerprint is known, so
+ * when the time runs out the files not yet read are left for the next run
+ * and the run is recorded as not complete.
+ *
+ * It keeps little in memory: a folder's files that are where and as the
+ * index has them are settled at once, and only what is left (new, changed,
+ * moved, not found) is kept to be matched across the folders.
+ *
+ * The order of the writes matters, because a place is held once among a
+ * folder's present records: records are marked missing first, then moved,
+ * then changed, then new ones added. Names passed round in a ring (two files
+ * that swapped names) are written by taking one record out of its place
+ * first.
+ *
+ * Nothing here is audited: what a scan finds is an observation of the disk,
+ * not a person's change (OD-147). The run's record names no client, no file
+ * and no path.
+ *
+ * Two scans never run at once on a PC: a second call waits for the first.
+ */
+import { lstat, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
+import { MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
+import type { FileScanCause } from '@shared/domain/files'
+import { hashFile } from '../backup/crypto'
+import type { Db } from '../db/connection'
+import { nowIso } from '../db/sql'
+import { isInside } from '../records/comms/documents'
+import { makeFolders, type ClientFolder, type FoldersOptions } from './folders'
+import { fileIndex, IndexRefusal, type IndexedFile } from './index-store'
+import { practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
+import { matchFound, type FoundFolder, type Matched, type MatchResult, type Placed } from './match'
+import { filesUnder, modifiedInstant, type WalkedFile, type WalkOptions } from './walk'
+
+/** How many runs are kept in `file_scans`. */
+export const KEEP_RUNS = 200
+
+/** A record found where and as it was has its sighting written again once this old, not on every scan. */
+export const SEEN_EVERY_MS = 24 * 60 * 60 * 1000
+
+/** New files are matched and recorded after this many have been read, so a long first scan shows as it goes. */
+const SETTLE_EVERY = 50
+
+/** The most rows written in one go before the scan gives way. */
+const WRITE_EVERY = 2_000
+
+/** The most file IDs looked up before the scan gives way. */
+const LOOK_UP_EVERY = 2_000
+
+export interface ScanRequest {
+  cause: FileScanCause
+  /** How long this run may spend reading files' content, in milliseconds. */
+  budgetMs: number
+  /** Who pressed Scan now; nobody for a job's run. */
+  startedBy?: number | null
+}
+
+/** What a test stands in. */
+export interface ScanDeps {
+  /** Reads a file's fingerprint; the backup's own by default. */
+  hashFile?: (path: string) => Promise<{ sha256: string; bytes: number }>
+  /** A clock that never goes back, in milliseconds, for the budget. */
+  monotonicMs?: () => number
+  /** The computer that runs the scan, for the run's record. */
+  pcName?: string | null
+  /** How long a share may take to answer one question. */
+  limitMs?: number
+  /** How long the read of one file's content may take, by its size. */
+  readLimitMs?: (size: number) => number
+  walk?: Pick<WalkOptions, 'readdir' | 'lstat' | 'mostFiles'>
+  mkdir?: FoldersOptions['mkdir']
+}
+
+export interface ScanCounts {
+  /** Client folders walked. */
+  folders: number
+  /** Files found in them. */
+  files: number
+  added: number
+  changed: number
+  moved: number
+  missing: number
+  back: number
+  /** Files whose content was not read before the time ran out: new ones, recorded once read, and changed ones. */
+  leftOver: number
+}
+
+export type ScanOutcome =
+  /** The place isn't there, isn't marked as the practice's, or didn't answer: nothing was looked at and no run is recorded. */
+  | { ran: false; reason: 'not_ready' }
+  | ({ ran: true; scanId: number; complete: boolean; problem: string | null } & ScanCounts)
+
+/** A found file, with its fingerprint once this run has read it. */
+type ScanFile = WalkedFile & { sha256?: string | null }
+
+const NOT_READY: ScanOutcome = { ran: false, reason: 'not_ready' }
+const GONE = 'The client folders stopped answering during the scan.'
+
+const breathe = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+const many = (n: number, one: string, several: string): string => `${n.toLocaleString('en-GB')} ${n === 1 ? one : several}`
+
+/** A minute, and a second for each megabyte: a share far slower than any in use still finishes, and one that hangs is given up on. */
+const readLimit = (size: number): number => 60_000 + size / 1_000
+
+function* parts<T>(list: readonly T[], size: number): Generator<T[]> {
+  for (let from = 0; from < list.length; from += size) yield list.slice(from, from + size)
+}
+
+const placeKey = (folderId: number, relPath: string): string => `${folderId}:${relPath}`
+
+async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: ScanDeps): Promise<ScanOutcome> {
+  const limitMs = deps.limitMs ?? REACH_LIMIT_MS
+  const clock = deps.monotonicMs ?? ((): number => performance.now())
+  const hash = deps.hashFile ?? hashFile
+  const readLimitMs = deps.readLimitMs ?? readLimit
+  const startedMs = clock()
+
+  const place = practiceLocation(db)
+  if (place === null) return NOT_READY
+  let real: string
+  try {
+    real = await within(limitMs, () => realpath(root))
+  } catch {
+    return NOT_READY
+  }
+  /** True while the place is there and carries the practice's own marker. */
+  const ready = async (): Promise<boolean> => {
+    const marker = await readMarker(real, limitMs)
+    return marker.state === 'ok' && marker.id === place.id
+  }
+  if (!(await ready())) return NOT_READY
+
+  const pass = await makeFolders(db, real, now, { limitMs, mkdir: deps.mkdir })
+  if (!pass.reached || (pass.stopped && !(await ready()))) return NOT_READY
+  const folders: ClientFolder[] = pass.present
+  const notMade = pass.problems.length
+
+  const at = nowIso(now)
+  const scanId = Number(
+    db
+      .prepare('INSERT INTO file_scans (cause, started_at, pc_name, started_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(request.cause, at, deps.pcName ?? null, request.cause === 'manual' ? (request.startedBy ?? null) : null, at, at).lastInsertRowid
+  )
+  db.prepare('DELETE FROM file_scans WHERE id NOT IN (SELECT id FROM file_scans ORDER BY started_at DESC, id DESC LIMIT ?)').run(KEEP_RUNS)
+
+  const counts: ScanCounts = { folders: 0, files: 0, added: 0, changed: 0, moved: 0, missing: 0, back: 0, leftOver: 0 }
+  const finish = (complete: boolean, problem: string | null): ScanOutcome => {
+    const finishedAt = nowIso(new Date(now.getTime() + Math.max(0, Math.round(clock() - startedMs))))
+    db.prepare(
+      'UPDATE file_scans SET finished_at = ?, complete = ?, folders = ?, files = ?, added = ?, changed = ?, moved = ?, missing = ?, back = ?, left_over = ?, problem = ?, updated_at = ? WHERE id = ?'
+    ).run(finishedAt, complete ? 1 : 0, counts.folders, counts.files, counts.added, counts.changed, counts.moved, counts.missing, counts.back, counts.leftOver, problem, finishedAt, scanId)
+    return { ran: true, scanId, complete, problem, ...counts }
+  }
+
+  try {
+    const index = fileIndex(db)
+    const folderOf = new Map<number, ClientFolder>()
+    /** Records found where and as they were: settled, and no file elsewhere can be one of them. */
+    const settled = new Set<number>()
+    const openRows: IndexedFile[] = []
+    const openFound: FoundFolder<ScanFile>[] = []
+    /** Records at their place whose content is still to be read: changed ones, and ones an earlier run left. */
+    const toReadAgain: Matched<ScanFile>[] = []
+    const sightingDue = nowIso(new Date(now.getTime() - SEEN_EVERY_MS))
+    let unreadPlaces = 0
+    let tooMany = false
+
+    // Each folder in turn: walk it, and settle what is where and as the index has it.
+    for (const folder of folders) {
+      folderOf.set(folder.id, folder)
+      const { files, report } = await filesUnder(join(real, folder.folderName), { limitMs, ...deps.walk })
+      if ((report.unread.length > 0 || report.stopped === 'failures') && !(await ready())) return finish(false, GONE)
+      counts.folders++
+      counts.files += files.length
+      unreadPlaces += report.unread.length
+      if (report.stopped === 'too_many') tooMany = true
+      const walked: FoundFolder<ScanFile> = { folderId: folder.id, files, unread: report.unread, stopped: report.stopped !== null }
+      const rows = index.presentIn(folder.id)
+      const { seen } = matchFound(rows, [walked])
+      const due = seen.filter(({ row, file }) => row.lastSeenAt === null || row.lastSeenAt < sightingDue || (row.fileId === null && file.fileId !== null))
+      if (due.length > 0) {
+        db.transaction(() => {
+          for (const { row, file } of due) index.markSeen(row.id, file.fileId, now)
+        })()
+      }
+      const here = new Set<ScanFile>()
+      for (const sighting of seen) {
+        settled.add(sighting.row.id)
+        here.add(sighting.file)
+        if (sighting.row.sha256 === null && sighting.file.size <= MAX_DOCUMENT_BYTES) toReadAgain.push(sighting)
+      }
+      for (const row of rows) if (!settled.has(row.id)) openRows.push(row)
+      openFound.push({ ...walked, files: files.filter((file) => !here.has(file)) })
+    }
+
+    let readStartedMs: number | null = null
+    const timeLeft = (): boolean => {
+      readStartedMs ??= clock()
+      return clock() - readStartedMs < request.budgetMs
+    }
+    /** The fingerprint of a found file, or null when it can't be read now or is no longer the file the walk saw. */
+    const fingerprintOf = async (found: Placed<ScanFile>): Promise<string | null> => {
+      // Every file found was found in a folder this run walked.
+      const folder = folderOf.get(found.folderId) as ClientFolder
+      try {
+        const path = await within(limitMs, () => realpath(join(real, folder.folderName, ...found.file.diskPath.split('/'))))
+        if (!isInside(real, path)) return null
+        const read = await within(readLimitMs(found.file.size), () => hash(path))
+        const after = await within(limitMs, () => lstat(path, { bigint: true }))
+        const same = after.isFile() && read.bytes === found.file.size && Number(after.size) === found.file.size && modifiedInstant(after.mtimeNs) === found.file.modifiedAt
+        return same ? read.sha256 : null
+      } catch {
+        return null
+      }
+    }
+
+    /** Moves refused because a record that is not yet settled holds the place; tried again after each write. */
+    let waiting: Matched<ScanFile>[] = []
+    let notWritten = 0
+
+    /** Writes moves and files back, in an order that leaves each place free before it is taken. */
+    const writeMoves = (moves: readonly Matched<ScanFile>[]): Matched<ScanFile>[] => {
+      const refused: Matched<ScanFile>[] = []
+      if (moves.length === 0) return refused
+      const holder = new Map<string, Matched<ScanFile>>()
+      for (const move of moves) if (move.row.state === 'present') holder.set(placeKey(move.row.folderId, move.row.relPath), move)
+      const left = new Set(moves)
+      /** Records taken out of their place so that a ring of names can turn. */
+      const parked = new Set<number>()
+      db.transaction(() => {
+        while (left.size > 0) {
+          let wrote = false
+          for (const move of left) {
+            const blocker = holder.get(placeKey(move.folderId, move.file.relPath))
+            if (blocker !== undefined && blocker !== move && left.has(blocker) && !parked.has(blocker.row.id)) continue
+            left.delete(move)
+            wrote = true
+            const to = { folderId: move.folderId, relPath: move.file.relPath }
+            const wasMissing = move.row.state === 'missing'
+            try {
+              // A record taken out of its place, in this write or one before it, is missing in the table by now: it goes back, at its new place.
+              const took = (!wasMissing && index.markMoved(move.row.id, to, move.file, now)) || index.markBack(move.row.id, to, move.file, now)
+              if (took && wasMissing) counts.back++
+              else if (took) counts.moved++
+            } catch (err) {
+              if (!(err instanceof IndexRefusal)) throw err
+              if (err.reason === 'place_taken') refused.push(move)
+              else notWritten++
+            }
+          }
+          if (wrote) continue
+          // Every move left waits on another: names passed round in a ring. The record in the first one's way is taken out of its place, and is put at its new one when its turn comes.
+          const [stuck] = left
+          const inTheWay = holder.get(placeKey(stuck.folderId, stuck.file.relPath)) as Matched<ScanFile>
+          index.markMissing(inTheWay.row.id, now)
+          parked.add(inTheWay.row.id)
+        }
+      })()
+      return refused
+    }
+
+    /** Writes what one matching settled. Answers false when the place went away before a record could be called missing. */
+    const write = async (result: MatchResult<ScanFile>): Promise<boolean> => {
+      if (result.missing.length > 0 && !(await ready())) return false
+      for (const part of parts(result.missing, WRITE_EVERY)) {
+        db.transaction(() => {
+          for (const row of part) if (index.markMissing(row.id, now)) counts.missing++
+        })()
+        await breathe()
+      }
+      waiting = writeMoves([...waiting, ...result.moved, ...result.back])
+      for (const part of parts(result.changed, WRITE_EVERY)) {
+        db.transaction(() => {
+          for (const change of part) {
+            if (!index.markChanged(change.row.id, change.file, now)) continue
+            counts.changed++
+            if (change.file.size <= MAX_DOCUMENT_BYTES) toReadAgain.push(change)
+          }
+        })()
+        await breathe()
+      }
+      for (const part of parts(result.added, WRITE_EVERY)) {
+        db.transaction(() => {
+          for (const { folderId, file } of part) {
+            try {
+              index.insertFound({ folderId, relPath: file.relPath }, file, file.sha256 ?? null, now)
+              counts.added++
+            } catch (err) {
+              if (!(err instanceof IndexRefusal)) throw err
+              notWritten++
+            }
+          }
+        })()
+        await breathe()
+      }
+      return true
+    }
+
+    // What is left, across the folders: new, changed, moved and not found.
+    let unread: Placed<ScanFile>[] = []
+    if (openRows.length > 0 || openFound.some((folder) => folder.files.length > 0)) {
+      const known = new Set(openRows.map((row) => row.id))
+      const alsoOpen = (row: IndexedFile): void => {
+        if (known.has(row.id) || settled.has(row.id)) return
+        known.add(row.id)
+        openRows.push(row)
+      }
+      // A found file may be a record's from a folder this scan did not walk: its ID says so.
+      let looked = 0
+      for (const folder of openFound) {
+        for (const file of folder.files) {
+          if (file.fileId !== null) index.byFileId(file.fileId).forEach(alsoOpen)
+          if (++looked % LOOK_UP_EVERY === 0) await breathe()
+        }
+      }
+      if (looked > 0) index.missingRows().forEach(alsoOpen)
+
+      let rows: IndexedFile[] = openRows
+      let found: FoundFolder<ScanFile>[] = openFound
+      /** Files that could not be read in this run. */
+      const skipped = new Set<ScanFile>()
+      for (;;) {
+        const result = matchFound(rows, found)
+        if (!(await write(result))) return finish(false, GONE)
+        unread = result.toRead
+        // Read the next few new files, then match again with their fingerprints.
+        let read = 0
+        for (const next of unread) {
+          if (read >= SETTLE_EVERY || !timeLeft()) break
+          if (skipped.has(next.file)) continue
+          const sha256 = await fingerprintOf(next)
+          if (sha256 === null) {
+            skipped.add(next.file)
+          } else {
+            next.file.sha256 = sha256
+            read++
+          }
+        }
+        if (read === 0) break
+        // Still open: the records a file yet to be read could be, and the missing ones no file has claimed.
+        const backNow = new Set(result.back.map((match) => match.row.id))
+        rows = [...result.held, ...rows.filter((row) => row.state === 'missing' && !backNow.has(row.id))]
+        const byFolder = new Map<number, ScanFile[]>()
+        for (const row of result.held) if (!byFolder.has(row.folderId)) byFolder.set(row.folderId, [])
+        for (const { folderId, file } of unread) byFolder.set(folderId, [...(byFolder.get(folderId) ?? []), file])
+        found = [...byFolder].map(([folderId, files]) => ({ folderId, files, unread: [], stopped: false }))
+      }
+    }
+
+    // With the time that is left: the content of the files that changed, and of those an earlier run left unread.
+    let notReadAgain = 0
+    const fingerprints: Array<[number, string]> = []
+    const writeFingerprints = (): void => {
+      if (fingerprints.length === 0) return
+      db.transaction(() => {
+        for (const [id, sha256] of fingerprints) index.setFingerprint(id, sha256, now)
+      })()
+      fingerprints.length = 0
+    }
+    for (const again of toReadAgain) {
+      const sha256 = timeLeft() ? await fingerprintOf(again) : null
+      if (sha256 === null) {
+        notReadAgain++
+        continue
+      }
+      fingerprints.push([again.row.id, sha256])
+      if (fingerprints.length >= SETTLE_EVERY) writeFingerprints()
+    }
+    writeFingerprints()
+
+    counts.leftOver = unread.length + notReadAgain
+    const problems: string[] = []
+    if (unreadPlaces > 0) problems.push(`${many(unreadPlaces, 'place', 'places')} in the client folders could not be read.`)
+    if (tooMany) problems.push('A client folder holds more files than AETERNA CRM indexes.')
+    if (notMade > 0) problems.push(`${many(notMade, 'client folder', 'client folders')} could not be made or matched to a client.`)
+    // A move that waits on a file still to be read is not a problem: the next run carries on.
+    const stuck = notWritten + (unread.length === 0 ? waiting.length : 0)
+    if (stuck > 0) problems.push(`${many(stuck, 'file’s record', 'files’ records')} could not be written.`)
+    return finish(counts.leftOver === 0 && problems.length === 0 && waiting.length === 0, problems.length > 0 ? problems.join(' ') : null)
+  } catch (err) {
+    // The run's record says it was cut short: no finish time, and why in words.
+    db.prepare('UPDATE file_scans SET problem = ?, updated_at = ? WHERE id = ?').run('The scan stopped on an error.', nowIso(now), scanId)
+    throw err
+  }
+}
+
+let last: Promise<unknown> = Promise.resolve()
+
+/**
+ * Scans the practice's client folders at `root` and records the run. Never
+ * throws for what the disk does; a place that isn't ready answers
+ * `{ ran: false }` and records no run.
+ */
+export function scanLocation(db: Db, root: string, request: ScanRequest, now: Date = new Date(), deps: ScanDeps = {}): Promise<ScanOutcome> {
+  const mine = last.then(() => run(db, root, request, now, deps))
+  // The next scan waits for this one, whether it ends well or not.
+  last = mine.catch(() => undefined)
+  return mine
+}
