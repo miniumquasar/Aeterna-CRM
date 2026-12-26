@@ -140,6 +140,8 @@ export interface FilesContract {
    * problem in words. It names no client, no file and no path. Refused, in
    * words that say what to do, while the place is not ready on this PC. What
    * a scan finds is an observation of the disk and is not audited (OD-147).
+   * It changes no client's record, so it stays open while the app is
+   * read-only, as the scan's jobs run then (01_PRD.md §6.3; P11.28a).
    */
   'files.scanNow': ChannelSpec<void, FileScanSummary>
 }
@@ -149,5 +151,5 @@ export const filesChannels = {
   'fileLocation.choose': { kind: 'write' },
   'fileLocation.connect': { kind: 'write' },
   'fileLocation.open': { kind: 'read' },
-  'files.scanNow': { kind: 'write', audited: false }
+  'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false }
 } as const satisfies ChannelTable<FilesContract>
