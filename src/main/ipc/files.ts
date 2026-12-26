@@ -30,15 +30,18 @@ import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
 import { thisComputer } from '../app/lease'
 import { registerPersonLinkCheck } from '../auth'
-import { dataPaths, type DataPaths } from '../app/paths'
+import { dataPaths, dataRootKind, type DataPaths, type DataRootKind } from '../app/paths'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
+import { heldWhile } from '../db/gate'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
-import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
+import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
 import { scanLocation, type ScanOutcome, type ScanRequest } from '../files/scan'
 import { filesSwitches, requireClientFolders } from '../files/switch'
+import { watchLocation, type WatchOptions } from '../files/watch'
+import type { Logger } from '../app/logger'
 import { intervalJob, registerJob, type Job } from '../jobs'
 import { registerClientChangeListener, registerClientDeleteCheck } from '../records/clients'
 import { conflict, invalid, UserFacingError } from './errors'
@@ -143,12 +146,11 @@ export const SCAN_TIMING = Object.freeze({ firstRunAfterMs: 45_000, everyMs: 60 
 
 type ScanRun = Extract<ScanOutcome, { ran: true }>
 
-/** Scans the client folders when the place is ready on this PC. Null when it is not: nothing is looked at and no run is recorded. */
-async function scanWhenReady(db: Db, request: ScanRequest, now: Date, emit: Emit): Promise<ScanRun | null> {
+/** Scans the client folders when the place is ready on this PC. When it is not, nothing is looked at and no run is recorded. */
+async function scanWhenReady(db: Db, request: ScanRequest, now: Date, emit: Emit): Promise<ScanOutcome> {
   const found = await locationState(db, { pcFolder: placePaths()?.pcFolder })
-  if (found.state !== 'ready') return null
-  const outcome = await scanLocation(db, found.path, request, now, { emit, pcName: thisComputer().pc })
-  return outcome.ran ? outcome : null
+  if (found.state !== 'ready') return { ran: false, reason: 'not_ready' }
+  return scanLocation(db, found.path, request, now, { emit, pcName: thisComputer().pc })
 }
 
 /** A short word for an error, for the log: its code or its kind, never its message, which can hold a path or a file's name. */
@@ -172,6 +174,14 @@ function scanWords(run: ScanRun): string | null {
   return parts.length > 0 ? `The client folders were scanned: ${parts.join(', ')}.` : null
 }
 
+/** What a run did, for the log: counts in one line, and a problem in the scan's own words. Neither names a file or a path. */
+function logRun(log: Logger, run: ScanOutcome): void {
+  if (!run.ran) return
+  const words = scanWords(run)
+  if (words) log.info(words)
+  if (run.problem) log.warn(`The scan of the client folders ended with a problem. ${run.problem}`)
+}
+
 /**
  * The scan as a job (P11.26): the first run after each start is the start-up
  * scan, and the ones that follow are hourly. A run does nothing while the
@@ -186,15 +196,115 @@ function scanJob(): Job {
         const cause = first ? 'startup' : 'hourly'
         first = false
         try {
-          const outcome = await scanWhenReady(run.db, { cause, budgetMs: SCAN_TIMING.budgetMs }, run.now(), run.emit)
-          if (outcome === null) return
-          const words = scanWords(outcome)
-          if (words) run.log.info(words)
-          if (outcome.problem) run.log.warn(`The scan of the client folders ended with a problem. ${outcome.problem}`)
+          logRun(run.log, await scanWhenReady(run.db, { cause, budgetMs: SCAN_TIMING.budgetMs }, run.now(), run.emit))
         } catch (err) {
           run.log.error(`The scan of the client folders stopped on an error (${errorWord(err)}). It will run again at its next time.`)
         }
       }).start(ctx)
+    }
+  }
+}
+
+/** The job that listens for changes in the client folders between scans. */
+export const FILES_WATCH_JOB = 'files.watch'
+
+/** It looks a minute after start-up, then every five minutes, whether it should be listening; a scan after a change reads for at most 20 seconds. */
+export const WATCH_TIMING = Object.freeze({ firstRunAfterMs: 60_000, everyMs: 5 * 60_000, budgetMs: 20_000 })
+
+/** What the watch job asks of the PC: whether a place is on a local disk or a network share, and the system's watch. */
+export interface WatchHost {
+  kindOf?: (path: string) => DataRootKind
+  watch?: WatchOptions['watch']
+}
+
+let watchHost: WatchHost = {}
+
+/** Stands in for the PC under the watch job (tests); null puts the host's own back. */
+export function setWatchHost(host: WatchHost | null): void {
+  watchHost = host ?? {}
+}
+
+const placeKind = (path: string): DataRootKind => (watchHost.kindOf ? watchHost.kindOf(path) : dataRootKind(path, undefined, { networkFolders: true }))
+
+/**
+ * Listening as a job (P11.27). It listens only while the place is ready on
+ * this PC and on a local disk: a share's notices are unreliable, so there
+ * the hourly scan and Scan now cover the gap. A change is followed by a scan
+ * of the folders that changed and no other. If listening fails it stops and
+ * says so once; the job looks again at its next time, and the hourly scan
+ * carries on. It stops with the jobs.
+ */
+function watchJob(): Job {
+  return {
+    name: FILES_WATCH_JOB,
+    start(ctx) {
+      /** What is listened to: the place as this PC remembers it, and how to stop. */
+      let listening: { remembered: string; stop: () => void } | null = null
+      let saidItFailed = false
+      let stopped = false
+      const changed = new Set<string>()
+      let scanning = false
+
+      const mayRun = (): boolean => {
+        try {
+          return ctx.mayRun ? ctx.mayRun(FILES_WATCH_JOB) : true
+        } catch {
+          return false
+        }
+      }
+      /** Scans the folders that changed. Changes that arrive during a scan are taken by the next one. */
+      const scanChanged = async (folders: readonly string[]): Promise<void> => {
+        for (const folder of folders) changed.add(folder)
+        if (scanning) return
+        scanning = true
+        try {
+          while (changed.size > 0 && !stopped) {
+            const only = [...changed]
+            changed.clear()
+            if (!mayRun()) continue
+            await heldWhile(FILES_WATCH_JOB, async () => {
+              logRun(ctx.log, await scanWhenReady(ctx.db, { cause: 'change', budgetMs: WATCH_TIMING.budgetMs, only }, ctx.now(), ctx.emit))
+            })
+          }
+        } catch (err) {
+          ctx.log.error(`The scan of the client folders after a change stopped on an error (${errorWord(err)}). The hourly scan carries on.`)
+        } finally {
+          scanning = false
+        }
+      }
+      /** Starts or stops listening as the place stands on this PC. While listening it asks only this PC's own file, never the place. */
+      const look = async (): Promise<void> => {
+        const pcFolder = placePaths()?.pcFolder
+        const place = practiceLocation(ctx.db)
+        const mine = place ? readPcPath(pcFolder, place.id) : null
+        const remembered = mine?.state === 'ok' ? mine.path : null
+        if (listening && listening.remembered !== remembered) {
+          listening.stop()
+          listening = null
+        }
+        if (listening || remembered === null) return
+        const found = await locationState(ctx.db, { pcFolder })
+        if (found.state !== 'ready' || placeKind(found.path) === 'network' || stopped) return
+        let failed = false
+        const stop = watchLocation(found.path, (folders) => void scanChanged(folders), {
+          watch: watchHost.watch,
+          onError: (err) => {
+            failed = true
+            listening = null
+            if (saidItFailed) return
+            saidItFailed = true
+            ctx.log.warn(`Listening for changes in the client folders stopped (${errorWord(err)}). The hourly scan carries on.`)
+          }
+        })
+        if (!failed) listening = { remembered: found.path, stop }
+      }
+      const stopLooking = intervalJob(FILES_WATCH_JOB, WATCH_TIMING, look).start(ctx)
+      return () => {
+        stopped = true
+        stopLooking?.()
+        listening?.stop()
+        listening = null
+      }
     }
   }
 }
@@ -221,6 +331,7 @@ export function registerFilesHandlers(): void {
       }
     })
     registerJob(scanJob())
+    registerJob(watchJob())
   }
 
   // ── The client-folders place ──────────────────────────────────────────────
