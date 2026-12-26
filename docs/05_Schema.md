@@ -2612,7 +2612,7 @@ Indexes:
 
 | | |
 |---|---|
-| Purpose | One row for each client's folder in the client-folders place (08 §5.1): its name there, and whether the app has made it, seen it or lost it. The place itself is not here: the database holds only an id for it (the setting `files` / `location`), and each PC keeps its own path (`04_TRD.md` §9.19). A record the practice must keep while the folder has files: `client_files.folder_id` holds it, and its client with it. Current since P11.9a; no code writes a row yet (P11.17 is the first). |
+| Purpose | One row for each client's folder in the client-folders place (08 §5.1): its name there, and whether the app has made it, seen it or lost it. The place itself is not here: the database holds only an id for it (the setting `files` / `location`), and each PC keeps its own path (`04_TRD.md` §9.19). A record the practice must keep while the folder has files: `client_files.folder_id` holds it, and its client with it. Current since P11.9a. A row is made by `ensureFolderRow()` and `ensureFolderRows()` (P11.17, `src/main/files/folders.ts`), before any folder is: a place that can't be reached never undoes a new client. What a pass over the place finds is written by `makeFolders()` (P11.18); no job runs a pass until P11.24. |
 | Grain | One row per client folder; `enquiry` folders come with block 11C. |
 | Created by | `1301_client_files` (`src/main/db/migrations/1300_files/1301_client_files.ts`), with its own pair of instant triggers (OD-9) |
 | Owning domain | files |
@@ -2628,14 +2628,14 @@ Columns:
 | `id` | INTEGER | yes (rowid) |  | **PK** (rowid alias) |  |
 | `kind` | TEXT | yes | `'client'` | one of `client`, `enquiry` | `FILE_FOLDER_KINDS` (`src/shared/domain/files.ts`). `enquiry` is unused until block 11C. |
 | `client_id` | INTEGER |  |  | → `clients.id` ON DELETE CASCADE; required when `kind` is `client`; one folder a client | The record belongs to its client and goes with it. A folder that still has a file's record is kept by `client_files.folder_id`, so a client with files can't be deleted, and a client whose folder holds none still can. *(25 Dec 2026, on building P11.9: P11.6 proposed NO ACTION here, which would have kept every client that has an empty folder.)* The folder on the disk is never touched. |
-| `folder_name` | TEXT | yes |  | not blank; one part of a path: no `/`, no backslash and no leading dot; unique within its `kind`, without regard to case | The folder's own name in the place: 'CL0042 Harbour Bakery Ltd'. |
-| `made_at` | TEXT |  |  |  | instant. When the app made the folder, or adopted one already there; NULL until then. |
-| `seen_at` | TEXT |  |  |  | instant. When a scan last found the folder. |
-| `missing_since` | TEXT |  |  | only once `made_at` is set | instant. When a scan first failed to find a folder that had been made. |
+| `folder_name` | TEXT | yes |  | not blank; one part of a path: no `/`, no backslash and no leading dot; unique within its `kind`, without regard to case | The folder's own name in the place: 'CL0042 Harbour Bakery Ltd'. Given once, from the client's code and name (`clientFolderName()`), and kept when the client's name changes. A pass replaces it with the name found on the disk, as that disk spells it, when it adopts a folder already there or follows one a person renamed (P11.18; audited as `files.folder.adopt` or `files.folder.follow`). No two client folders share a name as `foldName()` compares them: whole, composed and without case, which is more than the index below sees. Where a second client would be given a name already taken, its code is said again at the end, then a count (P11.17). |
+| `made_at` | TEXT |  |  |  | instant. When the app made the folder, or adopted one already there; NULL until then, and while the app can't tell which of two folders is the client's (P11.18). |
+| `seen_at` | TEXT |  |  |  | instant. When a pass over the place last found the folder (`makeFolders()`, P11.18). |
+| `missing_since` | TEXT |  |  | only once `made_at` is set | instant. When a pass first failed to find a folder that had been made; cleared when the folder is there again. Set only by a pass that read the place's top level and found the practice's marker in it, so a drive that is unplugged marks nothing missing. A missing folder is not made again by a pass. |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
-| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
-| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
+| `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who made the record: the person whose new client it was made for; NULL when the app made it for a client it found without one. |
+| `updated_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL | Who last changed the record; NULL when the app did (a folder made, adopted, followed, gone or back). A pass that only sees the folder sets `seen_at` and `updated_at` and leaves this alone. |
 
 Indexes: `file_folders_client` (UNIQUE on `client_id` where it is not NULL), `file_folders_name` (UNIQUE on `kind`, `folder_name COLLATE NOCASE`: SQLite's case-blind comparison covers the letters A to Z, and the files domain compares the whole name before it makes a folder, P11.17), `file_folders_created_by` and `file_folders_updated_by` (partial, where not NULL).
 
