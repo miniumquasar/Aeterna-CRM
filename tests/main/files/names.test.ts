@@ -4,8 +4,12 @@
  * macOS; the code a folder's name starts with; and the sub-folders a new
  * folder starts with, one for each document category but Identity, and
  * Incoming. P11.17a: every code a folder's name could be, read for any
- * number of names at once. Made-up codes and names only.
+ * number of names at once. P11.18b: a name within what a disk can hold,
+ * which it counts in bytes or UTF-16 units. Made-up codes and names only.
  */
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   categoryOfSubFolder,
@@ -13,8 +17,10 @@ import {
   codeOfFolder,
   ENQUIRIES_FOLDER,
   folderCodeReader,
+  folderNameWithEnd,
   INCOMING_FOLDER,
   MAX_FOLDER_NAME,
+  MAX_FOLDER_NAME_BYTES,
   SUB_FOLDERS,
   subFolderFor,
   subFolderOf
@@ -108,6 +114,133 @@ describe('a client folder’s name', () => {
     const decomposed = 'Cafe\u0301 Ame\u0301lie Ltd'
     expect(clientFolderName('CL0056', decomposed)).toBe(clientFolderName('CL0056', composed))
     expect(clientFolderName('CL0056', decomposed)).toBe(`CL0056 ${composed}`)
+  })
+})
+
+describe('a client folder’s name on a disk, which counts bytes or units and never characters', () => {
+  /** Long made-up names in scripts that take more than a byte a character. */
+  const LONG = {
+    bengali: 'মেসার্স নদীতীর বেকারি অ্যান্ড কনফেকশনারি প্রাইভেট লিমিটেড '.repeat(4),
+    arabic: 'شركة المرفأ للمخبوزات والحلويات المحدودة ذات مسؤولية محدودة '.repeat(4),
+    chinese: '海港面包烘焙食品贸易有限责任公司'.repeat(12),
+    // Letters that carry two marks each: three units apart, one together.
+    vietnamese: 'Công ty Trách nhiệm Hữu hạn Bánh mì Bến Cảng Việt Nam '.repeat(5),
+    // Each family is one character to a person and seven to a disk.
+    emoji: '👨‍👩‍👧‍👦'.repeat(40)
+  }
+  const units = (name: string): number => name.normalize('NFD').length
+  const whole = new Intl.Segmenter('en', { granularity: 'grapheme' })
+  const characters = (text: string): string[] => Array.from(whole.segment(text), (part) => part.segment)
+
+  it('is at most 240 bytes and 255 units with its marks apart, as well as 120 characters', () => {
+    for (const [script, name] of Object.entries(LONG)) {
+      const folder = clientFolderName('CL0042', name)
+      expect(Array.from(folder).length, script).toBeLessThanOrEqual(MAX_FOLDER_NAME)
+      expect(Buffer.byteLength(folder, 'utf8'), script).toBeLessThanOrEqual(MAX_FOLDER_NAME_BYTES)
+      expect(units(folder), script).toBeLessThanOrEqual(255)
+      expect(folder.startsWith('CL0042 '), script).toBe(true)
+      expectSafe(folder)
+    }
+    // 120 characters of these would have been well past what a disk takes.
+    expect(Buffer.byteLength(Array.from(`CL0042 ${LONG.bengali}`).slice(0, 120).join(''), 'utf8')).toBeGreaterThan(255)
+    expect(Buffer.byteLength(Array.from(`CL0042 ${LONG.chinese}`).slice(0, 120).join(''), 'utf8')).toBeGreaterThan(255)
+  })
+
+  it('uses the room there is: the next whole character would not have fitted', () => {
+    for (const [script, name] of Object.entries(LONG)) {
+      const folder = clientFolderName('CL0042', name)
+      const all = characters(`CL0042 ${name.normalize('NFC').replace(/\s+/g, ' ').trim()}`)
+      const kept = characters(folder).length
+      const withNext = all.slice(0, kept + 1).join('')
+      // Either a space was dropped from the end, or one more character breaks a limit.
+      const fits = Array.from(withNext).length <= MAX_FOLDER_NAME && Buffer.byteLength(withNext, 'utf8') <= MAX_FOLDER_NAME_BYTES && units(withNext) <= 255
+      expect(!fits || /[. ]$/.test(withNext), script).toBe(true)
+    }
+  })
+
+  it('is cut between whole characters as a person reads them: a letter keeps its marks and a family its members', () => {
+    for (const [script, name] of Object.entries(LONG)) {
+      const folder = clientFolderName('CL0042', name)
+      const all = characters(`CL0042 ${name.normalize('NFC').replace(/\s+/g, ' ').trim()}`)
+      const kept = characters(folder)
+      expect(kept, script).toEqual(all.slice(0, kept.length))
+    }
+    const families = clientFolderName('CL0042', LONG.emoji)
+    expect(characters(families).slice(7).every((one) => one === '👨‍👩‍👧‍👦')).toBe(true)
+    expect(characters(families).length).toBeGreaterThan(7)
+  })
+
+  it('comes out as before for a name in Latin script', () => {
+    const asBefore = (code: string, name: string): string => Array.from(`${code} ${name}`).slice(0, MAX_FOLDER_NAME).join('').replace(/[. ]+$/, '')
+    for (const name of [`${'Very Long Name '.repeat(20)}Ltd`, `${'x'.repeat(111)}. . .Ltd`, 'é'.repeat(200), 'Harbour Bakery Ltd', `${'Müller & Søn Bäckerei GmbH '.repeat(8)}`]) {
+      expect(clientFolderName('CL0052', name), name.slice(0, 20)).toBe(asBefore('CL0052', name.trim()))
+    }
+  })
+
+  it('makes a real folder on this disk for every one of them', () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'aeterna-names-'))
+    try {
+      const folders = Object.values(LONG).map((name) => clientFolderName('CL0042', name))
+      for (const folder of folders) mkdirSync(join(scratch, folder))
+      expect(readdirSync(scratch)).toHaveLength(folders.length)
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('a folder’s name with an end after it', () => {
+  it('is the name, a space and the end when there is room', () => {
+    expect(folderNameWithEnd('AB_1 Smith & Co', '(AB_1)')).toBe('AB_1 Smith & Co (AB_1)')
+    expect(folderNameWithEnd('AB_1 Smith & Co', '(2)')).toBe('AB_1 Smith & Co (2)')
+  })
+
+  it('keeps the end whole and shortens the name, within every limit', () => {
+    const names = [
+      `CL0042 ${'Northern Lights Property Holdings '.repeat(8)}Ltd`,
+      `CL0042 ${'মেসার্স নদীতীর বেকারি অ্যান্ড কনফেকশনারি প্রাইভেট লিমিটেড '.repeat(4)}`,
+      `CL0042 ${'海港面包烘焙食品贸易有限责任公司'.repeat(12)}`,
+      `CL0042 ${'Công ty Trách nhiệm Hữu hạn Bánh mì Bến Cảng Việt Nam '.repeat(5)}`,
+      `CL0042 ${'👨‍👩‍👧‍👦'.repeat(40)}`
+    ]
+    for (const long of names) {
+      const plain = clientFolderName('', long)
+      for (const end of ['(CL0042)', '(CL0042 17)', '(2)']) {
+        const named = folderNameWithEnd(plain, end)
+        expect(named.endsWith(` ${end}`), long.slice(0, 12)).toBe(true)
+        expect(named.startsWith('CL0042 '), long.slice(0, 12)).toBe(true)
+        expect(Array.from(named).length).toBeLessThanOrEqual(MAX_FOLDER_NAME)
+        expect(Buffer.byteLength(named, 'utf8')).toBeLessThanOrEqual(MAX_FOLDER_NAME_BYTES)
+        expect(named.normalize('NFD').length).toBeLessThanOrEqual(255)
+        expect(named).not.toMatch(/[. ] \(/)
+        expectSafe(named)
+      }
+    }
+  })
+
+  it('never leaves a dot or a space where the name was cut', () => {
+    const plain = `DT_1 ${'x'.repeat(104)}Co. & Sons Limited`.slice(0, MAX_FOLDER_NAME)
+
+    expect(folderNameWithEnd(plain, '(DT_1)')).toBe(`DT_1 ${'x'.repeat(104)}Co (DT_1)`)
+  })
+
+  it('is the end alone when the end leaves no room for a name', () => {
+    const end = `(${'9'.repeat(MAX_FOLDER_NAME - 2)})`
+
+    expect(folderNameWithEnd('AB_1 Smith & Co', end)).toBe(end)
+  })
+
+  it('makes a real folder on this disk beside the one it stays apart from', () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'aeterna-names-'))
+    try {
+      const plain = clientFolderName('AB_1', 'মেসার্স নদীতীর বেকারি অ্যান্ড কনফেকশনারি প্রাইভেট লিমিটেড '.repeat(4))
+      const second = folderNameWithEnd(plain, '(AB_1)')
+      const third = folderNameWithEnd(plain, '(AB_1 2)')
+      for (const folder of [plain, second, third]) mkdirSync(join(scratch, folder))
+      expect(readdirSync(scratch)).toHaveLength(3)
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
   })
 })
 

@@ -17,7 +17,7 @@
  * a name already taken (two codes that differ only by a character a folder's
  * name can't hold, say), the later one says its code again at the end, and
  * counts after that; the client's name is shortened to make room, never the
- * end, so the two stay apart at any length.
+ * end, so the two stay apart at any length (folderNameWithEnd()).
  *
  * Each record made is audited, with the client and the folder's name and
  * never a path.
@@ -67,7 +67,7 @@ import { nowIso } from '../db/sql'
 import { conflict, notFound } from '../ipc/errors'
 import { isInside } from '../records/comms/documents'
 import { codeOf, isSystemName, MARKER_FILE, practiceLocation, REACH_LIMIT_MS, within } from './location'
-import { clientFolderName, ENQUIRIES_FOLDER, foldName, folderCodeReader, MAX_FOLDER_NAME, SUB_FOLDERS } from './names'
+import { clientFolderName, ENQUIRIES_FOLDER, foldName, folderCodeReader, folderNameWithEnd, MAX_FOLDER_NAME, MAX_FOLDER_NAME_BYTES, SUB_FOLDERS } from './names'
 
 /** A client's folder, as the files domain passes it about. */
 export interface ClientFolder {
@@ -108,15 +108,8 @@ function takenNames(db: Db): Set<string> {
 /** How many names are tried after the plain one before giving up; far more than clients can ever share one. */
 const MOST_TRIES = 10_000
 
-/** The most of a name its end may take. A code longer than a person may type is not said again: a count stands in. */
-const LONGEST_END = MAX_FOLDER_NAME / 2
-
-/** The name with the end after it, shortened to make room: the start gives way, never the end. */
-function withEnd(plain: string, end: string): string {
-  const room = MAX_FOLDER_NAME - Array.from(end).length - 1
-  const start = Array.from(plain).slice(0, room).join('').replace(/[. ]+$/, '')
-  return `${start} ${end}`
-}
+/** True when an end is short enough to say the code in: at most half a name, however a disk counts it. A longer code gets a count alone. */
+const fitsAnEnd = (end: string): boolean => Array.from(end).length <= MAX_FOLDER_NAME / 2 && Buffer.byteLength(end, 'utf8') <= MAX_FOLDER_NAME_BYTES / 2
 
 /**
  * A name for the client's folder that no other client folder has: the plain
@@ -127,10 +120,10 @@ function freeName(code: string, name: string, taken: ReadonlySet<string>): strin
   const plain = clientFolderName(code, name)
   if (!taken.has(foldName(plain))) return plain
   const again = clientFolderName('', `(${code})`)
-  const sayCode = Array.from(again).length <= LONGEST_END
+  const sayCode = fitsAnEnd(again)
   for (let n = 1; n <= MOST_TRIES; n++) {
     const end = !sayCode ? `(${n + 1})` : n === 1 ? again : clientFolderName('', `(${code} ${n})`)
-    const candidate = withEnd(plain, end)
+    const candidate = folderNameWithEnd(plain, end)
     if (!taken.has(foldName(candidate))) return candidate
   }
   throw new Error('No free name was found for a client folder.')
