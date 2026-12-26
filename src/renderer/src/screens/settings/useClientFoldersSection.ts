@@ -16,21 +16,32 @@
  *    (useConfirm), and on a yes the same call is made again with the token,
  *    without the window. A refusal is kept in the main process's own words
  *    and shown under the buttons until the next try;
- *  - `fileLocation.open`: Open the folder.
+ *  - `fileLocation.open`: Open the folder;
+ *  - `files.scanNow`: Scan now, for everyone while the place is ready. A scan
+ *    can read for ten minutes, so "busy" is read from the window's running
+ *    calls: someone who leaves the section and comes back still sees it
+ *    busy. When it ends a toast says what it found, in the words The last
+ *    scan uses, and the place is read again; a refusal is kept like any
+ *    other step's;
+ *  - the event `files.changed`: a scan wrote something (the hourly one, one
+ *    after a change, or one asked for here), so the place is read again.
  *
  * While AETERNA CRM is read-only the section is still shown; choosing and
- * connecting are WriteButtons, which say why they can't be used.
+ * connecting are WriteButtons, which say why they can't be used. Scan now
+ * stays open: a scan records what the disk holds.
  *
  *   const f = useClientFoldersSection()
  *   if (f.state === 'ready') <ClientFoldersSectionView {...f} />
  */
 import { useState } from 'react'
+import { useIsMutating } from '@tanstack/react-query'
 import type { FileLocationMismatch, FileLocationState, FileScanSummary } from '@shared/contracts/files'
 import { roleAtLeast } from '@shared/domain/roles'
 import type { Channel } from '@shared/ipc/contract'
 import { useConfirm } from '@renderer/stores/confirm'
 import { toast } from '@renderer/stores/toast'
-import { errorMessage, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { errorMessage, useApiEvent, useApiMutation, useApiQuery, type ApiCallError } from '@renderer/lib/api'
+import { formatCount, plural } from '@renderer/lib/format'
 import { useActor } from '@renderer/stores/session'
 
 /** What choosing or connecting the place makes stale. */
@@ -48,6 +59,29 @@ const WORDS: Record<Step, { question: string; confirmLabel: string; done: string
     doneDetail: 'This PC is connected to it. Connect each other PC from its own Settings.'
   },
   connect: { question: 'Connect this PC to this folder?', confirmLabel: 'Connect this PC', done: 'This PC is connected to the client folders' }
+}
+
+/** What a scan found, in a line: each count that isn't nought, in the words The last scan uses. */
+function foundWords(scan: FileScanSummary): string {
+  const counts: Array<[number, string]> = [
+    [scan.added, 'added'],
+    [scan.changed, 'changed'],
+    [scan.moved, 'moved'],
+    [scan.missing, 'missing'],
+    [scan.back, 'found again']
+  ]
+  const parts = counts.filter(([n]) => n > 0).map(([n, word]) => `${formatCount(n)} ${word}`)
+  return parts.length > 0 ? `${parts.join(', ')}.` : 'Nothing new, changed, moved or missing.'
+}
+
+/** Says how a scan asked for here ended: what it found, that files are left to read, or the problem in the scan's own words. */
+function sayScanEnded(scan: FileScanSummary): void {
+  const found = foundWords(scan)
+  if (scan.problem) toast.warning('The scan finished with a problem', { description: `${scan.problem} ${found}` })
+  else if (!scan.complete) {
+    const left = scan.leftOver > 0 ? `${plural(scan.leftOver, 'file is', 'files are')} still to be read: scan again, or leave it to the next scan.` : 'It carries on at the next scan.'
+    toast.info('The scan isn’t finished', { description: `${found} ${left}` })
+  } else toast.success('The scan finished', { description: found })
 }
 
 export interface ClientFoldersSectionReady {
@@ -78,6 +112,10 @@ export interface ClientFoldersSectionReady {
   canOpen: boolean
   openFolder: () => void
   opening: boolean
+  /** Scan now: anyone's, while the place is ready. */
+  scan: () => void
+  /** A scan asked for from this window is running, whichever screen was open when it was asked for. */
+  scanning: boolean
   /** Reads where the place stands again. */
   tryAgain: () => void
   checking: boolean
@@ -100,6 +138,9 @@ export function useClientFoldersSection(): ClientFoldersSectionState {
   const choose = useApiMutation('fileLocation.choose', { invalidates: FILE_LOCATION_QUERIES })
   const connect = useApiMutation('fileLocation.connect', { invalidates: FILE_LOCATION_QUERIES })
   const open = useApiMutation('fileLocation.open', { onError: (err) => setProblem(errorMessage(err)) })
+  const scan = useApiMutation('files.scanNow', { invalidates: FILE_LOCATION_QUERIES, onSuccess: sayScanEnded, onError: (err) => setProblem(errorMessage(err)) })
+  const scanning = useIsMutating({ mutationKey: ['files.scanNow'] }) > 0
+  useApiEvent('files.changed', () => void location.refetch())
 
   /** One step from the folder window to its end: the window, the question when there is one, then the same call again with its token. */
   const run = async (step: Step, token?: string): Promise<void> => {
@@ -148,6 +189,11 @@ export function useClientFoldersSection(): ClientFoldersSectionState {
       open.mutate(undefined)
     },
     opening: open.isPending,
+    scan: () => {
+      setProblem(null)
+      scan.mutate(undefined)
+    },
+    scanning,
     tryAgain: () => {
       setProblem(null)
       void location.refetch()

@@ -146,6 +146,19 @@ P11.6 designed the block from this section and the code, and filed it as P11.7 t
 - **Putting folders back.** A restore puts the database back at the next start, as today. The folders are put back by an action of their own, into the place that PC is connected to, and never over a different file.
 - **Trying it before it is on.** A copy run from source can turn the switch on for itself (`AETERNA_CLIENT_FOLDERS=1`), for tests, the smoke test and the flows. An installed copy ignores it.
 
+
+### 5.8 What building the index settled (26 Dec 2026, P11.20 to P11.23)
+
+What the code that reads the folders and matches files to their records does, where §5.2 had left it open (`04_TRD.md` §9.19 has the detail):
+
+- **What is not indexed.** A name starting with a dot or with `~$`, `Thumbs.db` and `desktop.ini`, a file still being written (`.partial`, `.tmp`, `.crdownload`, `.part`, `.download`), a symbolic link, a junction and a Windows shortcut. Nothing is followed out of a client's folder. A Mac alias is indexed as the small file it is, and is never opened from the app.
+- **How deep and how many.** Twelve levels of sub-folders, and 250,000 files in one client's folder. What lies deeper or beyond is counted and left out.
+- **A renamed or moved file keeps its record** when it is found with the same ID, size and time, or failing that with the same content. The ID is never taken alone: some disks give a deleted file's number to the next new file.
+- **A file renamed and also edited between two scans** is recorded as a new file, and its old record is shown as missing with its tags. On a local disk a change is seen within seconds, so the two are rarely one step.
+- **A copy is always a new file.** The original keeps its record and its tags.
+- **A file put back** where it was, as it was, is its old record again, whatever the disk now calls it.
+- **Nothing is called missing that the scan could not look at:** a folder it could not open, a file another program held, a share that stopped answering half way, a drive pulled out. The next scan decides.
+
 ## 6. Enquiries and the review list (stage 2, block 11C)
 
 **Today.** The client statuses Prospect and Onboarding are labels only (`src/shared/domain/client-status.ts`): every client that isn't a "no longer" client counts as current. There is nowhere to keep a person who is not yet a client.

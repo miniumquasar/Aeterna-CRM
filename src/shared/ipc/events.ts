@@ -94,6 +94,11 @@ export interface ApiEvents {
   /** HMRC data was recorded (obligations, liabilities, relationships) for this many clients: screens showing HMRC values re-read (07 §26.1). */
   'hmrcData.changed': { at: string; clients: number }
   // ── end integrations ──────────────────────────────────────────────────────
+
+  // ── files ─────────────────────────────────────────────────────────────────
+  /** A scan or an action changed the records of files in these clients' folders (null: more than 50 clients): a screen showing a client's files re-reads (08 §5.2). */
+  'files.changed': { clientIds: number[] | null; at: string }
+  // ── end files ─────────────────────────────────────────────────────────────
 }
 
 export type EventName = keyof ApiEvents & string
@@ -167,6 +172,10 @@ const EVENT_NAMES = {
   'hmrcSync.progressed': true,
   'hmrcData.changed': true,
   // ── end integrations ──
+
+  // ── files ──
+  'files.changed': true,
+  // ── end files ──
 } as const satisfies Record<EventName, true>
 
 /** The runtime list the bridge checks `on()` against. */

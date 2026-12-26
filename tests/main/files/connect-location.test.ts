@@ -235,6 +235,12 @@ describe('fileLocation.connect', () => {
     it('is answered for a partner with a question and a token, never the path, and nothing is written', async () => {
       const question = await ask()
       expect(question).toEqual({ confirm: 'own', token: expect.stringMatching(/^[0-9a-f-]{36}$/), message: expect.stringMatching(/^That folder isn’t marked as this practice’s client folders/) })
+      // It says what follows a yes, in the words the question on choosing uses (P11.19a).
+      expect((question as { message: string }).message).toBe(
+        'That folder isn’t marked as this practice’s client folders: the small file that marks it is missing or can’t be read. ' +
+          'If it is the folder that holds them, AETERNA CRM marks it again and connects this PC. ' +
+          'A client with no folder there gets a new one, and nothing already there is moved, renamed or deleted. If it is anything else, choose the right folder.'
+      )
       expect(JSON.stringify(question)).not.toContain(scratch)
       expect(readdirSync(place)).toEqual([CLIENT_FOLDER])
       expect(existsSync(pcLocationsFile(pcFolder))).toBe(false)

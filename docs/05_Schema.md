@@ -2645,7 +2645,7 @@ Triggers: `file_folders_instant_insert` and `file_folders_instant_update`, over 
 
 | | |
 |---|---|
-| Purpose | The index of every file in a client's folder (08 §5.2): where it is, how big, when changed, and what finds it again after a rename or a move (the operating system's file ID, then a SHA-256 of its content). It holds no content. A file sealed into the encrypted store keeps its row, with the stored document it became. Current since P11.9a; no code writes a row yet (P11.22 is the first). |
+| Purpose | The index of every file in a client's folder (08 §5.2): where it is, how big, when changed, and what finds it again after a rename or a move (the operating system's file ID, then a SHA-256 of its content). It holds no content. A file sealed into the encrypted store keeps its row, with the stored document it became. Current since P11.9a. One module writes it (`fileIndex()` in `src/main/files/index-store.ts`, P11.22), and the scan is what calls it (`scanLocation()`, P11.24); nothing runs a scan until P11.26. |
 | Grain | One row per file the app has seen, present, missing or sealed. |
 | Created by | `1301_client_files`, with its own pair of instant triggers (OD-9) |
 | Owning domain | files |
@@ -2672,7 +2672,7 @@ Columns:
 | `document_id` | INTEGER |  |  | → `documents.id` ON DELETE CASCADE; set exactly while `state` is `sealed` | The stored document a sealed file became; the row goes with it. Unsealing clears it in the same change that makes the row `present` again, before the stored document is removed (P11.45). |
 | `note` | TEXT |  |  |  |  |
 | `added_by` | INTEGER |  |  | → `users.id` ON DELETE NO ACTION | Who added it through the app; NULL for a file found by a scan. |
-| `last_seen_at` | TEXT |  |  |  | instant. When a scan last found it. |
+| `last_seen_at` | TEXT |  |  |  | instant. When a scan last found it, to within a day: a sighting of a file that is where and as it was is written again only once it is a day old, so a scan after nothing changed writes nothing (P11.24). |
 | `created_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `updated_at` | TEXT | yes | now (ISO 8601 UTC, ms) |  | instant |
 | `created_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL |  |
@@ -2686,7 +2686,7 @@ Triggers: `client_files_instant_insert` and `client_files_instant_update`, over 
 
 | | |
 |---|---|
-| Purpose | A record of each scan of the client folders (08 §5.2): why it ran, how long, what it found, and whether it finished. It names no client, no file and no path. Current since P11.9a; no code writes a row yet. Target: Settings → Client folders shows the last one (P11.28), and the newest 200 are kept (P11.24). |
+| Purpose | A record of each scan of the client folders (08 §5.2): why it ran, how long, what it found, and whether it finished. It names no client, no file and no path. Current since P11.9a; `scanLocation()` writes a row for each run and keeps the newest 200 (P11.24). A scan of a place that is not ready records no run. `fileLocation.get` tells managers and partners the last one (P11.14), which Settings → Client folders shows (P11.16); `files.scanNow` answers the run it started to whoever asked (P11.28). |
 | Grain | One row per scan. |
 | Created by | `1301_client_files`, with its own pair of instant triggers (OD-9) |
 | Owning domain | files |
@@ -2711,7 +2711,7 @@ Columns:
 | `moved` | INTEGER | yes | `0` | ≥ 0 | Renamed or moved, found again by file ID or fingerprint. |
 | `missing` | INTEGER | yes | `0` | ≥ 0 |  |
 | `back` | INTEGER | yes | `0` | ≥ 0 | Missing files found again. |
-| `left_over` | INTEGER | yes | `0` | ≥ 0 | New files not yet read when the time ran out. |
+| `left_over` | INTEGER | yes | `0` | ≥ 0 | Files whose content was not read when the time ran out: new files, which are recorded once read, and changed ones. |
 | `problem` | TEXT |  |  |  | Why it stopped, in words, without a path. |
 | `pc_name` | TEXT |  |  |  | The computer that ran it. |
 | `started_by` | INTEGER |  |  | → `users.id` ON DELETE SET NULL; only on a `manual` scan | Who pressed Scan now; NULL for a job's run. |
@@ -4622,9 +4622,9 @@ The base rule: **a member of staff sees and changes only clients whose `assigned
 | `communications` | everyone | Client access (lists via clientScopeSql) | Log: client access. Edit: the author or manager+ | The author or manager+ | `records/comms/communications.ts` |
 | `email_templates` | everyone | Everyone (no client link) | Manager+ | Manager+ (built-in: reset, not delete) | `records/comms/templates.ts` |
 | `documents` | everyone | Client access | Client access | **Partner only**; blocks client delete | `records/comms/documents.ts` |
-| `file_folders` | everyone | Nothing reads it yet. Target (block 11B): client access, through the files domain's channels | Target: made with its client (P11.17, P11.19) and kept in step by the scan (P11.18) | Never by the app; it goes with its client, and a folder with files keeps its client | `1301_client_files`; `files/folders.ts` (target) |
-| `client_files` | everyone | Nothing reads it yet. Target: client access (`files.list`, `files.search`) | Target: client access to add, rename, move, tag and seal; the scan; unsealing manager+ (P11.46) | Target: **partner only**, and only a missing file's record (`files.forget`, P11.43); blocks client delete | `1301_client_files`; `files/index-store.ts` (target) |
-| `file_scans` | managers | Nothing reads it yet. Target: Settings → Client folders (P11.28) | Target: the scan only (P11.24) | Target: the scan keeps the newest 200 | `1301_client_files`; `files/scan.ts` (target) |
+| `file_folders` | everyone | No screen reads it yet. Target (block 11B): client access, through the files domain's channels (P11.33 onward) | Made with its client, and for any client found without one (P11.17, P11.19); kept in step with the disk by the scan's pass (P11.18, P11.24) | Never by the app; it goes with its client, and a folder with files keeps its client | `1301_client_files`; `files/folders.ts` |
+| `client_files` | everyone | No screen reads it yet. Target: client access (`files.list`, `files.search`) | The scan, through `fileIndex()` alone (P11.22, P11.24). Target: client access to add, rename, move, tag and seal; unsealing manager+ (P11.46) | Target: **partner only**, and only a missing file's record (`files.forget`, P11.43); blocks client delete | `1301_client_files`; `files/index-store.ts`, `files/scan.ts` |
+| `file_scans` | managers | The last run: managers and partners (`fileLocation.get`, P11.14). The run a person started with Scan now: that person, whatever their role (`files.scanNow`, P11.28). No row names a client, a file or a path | The scan only (P11.24) | The scan keeps the newest 200 (P11.24) | `1301_client_files`; `files/scan.ts`; `ipc/files.ts` |
 | `client_identifiers` | everyone | Client access | Client access | Client access | `references/identifiers.ts` |
 | `agent_authorisations` | everyone | Client access; code shown only through `references.revealAuthorisationCode`, with the vault unlocked, to a manager or a partner who entered their password in the last 5 minutes (OD-7), audited | Client access; setting a code needs the vault unlocked | Client access | `references/authorisations.ts`, `vault.ts` |
 | `hmrc_relationships` | managers (the identifier fingerprint and the confirmation's fingerprint hidden) | Client access: `hmrcAgent.authorisation` (the client file's HMRC tab); the preview, risk reasons and sync read it in the main process | The Agent Authorisation channels `hmrcAgent.request`, `refresh`, `cancel`, `check` (client access) and `deauthorise` (partner with re-entered password), and the sync (`integrations/hmrc/relationships.ts`, `sync/facts.ts`, `sync/service.ts`) | With the client (CASCADE) | `integrations/hmrc/relationships.ts`, `ipc/hmrc.ts`, `db/migrations/1200_integrations/1212_hmrc_relationships.ts`

@@ -187,7 +187,7 @@ describe('a file Semgrep parsed in part (P1.16o)', () => {
       ['src/shared/contracts/clients.ts', 44],
       ['src/shared/contracts/comms.ts', 42],
       ['src/shared/contracts/integrations.ts', 32],
-      ['src/shared/contracts/licence.ts', 60],
+      ['src/shared/contracts/licence.ts', 65],
       ['src/shared/contracts/work.ts', 34]
     ]
     for (const [file, line] of eight) expect(readFileSync(join(ROOT, file), 'utf8').split(/\r?\n/)[line - 1]).toMatch(REEXPORT as RegExp)

@@ -402,8 +402,14 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   Then each client's folder (`src/main/files/folders.ts`, P11.17 to P11.19): its record, made inside the change that makes a client (the listener `files.folders`, with the switch on) and for any client found
   without one; the pass over the place that makes the folders, adopts ones already there, follows one a person renamed and records one that has gone (`makeFolders()`); a folder made when a person asks
   (`remakeFolder()`); every code a folder's name could be (`folderCodeReader()`, P11.17a) and a name within what a disk can hold (P11.18b); and the checks that keep a client whose folder holds a file's
-  record and a person who added one (`files.clientFiles`, `files.addedBy`), registered whichever way a copy is switched. Nothing runs a pass yet (the scan, P11.24), no channel asks for a folder
-  (P11.38a), and nothing writes a row about a file.
+  record and a person who added one (`files.clientFiles`, `files.addedBy`), registered whichever way a copy is switched.
+  Then the index (P11.20 to P11.28c): a file's operating-system ID (`src/main/files/file-id.ts`); the walk of one client's folder (`walk.ts`), which follows no link, passes over what is not a document
+  and calls a failed read unread, never gone; the one module that writes a file's record (`fileIndex()` in `index-store.ts`); the matching of what was found to the records (`matchFound()` in `match.ts`:
+  by place, then by ID with size and time, then by content for a record known not to be at its place), with the files read later settled lot by lot (`openRecords()`, `settleRead()`); the scan
+  (`scanLocation()` in `scan.ts`), which runs only against the practice's own marked place, makes and adopts the folders, records each run in `file_scans`, sends `files.changed`, and can be of the
+  folders named only; the jobs `files.scan` (45 seconds after start-up, then hourly) and `files.watch` (after a change, on a local disk; `watch.ts`), registered only with the switch on; and Scan now,
+  the channel `files.scanNow` with its button in Settings → Client folders, which stays open while the app is read-only (`01_PRD.md` §6.3). No channel asks for a folder (P11.38a) or lists a file
+  (P11.33 onward) yet, so with the switch on the index fills and no screen shows it but the last scan's counts.
 - **Owns:** `src/shared/contracts/files.ts`, `src/shared/domain/files.ts`, `src/shared/files-and-messages.ts`
   (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts`, migrations `1300`–`1399`
   (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's

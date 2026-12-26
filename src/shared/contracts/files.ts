@@ -133,11 +133,23 @@ export interface FilesContract {
   'fileLocation.connect': ChannelSpec<ConnectFileLocationInput | void, FileLocation | FileLocationToConfirm | null>
   /** Opens the place's own folder in File Explorer or Finder, for a manager or a partner, when this PC is connected to it. Takes no path. */
   'fileLocation.open': ChannelSpec<void, { opened: true }>
+  /**
+   * Scan now (08 §5.2): anyone signed in has the client folders scanned from
+   * this PC, reading files' content for up to ten minutes, and is answered
+   * with the run as its record holds it: counts, whether it finished, and a
+   * problem in words. It names no client, no file and no path. Refused, in
+   * words that say what to do, while the place is not ready on this PC. What
+   * a scan finds is an observation of the disk and is not audited (OD-147).
+   * It changes no client's record, so it stays open while the app is
+   * read-only, as the scan's jobs run then (01_PRD.md §6.3; P11.28a).
+   */
+  'files.scanNow': ChannelSpec<void, FileScanSummary>
 }
 
 export const filesChannels = {
   'fileLocation.get': { kind: 'read' },
   'fileLocation.choose': { kind: 'write' },
   'fileLocation.connect': { kind: 'write' },
-  'fileLocation.open': { kind: 'read' }
+  'fileLocation.open': { kind: 'read' },
+  'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false }
 } as const satisfies ChannelTable<FilesContract>
