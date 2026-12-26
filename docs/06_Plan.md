@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-folders`, from the integration branch at `58c39e1`; the app's code is as at `3f74cd7` · **Last recorded pass:** 372, on `062f58c` (the full check of `feat/files-location`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-folders`, from the integration branch at `58c39e1`; the app's code is as at `6512010` · **Last recorded pass:** 372, on `062f58c` (the full check of `feat/files-location`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 37 of 111 done |
-| **All** | | **1613 of 1725 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 38 of 111 done |
+| **All** | | **1614 of 1725 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49 | 16 of 51 done |
 
 ---
@@ -271,7 +271,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 500 (496 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 111 (37 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 111 (38 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -18165,7 +18165,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Commit: `feat(files): make client folders on the disk and adopt existing ones`
   - Note: `3f74cd7`. `src/main/files/folders.ts`: `makeFolders()`, with `FoldersRun` and `FolderProblem`. 50 tests on real folders in a scratch place: `tests/main/files/make-folders.test.ts` (36, one of them only on a disk that tells case apart) and `make-folders-refused.test.ts` (14, with a disk that refuses stood in). Typecheck, lint, the files domain's tests and `tests/docs` and `tests/repo` pass (14 files, 539 tests). `05_Schema.md` §6.7.4 and `04_TRD.md` §9.19 say what is built. `remakeFolder()` is P11.18a.
 
-- [ ] P11.18a Make a client's folder when a person asks
+- [x] P11.18a Make a client's folder when a person asks — 6512010
   - Why: P11.18: a folder that was made and has gone is not made again by a pass, and a folder a pass couldn't make waits an hour for the next; `remakeFolder()` makes it when a person asks (`files.makeFolder`, P11.38a). Split off P11.18 under rule 2: that task's tests took two files, and this one's are a fourth.
   - Files: `src/main/files/folders.ts`, `tests/main/files/remake-folder.test.ts` (new)
   - Depends on: P11.18
@@ -18173,6 +18173,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm run gate`; `npm test -- tests/main/files/remake-folder.test.ts`
   - Branch: `feat/files-folders`
   - Commit: `feat(files): make a client's folder when a person asks`
+  - Note: `6512010`. `remakeFolder()` in `src/main/files/folders.ts`, on the pass's own helpers; `takenChange()` gives the pass and the remake one audit entry for a folder taken. 24 tests in `tests/main/files/remake-folder.test.ts`; typecheck, lint, the files domain's tests and `tests/docs` and `tests/repo` pass (15 files, 563 tests). `04_TRD.md` §9.19 and P11.38a's row say what its channel will find.
 
 - [ ] P11.19 Give a new client its folder record, and keep clients and people that files point at
   - Why: `src/main/records/clients/hooks.ts`: a domain that keeps something in step with a client listens for its changes, inside the change's transaction. `05_Schema.md` §4.3 rule 10: a key to `clients` or `users` without CASCADE needs its check, so that the refusal names the records in words.
