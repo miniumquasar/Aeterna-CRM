@@ -36,7 +36,10 @@
  *       disconnecting from HMRC, which forgets the practice's HMRC tokens
  *       on this PC (hmrcConnection.disconnect; OD-37);
  *       the window's page reporting an error of its own, saved as a crash
- *       report on this PC (system.reportRendererError).
+ *       report on this PC (system.reportRendererError);
+ *       scanning the client folders, which records what they hold and
+ *       changes no client's record (files.scanNow; behind the
+ *       clientFolders switch, block 11B).
  *     Every other setting is refused with the rest: email (its settings,
  *     test email and Microsoft 365 sign-in), Companies House, the
  *     assistant, billing numbering and defaults, practice identifiers,
@@ -46,7 +49,9 @@
  *     .saveSettings) with every other HMRC write. So are attaching a held
  *     row to a client (import.attributeHeld), treating a deadline as
  *     history or as live work and sweeping old open periods
- *     (deadlines.setHistoric, deadlines.sweep).
+ *     (deadlines.setHistoric, deadlines.sweep), and choosing where client
+ *     folders are kept or connecting a PC to them (fileLocation.choose,
+ *     .connect), with every other change to a client's files.
  *
  * The main process decides (src/main/licence/); the screens show what it
  * says. The pure helpers (the shape of a key as it is typed, a key found in
