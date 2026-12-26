@@ -4,25 +4,35 @@
  * stand-in API in each state of the place: none chosen, this PC not
  * connected, the folder out of reach, the wrong folder, ready; what a
  * partner, a manager and a member of staff are each shown and offered
- * (staff: the state alone, with no path, no scan and no step); the question
- * about a folder that already has things in it, with its token sent back on
- * a yes; a refusal in the main process's own words under the buttons; the
- * section while AETERNA CRM is read-only. And the section's place in the
- * Settings list, which it takes only while the clientFolders switch is on.
+ * (staff: the state alone, with no path and no last scan, and no step but
+ * Scan now); the question about a folder that already has things in it, with
+ * its token sent back on a yes; a refusal in the main process's own words
+ * under the buttons; the section while AETERNA CRM is read-only. And the
+ * section's place in the Settings list, which it takes only while the
+ * clientFolders switch is on.
+ *
+ * P11.28b: Scan now, for everyone once the place is ready: busy while the
+ * scan runs, also for someone who left the section and came back; what the
+ * toast says when it ends; a refusal under the row; open while the app is
+ * read-only; and the place read again when `files.changed` arrives.
  * Made-up folders only.
  */
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { FileLocationMismatch } from '@shared/contracts/files'
 import type { Role } from '@shared/domain/roles'
+import type { AeternaBridge } from '@shared/ipc/bridge'
 import ClientFoldersSection from '@renderer/screens/settings/ClientFoldersSection'
 import { sectionsFor, SETTINGS_SECTIONS } from '@renderer/screens/settings/sections'
-import { asStaff, callsTo, installBridge, location, ok, PLACE, refuse, renderWithApp, scan } from './kit'
+import { toast } from '@renderer/stores/toast'
+import { asStaff, callsTo, installBridge, location, ok, PLACE, refuse, renderWithApp, scan, type FakeBridge } from './kit'
 import { licenceStatus } from '../licence/fixtures'
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   delete window.aeterna
   window.sessionStorage.clear()
 })
@@ -31,6 +41,7 @@ const state = (): string | null => screen.getByTestId('client-folders-state').te
 const words = (): string | null => screen.getByTestId('client-folders-words').textContent
 const CHOOSE = 'Choose where client folders are kept…'
 const CONNECT = 'Connect this PC…'
+const SCAN = 'Scan now'
 const button = (name: string): HTMLElement | null => screen.queryByRole('button', { name })
 
 describe('Settings → Client folders', () => {
@@ -235,7 +246,7 @@ describe('Settings → Client folders', () => {
     ['unconnected', 'This PC isn’t connected', 'A manager or a partner connects this PC.'],
     ['mismatch', 'Not the practice’s folder', 'A manager or a partner connects this PC.'],
     ['ready', 'Ready', 'Managers and partners see where the folder is and can open it.']
-  ] as const)('shows a member of staff the state alone while it is %s: no path, no scan and no step', async (place, badge, who) => {
+  ] as const)('shows a member of staff the state alone while it is %s: no path, no last scan, and no step but Scan now', async (place, badge, who) => {
     const bridge = installBridge({ 'fileLocation.get': () => ok(asStaff(place)) }, 'staff')
     renderWithApp(<ClientFoldersSection />)
     expect(await screen.findByTestId('client-folders-state')).toBeTruthy()
@@ -245,6 +256,7 @@ describe('Settings → Client folders', () => {
     expect(screen.queryByText('The last scan')).toBeNull()
     expect(screen.queryByText('The folders haven’t been scanned yet.')).toBeNull()
     for (const name of [CHOOSE, CONNECT, 'Open the folder']) expect(button(name)).toBeNull()
+    expect(button(SCAN) !== null).toBe(place === 'ready')
     expect(document.body.textContent).not.toContain('NAS01')
     for (const channel of ['fileLocation.choose', 'fileLocation.connect', 'fileLocation.open']) expect(callsTo(bridge, channel)).toEqual([])
   })
@@ -291,6 +303,170 @@ describe('Settings → Client folders', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(callsTo(bridge, 'fileLocation.choose')).toEqual([])
     expect(state()).toBe('Not chosen yet')
+  })
+})
+
+/** Lets a test send the page an event, as the main process would. */
+function withEvents(bridge: FakeBridge): (event: string, payload: unknown) => void {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>()
+  bridge.on = ((event: string, listener: (payload: unknown) => void) => {
+    const heard = listeners.get(event) ?? new Set()
+    listeners.set(event, heard.add(listener))
+    return () => void heard.delete(listener)
+  }) as AeternaBridge['on']
+  return (event, payload) => listeners.get(event)?.forEach((listener) => listener(payload))
+}
+
+/** A scan that ends when the test says so. */
+function slowScan(): { answer: () => Promise<unknown>; end: (run: unknown) => void } {
+  let end: (run: unknown) => void = () => undefined
+  return { answer: () => new Promise((resolve) => (end = resolve)), end: (run) => end(run) }
+}
+
+const NOTHING = { added: 0, changed: 0, moved: 0, missing: 0, back: 0 }
+
+describe('Settings → Client folders: Scan now', () => {
+  it.each(['partner', 'manager', 'staff'] as const)('lets someone signed in as %s scan once the place is ready, and says what the scan found', async (role) => {
+    const success = vi.spyOn(toast, 'success')
+    let scanned = false
+    const run = scan({ cause: 'manual', ...NOTHING, added: 3, missing: 1 })
+    const bridge = installBridge(
+      {
+        'fileLocation.get': () => ok(role === 'staff' ? asStaff('ready') : location('ready', { lastScan: scanned ? run : null })),
+        'files.scanNow': () => {
+          scanned = true
+          return ok(run)
+        }
+      },
+      role
+    )
+    renderWithApp(<ClientFoldersSection />)
+    await userEvent.setup().click(await screen.findByRole('button', { name: SCAN }))
+    await waitFor(() => expect(success).toHaveBeenCalledWith('The scan finished', { description: '3 added, 1 missing.' }))
+    // Nothing is sent with the call.
+    expect(callsTo(bridge, 'files.scanNow')).toEqual([undefined])
+    if (role === 'staff') {
+      expect(screen.queryByText('The last scan')).toBeNull()
+    } else {
+      // The place is read again, so the run is shown as the last scan, with why it ran.
+      const last = within(await screen.findByTestId('client-folders-last-scan'))
+      expect(last.getByText('Scan now')).toBeTruthy()
+    }
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each(['unset', 'unconnected', 'unreachable', 'mismatch'] as const)('offers no scan while the place is %s', async (place) => {
+    installBridge({ 'fileLocation.get': () => ok(location(place)) })
+    renderWithApp(<ClientFoldersSection />)
+    expect(await screen.findByTestId('client-folders-state')).toBeTruthy()
+    expect(button(SCAN)).toBeNull()
+  })
+
+  it('is busy while the scan runs, says work can go on, and is still busy for someone who left and came back', async () => {
+    const success = vi.spyOn(toast, 'success')
+    const slow = slowScan()
+    const bridge = installBridge({ 'fileLocation.get': () => ok(asStaff('ready')), 'files.scanNow': slow.answer }, 'staff')
+    function Visit(): JSX.Element {
+      const [here, setHere] = useState(true)
+      return (
+        <>
+          <button onClick={() => setHere(!here)}>{here ? 'Leave' : 'Come back'}</button>
+          {here && <ClientFoldersSection />}
+        </>
+      )
+    }
+    renderWithApp(<Visit />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: SCAN }))
+
+    await waitFor(() => expect(button(SCAN)?.getAttribute('aria-busy')).toBe('true'))
+    expect((button(SCAN) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('status').textContent).toBe('Looking through the client folders. You can carry on working; a first scan of many files takes a few minutes…')
+
+    await user.click(screen.getByRole('button', { name: 'Leave' }))
+    expect(button(SCAN)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Come back' }))
+    expect((await screen.findByRole('button', { name: SCAN })).getAttribute('aria-busy')).toBe('true')
+    expect(screen.getByRole('status')).toBeTruthy()
+    // One scan was asked for, not two.
+    expect(callsTo(bridge, 'files.scanNow')).toEqual([undefined])
+
+    await act(async () => slow.end(ok(scan({ cause: 'manual', ...NOTHING }))))
+    await waitFor(() => expect(button(SCAN)?.getAttribute('aria-busy')).toBeNull())
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(success).toHaveBeenCalledWith('The scan finished', { description: 'Nothing new, changed, moved or missing.' })
+  })
+
+  it('says when files are left to read, and gives the scan’s own sentence when it ended with a problem', async () => {
+    const info = vi.spyOn(toast, 'info')
+    const warning = vi.spyOn(toast, 'warning')
+    const runs = [
+      scan({ cause: 'manual', complete: false, ...NOTHING, added: 6, leftOver: 2 }),
+      scan({ cause: 'manual', complete: false, ...NOTHING, added: 1204, leftOver: 1 }),
+      scan({ cause: 'manual', complete: false, ...NOTHING, changed: 2 }),
+      scan({ cause: 'manual', complete: false, ...NOTHING, problem: '3 places in the client folders could not be read.' })
+    ]
+    installBridge({ 'fileLocation.get': () => ok(asStaff('ready')), 'files.scanNow': () => ok(runs.shift()) }, 'staff')
+    renderWithApp(<ClientFoldersSection />)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: SCAN }))
+    await waitFor(() => expect(info).toHaveBeenCalledWith('The scan isn’t finished', { description: '6 added. 2 files are still to be read: scan again, or leave it to the next scan.' }))
+    await user.click(screen.getByRole('button', { name: SCAN }))
+    await waitFor(() => expect(info).toHaveBeenLastCalledWith('The scan isn’t finished', { description: '1,204 added. 1 file is still to be read: scan again, or leave it to the next scan.' }))
+    await user.click(screen.getByRole('button', { name: SCAN }))
+    await waitFor(() => expect(info).toHaveBeenLastCalledWith('The scan isn’t finished', { description: '2 changed. It carries on at the next scan.' }))
+    await user.click(screen.getByRole('button', { name: SCAN }))
+    await waitFor(() => expect(warning).toHaveBeenCalledWith('The scan finished with a problem', { description: '3 places in the client folders could not be read. Nothing new, changed, moved or missing.' }))
+  })
+
+  it('shows a refusal under the row in the main process’s own words, with no toast, until the next try', async () => {
+    const REFUSAL = 'The client folders can’t be reached from this PC just now, so they can’t be scanned. Check that the drive is plugged in or the share is on, then scan again.'
+    const tones = [vi.spyOn(toast, 'success'), vi.spyOn(toast, 'info'), vi.spyOn(toast, 'warning'), vi.spyOn(toast, 'error')]
+    let refusing = true
+    installBridge({ 'fileLocation.get': () => ok(asStaff('ready')), 'files.scanNow': () => (refusing ? refuse('conflict', REFUSAL) : ok(scan({ cause: 'manual' }))) }, 'staff')
+    renderWithApp(<ClientFoldersSection />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: SCAN }))
+    expect((await screen.findByRole('alert')).textContent).toBe(REFUSAL)
+    for (const tone of tones) expect(tone).not.toHaveBeenCalled()
+
+    refusing = false
+    await user.click(screen.getByRole('button', { name: SCAN }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    // Every count that isn't nought, in the order and the words The last scan has them.
+    await waitFor(() => expect(tones[0]).toHaveBeenCalledWith('The scan finished', { description: '7 added, 3 changed, 2 moved, 1 missing, 4 found again.' }))
+  })
+
+  it('stays open while AETERNA CRM is read-only', async () => {
+    const bridge = installBridge({
+      'licence.status': () => ok(licenceStatus({ state: 'expired', readOnly: true, validUntil: '2026-10-01', graceEndsOn: '2026-10-04', daysRemaining: 0, periodDays: 0, licensedTo: 'Alder & Birch LLP' })),
+      'fileLocation.get': () => ok(location('ready')),
+      'files.scanNow': () => ok(scan({ cause: 'manual', ...NOTHING }))
+    })
+    renderWithApp(<ClientFoldersSection />)
+    const scanNow = await screen.findByRole('button', { name: SCAN })
+    // Long enough for the licence to be read: a step the licence closes is marked by then (the test above).
+    await new Promise((r) => setTimeout(r, 20))
+    expect(scanNow.getAttribute('aria-disabled')).toBeNull()
+    await userEvent.setup().click(scanNow)
+    await waitFor(() => expect(callsTo(bridge, 'files.scanNow')).toEqual([undefined]))
+  })
+
+  it('reads the place again when a scan says files changed', async () => {
+    let scans = 0
+    const bridge = installBridge({ 'fileLocation.get': () => ok(location('ready', { lastScan: scans === 0 ? null : scan({ cause: 'change', ...NOTHING, added: scans }) })) }, 'manager')
+    const send = withEvents(bridge)
+    renderWithApp(<ClientFoldersSection />)
+    expect(await screen.findByText('The folders haven’t been scanned yet.')).toBeTruthy()
+    const before = callsTo(bridge, 'fileLocation.get').length
+
+    scans = 1
+    act(() => send('files.changed', { clientIds: [41], at: '2026-12-26T10:00:00.000Z' }))
+
+    const last = within(await screen.findByTestId('client-folders-last-scan'))
+    expect(last.getByText('A change in a folder')).toBeTruthy()
+    expect(callsTo(bridge, 'fileLocation.get').length).toBe(before + 1)
   })
 })
 

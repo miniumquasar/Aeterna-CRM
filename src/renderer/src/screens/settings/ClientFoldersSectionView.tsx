@@ -3,19 +3,20 @@
  * practice's client folders are kept (a badge and a sentence for each state,
  * never the colour alone), this PC's path and when the place was chosen (for
  * managers and partners), the step that fits the state (Choose where client
- * folders are kept…, Connect this PC…, Try again, Open the folder) or, for
- * someone who may not take it, who does; the main process's own words when a
- * step is refused; and the last scan. Visual only (CLAUDE.md, State
+ * folders are kept…, Connect this PC…, Try again, Scan now, Open the folder)
+ * or, for someone who may not take it, who does; a line while a scan asked
+ * for here runs; the main process's own words when a step is refused; and
+ * the last scan. Visual only (CLAUDE.md, State
  * Separation; 03_UI_Spec §7.1): everything it shows and does comes from
  * useClientFoldersSection(). Owned by the files domain.
  */
 import type { ReactNode } from 'react'
-import { FolderInput, FolderOpen, Link2, RefreshCw } from 'lucide-react'
+import { FolderInput, FolderOpen, FolderSearch, Link2, RefreshCw } from 'lucide-react'
 import type { FileLocationMismatch, FileScanSummary } from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, FILE_SCAN_CAUSE_LABELS } from '@shared/domain/files'
 import { ReadOnlyNote } from '@renderer/components/licence/ReadOnlyNote'
 import { WriteButton } from '@renderer/components/licence/WriteButton'
-import { Fact, FormProblem, GlassBadge, GlassButton, GlassPanel, type BadgeTone } from '@renderer/components/ui'
+import { Fact, FormProblem, GlassBadge, GlassButton, GlassPanel, Loading, type BadgeTone } from '@renderer/components/ui'
 import { formatCount, formatDateTime } from '@renderer/lib/format'
 import type { ClientFoldersSectionReady } from './useClientFoldersSection'
 
@@ -82,6 +83,11 @@ function Steps(p: ClientFoldersSectionReady): JSX.Element {
         ) : (
           <p className="text-[13px] text-fg-muted">A manager or a partner connects this PC.</p>
         ))}
+      {p.place === 'ready' && (
+        <GlassButton size="sm" variant="primary" icon={FolderSearch} loading={p.scanning} onClick={p.scan} data-testid="client-folders-scan-now">
+          Scan now
+        </GlassButton>
+      )}
       {p.place === 'ready' &&
         (p.canOpen ? (
           <GlassButton size="sm" variant="ghost" icon={FolderOpen} loading={p.opening} onClick={p.openFolder} data-testid="client-folders-open">
@@ -145,6 +151,7 @@ export function ClientFoldersSectionView(p: ClientFoldersSectionReady): JSX.Elem
             </GlassPanel>
           )}
           <Steps {...p} />
+          {p.place === 'ready' && p.scanning && <Loading inline size="sm" label="Looking through the client folders. You can carry on working; a first scan of many files takes a few minutes…" />}
           <FormProblem spaced={false}>{p.problem}</FormProblem>
         </div>
       </Block>
