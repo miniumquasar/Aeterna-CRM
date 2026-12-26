@@ -32,7 +32,7 @@
  *   - failing that, a record that has never had a folder gets one, with the
  *     sub-folders a new folder starts with (SUB_FOLDERS);
  *   - a folder that was made and is not there is recorded as missing, and is
- *     not made again by a pass.
+ *     not made again by a pass: remakeFolder() makes it when a person asks.
  *
  * The app does not guess. Where more than one folder could be the client's,
  * or a folder's code could be two clients', none is taken and nothing is
@@ -51,19 +51,20 @@
  * state and is not audited, as a file changed outside the app is not
  * (OD-147). What it decides or does is: a record that takes another name, on
  * its client's history; and one line for the folders a pass made or took,
- * on no client's history. The log gets counts and the system's error codes,
- * never a name or a path.
+ * on no client's history. What a person asks for (remakeFolder()) is audited
+ * as that person's act whenever it changes the record. The log gets counts
+ * and the system's error codes, never a name or a path.
  */
 import type { Dirent } from 'node:fs'
 import { lstat, mkdir, readdir, realpath } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { Actor } from '@shared/domain/roles'
-import { recordChange, SYSTEM_ACTOR, type SystemActor } from '../access/audit'
+import { recordChange, SYSTEM_ACTOR, type ChangeRecord, type SystemActor } from '../access/audit'
 import { log } from '../app/logger'
 import type { Db } from '../db/connection'
 import type { FileFoldersRow } from '../db/schema.generated'
 import { nowIso } from '../db/sql'
-import { notFound } from '../ipc/errors'
+import { conflict, notFound } from '../ipc/errors'
 import { isInside } from '../records/comms/documents'
 import { codeOf, isSystemName, MARKER_FILE, practiceLocation, REACH_LIMIT_MS, within } from './location'
 import { clientFolderName, ENQUIRIES_FOLDER, foldName, folderCodeReader, MAX_FOLDER_NAME, SUB_FOLDERS } from './names'
@@ -370,6 +371,23 @@ function writers(db: Db) {
 type Writers = ReturnType<typeof writers>
 
 /**
+ * The audit entry for a record that takes the folder found for it: adopted
+ * (it never had one), followed (a person renamed it), or found again under
+ * the name it had.
+ */
+function takenChange(row: FolderRecord, name: string): ChangeRecord {
+  const renamed = name.normalize('NFC') !== row.folderName.normalize('NFC')
+  const how = row.madeAt === null ? 'adopt' : renamed ? 'follow' : 'find'
+  const summary = {
+    adopt: `Took the folder ${name}, already there, as the client’s folder`,
+    follow: `Found the client’s folder under a new name, ${name}`,
+    find: `Found the client’s folder again, ${name}`
+  }[how]
+  const before = renamed ? { before: { folderName: row.folderName } } : {}
+  return { action: `files.folder.${how}`, entity: 'file_folder', entityId: row.id, clientId: row.clientId, summary, ...before, after: { folderName: name } }
+}
+
+/**
  * Writes what the top level showed about one record. Gives true when its
  * folder has still to be made: it never had one. `names` is every record's
  * name as compared, kept in step, so no record takes a name another holds.
@@ -390,23 +408,7 @@ function settle(db: Db, write: Writers, row: FolderRecord, found: Found, who: Wh
     if (row.madeAt === null) tally.adopted++
     else if (renamed) tally.renamed++
     if (row.missingSince !== null) tally.back++
-    if (renamed) {
-      const first = row.madeAt === null
-      recordChange(
-        db,
-        who,
-        {
-          action: first ? 'files.folder.adopt' : 'files.folder.follow',
-          entity: 'file_folder',
-          entityId: row.id,
-          clientId: row.clientId,
-          summary: first ? `Took the folder ${where.name}, already there, as the client’s folder` : `Found the client’s folder under a new name, ${where.name}`,
-          before: { folderName: row.folderName },
-          after: { folderName: where.name }
-        },
-        now
-      )
-    }
+    if (renamed) recordChange(db, who, takenChange(row, where.name), now)
     return false
   }
 
@@ -560,4 +562,78 @@ export async function makeFolders(db: Db, root: string, now: Date = new Date(), 
     .filter((row) => row.madeAt !== null && row.missingSince === null)
     .map(({ code: _code, ...folder }) => folder)
   return { reached: true, present, recorded, made, adopted: tally.adopted, renamed: tally.renamed, missing: tally.missing, back: tally.back, notRecognised, problems: tally.problems, stopped }
+}
+
+const NOT_REACHED = 'The client folders can’t be reached just now. Check the drive or the network, then try again.'
+const IN_THE_WAY = 'A file or a link already has the name this client’s folder would have. Move it or rename it, then try again.'
+const NOT_MADE = 'The folder couldn’t be made. Check that this Windows or Mac account can save into the client folders and that the drive has room, then try again.'
+const twoFolders = (code: string): string =>
+  `More than one folder in the client folders starts with ${code}, so AETERNA CRM can’t tell which is this client’s. Rename the others so that they don’t start with ${code}, then try again.`
+
+/**
+ * Makes a client's folder when a person asks: one that was made and has gone,
+ * or one a pass couldn't make. It reads the top level as a pass does and
+ * takes the same care. A folder that is there after all, under the record's
+ * name or as the one folder with the client's code, is taken and nothing is
+ * made; where the app can't tell which folder is the client's, or something
+ * has the name, it says so in words and makes nothing.
+ *
+ * Every change it makes to the record is audited as the person's act, and a
+ * record that needs no change is not written: a write with no audit entry is
+ * what the registry reports (src/main/ipc/registry.ts). `root` is this PC's
+ * path to the place, which the caller has found ready.
+ */
+export async function remakeFolder(db: Db, root: string, clientId: number, actor: Actor, now: Date = new Date(), options: FoldersOptions = {}): Promise<ClientFolder> {
+  const limitMs = options.limitMs ?? REACH_LIMIT_MS
+  const top = await readTopLevel(root, limitMs)
+  if (typeof top === 'string') throw conflict(NOT_REACHED)
+
+  const at = nowIso(now)
+  const recorded = (): ClientFolder => {
+    const folder = folderOfClient(db, clientId)
+    if (!folder) throw notFound('That client no longer exists.')
+    return folder
+  }
+  const toMake = db.transaction((): FolderRecord | null => {
+    ensureFolderRow(db, clientId, actor, now)
+    const rows = clientFolders(db)
+    const mine = rows.find((row) => row.clientId === clientId)
+    if (!mine) throw notFound('That client no longer exists.')
+    const found = survey(rows, top).found.get(mine.id) ?? { is: 'nowhere' }
+    if (found.is === 'nowhere') return mine
+    const name = found.is === 'several' ? null : found.name
+    const anothers = name !== null && foldName(name) !== foldName(mine.folderName) && rows.some((row) => row.id !== mine.id && foldName(row.folderName) === foldName(name))
+    if (name === null || anothers) throw conflict(twoFolders(mine.code))
+    // There after all. A record that already says so is left as it is: stored another way is not another name.
+    const renamed = name.normalize('NFC') !== mine.folderName.normalize('NFC')
+    if (!renamed && mine.madeAt !== null && mine.missingSince === null) return null
+    writers(db).take.run(name, at, at, at, actor.id, mine.id)
+    recordChange(db, actor, takenChange(mine, name), now)
+    return null
+  })()
+  if (!toMake) return recorded()
+
+  if (top.others.has(foldName(toMake.folderName))) throw conflict(IN_THE_WAY)
+  const outcome = await makeOne(top.root, toMake.folderName, limitMs, options.mkdir ?? ((path: string) => mkdir(path)))
+  if (outcome.is === 'in_the_way') throw conflict(IN_THE_WAY)
+  if (outcome.is === 'refused') {
+    log().child('files').warn('A client folder couldn’t be made when a person asked.', { code: outcome.code })
+    throw conflict(GONE.has(outcome.code) && !(await stillThere(top.root, limitMs)) ? NOT_REACHED : NOT_MADE)
+  }
+  db.transaction(() => {
+    const write = writers(db)
+    if (outcome.is === 'there') {
+      // Another PC made it between the reading and the making.
+      write.take.run(toMake.folderName, at, at, at, actor.id, toMake.id)
+      recordChange(db, actor, takenChange(toMake, toMake.folderName), now)
+      return
+    }
+    write.make.run(at, at, at, actor.id, toMake.id)
+    const again = toMake.madeAt !== null
+    const summary = again ? `Made the client’s folder again, ${toMake.folderName}` : `Made the client’s folder ${toMake.folderName}`
+    const before = again ? { before: { madeAt: toMake.madeAt, missingSince: toMake.missingSince } } : {}
+    recordChange(db, actor, { action: 'files.folder.make', entity: 'file_folder', entityId: toMake.id, clientId, summary, ...before, after: { folderName: toMake.folderName } }, now)
+  })()
+  if (outcome.is === 'made' && !outcome.whole) log().child('files').warn('A client folder was made without every sub-folder.', { code: outcome.code ?? 'UNKNOWN' })
+  return recorded()
 }
