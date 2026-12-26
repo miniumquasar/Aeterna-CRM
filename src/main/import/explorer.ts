@@ -10,7 +10,8 @@
  *   - Money columns leave as whole pence, marked so the screen shows pounds;
  *     they sort, but free-text search skips them.
  *   - Staff see their own clients' rows only, including through a parent
- *     table (payroll years, invoice lines).
+ *     table (payroll years, invoice lines) and through two (a tag on a
+ *     file, by the file's record and its folder).
  */
 import type { RegisterCatalogue, RegisterColumn, RegisterPage, RegisterQuery, RegisterValue } from '@shared/contracts/import'
 import { REGISTER_MAX_PAGE_SIZE, REGISTER_PAGE_SIZE } from '@shared/contracts/import'
@@ -33,7 +34,7 @@ function columnsOf(db: Db, table: string): string[] {
   return (db.prepare(`PRAGMA table_info(${quote(table)})`).all() as Array<{ name: string }>).map((c) => c.name)
 }
 
-interface Where {
+export interface Where {
   sql: string
   params: unknown[]
 }
@@ -41,8 +42,9 @@ interface Where {
 /**
  * Restricts rows to one client and/or to a member of staff's clients. Null
  * when a client filter is asked of a table that has no client link.
+ * Exported for its test, which follows a link no described table has yet.
  */
-function clientScope(spec: TableSpec, actor: Actor, clientId: number | null): Where | null {
+export function clientScope(spec: TableSpec, actor: Actor, clientId: number | null): Where | null {
   const staff = !seesAllClients(actor)
   if (clientId === null && !staff) return { sql: '', params: [] }
   if (!spec.client) return clientId !== null ? null : { sql: '', params: [] } // practice lists: no client to scope by
@@ -56,7 +58,10 @@ function clientScope(spec: TableSpec, actor: Actor, clientId: number | null): Wh
       if (!spec.alsoClient) return { sql: main, params: [...c.params] }
       return { sql: `(${main} OR t.${quote(spec.alsoClient)} IN (${c.sql}))`, params: [...c.params, ...c.params] }
     }
-    return { sql: `t.${quote(link.column)} IN (SELECT ${quote(link.key)} FROM ${quote(link.table)} WHERE ${quote(link.clientColumn)} IN (${c.sql}))`, params: [...c.params] }
+    // The parent's rows that are these clients': by its own column, or through the table that column names a row of.
+    const far = link.through
+    const theirs = far ? `SELECT ${quote(far.key)} FROM ${quote(far.table)} WHERE ${quote(far.clientColumn)} IN (${c.sql})` : c.sql
+    return { sql: `t.${quote(link.column)} IN (SELECT ${quote(link.key)} FROM ${quote(link.table)} WHERE ${quote(link.clientColumn)} IN (${theirs}))`, params: [...c.params] }
   })
   return { sql: parts.map((p) => p.sql).join(' AND '), params: parts.flatMap((p) => p.params) }
 }

@@ -36,8 +36,13 @@ export const DICTIONARY_DOMAINS: readonly DictionaryDomain[] = [
 export type ClientLink =
   /** A column holding the client's id. */
   | { kind: 'column'; column: string }
-  /** A column pointing at a parent table that holds the client's id. */
-  | { kind: 'via'; column: string; table: string; key: string; clientColumn: string }
+  /**
+   * A column pointing at a parent table. The parent's `clientColumn` holds the
+   * client's id; or, with `through`, it names the row of a third table that
+   * holds it (a tag on a file: the file's record names its folder, and the
+   * folder its client).
+   */
+  | { kind: 'via'; column: string; table: string; key: string; clientColumn: string; through?: { table: string; key: string; clientColumn: string } }
 
 /**
  * Who sees a table on the Data explorer: 'everyone' (staff limited to their
