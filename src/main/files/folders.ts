@@ -179,6 +179,23 @@ export function ensureFolderRows(db: Db, who: Who = SYSTEM_ACTOR, now: Date = ne
   return db.inTransaction ? run() : db.transaction(run)()
 }
 
+// ── What keeps a client, and a person ───────────────────────────────────────
+
+/**
+ * How many files' records the client's folder holds: present, missing or
+ * sealed. Each keeps the folder's record (`client_files.folder_id`), and so
+ * its client: the delete check says so in words before the database refuses.
+ */
+export function countClientFiles(db: Db, clientId: number): number {
+  const row = db.prepare('SELECT count(*) AS n FROM client_files f JOIN file_folders d ON d.id = f.folder_id WHERE d.client_id = ?').get(clientId) as { n: number }
+  return row.n
+}
+
+/** How many files' records name the person as the one who added them (`client_files.added_by`). */
+export function countFilesAddedBy(db: Db, userId: number): number {
+  return (db.prepare('SELECT count(*) AS n FROM client_files WHERE added_by = ?').get(userId) as { n: number }).n
+}
+
 // ── The folders on the disk ─────────────────────────────────────────────────
 
 /** Why a client's folder isn't there for the app to use. */

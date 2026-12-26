@@ -7,9 +7,11 @@
  * Every handler but `fileLocation.get` starts with requireClientFolders(),
  * so while the `clientFolders` switch is off the domain answers
  * `unavailable` and looks at nothing; `fileLocation.get` says `off` in its
- * answer instead, so a screen can say so in words. The domain's jobs,
- * listeners and kept-record checks are registered only with the switch on.
- * The handlers arrive task by task (docs/06_Plan.md, block 11B).
+ * answer instead, so a screen can say so in words. The domain's jobs and
+ * listeners are registered only with the switch on. Its kept-record checks
+ * are registered either way: they only count rows, and a client or a person
+ * that files point at is refused in words in every copy (P11.19). The
+ * handlers arrive task by task (docs/06_Plan.md, block 11B).
  *
  * A folder is never taken from a screen (docs/04_TRD.md §5.8): the place is
  * chosen in the dialog the main process shows, and a request that carries a
@@ -27,12 +29,15 @@ import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { requireRole } from '../access/policy'
 import { thisComputer } from '../app/lease'
+import { registerPersonLinkCheck } from '../auth'
 import { dataPaths, type DataPaths } from '../app/paths'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import type { FileScansRow } from '../db/schema.generated'
+import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
 import { filesSwitches, requireClientFolders } from '../files/switch'
+import { registerClientChangeListener, registerClientDeleteCheck } from '../records/clients'
 import { conflict, invalid, UserFacingError } from './errors'
 import { handle } from './registry'
 
@@ -125,7 +130,31 @@ function tokenOf(req: unknown): string | null {
   return body.token.trim()
 }
 
+const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
+
 export function registerFilesHandlers(): void {
+  // ── What files keep ───────────────────────────────────────────────────────
+  // Registered whichever way a copy is switched: they only count rows, and a refusal should be in words in every copy.
+  registerClientDeleteCheck({
+    id: 'files.clientFiles',
+    count: countClientFiles,
+    describe: (n) => many(n, 'file in its client folder', 'files in its client folder')
+  })
+  registerPersonLinkCheck({
+    id: 'files.addedBy',
+    count: countFilesAddedBy,
+    describe: (n) => many(n, 'client file they added', 'client files they added')
+  })
+  // A new client's folder record is made inside the change that makes the client; nothing touches the disk (folders.ts).
+  if (filesSwitches().clientFolders) {
+    registerClientChangeListener({
+      id: 'files.folders',
+      onChange: (db, change, ctx) => {
+        if (change.kind === 'created') ensureFolderRow(db, change.clientId, ctx.actor, ctx.now)
+      }
+    })
+  }
+
   // ── The client-folders place ──────────────────────────────────────────────
   handle('fileLocation.get', async (_req, ctx): Promise<FileLocation> => {
     const actor = ctx.requireActor()

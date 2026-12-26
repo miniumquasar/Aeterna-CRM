@@ -4680,11 +4680,12 @@ Deleting a client needs a manager or partner with access to it (`clients.ts:604`
 | `aml.checks` | `aml_checks` | `src/main/ipc/aml.ts:34` |
 | `comms.documents` | `documents` | `src/main/ipc/comms.ts:60` |
 | `references.consents` | `credential_consents` | `src/main/ipc/references.ts:60` |
+| `files.clientFiles` | `client_files`, each through its folder's record in `file_folders` | `src/main/ipc/files.ts` (`registerFilesHandlers()`), with or without the `clientFolders` switch |
 | *schema fallback* | any table whose foreign key to `clients` is neither CASCADE nor SET NULL and is not covered above | `blockingReferences()`, `hooks.ts:69` |
 
-Of the eight NO ACTION foreign keys to `clients` (§5.2), seven are the tables above; the fallback catches the eighth, `vat_returns.client_id` (a VAT return filed through the CRM is kept, §4.3 rule 10). It exists so a new kept table cannot be missed.
+Of the eight NO ACTION foreign keys to `clients` (§5.2), seven are the tables of the first seven checks above; the fallback catches the eighth, `vat_returns.client_id` (a VAT return filed through the CRM is kept, §4.3 rule 10). It exists so a new kept table cannot be missed.
 
-A client's files are kept one step further down (P11.9a): `file_folders.client_id` is CASCADE, so the folder's record goes with its client, and `client_files.folder_id` is NO ACTION, so the database refuses the delete while the folder holds a file's record, present, missing or sealed. The fallback reads only keys that point at `clients` itself, so it doesn't see this one. No code writes these rows yet; P11.19 registers `files.clientFiles` ("3 files in its client folder"), with or without the `clientFolders` switch, before anything does. Partner-only deletion of the kept records themselves:
+A client's files are kept one step further down (P11.9a): `file_folders.client_id` is CASCADE, so the folder's record goes with its client, and `client_files.folder_id` is NO ACTION, so the database refuses the delete while the folder holds a file's record, present, missing or sealed. The fallback reads only keys that point at `clients` itself, so it doesn't see this one: `files.clientFiles` counts those records (P11.19, `countClientFiles()` in `src/main/files/folders.ts`), and the refusal reads "3 files in its client folder" whichever way a copy is switched. A client whose folder holds no file's record is deleted, and its folder's record goes with it, counted in the audit entry's `records_removed`; the folder on the disk is never touched. The stored document a sealed file became is counted by `comms.documents` as well. No code writes a file's record yet (the index, P11.22 onwards). Partner-only deletion of the kept records themselves:
 
 | Record | Rule | Source |
 |---|---|---|
@@ -4712,8 +4713,9 @@ Removing a person is a partner's action (`src/main/auth/people.ts:92`) and is re
 | `import.batches` | `import_batches.committed_by` or `undone_by` | `src/main/ipc/import.ts:31` |
 | `backup.backups`, `backup.recoverySheets` | `backups.made_by` or `tested_by`; `recovery_sheets.user_id` | `src/main/ipc/backup.ts:191`, `:196` |
 | `licence.keys` | `licence_keys.entered_by` | `src/main/ipc/licence.ts:61` |
+| `files.addedBy` | `client_files.added_by` | `src/main/ipc/files.ts` (`registerFilesHandlers()`), with or without the `clientFolders` switch |
 
-The 18 NO ACTION foreign keys to `users` in the table above are all covered, and so are `hmrc_payment_journeys.started_by` and `vat_returns.confirmed_by` (`hmrc.paymentJourneys` and `hmrc.vatReturns`, `src/main/ipc/hmrc.ts`). The twenty-first, `client_files.added_by` (P11.9a), has none yet: no code writes that column, a removal a foreign key refuses is turned into the same answer in any case, and P11.19 registers `files.addedBy` before anything writes it. `backups`, `recovery_sheets` and `licence_keys` are SET NULL in the schema but are still checked, so their history keeps naming a current person.
+The 18 NO ACTION foreign keys to `users` in the table's rows above `files.addedBy` are all covered, and so are `hmrc_payment_journeys.started_by` and `vat_returns.confirmed_by` (`hmrc.paymentJourneys` and `hmrc.vatReturns`, `src/main/ipc/hmrc.ts`). The twenty-first, `client_files.added_by` (P11.9a), is covered by `files.addedBy` since P11.19 ("2 client files they added", `countFilesAddedBy()`), before any code writes that column. `backups`, `recovery_sheets` and `licence_keys` are SET NULL in the schema but are still checked, so their history keeps naming a current person.
 
 ### 7.6 What never reaches the renderer
 
