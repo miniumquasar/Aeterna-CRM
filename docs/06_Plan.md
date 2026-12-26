@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-index`, from the integration branch at `854c13f`; the app's code is as at `9a010a3` · **Last recorded pass:** 373, on `ac6fb48` (the full check of `feat/files-folders`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-index`, from the integration branch at `854c13f`; the app's code is as at `f3ece00` · **Last recorded pass:** 373, on `ac6fb48` (the full check of `feat/files-folders`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 52 of 118 done |
-| **All** | | **1628 of 1732 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 53 of 118 done |
+| **All** | | **1629 of 1732 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49 | 16 of 51 done |
 
 ---
@@ -272,7 +272,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 500 (496 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 118 (52 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 118 (53 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -18324,7 +18324,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Documents in the same commit: `01_PRD.md` §6.3; `02_AppFlow.md` §12.2; `04_TRD.md` §9.19
   - Note: `9a010a3`. `'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false }` in `src/shared/contracts/files.ts`; a twelfth row, *Client folders: scanning them*, in `OPEN_WHEN_READ_ONLY` (`tests/main/licence/handlers.test.ts`) and in `01_PRD.md` §6.3's table, whose refused column names `fileLocation.choose` and `fileLocation.connect`; §6.3 also says the scan's two jobs run while read-only. `tests/main/files/scan-now.test.ts`: 17 tests through the registry on a real database and made-up files (320 lines). Each of nine wrong edits to the handler or its flags fails at least one of them: the hourly scan's budget, no `startedBy`, another cause, no event, one refusal for every state, no log line, another run's row answered, refused while read-only, and audited. With the files domain's other tests every line of `src/main/ipc/files.ts` is covered, and every branch P11.28 added (the seven branches not reached are older, in choosing and connecting). The two tests that stand in for the scan's clock (`performance.now`, which nothing else on the path reads) passed five runs in a row. `02_AppFlow.md` §12.2 and `04_TRD.md` §9.19 say the channel is open while read-only and name the test file. Typecheck and lint pass.
 
-- [ ] P11.28b Name the scan in the `licence.ts` header's read-only list
+- [x] P11.28b Name the scan in the `licence.ts` header's read-only list — f3ece00
   - Why: `01_PRD.md` §6.3 (*Pinned (P1.55)*: a flag added changes the table, the pinned list and the `licence.ts` header in the same task), OD-6 (b). Split from P11.28a, whose three code files are the handler's tests, the flag and the pinned list (as P8.14b was from P8.14a).
   - Files: `src/shared/contracts/licence.ts` (the header comment only)
   - Depends on: P11.28a
@@ -18332,6 +18332,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm run gate`
   - Branch: `feat/files-index`
   - Commit: `docs(licence): name the scan in the header's read-only list`
+  - Note: `f3ece00`. `src/shared/contracts/licence.ts`, the header comment only: the list of what stays open while read-only names scanning the client folders (`files.scanNow`), and the refused list names `fileLocation.choose` and `.connect` with every other change to a client's files, as `01_PRD.md` §6.3 says after P11.28a. No code changes; typecheck, lint and the commit's related tests pass.
 
 - [ ] P11.28c The Scan now button in Settings → Client folders
   - Why: `02_AppFlow.md` §12.2 and P11.16 give the `ready` state a **Scan now** button once P11.28 gives it its channel, 08 §5.2 names the button as what covers a share's unreliable notices, and P11.66's flow presses it; no task held the section's files. `HANDOVER.md` (pass 372's notes) asks that the section read the place again on `files.changed` and that *The last scan* be looked at with figures.
