@@ -4,9 +4,14 @@
  *
  * matchFound() is a pure function: it reads the index's rows and the files a
  * walk found, across as many folders as it is given, and says what to write.
- * It reads no disk and no database, so the scan can call it twice: once with
- * what the walk gave, and again once it has read the fingerprints the first
- * answer asked for (`toRead`).
+ * It reads no disk and no database. The scan calls it once with what the
+ * walks gave. The files it could not tell without their content (`toRead`)
+ * are then read a few at a time, and each lot is settled with settleRead()
+ * against the records the matching left open (openRecords()): a lot is
+ * compared with the records of its own content and size, never with every
+ * file still unread, so the scan's work grows with the number of files and
+ * not with its square. Lot by lot it comes to what matching everything
+ * again after each lot would give.
  *
  * A file is matched to one row at most, and a row to one file, in this order:
  *
@@ -106,6 +111,8 @@ interface Candidate<F extends FoundFile> {
 }
 
 const key = (folderId: number, relPath: string): string => `${folderId}:${relPath}`
+/** Content is told by its fingerprint with its size. */
+const contentKey = (sha256: string, size: number): string => `${sha256}:${size}`
 const sameFacts = (row: IndexedFile, file: FoundFile): boolean => row.size === file.size && row.modifiedAt === file.modifiedAt
 const isUnder = (relPath: string, place: string): boolean => place === '' || relPath === place || relPath.startsWith(`${place}/`)
 
@@ -122,10 +129,10 @@ const since = (row: IndexedFile): string => row.missingSince ?? ''
  * the file's own folder, then one with the file's own name, then the one that
  * went missing last, then the oldest record.
  */
-function best<F extends FoundFile>(candidates: readonly Candidate<F>[], at: Placed<F>, order: Record<Kind, number>): Candidate<F> | undefined {
+function best<C extends { row: IndexedFile; kind: Kind }>(candidates: readonly C[], at: Placed, order: Record<Kind, number>): C | undefined {
   const name = fileNameOf(at.file.relPath)
-  const rank = (c: Candidate<F>): [number, number, number] => [order[c.kind], c.row.folderId === at.folderId ? 0 : 1, fileNameOf(c.row.relPath) === name ? 0 : 1]
-  let chosen: Candidate<F> | undefined
+  const rank = (c: C): [number, number, number] => [order[c.kind], c.row.folderId === at.folderId ? 0 : 1, fileNameOf(c.row.relPath) === name ? 0 : 1]
+  let chosen: C | undefined
   for (const candidate of candidates) {
     if (chosen === undefined) {
       chosen = candidate
@@ -224,7 +231,7 @@ export function matchFound<F extends FoundFile>(rows: readonly IndexedFile[], fo
     const { row, kind } = candidate
     if (taken.has(row.id)) continue
     if (kind === 'missing') push(byPlace, key(row.folderId, row.relPath), candidate)
-    if (row.sha256 !== null && (kind === 'missing' || kind === 'not_found')) push(byContent, `${row.sha256}:${row.size}`, candidate)
+    if (row.sha256 !== null && (kind === 'missing' || kind === 'not_found')) push(byContent, contentKey(row.sha256, row.size), candidate)
   }
   const sizesToRead = new Set<number>()
   for (const at of everyFile) {
@@ -236,7 +243,7 @@ export function matchFound<F extends FoundFile>(rows: readonly IndexedFile[], fo
     }
     const sha256 = at.file.sha256 ?? null
     if (sha256 !== null) {
-      const sameContent = best((byContent.get(`${sha256}:${at.file.size}`) ?? []).filter((c) => !taken.has(c.row.id)), at, BY_KIND)
+      const sameContent = best((byContent.get(contentKey(sha256, at.file.size)) ?? []).filter((c) => !taken.has(c.row.id)), at, BY_KIND)
       if (sameContent) take(sameContent, at, 'fingerprint')
       else result.added.push(at)
     } else if (at.file.size > maxReadBytes) {
@@ -253,6 +260,82 @@ export function matchFound<F extends FoundFile>(rows: readonly IndexedFile[], fo
     // A file still to be read could be this row's only when it has the row's size and the row has a fingerprint to compare.
     const list = row.sha256 !== null && sizesToRead.has(row.size) ? result.held : result.missing
     list.push(row)
+  }
+  return result
+}
+
+/** A record still open after a matching: held for a file yet to be read, or missing with nothing found to be it. */
+interface OpenRecord {
+  row: IndexedFile
+  kind: 'not_found' | 'missing'
+}
+
+/**
+ * The records a matching left open for the files it asked to have read. Made
+ * by openRecords() and changed by settleRead() as the files are read.
+ */
+export interface OpenRecords {
+  /** The open records that have a fingerprint, by content. */
+  byContent: Map<string, OpenRecord[]>
+  /** The held records, by size. */
+  heldBySize: Map<number, IndexedFile[]>
+  /** How many files still to be read have each size. */
+  sizesLeft: Map<number, number>
+  /** The records a file read since has turned out to be. */
+  taken: Set<number>
+}
+
+/**
+ * What a matching left open: the records it held for a file of their size,
+ * and the missing ones nothing was found to be. `rows` and `result` are what
+ * matchFound() was given and gave.
+ */
+export function openRecords<F extends FoundFile>(rows: readonly IndexedFile[], result: MatchResult<F>): OpenRecords {
+  const open: OpenRecords = { byContent: new Map(), heldBySize: new Map(), sizesLeft: new Map(), taken: new Set() }
+  const add = (row: IndexedFile, kind: OpenRecord['kind']): void => {
+    if (row.sha256 !== null) push(open.byContent, contentKey(row.sha256, row.size), { row, kind })
+  }
+  for (const { file } of result.toRead) open.sizesLeft.set(file.size, (open.sizesLeft.get(file.size) ?? 0) + 1)
+  for (const row of result.held) {
+    add(row, 'not_found')
+    push(open.heldBySize, row.size, row)
+  }
+  const back = new Set(result.back.map((match) => match.row.id))
+  for (const row of rows) if (row.state === 'missing' && !back.has(row.id)) add(row, 'missing')
+  return open
+}
+
+/**
+ * Settles files that have now been read: each is one of the matching's
+ * `toRead`, given once, with its fingerprint. A file with the content and
+ * size of an open record is that record, moved (or back, for a missing one),
+ * chosen as matchFound() chooses; any other is new. A held record is missing
+ * once the last file of its size has been read and none was it; while one of
+ * them is still unread, or could not be read, it stays held.
+ */
+export function settleRead<F extends FoundFile>(open: OpenRecords, read: readonly Placed<F>[]): Pick<MatchResult<F>, 'moved' | 'back' | 'added' | 'missing'> {
+  const result: Pick<MatchResult<F>, 'moved' | 'back' | 'added' | 'missing'> = { moved: [], back: [], added: [], missing: [] }
+  for (const at of read) {
+    const { size, sha256 } = at.file
+    const sameContent = (sha256 ? open.byContent.get(contentKey(sha256, size)) : undefined) ?? []
+    const record = best(sameContent, at, BY_KIND)
+    if (record) {
+      sameContent.splice(sameContent.indexOf(record), 1)
+      open.taken.add(record.row.id)
+      const list = record.kind === 'missing' ? result.back : result.moved
+      list.push({ row: record.row, ...at, how: 'fingerprint' })
+    } else {
+      result.added.push(at)
+    }
+    const left = (open.sizesLeft.get(size) ?? 0) - 1
+    if (left > 0) {
+      open.sizesLeft.set(size, left)
+      continue
+    }
+    // No file still to be read has this size, so a record of it that is still held has no file left that could be it.
+    open.sizesLeft.delete(size)
+    for (const row of open.heldBySize.get(size) ?? []) if (!open.taken.has(row.id)) result.missing.push(row)
+    open.heldBySize.delete(size)
   }
   return result
 }
