@@ -391,7 +391,7 @@ Each is *proposed* until its block's tasks build it; the block's design task fix
 last task before the switch brings this entry in line with the code (P11.69 for block 11B).
 
 ### files — client folders, the index, tags (block 11B; proposed, P11.6)
-- **Built so far (25 Dec 2026):** the switch, off (`src/shared/files-and-messages.ts`, P11.7); the contract, the handlers file and the switches the handlers read (P11.8); the domain's place in the
+- **Built so far (26 Dec 2026):** the switch, off (`src/shared/files-and-messages.ts`, P11.7); the contract, the handlers file and the switches the handlers read (P11.8); the domain's place in the
   composed contract and the registrars, sixteenth and last (P11.8a); its first channel, `fileLocation.get`, which answers `off` or `unset` (P11.8aa, P11.8ab); the page told which switches are on,
   through one argument to its process, the bridge's `info.switches` and `currentSwitches()` (P11.8b to P11.8c); its first migration, `1301_client_files`, with the tables `file_folders`,
   `client_files` and `file_scans`, their dictionary entries and the value lists in `src/shared/domain/files.ts` (P11.9 to P11.9b); this PC's folder named in the data paths (P11.10, `src/main/app/paths.ts`, the system's file); and the names of client folders and
@@ -399,7 +399,11 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   things stand on this PC, and which folders may be the place; the channels `fileLocation.get` in full, `fileLocation.choose`, `fileLocation.connect` and `fileLocation.open`
   (`src/main/ipc/files.ts`, P11.14 to P11.15b), with a question and a token for a folder that needs the person's word first; and Settings → Client folders
   (`screens/settings/ClientFoldersSection.tsx`, `useClientFoldersSection.ts`, `ClientFoldersSectionView.tsx`, P11.16), listed only while the switch is on (`sectionsFor()`, P11.16a).
-  The place's marker, one setting and this PC's own file are all that is written; nothing yet writes a row about a client or a file, or makes a client's folder.
+  Then each client's folder (`src/main/files/folders.ts`, P11.17 to P11.19): its record, made inside the change that makes a client (the listener `files.folders`, with the switch on) and for any client found
+  without one; the pass over the place that makes the folders, adopts ones already there, follows one a person renamed and records one that has gone (`makeFolders()`); a folder made when a person asks
+  (`remakeFolder()`); every code a folder's name could be (`folderCodeReader()`, P11.17a) and a name within what a disk can hold (P11.18b); and the checks that keep a client whose folder holds a file's
+  record and a person who added one (`files.clientFiles`, `files.addedBy`), registered whichever way a copy is switched. Nothing runs a pass yet (the scan, P11.24), no channel asks for a folder
+  (P11.38a), and nothing writes a row about a file.
 - **Owns:** `src/shared/contracts/files.ts`, `src/shared/domain/files.ts`, `src/shared/files-and-messages.ts`
   (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts`, migrations `1300`–`1399`
   (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's
