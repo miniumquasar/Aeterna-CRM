@@ -34,9 +34,12 @@ import { dataPaths, type DataPaths } from '../app/paths'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import type { FileScansRow } from '../db/schema.generated'
+import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
+import { scanLocation, type ScanOutcome, type ScanRequest } from '../files/scan'
 import { filesSwitches, requireClientFolders } from '../files/switch'
+import { intervalJob, registerJob, type Job } from '../jobs'
 import { registerClientChangeListener, registerClientDeleteCheck } from '../records/clients'
 import { conflict, invalid, UserFacingError } from './errors'
 import { handle } from './registry'
@@ -132,6 +135,70 @@ function tokenOf(req: unknown): string | null {
 
 const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
 
+/** The job that scans the client folders. */
+export const FILES_SCAN_JOB = 'files.scan'
+
+/** When it runs: 45 seconds after start-up, then every hour, reading files' content for at most a minute each time (08 §5.7). */
+export const SCAN_TIMING = Object.freeze({ firstRunAfterMs: 45_000, everyMs: 60 * 60_000, budgetMs: 60_000 })
+
+type ScanRun = Extract<ScanOutcome, { ran: true }>
+
+/** Scans the client folders when the place is ready on this PC. Null when it is not: nothing is looked at and no run is recorded. */
+async function scanWhenReady(db: Db, request: ScanRequest, now: Date, emit: Emit): Promise<ScanRun | null> {
+  const found = await locationState(db, { pcFolder: placePaths()?.pcFolder })
+  if (found.state !== 'ready') return null
+  const outcome = await scanLocation(db, found.path, request, now, { emit, pcName: thisComputer().pc })
+  return outcome.ran ? outcome : null
+}
+
+/** A short word for an error, for the log: its code or its kind, never its message, which can hold a path or a file's name. */
+function errorWord(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code
+  if (typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code)) return code
+  return err instanceof Error && /^[A-Za-z]{1,40}$/.test(err.name) ? err.name : 'unknown'
+}
+
+/** What a run wrote, for the log: counts only. */
+function scanWords(run: ScanRun): string | null {
+  const counted: Array<[number, string]> = [
+    [run.added, 'new'],
+    [run.changed, 'changed'],
+    [run.moved, 'moved'],
+    [run.missing, 'missing'],
+    [run.back, 'back'],
+    [run.leftOver, 'left to read']
+  ]
+  const parts = counted.filter(([n]) => n > 0).map(([n, word]) => `${n.toLocaleString('en-GB')} ${word}`)
+  return parts.length > 0 ? `The client folders were scanned: ${parts.join(', ')}.` : null
+}
+
+/**
+ * The scan as a job (P11.26): the first run after each start is the start-up
+ * scan, and the ones that follow are hourly. A run does nothing while the
+ * place is not ready on this PC. What it logs names no file and no path.
+ */
+function scanJob(): Job {
+  return {
+    name: FILES_SCAN_JOB,
+    start(ctx) {
+      let first = true
+      return intervalJob(FILES_SCAN_JOB, SCAN_TIMING, async (run) => {
+        const cause = first ? 'startup' : 'hourly'
+        first = false
+        try {
+          const outcome = await scanWhenReady(run.db, { cause, budgetMs: SCAN_TIMING.budgetMs }, run.now(), run.emit)
+          if (outcome === null) return
+          const words = scanWords(outcome)
+          if (words) run.log.info(words)
+          if (outcome.problem) run.log.warn(`The scan of the client folders ended with a problem. ${outcome.problem}`)
+        } catch (err) {
+          run.log.error(`The scan of the client folders stopped on an error (${errorWord(err)}). It will run again at its next time.`)
+        }
+      }).start(ctx)
+    }
+  }
+}
+
 export function registerFilesHandlers(): void {
   // ── What files keep ───────────────────────────────────────────────────────
   // Registered whichever way a copy is switched: they only count rows, and a refusal should be in words in every copy.
@@ -153,6 +220,7 @@ export function registerFilesHandlers(): void {
         if (change.kind === 'created') ensureFolderRow(db, change.clientId, ctx.actor, ctx.now)
       }
     })
+    registerJob(scanJob())
   }
 
   // ── The client-folders place ──────────────────────────────────────────────
