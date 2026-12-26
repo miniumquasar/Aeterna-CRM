@@ -37,7 +37,7 @@ import { heldWhile } from '../db/gate'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
-import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath } from '../files/location'
+import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath, type LocationState } from '../files/location'
 import { scanLocation, type ScanOutcome, type ScanRequest } from '../files/scan'
 import { filesSwitches, requireClientFolders } from '../files/switch'
 import { watchLocation, type WatchOptions } from '../files/watch'
@@ -56,10 +56,8 @@ function placePaths(): Pick<DataPaths, 'root' | 'pcFolder'> | null {
   }
 }
 
-/** The last scan of the client folders, or null when there has been none. The scan's own module takes this over (P11.24). */
-function lastScan(db: Db): FileScanSummary | null {
-  const row = db.prepare('SELECT * FROM file_scans ORDER BY started_at DESC, id DESC LIMIT 1').get() as FileScansRow | undefined
-  if (!row) return null
+/** A scan of the client folders as a screen is told of it: what its record holds, which names no client, file or path. */
+function scanSummary(row: FileScansRow): FileScanSummary {
   return {
     cause: row.cause as FileScanCause,
     startedAt: row.started_at,
@@ -75,6 +73,12 @@ function lastScan(db: Db): FileScanSummary | null {
     leftOver: row.left_over,
     problem: row.problem
   }
+}
+
+/** The last scan of the client folders, or null when there has been none. */
+function lastScan(db: Db): FileScanSummary | null {
+  const row = db.prepare('SELECT * FROM file_scans ORDER BY started_at DESC, id DESC LIMIT 1').get() as FileScansRow | undefined
+  return row ? scanSummary(row) : null
 }
 
 /** Where the place stands on this PC, as this person may be told: staff the state alone, a manager or a partner the rest. */
@@ -146,11 +150,24 @@ export const SCAN_TIMING = Object.freeze({ firstRunAfterMs: 45_000, everyMs: 60 
 
 type ScanRun = Extract<ScanOutcome, { ran: true }>
 
-/** Scans the client folders when the place is ready on this PC. When it is not, nothing is looked at and no run is recorded. */
-async function scanWhenReady(db: Db, request: ScanRequest, now: Date, emit: Emit): Promise<ScanOutcome> {
+/** Where the place stands when this PC can't scan it. */
+type NotReady = Exclude<LocationState['state'], 'ready'>
+
+/** A scan asked for: the run, or where the place stands when it is not ready on this PC. */
+type ScanAttempt = ScanRun | { ran: false; state: NotReady }
+
+/**
+ * Scans the client folders when the place is ready on this PC: what the
+ * hourly job, the listening job and Scan now all call, so a scan is started
+ * one way. When the place is not ready, nothing is looked at, no run is
+ * recorded, and the answer says where the place stands.
+ */
+async function scanWhenReady(db: Db, request: ScanRequest, now: Date, emit: Emit): Promise<ScanAttempt> {
   const found = await locationState(db, { pcFolder: placePaths()?.pcFolder })
-  if (found.state !== 'ready') return { ran: false, reason: 'not_ready' }
-  return scanLocation(db, found.path, request, now, { emit, pcName: thisComputer().pc })
+  if (found.state !== 'ready') return { ran: false, state: found.state }
+  const outcome = await scanLocation(db, found.path, request, now, { emit, pcName: thisComputer().pc })
+  // The place went between the look and the scan's own.
+  return outcome.ran ? outcome : { ran: false, state: 'unreachable' }
 }
 
 /** A short word for an error, for the log: its code or its kind, never its message, which can hold a path or a file's name. */
@@ -175,7 +192,7 @@ function scanWords(run: ScanRun): string | null {
 }
 
 /** What a run did, for the log: counts in one line, and a problem in the scan's own words. Neither names a file or a path. */
-function logRun(log: Logger, run: ScanOutcome): void {
+function logRun(log: Logger, run: ScanAttempt): void {
   if (!run.ran) return
   const words = scanWords(run)
   if (words) log.info(words)
@@ -203,6 +220,17 @@ function scanJob(): Job {
       }).start(ctx)
     }
   }
+}
+
+/** How long Scan now may read files' content for (08 §5.7). */
+export const SCAN_NOW_BUDGET_MS = 10 * 60_000
+
+/** Why the client folders can't be scanned from this PC, by where the place stands: what a member of staff can do about it, and never the path, which staff are not told. */
+const CANNOT_SCAN: Record<NotReady, string> = {
+  unset: 'The client folders have no place yet, so there is nothing to scan. A partner chooses the place in Settings → Client folders.',
+  unconnected: 'This PC isn’t connected to the client folders, so it can’t scan them. A manager or a partner connects it in Settings → Client folders.',
+  unreachable: 'The client folders can’t be reached from this PC just now, so they can’t be scanned. Check that the drive is plugged in or the share is on, then scan again.',
+  mismatch: 'The folder this PC is connected to isn’t the practice’s client folders, so it wasn’t scanned. Settings → Client folders says why.'
 }
 
 /** The job that listens for changes in the client folders between scans. */
@@ -464,5 +492,21 @@ export function registerFilesHandlers(): void {
     const problem = await backupPlatform().openPath(found.path)
     if (problem) throw new UserFacingError('unavailable', 'The client folders couldn’t be opened in a window on this PC.')
     return { opened: true as const }
+  })
+
+  handle('files.scanNow', async (_req, ctx): Promise<FileScanSummary> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    let run: ScanAttempt
+    try {
+      run = await scanWhenReady(ctx.db, { cause: 'manual', budgetMs: SCAN_NOW_BUDGET_MS, startedBy: actor.id }, ctx.now(), ctx.emit)
+    } catch (err) {
+      // A fault's own words can hold a path or a file's name, so the log is given its code and the person words of the app's own.
+      ctx.log.error(`Scan now stopped on an error (${errorWord(err)}).`)
+      throw new UserFacingError('internal', 'The scan stopped on an error and didn’t finish. Scan again; if it keeps stopping, contact support with the app’s log, which has the error’s code.')
+    }
+    if (!run.ran) throw conflict(CANNOT_SCAN[run.state])
+    logRun(ctx.log, run)
+    return scanSummary(ctx.db.prepare('SELECT * FROM file_scans WHERE id = ?').get(run.scanId) as FileScansRow)
   })
 }
