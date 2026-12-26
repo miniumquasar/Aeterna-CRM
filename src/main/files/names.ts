@@ -65,26 +65,55 @@ const fold = foldName
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
 
 /**
- * The client code a folder's name starts with, or null: whatever follows the
- * code and whatever its case. The code must end where the name ends or at
- * something that is not a letter or a digit, so 'CL004' is never the code of
- * 'CL0042 Harbour Bakery'; where two codes both fit ('AB' and 'AB-1' for
- * 'AB-1 Smith'), the longer one is the folder's.
+ * A reader of the client codes that folder names start with, built once for
+ * any number of names (a practice's first scan reads one for every folder it
+ * already has). For a name it gives every code that fits at the longest
+ * length: one for an ordinary folder; more where two clients' codes stand
+ * the same in a name, as 'AB/1' and 'AB_1' both stand as 'AB_1', so that the
+ * caller never takes one client's folder for the other's; none when no code
+ * fits.
+ *
+ * A code fits whatever follows it and whatever its case. It must end where
+ * the name ends or at something that is not a letter or a digit, so 'CL004'
+ * is never the code of 'CL0042 Harbour Bakery'; where two codes of different
+ * lengths both fit ('AB' and 'AB-1' for 'AB-1 Smith'), the longer one is the
+ * folder's.
  */
-export function codeOfFolder(folderName: string, codes: readonly string[]): string | null {
-  const name = fold(folderName)
-  let found: string | null = null
-  let length = 0
+export function folderCodeReader(codes: readonly string[]): (folderName: string) => string[] {
+  const byStart = new Map<string, string[]>()
   for (const code of codes) {
     const start = fold(part(code))
-    if (!start || start.length <= length || !name.startsWith(start)) continue
-    const next = Array.from(name.slice(start.length))[0]
-    if (next !== undefined && LETTER_OR_DIGIT.test(next)) continue
-    found = code
-    length = start.length
+    if (!start) continue
+    const same = byStart.get(start)
+    if (same) same.push(code)
+    else byStart.set(start, [code])
   }
-  return found
+  const lengths = [...new Set(Array.from(byStart.keys(), (start) => start.length))].sort((a, b) => b - a)
+  return (folderName) => {
+    const name = fold(folderName)
+    for (const length of lengths) {
+      if (length > name.length) continue
+      const found = byStart.get(name.slice(0, length))
+      if (!found) continue
+      const next = Array.from(name.slice(length))[0]
+      if (next !== undefined && LETTER_OR_DIGIT.test(next)) continue
+      return [...found]
+    }
+    return []
+  }
 }
+
+/**
+ * The client code a folder's name starts with, or null: the first of
+ * folderCodeReader()'s, for a caller with one name to read and codes that
+ * can't stand the same.
+ */
+export function codeOfFolder(folderName: string, codes: readonly string[]): string | null {
+  return folderCodeReader(codes)(folderName)[0] ?? null
+}
+
+/** The folder that holds each enquiry's folder, at the place's top level (block 11C; 08 §5.1): never a client's. */
+export const ENQUIRIES_FOLDER = 'Enquiries'
 
 /** A sub-folder a new client folder starts with, and the document category it stands for (none for Incoming). */
 export interface SubFolder {

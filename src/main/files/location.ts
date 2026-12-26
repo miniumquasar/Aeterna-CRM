@@ -127,7 +127,7 @@ export function markerFile(folder: string): string {
 }
 
 /** Rejects after `ms`, so a share that doesn't answer can't hold the app up. */
-function within<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export function within<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const limit = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_resolve, reject) => {
@@ -139,7 +139,8 @@ function within<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promi
   return Promise.race([work(limit.signal), late]).finally(() => clearTimeout(timer))
 }
 
-const codeOf = (err: unknown): string => String((err as NodeJS.ErrnoException | null)?.code ?? '')
+/** The system's own code for what went wrong ('ENOENT', 'EACCES'), or nothing. */
+export const codeOf = (err: unknown): string => String((err as NodeJS.ErrnoException | null)?.code ?? '')
 
 /** Reads the marker at a folder's root. Never throws. */
 export async function readMarker(folder: string, limitMs = REACH_LIMIT_MS): Promise<MarkerRead> {
@@ -321,6 +322,9 @@ export interface LocationCheckOptions {
 /** What the operating system keeps in a folder or at a drive's root: it doesn't make a folder "not empty". */
 const SYSTEM_NAMES = new Set(['.ds_store', 'thumbs.db', 'desktop.ini', '$recycle.bin', 'system volume information', '.spotlight-v100', '.trashes', '.fseventsd', '.temporaryitems'])
 
+/** True for a name the operating system keeps there itself, whatever its case: never a client's folder or file. */
+export const isSystemName = (name: string): boolean => SYSTEM_NAMES.has(name.toLowerCase())
+
 const REFUSALS: Record<Exclude<LocationRefusal, 'sync_folder'>, string> = {
   not_there: 'That folder isn’t there any more. Choose it again.',
   not_a_folder: 'That isn’t a folder. Choose a folder.',
@@ -418,7 +422,7 @@ export async function checkLocation(folder: string, paths: Pick<DataPaths, 'root
   } catch {
     return refuse('unreachable')
   }
-  const empty = names.every((name) => name === MARKER_FILE || SYSTEM_NAMES.has(name.toLowerCase()))
+  const empty = names.every((name) => name === MARKER_FILE || isSystemName(name))
   if (marker.state === 'ok') return { ok: true, path, marker: 'ours', empty }
   if (!empty && options.confirmedOwn !== true) return refuse('not_empty')
   return { ok: true, path, marker: 'none', empty }

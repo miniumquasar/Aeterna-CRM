@@ -3,10 +3,22 @@
  * (src/main/files/names.ts; 08 §5.1): 'CODE Name', safe on Windows and
  * macOS; the code a folder's name starts with; and the sub-folders a new
  * folder starts with, one for each document category but Identity, and
- * Incoming. Made-up codes and names only.
+ * Incoming. P11.17a: every code a folder's name could be, read for any
+ * number of names at once. Made-up codes and names only.
  */
 import { describe, expect, it } from 'vitest'
-import { categoryOfSubFolder, clientFolderName, codeOfFolder, INCOMING_FOLDER, MAX_FOLDER_NAME, SUB_FOLDERS, subFolderFor, subFolderOf } from '@main/files/names'
+import {
+  categoryOfSubFolder,
+  clientFolderName,
+  codeOfFolder,
+  ENQUIRIES_FOLDER,
+  folderCodeReader,
+  INCOMING_FOLDER,
+  MAX_FOLDER_NAME,
+  SUB_FOLDERS,
+  subFolderFor,
+  subFolderOf
+} from '@main/files/names'
 import { safeFileName } from '@main/records/comms/documents'
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS } from '@shared/domain/comms'
 
@@ -140,6 +152,103 @@ describe('the client code a folder’s name starts with', () => {
     expect(codeOfFolder('', CODES)).toBeNull()
     expect(codeOfFolder('CL0042 Harbour', [])).toBeNull()
     expect(codeOfFolder('Anything', ['', '  '])).toBeNull()
+  })
+})
+
+describe('every code a folder’s name could be', () => {
+  const CODES = ['CL0041', 'CL0042', 'CL004', 'AB', 'AB-1', 'SA 17', 'x/9']
+
+  it('is one code for an ordinary folder, and none for a folder that is no client’s', () => {
+    const read = folderCodeReader(CODES)
+
+    expect(read('CL0042 Harbour Bakery Ltd')).toEqual(['CL0042'])
+    expect(read('cl0042 harbour (old name)')).toEqual(['CL0042'])
+    expect(read('X_9 Slash Ltd')).toEqual(['x/9'])
+    expect(read('sa 17 Smith')).toEqual(['SA 17'])
+    expect(read('Old files CL0042')).toEqual([])
+    expect(read('CL00420 Another Ltd')).toEqual([])
+    expect(read('')).toEqual([])
+  })
+
+  it('is every client whose code stands the same in a name, so none is taken for another', () => {
+    const read = folderCodeReader(['AB/1', 'CL0042', 'AB_1', 'AB:1', 'ab_1x'])
+
+    expect(read('AB_1 Smith & Co')).toEqual(['AB/1', 'AB_1', 'AB:1'])
+    expect(read('ab_1 anything at all')).toEqual(['AB/1', 'AB_1', 'AB:1'])
+    expect(read('AB_1')).toEqual(['AB/1', 'AB_1', 'AB:1'])
+    // A longer code that fits is the folder's alone.
+    expect(read('AB_1X Jones')).toEqual(['ab_1x'])
+    expect(read('CL0042 Harbour Bakery Ltd')).toEqual(['CL0042'])
+  })
+
+  it('takes codes that differ only by an accented letter’s case, or by how its marks are stored, as standing the same', () => {
+    const read = folderCodeReader(['ÉA1', 'éA1', 'ZOE\u0308', 'ZOË'])
+
+    expect(read('éa1 Émile Durand')).toEqual(['ÉA1', 'éA1'])
+    expect(read('ZOË Café'.normalize('NFD'))).toEqual(['ZOE\u0308', 'ZOË'])
+  })
+
+  it('is the longer code where two of different lengths fit, in whatever order they were given', () => {
+    for (const codes of [CODES, [...CODES].reverse()]) {
+      const read = folderCodeReader(codes)
+      expect(read('AB-1 Smith')).toEqual(['AB-1'])
+      expect(read('AB Smith')).toEqual(['AB'])
+      expect(read('AB-2 Smith')).toEqual(['AB'])
+      expect(read('CL0041 Alder')).toEqual(['CL0041'])
+    }
+  })
+
+  it('goes on to a shorter code when a longer one only starts a word', () => {
+    const read = folderCodeReader(['AB', 'AB-1'])
+
+    // 'AB-1' is followed by a digit, so it isn't this folder's code; 'AB' ends at the hyphen, so it is.
+    expect(read('AB-12 Smith')).toEqual(['AB'])
+  })
+
+  it('passes over a code that is blank once made safe, and reads nothing with no codes', () => {
+    expect(folderCodeReader(['', '   ', '\t'])('Anything')).toEqual([])
+    expect(folderCodeReader([])('CL0042 Harbour')).toEqual([])
+  })
+
+  it('gives a list of its own each time, so a caller can’t change what the next name reads', () => {
+    const read = folderCodeReader(['AB/1', 'AB_1'])
+
+    read('AB_1 Smith').push('CL0042')
+
+    expect(read('AB_1 Smith')).toEqual(['AB/1', 'AB_1'])
+  })
+
+  it('agrees with codeOfFolder(), which gives the first', () => {
+    const names = ['CL0042 Harbour Bakery Ltd', 'AB-1 Smith', 'AB Smith', 'X_9 Slash Ltd', 'Enquiries', 'CL0042x', '', 'sa 17']
+    const read = folderCodeReader(CODES)
+
+    for (const name of names) expect(read(name)[0] ?? null, name).toBe(codeOfFolder(name, CODES))
+    expect(codeOfFolder('AB_1 Smith', ['AB/1', 'AB_1'])).toBe('AB/1')
+    expect(codeOfFolder('AB_1 Smith', ['AB_1', 'AB/1'])).toBe('AB_1')
+  })
+
+  it('reads a practice’s worth of names against a practice’s worth of codes without a pass over the codes for each', () => {
+    const codes = Array.from({ length: 5_000 }, (_, i) => `BK${String(i + 1).padStart(5, '0')}`)
+    const names = codes.map((code, i) => `${code} Made-up Client ${i} Ltd (their own name for it)`)
+    const read = folderCodeReader(codes)
+
+    const started = performance.now()
+    const found = names.map((name) => read(name))
+    const took = performance.now() - started
+
+    expect(found.every((list, i) => list.length === 1 && list[0] === codes[i])).toBe(true)
+    // A pass over 5,000 codes for each of 5,000 names is 25 million comparisons and takes seconds; this takes milliseconds.
+    expect(took).toBeLessThan(1_000)
+  })
+})
+
+describe('the folder kept for enquiries', () => {
+  it('is no client’s by its name: a code never fits the whole of it unless the code is the word itself', () => {
+    expect(ENQUIRIES_FOLDER).toBe('Enquiries')
+    expect(folderCodeReader(['CL0042', 'EN', 'ENQ'])(ENQUIRIES_FOLDER)).toEqual([])
+    // A practice may give a client that very code, which is why the folders step sets the folder aside by its name first.
+    expect(folderCodeReader(['ENQUIRIES'])(ENQUIRIES_FOLDER)).toEqual(['ENQUIRIES'])
+    expect(SUB_FOLDERS.map((f) => f.name.toLowerCase())).not.toContain(ENQUIRIES_FOLDER.toLowerCase())
   })
 })
 
