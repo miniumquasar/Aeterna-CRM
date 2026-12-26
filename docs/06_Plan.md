@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-index`, from the integration branch at `854c13f`; the app's code is as at `ed828fa` · **Last recorded pass:** 373, on `ac6fb48` (the full check of `feat/files-folders`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-index`, from the integration branch at `854c13f`; the app's code is as at `5fc81eb` · **Last recorded pass:** 373, on `ac6fb48` (the full check of `feat/files-folders`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 42 of 114 done |
-| **All** | | **1618 of 1728 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 43 of 114 done |
+| **All** | | **1619 of 1728 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49 | 16 of 51 done |
 
 ---
@@ -272,7 +272,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 500 (496 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 114 (42 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 114 (43 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -18217,7 +18217,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Commit: `feat(files): read a file's operating-system ID`
   - Note: `ed828fa`. `src/main/files/file-id.ts`: `fileIdOf()`. 9 tests in `tests/main/files/file-id.test.ts` on the build machine's disk: the same ID after a rename, a move and an edit in place; another for a copy and after a save that replaces the file; shared by two names for one file; null for file number 0; every digit kept past 2^53. Typecheck, lint and the test pass. Its header records what the matching (P11.23) must not take the ID for.
 
-- [ ] P11.21 Walk a client folder without leaving it
+- [x] P11.21 Walk a client folder without leaving it — 5fc81eb
   - Why: 08 §5.2; `04_TRD.md` §9.19 (target): the scan reads only what lies inside the location, never follows a link out of it, and passes over files that are not documents.
   - Files: `src/main/files/walk.ts` (new), `tests/main/files/walk.test.ts` (new)
   - Depends on: P11.20
@@ -18225,6 +18225,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm run gate`; `npm test -- tests/main/files/walk.test.ts`
   - Branch: `feat/files-index`
   - Commit: `feat(files): walk a client folder`
+  - Note: `5fc81eb`. `src/main/files/walk.ts`: `walkFolder()` (an async generator whose return value is the report), `filesUnder()`, `isPassedOver()`, `isShortcut()`, `modifiedInstant()`. 32 tests in `tests/main/files/walk.test.ts`, on real files with stand-ins for the two reads only where this disk can't be made to fail or to answer as Windows does: links to folders and to files (inside, outside, to nothing), the folder itself a link, a shortcut, a Windows-style listing, 12 levels and the folders below, the cap, every name passed over and the look-alikes kept, NFC and NFD, twin names, a backslash, times before 1970 and outside years 0000 to 9999, an unreadable folder and file, a name gone between the listing and the look, a read that never answers, ten failures in a row, failures that aren't in a row, and 1,000 unread places. Coverage of the file: 100 % statements, branches, functions and lines. Typecheck, lint and the tests pass. Measured: 20,000 made-up files in 801 folders in 1.3 s, the event loop never held for more than 3 ms. Not checked: NTFS, APFS or a share (A26; P11.68's list has the checks). `04_TRD.md` §9.19 says what the walk does; the rows of P11.23, P11.24, P11.27, P11.37 and P11.68 carry what it settles for them.
 
 - [ ] P11.22 Read and write the index's rows
   - Why: 08 §5.2. One module writes `client_files`, so that every rule about a file's record is in one place, as `documents.ts` is for stored documents.
