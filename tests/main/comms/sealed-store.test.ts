@@ -27,7 +27,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Crypto from '@main/backup/crypto'
 import { decryptFile, documentKeys } from '@main/backup/crypto'
 import type { Db } from '@main/db/connection'
-import { MAX_DOCUMENT_BYTES, NOT_READ_BACK, addDocuments, deleteDocument, openDocument, releaseSealedFile, setDocumentsKey, showDocumentInFolder, storeGeneratedDocument, storeSealedFile, type DocumentDeps } from '@main/records/comms/documents'
+import {
+  GENERATED_ACTION,
+  MAX_DOCUMENT_BYTES,
+  NOT_READ_BACK,
+  addDocuments,
+  deleteDocument,
+  openDocument,
+  releaseSealedFile,
+  setDocumentsKey,
+  showDocumentInFolder,
+  storeGeneratedDocument,
+  storeSealedFile,
+  type DocumentDeps
+} from '@main/records/comms/documents'
 import type { CommsPlatform } from '@main/records/comms/platform'
 import { TEST_DB_KEY, actorFor, addClient, createTestDb } from '../../helpers/db'
 
@@ -397,10 +410,16 @@ describe('a file chosen in the dialog, which shares the store’s steps with a s
     expect(documents()).toEqual([])
   })
 
-  it('a file the app made is recorded with its own note and size, through the same step', () => {
+  it('a file the app made is recorded with its own note and size, through the same step, and audited as made by the app', async () => {
     const made = storeGeneratedDocument(db, partner, { clientId: alder, fileName: 'VAT return receipt 2026-09-30.txt', content: 'A made-up receipt.', category: 'vat', note: 'Filed through the HMRC API.' }, documentsRoot, NOW)
     expect(documents().map((row) => [row.id, row.file_name, row.category, row.size_bytes, row.note, row.added_by])).toEqual([[made.id, 'VAT return receipt 2026-09-30.txt', 'vat', 18, 'Filed through the HMRC API.', partner.id]])
-    expect(audits().map((row) => [row.action, row.client_id, row.summary])).toEqual([['documents.add', alder, 'Stored the document “VAT return receipt 2026-09-30.txt” for Alder Joinery Ltd']])
+    expect(audits().map((row) => [row.action, row.entity_id, row.client_id, row.summary])).toEqual([['documents.generate', String(made.id), alder, 'Stored the document “VAT return receipt 2026-09-30.txt” for Alder Joinery Ltd']])
+    expect(GENERATED_ACTION).toBe('documents.generate')
+    // A file a person chose, and one a person sealed, are audited as stored: only what the app made carries the other action.
+    await addDocuments(db, staff, { clientId: alder, category: 'accounts' }, chosen(plain('Accounts 2026.pdf')), NOW)
+    const sealed = await seal(plain('Passport.pdf'))
+    db.transaction(() => sealed.record('identity', null, NOW))()
+    expect(audits().map((row) => row.action)).toEqual(['documents.generate', 'documents.add', 'documents.add'])
   })
 
   it('leaves nothing in the store when its record can’t be written', async () => {

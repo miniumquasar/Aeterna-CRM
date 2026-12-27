@@ -459,10 +459,14 @@ async function writeStored(keys: ContentKeys | null, source: string, dest: Desti
   }
 }
 
+/** The audit action of a document the app made itself (storeGeneratedDocument()): how the files domain tells one from a document a person stored. */
+export const GENERATED_ACTION = 'documents.generate'
+
 /** Writes a stored file's record and its audit entry, and gives the record's id. Run inside a transaction. */
-function recordStored(db: Db, actor: Actor, client: ClientColumns, dest: Destination, values: { category: DocumentCategory; sizeBytes: number; note: string | null }, now: Date): number {
+function recordStored(db: Db, actor: Actor, client: ClientColumns, dest: Destination, values: { category: DocumentCategory; sizeBytes: number; note: string | null; generated?: boolean }, now: Date): number {
   const id = insertRow(db, 'documents', { client_id: client.client_id, file_name: dest.fileName, rel_path: dest.relPath, category: values.category, size_bytes: values.sizeBytes, note: values.note, added_by: actor.id }, actor, now)
-  auditChange(db, actor, { action: 'documents.add', entity: 'document', entityId: id, clientId: client.client_id, summary: `Stored the document “${dest.fileName}” for ${client.client_name}`, after: rowOf(db, id) as unknown as Row }, now)
+  const action = values.generated ? GENERATED_ACTION : 'documents.add'
+  auditChange(db, actor, { action, entity: 'document', entityId: id, clientId: client.client_id, summary: `Stored the document “${dest.fileName}” for ${client.client_name}`, after: rowOf(db, id) as unknown as Row }, now)
   return id
 }
 
@@ -523,8 +527,9 @@ export interface GeneratedDocument {
 
 /**
  * Stores a file the app made (not one a person chose) as a document on the
- * client's file: written into the client's folder, recorded and audited as
- * added by the person. Another domain calls this for what it keeps on the
+ * client's file: written into the client's folder, recorded as added by the
+ * person, and audited as made by the app (GENERATED_ACTION). Another domain
+ * calls this for what it keeps on the
  * file (the integrations domain's VAT receipts, 07 §30.3), so the documents
  * table keeps one writer. Nothing recorded leaves no file behind.
  */
@@ -551,7 +556,7 @@ export function storeGeneratedDocument(db: Db, actor: Actor, doc: GeneratedDocum
     throw err
   }
   try {
-    const id = db.transaction(() => recordStored(db, actor, client, dest, { category, sizeBytes: content.length, note: doc.note ?? null }, now))()
+    const id = db.transaction(() => recordStored(db, actor, client, dest, { category, sizeBytes: content.length, note: doc.note ?? null, generated: true }, now))()
     return toDocument(rowOf(db, id), actor, documentsRoot)
   } catch (err) {
     try {
