@@ -20,7 +20,9 @@
  * stand-in into that client's folder. `files.open` and `files.show`
  * (P11.38) name a file by its record, and `files.openFolder` names a
  * client; what opens a file is a stand-in. `files.makeFolder` (P11.38a)
- * names a client, and makes its folder in the scratch place.
+ * names a client, and makes its folder in the scratch place. `files.update`
+ * and `files.move` (P11.41) name files by their records; a move may name
+ * another client, whom the person must be let see as well.
  *
  * The tags' records are written as the scan and setTags() write them, and
  * need no file on a disk. The channels that name a client's files work on a
@@ -28,7 +30,7 @@
  * (readyPlace()), with the client's folder and its files on the disk and in
  * the index as a scan leaves them (diskFile()). Made-up data only.
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -190,6 +192,14 @@ proveClientScoping({
       return { clientId: kit.clientId }
     },
     shows: 'refused'
+  },
+  'files.update': {
+    arrange: async (kit) => ({ id: diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf'), values: { fileName: 'Accounts for 2026', note: 'Signed' } }),
+    shows: 'refused'
+  },
+  'files.move': {
+    arrange: async (kit) => ({ ids: [diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')], subFolder: 'General' }),
+    shows: 'refused'
   }
 })
 
@@ -215,6 +225,36 @@ describe('the tag list', () => {
     const theirs = await kit.ipc.ok('fileTags.list', undefined)
     kit.signInAs('partner')
     expect(shape(theirs)).toEqual(shape(await kit.ipc.ok('fileTags.list', undefined)))
+  })
+})
+
+describe('moving files to another client', () => {
+  it('is refused as a whole, with nothing moved, when the person may not see that client or one of the files', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const place = await readyPlace(kit)
+    const ours = diskFile(kit, place, kit.clientId, 'Accounts/Accounts 2026.pdf')
+    const theirs = diskFile(kit, place, kit.outsiderClientId, 'General/Engagement letter.pdf')
+    const whereOursIs = (): unknown => kit.db.prepare('SELECT ff.client_id, f.rel_path FROM client_files f JOIN file_folders ff ON ff.id = f.folder_id WHERE f.id = ?').get(ours)
+
+    kit.signInAs('staff')
+    for (const req of [
+      { ids: [ours], subFolder: 'General', clientId: kit.outsiderClientId },
+      { ids: [ours, theirs], subFolder: 'General' },
+      { ids: [theirs, ours], subFolder: 'General', clientId: kit.clientId }
+    ]) {
+      const refused = await kit.ipc.call('files.move', req)
+      expect(refused.ok ? 'served' : refused.error.code).toBe('forbidden')
+    }
+    expect(existsSync(join(place, folderNameOf(kit.db, kit.clientId), 'Accounts', 'Accounts 2026.pdf'))).toBe(true)
+    expect(whereOursIs()).toEqual({ client_id: kit.clientId, rel_path: 'Accounts/Accounts 2026.pdf' })
+
+    // A manager may see both clients, and the file goes.
+    kit.signInAs('manager')
+    const answer = await kit.ipc.ok('files.move', { ids: [ours], subFolder: 'General', clientId: kit.outsiderClientId })
+    expect(answer).toEqual({ moved: [{ id: ours, fileName: 'Accounts 2026.pdf', subFolder: 'General', clientId: kit.outsiderClientId }], notMoved: [] })
+    expect(whereOursIs()).toEqual({ client_id: kit.outsiderClientId, rel_path: 'General/Accounts 2026.pdf' })
+    expect(existsSync(join(place, folderNameOf(kit.db, kit.outsiderClientId), 'General', 'Accounts 2026.pdf'))).toBe(true)
   })
 })
 

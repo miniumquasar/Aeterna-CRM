@@ -428,6 +428,21 @@ export interface FilesContract {
    * stands. For anyone who may see the client.
    */
   'files.makeFolder': ChannelSpec<{ clientId: number }, ClientFolderStatus>
+  /**
+   * Renames a file where it is, changes its note, or both. The name is used
+   * as typed or refused beside its field; the file keeps its ending, or takes
+   * the ending of a type the app opens. A missing file's note can be changed
+   * and its name can't. A sealed file is renamed by the documents store.
+   */
+  'files.update': ChannelSpec<{ id: number; values: { fileName?: string; note?: string | null } }, UpdatedFile>
+  /**
+   * Moves files into a sub-folder of their own client's folder, or of
+   * another client's whom the person may also see: at most 500 at a time. A
+   * request that names a file or a client the person may not see is refused
+   * as a whole. A name taken where a file goes gets a number; a file that
+   * can't be moved is listed with why, and the rest carry on.
+   */
+  'files.move': ChannelSpec<{ ids: number[]; subFolder: string; clientId?: number | null }, MoveFilesResult>
 }
 
 export const filesChannels = {
@@ -444,5 +459,7 @@ export const filesChannels = {
   'files.open': { kind: 'read' },
   'files.show': { kind: 'read' },
   'files.openFolder': { kind: 'read' },
-  'files.makeFolder': { kind: 'write' }
+  'files.makeFolder': { kind: 'write' },
+  'files.update': { kind: 'write' },
+  'files.move': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>

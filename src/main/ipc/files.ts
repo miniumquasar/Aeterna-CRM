@@ -24,7 +24,20 @@
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type { AddFilesResult, ClientFiles, ClientFolderStatus, FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary, OpenFileResult } from '@shared/contracts/files'
+import type {
+  AddFilesResult,
+  ClientFiles,
+  ClientFolderStatus,
+  FileLocation,
+  FileLocationToConfirm,
+  FileScanSummary,
+  FileTag,
+  FileTagRemoved,
+  FileTagSummary,
+  MoveFilesResult,
+  OpenFileResult,
+  UpdatedFile
+} from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -36,6 +49,7 @@ import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { heldWhile } from '../db/gate'
 import { addFiles, type AddDeps } from '../files/add'
+import { moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } from '../files/folders'
@@ -174,6 +188,22 @@ const documentDeps = (): DocumentDeps => ({ documentsRoot: dataPaths().documents
 
 /** What opening and showing need. The place is asked for only when a file in a folder is to be reached, and the documents store only for a sealed file. */
 const openDeps = (db: Db): OpenDeps => ({ place: () => readyPlace(db), platform: commsPlatform(), documents: documentDeps })
+
+/** What renaming and moving need. The place is asked for only when a file in a folder is to be reached, and the documents store only for a sealed file. */
+const changeDeps = (db: Db): ChangeDeps => ({ place: () => readyPlace(db), documents: documentDeps })
+
+/**
+ * The client of each file a request names, as the records stand before the
+ * change: who is told afterwards that their files changed. An id that is no
+ * record's, or not a whole number, is left out; what a request may name is
+ * the action's own to check. Every file an action here changes is in a
+ * client's folder (fileFor()), so each has a client.
+ */
+function clientsOf(db: Db, ids: unknown): Map<number, number> {
+  const named = (Array.isArray(ids) ? ids : [ids]).filter((id) => Number.isSafeInteger(id))
+  const rows = db.prepare('SELECT f.id, ff.client_id FROM client_files f JOIN file_folders ff ON ff.id = f.folder_id WHERE f.id IN (SELECT value FROM json_each(?))').all(JSON.stringify(named))
+  return new Map((rows as Array<{ id: number; client_id: number }>).map((row) => [row.id, row.client_id]))
+}
 
 /** Tells open screens that the records of these clients' files changed. */
 const filesChanged = (ctx: HandlerContext, clientIds: readonly number[]): void => ctx.emit('files.changed', { clientIds: [...new Set(clientIds)].sort((a, b) => a - b), at: ctx.now().toISOString() })
@@ -618,5 +648,24 @@ export function registerFilesHandlers(): void {
     const folder = await remakeFolder(ctx.db, root, clientId, actor, ctx.now())
     filesChanged(ctx, [clientId])
     return { name: folder.folderName, state: 'made', path: join(root, folder.folderName) }
+  })
+
+  handle('files.update', async (req, ctx): Promise<UpdatedFile> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const clients = clientsOf(ctx.db, record(req).id)
+    const updated = await updateFile(ctx.db, actor, req, changeDeps(ctx.db), ctx.now())
+    filesChanged(ctx, [...clients.values()])
+    return updated
+  })
+
+  handle('files.move', async (req, ctx): Promise<MoveFilesResult> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const from = clientsOf(ctx.db, record(req).ids)
+    const result = await moveFiles(ctx.db, actor, req, changeDeps(ctx.db), ctx.now())
+    // Both the client a file left and the one it went to have another list of files now.
+    if (result.moved.length > 0) filesChanged(ctx, result.moved.flatMap((file) => [from.get(file.id) as number, file.clientId]))
+    return result
   })
 }
