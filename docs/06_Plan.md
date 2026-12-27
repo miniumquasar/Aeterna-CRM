@@ -18746,10 +18746,10 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.44a Let the index seal a file's record, unseal it, and record a stored document
   - Why: `05_Schema.md` §6.7.5: one module writes `client_files` (`fileIndex()`, P11.22). Sealing, unsealing, the stored documents that have no record yet and an identity document sealed from the start (P11.44b, P11.45a, P11.47, P11.48) each need a write there. Split from P11.44 under plan rule 2 (27 Dec 2026).
-  - Files: `src/main/files/index-store.ts`, `tests/main/files/index-store.test.ts`
+  - Files: `src/main/files/index-store.ts`, `tests/main/files/index-sealed.test.ts` (new: `index-store.test.ts` is 573 lines, and these tests would take it to the edge of the 800 a code file may have)
   - Depends on: P11.44
-  - Acceptance: `fileIndex(db, by)` gains `markSealed()` (a present record, or one a scan has just called missing, becomes `sealed` with the stored document it became, that document's name, and the fingerprint and size that were sealed; its place keeps its folders, and its operating-system ID goes with the file), `markUnsealed()` (a sealed record becomes `present` at the place its file now has, with what a look at that file gave, and names no document) and `insertSealed()` (a sealed record for a stored document that has none). Each answers whether a row took it; a place or a name the table refuses comes back as an `IndexRefusal`. Nothing here is audited: the action that calls it is.
-  - Verify: `npm run gate`; `npm test -- tests/main/files/index-store.test.ts`
+  - Acceptance: `fileIndex(db, by)` gains `markSealed(id, { documentId, fileName, size, sha256 }, now)` (a present record, or one a scan has just called missing, becomes `sealed` with the stored document it became, that document's name, and the fingerprint and size that were sealed; its place keeps its folders, and its operating-system ID goes with the file), `markUnsealed(id, place, facts, sha256, now)` (a sealed record becomes `present` at the place its file now has, with what a look at that file gave, and names no document) and `insertSealed(folderId, document, source, now)` (a sealed record for a stored document that has none, at the top of its client's folder, added when and by whom the document was stored). Each answers whether a row took it; a place or a name the table refuses comes back as an `IndexRefusal`. Nothing here is audited: the action that calls it is.
+  - Verify: `npm run gate`; `npm test -- tests/main/files/index-sealed.test.ts tests/main/files/index-store.test.ts`
   - Branch: `feat/files-sealed`
   - Commit: `feat(files): let the index seal and unseal a file's record`
 
