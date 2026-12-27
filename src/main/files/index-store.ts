@@ -7,12 +7,17 @@
  * row may hold is the table's own CHECKs; what is here is how a record moves
  * between its states:
  *
+ *   (none)  --insertFound, insertAdded--> present
  *   present --markMissing--> missing --markBack--> present
  *   present --markSeen, markChanged, markMoved, setFingerprint--> present
+ *   present, missing --setNote--> as it was
+ *   missing --forget--> (none)
  *
- * A sealed row is its stored document's (P11.44) and nothing here changes
- * one. No row is ever deleted: a file that has gone keeps its record, its
- * tags and who added it.
+ * A sealed row is its stored document's (P11.44). Nothing here changes one
+ * but followDocument(), which keeps its name and its note the same as that
+ * document's. Nothing a scan writes deletes a row: a file that has gone
+ * keeps its record, its tags and who added it, until a person forgets it
+ * (forget(), for a missing file only).
  *
  * Every write sets `updated_at`. A write that changes what the record says of
  * the file also says who made it (`by`: nobody, for a scan); a sighting and a
@@ -26,7 +31,7 @@
  * not a person's change (OD-147). What a person does to a file through the
  * app is audited by the action that does it (P11.35 onward).
  */
-import type { ClientFileState } from '@shared/domain/files'
+import type { ClientFileSource, ClientFileState } from '@shared/domain/files'
 import type { Db } from '../db/connection'
 import type { ClientFilesRow } from '../db/schema.generated'
 import { nowIso } from '../db/sql'
@@ -137,6 +142,18 @@ export interface FileIndex {
   markBack(id: number, place: FilePlace, facts: FileFacts, now: Date): boolean
   /** The fingerprint of a present file's content, once read. */
   setFingerprint(id: number, sha256: string, now: Date): boolean
+  /**
+   * Records a file the app has just put in a folder, with where it came from
+   * (`app` for one a person added) and, as who added it, the person the
+   * index is opened for. Gives the new record's id.
+   */
+  insertAdded(place: FilePlace, facts: FileFacts, sha256: string | null, source: ClientFileSource, now: Date): number
+  /** A present or a missing file's note; null for none. */
+  setNote(id: number, note: string | null, now: Date): boolean
+  /** A sealed file's name and note, as its stored document now has them. */
+  followDocument(id: number, fileName: string, note: string | null, now: Date): boolean
+  /** Removes a missing file's record, and with it the tags it carried. The one way a record is deleted. */
+  forget(id: number): boolean
 }
 
 /**
@@ -151,8 +168,8 @@ export function fileIndex(db: Db, by: number | null = null): FileIndex {
   }
   const write = {
     insert: db.prepare(
-      `INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes, modified_at, os_file_id, sha256, state, source, last_seen_at, created_at, updated_at, created_by, updated_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'present', 'folder', ?, ?, ?, ?, ?)`
+      `INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes, modified_at, os_file_id, sha256, state, source, added_by, last_seen_at, created_at, updated_at, created_by, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'present', ?, ?, ?, ?, ?, ?, ?)`
     ),
     seen: db.prepare("UPDATE client_files SET os_file_id = COALESCE(?, os_file_id), last_seen_at = ?, updated_at = ? WHERE id = ? AND state = 'present'"),
     changed: db.prepare(
@@ -168,20 +185,30 @@ export function fileIndex(db: Db, by: number | null = null): FileIndex {
          last_seen_at = ?, updated_at = ?, updated_by = ?
        WHERE id = ? AND state = 'missing'`
     ),
-    fingerprint: db.prepare("UPDATE client_files SET sha256 = ?, updated_at = ? WHERE id = ? AND state = 'present'")
+    fingerprint: db.prepare("UPDATE client_files SET sha256 = ?, updated_at = ? WHERE id = ? AND state = 'present'"),
+    note: db.prepare("UPDATE client_files SET note = ?, updated_at = ?, updated_by = ? WHERE id = ? AND state IN ('present', 'missing')"),
+    // The place keeps its folders and takes the new name: every value on the right is the row's as it was.
+    follow: db.prepare(
+      `UPDATE client_files SET file_name = ?, rel_path = substr(rel_path, 1, length(rel_path) - length(file_name)) || ?, note = ?, updated_at = ?, updated_by = ?
+       WHERE id = ? AND state = 'sealed'`
+    ),
+    forget: db.prepare("DELETE FROM client_files WHERE id = ? AND state = 'missing'")
   }
   const rows = (found: unknown[]): IndexedFile[] => (found as Kept[]).map(fromRow)
   const took = (result: { changes: number }): boolean => result.changes > 0
+  /** A new present record: found by a scan (`folder`, added by nobody) or put there by the app. */
+  const insert = (place: FilePlace, facts: FileFacts, sha256: string | null, source: ClientFileSource, addedBy: number | null, now: Date): number => {
+    const at = nowIso(now)
+    const result = placing(() => write.insert.run(place.folderId, place.relPath, fileNameOf(place.relPath), facts.size, facts.modifiedAt, facts.fileId, sha256, source, addedBy, at, at, at, by, by))
+    return Number(result.lastInsertRowid)
+  }
 
   return {
     presentIn: (folderId) => rows(select.present.all(folderId)),
     missingRows: () => rows(select.missing.all()),
     byFileId: (fileId) => rows(select.byFileId.all(fileId)),
-    insertFound(place, facts, sha256, now) {
-      const at = nowIso(now)
-      const result = placing(() => write.insert.run(place.folderId, place.relPath, fileNameOf(place.relPath), facts.size, facts.modifiedAt, facts.fileId, sha256, at, at, at, by, by))
-      return Number(result.lastInsertRowid)
-    },
+    insertFound: (place, facts, sha256, now) => insert(place, facts, sha256, 'folder', null, now),
+    insertAdded: (place, facts, sha256, source, now) => insert(place, facts, sha256, source, by, now),
     markSeen(id, fileId, now) {
       const at = nowIso(now)
       return took(write.seen.run(fileId, at, at, id))
@@ -204,6 +231,15 @@ export function fileIndex(db: Db, by: number | null = null): FileIndex {
     },
     setFingerprint(id, sha256, now) {
       return took(write.fingerprint.run(sha256, nowIso(now), id))
+    },
+    setNote(id, note, now) {
+      return took(write.note.run(note, nowIso(now), by, id))
+    },
+    followDocument(id, fileName, note, now) {
+      return took(placing(() => write.follow.run(fileName, fileName, note, nowIso(now), by, id)))
+    },
+    forget(id) {
+      return took(write.forget.run(id))
     }
   }
 }
