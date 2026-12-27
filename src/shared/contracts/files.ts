@@ -342,6 +342,30 @@ export interface FilesTagged {
   takenOff: number
 }
 
+/** A file that was sealed: moved from the client's folder into the encrypted store (08 §5.5). */
+export interface SealedFile {
+  id: number
+  /** The name its stored document has: the file's own, or with a number when the client's documents already had that name. */
+  fileName: string
+  /** The stored document it became. */
+  documentId: number
+  /** Said only when the plain copy could not be taken out of the folder after all: what is still there, by its name, and what to do. */
+  warning?: string
+}
+
+/** A file that was not sealed, and why, in words. It is where it was. */
+export interface FileNotSealed {
+  id: number
+  name: string
+  reason: string
+}
+
+/** What sealing came to. */
+export interface SealFilesResult {
+  sealed: SealedFile[]
+  notSealed: FileNotSealed[]
+}
+
 /** What opening a file came to. */
 export interface OpenFileResult {
   /** True when the file was shown in its folder instead of opened: its type is not one the app opens, or it is a Mac alias. */
