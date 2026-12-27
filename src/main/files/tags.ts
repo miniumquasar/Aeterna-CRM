@@ -37,6 +37,7 @@ import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { clientScopeSql, requireRole, seesAllClients } from '../access/policy'
 import type { Db } from '../db/connection'
+import type { FileTagsRow } from '../db/schema.generated'
 import { nowIso } from '../db/sql'
 import { conflict, invalid, notFound } from '../ipc/errors'
 import { optionalOneOf, record, requiredId } from '../ipc/input'
@@ -49,13 +50,8 @@ export const MAX_TAG_LEVELS = 3
 /** The most files whose tags one request changes. */
 export const MAX_FILES_TAGGED = 500
 
-interface TagRow {
-  id: number
-  name: string
-  colour: FileTagColour
-  parent_id: number | null
-  kind: FileTagKind
-}
+/** A tag as the rules read it: what it is and where it sits, with its colour and its kind as the shared lists name them. */
+type TagRow = Pick<FileTagsRow, 'id' | 'name' | 'parent_id'> & { colour: FileTagColour; kind: FileTagKind }
 
 /** The whole list, which is short, with what the rules need to know about its shape. */
 interface TagList {
