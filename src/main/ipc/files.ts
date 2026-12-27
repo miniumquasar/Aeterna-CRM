@@ -51,7 +51,7 @@ import { dataPaths, dataRootKind, type DataPaths, type DataRootKind } from '../a
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { heldWhile } from '../db/gate'
-import { addFiles, type AddDeps } from '../files/add'
+import { addFiles, addSealedFiles, type AddDeps } from '../files/add'
 import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
@@ -625,16 +625,23 @@ export function registerFilesHandlers(): void {
     const body = record(req)
     // A path a screen sends is never read, looked at or kept: the files come only from the dialog shown here (04_TRD §5.8).
     if (Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid('Files are added only through the file dialog: choose them there.', 'paths')
-    const target = { clientId: clientIdOf(req), subFolder: body.subFolder }
-    assertClientAccess(ctx.db, actor, target.clientId)
-    const deps = await readyPlace(ctx.db)
+    const clientId = clientIdOf(req)
+    assertClientAccess(ctx.db, actor, clientId)
+    // Sealed from the start (08 §5.5): the files go straight into the encrypted store, so no place has to be ready and no sub-folder can be named.
+    const sealed = body.sealAs !== undefined && body.sealAs !== null
+    if (sealed && body.subFolder !== undefined && body.subFolder !== null) throw invalid('A sealed file is kept in the encrypted store, not in a sub-folder. Choose one or the other.', 'subFolder')
+    const place = sealed ? null : await readyPlace(ctx.db)
+    const add = (sources: readonly string[]): Promise<AddFilesResult> =>
+      place === null
+        ? addSealedFiles(ctx.db, actor, { clientId, sealAs: body.sealAs }, sources, 'app', documentDeps(), ctx.now())
+        : addFiles(ctx.db, actor, { clientId, subFolder: body.subFolder }, sources, 'app', place, ctx.now())
     // An add of no files settles everything that would refuse the request, before the person is asked to choose any.
-    await addFiles(ctx.db, actor, target, [], 'app', deps, ctx.now())
-    const client = ctx.db.prepare('SELECT name FROM clients WHERE id = ?').pluck().get(target.clientId) as string
-    const chosen = await commsPlatform().chooseDocuments(`Add files for ${client}`)
+    await add([])
+    const client = ctx.db.prepare('SELECT name FROM clients WHERE id = ?').pluck().get(clientId) as string
+    const chosen = await commsPlatform().chooseDocuments(sealed ? `Add sealed files for ${client}` : `Add files for ${client}`)
     if (!chosen) return { added: [], skipped: [], cancelled: true }
-    const result = await addFiles(ctx.db, actor, target, chosen, 'app', deps, ctx.now())
-    if (result.added.length > 0) filesChanged(ctx, [target.clientId])
+    const result = await add(chosen)
+    if (result.added.length > 0) filesChanged(ctx, [clientId])
     return result
   })
 

@@ -11,7 +11,7 @@
  * file dialog is a stand-in that records what it was asked. Clients, names
  * and content are made up.
  */
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -25,8 +25,9 @@ import { FOLDER_NOT_MADE, NOT_A_SUB_FOLDER, NO_SUCH_SUB_FOLDER } from '@main/fil
 import { setFilesSwitches } from '@main/files/switch'
 import { bindSession } from '@main/ipc/context'
 import { clearClientChangeListeners, clearClientDeleteChecks } from '@main/records/clients'
+import { setDocumentsKey } from '@main/records/comms/documents'
 import { setCommsPlatform } from '@main/records/comms/platform'
-import { actorFor, addClient, createTestDb } from '../../helpers/db'
+import { TEST_DB_KEY, actorFor, addClient, createTestDb } from '../../helpers/db'
 import { createTestIpc, type TestIpc } from '../../helpers/ipc'
 import { fakePlatform, type FakePlatform } from '../comms/helpers'
 
@@ -108,6 +109,7 @@ beforeEach(() => {
 afterEach(() => {
   setFilesSwitches(null)
   setCommsPlatform(null)
+  setDocumentsKey(undefined)
   clearClientChangeListeners()
   clearClientDeleteChecks()
   rmSync(scratch, { recursive: true, force: true })
@@ -274,6 +276,94 @@ describe('files.add', () => {
     const signedOut = await ipc.call('files.add', { clientId: alder })
     expect(signedOut.ok ? 'served' : signedOut.error.code).toBe('unauthenticated')
     expect((await refusal('partner', { clientId: alder })).code).toBe('unavailable')
+    expect(dialogs).toEqual([])
+  })
+})
+
+describe('files.add with sealAs', () => {
+  const stored = (): string[] => (existsSync(join(dataRoot, 'documents', 'CL0041')) ? readdirSync(join(dataRoot, 'documents', 'CL0041')).sort() : [])
+  const sealedRows = (): unknown[] => db.prepare("SELECT file_name, state, updated_at, updated_by FROM client_files WHERE state = 'sealed' ORDER BY id").all()
+
+  it('adds what the person chose sealed from the start: into the encrypted store, with no place chosen, and tells open screens once', async () => {
+    practice()
+    setDocumentsKey(TEST_DB_KEY)
+    chosen('Passport.pdf', 'Driving licence.pdf')
+
+    // A sub-folder sent as nothing is no sub-folder.
+    const answer = await as('staff').ok('files.add', { clientId: alder, sealAs: 'identity', subFolder: null })
+
+    expect(answer).toEqual({
+      added: [
+        { id: expect.any(Number), fileName: 'Passport.pdf', subFolder: null, sizeBytes: Buffer.byteLength('made-up Passport.pdf'), already: null },
+        { id: expect.any(Number), fileName: 'Driving licence.pdf', subFolder: null, sizeBytes: Buffer.byteLength('made-up Driving licence.pdf'), already: null }
+      ],
+      skipped: [],
+      cancelled: false
+    })
+    expect(dialogs).toEqual(['Add sealed files for Alder Joinery Ltd'])
+    expect(stored()).toEqual(['Driving licence.pdf', 'Passport.pdf'])
+    expect(readFileSync(join(dataRoot, 'documents', 'CL0041', 'Passport.pdf')).includes(Buffer.from('made-up'))).toBe(false)
+    // Nothing is written to the place: there is none, and none is made.
+    expect(readdirSync(place)).toEqual([])
+    expect(db.prepare('SELECT DISTINCT category FROM documents').pluck().all()).toEqual(['identity'])
+    // Written at the app's own time, by the person.
+    expect(sealedRows()).toEqual([
+      { file_name: 'Passport.pdf', state: 'sealed', updated_at: NOW.toISOString(), updated_by: actorFor('staff').id },
+      { file_name: 'Driving licence.pdf', state: 'sealed', updated_at: NOW.toISOString(), updated_by: actorFor('staff').id }
+    ])
+    expect(changes()).toEqual([{ clientIds: [alder], at: NOW.toISOString() }])
+    // The list then shows them, sealed, as added in the app.
+    const listed = (await as('staff').ok('files.list', { clientId: alder })).files.map((f) => [f.fileName, f.state, f.subFolder, f.source])
+    expect(listed).toEqual([
+      ['Driving licence.pdf', 'sealed', null, 'app'],
+      ['Passport.pdf', 'sealed', null, 'app']
+    ])
+    expect(ipc.log.lines.join('\n')).not.toContain(scratch)
+  })
+
+  it('settles the category, who may see the client, and that no sub-folder is named, before the dialog is shown', async () => {
+    practice()
+    setDocumentsKey(TEST_DB_KEY)
+    chosen('Passport.pdf')
+    expect(await refusal('staff', { clientId: alder, sealAs: 'passport' })).toMatchObject({ code: 'invalid', field: 'sealAs' })
+    expect(await refusal('staff', { clientId: birch, sealAs: 'identity' })).toMatchObject({ code: 'forbidden' })
+    expect(await refusal('staff', { clientId: alder, sealAs: 'identity', subFolder: 'General' })).toEqual({ code: 'invalid', message: 'A sealed file is kept in the encrypted store, not in a sub-folder. Choose one or the other.', field: 'subFolder' })
+    expect(await refusal('staff', { clientId: alder, sealAs: 'identity', paths: [join(inbox, 'Passport.pdf')] })).toMatchObject({ code: 'invalid', field: 'paths' })
+    expect(dialogs).toEqual([])
+    expect(stored()).toEqual([])
+    expect(changes()).toEqual([])
+  })
+
+  it('answers cancelled when the dialog is closed, and tells no screen when nothing was added', async () => {
+    practice()
+    setDocumentsKey(TEST_DB_KEY)
+    platform.chosen = null
+    expect(await as('staff').ok('files.add', { clientId: alder, sealAs: 'identity' })).toEqual({ added: [], skipped: [], cancelled: true })
+
+    platform.chosen = [join(inbox, 'Gone.pdf')]
+    expect(await as('staff').ok('files.add', { clientId: alder, sealAs: 'identity' })).toEqual({ added: [], skipped: [{ name: 'Gone.pdf', reason: SKIPPED.notFound }], cancelled: false })
+    expect(dialogs).toHaveLength(2)
+    expect(changes()).toEqual([])
+    expect(stored()).toEqual([])
+  })
+
+  it('takes a sealAs and a subFolder that are null as not given: the files go into the folder as before', async () => {
+    practice()
+    await connected()
+    chosen('Engagement letter.pdf')
+    const answer = await as('staff').ok('files.add', { clientId: alder, sealAs: null, subFolder: null })
+    expect(answer.added.map((file) => [file.fileName, file.subFolder])).toEqual([['Engagement letter.pdf', 'General']])
+    expect(dialogs).toEqual(['Add files for Alder Joinery Ltd'])
+    expect(filesIn('General')).toEqual(['Engagement letter.pdf'])
+    expect(stored()).toEqual([])
+  })
+
+  it('is refused while the app is read-only, and unavailable while client folders are switched off', async () => {
+    practice({ readOnly: true })
+    chosen('Passport.pdf')
+    expect((await refusal('partner', { clientId: alder, sealAs: 'identity' })).code).toBe('read_only')
+    practice({ clientFolders: false })
+    expect((await refusal('partner', { clientId: alder, sealAs: 'identity' })).code).toBe('unavailable')
     expect(dialogs).toEqual([])
   })
 })

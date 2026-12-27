@@ -462,8 +462,15 @@ export interface FilesContract {
    * so is everything else that would refuse the request. `cancelled` is true
    * when the dialog was closed with nothing chosen. For anyone who may see
    * the client.
+   *
+   * With `sealAs`, a document category, the files are added sealed from the
+   * start (08 §5.5): each is encrypted straight into the app's own store
+   * and listed as a sealed file, and no plain copy is written to the
+   * client's folder at any moment, so no place has to be ready on this PC.
+   * `sealAs: 'identity'` is how an identity document is added. It goes with
+   * no `subFolder`: a sealed file lies in none.
    */
-  'files.add': ChannelSpec<{ clientId: number; subFolder?: string | null }, AddFilesResult>
+  'files.add': ChannelSpec<{ clientId: number; subFolder?: string | null; sealAs?: DocumentCategory | null }, AddFilesResult>
   /**
    * Opens a file in its own program, where it is, so what the person changes
    * is kept. A file of a type the app doesn't open (anything that could be
