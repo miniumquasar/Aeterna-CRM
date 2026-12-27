@@ -261,6 +261,46 @@ export interface ClientFiles {
   }
 }
 
+/** A file that was not added, and why, in words. The name is the file's own, never its path. */
+export interface FileSkipped {
+  name: string
+  reason: string
+}
+
+/** Where an added file's content was already filed before it (08 §5.4), as far as this person may be told. */
+export interface AlreadyFiled {
+  /** The client's other files that hold it: the first ten, in the order of their places. */
+  here: Array<{ id: number; fileName: string; subFolder: string | null }>
+  /** How many more of the client's files hold it than `here` names. */
+  hereMore: number
+  /** Files that hold it under other clients the person may see: the first ten, by their clients' codes. */
+  elsewhere: FileElsewhere[]
+  /** How many more of those there are than `elsewhere` names. */
+  elsewhereMore: number
+  /** How many files hold it under clients the person may not see: a count, and nothing else about them. */
+  hidden: number
+}
+
+/** A file that was added to a client's folder. */
+export interface AddedFile {
+  id: number
+  /** The name it was given: its own, or with a number when the folder already had that name ('Letter (2).pdf'). */
+  fileName: string
+  /** The sub-folder it went in, as the folder spells it. */
+  subFolder: string
+  sizeBytes: number
+  /** Where the same content was already filed; null when it was filed nowhere. Files added together are not each other's. */
+  already: AlreadyFiled | null
+}
+
+/** What adding files to a client's folder came to. */
+export interface AddFilesResult {
+  added: AddedFile[]
+  skipped: FileSkipped[]
+  /** True when the person closed the file dialog without choosing anything. */
+  cancelled: boolean
+}
+
 export interface FilesContract {
   /** Where the client-folders place stands on this PC. Answers `off` while client folders are switched off. */
   'fileLocation.get': ChannelSpec<void, FileLocation>

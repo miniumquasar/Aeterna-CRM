@@ -18539,8 +18539,8 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.35 Copy chosen files into a client's folder
   - Why: 08 §5.4: add a file. The file is copied in, never moved, as a stored document is today; it stays a plain file.
-  - Files: `src/main/files/add.ts` (new), `tests/main/files/add.test.ts` (new)
-  - Depends on: P11.33
+  - Files: `src/main/files/add.ts` (new), `tests/main/files/add.test.ts` (new), `src/shared/contracts/files.ts` (the answer's shape, `AddFilesResult`)
+  - Depends on: P11.33, P11.34a, P11.34c
   - Acceptance: `addFiles(db, actor, { clientId, subFolder }, sources, source, deps, now)` copies each source into the client's folder, in the sub-folder given or `General`: written under a `.partial` name, made durable, then renamed into place, so a half-written file is never indexed; a name already taken gets a number, "name (2).pdf". A source is skipped, with why, when it can't be found, is not a regular file, is larger than 200 MB (`MAX_DOCUMENT_BYTES`), lies inside the app's data or is already inside this client's folder. Each copy gets its index row at once (source `app`, who added it, its file ID and fingerprint) and an audit entry (`files.add`). The answer lists what was added, what was skipped and, for each added file, how many files already hold the same content. The sub-folder must be one the folder has or one of `SUB_FOLDERS`; a name that would leave the folder is refused. A missing folder is refused with "Make the folder again first".
   - Verify: `npm run gate`; `npm test -- tests/main/files/add.test.ts`
   - Branch: `feat/files-actions`
