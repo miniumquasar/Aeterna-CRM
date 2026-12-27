@@ -366,6 +366,27 @@ export interface SealFilesResult {
   notSealed: FileNotSealed[]
 }
 
+/** A file that was unsealed: a plain file in the client's folder again. */
+export interface UnsealedFile {
+  id: number
+  /** Its name in the folder: its document's, or with a number when that was taken there. */
+  fileName: string
+  subFolder: string
+}
+
+/** A file that was not unsealed, and why, in words. A sealed one is still sealed. */
+export interface FileNotUnsealed {
+  id: number
+  name: string
+  reason: string
+}
+
+/** What unsealing came to. */
+export interface UnsealFilesResult {
+  unsealed: UnsealedFile[]
+  notUnsealed: FileNotUnsealed[]
+}
+
 /** What opening a file came to. */
 export interface OpenFileResult {
   /** True when the file was shown in its folder instead of opened: its type is not one the app opens, or it is a Mac alias. */

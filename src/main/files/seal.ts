@@ -1,7 +1,8 @@
 /**
  * Sealing a client's file: moving it from its folder into the encrypted
- * store (block 11B; 08 §5.5; docs/04_TRD.md §9.19, "Sealing"). Owned by the
- * files domain.
+ * store, and unsealing it: moving it out again (block 11B; 08 §5.5;
+ * docs/04_TRD.md §9.19, "Sealing" and "Unsealing"). Owned by the files
+ * domain.
  *
  * A sealed file is a stored document: encrypted inside the app's own data
  * folder, opened only through the app as a read-only copy, and no longer in
@@ -38,29 +39,49 @@
  * sealed only once the file is out of its place, so a scan can't take the
  * plain file for a new one.
  *
+ * unsealFiles() is the same care the other way, for a manager or a partner.
+ * The encrypted file is the only copy there is, so it is the last thing to
+ * go:
+ *
+ *   1. the stored document is looked up (releaseSealedFile()). An identity
+ *      document is left sealed unless the request confirms it, and so is a
+ *      document that another record of the app's names
+ *   2. the store writes it out plain under a working name in the sub-folder
+ *      asked for, syncs it, reads it back and holds it to what it wrote
+ *   3. the file is given its name, or the first numbered one that is free,
+ *      and the moment it has it one change, on the disk before it returns,
+ *      makes its record a present file's again and removes the document's
+ *   4. the sub-folder's own list of names is made durable, and only then is
+ *      the encrypted file removed
+ *
+ * A failure before the change of step 3 is made leaves the document sealed
+ * and nothing of it in the folder.
+ *
  * Who may see the client is settled for the whole request before any file
- * is touched. Every change is on the client's history (`files.seal`, beside
- * the store's own `documents.add`). Nothing says a path: not the answer, not
- * an audit entry, and no fault's own words are passed on, only its code.
+ * is touched. Every change is on the client's history (`files.seal` and
+ * `files.unseal`, beside the store's own `documents.add` and
+ * `documents.release`). Nothing says a path: not the answer, not an audit
+ * entry, and no fault's own words are passed on, only its code.
  */
 import { randomBytes } from 'node:crypto'
 import { unlink } from 'node:fs/promises'
-import { basename } from 'node:path'
-import type { FileNotSealed, SealedFile, SealFilesResult } from '@shared/contracts/files'
+import { basename, join } from 'node:path'
+import type { FileNotSealed, FileNotUnsealed, SealedFile, SealFilesResult, UnsealedFile, UnsealFilesResult } from '@shared/contracts/files'
 import { DOCUMENT_CATEGORIES, type DocumentCategory } from '@shared/domain/comms'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
+import { requireRole } from '../access/policy'
 import type { Db } from '../db/connection'
 import { UserFacingError, conflict, notFound } from '../ipc/errors'
-import { optionalOneOf, record } from '../ipc/input'
-import { storeSealedFile, type StoredForSealing } from '../records/comms/documents'
+import { optionalBoolean, optionalOneOf, record } from '../ipc/input'
+import { releaseSealedFile, storeSealedFile, syncFolder, type SealedToRelease, type StoredForSealing } from '../records/comms/documents'
 import { isTransientLock } from '../system/atomic-write'
 import { CHANGED_MEANWHILE, filesNamed, type ChangeDeps } from './change'
-import { fileIndex } from './index-store'
+import { fileIndex, type FileFacts } from './index-store'
 import { codeOf, REACH_LIMIT_MS, within } from './location'
 import { categoryOfSubFolder, foldName, subFolderOf } from './names'
 import { goneWords, notAFileWords, type FileOfClient } from './open'
-import { factsOf, fileOnDisk, folderOnDisk, moveTo, type FolderOnDisk, type OnDisk, type PlaceDeps } from './place'
+import { factsOf, fileOnDisk, folderOnDisk, freeName, isKept, moveTo, placeNew, subFolderName, subFolderOnDisk, takenIn, type FolderOnDisk, type OnDisk, type PlaceDeps, type SubFolderOnDisk } from './place'
 
 /** The most files one request seals. */
 export const MOST_FILES_SEALED = 200
@@ -237,4 +258,167 @@ export async function sealFiles(db: Db, actor: Actor, req: unknown, deps: Change
     sealed.push({ id: file.id, fileName: stored.fileName, documentId, ...(warning ? { warning } : {}) })
   }
   return { sealed, notSealed }
+}
+
+/** The most files one request unseals. */
+export const MOST_FILES_UNSEALED = 200
+/** What is said when more are named, and when none is. */
+export const TOO_MANY_TO_UNSEAL = 'Unseal at most 200 files at a time.'
+export const NONE_TO_UNSEAL = 'Choose at least one file to unseal.'
+
+/** Why a file was not unsealed, in words. A sealed one is still sealed, and nothing of it is in the folder. */
+export const NOT_UNSEALED = {
+  present: 'The file isn’t sealed: it is in the client’s folder.',
+  missing: 'The file isn’t sealed: it is missing from the client’s folder.',
+  identity: 'This is an identity document. Unsealing it puts a plain copy in the client’s folder.',
+  kept: 'Another record in AETERNA CRM keeps this document, so it stays in the encrypted store.',
+  notKept: 'A shortcut, a system file or a file that is still being written isn’t kept in a client’s folder. Give the document another name, then unseal it.',
+  notTheSame: 'The stored document is not the file that was sealed: its content has another fingerprint. It stays in the encrypted store, where it can still be opened.',
+  changed: 'The plain copy changed while the file was being unsealed, so it was taken away again and the file stays sealed. Try again.',
+  notRecorded: 'The file couldn’t be recorded as unsealed, so it stays sealed. Try again.'
+} as const
+
+/** A step the disk refused, with the system's own code where it gave one: never its words, which can hold a path. */
+const notUnsealedWords = (err: unknown): string => `The file couldn’t be unsealed${codeOf(err) ? ` (${codeOf(err)})` : ''}. Check that the drive has room, then try again.`
+/** The words for a document that stays sealed while a plain copy of it could not be taken out of the folder again. */
+export const plainCopyStaysWords = (name: string, sub: string): string =>
+  `${name} stays sealed, but a plain copy of it couldn’t be taken out of the client’s folder again: it is in ${sub}. Delete it there with File Explorer or Finder.`
+
+/** A minute, and a second for each megabyte, to write a file of that size out and read it back (as adding allows a copy). */
+const timeFor = (size: number): number => 60_000 + size / 1_000
+
+/** True when two looks in one folder found the same file: by the system's ID (a disk gives one for both or for neither), its size and its time. */
+const sameFile = (a: FileFacts, b: FileFacts): boolean => a.fileId === b.fileId && a.size === b.size && a.modifiedAt === b.modifiedAt
+
+/** The columns of other tables that name a stored document, by the schema's own foreign keys. The files' own table is not one: its record is what is unsealed. */
+function keepersOf(db: Db): Array<{ table: string; column: string }> {
+  const named = `SELECT m.name AS "table", k."from" AS "column" FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) k ON k."table" = 'documents' WHERE m.type = 'table' AND m.name <> 'client_files'`
+  return db.prepare(named).all() as Array<{ table: string; column: string }>
+}
+
+/** Where unsealed files go: a sub-folder of a client's folder, with the names taken there. */
+interface Destination {
+  folder: FolderOnDisk
+  sub: SubFolderOnDisk
+  taken: Set<string>
+}
+
+/**
+ * Unseals files: `{ ids, subFolder, confirmIdentity? }`, for a manager or a
+ * partner. Each sealed file is put back in that sub-folder of its client's
+ * folder as a plain file, under its document's name or the first numbered
+ * one that is free, and its stored document is removed. Answers which were
+ * unsealed, and which were not and why; one that was not is still sealed.
+ */
+export async function unsealFiles(db: Db, actor: Actor, req: unknown, deps: ChangeDeps, now: Date = new Date()): Promise<UnsealFilesResult> {
+  requireRole(actor, 'manager', 'unseal a file')
+  const body = record(req)
+  const files = filesNamed(db, actor, body.ids, MOST_FILES_UNSEALED, { none: NONE_TO_UNSEAL, tooMany: TOO_MANY_TO_UNSEAL })
+  const wanted = subFolderName(body.subFolder)
+  const confirmed = optionalBoolean(body.confirmIdentity, 'confirmIdentity', 'The confirmation') === true
+  const unsealed: UnsealedFile[] = []
+  const notUnsealed: FileNotUnsealed[] = []
+  const sealedOnes = files.filter((file) => file.state === 'sealed')
+  // Only a sealed file is put in a folder: with none to unseal, no place has to be ready.
+  const place = sealedOnes.length > 0 ? await deps.place() : { root: '' }
+  // Every folder that files are to go into is found before any file is written: one that is not there refuses the whole request.
+  const destinations = new Map<number, Destination>()
+  for (const file of sealedOnes) {
+    if (destinations.has(file.client_id)) continue
+    const folder = await folderOnDisk(db, file.client_id, place)
+    const sub = await subFolderOnDisk(folder.dir, wanted, place)
+    destinations.set(file.client_id, { folder, sub, taken: await takenIn(db, folder.folder.id, sub, place) })
+  }
+  const keepers = sealedOnes.length > 0 ? keepersOf(db) : []
+
+  const index = fileIndex(db, actor.id)
+  for (const file of files) {
+    const skip = (reason: string): void => void notUnsealed.push({ id: file.id, name: file.file_name, reason })
+    if (file.state !== 'sealed') {
+      skip(file.state === 'present' ? NOT_UNSEALED.present : NOT_UNSEALED.missing)
+      continue
+    }
+    const to = destinations.get(file.client_id) as Destination
+    // A sealed record always names its document (the table's own rule).
+    const documentId = file.document_id as number
+
+    // 1. The stored document, and whether it may leave the store.
+    let out: SealedToRelease
+    try {
+      out = releaseSealedFile(db, actor, documentId, deps.documents())
+    } catch (err) {
+      skip(err instanceof UserFacingError ? err.message : notUnsealedWords(err))
+      continue
+    }
+    if (out.category === 'identity' && !confirmed) {
+      skip(NOT_UNSEALED.identity)
+      continue
+    }
+    if (keepers.some(({ table, column }) => db.prepare(`SELECT 1 FROM "${table}" WHERE "${column}" = ?`).get(documentId) !== undefined)) {
+      skip(NOT_UNSEALED.kept)
+      continue
+    }
+    const own = out.fileName.normalize('NFC')
+    if (!isKept(own)) {
+      skip(NOT_UNSEALED.notKept)
+      continue
+    }
+
+    // 2. Written out plain under a name the scan passes over, synced and read back: the store's own step. Then looked at, as the index keeps a file.
+    const working = join(to.sub.path, `${own}.${randomBytes(4).toString('hex')}.partial`)
+    const writing = out.writeTo(working)
+    let written: { sha256: string; bytes: number }
+    let facts: FileFacts
+    try {
+      written = await within(timeFor(out.sizeBytes), () => writing)
+      const looked = await factsOf(working, place)
+      if (looked === null || looked.size !== written.bytes) throw conflict(NOT_UNSEALED.changed)
+      if (file.sha256 !== null && file.sha256 !== written.sha256) throw conflict(NOT_UNSEALED.notTheSame)
+      facts = looked
+    } catch (err) {
+      // Whatever was written goes: now if the write has ended, and when it ends if it was not waited for any longer.
+      const gone = writing.then(() => removeAside(working, place)).catch(() => undefined)
+      if (codeOf(err) !== 'ETIMEDOUT') await gone
+      skip(err instanceof UserFacingError ? err.message : notUnsealedWords(err))
+      continue
+    }
+
+    // 3. The file is given its name, and the moment it has it the two records are changed as one, on the disk before anything else is done.
+    let name = freeName(own, to.taken)
+    let recording = false
+    const recordIt = (): void => {
+      recording = true
+      durably(db, () => {
+        if (!index.markUnsealed(file.id, { folderId: to.folder.folder.id, relPath: `${to.sub.name}/${name}` }, facts, written.sha256, now)) throw conflict(CHANGED_MEANWHILE)
+        // The document's note is the record's: one changed on the document since the list was last read comes with it.
+        if (out.note !== file.note) index.setNote(file.id, out.note, now)
+        out.release(now)
+        const renamed = name !== out.fileName
+        const summary = `Unsealed the file ${out.fileName} into ${to.sub.name}${renamed ? `, as ${name}` : ''}`
+        const before = { documentId, category: out.category, ...(renamed ? { fileName: out.fileName } : {}) }
+        const after = { folder: to.sub.name, ...(renamed ? { fileName: name } : {}) }
+        recordChange(db, actor, { action: 'files.unseal', entity: 'client_file', entityId: file.id, clientId: file.client_id, summary, before, after }, now)
+      })
+    }
+    try {
+      while (!(await placeNew(working, join(to.sub.path, name), place, recordIt))) {
+        // Taken since the listing: by another PC, or by a file put there outside the app.
+        to.taken.add(foldName(name))
+        name = freeName(own, to.taken)
+      }
+    } catch (err) {
+      // Not placed, or placed and not recorded: the name was given up again, and the working file goes. The document is still sealed.
+      await removeAside(working, place).catch(() => undefined)
+      const left = recording ? await factsOf(join(to.sub.path, name), place).catch(() => null) : null
+      skip(left !== null && sameFile(left, facts) ? plainCopyStaysWords(name, to.sub.name) : recording ? NOT_UNSEALED.notRecorded : notUnsealedWords(err))
+      continue
+    }
+
+    // 4. The file is in the folder and recorded. Its name there is made durable, and only then does the encrypted file go.
+    await within(place.limitMs ?? REACH_LIMIT_MS, () => syncFolder(to.sub.path)).catch(() => undefined)
+    out.discard()
+    to.taken.add(foldName(name))
+    unsealed.push({ id: file.id, fileName: name, subFolder: to.sub.name })
+  }
+  return { unsealed, notUnsealed }
 }
