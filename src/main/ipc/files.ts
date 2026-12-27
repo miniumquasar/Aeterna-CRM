@@ -23,29 +23,52 @@
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import type { FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
+import { join } from 'node:path'
+import type {
+  AddFilesResult,
+  ClientFiles,
+  ClientFolderStatus,
+  FileLocation,
+  FileLocationToConfirm,
+  FileScanSummary,
+  FileTag,
+  FileTagRemoved,
+  FileTagSummary,
+  FilesTagged,
+  MoveFilesResult,
+  OpenFileResult,
+  UpdatedFile
+} from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
-import { requireRole } from '../access/policy'
+import { assertClientAccess, requireRole } from '../access/policy'
 import { thisComputer } from '../app/lease'
 import { registerPersonLinkCheck } from '../auth'
 import { dataPaths, dataRootKind, type DataPaths, type DataRootKind } from '../app/paths'
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { heldWhile } from '../db/gate'
+import { addFiles, type AddDeps } from '../files/add'
+import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
-import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
+import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } from '../files/folders'
+import { listClientFiles } from '../files/listing'
+import { openClientFolder, openFile, showFile, type OpenDeps } from '../files/open'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath, type LocationState } from '../files/location'
 import { scanLocation, type ScanOutcome, type ScanRequest } from '../files/scan'
 import { filesSwitches, requireClientFolders } from '../files/switch'
-import { listTags, removeTag, saveTag } from '../files/tags'
+import { listTags, MAX_FILES_TAGGED, removeTag, saveTag, setTags, taxYearTag } from '../files/tags'
 import { watchLocation, type WatchOptions } from '../files/watch'
 import type { Logger } from '../app/logger'
 import { intervalJob, registerJob, type Job } from '../jobs'
 import { registerClientChangeListener, registerClientDeleteCheck } from '../records/clients'
+import type { DocumentDeps } from '../records/comms/documents'
+import { commsPlatform } from '../records/comms/platform'
+import type { HandlerContext } from './context'
 import { conflict, invalid, UserFacingError } from './errors'
+import { record, requiredId } from './input'
 import { handle } from './registry'
 
 /** The data folder's paths, or null where start-up has not set them. */
@@ -142,6 +165,59 @@ function tokenOf(req: unknown): string | null {
 }
 
 const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
+
+const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
+
+/** Why a client's files can't be worked on from this PC, by where the place stands: what the person can do about it, and never the path, which staff are not told. */
+const NOT_READY_HERE: Record<NotReady, string> = {
+  unset: 'The client folders have no place yet. A partner chooses it in Settings → Client folders.',
+  unconnected: 'This PC isn’t connected to the client folders. A manager or a partner connects it in Settings → Client folders.',
+  unreachable: 'The client folders can’t be reached from this PC just now. Check that the drive is plugged in or the share is on, then try again.',
+  mismatch: 'The folder this PC is connected to isn’t the practice’s client folders. Settings → Client folders says why.'
+}
+
+/** What an action on a client's files needs of this PC: its path to the place, found ready just now, and the app's own data folder. Refused in words while the place is not ready here. */
+async function readyPlace(db: Db): Promise<AddDeps> {
+  const found = await locationState(db, { pcFolder: placePaths()?.pcFolder })
+  if (found.state !== 'ready') throw conflict(NOT_READY_HERE[found.state])
+  // A place is ready only through this PC's own folder, so the data folder's paths are set.
+  return { root: found.path, dataRoot: dataPaths().root }
+}
+
+/** What the documents store needs, for a sealed file: its folders are the app's own, so no place has to be ready. */
+const documentDeps = (): DocumentDeps => ({ documentsRoot: dataPaths().documents, dataRoot: dataPaths().root, platform: commsPlatform() })
+
+/** What opening and showing need. The place is asked for only when a file in a folder is to be reached, and the documents store only for a sealed file. */
+const openDeps = (db: Db): OpenDeps => ({ place: () => readyPlace(db), platform: commsPlatform(), documents: documentDeps })
+
+/** What renaming and moving need. The place is asked for only when a file in a folder is to be reached, and the documents store only for a sealed file. */
+const changeDeps = (db: Db): ChangeDeps => ({ place: () => readyPlace(db), documents: documentDeps })
+
+/**
+ * The client of each file a request names, as the records stand before the
+ * change: who is told afterwards that their files changed. An id that is no
+ * record's, or not a whole number, is left out; what a request may name is
+ * the action's own to check. Every file an action here changes is in a
+ * client's folder (fileFor()), so each has a client.
+ */
+function clientsOf(db: Db, ids: unknown): Map<number, number> {
+  const named = (Array.isArray(ids) ? ids : [ids]).filter((id) => Number.isSafeInteger(id))
+  const rows = db.prepare('SELECT f.id, ff.client_id FROM client_files f JOIN file_folders ff ON ff.id = f.folder_id WHERE f.id IN (SELECT value FROM json_each(?))').all(JSON.stringify(named))
+  return new Map((rows as Array<{ id: number; client_id: number }>).map((row) => [row.id, row.client_id]))
+}
+
+/** The most tax years one request puts on files: the picker offers the year in progress and the six before it. */
+export const MOST_TAX_YEARS = 20
+
+/** The tags a request names by their ids, or none when it names none. */
+function tagIds(value: unknown, field: string): number[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) throw invalid('Choose the tags from the list.', field)
+  return value.map((id) => requiredId(id, field, 'The tag'))
+}
+
+/** Tells open screens that the records of these clients' files changed. */
+const filesChanged = (ctx: HandlerContext, clientIds: readonly number[]): void => ctx.emit('files.changed', { clientIds: [...new Set(clientIds)].sort((a, b) => a - b), at: ctx.now().toISOString() })
 
 /** The job that scans the client folders. */
 export const FILES_SCAN_JOB = 'files.scan'
@@ -526,5 +602,109 @@ export function registerFilesHandlers(): void {
   handle('fileTags.remove', async (req, ctx): Promise<FileTagRemoved> => {
     requireClientFolders()
     return removeTag(ctx.db, ctx.requireActor(), req, ctx.now())
+  })
+
+  // ── A client's files (08 §5.3, §5.4). The rules are src/main/files/listing.ts and the modules beside it. ──
+
+  handle('files.list', async (req, ctx): Promise<ClientFiles> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const clientId = clientIdOf(req)
+    // Whether the person may see the client is settled before the place is looked at.
+    assertClientAccess(ctx.db, actor, clientId)
+    return listClientFiles(ctx.db, actor, clientId, { location: await locationState(ctx.db, { pcFolder: placePaths()?.pcFolder }) })
+  })
+
+  handle('files.add', async (req, ctx): Promise<AddFilesResult> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const body = record(req)
+    // A path a screen sends is never read, looked at or kept: the files come only from the dialog shown here (04_TRD §5.8).
+    if (Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid('Files are added only through the file dialog: choose them there.', 'paths')
+    const target = { clientId: clientIdOf(req), subFolder: body.subFolder }
+    assertClientAccess(ctx.db, actor, target.clientId)
+    const deps = await readyPlace(ctx.db)
+    // An add of no files settles everything that would refuse the request, before the person is asked to choose any.
+    await addFiles(ctx.db, actor, target, [], 'app', deps, ctx.now())
+    const client = ctx.db.prepare('SELECT name FROM clients WHERE id = ?').pluck().get(target.clientId) as string
+    const chosen = await commsPlatform().chooseDocuments(`Add files for ${client}`)
+    if (!chosen) return { added: [], skipped: [], cancelled: true }
+    const result = await addFiles(ctx.db, actor, target, chosen, 'app', deps, ctx.now())
+    if (result.added.length > 0) filesChanged(ctx, [target.clientId])
+    return result
+  })
+
+  handle('files.open', async (req, ctx): Promise<OpenFileResult> => {
+    requireClientFolders()
+    return openFile(ctx.db, ctx.requireActor(), req, openDeps(ctx.db))
+  })
+
+  handle('files.show', async (req, ctx): Promise<void> => {
+    requireClientFolders()
+    await showFile(ctx.db, ctx.requireActor(), req, openDeps(ctx.db))
+  })
+
+  handle('files.openFolder', async (req, ctx): Promise<void> => {
+    requireClientFolders()
+    await openClientFolder(ctx.db, ctx.requireActor(), req, openDeps(ctx.db))
+  })
+
+  handle('files.makeFolder', async (req, ctx): Promise<ClientFolderStatus> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const clientId = clientIdOf(req)
+    assertClientAccess(ctx.db, actor, clientId)
+    const { root } = await readyPlace(ctx.db)
+    // It makes the record where there is none, takes a folder that is there after all, and refuses in words where a pass would record a problem.
+    const folder = await remakeFolder(ctx.db, root, clientId, actor, ctx.now())
+    filesChanged(ctx, [clientId])
+    return { name: folder.folderName, state: 'made', path: join(root, folder.folderName) }
+  })
+
+  handle('files.update', async (req, ctx): Promise<UpdatedFile> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const clients = clientsOf(ctx.db, record(req).id)
+    const updated = await updateFile(ctx.db, actor, req, changeDeps(ctx.db), ctx.now())
+    filesChanged(ctx, [...clients.values()])
+    return updated
+  })
+
+  handle('files.move', async (req, ctx): Promise<MoveFilesResult> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const from = clientsOf(ctx.db, record(req).ids)
+    const result = await moveFiles(ctx.db, actor, req, changeDeps(ctx.db), ctx.now())
+    // Both the client a file left and the one it went to have another list of files now.
+    if (result.moved.length > 0) filesChanged(ctx, result.moved.flatMap((file) => [from.get(file.id) as number, file.clientId]))
+    return result
+  })
+
+  handle('files.tag', async (req, ctx): Promise<FilesTagged> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const body = record(req)
+    // Every file must be of a client the person may see, or nothing is done: setTags() leaves that to its caller.
+    const files = filesNamed(ctx.db, actor, body.ids, MAX_FILES_TAGGED, { none: 'Choose at least one file.', tooMany: `Tags can be changed on ${MAX_FILES_TAGGED} files at a time at most.` })
+    const add = tagIds(body.add, 'add')
+    const remove = tagIds(body.remove, 'remove')
+    const years: unknown = body.taxYears ?? []
+    if (!Array.isArray(years)) throw invalid('Choose the tax years from the list.', 'taxYears')
+    if (years.length > MOST_TAX_YEARS) throw invalid(`Choose at most ${MOST_TAX_YEARS} tax years at a time.`, 'taxYears')
+    // A tax year is turned into its tag first, and made if the list has none for it yet. If the tags then can't be set, the year is not made either.
+    const done = ctx.db.transaction(() => {
+      const yearTags = years.map((year) => taxYearTag(ctx.db, actor, year, ctx.now()).id)
+      return setTags(ctx.db, actor, files.map((file) => file.id), [...add, ...yearTags], remove, ctx.now())
+    })()
+    if (done.put + done.takenOff > 0) filesChanged(ctx, files.map((file) => file.client_id))
+    return done
+  })
+
+  handle('files.forget', async (req, ctx): Promise<void> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const clients = clientsOf(ctx.db, record(req).id)
+    forgetFile(ctx.db, actor, req, ctx.now())
+    filesChanged(ctx, [...clients.values()])
   })
 }

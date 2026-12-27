@@ -3,9 +3,15 @@
  * 08 §5.2; docs/05_Schema.md §6.7.5).
  *
  * One module writes `client_files`. A record goes from present to missing and
- * back and is never deleted; a sealed record is never changed here; a place is
- * held once among a folder's present files, and the table's refusal comes back
- * in plain words. Clients, files and fingerprints are made up.
+ * back and nothing a scan writes deletes it; a sealed record is never changed
+ * by a scan; a place is held once among a folder's present files, and the
+ * table's refusal comes back in plain words.
+ *
+ * P11.34a: what the index writes for a person: a file the app added, a note,
+ * a sealed file's name and note as its stored document has them, and a
+ * missing file's record forgotten, with the tags it carried.
+ *
+ * Clients, files and fingerprints are made up.
  */
 import { describe, expect, it } from 'vitest'
 import { ensureFolderRow } from '@main/files/folders'
@@ -54,8 +60,8 @@ function setUp() {
   /** Seals a record the way sealing will (P11.44): it names the stored document it became. */
   const seal = (id: number): void => {
     const document = db
-      .prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes, added_by) VALUES (?, 'Passport.pdf', 'CL0041/1-passport.pdf.enc', 'identity', 2048, 1)")
-      .run(alder).lastInsertRowid
+      .prepare("INSERT INTO documents (client_id, file_name, rel_path, category, size_bytes, added_by) VALUES (?, 'Passport.pdf', ?, 'identity', 2048, 1)")
+      .run(alder, `CL0041/${id}-passport.pdf.enc`).lastInsertRowid
     db.prepare("UPDATE client_files SET state = 'sealed', document_id = ? WHERE id = ?").run(document, id)
   }
   return { db, index: fileIndex(db), alderFolder, birchFolder, stored, all, seal }
@@ -304,7 +310,7 @@ describe('what a scan writes to a record', () => {
     expect(stored(id).updated_by).toBeNull()
   })
 
-  it('never deletes a record', () => {
+  it('deletes no record, whatever a scan writes', () => {
     const { index, alderFolder, birchFolder, all } = setUp()
     const a = index.insertFound({ folderId: alderFolder, relPath: 'A.pdf' }, FACTS, SHA_A, FOUND)
     const b = index.insertFound({ folderId: alderFolder, relPath: 'B.pdf' }, FACTS, SHA_B, FOUND)
@@ -397,5 +403,171 @@ describe('a place the index refuses', () => {
 
     // No such folder: a mistake in the code that calls, not a place to report.
     expect(() => index.insertFound({ folderId: 9_999, relPath: 'A.pdf' }, FACTS, SHA_A, FOUND)).toThrow(/FOREIGN KEY constraint failed/)
+  })
+})
+
+describe('recording a file the app added', () => {
+  it('writes a present record with where it came from, added by the person the index is opened for', () => {
+    const { db, alderFolder, stored } = setUp()
+    const manager = actorFor('manager')
+
+    const id = fileIndex(db, manager.id).insertAdded({ folderId: alderFolder, relPath: 'General/Engagement letter.pdf' }, FACTS, SHA_A, 'app', FOUND)
+
+    expect(stored(id)).toEqual({
+      id,
+      folder_id: alderFolder,
+      rel_path: 'General/Engagement letter.pdf',
+      file_name: 'Engagement letter.pdf',
+      size_bytes: 48_213,
+      modified_at: '2026-11-02T16:40:12.000Z',
+      os_file_id: '2049:918273',
+      sha256: SHA_A,
+      state: 'present',
+      missing_since: null,
+      source: 'app',
+      document_id: null,
+      note: null,
+      added_by: manager.id,
+      last_seen_at: at(FOUND),
+      created_at: at(FOUND),
+      updated_at: at(FOUND),
+      created_by: manager.id,
+      updated_by: manager.id
+    })
+  })
+
+  it('keeps where a file came from when nobody added it: one the app saved by itself', () => {
+    const { index, alderFolder, stored } = setUp()
+
+    const id = index.insertAdded({ folderId: alderFolder, relPath: 'Incoming/Statement.pdf' }, { size: 10, modifiedAt: null, fileId: null }, null, 'email', FOUND)
+
+    expect(stored(id)).toMatchObject({ source: 'email', added_by: null, created_by: null, sha256: null, os_file_id: null })
+  })
+
+  it('refuses a place a present record of the folder holds, as it does for a file a scan found', () => {
+    const { index, alderFolder, all } = setUp()
+    index.insertFound({ folderId: alderFolder, relPath: 'General/Letter.pdf' }, FACTS, SHA_A, FOUND)
+
+    expect(() => index.insertAdded({ folderId: alderFolder, relPath: 'General/Letter.pdf' }, FACTS, SHA_B, 'app', LATER)).toThrow(IndexRefusal)
+    expect(all()).toHaveLength(1)
+  })
+})
+
+describe('a note on a file', () => {
+  it('is set on a present and on a missing file, and says who set it and when', () => {
+    const { db, index, alderFolder, stored } = setUp()
+    const partner = actorFor('partner')
+    const present = index.insertFound({ folderId: alderFolder, relPath: 'A.pdf' }, FACTS, SHA_A, FOUND)
+    const gone = index.insertFound({ folderId: alderFolder, relPath: 'B.pdf' }, FACTS, SHA_B, FOUND)
+    index.markMissing(gone, LATER)
+    const mine = fileIndex(db, partner.id)
+
+    expect(mine.setNote(present, 'Signed copy', LATER_STILL)).toBe(true)
+    expect(mine.setNote(gone, 'Asked the client for another', LATER_STILL)).toBe(true)
+
+    expect(stored(present)).toMatchObject({ note: 'Signed copy', updated_at: at(LATER_STILL), updated_by: partner.id, state: 'present' })
+    expect(stored(gone)).toMatchObject({ note: 'Asked the client for another', updated_at: at(LATER_STILL), updated_by: partner.id, state: 'missing', missing_since: at(LATER) })
+  })
+
+  it('is taken off with null, and changes nothing else of the record', () => {
+    const { index, alderFolder, stored } = setUp()
+    const id = index.insertFound({ folderId: alderFolder, relPath: 'A.pdf' }, FACTS, SHA_A, FOUND)
+    index.setNote(id, 'Draft', LATER)
+    const before = stored(id)
+
+    expect(index.setNote(id, null, LATER_STILL)).toBe(true)
+
+    expect(stored(id)).toEqual({ ...before, note: null, updated_at: at(LATER_STILL) })
+  })
+
+  it('is not set on a sealed file, whose note is its stored document’s, nor on a record that isn’t there', () => {
+    const { index, alderFolder, stored, seal } = setUp()
+    const id = index.insertFound({ folderId: alderFolder, relPath: 'Passport.pdf' }, FACTS, SHA_A, FOUND)
+    seal(id)
+    const before = stored(id)
+
+    expect(index.setNote(id, 'A note', LATER)).toBe(false)
+    expect(index.setNote(9_999, 'A note', LATER)).toBe(false)
+    expect(stored(id)).toEqual(before)
+  })
+})
+
+describe('a sealed file’s name and note', () => {
+  it('follow its stored document’s: the name changes, the folders of its place stay', () => {
+    const { db, index, alderFolder, stored, seal } = setUp()
+    const partner = actorFor('partner')
+    const deep = index.insertFound({ folderId: alderFolder, relPath: 'General/ID/Passport.pdf' }, FACTS, SHA_A, FOUND)
+    const top = index.insertFound({ folderId: alderFolder, relPath: 'Licence.pdf' }, FACTS, SHA_B, FOUND)
+    seal(deep)
+    seal(top)
+
+    expect(fileIndex(db, partner.id).followDocument(deep, 'Passport of the director.pdf', 'Certified copy', LATER)).toBe(true)
+    expect(index.followDocument(top, 'Driving licence.pdf', null, LATER)).toBe(true)
+
+    expect(stored(deep)).toMatchObject({ file_name: 'Passport of the director.pdf', rel_path: 'General/ID/Passport of the director.pdf', note: 'Certified copy', state: 'sealed', updated_at: at(LATER), updated_by: partner.id })
+    expect(stored(top)).toMatchObject({ file_name: 'Driving licence.pdf', rel_path: 'Driving licence.pdf', note: null, state: 'sealed' })
+  })
+
+  it('are not changed this way for a present or a missing file', () => {
+    const { index, alderFolder, stored } = setUp()
+    const present = index.insertFound({ folderId: alderFolder, relPath: 'A.pdf' }, FACTS, SHA_A, FOUND)
+    const gone = index.insertFound({ folderId: alderFolder, relPath: 'B.pdf' }, FACTS, SHA_B, FOUND)
+    index.markMissing(gone, LATER)
+    const before = [stored(present), stored(gone)]
+
+    expect(index.followDocument(present, 'Other.pdf', 'A note', LATER_STILL)).toBe(false)
+    expect(index.followDocument(gone, 'Other.pdf', 'A note', LATER_STILL)).toBe(false)
+    expect([stored(present), stored(gone)]).toEqual(before)
+  })
+
+  it('refuses a name the table can’t hold, in plain words, and changes nothing', () => {
+    const { index, alderFolder, stored, seal } = setUp()
+    const id = index.insertFound({ folderId: alderFolder, relPath: 'Passport.pdf' }, FACTS, SHA_A, FOUND)
+    seal(id)
+    const before = stored(id)
+
+    for (const name of ['ID/Passport.pdf', '   ']) {
+      expect(() => index.followDocument(id, name, null, LATER)).toThrow(IndexRefusal)
+    }
+    expect(stored(id)).toEqual(before)
+  })
+})
+
+describe('forgetting a missing file’s record', () => {
+  it('removes the record and the tags it carried, and nothing of any other file', () => {
+    const { db, index, alderFolder, all } = setUp()
+    const gone = index.insertFound({ folderId: alderFolder, relPath: 'Old letter.pdf' }, FACTS, SHA_A, FOUND)
+    const kept = index.insertFound({ folderId: alderFolder, relPath: 'Accounts 2026.pdf' }, FACTS, SHA_B, FOUND)
+    index.markMissing(gone, LATER)
+    const vat = Number(db.prepare("SELECT id FROM file_tags WHERE name = 'VAT'").pluck().get())
+    const tag = db.prepare('INSERT INTO client_file_tags (file_id, tag_id, created_at) VALUES (?, ?, ?)')
+    tag.run(gone, vat, at(LATER))
+    tag.run(kept, vat, at(LATER))
+
+    expect(index.forget(gone)).toBe(true)
+
+    expect(all().map((row) => row.id)).toEqual([kept])
+    expect(db.prepare('SELECT file_id FROM client_file_tags').pluck().all()).toEqual([kept])
+    // The tag itself is the practice's, and stays.
+    expect(db.prepare('SELECT count(*) FROM file_tags WHERE id = ?').pluck().get(vat)).toBe(1)
+  })
+
+  it('forgets nothing that is there: not a present file, not a sealed one, and not twice', () => {
+    const { index, alderFolder, all, seal } = setUp()
+    const present = index.insertFound({ folderId: alderFolder, relPath: 'A.pdf' }, FACTS, SHA_A, FOUND)
+    const sealed = index.insertFound({ folderId: alderFolder, relPath: 'Passport.pdf' }, FACTS, SHA_B, FOUND)
+    const gone = index.insertFound({ folderId: alderFolder, relPath: 'C.pdf' }, FACTS, null, FOUND)
+    seal(sealed)
+    index.markMissing(gone, LATER)
+
+    expect(index.forget(present)).toBe(false)
+    expect(index.forget(sealed)).toBe(false)
+    expect(index.forget(gone)).toBe(true)
+    expect(index.forget(gone)).toBe(false)
+
+    expect(all().map((row) => [row.id, row.state])).toEqual([
+      [present, 'present'],
+      [sealed, 'sealed']
+    ])
   })
 })
