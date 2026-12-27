@@ -23,7 +23,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import type { FileLocation, FileLocationToConfirm, FileScanSummary, FileTag } from '@shared/contracts/files'
+import type { FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -40,7 +40,7 @@ import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/f
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath, type LocationState } from '../files/location'
 import { scanLocation, type ScanOutcome, type ScanRequest } from '../files/scan'
 import { filesSwitches, requireClientFolders } from '../files/switch'
-import { listTags } from '../files/tags'
+import { listTags, removeTag, saveTag } from '../files/tags'
 import { watchLocation, type WatchOptions } from '../files/watch'
 import type { Logger } from '../app/logger'
 import { intervalJob, registerJob, type Job } from '../jobs'
@@ -516,5 +516,15 @@ export function registerFilesHandlers(): void {
   handle('fileTags.list', async (_req, ctx): Promise<FileTag[]> => {
     requireClientFolders()
     return listTags(ctx.db, ctx.requireActor())
+  })
+
+  handle('fileTags.save', async (req, ctx): Promise<FileTagSummary> => {
+    requireClientFolders()
+    return saveTag(ctx.db, ctx.requireActor(), req, ctx.now())
+  })
+
+  handle('fileTags.remove', async (req, ctx): Promise<FileTagRemoved> => {
+    requireClientFolders()
+    return removeTag(ctx.db, ctx.requireActor(), req, ctx.now())
   })
 }

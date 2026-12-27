@@ -193,6 +193,20 @@ export interface FilesContract {
    * may see: a member of staff's are their own clients' alone.
    */
   'fileTags.list': ChannelSpec<void, FileTag[]>
+  /**
+   * Adds a tag to the practice's list (no `id`) or changes one: its name,
+   * its colour, the tag it sits under (08 §5.3). Anyone signed in may. What
+   * a request leaves out stays as it is. A ready-made tag keeps its name and
+   * its place: only its colour changes. It names no client and no file.
+   */
+  'fileTags.save': ChannelSpec<SaveFileTagInput, FileTagSummary>
+  /**
+   * A manager or a partner removes one of the practice's own tags from the
+   * list, and with it the tag from every file that carried it: the answer
+   * says how many. No file is touched. A ready-made tag, and a tag with tags
+   * under it, stay.
+   */
+  'fileTags.remove': ChannelSpec<{ id: number }, FileTagRemoved>
 }
 
 export const filesChannels = {
@@ -201,5 +215,7 @@ export const filesChannels = {
   'fileLocation.connect': { kind: 'write' },
   'fileLocation.open': { kind: 'read' },
   'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false },
-  'fileTags.list': { kind: 'read' }
+  'fileTags.list': { kind: 'read' },
+  'fileTags.save': { kind: 'write' },
+  'fileTags.remove': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>
