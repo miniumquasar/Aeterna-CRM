@@ -34,6 +34,7 @@ import type {
   FileTag,
   FileTagRemoved,
   FileTagSummary,
+  FilesTagged,
   MoveFilesResult,
   OpenFileResult,
   UpdatedFile
@@ -49,7 +50,7 @@ import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { heldWhile } from '../db/gate'
 import { addFiles, type AddDeps } from '../files/add'
-import { moveFiles, updateFile, type ChangeDeps } from '../files/change'
+import { filesNamed, moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } from '../files/folders'
@@ -58,7 +59,7 @@ import { openClientFolder, openFile, showFile, type OpenDeps } from '../files/op
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath, type LocationState } from '../files/location'
 import { scanLocation, type ScanOutcome, type ScanRequest } from '../files/scan'
 import { filesSwitches, requireClientFolders } from '../files/switch'
-import { listTags, removeTag, saveTag } from '../files/tags'
+import { listTags, MAX_FILES_TAGGED, removeTag, saveTag, setTags, taxYearTag } from '../files/tags'
 import { watchLocation, type WatchOptions } from '../files/watch'
 import type { Logger } from '../app/logger'
 import { intervalJob, registerJob, type Job } from '../jobs'
@@ -203,6 +204,16 @@ function clientsOf(db: Db, ids: unknown): Map<number, number> {
   const named = (Array.isArray(ids) ? ids : [ids]).filter((id) => Number.isSafeInteger(id))
   const rows = db.prepare('SELECT f.id, ff.client_id FROM client_files f JOIN file_folders ff ON ff.id = f.folder_id WHERE f.id IN (SELECT value FROM json_each(?))').all(JSON.stringify(named))
   return new Map((rows as Array<{ id: number; client_id: number }>).map((row) => [row.id, row.client_id]))
+}
+
+/** The most tax years one request puts on files: the picker offers the year in progress and the six before it. */
+export const MOST_TAX_YEARS = 20
+
+/** The tags a request names by their ids, or none when it names none. */
+function tagIds(value: unknown, field: string): number[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) throw invalid('Choose the tags from the list.', field)
+  return value.map((id) => requiredId(id, field, 'The tag'))
 }
 
 /** Tells open screens that the records of these clients' files changed. */
@@ -667,5 +678,25 @@ export function registerFilesHandlers(): void {
     // Both the client a file left and the one it went to have another list of files now.
     if (result.moved.length > 0) filesChanged(ctx, result.moved.flatMap((file) => [from.get(file.id) as number, file.clientId]))
     return result
+  })
+
+  handle('files.tag', async (req, ctx): Promise<FilesTagged> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const body = record(req)
+    // Every file must be of a client the person may see, or nothing is done: setTags() leaves that to its caller.
+    const files = filesNamed(ctx.db, actor, body.ids, MAX_FILES_TAGGED, { none: 'Choose at least one file.', tooMany: `Tags can be changed on ${MAX_FILES_TAGGED} files at a time at most.` })
+    const add = tagIds(body.add, 'add')
+    const remove = tagIds(body.remove, 'remove')
+    const years: unknown = body.taxYears ?? []
+    if (!Array.isArray(years)) throw invalid('Choose the tax years from the list.', 'taxYears')
+    if (years.length > MOST_TAX_YEARS) throw invalid(`Choose at most ${MOST_TAX_YEARS} tax years at a time.`, 'taxYears')
+    // A tax year is turned into its tag first, and made if the list has none for it yet. If the tags then can't be set, the year is not made either.
+    const done = ctx.db.transaction(() => {
+      const yearTags = years.map((year) => taxYearTag(ctx.db, actor, year, ctx.now()).id)
+      return setTags(ctx.db, actor, files.map((file) => file.id), [...add, ...yearTags], remove, ctx.now())
+    })()
+    if (done.put + done.takenOff > 0) filesChanged(ctx, files.map((file) => file.client_id))
+    return done
   })
 }

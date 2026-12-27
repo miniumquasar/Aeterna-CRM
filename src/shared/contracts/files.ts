@@ -332,6 +332,16 @@ export interface MoveFilesResult {
   notMoved: FileNotMoved[]
 }
 
+/** What a change of tags on files did. A tag that was already on a file, or not on it, counts for nothing. */
+export interface FilesTagged {
+  /** How many files it was asked of. */
+  files: number
+  /** How many times a tag was put on a file. */
+  put: number
+  /** How many times a tag was taken off a file. */
+  takenOff: number
+}
+
 /** What opening a file came to. */
 export interface OpenFileResult {
   /** True when the file was shown in its folder instead of opened: its type is not one the app opens, or it is a Mac alias. */
@@ -443,6 +453,15 @@ export interface FilesContract {
    * can't be moved is listed with why, and the rest carry on.
    */
   'files.move': ChannelSpec<{ ids: number[]; subFolder: string; clientId?: number | null }, MoveFilesResult>
+  /**
+   * Puts tags on files and takes tags off them, in one go: at most 500
+   * files, present, missing or sealed alike. `taxYears` names tax years
+   * ('2026-27') to put on as well; each is turned into its tag, which is made
+   * if the list has none for that year yet. All of it is done or none of it:
+   * a file of a client the person may not see, an unknown file or tag, or a
+   * tag that is a heading refuses the whole request.
+   */
+  'files.tag': ChannelSpec<{ ids: number[]; add?: number[] | null; remove?: number[] | null; taxYears?: string[] | null }, FilesTagged>
 }
 
 export const filesChannels = {
@@ -461,5 +480,6 @@ export const filesChannels = {
   'files.openFolder': { kind: 'read' },
   'files.makeFolder': { kind: 'write' },
   'files.update': { kind: 'write' },
-  'files.move': { kind: 'write' }
+  'files.move': { kind: 'write' },
+  'files.tag': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>

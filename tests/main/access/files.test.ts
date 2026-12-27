@@ -22,7 +22,9 @@
  * client; what opens a file is a stand-in. `files.makeFolder` (P11.38a)
  * names a client, and makes its folder in the scratch place. `files.update`
  * and `files.move` (P11.41) name files by their records; a move may name
- * another client, whom the person must be let see as well.
+ * another client, whom the person must be let see as well. `files.tag`
+ * (P11.42) names files by their records and tags by theirs, and needs no
+ * file on a disk.
  *
  * The tags' records are written as the scan and setTags() write them, and
  * need no file on a disk. The channels that name a client's files work on a
@@ -132,12 +134,14 @@ function tagAt(tags: readonly FileTag[], ...path: string[]): FileTag {
   return found as FileTag
 }
 
+/** A ready-made tag's id, by its name. */
+const tagId = (db: Db, name: string): number => Number(db.prepare('SELECT id FROM file_tags WHERE name = ?').pluck().get(name))
+
 /** Two of the client's files tagged VAT, and one of the outsider's own client's tagged Email. */
 function tagSomeFiles(kit: ScopeKit): void {
   const partner = actorFor('partner')
-  const tagId = (name: string): number => Number(kit.db.prepare('SELECT id FROM file_tags WHERE name = ?').pluck().get(name))
-  setTags(kit.db, partner, [fileOf(kit.db, kit.clientId, 'VAT return Q3.pdf'), fileOf(kit.db, kit.clientId, 'VAT return Q4.pdf')], [tagId('VAT')], [], kit.now())
-  setTags(kit.db, partner, [fileOf(kit.db, kit.outsiderClientId, 'Engagement letter.pdf')], [tagId('Email')], [], kit.now())
+  setTags(kit.db, partner, [fileOf(kit.db, kit.clientId, 'VAT return Q3.pdf'), fileOf(kit.db, kit.clientId, 'VAT return Q4.pdf')], [tagId(kit.db, 'VAT')], [], kit.now())
+  setTags(kit.db, partner, [fileOf(kit.db, kit.outsiderClientId, 'Engagement letter.pdf')], [tagId(kit.db, 'Email')], [], kit.now())
 }
 
 proveClientScoping({
@@ -199,6 +203,10 @@ proveClientScoping({
   },
   'files.move': {
     arrange: async (kit) => ({ ids: [diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')], subFolder: 'General' }),
+    shows: 'refused'
+  },
+  'files.tag': {
+    arrange: (kit) => ({ ids: [fileOf(kit.db, kit.clientId, 'VAT return Q3.pdf')], add: [tagId(kit.db, 'VAT')], taxYears: ['2026-27'] }),
     shows: 'refused'
   }
 })
