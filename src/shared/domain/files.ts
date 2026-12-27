@@ -1,16 +1,24 @@
 /**
  * The files domain's vocabularies, for both processes (block 11B; OD-147;
  * docs/08_Client_Files_Messages_Onboarding.md §5; docs/05_Schema.md §6.7.4 to
- * §6.7.6): whose folder a folder is, the state of a file in the index, where
- * a file came from, and why a scan ran. Each list is the value list of a
- * column, and tests/main/schema-enums.test.ts holds it equal to the column's
- * CHECK, which the migration writes out for itself (1301_client_files).
+ * §6.7.8): whose folder a folder is, the state of a file in the index, where
+ * a file came from, why a scan ran, and a tag's kind and colour. Each list is
+ * the value list of a column, and tests/main/schema-enums.test.ts holds it
+ * equal to the column's CHECK, which the migration writes out for itself
+ * (1301_client_files, 1302_file_tags).
  * Pure, with no channels: the request and response shapes and the channels
  * are the contract's (src/shared/contracts/files.ts).
+ *
+ * The tax years offered as tags are worked out here too (taxYearsOffered()),
+ * so that the screen that offers them and the main process that makes their
+ * tags agree on which they are.
  *
  * It also holds the words both processes use for one thing, so that they are
  * written once (tests/shared/duplicate-messages.test.ts): FILE_LOCATION_STEPS.
  */
+
+import type { CivilDate } from './dates'
+import { taxYearEndingIn, taxYearEndYear, taxYearOf } from './deadlines'
 
 // ── The place ──────────────────────────────────────────────────────────────
 
@@ -90,4 +98,77 @@ export const FILE_SCAN_CAUSE_LABELS: Record<FileScanCause, string> = {
   hourly: 'Hourly check',
   manual: 'Scan now',
   change: 'A change in a folder'
+}
+
+// ── A tag ────────────────────────────────────────────────────────────────
+
+/**
+ * `file_tags.kind`:
+ *   custom    a tag the practice made: it can be renamed, moved and removed
+ *   category  ready-made: Category, and the kinds of document under it
+ *   tax_year  ready-made: Tax year, and each year under it
+ *   source    ready-made: Source, and where a file came from under it
+ * A ready-made tag keeps its name, its kind and its parent; only its colour changes.
+ */
+export const FILE_TAG_KINDS = ['custom', 'category', 'tax_year', 'source'] as const
+export type FileTagKind = (typeof FILE_TAG_KINDS)[number]
+
+export const FILE_TAG_KIND_LABELS: Record<FileTagKind, string> = {
+  custom: 'Made by the practice',
+  category: 'Category',
+  tax_year: 'Tax year',
+  source: 'Source'
+}
+
+/**
+ * `file_tags.colour`: the design system's six tones (docs/03_UI_Spec.md §2.7;
+ * the renderer's `Tone`), so a tag reads in every colour theme, in Day and in
+ * Night. A tag is always drawn with its name, never told by its colour alone.
+ */
+export const FILE_TAG_COLOURS = ['neutral', 'accent', 'success', 'warning', 'danger', 'info'] as const
+export type FileTagColour = (typeof FILE_TAG_COLOURS)[number]
+
+/**
+ * What a person reads beside each colour when choosing one. `accent` is the
+ * colour theme's own colour, so it has no fixed name; the other four keep
+ * their family in every theme, though a theme may move one a little (blue
+ * towards teal where the theme itself is blue: docs/03_UI_Spec.md §2.5).
+ */
+export const FILE_TAG_COLOUR_LABELS: Record<FileTagColour, string> = {
+  neutral: 'Grey',
+  accent: 'Theme colour',
+  success: 'Green',
+  warning: 'Amber',
+  danger: 'Red',
+  info: 'Blue'
+}
+
+// ── Tax years as tags ─────────────────────────────────────────────────────
+
+/** How many tax years are offered before the one in progress. */
+export const TAX_YEARS_OFFERED_BEFORE = 6
+
+/**
+ * The tax years offered ready-made as tags (08 §5.3): the one in progress on
+ * `today`, a date in the practice's time zone, and the six before it, newest
+ * first, each as its label ('2026-27'). A tax year starts on 6 April.
+ */
+export function taxYearsOffered(today: CivilDate): string[] {
+  const end = taxYearEndYear(taxYearOf(today)) as number
+  return Array.from({ length: TAX_YEARS_OFFERED_BEFORE + 1 }, (_, back) => taxYearEndingIn(end - back))
+}
+
+/** The first and last tax years a tag may name, by the year each ends in: a guard against a mistyped year, not a rule of tax. */
+const FIRST_TAX_YEAR_END = 1991
+const LAST_TAX_YEAR_END = 2100
+
+/**
+ * True for a tax year as a tag names it: 'YYYY-YY' with the second year the
+ * one after the first ('2025-26', never '2025-27', '25-26' or '2025/26'),
+ * from 1990-91 to 2099-00.
+ */
+export function isTaxYearLabel(label: unknown): label is string {
+  if (typeof label !== 'string') return false
+  const end = taxYearEndYear(label)
+  return end !== null && end >= FIRST_TAX_YEAR_END && end <= LAST_TAX_YEAR_END
 }

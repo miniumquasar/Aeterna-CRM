@@ -36,8 +36,13 @@ export const DICTIONARY_DOMAINS: readonly DictionaryDomain[] = [
 export type ClientLink =
   /** A column holding the client's id. */
   | { kind: 'column'; column: string }
-  /** A column pointing at a parent table that holds the client's id. */
-  | { kind: 'via'; column: string; table: string; key: string; clientColumn: string }
+  /**
+   * A column pointing at a parent table. The parent's `clientColumn` holds the
+   * client's id; or, with `through`, it names the row of a third table that
+   * holds it (a tag on a file: the file's record names its folder, and the
+   * folder its client).
+   */
+  | { kind: 'via'; column: string; table: string; key: string; clientColumn: string; through?: { table: string; key: string; clientColumn: string } }
 
 /**
  * Who sees a table on the Data explorer: 'everyone' (staff limited to their
@@ -157,6 +162,17 @@ export const DICTIONARY_TABLES: readonly TableSpec[] = [
       pc_name: 'Computer', started_by: 'Started by'
     },
     description: 'Each scan of the client folders: why it ran, when, what it found, whether it finished, and why it stopped if it did not. It names no client, file or path.'
+  },
+  {
+    table: 'file_tags', label: 'File tags', domain: 'communications', grain: 'tag', browse: 'everyone', orderBy: 'name',
+    labels: { ...BY, name: 'Tag', colour: 'Colour', parent_id: 'Under (tag)', kind: 'Kind' },
+    description: 'The practice’s tags for files, one list for every client: a name, a colour and the tag it sits under. Category, Tax year and Source, with the tags under them, are ready-made.'
+  },
+  {
+    table: 'client_file_tags', label: 'Tags on files', domain: 'communications', grain: 'tag on a file', browse: 'everyone', orderBy: 'file_id',
+    client: { kind: 'via', column: 'file_id', table: 'client_files', key: 'id', clientColumn: 'folder_id', through: { table: 'file_folders', key: 'id', clientColumn: 'client_id' } },
+    labels: { file_id: 'File', tag_id: 'Tag', created_at: 'Tagged', created_by: 'Tagged by' },
+    description: 'Which file carries which tag. Removing a tag removes its rows here and never a file, and a file’s rows go with its record.'
   },
 
   // ── References and access ────────────────────────────────────────────────

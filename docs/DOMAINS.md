@@ -410,6 +410,10 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   folders named only; the jobs `files.scan` (45 seconds after start-up, then hourly) and `files.watch` (after a change, on a local disk; `watch.ts`), registered only with the switch on; and Scan now,
   the channel `files.scanNow` with its button in Settings → Client folders, which stays open while the app is read-only (`01_PRD.md` §6.3). No channel asks for a folder (P11.38a) or lists a file
   (P11.33 onward) yet, so with the switch on the index fills and no screen shows it but the last scan's counts.
+  Then tags (P11.29 to P11.32): migration `1302_file_tags`, with the tables `file_tags` and `client_file_tags`, the sixteen ready-made tags it seeds (Category with the ten sub-folders, Tax year, Source with Email, WhatsApp and Scan), their dictionary entries and the kinds and colours in
+  `src/shared/domain/files.ts`; the one module that writes the two tables (`src/main/files/tags.ts`): the list as a tree with the files that carry each tag counted among the clients the person may see (`listTags()`), a tag added or changed (`saveTag()`), removed by a manager or a partner (`removeTag()`),
+  put on files or taken off them (`setTags()`), and a tax year's tag made the first time it is used (`taxYearTag()`, with `taxYearsOffered()` for the years a screen offers); and the channels `fileTags.list` (client-scoped by its counts), `fileTags.save` and `fileTags.remove`. Nothing puts a tag on a file through a channel yet (`files.tag`, P11.42),
+  and no screen shows a tag (the Files tab, P11.49, and the tag picker, P11.51). The Data explorer follows a client link through two tables for `client_file_tags` (`ClientLink`'s `through`, in the import domain's dictionary and explorer, P11.29a).
 - **Owns:** `src/shared/contracts/files.ts`, `src/shared/domain/files.ts`, `src/shared/files-and-messages.ts`
   (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts`, migrations `1300`–`1399`
   (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's

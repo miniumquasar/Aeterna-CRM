@@ -5,8 +5,9 @@
  * who may see what, mask and seal what they must, search and sort.
  */
 import { describe, expect, it } from 'vitest'
-import { DICTIONARY_DOMAINS, DICTIONARY_TABLES, columnLabel, columnTreatment, maskValue, tableWords } from '@shared/contracts/import-dictionary'
-import { catalogue, readRegister } from '@main/import/explorer'
+import { DICTIONARY_DOMAINS, DICTIONARY_TABLES, columnLabel, columnTreatment, maskValue, tableWords, type TableSpec } from '@shared/contracts/import-dictionary'
+import type { Actor } from '@shared/domain/roles'
+import { catalogue, clientScope, readRegister } from '@main/import/explorer'
 import { addClient, createTestDb } from '../../helpers/db'
 import { manager, partner, staff } from './helpers'
 
@@ -38,6 +39,8 @@ describe('the data dictionary', () => {
       if (link?.kind === 'via') {
         expect(have.has(link.column)).toBe(true)
         expect(cols(link.table).has(link.key) && cols(link.table).has(link.clientColumn)).toBe(true)
+        const far = link.through
+        if (far) expect(cols(far.table).has(far.key) && cols(far.table).has(far.clientColumn), `${t.table} through`).toBe(true)
       }
     }
     for (const d of DICTIONARY_DOMAINS) expect(DICTIONARY_TABLES.some((t) => t.domain === d.key), d.key).toBe(true)
@@ -164,5 +167,58 @@ describe('the explorer', () => {
     expect(() => readRegister(db, staff, { table: 'clients', clientId: b })).toThrow(/assigned to you/)
     expect(() => readRegister(db, partner, { table: 'credential_secrets' })).toThrow(/isn’t available/)
     expect(() => readRegister(db, partner, { table: 'sqlite_master' })).toThrow(/isn’t available/)
+  })
+
+  it('follows a client link through two tables: a row on a file is its folder’s client’s', () => {
+    const { db } = createTestDb()
+    const alder = addClient(db, { name: 'Alder Ltd', assignedTo: 3 })
+    const birch = addClient(db, { name: 'Birch Ltd', assignedTo: 2 })
+    const folder = (clientId: number | null, name: string): number =>
+      Number(db.prepare('INSERT INTO file_folders (kind, client_id, folder_name) VALUES (?, ?, ?)').run(clientId === null ? 'enquiry' : 'client', clientId, name).lastInsertRowid)
+    const file = (folderId: number, name: string): number =>
+      Number(db.prepare('INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes) VALUES (?, ?, ?, 1)').run(folderId, name, name).lastInsertRowid)
+    // The enquiry's folder first, so that no folder has its client's id: a scope that took a folder's id for a client's would show.
+    const nobodys = folder(null, 'Enquiry 0001')
+    const alders = folder(alder, 'TC0001 Alder Ltd')
+    const birches = folder(birch, 'TC0002 Birch Ltd')
+    expect([alders === alder, birches === birch]).toEqual([false, false])
+    // No described table has such a link yet, so the rows are a made-up table's, kept by this connection alone.
+    db.exec('CREATE TEMP TABLE file_marks (file_id INTEGER NOT NULL, mark TEXT NOT NULL)')
+    const mark = db.prepare('INSERT INTO file_marks (file_id, mark) VALUES (?, ?)')
+    mark.run(file(alders, 'accounts.pdf'), 'alder accounts')
+    mark.run(file(alders, 'return.pdf'), 'alder return')
+    mark.run(file(birches, 'accounts.pdf'), 'birch accounts')
+    mark.run(file(nobodys, 'letter.pdf'), 'an enquiry’s letter')
+    const marks: TableSpec = {
+      table: 'file_marks', label: 'Marks on files', domain: 'communications', grain: 'mark on a file', browse: 'everyone', description: 'A made-up table whose rows belong to a client through a file and its folder.',
+      client: { kind: 'via', column: 'file_id', table: 'client_files', key: 'id', clientColumn: 'folder_id', through: { table: 'file_folders', key: 'id', clientColumn: 'client_id' } }
+    }
+    const seen = (actor: Actor, clientId: number | null = null): unknown[] => {
+      const scope = clientScope(marks, actor, clientId)
+      if (scope === null) throw new Error('The made-up table has a client link, so it has a scope.')
+      return db.prepare(`SELECT mark FROM file_marks t${scope.sql ? ` WHERE ${scope.sql}` : ''} ORDER BY mark`).pluck().all(...scope.params)
+    }
+    expect(seen(partner)).toEqual(['alder accounts', 'alder return', 'an enquiry’s letter', 'birch accounts'])
+    expect(seen(manager)).toHaveLength(4)
+    // Staff (id 3) have Alder alone: never Birch's row, and never a row in a folder that is no client's.
+    expect(seen(staff)).toEqual(['alder accounts', 'alder return'])
+    expect(seen(partner, birch)).toEqual(['birch accounts'])
+    expect(seen(partner, alder)).toEqual(['alder accounts', 'alder return'])
+    expect(seen(staff, alder)).toEqual(['alder accounts', 'alder return'])
+    // Both conditions hold together: one client's rows, and only if that client is theirs.
+    expect(seen(staff, birch)).toEqual([])
+  })
+
+  it('reads a link through one table as before', () => {
+    const years = DICTIONARY_TABLES.find((t) => t.table === 'payroll_scheme_years') as TableSpec
+    expect(years.client).toEqual({ kind: 'via', column: 'scheme_id', table: 'payroll_schemes', key: 'id', clientColumn: 'client_id' })
+    expect(clientScope(years, staff, null)).toEqual({
+      sql: 't."scheme_id" IN (SELECT "id" FROM "payroll_schemes" WHERE "client_id" IN (SELECT id FROM clients WHERE assigned_to = ?))',
+      params: [3]
+    })
+    expect(clientScope(years, partner, 7)).toEqual({ sql: 't."scheme_id" IN (SELECT "id" FROM "payroll_schemes" WHERE "client_id" IN (?))', params: [7] })
+    expect(clientScope(years, partner, null)).toEqual({ sql: '', params: [] })
+    // A table with no client link has no rows of one client's.
+    expect(clientScope(DICTIONARY_TABLES.find((t) => t.table === 'email_templates') as TableSpec, partner, 7)).toBeNull()
   })
 })

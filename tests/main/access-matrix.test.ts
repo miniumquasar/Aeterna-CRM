@@ -406,6 +406,8 @@ const ACCESS = {
   'fileLocation.connect': 'no client data', // a manager or a partner points this PC at the place, in the same dialog
   'fileLocation.open': 'no client data', // opens the place's own folder; its folder names are the clients', so staff are refused it
   'files.scanNow': 'no client data', // scans the client folders from this PC; the answer is the run's counts, and names no client, file or path
+  'fileTags.save': 'no client data', // adds or changes a tag of the practice's own list, the same for every client; it names no client and no file
+  'fileTags.remove': 'no client data', // a manager or a partner takes a tag out of that list; the answer is how many files carried it, over every client
 } as const satisfies Partial<Record<Channel, ChannelAccess>>
 
 /**

@@ -16,7 +16,7 @@
  * says so in its answer. The channels arrive task by task (docs/06_Plan.md,
  * block 11B); this file starts with the first.
  */
-import type { FileScanCause } from '../domain/files'
+import type { FileScanCause, FileTagColour, FileTagKind } from '../domain/files'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 
 /**
@@ -112,6 +112,48 @@ export interface ConnectFileLocationInput {
   token?: string
 }
 
+/** A tag of the practice's list for files (`file_tags`): one list, the same for every client (08 §5.3). */
+export interface FileTagSummary {
+  id: number
+  name: string
+  /** One of the design system's six tones. A tag is drawn with its name, never told by its colour alone. */
+  colour: FileTagColour
+  /** Anything but `custom` is ready-made: it keeps its name and its place, and only its colour changes. */
+  kind: FileTagKind
+  /** The tag it sits under, or null at the top of the list. */
+  parentId: number | null
+}
+
+/** A tag as the list gives it, with the tags under it in the order they are shown. */
+export interface FileTag extends FileTagSummary {
+  /** True for Category, Tax year and Source themselves: a heading for the tags under it, never put on a file. */
+  heading: boolean
+  /** How many files carry it, among the files of the clients the person may see. */
+  files: number
+  children: FileTag[]
+}
+
+/**
+ * Adding a tag (no `id`: a name is needed) or changing one (what is left out
+ * stays as it is). A tag sits at most three levels deep, and never under
+ * itself or under a tag of its own.
+ */
+export interface SaveFileTagInput {
+  id?: number
+  /** 1 to 60 characters, and no other tag under the same parent has it, however its letters are written. */
+  name?: string
+  colour?: FileTagColour
+  /** The tag to put it under; null for the top of the list. */
+  parentId?: number | null
+}
+
+/** A tag removed from the practice's list. No file is touched. */
+export interface FileTagRemoved {
+  removed: true
+  /** How many files it was taken off. */
+  files: number
+}
+
 export interface FilesContract {
   /** Where the client-folders place stands on this PC. Answers `off` while client folders are switched off. */
   'fileLocation.get': ChannelSpec<void, FileLocation>
@@ -144,6 +186,27 @@ export interface FilesContract {
    * read-only, as the scan's jobs run then (01_PRD.md §6.3; P11.28a).
    */
   'files.scanNow': ChannelSpec<void, FileScanSummary>
+  /**
+   * The practice's tags for files, as a tree (08 §5.3). The list is the same
+   * for everyone signed in and names no client. Each tag comes with how many
+   * files carry it, and that count is of the files of the clients the person
+   * may see: a member of staff's are their own clients' alone.
+   */
+  'fileTags.list': ChannelSpec<void, FileTag[]>
+  /**
+   * Adds a tag to the practice's list (no `id`) or changes one: its name,
+   * its colour, the tag it sits under (08 §5.3). Anyone signed in may. What
+   * a request leaves out stays as it is. A ready-made tag keeps its name and
+   * its place: only its colour changes. It names no client and no file.
+   */
+  'fileTags.save': ChannelSpec<SaveFileTagInput, FileTagSummary>
+  /**
+   * A manager or a partner removes one of the practice's own tags from the
+   * list, and with it the tag from every file that carried it: the answer
+   * says how many. No file is touched. A ready-made tag, and a tag with tags
+   * under it, stay.
+   */
+  'fileTags.remove': ChannelSpec<{ id: number }, FileTagRemoved>
 }
 
 export const filesChannels = {
@@ -151,5 +214,8 @@ export const filesChannels = {
   'fileLocation.choose': { kind: 'write' },
   'fileLocation.connect': { kind: 'write' },
   'fileLocation.open': { kind: 'read' },
-  'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false }
+  'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false },
+  'fileTags.list': { kind: 'read' },
+  'fileTags.save': { kind: 'write' },
+  'fileTags.remove': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>
