@@ -18694,7 +18694,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.43 Forget the record of a file that is gone
   - Why: 08 §5.2: a file deleted outside the app is shown as missing, and its history is not erased. A record that will never come back still has to be removable, by the same person who may delete a stored document.
-  - Files: `src/main/files/change.ts`, `tests/main/files/change.test.ts`
+  - Files: `src/main/files/change.ts`, `tests/main/files/forget.test.ts` (new; a test file of its own, as P11.40's is)
   - Depends on: P11.40
   - Acceptance: `forgetFile(db, actor, { id })` removes the index row and its tag links of a file whose state is `missing`, for a partner only (`requirePartnerToDelete`), audited (`files.forget`) with the row as it was. A present or sealed file is refused: the app deletes no file from a client's folder; that is done in Finder or File Explorer.
   - Verify: `npm run gate`; `npm test -- tests/main/files/change.test.ts`

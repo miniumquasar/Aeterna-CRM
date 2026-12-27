@@ -4,7 +4,8 @@
  *
  * updateFile() gives a file another name where it is, and keeps a note on
  * it. moveFiles() moves files into a sub-folder of their client's folder, or
- * of another client's. A screen names a file by its record, never by a path.
+ * of another client's. forgetFile() removes the record of a file that has
+ * gone. A screen names a file by its record, never by a path.
  *
  * The name a person types is used as typed or refused in words: it is never
  * quietly made into another. One thing is added to it: the file's own
@@ -37,8 +38,14 @@
  * sealed one is in the encrypted store. Nothing is copied and nothing is
  * deleted, so a file can't be moved to another drive here.
  *
- * Every change is on the client's history (`files.update`, `files.move`; a
- * sealed file's is the document's own entry). A move to another client is on
+ * The app deletes no file from a client's folder: that is done in File
+ * Explorer or Finder, and the file then shows as missing with its history
+ * kept. forgetFile() is for the record that is left, once it is plain the
+ * file will not come back: a partner's to remove, as a stored document is. It
+ * touches nothing on the disk.
+ *
+ * Every change is on the client's history (`files.update`, `files.move`,
+ * `files.forget`; a sealed file's is the document's own entry). A move to another client is on
  * both clients' histories, and neither names the other client: a person who
  * may read one history may not be let see the other client. Nothing says a
  * path, and no fault's own words are passed on, only its code.
@@ -48,7 +55,7 @@ import { basename, dirname, extname, join } from 'node:path'
 import type { FileNotMoved, MovedFile, MoveFilesResult, UpdatedFile } from '@shared/contracts/files'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
-import { assertClientAccess } from '../access/policy'
+import { assertClientAccess, requirePartnerToDelete } from '../access/policy'
 import type { Db } from '../db/connection'
 import { UserFacingError, conflict, invalid, notFound } from '../ipc/errors'
 import { optionalText, record, requiredId } from '../ipc/input'
@@ -105,6 +112,12 @@ export const NOT_MOVED = {
 } as const
 /** A move the disk refused, with the system's own code where it gave one. */
 const notMovedWords = (err: unknown): string => `The file couldn’t be moved${codeOf(err) ? ` (${codeOf(err)})` : ''}. If it is open in a program, close it there, then try again.`
+
+/** Why a record was not forgotten, in words. */
+export const NOT_FORGOTTEN = {
+  present: 'This file is in the client’s folder, so its record stays. AETERNA CRM deletes no file from a client’s folder: delete it with File Explorer or Finder, and its record can be forgotten once it shows as missing.',
+  sealed: 'A sealed file is a stored document, not a missing file, so there is nothing to forget. A partner can delete it from the client’s documents.'
+} as const
 
 /** What changing a file needs of this PC. */
 export interface ChangeDeps {
@@ -359,4 +372,35 @@ export async function moveFiles(db: Db, actor: Actor, req: unknown, deps: Change
     moved.push({ id: file.id, fileName: name, subFolder: to.sub.name, clientId: to.clientId })
   }
   return { moved, notMoved }
+}
+
+/**
+ * Forgets the record of a file that has gone: `{ id }`. Partners only, as
+ * deleting a stored document is. Only a missing file's record can go, and the
+ * tags it carried go with it; nothing on the disk is touched. The record as
+ * it was is kept on the client's history.
+ */
+export function forgetFile(db: Db, actor: Actor, req: unknown, now: Date = new Date()): void {
+  requirePartnerToDelete(actor, 'a file’s record')
+  const file = fileFor(db, actor, requiredId(record(req).id, 'id', 'The file'))
+  if (file.state !== 'missing') throw conflict(file.state === 'sealed' ? NOT_FORGOTTEN.sealed : NOT_FORGOTTEN.present)
+  db.transaction(() => {
+    const row = db.prepare('SELECT modified_at, source, added_by, created_at, missing_since FROM client_files WHERE id = ?').get(file.id) as Record<string, unknown>
+    const tags = db.prepare('SELECT t.name FROM client_file_tags l JOIN file_tags t ON t.id = l.tag_id WHERE l.file_id = ? ORDER BY t.name COLLATE NOCASE').pluck().all(file.id)
+    const before = {
+      fileName: file.file_name,
+      folder: file.rel_path.slice(0, Math.max(0, file.rel_path.length - file.file_name.length - 1)) || null,
+      sizeBytes: file.size_bytes,
+      modifiedAt: row.modified_at,
+      sha256: file.sha256,
+      source: row.source,
+      addedBy: row.added_by,
+      addedAt: row.created_at,
+      missingSince: row.missing_since,
+      note: file.note,
+      tags
+    }
+    if (!fileIndex(db, actor.id).forget(file.id)) throw conflict(CHANGED_MEANWHILE)
+    recordChange(db, actor, { action: 'files.forget', entity: 'client_file', entityId: file.id, clientId: file.client_id, summary: `Forgot the record of the missing file ${file.file_name}`, before }, now)
+  })()
 }
