@@ -253,6 +253,13 @@ describe('a name the folder already has', () => {
     expect(answer.added.map((file) => file.fileName)).toEqual(['Letter (2).pdf'])
   })
 
+  it('is one name for two files added together whose names differ only by how their letters are written', async () => {
+    // A disk that tells the two apart would hold both; the folder then reads differently on a PC whose disk doesn't.
+    const answer = await add([download('report.pdf', 'the first report'), download('REPORT.PDF', 'the second report')])
+    expect(answer.added.map((file) => file.fileName)).toEqual(['report.pdf', 'REPORT (2).PDF'])
+    expect(readFileSync(inFolder(ALDER, 'General', 'REPORT (2).PDF'), 'utf8')).toBe('the second report')
+  })
+
   it('is taken by a file the index still has there, though it has gone from the disk', async () => {
     mkdirSync(inFolder(ALDER, 'General'))
     recorded(alderFolder, 'General/Letter.pdf')
