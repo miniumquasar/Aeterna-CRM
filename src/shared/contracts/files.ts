@@ -287,8 +287,8 @@ export interface AddedFile {
   id: number
   /** The name it was given: its own, or with a number when the folder already had that name ('Letter (2).pdf'). */
   fileName: string
-  /** The sub-folder it went in, as the folder spells it. */
-  subFolder: string
+  /** The sub-folder it went in, as the folder spells it; null for a file added sealed, which lies in the encrypted store and in no folder. */
+  subFolder: string | null
   sizeBytes: number
   /** Where the same content was already filed; null when it was filed nowhere. Files added together are not each other's. */
   already: AlreadyFiled | null
