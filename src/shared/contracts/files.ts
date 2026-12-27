@@ -462,6 +462,13 @@ export interface FilesContract {
    * tag that is a heading refuses the whole request.
    */
   'files.tag': ChannelSpec<{ ids: number[]; add?: number[] | null; remove?: number[] | null; taxYears?: string[] | null }, FilesTagged>
+  /**
+   * Forgets the record of a file that has gone: for partners, and only a
+   * missing file's. The tags it carried go with it, and the record as it was
+   * is kept on the client's history. Nothing on the disk is touched: the app
+   * deletes no file from a client's folder.
+   */
+  'files.forget': ChannelSpec<{ id: number }, void>
 }
 
 export const filesChannels = {
@@ -481,5 +488,6 @@ export const filesChannels = {
   'files.makeFolder': { kind: 'write' },
   'files.update': { kind: 'write' },
   'files.move': { kind: 'write' },
-  'files.tag': { kind: 'write' }
+  'files.tag': { kind: 'write' },
+  'files.forget': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>

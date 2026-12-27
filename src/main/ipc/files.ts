@@ -50,7 +50,7 @@ import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { heldWhile } from '../db/gate'
 import { addFiles, type AddDeps } from '../files/add'
-import { filesNamed, moveFiles, updateFile, type ChangeDeps } from '../files/change'
+import { filesNamed, forgetFile, moveFiles, updateFile, type ChangeDeps } from '../files/change'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } from '../files/folders'
@@ -698,5 +698,13 @@ export function registerFilesHandlers(): void {
     })()
     if (done.put + done.takenOff > 0) filesChanged(ctx, files.map((file) => file.client_id))
     return done
+  })
+
+  handle('files.forget', async (req, ctx): Promise<void> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const clients = clientsOf(ctx.db, record(req).id)
+    forgetFile(ctx.db, actor, req, ctx.now())
+    filesChanged(ctx, [...clients.values()])
   })
 }

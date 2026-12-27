@@ -24,7 +24,8 @@
  * and `files.move` (P11.41) name files by their records; a move may name
  * another client, whom the person must be let see as well. `files.tag`
  * (P11.42) names files by their records and tags by theirs, and needs no
- * file on a disk.
+ * file on a disk. `files.forget` (P11.43a) names a missing file's record,
+ * and is a partner's alone.
  *
  * The tags' records are written as the scan and setTags() write them, and
  * need no file on a disk. The channels that name a client's files work on a
@@ -208,6 +209,16 @@ proveClientScoping({
   'files.tag': {
     arrange: (kit) => ({ ids: [fileOf(kit.db, kit.clientId, 'VAT return Q3.pdf')], add: [tagId(kit.db, 'VAT')], taxYears: ['2026-27'] }),
     shows: 'refused'
+  },
+  // Partners only, as deleting a stored document is: a member of staff and a manager are refused whoever's client it is.
+  'files.forget': {
+    arrange: (kit) => {
+      const id = fileOf(kit.db, kit.clientId, 'Lost accounts.pdf')
+      kit.db.prepare("UPDATE client_files SET state = 'missing', missing_since = ? WHERE id = ?").run(kit.now().toISOString(), id)
+      return { id }
+    },
+    shows: 'refused',
+    minRole: 'partner'
   }
 })
 
