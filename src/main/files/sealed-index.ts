@@ -26,6 +26,10 @@
  * switch stays sealed until a manager or a partner unseals it. The records
  * are the app's own bookkeeping, by nobody, and are not on a client's
  * history: the document's own entry is.
+ *
+ * Two questions find what there is to do. Asked of one client, each starts
+ * from that client's documents by their index (sealedQuestions()), so what a
+ * list costs grows with the client's documents and not with the practice's.
  */
 import type { ClientFileSource } from '@shared/domain/files'
 import { SYSTEM_ACTOR } from '../access/audit'
@@ -56,6 +60,23 @@ interface Unlisted {
 }
 
 /**
+ * The two questions: which stored documents no record names, and which
+ * sealed records have another name or note than their document. Of one
+ * client's documents, with that client as each one's only value, or of every
+ * client's, with none. A question of one client is never written as one of
+ * all with a client let through: that reads both tables whole.
+ */
+export function sealedQuestions(oneClient: boolean): { unlisted: string; renamed: string } {
+  const theirs = oneClient ? 'd.client_id = ? AND ' : ''
+  return {
+    unlisted: `SELECT d.id, d.client_id, d.file_name, d.size_bytes, d.note, d.added_by, d.created_at FROM documents d
+       WHERE ${theirs}NOT EXISTS (SELECT 1 FROM client_files f WHERE f.document_id = d.id) ORDER BY d.id`,
+    renamed: `SELECT f.id, f.folder_id, d.file_name, d.note FROM documents d JOIN client_files f ON f.document_id = d.id
+       WHERE ${theirs}f.state = 'sealed' AND (f.file_name <> d.file_name OR f.note IS NOT d.note) ORDER BY f.id`
+  }
+}
+
+/**
  * Gives every stored document a sealed record, and every sealed record its
  * document's name and note: for one client, or for all with none named. One
  * change, and none at all where the index already agrees with the store.
@@ -63,18 +84,10 @@ interface Unlisted {
  * that tells open screens whose files changed.
  */
 export function reconcileSealed(db: Db, clientId: number | null = null, now: Date = new Date(), touched?: Set<number>): SealedReconciled {
-  const unlisted = db
-    .prepare(
-      `SELECT d.id, d.client_id, d.file_name, d.size_bytes, d.note, d.added_by, d.created_at FROM documents d
-       WHERE (? IS NULL OR d.client_id = ?) AND NOT EXISTS (SELECT 1 FROM client_files f WHERE f.document_id = d.id) ORDER BY d.id`
-    )
-    .all(clientId, clientId) as Unlisted[]
-  const renamed = db
-    .prepare(
-      `SELECT f.id, f.folder_id, d.file_name, d.note FROM client_files f JOIN documents d ON d.id = f.document_id
-       WHERE (? IS NULL OR d.client_id = ?) AND f.state = 'sealed' AND (f.file_name <> d.file_name OR f.note IS NOT d.note) ORDER BY f.id`
-    )
-    .all(clientId, clientId) as Array<{ id: number; folder_id: number; file_name: string; note: string | null }>
+  const ask = sealedQuestions(clientId !== null)
+  const of = clientId === null ? [] : [clientId]
+  const unlisted = db.prepare(ask.unlisted).all(...of) as Unlisted[]
+  const renamed = db.prepare(ask.renamed).all(...of) as Array<{ id: number; folder_id: number; file_name: string; note: string | null }>
   const done: SealedReconciled = { added: 0, followed: 0, refused: 0 }
   if (unlisted.length === 0 && renamed.length === 0) return done
 

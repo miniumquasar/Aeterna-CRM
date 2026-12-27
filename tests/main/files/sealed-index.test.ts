@@ -9,6 +9,10 @@
  * top of its client's folder; a record follows its document's name and note;
  * nothing else is changed, nothing is removed, and no disk is read.
  *
+ * P11.47b: asked of one client, the two questions start from that client's
+ * documents by their index and read no table whole, so a list's cost grows
+ * with the client's documents and not with the practice's.
+ *
  * A real database, and the documents store's own steps to store, rename and
  * delete (with the app's own encryption, in a scratch folder). Clients,
  * people, names and content are made up.
@@ -22,7 +26,7 @@ import type { ChangeDeps } from '@main/files/change'
 import { listClientFiles } from '@main/files/listing'
 import { MARKER_FILE } from '@main/files/location'
 import { sealFiles } from '@main/files/seal'
-import { reconcileSealed } from '@main/files/sealed-index'
+import { reconcileSealed, sealedQuestions } from '@main/files/sealed-index'
 import { addDocuments, deleteDocument, setDocumentsKey, storeGeneratedDocument, updateDocument, type DocumentDeps } from '@main/records/comms/documents'
 import type { CommsPlatform } from '@main/records/comms/platform'
 import type { DocumentCategory } from '@shared/domain/comms'
@@ -226,6 +230,29 @@ describe('a sealed record', () => {
     deleteDocument(db, partner, { id }, own(), NOW)
     expect(records()).toEqual([])
     expect(reconcileSealed(db, alder, NOW)).toEqual({ added: 0, followed: 0, refused: 0 })
+  })
+})
+
+describe('the two questions', () => {
+  /** The steps the database takes for a question, as it says them. */
+  const steps = (sql: string, ...values: number[]): string[] => (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...values) as Array<{ detail: string }>).map((step) => step.detail)
+
+  it('asked of one client, start from that client’s documents by their index and read no table whole', () => {
+    const asked = sealedQuestions(true)
+    for (const question of [asked.unlisted, asked.renamed]) {
+      const taken = steps(question, alder)
+      expect(taken[0]).toMatch(/^SEARCH d USING (COVERING )?INDEX documents_client \(client_id=\?\)$/)
+      expect(taken.filter((step) => step.startsWith('SCAN'))).toEqual([])
+      // Each document's record is then found by the index on the document a record names.
+      expect(taken.filter((step) => /^SEARCH f USING (COVERING )?INDEX client_files_document \(document_id=\?\)$/.test(step))).toHaveLength(1)
+    }
+  })
+
+  it('asked of every client, take no client and read the tables through', () => {
+    const asked = sealedQuestions(false)
+    expect(asked.unlisted).not.toContain('?')
+    expect(asked.renamed).not.toContain('?')
+    expect(steps(asked.unlisted)[0]).toBe('SCAN d')
   })
 })
 
