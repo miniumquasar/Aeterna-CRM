@@ -186,6 +186,13 @@ export interface FilesContract {
    * read-only, as the scan's jobs run then (01_PRD.md §6.3; P11.28a).
    */
   'files.scanNow': ChannelSpec<void, FileScanSummary>
+  /**
+   * The practice's tags for files, as a tree (08 §5.3). The list is the same
+   * for everyone signed in and names no client. Each tag comes with how many
+   * files carry it, and that count is of the files of the clients the person
+   * may see: a member of staff's are their own clients' alone.
+   */
+  'fileTags.list': ChannelSpec<void, FileTag[]>
 }
 
 export const filesChannels = {
@@ -193,5 +200,6 @@ export const filesChannels = {
   'fileLocation.choose': { kind: 'write' },
   'fileLocation.connect': { kind: 'write' },
   'fileLocation.open': { kind: 'read' },
-  'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false }
+  'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false },
+  'fileTags.list': { kind: 'read' }
 } as const satisfies ChannelTable<FilesContract>
