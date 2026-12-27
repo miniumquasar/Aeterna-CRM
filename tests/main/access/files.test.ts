@@ -19,7 +19,8 @@
  * names a client too, and copies the files chosen in the file dialog's
  * stand-in into that client's folder. `files.open` and `files.show`
  * (P11.38) name a file by its record, and `files.openFolder` names a
- * client; what opens a file is a stand-in.
+ * client; what opens a file is a stand-in. `files.makeFolder` (P11.38a)
+ * names a client, and makes its folder in the scratch place.
  *
  * The tags' records are written as the scan and setTags() write them, and
  * need no file on a disk. The channels that name a client's files work on a
@@ -179,6 +180,14 @@ proveClientScoping({
       fakePlatform()
       diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
       return { clientId: kit.clientId, subFolder: 'Accounts' }
+    },
+    shows: 'refused'
+  },
+  // The client has no folder yet: the call makes its record and the folder.
+  'files.makeFolder': {
+    arrange: async (kit) => {
+      await readyPlace(kit)
+      return { clientId: kit.clientId }
     },
     shows: 'refused'
   }

@@ -23,7 +23,8 @@
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import type { AddFilesResult, ClientFiles, FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary, OpenFileResult } from '@shared/contracts/files'
+import { join } from 'node:path'
+import type { AddFilesResult, ClientFiles, ClientFolderStatus, FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary, OpenFileResult } from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -37,7 +38,7 @@ import { heldWhile } from '../db/gate'
 import { addFiles, type AddDeps } from '../files/add'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
-import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
+import { countClientFiles, countFilesAddedBy, ensureFolderRow, remakeFolder } from '../files/folders'
 import { listClientFiles } from '../files/listing'
 import { openClientFolder, openFile, showFile, type OpenDeps } from '../files/open'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath, type LocationState } from '../files/location'
@@ -605,5 +606,17 @@ export function registerFilesHandlers(): void {
   handle('files.openFolder', async (req, ctx): Promise<void> => {
     requireClientFolders()
     await openClientFolder(ctx.db, ctx.requireActor(), req, openDeps(ctx.db))
+  })
+
+  handle('files.makeFolder', async (req, ctx): Promise<ClientFolderStatus> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const clientId = clientIdOf(req)
+    assertClientAccess(ctx.db, actor, clientId)
+    const { root } = await readyPlace(ctx.db)
+    // It makes the record where there is none, takes a folder that is there after all, and refuses in words where a pass would record a problem.
+    const folder = await remakeFolder(ctx.db, root, clientId, actor, ctx.now())
+    filesChanged(ctx, [clientId])
+    return { name: folder.folderName, state: 'made', path: join(root, folder.folderName) }
   })
 }

@@ -389,6 +389,14 @@ export interface FilesContract {
   'files.show': ChannelSpec<{ id: number }, void>
   /** Opens a client's folder, or one of its sub-folders by name, in File Explorer or Finder. */
   'files.openFolder': ChannelSpec<{ clientId: number; subFolder?: string | null }, void>
+  /**
+   * Makes a client's folder when a person asks: one that was never made, or
+   * one that was made and has gone. A folder that is there after all, under
+   * the record's name or as the one folder that starts with the client's
+   * code, is taken and nothing is made. Answers where the folder then
+   * stands. For anyone who may see the client.
+   */
+  'files.makeFolder': ChannelSpec<{ clientId: number }, ClientFolderStatus>
 }
 
 export const filesChannels = {
@@ -404,5 +412,6 @@ export const filesChannels = {
   'files.add': { kind: 'write' },
   'files.open': { kind: 'read' },
   'files.show': { kind: 'read' },
-  'files.openFolder': { kind: 'read' }
+  'files.openFolder': { kind: 'read' },
+  'files.makeFolder': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>
