@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-actions`, from the integration branch at `6fe8cf7`; the app's code is as at `52c64d6` · **Last recorded pass:** 375, on `e12a2a4` (the full check of `feat/files-tags`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-actions`, from the integration branch at `6fe8cf7`; the app's code is as at `71abeaf` · **Last recorded pass:** 375, on `e12a2a4` (the full check of `feat/files-tags`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 89 of 136 done |
-| **All** | | **1665 of 1750 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 90 of 136 done |
+| **All** | | **1666 of 1750 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49 | 16 of 51 done |
 
 ---
@@ -273,7 +273,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 500 (496 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 136 (89 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 136 (90 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -18713,7 +18713,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Documents in the same commit: `02_AppFlow.md` §13.12
   - Note: `52c64d6`. src/shared/contracts/files.ts: `files.forget` (`{ id }` → void), `{ kind: 'write' }`. src/main/ipc/files.ts (710 lines): the handler (the switch, the person, clientsOf() of the id before the record goes, forgetFile(), filesChanged()). tests/main/access/files.test.ts: the fixture `files.forget` with `minRole: 'partner'` (a missing file's record of the client; shows `refused`) (18 tests). Docs: 02_AppFlow §13.12 (as built; the Forget row). The plan's entry P11.43c filed and placed (1,750 tasks; the branch's row 24, P11.33 to P11.43c). Checks, in a scratch copy of the tree before the commit and again by the commit's hook: the access test 18 passed; with P11.43c's test, 8 wrong edits to the handler and its declaration, each failed a test; tests/docs and tests/repo passed; typecheck and lint clean. src/main/ipc/files.ts did not need splitting: it ends the branch at 710 lines, under the 800 allowed.
 
-- [ ] P11.43c Test the channel `files.forget` through the registry
+- [x] P11.43c Test the channel `files.forget` through the registry — 71abeaf
   - Why: P11.43a's three code files are the contract, the handler and the fixture (plan rule 2). What the channel does beyond refusing everyone but a partner is held here, through the registry.
   - Files: `tests/main/files/forget-channel.test.ts` (new)
   - Depends on: P11.43a
@@ -18721,6 +18721,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm run gate`; `npm test -- tests/main/files/forget-channel.test.ts`
   - Branch: `feat/files-actions`
   - Commit: `test(files): hold the files.forget channel through the registry`
+  - Note: `71abeaf`. tests/main/files/forget-channel.test.ts (5 tests), signed in at the test's own time. It holds what the acceptance lists. Checks: 5 passed; with tests/main/access/files.test.ts and tests/main/licence/handlers.test.ts they fail for each of 8 wrong edits to the handler and its declaration (P11.43a's note); typecheck and lint clean.
 
 - [ ] P11.43b Ask the disk again before a scan calls a file missing or moved
   - Why: 08 §5.2 and `04_TRD.md` §9.19 (*The scan*): a record the scan could not look at is never missing. The scan reads a folder's records after it has walked the folder, so a record written between the two (a file the app added, renamed or moved while the scan was walking, on this PC or another) is judged from a walk that is older than the record: a file just added would be called missing, and one just moved would be moved back in the index, until the next scan put it right. Found while writing P11.35.
