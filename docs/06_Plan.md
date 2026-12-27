@@ -1,6 +1,6 @@
 # 06 — Atomic Implementation Checklist
 
-**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-actions`, from the integration branch at `6fe8cf7`; the app's code is as at `5b728bc` · **Last recorded pass:** 375, on `e12a2a4` (the full check of `feat/files-tags`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
+**Product:** AETERNA CRM · **Document date:** 28 Oct 2026; Phases 6–8 and the build order added 31 Oct 2026 · **Code baseline:** branch `feat/files-actions`, from the integration branch at `6fe8cf7`; the app's code is as at `19424b8` · **Last recorded pass:** 375, on `e12a2a4` (the full check of `feat/files-tags`'s merge; `docs/PASSES.md`) · **App version:** `5.1.0` (`package.json:4`)
 
 > **Picking the build up again:** `docs/HANDOVER.md` says where the build stands and how to run the next batch (its 3 Nov 2026 stopping point is history).
 
@@ -45,8 +45,8 @@
 | 7 | Deadline corrections (after P2.53, or earlier for OD-29's and OD-55's set): the workbook's periods, the year in progress and the next year's deadlines, roll-forward after filing, stopping deadlines, deadlines by hand, editable accounting periods, health checks (`07_Onboarding_Corrections.md` §21–§24, §36) | 139 of 139 done |
 | 8 | The HMRC integration (after P2.53 and OD-30): sandbox foundation, agent authorisation, VAT (MTD), sync with a shadow run and a pilot group, Income Tax read-only, production readiness, documents (`07_Onboarding_Corrections.md` §25–§35) | 331 of 339 done |
 | 9 | The four ways to keep the practice's data and the closed database (07 Parts D to F): blocks 9A, 9B and 9D now (OD-113), 9G, the Mac app, now (OD-132), the later blocks when the owner says yes; *(13 Dec 2026, OD-144)* 9G's P9.61 to P9.68c were built and ticked on `chore/merge-9g`, which never merges here; 9G's Close, P9.69 and every later Mac task are done in Aeterna-CRM-MAC. *(pass 365, F1)* Was: "9G and every later Mac task are built in Aeterna-CRM-MAC" | 73 of 101 done |
-| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 87 of 135 done |
-| **All** | | **1663 of 1749 done** |
+| 11 | Client files, messages and onboarding (the owner's approval of 25 Dec 2026, OD-146; `08_Client_Files_Messages_Onboarding.md`): block 11A, clear the way; then client folders and tags (11B, filed 25 Dec 2026 by P11.6), enquiries and the review list (11C), email in and out (11D), group reminders by email (11E), the WhatsApp link after its trial (11F), onboarding (11G), proposals and letters (11H) and Microsoft 365 mailboxes (11I), each block filed by its own design task | 88 of 135 done |
+| **All** | | **1664 of 1749 done** |
 | Build order | The owner's actions A1–A26 and the stage steps S2.1–S7.3 and S11.1 (*Build order*). *(25 Dec 2026, OD-146)* Was: "A1–A20", 16 of 44. *(25 Dec 2026, P11.6)* Was: "A1–A25 and the stage steps S2.1–S7.3", 16 of 49 | 16 of 51 done |
 
 ---
@@ -273,7 +273,7 @@ This is the order to take every task in, with the owner's actions and the checks
 | **6. VAT live** | 6A the rest of Phase 3 and all of Phase 4, ending in the release candidate; 6B the evidence pack, HMRC's approval, the switch to production, shadow mode and the pilot | 500 (496 done) | Stage 5 done | S6.5 |
 | **7. Income Tax live** | HMRC's approval after SDST's answer, the production scope, a release and a reconnect; shadow mode and the pilot | 2 | SDST confirms (A4 a) | S7.3 |
 | **8. Later** | 07's C12: Income Tax filing, the Assist APIs, the Self Assessment account, each after its own design pass (parked list) | — | HMRC availability; owner decisions | — |
-| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 135 (87 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
+| **11. Phase 11: client files, messages and onboarding** | The owner's approval of 25 Dec 2026 (OD-146; `08_Client_Files_Messages_Onboarding.md`). Block 11A clears the way: the decisions, the unzipper override (OD-134 as changed), what else the audits report, the plan tools, the Close of `fix/key-and-temp-store` and block 11B's design. Then blocks 11B to 11I in 08 §11's order, each filed by its own design task and switched on by its own task. *(25 Dec 2026, P11.6)* Block 11B, client folders and tags, is filed: P11.7 to P11.72, on twelve branches | 135 (88 done) | Now (the owner's approval of 25 Dec 2026, OD-146) | Each block's switch-on task and its Installer pass (A21 to A26). For block 11B: P11.71, after A21 and A26 |
 
 ### The order in full
 
@@ -18692,7 +18692,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Commit: `test(files): hold the files.tag channel through the registry`
   - Note: `5b728bc`. tests/main/files/tag-files-channel.test.ts (10 tests), signed in at the test's own time. It holds what the acceptance lists. Checks: 10 passed; with tests/main/access/files.test.ts and tests/main/licence/handlers.test.ts they fail for each of 27 wrong edits to the handler and its declaration (P11.42's note); typecheck and lint clean.
 
-- [ ] P11.43 Forget the record of a file that is gone
+- [x] P11.43 Forget the record of a file that is gone — 19424b8
   - Why: 08 §5.2: a file deleted outside the app is shown as missing, and its history is not erased. A record that will never come back still has to be removable, by the same person who may delete a stored document.
   - Files: `src/main/files/change.ts`, `tests/main/files/forget.test.ts` (new; a test file of its own, as P11.40's is)
   - Depends on: P11.40
@@ -18700,6 +18700,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
   - Verify: `npm run gate`; `npm test -- tests/main/files/change.test.ts`
   - Branch: `feat/files-actions`
   - Commit: `feat(files): forget the record of a file that is gone`
+  - Note: `19424b8`. src/main/files/change.ts (now 406 lines): `forgetFile(db, actor, { id }, now)` (requirePartnerToDelete(actor, 'a file’s record') first; fileFor(); `conflict` with NOT_FORGOTTEN.present or .sealed unless the state is `missing`; then one transaction: the row's other columns and its tags' names read, FileIndex.forget(), CHANGED_MEANWHILE when it took no row, and the audit entry `files.forget` with `before` as the body lists). It is not async: nothing on the disk is asked. tests/main/files/forget.test.ts (new, 7 tests; a test file of its own, as the row now says). Docs: 04_TRD §9.19 (The app never deletes from a folder). Checks, in a scratch copy of the tree before the commit and again by the commit's hook: forget.test.ts 7 passed, with move.test.ts 26 and change.test.ts 37; change.ts covered 100 % (statements, branches, functions, lines); 17 wrong edits: 16 failed a test at once, 1 showed a missing test (the role asked before a record is looked up), now added; a needless second sort key was taken out before the run; tests/docs and tests/repo passed; typecheck and lint clean. Not decided here: a record is forgotten by its state alone, without the disk being asked whether the file is back; a file put back after its record was forgotten is found by the next scan as a new file, without the tags and the note it had.
 
 - [ ] P11.43a The channel `files.forget`
   - Why: The access matrix (P1.47a). Split from P11.43 under plan rule 2.
