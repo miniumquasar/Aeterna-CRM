@@ -9,9 +9,16 @@
  * Pure, with no channels: the request and response shapes and the channels
  * are the contract's (src/shared/contracts/files.ts).
  *
+ * The tax years offered as tags are worked out here too (taxYearsOffered()),
+ * so that the screen that offers them and the main process that makes their
+ * tags agree on which they are.
+ *
  * It also holds the words both processes use for one thing, so that they are
  * written once (tests/shared/duplicate-messages.test.ts): FILE_LOCATION_STEPS.
  */
+
+import type { CivilDate } from './dates'
+import { taxYearEndingIn, taxYearEndYear, taxYearOf } from './deadlines'
 
 // ── The place ──────────────────────────────────────────────────────────────
 
@@ -134,4 +141,34 @@ export const FILE_TAG_COLOUR_LABELS: Record<FileTagColour, string> = {
   warning: 'Amber',
   danger: 'Red',
   info: 'Blue'
+}
+
+// ── Tax years as tags ─────────────────────────────────────────────────────
+
+/** How many tax years are offered before the one in progress. */
+export const TAX_YEARS_OFFERED_BEFORE = 6
+
+/**
+ * The tax years offered ready-made as tags (08 §5.3): the one in progress on
+ * `today`, a date in the practice's time zone, and the six before it, newest
+ * first, each as its label ('2026-27'). A tax year starts on 6 April.
+ */
+export function taxYearsOffered(today: CivilDate): string[] {
+  const end = taxYearEndYear(taxYearOf(today)) as number
+  return Array.from({ length: TAX_YEARS_OFFERED_BEFORE + 1 }, (_, back) => taxYearEndingIn(end - back))
+}
+
+/** The first and last tax years a tag may name, by the year each ends in: a guard against a mistyped year, not a rule of tax. */
+const FIRST_TAX_YEAR_END = 1991
+const LAST_TAX_YEAR_END = 2100
+
+/**
+ * True for a tax year as a tag names it: 'YYYY-YY' with the second year the
+ * one after the first ('2025-26', never '2025-27', '25-26' or '2025/26'),
+ * from 1990-91 to 2099-00.
+ */
+export function isTaxYearLabel(label: unknown): label is string {
+  if (typeof label !== 'string') return false
+  const end = taxYearEndYear(label)
+  return end !== null && end >= FIRST_TAX_YEAR_END && end <= LAST_TAX_YEAR_END
 }

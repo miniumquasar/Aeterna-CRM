@@ -1,19 +1,19 @@
 /**
- * P11.30: the practice's tags for files, and which file carries which
- * (src/main/files/tags.ts; docs/08_Client_Files_Messages_Onboarding.md
+ * P11.30, P11.32: the practice's tags for files, and which file carries
+ * which (src/main/files/tags.ts; docs/08_Client_Files_Messages_Onboarding.md
  * §5.3): the list as a tree with how many files carry each tag, adding and
- * changing a tag, removing one, and putting tags on files and taking them
- * off. What a single row holds is the tables' own (tag-tables.test.ts);
- * here are the rules that need other rows, who may do what, and the audit
- * entry each change leaves.
+ * changing a tag, removing one, putting tags on files and taking them off,
+ * and the tax years offered ready-made. What a single row holds is the
+ * tables' own (tag-tables.test.ts); here are the rules that need other
+ * rows, who may do what, and the audit entry each change leaves.
  *
  * No file is ever touched: every test here works on records alone. Clients,
  * people, tags and file names are made up.
  */
 import { describe, expect, it } from 'vitest'
 import type { FileTag } from '@shared/contracts/files'
-import { FILE_TAG_COLOURS } from '@shared/domain/files'
-import { MAX_FILES_TAGGED, MAX_TAG_LEVELS, MAX_TAG_NAME, listTags, removeTag, saveTag, setTags } from '@main/files/tags'
+import { FILE_TAG_COLOURS, TAX_YEARS_OFFERED_BEFORE, isTaxYearLabel, taxYearsOffered } from '@shared/domain/files'
+import { MAX_FILES_TAGGED, MAX_TAG_LEVELS, MAX_TAG_NAME, listTags, removeTag, saveTag, setTags, taxYearTag } from '@main/files/tags'
 import { actorFor, addClient, createTestDb } from '../../helpers/db'
 
 type Row = Record<string, unknown>
@@ -534,5 +534,114 @@ describe('tags on files', () => {
     expect(count('client_file_tags')).toBe(0)
     expect(setTags(db, partner, many.slice(0, 500), [vat], [], NOW)).toEqual({ files: 500, put: 500, takenOff: 0 })
     expect(at('Category', 'VAT').files).toBe(500)
+  })
+})
+
+describe('tax years as tags', () => {
+  it('offers the tax year in progress and the six before it, newest first', () => {
+    expect(TAX_YEARS_OFFERED_BEFORE).toBe(6)
+    expect(taxYearsOffered('2026-12-27')).toEqual(['2026-27', '2025-26', '2024-25', '2023-24', '2022-23', '2021-22', '2020-21'])
+    // A tax year runs to 5 April, and the next begins on the 6th.
+    expect(taxYearsOffered('2027-01-01')[0]).toBe('2026-27')
+    expect(taxYearsOffered('2027-04-05')[0]).toBe('2026-27')
+    expect(taxYearsOffered('2027-04-06')).toEqual(['2027-28', '2026-27', '2025-26', '2024-25', '2023-24', '2022-23', '2021-22'])
+    // Across a century the second year starts again.
+    expect(taxYearsOffered('2100-06-01').slice(0, 2)).toEqual(['2100-01', '2099-00'])
+  })
+
+  it('knows a tax year as a tag names it from anything else', () => {
+    for (const label of ['2025-26', '1990-91', '1999-00', '2099-00']) expect(isTaxYearLabel(label), label).toBe(true)
+    const not = ['2025-27', '2025-25', '2026-25', '25-26', '2025/26', '2025\u201326', ' 2025-26', '2025-26 ', '2025', '', '1989-90', '2100-01', 202526, null, undefined, ['2025-26']]
+    for (const label of not) expect(isTaxYearLabel(label), JSON.stringify(label)).toBe(false)
+  })
+
+  it('makes a year’s tag under Tax year the first time it is used, and gives the same tag after', () => {
+    const { db, at, row, audits, count } = setUp()
+    const year = taxYearTag(db, staff, '2026-27', NOW)
+    expect(year).toEqual({ id: year.id, name: '2026-27', colour: 'neutral', kind: 'tax_year', parentId: at('Tax year').id })
+    expect(row(year.id)).toMatchObject({ kind: 'tax_year', parent_id: at('Tax year').id, created_at: NOW.toISOString(), updated_at: NOW.toISOString(), created_by: staff.id, updated_by: staff.id })
+    expect(taxYearTag(db, manager, '2026-27', LATER)).toEqual(year)
+    expect(count('file_tags')).toBe(17)
+    expect(audits()).toEqual([
+      {
+        actor_id: staff.id, action: 'files.tag.save', entity: 'file_tag', entity_id: String(year.id), client_id: null, summary: 'Added the file tag Tax year / 2026-27',
+        before: null, after: { name: '2026-27', colour: 'neutral', under: 'Tax year' }
+      }
+    ])
+    taxYearTag(db, staff, '2024-25', NOW)
+    taxYearTag(db, staff, '2025-26', NOW)
+    expect(names(at('Tax year').children)).toEqual(['2026-27', '2025-26', '2024-25'])
+    expect(at('Tax year', '2025-26')).toMatchObject({ kind: 'tax_year', heading: false, files: 0 })
+  })
+
+  it('starts a new year in the colour Tax year has at the time, and leaves the years already there as they are', () => {
+    const { db, at } = setUp()
+    const first = taxYearTag(db, staff, '2024-25', NOW)
+    saveTag(db, staff, { id: at('Tax year').id, colour: 'info' }, NOW)
+    expect(taxYearTag(db, staff, '2025-26', NOW).colour).toBe('info')
+    expect(taxYearTag(db, staff, '2024-25', NOW)).toEqual(first)
+    expect(first.colour).toBe('neutral')
+  })
+
+  it('is a ready-made tag from then on, and goes on a file like any other', () => {
+    const { db, files, at, links } = setUp()
+    const year = taxYearTag(db, staff, '2025-26', NOW)
+    expect(() => saveTag(db, partner, { id: year.id, name: '2025-2026' }, LATER)).toThrow('Tax year / 2025-26 is a ready-made tag, so it keeps its name and its place. Its colour can be changed.')
+    expect(() => removeTag(db, partner, { id: year.id }, LATER)).toThrow('Tax year / 2025-26 is a ready-made tag, so it stays in the list.')
+    expect(saveTag(db, staff, { id: year.id, colour: 'success' }, LATER).colour).toBe('success')
+    expect(setTags(db, staff, [files.accounts, files.passport], [year.id], [], NOW)).toEqual({ files: 2, put: 2, takenOff: 0 })
+    expect(links()).toEqual([[files.accounts, year.id], [files.passport, year.id]])
+    expect(at('Tax year', '2025-26').files).toBe(2)
+  })
+
+  it.each(['2025-27', '25-26', '2025/26', ' 2025-26', '2025', 'last year', '', '1989-90', '2100-01', 202526, null, undefined, { year: '2025-26' }])('refuses %j, which is no tax year, and writes nothing', (label) => {
+    const { db, count, audits } = setUp()
+    expect(() => taxYearTag(db, staff, label, NOW)).toThrow(expect.objectContaining({ code: 'invalid', message: 'A tax year is written like 2025-26.' }))
+    expect(count('file_tags')).toBe(16)
+    expect(audits()).toEqual([])
+  })
+
+  it('keeps the place straight under Tax year for the years themselves', () => {
+    const { db, add, at, row } = setUp()
+    const taxYear = at('Tax year').id
+    const words = 'Only tax years go under Tax year, and a year is added the first time it is chosen for a file.'
+    expect(() => saveTag(db, staff, { name: 'Older years', parentId: taxYear }, NOW)).toThrow(expect.objectContaining({ code: 'invalid', field: 'parentId', message: words }))
+    // Not even a name that is a year: a year's tag is ready-made, and this would be one of the practice's own.
+    expect(() => saveTag(db, staff, { name: '2023-24', parentId: taxYear }, NOW)).toThrow(words)
+    const mine = add('Older years')
+    expect(() => saveTag(db, staff, { id: mine, parentId: taxYear }, LATER)).toThrow(words)
+    expect(row(mine).parent_id).toBeNull()
+    // Under a year is the practice's to use, and so is every other heading.
+    const year = taxYearTag(db, staff, '2025-26', NOW)
+    expect(saveTag(db, staff, { name: 'Drafts', parentId: year.id }, NOW)).toMatchObject({ kind: 'custom', parentId: year.id })
+    expect(saveTag(db, staff, { id: mine, parentId: year.id }, LATER).parentId).toBe(year.id)
+    expect(saveTag(db, staff, { name: 'Post', parentId: at('Source').id }, NOW).kind).toBe('custom')
+  })
+
+  it('finds Tax year by its kind and not by its name, so the years follow it under any name', () => {
+    const { db, at, audits } = setUp()
+    const taxYear = at('Tax year').id
+    // No screen renames a ready-made tag; a later migration could, and one of the practice's own may carry the old name.
+    db.prepare("UPDATE file_tags SET name = 'Year of assessment' WHERE id = ?").run(taxYear)
+    saveTag(db, staff, { name: 'Tax year' }, NOW)
+    expect(taxYearTag(db, staff, '2025-26', NOW).parentId).toBe(taxYear)
+    expect(audits().slice(-1)[0].summary).toBe('Added the file tag Year of assessment / 2025-26')
+  })
+
+  it('stops, with no tag made, if the list has lost Tax year itself', () => {
+    const { db, at, count } = setUp()
+    // Nothing in the app removes a ready-made tag; this is a row deleted behind its back.
+    db.prepare('DELETE FROM file_tags WHERE id = ?').run(at('Tax year').id)
+    let thrown: unknown
+    try {
+      taxYearTag(db, staff, '2025-26', NOW)
+    } catch (err) {
+      thrown = err
+    }
+    expect(thrown).toBeInstanceOf(Error)
+    expect((thrown as Error).message).toBe('The list of tags has no Tax year to put a year under.')
+    // Not a refusal a person could act on, so the registry answers it as a fault of the app's.
+    expect((thrown as { code?: string }).code).toBeUndefined()
+    expect(count('file_tags')).toBe(15)
   })
 })

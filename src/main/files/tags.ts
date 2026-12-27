@@ -14,7 +14,9 @@
  * deep at most. Category, Tax year and Source, with the tags under them, are
  * ready-made (migration 1302_file_tags): each keeps its name and its place
  * and is never removed, and only its colour changes. The three themselves
- * are headings for the tags under them and are never put on a file.
+ * are headings for the tags under them and are never put on a file. Straight
+ * under Tax year go the tax years alone, each made the first time it is used
+ * (taxYearTag()), so nothing there is ever anything but a year.
  *
  * What a single row can hold, the table holds (tests/main/files/
  * tag-tables.test.ts). What needs other rows is held here: under one parent
@@ -30,7 +32,7 @@
  * changes nothing writes nothing.
  */
 import type { FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
-import { FILE_TAG_COLOURS, type FileTagColour, type FileTagKind } from '@shared/domain/files'
+import { FILE_TAG_COLOURS, isTaxYearLabel, type FileTagColour, type FileTagKind } from '@shared/domain/files'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { clientScopeSql, requireRole, seesAllClients } from '../access/policy'
@@ -190,8 +192,9 @@ function requireFreeName(list: TagList, name: string, parent: TagRow | null, sel
   if (taken) throw conflict(`There is already a tag called ${taken.name} ${parent ? `under ${list.path(parent)}` : 'at the top of the list'}.`, 'name')
 }
 
-/** Refuses a place that would take a tag, or a tag under it, below the third level. */
+/** Refuses a place that would take a tag, or a tag under it, below the third level; and the place straight under Tax year, which is the years' own. */
 function requireRoom(list: TagList, parent: TagRow | null, height: number): void {
+  if (parent && parent.kind === 'tax_year' && isHeading(parent)) throw invalid('Only tax years go under Tax year, and a year is added the first time it is chosen for a file.', 'parentId')
   if ((parent ? list.level(parent) : 0) + height > MAX_TAG_LEVELS) throw invalid('Tags go three levels deep at most, and that would make a fourth.', 'parentId')
 }
 
@@ -254,6 +257,35 @@ export function saveTag(db: Db, actor: Actor, req: unknown, now: Date = new Date
       now
     )
     return summaryOf(next)
+  })()
+}
+
+// ── Tax years ───────────────────────────────────────────────────────────────
+
+/**
+ * The tag of a tax year ('2025-26') under Tax year, made the first time the
+ * year is used and the same tag ever after (08 §5.3). It is ready-made from
+ * then on: it keeps its name and its place. A new year starts in the colour
+ * Tax year has at the time. A label that isn't a tax year is refused.
+ */
+export function taxYearTag(db: Db, actor: Actor, label: unknown, now: Date = new Date()): FileTagSummary {
+  if (!isTaxYearLabel(label)) throw invalid('A tax year is written like 2025-26.', 'taxYears')
+  const at = nowIso(now)
+  return db.transaction((): FileTagSummary => {
+    const list = readList(db)
+    // Found by its kind, never by its name: the table holds one tag of the kind with nothing above it, and nothing in the app removes it.
+    const heading = [...list.byId.values()].find((tag) => tag.kind === 'tax_year' && isHeading(tag))
+    if (!heading) throw new Error('The list of tags has no Tax year to put a year under.')
+    const there = list.under(heading.id).find((tag) => tag.name === label)
+    if (there) return summaryOf(there)
+    const row: TagRow = { id: 0, name: label, colour: heading.colour, parent_id: heading.id, kind: 'tax_year' }
+    row.id = Number(
+      db.prepare("INSERT INTO file_tags (name, colour, parent_id, kind, created_at, updated_at, created_by, updated_by) VALUES (?, ?, ?, 'tax_year', ?, ?, ?, ?)").run(label, row.colour, heading.id, at, at, actor.id, actor.id)
+        .lastInsertRowid
+    )
+    const under = list.path(heading)
+    recordChange(db, actor, { action: 'files.tag.save', entity: 'file_tag', entityId: row.id, summary: `Added the file tag ${under} / ${label}`, after: { name: label, colour: row.colour, under } }, now)
+    return summaryOf(row)
   })()
 }
 

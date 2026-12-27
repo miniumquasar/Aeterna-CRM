@@ -1414,6 +1414,8 @@ As built (P11.31, P11.31a; behind the `clientFolders` switch, and `unavailable` 
 
 Each change is audited (`files.tag.save`, `files.tag.remove`). Neither write is flagged to stay open while the app is read-only, so `01_PRD.md` §6.3's table is unchanged.
 
+Tax years (P11.32). The years the Tags dialog offers are `taxYearsOffered(today)`: the tax year in progress and the six before it, newest first, as "2026-27", from the date in the practice's time zone. A year has no tag until it is first used: `taxYearTag()` then makes it under Tax year, as a ready-made tag, and `files.tag` will call it for each year a request names (target, P11.42). `fileTags.save` refuses any other tag straight under Tax year: "Only tax years go under Tax year, and a year is added the first time it is chosen for a file." Under a year, and under every other heading, the practice adds its own.
+
 ---
 
 ## 14. Notifications and the bell
