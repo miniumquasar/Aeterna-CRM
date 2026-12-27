@@ -18498,7 +18498,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.34 The channel `files.list`
   - Why: The access matrix (GAP-SC-09, P1.47a): a client-scoped channel is declared, handled and proved in one task.
-  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts` (new)
+  - Files: `src/shared/contracts/files.ts`, `src/main/ipc/files.ts`, `tests/main/access/files.test.ts`
   - Depends on: P11.33
   - Acceptance: `files.list` (read, staff) takes `{ clientId }` and answers `ClientFiles`. The fixture proves it client-scoped with `proveClientScoping()`: a member of staff the client isn't assigned to is refused; the one it is, a manager and a partner each see the client's file. The fixture sets the switch on (`setFilesSwitches`) and uses a made-up location in a temporary folder. `unavailable` while the switch is off.
   - Verify: `npm run gate`; `npm test -- tests/main/access tests/main/access-matrix.test.ts tests/main/malformed-input.test.ts tests/contract.test.ts`

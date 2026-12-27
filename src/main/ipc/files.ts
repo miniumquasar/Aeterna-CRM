@@ -23,11 +23,11 @@
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import type { FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
+import type { ClientFiles, FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
-import { requireRole } from '../access/policy'
+import { assertClientAccess, requireRole } from '../access/policy'
 import { thisComputer } from '../app/lease'
 import { registerPersonLinkCheck } from '../auth'
 import { dataPaths, dataRootKind, type DataPaths, type DataRootKind } from '../app/paths'
@@ -37,6 +37,7 @@ import { heldWhile } from '../db/gate'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
+import { listClientFiles } from '../files/listing'
 import { checkLocation, locationState, markerFile, newLocationId, practiceLocation, readPcPath, recordPracticeLocation, writeMarker, writePcPath, type LocationState } from '../files/location'
 import { scanLocation, type ScanOutcome, type ScanRequest } from '../files/scan'
 import { filesSwitches, requireClientFolders } from '../files/switch'
@@ -46,6 +47,7 @@ import type { Logger } from '../app/logger'
 import { intervalJob, registerJob, type Job } from '../jobs'
 import { registerClientChangeListener, registerClientDeleteCheck } from '../records/clients'
 import { conflict, invalid, UserFacingError } from './errors'
+import { record, requiredId } from './input'
 import { handle } from './registry'
 
 /** The data folder's paths, or null where start-up has not set them. */
@@ -142,6 +144,8 @@ function tokenOf(req: unknown): string | null {
 }
 
 const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
+
+const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
 
 /** The job that scans the client folders. */
 export const FILES_SCAN_JOB = 'files.scan'
@@ -526,5 +530,16 @@ export function registerFilesHandlers(): void {
   handle('fileTags.remove', async (req, ctx): Promise<FileTagRemoved> => {
     requireClientFolders()
     return removeTag(ctx.db, ctx.requireActor(), req, ctx.now())
+  })
+
+  // ── A client's files (08 §5.3, §5.4). The rules are src/main/files/listing.ts and the modules beside it. ──
+
+  handle('files.list', async (req, ctx): Promise<ClientFiles> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const clientId = clientIdOf(req)
+    // Whether the person may see the client is settled before the place is looked at.
+    assertClientAccess(ctx.db, actor, clientId)
+    return listClientFiles(ctx.db, actor, clientId, { location: await locationState(ctx.db, { pcFolder: placePaths()?.pcFolder }) })
   })
 }

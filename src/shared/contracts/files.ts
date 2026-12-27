@@ -314,6 +314,13 @@ export interface FilesContract {
    * under it, stay.
    */
   'fileTags.remove': ChannelSpec<{ id: number }, FileTagRemoved>
+  /**
+   * A client's files (08 §5.3): what the index holds for the client, and
+   * where its folder stands on this PC. For anyone who may see the client.
+   * It reads the place's marker, to say where the place stands, and nothing
+   * else on the disk: the list is what the last scan found.
+   */
+  'files.list': ChannelSpec<{ clientId: number }, ClientFiles>
 }
 
 export const filesChannels = {
@@ -324,5 +331,6 @@ export const filesChannels = {
   'files.scanNow': { kind: 'write', allowWhenReadOnly: true, audited: false },
   'fileTags.list': { kind: 'read' },
   'fileTags.save': { kind: 'write' },
-  'fileTags.remove': { kind: 'write' }
+  'fileTags.remove': { kind: 'write' },
+  'files.list': { kind: 'read' }
 } as const satisfies ChannelTable<FilesContract>

@@ -14,24 +14,45 @@
  * one tagged Email, so the outsider's answer has something of their own in
  * it and nothing of the client's.
  *
- * Records are written as the scan and setTags() write them; nothing here
- * needs a file on a disk. Made-up data only.
+ * `files.list` (P11.34) names a client, and gives the client's files to
+ * those who may see the client and to nobody else.
+ *
+ * The tags' records are written as the scan and setTags() write them, and
+ * need no file on a disk. The channels that name a client's files work on a
+ * practice whose place is a scratch folder, chosen and connected on this PC
+ * (readyPlace()), with the client's folder and its files on the disk and in
+ * the index as a scan leaves them (diskFile()). Made-up data only.
  */
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FileTag } from '@shared/contracts/files'
+import { dataPathsFor, setDataPaths } from '@main/app/paths'
 import type { Db } from '@main/db/connection'
+import { newLocationId, recordPracticeLocation, writeMarker, writePcPath } from '@main/files/location'
 import { setFilesSwitches } from '@main/files/switch'
 import { setTags } from '@main/files/tags'
-import { clearSessionBindings } from '@main/ipc/context'
+import { createSession } from '@main/auth/service'
+import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { clearClientChangeListeners, clearClientDeleteChecks } from '@main/records/clients'
 import { proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
-import { registerAllForTest } from '../../helpers/ipc'
+import { createTestIpc, registerAllForTest } from '../../helpers/ipc'
+
+let scratch = ''
+let pcFolder = ''
+let places = 0
 
 beforeEach(() => {
   setFilesSwitches({ clientFolders: true })
+  scratch = realpathSync.native(mkdtempSync(join(tmpdir(), 'aeterna-files-access-')))
+  pcFolder = join(scratch, 'this-pc')
+  const dataRoot = join(scratch, 'AppData', 'AETERNA CRM')
+  for (const dir of [pcFolder, dataRoot]) mkdirSync(dir, { recursive: true })
+  setDataPaths(dataPathsFor(dataRoot, undefined, { pcFolder }))
 })
 
 afterEach(() => {
@@ -41,12 +62,42 @@ afterEach(() => {
   clearSessionBindings()
   clearClientChangeListeners()
   clearClientDeleteChecks()
+  rmSync(scratch, { recursive: true, force: true })
 })
+
+/** A place for the practice's client folders in a scratch folder, chosen and connected on this PC. Each practice gets its own. */
+async function readyPlace(kit: ScopeKit): Promise<string> {
+  const place = join(scratch, `Client folders ${++places}`)
+  mkdirSync(place)
+  const id = newLocationId()
+  recordPracticeLocation(kit.db, id, null, kit.now())
+  await writeMarker(place, id)
+  writePcPath(pcFolder, id, place, kit.now())
+  return place
+}
+
+/** The name a client's folder has in the place. */
+const folderNameOf = (db: Db, clientId: number): string => {
+  const client = db.prepare('SELECT code, name FROM clients WHERE id = ?').get(clientId) as { code: string; name: string }
+  return `${client.code} ${client.name}`
+}
+
+/** A file in a client's folder, on the disk and in the index as a scan leaves it; the folder is made, and recorded as made, the first time. */
+function diskFile(kit: ScopeKit, place: string, clientId: number, relPath: string, content = 'made-up content'): number {
+  const folderName = folderNameOf(kit.db, clientId)
+  const made = kit.now().toISOString()
+  kit.db.prepare("INSERT OR IGNORE INTO file_folders (kind, client_id, folder_name, made_at, seen_at) VALUES ('client', ?, ?, ?, ?)").run(clientId, folderName, made, made)
+  const folder = kit.db.prepare('SELECT id FROM file_folders WHERE client_id = ?').pluck().get(clientId) as number
+  const onDisk = join(place, folderName, ...relPath.split('/'))
+  mkdirSync(dirname(onDisk), { recursive: true })
+  writeFileSync(onDisk, content)
+  const fileName = relPath.slice(relPath.lastIndexOf('/') + 1)
+  return Number(kit.db.prepare('INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes) VALUES (?, ?, ?, ?)').run(folder, relPath, fileName, Buffer.byteLength(content)).lastInsertRowid)
+}
 
 /** A file's record in the client's folder, as a scan leaves it; the folder's record is made the first time. */
 function fileOf(db: Db, clientId: number, name: string): number {
-  const client = db.prepare('SELECT code, name FROM clients WHERE id = ?').get(clientId) as { code: string; name: string }
-  db.prepare("INSERT OR IGNORE INTO file_folders (kind, client_id, folder_name) VALUES ('client', ?, ?)").run(clientId, `${client.code} ${client.name}`)
+  db.prepare("INSERT OR IGNORE INTO file_folders (kind, client_id, folder_name) VALUES ('client', ?, ?)").run(clientId, folderNameOf(db, clientId))
   const folder = db.prepare('SELECT id FROM file_folders WHERE client_id = ?').pluck().get(clientId) as number
   return Number(db.prepare('INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes) VALUES (?, ?, ?, 1024)').run(folder, name, name).lastInsertRowid)
 }
@@ -78,6 +129,13 @@ proveClientScoping({
       return undefined
     },
     shows: (tags) => tagAt(tags, 'Category', 'VAT').files > 0
+  },
+  'files.list': {
+    arrange: async (kit) => {
+      diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
+      return { clientId: kit.clientId }
+    },
+    shows: 'refused'
   }
 })
 
@@ -103,5 +161,72 @@ describe('the tag list', () => {
     const theirs = await kit.ipc.ok('fileTags.list', undefined)
     kit.signInAs('partner')
     expect(shape(theirs)).toEqual(shape(await kit.ipc.ok('fileTags.list', undefined)))
+  })
+})
+
+describe('the list of a client’s files', () => {
+  it('gives the client’s files and its folder to those who may see the client, and refuses anyone else', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const place = await readyPlace(kit)
+    const accounts = diskFile(kit, place, kit.clientId, 'Accounts/Accounts 2026.pdf')
+    diskFile(kit, place, kit.outsiderClientId, 'General/Engagement letter.pdf')
+
+    for (const who of ['staff', 'manager', 'partner'] as const) {
+      kit.signInAs(who)
+      const listed = await kit.ipc.ok('files.list', { clientId: kit.clientId })
+      expect(listed.location).toBe('ready')
+      expect(listed.folder).toEqual({ name: folderNameOf(kit.db, kit.clientId), state: 'made', path: join(place, folderNameOf(kit.db, kit.clientId)) })
+      expect(listed.files.map((f) => [f.id, f.fileName, f.subFolder, f.state])).toEqual([[accounts, 'Accounts 2026.pdf', 'Accounts', 'present']])
+      expect(listed.can.forget).toBe(who === 'partner')
+    }
+
+    kit.signInAs('outsider')
+    const refused = await kit.ipc.call('files.list', { clientId: kit.clientId })
+    expect(refused.ok ? 'served' : refused.error.code).toBe('forbidden')
+    // Their own client's files are theirs to list.
+    expect((await kit.ipc.ok('files.list', { clientId: kit.outsiderClientId })).files.map((f) => f.fileName)).toEqual(['Engagement letter.pdf'])
+  })
+
+  it('says where the place stands when this PC has none, and still lists what the index holds', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const record = fileOf(kit.db, kit.clientId, 'Accounts 2026.pdf')
+    kit.signInAs('staff')
+    const listed = await kit.ipc.ok('files.list', { clientId: kit.clientId })
+    expect(listed.location).toBe('unset')
+    expect(listed.folder).toEqual({ name: folderNameOf(kit.db, kit.clientId), state: 'not_made' })
+    expect(listed.files.map((f) => f.id)).toEqual([record])
+  })
+
+  it('refuses a request that names no client, and one for a client that isn’t there', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    kit.signInAs('partner')
+    for (const req of [undefined, {}, { clientId: 'one' }, { clientId: 0 }]) {
+      const answer = await kit.ipc.call('files.list', req as never)
+      expect(answer.ok ? 'served' : answer.error.code).toBe('invalid')
+    }
+    const gone = await kit.ipc.call('files.list', { clientId: 9_999 })
+    expect(gone.ok ? 'served' : gone.error.code).toBe('not_found')
+  })
+
+  it('still lists while the app is read-only: it is a read', async () => {
+    const kit = scopeKit()
+    const record = fileOf(kit.db, kit.clientId, 'Accounts 2026.pdf')
+    const readOnly = createTestIpc(kit.db, { now: kit.now, readOnly: true })
+    bindSession(readOnly.senderId, createSession(kit.db, actorFor('staff').id, kit.now()))
+    expect((await readOnly.ok('files.list', { clientId: kit.clientId })).files.map((f) => f.id)).toEqual([record])
+  })
+
+  it('answers nothing while client folders are switched off, and nothing signed out', async () => {
+    registerAllForTest()
+    const kit = scopeKit()
+    const signedOut = await kit.ipc.call('files.list', { clientId: kit.clientId })
+    expect(signedOut.ok ? 'served' : signedOut.error.code).toBe('unauthenticated')
+    kit.signInAs('partner')
+    setFilesSwitches({ clientFolders: false })
+    const off = await kit.ipc.call('files.list', { clientId: kit.clientId })
+    expect(off.ok ? 'served' : off.error.code).toBe('unavailable')
   })
 })
