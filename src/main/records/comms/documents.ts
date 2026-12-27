@@ -35,11 +35,22 @@
  *              software
  *   deleting   documents are records the practice must keep: only a partner
  *              deletes one, and the file goes with the record
+ *   sealing    a file of a client's folder is moved into this store by the
+ *              files domain (src/main/files/seal.ts; 08 §5.5), which removes
+ *              the plain file once the document is recorded. The copy here
+ *              is made as a chosen file's is, and then more is asked of it,
+ *              because its original is about to go: it is never kept plain,
+ *              it is read back whole and compared with what was read, and
+ *              its folder is made durable. Nothing is recorded until the
+ *              files domain writes the record inside its own change, so the
+ *              document and the file's record in the index are written
+ *              together (storeSealedFile()). This file stays the one writer
+ *              of the documents table
  *
  * Owned by the comms domain.
  */
 import { randomBytes } from 'node:crypto'
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
@@ -50,7 +61,7 @@ import { assertClientAccess, requirePartnerToDelete } from '../../access/policy'
 import { decryptFile, documentKeys, encryptFile, isStoredDocument, sealBuffer, type ContentKeys } from '../../backup/crypto'
 import { backupEnvironment } from '../../backup/environment'
 import type { Db } from '../../db/connection'
-import { UserFacingError, invalid, notFound } from '../../ipc/errors'
+import { UserFacingError, conflict, invalid, notFound } from '../../ipc/errors'
 import { oneOf, optionalOneOf, optionalText, record, requiredId } from '../../ipc/input'
 import { removeWithRetry, renameWithRetry, withRetry } from '../../system/atomic-write'
 import { CLIENT_COLUMNS, auditChange, clientFor, commsClient, has, insertRow, person, updateRow, type ClientColumns, type Row } from './common'
@@ -347,6 +358,98 @@ export function listDocuments(db: Db, actor: Actor, clientId: number, deps: Docu
 
 const categoryOf = (value: unknown, field = 'category'): DocumentCategory => optionalOneOf(value, DOCUMENT_CATEGORIES, field, 'The category') ?? 'general'
 
+/** Why a file is not stored, in words: the same for a file a person chose and for one being sealed. */
+const NOT_STORED = {
+  notFound: 'The file can’t be found.',
+  notAFile: 'Only files can be stored, not folders or shortcuts.',
+  tooLarge: 'The file is larger than 200 MB.',
+  appData: 'The file is part of the app’s own data, so it can’t be stored as a document.'
+} as const
+
+/** The store would have to write outside its own folder. */
+const OUTSIDE_STORE = 'That file would be outside the app’s documents folder, so it isn’t stored.'
+
+/** The encrypted copy of a file being sealed did not read back as what was read from the file. */
+export const NOT_READ_BACK = 'The encrypted copy didn’t read back as the file, so it wasn’t kept. Try again.'
+
+/** Why the file at `source` can't be stored, or null when it can. It is looked at where it is: a link is never followed. */
+function whyNotStored(source: string, dataRoot: string): string | null {
+  let info
+  try {
+    info = lstatSync(source)
+  } catch {
+    return NOT_STORED.notFound
+  }
+  if (!info.isFile()) return NOT_STORED.notAFile
+  if (info.size > MAX_DOCUMENT_BYTES) return NOT_STORED.tooLarge
+  if (isInside(dataRoot, source) || resolve(source) === resolve(dataRoot)) return NOT_STORED.appData
+  return null
+}
+
+/** Where a new stored file goes. */
+type Destination = ReturnType<typeof destinationFor>
+
+/** Makes a folder's own list of names durable, where the system lets a folder be synced. Windows doesn't, and keeps a journal of its own. */
+async function syncFolder(dir: string): Promise<void> {
+  try {
+    const folder = await open(dir, 'r')
+    try {
+      await folder.sync()
+    } finally {
+      await folder.close()
+    }
+  } catch {
+    /* not on this system */
+  }
+}
+
+/**
+ * Writes `source` into the store at `dest`: encrypted at rest (plain for a
+ * database held in memory), under a working name, then renamed into place.
+ * Gives the size of what was read, and its fingerprint where it was
+ * encrypted. A failure leaves nothing behind and is passed on.
+ *
+ * `readBack` is for a file whose original is about to go: before the
+ * encrypted copy is given its place it is read back whole and must come to
+ * what was read, and its place is then made durable.
+ */
+async function writeStored(keys: ContentKeys | null, source: string, dest: Destination, readBack = false): Promise<{ bytes: number; sha256: string | null }> {
+  const working = workingName(dest.absolute)
+  try {
+    mkdirSync(dirname(dest.absolute), { recursive: true })
+    let written: { bytes: number; sha256: string | null }
+    if (keys) {
+      written = await encryptFile(keys, 'stored', source, working)
+      if (written.bytes > MAX_DOCUMENT_BYTES) throw Object.assign(new Error('too large'), { code: 'EFBIG' })
+      if (readBack) {
+        const back = await decryptFile(keys, 'stored', working, null).catch(() => null)
+        if (!back || back.sha256 !== written.sha256 || back.bytes !== written.bytes) throw conflict(NOT_READ_BACK)
+      }
+    } else {
+      withRetry(() => copyFileSync(source, working))
+      written = { bytes: statSync(working).size, sha256: null }
+    }
+    if (existsSync(dest.absolute)) throw Object.assign(new Error('taken'), { code: 'EEXIST' })
+    renameWithRetry(working, dest.absolute)
+    if (readBack) await syncFolder(dirname(dest.absolute))
+    return written
+  } catch (err) {
+    try {
+      removeWithRetry(working)
+    } catch {
+      /* never written */
+    }
+    throw err
+  }
+}
+
+/** Writes a stored file's record and its audit entry, and gives the record's id. Run inside a transaction. */
+function recordStored(db: Db, actor: Actor, client: ClientColumns, dest: Destination, values: { category: DocumentCategory; sizeBytes: number; note: string | null }, now: Date): number {
+  const id = insertRow(db, 'documents', { client_id: client.client_id, file_name: dest.fileName, rel_path: dest.relPath, category: values.category, size_bytes: values.sizeBytes, note: values.note, added_by: actor.id }, actor, now)
+  auditChange(db, actor, { action: 'documents.add', entity: 'document', entityId: id, clientId: client.client_id, summary: `Stored the document “${dest.fileName}” for ${client.client_name}`, after: rowOf(db, id) as unknown as Row }, now)
+  return id
+}
+
 /** Copies the files the person chooses in the file dialog into the client's folder. */
 export async function addDocuments(db: Db, actor: Actor, req: unknown, deps: DocumentDeps, now: Date): Promise<AddDocumentsResult> {
   const body = record(req)
@@ -363,54 +466,21 @@ export async function addDocuments(db: Db, actor: Actor, req: unknown, deps: Doc
   const skipped: AddDocumentsResult['skipped'] = []
   for (const source of paths) {
     const name = safeFileName(basename(source))
-    let info
-    try {
-      info = lstatSync(source)
-    } catch {
-      skipped.push({ name, reason: 'The file can’t be found.' })
-      continue
-    }
-    if (!info.isFile()) {
-      skipped.push({ name, reason: 'Only files can be stored, not folders or shortcuts.' })
-      continue
-    }
-    if (info.size > MAX_DOCUMENT_BYTES) {
-      skipped.push({ name, reason: 'The file is larger than 200 MB.' })
-      continue
-    }
-    if (isInside(deps.dataRoot, source) || resolve(source) === resolve(deps.dataRoot)) {
-      skipped.push({ name, reason: 'The file is part of the app’s own data, so it can’t be stored as a document.' })
+    const why = whyNotStored(source, deps.dataRoot)
+    if (why) {
+      skipped.push({ name, reason: why })
       continue
     }
     const dest = destinationFor(deps.documentsRoot, folder, name)
-    const working = workingName(dest.absolute)
     let sizeBytes: number
     try {
-      mkdirSync(dirname(dest.absolute), { recursive: true })
-      if (keys) {
-        sizeBytes = (await encryptFile(keys, 'stored', source, working)).bytes
-        if (sizeBytes > MAX_DOCUMENT_BYTES) throw Object.assign(new Error('too large'), { code: 'EFBIG' })
-      } else {
-        withRetry(() => copyFileSync(source, working))
-        sizeBytes = statSync(working).size
-      }
-      if (existsSync(dest.absolute)) throw Object.assign(new Error('taken'), { code: 'EEXIST' })
-      renameWithRetry(working, dest.absolute)
+      sizeBytes = (await writeStored(keys, source, dest)).bytes
     } catch (err) {
-      try {
-        removeWithRetry(working)
-      } catch {
-        /* never written */
-      }
       skipped.push({ name, reason: `The file couldn’t be copied in${err instanceof Error && (err as NodeJS.ErrnoException).code ? ` (${(err as NodeJS.ErrnoException).code})` : ''}.` })
       continue
     }
     try {
-      const id = db.transaction(() => {
-        const id = insertRow(db, 'documents', { client_id: clientId, file_name: dest.fileName, rel_path: dest.relPath, category, size_bytes: sizeBytes, added_by: actor.id }, actor, now)
-        auditChange(db, actor, { action: 'documents.add', entity: 'document', entityId: id, clientId, summary: `Stored the document “${dest.fileName}” for ${client.client_name}`, after: rowOf(db, id) as unknown as Row }, now)
-        return id
-      })()
+      const id = db.transaction(() => recordStored(db, actor, client, dest, { category, sizeBytes, note: null }, now))()
       added.push(toDocument(rowOf(db, id), actor, deps.documentsRoot))
     } catch (err) {
       // Nothing recorded, so nothing left behind.
@@ -448,7 +518,7 @@ export function storeGeneratedDocument(db: Db, actor: Actor, doc: GeneratedDocum
   const content = typeof doc.content === 'string' ? Buffer.from(doc.content, 'utf8') : doc.content
   if (content.length > MAX_DOCUMENT_BYTES) throw invalid('The file is larger than 200 MB.', 'content')
   const dest = destinationFor(documentsRoot, folderFor(client.client_code), safeFileName(doc.fileName))
-  if (!isInside(documentsRoot, dest.absolute)) throw new UserFacingError('conflict', 'That file would be outside the app’s documents folder, so it isn’t stored.')
+  if (!isInside(documentsRoot, dest.absolute)) throw conflict(OUTSIDE_STORE)
   const keys = atRestKeys(db)
   mkdirSync(dirname(dest.absolute), { recursive: true })
   const working = workingName(dest.absolute)
@@ -465,11 +535,7 @@ export function storeGeneratedDocument(db: Db, actor: Actor, doc: GeneratedDocum
     throw err
   }
   try {
-    const id = db.transaction(() => {
-      const id = insertRow(db, 'documents', { client_id: doc.clientId, file_name: dest.fileName, rel_path: dest.relPath, category, size_bytes: content.length, note: doc.note ?? null, added_by: actor.id }, actor, now)
-      auditChange(db, actor, { action: 'documents.add', entity: 'document', entityId: id, clientId: doc.clientId, summary: `Stored the document “${dest.fileName}” for ${client.client_name}`, after: rowOf(db, id) as unknown as Row }, now)
-      return id
-    })()
+    const id = db.transaction(() => recordStored(db, actor, client, dest, { category, sizeBytes: content.length, note: doc.note ?? null }, now))()
     return toDocument(rowOf(db, id), actor, documentsRoot)
   } catch (err) {
     try {
@@ -478,6 +544,63 @@ export function storeGeneratedDocument(db: Db, actor: Actor, doc: GeneratedDocum
       /* already gone */
     }
     throw err
+  }
+}
+
+/** A file encrypted into the store to be sealed, and not yet recorded. */
+export interface StoredForSealing {
+  /** The name the document has: the file's own, made safe, with a number when the client's documents already have that name. */
+  fileName: string
+  /** The fingerprint and the size of what was read from the file. The encrypted copy has read back as the same. */
+  sha256: string
+  sizeBytes: number
+  /**
+   * Writes the document's record and its audit entry, and gives the record's
+   * id. Run it inside the change that marks the file sealed in the index, so
+   * the two are written together or not at all.
+   */
+  record(category: DocumentCategory, note: string | null, now: Date): number
+  /** Removes the encrypted copy: for a sealing that did not go through, or whose change was undone. */
+  discard(): void
+}
+
+/**
+ * Encrypts a file of a client's folder into the store, to be sealed (08
+ * §5.5): as a chosen file is stored (the same keys, working name, place,
+ * size limit, record and audit entry), for someone who may see the client.
+ * `source` is the caller's to have found inside the client folders; it is
+ * looked at here as a chosen file is, and never changed.
+ *
+ * Because the file itself is to be removed once its document is recorded,
+ * the copy is never kept plain, is read back whole and compared with what
+ * was read, and its place is made durable and held inside the store by its
+ * real path. What comes back is not yet recorded: the caller records it,
+ * or discards it.
+ */
+export async function storeSealedFile(db: Db, actor: Actor, file: { clientId: number; source: string; fileName: string }, deps: Pick<DocumentDeps, 'documentsRoot' | 'dataRoot'>): Promise<StoredForSealing> {
+  const client = clientFor(db, actor, file.clientId)
+  const keys = atRestKeys(db)
+  if (!keys) throw new UserFacingError('unavailable', KEY_UNREADABLE)
+  const why = whyNotStored(file.source, deps.dataRoot)
+  if (why) throw conflict(why)
+  const dest = destinationFor(deps.documentsRoot, folderFor(client.client_code), safeFileName(file.fileName))
+  // The client's folder of the store is asked for by its real path: a link put in its place leads nowhere.
+  mkdirSync(dirname(dest.absolute), { recursive: true })
+  if (!isInside(realpathSync(deps.documentsRoot), join(realpathSync(dirname(dest.absolute)), dest.fileName))) throw conflict(OUTSIDE_STORE)
+  const read = await writeStored(keys, file.source, dest, true)
+  return {
+    fileName: dest.fileName,
+    // An encrypted copy always has the fingerprint of what was read.
+    sha256: read.sha256 as string,
+    sizeBytes: read.bytes,
+    record: (category, note, now) => recordStored(db, actor, client, dest, { category: oneOf(category, DOCUMENT_CATEGORIES, 'category', 'The category'), sizeBytes: read.bytes, note }, now),
+    discard: () => {
+      try {
+        removeWithRetry(dest.absolute)
+      } catch {
+        /* already gone */
+      }
+    }
   }
 }
 
