@@ -16,8 +16,9 @@
  * says so in its answer. The channels arrive task by task (docs/06_Plan.md,
  * block 11B); this file starts with the first.
  */
-import type { FileScanCause, FileTagColour, FileTagKind } from '../domain/files'
+import type { ClientFileSource, ClientFileState, FileScanCause, FileTagColour, FileTagKind } from '../domain/files'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
+import type { PersonRef } from './clients'
 
 /**
  * Where the client-folders place stands on this PC (08 §5.1):
@@ -152,6 +153,112 @@ export interface FileTagRemoved {
   removed: true
   /** How many files it was taken off. */
   files: number
+}
+
+/** A client, as the files domain names one beside a file. */
+export interface FileClient {
+  id: number
+  code: string
+  name: string
+}
+
+/**
+ * Where a client's folder stands, by its record: `not_made` until the app
+ * has made it or taken one that was already there, `made` after that, and
+ * `missing` once it had been made and the folders were looked through
+ * without finding it.
+ */
+export type ClientFolderState = 'not_made' | 'made' | 'missing'
+
+/** A client's folder in the place. */
+export interface ClientFolderStatus {
+  /** The folder's own name in the place. */
+  name: string
+  state: ClientFolderState
+  /** Its path on this PC, while the place is ready here. It is for showing: nothing takes a path back from a screen. */
+  path?: string
+}
+
+/** A file of a client's, as the index holds it (`client_files`). Nothing here was read from the disk for the answer. */
+export interface ClientFile {
+  id: number
+  fileName: string
+  /** The name's ending, in lower case and without its dot ('pdf'); '' for a name with none. */
+  extension: string
+  /** The sub-folder of the client's folder it lies in ('Accounts'); null at the top of the folder, and for a sealed file, which is in the app's store. */
+  subFolder: string | null
+  /** Where it lies inside the client's folder, with / between the parts ('Accounts/2026'); '' at the top, and for a sealed file. */
+  folder: string
+  sizeBytes: number
+  /** The file's own modified time when it was last seen (an instant); null where none could be kept. */
+  modifiedAt: string | null
+  state: ClientFileState
+  /** For a missing file: when it was first not found (an instant). */
+  missingSince: string | null
+  source: ClientFileSource
+  note: string | null
+  /** The tags it carries, by id, lowest first. The practice's list, with their names and colours, is `fileTags.list`. */
+  tags: number[]
+  /** Who added it through the app; null for a file that was found in the folder. */
+  addedBy: PersonRef | null
+  /** When the app first recorded it: when it was added, or when a scan first found it (an instant). */
+  addedAt: string
+  /** True when it opens in its own program; false when it is shown in its folder instead (the types stored documents open). */
+  opensDirectly: boolean
+  /** For a sealed file: the stored document it is. */
+  documentId: number | null
+  /** Its entry in `ClientFiles.sameContent`, counted from 0, when another file holds the same content; null when none does. */
+  sameContent: number | null
+}
+
+/** A file that holds the same content as one of the client's, under another client the person may see. */
+export interface FileElsewhere {
+  id: number
+  fileName: string
+  /** The sub-folder of its client's folder it lies in; null at the top of the folder, and for a sealed file. */
+  subFolder: string | null
+  client: FileClient
+}
+
+/**
+ * The files that hold one content (the same SHA-256), as far as this person
+ * may be told (08 §5.4). Only files that are there count: present in a
+ * folder, or sealed. A missing file's record points here when its content is
+ * still filed somewhere. An empty file is no file's copy.
+ */
+export interface SameContent {
+  /** The client's own files that hold it, by id. */
+  files: number[]
+  /** Files that hold it under other clients the person may see: the first ten, by their clients' codes. */
+  elsewhere: FileElsewhere[]
+  /** How many more of those there are than `elsewhere` names. */
+  elsewhereMore: number
+  /** How many files hold it under clients the person may not see: a count, and nothing else about them. */
+  hidden: number
+}
+
+/** A client's files (08 §5.3): what the index holds for the client, and where its folder stands on this PC. */
+export interface ClientFiles {
+  /** Where the place stands on this PC. Never `off`: nothing is answered while client folders are switched off. */
+  location: Exclude<FileLocationState, 'off'>
+  /** The client's folder; null while it has no record yet. */
+  folder: ClientFolderStatus | null
+  /**
+   * The sub-folders a file can go in: the ones a new folder starts with, in
+   * their order and as the folder spells them, then every other sub-folder
+   * the index has a file in, by name. A sub-folder made outside the app is
+   * listed once a scan has found a file in it.
+   */
+  subFolders: string[]
+  /** Every file the index holds for the client, missing and sealed ones too, in the order of their places. */
+  files: ClientFile[]
+  /** The contents held by more than one file; `ClientFile.sameContent` points into it. */
+  sameContent: SameContent[]
+  /** What this person may do beyond what anyone who sees the client may. */
+  can: {
+    /** Forgetting a missing file's record is a partner's. */
+    forget: boolean
+  }
 }
 
 export interface FilesContract {

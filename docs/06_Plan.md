@@ -18488,7 +18488,7 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.33 List a client's files
   - Why: 08 §5.3: each client's file has a Files tab that shows that client's folder. 08 §5.4: a duplicate notice when the same content is already filed.
-  - Files: `src/main/files/listing.ts` (new), `tests/main/files/listing.test.ts` (new)
+  - Files: `src/main/files/listing.ts` (new), `tests/main/files/listing.test.ts` (new), `src/shared/contracts/files.ts` (the answer's shape, `ClientFiles`)
   - Depends on: P11.30, P11.22
   - Acceptance: `listClientFiles(db, actor, clientId, deps)` checks access to the client (`assertClientAccess`) and answers the location's state, the client's folder (its name, its path on this PC when the location is `ready`, whether it is made or missing), its sub-folders, and each file of the index: name, sub-folder, size, modified time, state (present, missing, sealed), source, note, tags, who added it and when, when it went missing, whether it opens in its own program (`opensDirectly`), and how many other files hold the same content, under this client and, as a count only, under clients the person may not see. Nothing is read from the disk here. Staff are refused a client that isn't theirs.
   - Verify: `npm run gate`; `npm test -- tests/main/files/listing.test.ts`
