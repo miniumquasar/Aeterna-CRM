@@ -301,6 +301,12 @@ export interface AddFilesResult {
   cancelled: boolean
 }
 
+/** What opening a file came to. */
+export interface OpenFileResult {
+  /** True when the file was shown in its folder instead of opened: its type is not one the app opens, or it is a Mac alias. */
+  shownInFolder: boolean
+}
+
 export interface FilesContract {
   /** Where the client-folders place stands on this PC. Answers `off` while client folders are switched off. */
   'fileLocation.get': ChannelSpec<void, FileLocation>
