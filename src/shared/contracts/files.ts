@@ -301,6 +301,14 @@ export interface AddFilesResult {
   cancelled: boolean
 }
 
+/** A file's record after its name, its note or both were changed. */
+export interface UpdatedFile {
+  id: number
+  /** The name it now has: as typed, or with the file's own ending added. */
+  fileName: string
+  note: string | null
+}
+
 /** What opening a file came to. */
 export interface OpenFileResult {
   /** True when the file was shown in its folder instead of opened: its type is not one the app opens, or it is a Mac alias. */

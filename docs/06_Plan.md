@@ -18612,8 +18612,8 @@ What only real PCs can show is listed by P11.68 and checked by the owner as A26,
 
 - [ ] P11.39 Rename a file and keep a note on it
   - Why: 08 §5.4: rename it.
-  - Files: `src/main/files/change.ts` (new), `tests/main/files/change.test.ts` (new)
-  - Depends on: P11.37
+  - Files: `src/main/files/change.ts` (new), `tests/main/files/change.test.ts` (new), `src/shared/contracts/files.ts` (the answer's shape, `UpdatedFile`)
+  - Depends on: P11.37, P11.34a, P11.34b
   - Acceptance: `updateFile(db, actor, { id, values })` changes a present file's name (made safe as `safeFileName` does, its extension kept unless the person typed another, refused when the name is taken on the disk or in the index) and its note (at most 2,000 characters). The file is renamed on the disk first and the row in the same transaction; if the row can't be written the file is renamed back. A missing file's name can't be changed; its note can. A sealed file is changed through `documents.update`, as today. Audited (`files.update`) with the old and new name.
   - Verify: `npm run gate`; `npm test -- tests/main/files/change.test.ts`
   - Branch: `feat/files-actions`
