@@ -46,6 +46,19 @@
  * a copy. A file moved out to a folder it did not walk is missing until that
  * folder is scanned, and is then back with its record.
  *
+ * It asks the disk again before it believes its own walk against a record.
+ * The app adds, renames and moves files while a scan is walking, on this PC
+ * and on others, and a folder's records are read after the folder was walked:
+ * a record written in between names a file the walk could not have found
+ * where the record says it is. So before a record is called missing, the
+ * disk is asked for a file at its place, and a record whose file is there is
+ * left as it is; and before a record is moved or brought back to where the
+ * walk found its file, the disk is asked whether a file is still there, and
+ * if none is the record is left as it is. What is left is
+ * settled by the next scan, which finds the two agreeing. One question a
+ * record, with no listing of its folder: after a folder of files is deleted,
+ * thousands are asked.
+ *
  * Two scans never run at once on a PC: a second call waits for the first.
  */
 import { lstat, realpath } from 'node:fs/promises'
@@ -59,8 +72,9 @@ import type { Emit } from '../events'
 import { isInside } from '../records/comms/documents'
 import { clientFoldersNamed, makeFolders, type ClientFolder, type FoldersOptions } from './folders'
 import { fileIndex, IndexRefusal, type IndexedFile } from './index-store'
-import { practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
+import { codeOf, practiceLocation, REACH_LIMIT_MS, readMarker, within } from './location'
 import { matchFound, openRecords, settleRead, type FoundFolder, type Matched, type MatchResult, type Placed } from './match'
+import { foldName } from './names'
 import { filesUnder, modifiedInstant, type WalkedFile, type WalkOptions } from './walk'
 
 /** How many runs are kept in `file_scans`. */
@@ -151,6 +165,9 @@ function* parts<T>(list: readonly T[], size: number): Generator<T[]> {
 
 const placeKey = (folderId: number, relPath: string): string => `${folderId}:${relPath}`
 
+/** Codes that say nothing has a name, as against a disk that did not answer. */
+const NOT_THERE = new Set(['ENOENT', 'ENOTDIR'])
+
 async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: ScanDeps): Promise<ScanOutcome> {
   const limitMs = deps.limitMs ?? REACH_LIMIT_MS
   const clock = deps.monotonicMs ?? ((): number => performance.now())
@@ -228,6 +245,8 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
     const sightingDue = nowIso(new Date(now.getTime() - SEEN_EVERY_MS))
     let unreadPlaces = 0
     let tooMany = false
+    /** Records not found where and as they were, though the walk saw a file at their place under some spelling of its name: a file the disk shows there now is that other file. */
+    const walkSaw = new Set<number>()
 
     // Each folder in turn: walk it, and settle what is where and as the index has it.
     for (const folder of folders) {
@@ -253,7 +272,14 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
         here.add(sighting.file)
         if (sighting.row.sha256 === null && sighting.file.size <= MAX_DOCUMENT_BYTES) toReadAgain.push(sighting)
       }
-      for (const row of rows) if (!settled.has(row.id)) openRows.push(row)
+      const unsettled = rows.filter((row) => !settled.has(row.id))
+      if (unsettled.length > 0) {
+        const walkedAt = new Set(files.map((file) => foldName(file.relPath)))
+        for (const row of unsettled) {
+          if (walkedAt.has(foldName(row.relPath))) walkSaw.add(row.id)
+          openRows.push(row)
+        }
+      }
       openFound.push({ ...walked, files: files.filter((file) => !here.has(file)) })
     }
 
@@ -325,10 +351,37 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
       return refused
     }
 
+    /** What the disk has at a place now: a file, nothing, or no answer. Every file found, and every record called missing, is of a folder this run walked. */
+    const nowAt = async (folderId: number, placeOnDisk: string): Promise<'file' | 'nothing' | 'unanswered'> => {
+      const folder = folderOf.get(folderId) as ClientFolder
+      try {
+        return (await within(limitMs, () => lstat(join(real, folder.folderName, ...placeOnDisk.split('/'))))).isFile() ? 'file' : 'nothing'
+      } catch (err) {
+        return NOT_THERE.has(codeOf(err)) ? 'nothing' : 'unanswered'
+      }
+    }
+    /**
+     * Of the records the walk did not find, those to call missing. A record
+     * whose file is there now was written after its folder was walked, and is
+     * left as it is; so is one the disk gave no answer for. A record the walk
+     * saw another file at the place of is missing whatever is there now.
+     */
+    const goneFromDisk = async (rows: readonly IndexedFile[]): Promise<IndexedFile[]> => {
+      const gone: IndexedFile[] = []
+      for (const row of rows) if (walkSaw.has(row.id) || (await nowAt(row.folderId, row.relPath)) === 'nothing') gone.push(row)
+      return gone
+    }
+    /** Of the records to move or bring back, those with a file still where the walk found theirs. A file renamed or moved since is not there, and its record already says where it is. */
+    const stillFound = async (moves: readonly Matched<ScanFile>[]): Promise<Matched<ScanFile>[]> => {
+      const kept: Matched<ScanFile>[] = []
+      for (const move of moves) if ((await nowAt(move.folderId, move.file.diskPath)) === 'file') kept.push(move)
+      return kept
+    }
+
     /** Writes what a matching, or the settling of a lot of files read, came to. Answers false when the place went away before a record could be called missing. */
     const write = async (result: Pick<MatchResult<ScanFile>, 'missing' | 'moved' | 'back' | 'added'> & { changed?: Matched<ScanFile>[] }): Promise<boolean> => {
       if (result.missing.length > 0 && !(await ready())) return false
-      for (const part of parts(result.missing, WRITE_EVERY)) {
+      for (const part of parts(await goneFromDisk(result.missing), WRITE_EVERY)) {
         db.transaction(() => {
           for (const row of part) {
             if (!index.markMissing(row.id, now)) continue
@@ -338,7 +391,7 @@ async function run(db: Db, root: string, request: ScanRequest, now: Date, deps: 
         })()
         await breathe()
       }
-      waiting = writeMoves([...waiting, ...result.moved, ...result.back])
+      waiting = writeMoves([...waiting, ...(await stillFound([...result.moved, ...result.back]))])
       for (const part of parts(result.changed ?? [], WRITE_EVERY)) {
         db.transaction(() => {
           for (const change of part) {
