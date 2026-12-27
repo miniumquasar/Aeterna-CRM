@@ -35,7 +35,8 @@ import {
   namesIn,
   placeNew,
   subFolderName,
-  subFolderOnDisk
+  subFolderOnDisk,
+  takenIn
 } from '@main/files/place'
 import { addClient, createTestDb } from '../../helpers/db'
 
@@ -252,6 +253,32 @@ describe('the names a folder has taken', () => {
 
   it('can’t be read from a folder that isn’t there', async () => {
     expect(await refusal(() => namesIn(join(place, 'No such folder'), {}))).toEqual({ code: 'conflict', message: NOT_REACHED })
+  })
+
+  it('are, in a sub-folder, what the disk holds there and what the index still has there', async () => {
+    record(alder, ALDER)
+    const birch = addClient(db, { code: 'CL0042', name: 'Birch Bakery Ltd' })
+    record(birch, 'CL0042 Birch Bakery Ltd')
+    const [alderFolder, birchFolder] = db.prepare('SELECT id FROM file_folders ORDER BY id').pluck().all() as number[]
+    const file = db.prepare('INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes, state, missing_since) VALUES (?, ?, ?, 1, ?, ?)')
+    const present = (folderId: number | undefined, relPath: string): unknown => file.run(folderId, relPath, relPath.slice(relPath.lastIndexOf('/') + 1), 'present', null)
+    const general = join(place, ALDER, 'General')
+    mkdirSync(join(general, 'Old'), { recursive: true })
+    writeFileSync(join(general, 'Letter.PDF'), 'x')
+    // Deleted since the last scan: its record keeps the name until a scan says so.
+    present(alderFolder, 'General/Deleted since.pdf')
+    // None of these takes a name here: a missing file, a file in another sub-folder, in one whose name starts the same, at the top, and in another client's folder.
+    file.run(alderFolder, 'General/Long gone.pdf', 'Long gone.pdf', 'missing', MADE)
+    present(alderFolder, 'Accounts/Elsewhere.pdf')
+    present(alderFolder, 'General ledger/Ledger.xlsx')
+    present(alderFolder, 'General')
+    present(birchFolder, 'General/Another client.pdf')
+    // Deeper in: a place, which is no file's name.
+    present(alderFolder, 'General/Old/Deep.pdf')
+
+    const taken = await takenIn(db, alderFolder as number, { name: 'General', path: general }, {})
+    expect(taken).toEqual(new Set(['letter.pdf', 'old', 'deleted since.pdf', 'old/deep.pdf']))
+    expect(await refusal(() => takenIn(db, alderFolder as number, { name: 'VAT', path: join(place, ALDER, 'VAT') }, {}))).toEqual({ code: 'conflict', message: NOT_REACHED })
   })
 
   it('give a file its own name when it is free, and a number when it is not, however the letters are written', () => {

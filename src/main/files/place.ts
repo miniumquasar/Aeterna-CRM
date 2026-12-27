@@ -15,6 +15,8 @@
  *                      folder starts with is made if it has gone; any other
  *                      must be there
  *   namesIn()          the names a folder has taken, whatever holds them
+ *   takenIn()          the names taken in a sub-folder: those, and any the
+ *                      index still has there
  *   freeName()         'Letter.pdf', then 'Letter (2).pdf', 'Letter (3).pdf'
  *   placeNew()         gives a file the app has just written its name
  *   moveTo()           gives a file that is already someone's another name
@@ -249,6 +251,21 @@ export async function subFolderOnDisk(dir: string, wanted: string, deps: PlaceDe
 /** The names a folder has taken, each folded, whatever holds it: a file, a folder or a link. */
 export async function namesIn(path: string, deps: Pick<PlaceDeps, 'limitMs'>): Promise<Set<string>> {
   return new Set((await listing(path, limitOf(deps))).map(foldName))
+}
+
+/**
+ * The names taken in a sub-folder of a client's folder, each folded: by
+ * anything the sub-folder holds, and by any file the index still has there,
+ * since a file deleted since the last scan keeps its place until a scan says
+ * so. `folderId` is the record of the client's folder the sub-folder is in.
+ * A file that is missing has given its name up.
+ */
+export async function takenIn(db: Db, folderId: number, sub: SubFolderOnDisk, deps: Pick<PlaceDeps, 'limitMs'>): Promise<Set<string>> {
+  const taken = await namesIn(sub.path, deps)
+  const recorded = db.prepare("SELECT rel_path FROM client_files WHERE folder_id = ? AND state = 'present'").pluck().all(folderId) as string[]
+  // What follows the sub-folder's name is a file's name there, or a place deeper in, which is no name and takes none.
+  for (const relPath of recorded) if (relPath.startsWith(`${sub.name}/`)) taken.add(foldName(relPath.slice(sub.name.length + 1)))
+  return taken
 }
 
 /** The name itself, or the first of 'name (2).pdf', 'name (3).pdf' and so on that nothing has taken, however its letters are written. */

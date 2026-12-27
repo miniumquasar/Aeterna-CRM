@@ -50,7 +50,7 @@ import { fileIndex, type FileFacts } from './index-store'
 import { MOST_ELSEWHERE_NAMED, sameContentOf } from './listing'
 import { codeOf, REACH_LIMIT_MS, within } from './location'
 import { foldName, subFolderOf } from './names'
-import { folderOnDisk, freeName, isKept, namesIn, placeNew, subFolderName, subFolderOnDisk, type PlaceDeps } from './place'
+import { folderOnDisk, freeName, isKept, placeNew, subFolderName, subFolderOnDisk, takenIn, type PlaceDeps } from './place'
 import { modifiedInstant } from './walk'
 
 /** Where a file goes when no sub-folder is asked for. */
@@ -114,11 +114,8 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
   const hash = deps.hashFile ?? hashFile
   const dataRoot = await within(limitMs, () => realpath(deps.dataRoot)).catch(() => resolve(deps.dataRoot))
 
-  // A name is taken by anything the sub-folder holds, and by any file the index still has there: a file deleted since the last scan keeps its place until a scan says so.
-  const taken = await namesIn(sub.path, deps)
-  const recorded = db.prepare("SELECT rel_path FROM client_files WHERE folder_id = ? AND state = 'present'").pluck().all(place.folder.id) as string[]
-  // What follows the sub-folder's name is a file's name there, or a place deeper in, which is no name and takes none.
-  for (const relPath of recorded) if (relPath.startsWith(`${sub.name}/`)) taken.add(foldName(relPath.slice(sub.name.length + 1)))
+  // A name is taken by anything the sub-folder holds, and by any file the index still has there.
+  const taken = await takenIn(db, place.folder.id, sub, deps)
 
   const index = fileIndex(db, actor.id)
   const added: Array<Omit<AddedFile, 'already'> & { sha256: string }> = []
