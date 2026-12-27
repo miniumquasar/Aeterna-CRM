@@ -361,6 +361,16 @@ export interface FilesContract {
    * else on the disk: the list is what the last scan found.
    */
   'files.list': ChannelSpec<{ clientId: number }, ClientFiles>
+  /**
+   * Adds files to a client's folder (08 §5.4). The person chooses them in
+   * the file dialog the main process shows, and each is copied into the
+   * sub-folder named, or into General. A screen never sends a path: a
+   * request that carries `paths` is refused before the dialog is shown, and
+   * so is everything else that would refuse the request. `cancelled` is true
+   * when the dialog was closed with nothing chosen. For anyone who may see
+   * the client.
+   */
+  'files.add': ChannelSpec<{ clientId: number; subFolder?: string | null }, AddFilesResult>
 }
 
 export const filesChannels = {
@@ -372,5 +382,6 @@ export const filesChannels = {
   'fileTags.list': { kind: 'read' },
   'fileTags.save': { kind: 'write' },
   'fileTags.remove': { kind: 'write' },
-  'files.list': { kind: 'read' }
+  'files.list': { kind: 'read' },
+  'files.add': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>

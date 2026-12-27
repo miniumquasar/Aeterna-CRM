@@ -23,7 +23,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import type { ClientFiles, FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
+import type { AddFilesResult, ClientFiles, FileLocation, FileLocationToConfirm, FileScanSummary, FileTag, FileTagRemoved, FileTagSummary } from '@shared/contracts/files'
 import { FILE_LOCATION_STEPS, type FileScanCause } from '@shared/domain/files'
 import { roleAtLeast, type Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
@@ -34,6 +34,7 @@ import { dataPaths, dataRootKind, type DataPaths, type DataRootKind } from '../a
 import { backupPlatform } from '../backup/platform'
 import type { Db } from '../db/connection'
 import { heldWhile } from '../db/gate'
+import { addFiles, type AddDeps } from '../files/add'
 import type { FileScansRow } from '../db/schema.generated'
 import type { Emit } from '../events'
 import { countClientFiles, countFilesAddedBy, ensureFolderRow } from '../files/folders'
@@ -46,6 +47,8 @@ import { watchLocation, type WatchOptions } from '../files/watch'
 import type { Logger } from '../app/logger'
 import { intervalJob, registerJob, type Job } from '../jobs'
 import { registerClientChangeListener, registerClientDeleteCheck } from '../records/clients'
+import { commsPlatform } from '../records/comms/platform'
+import type { HandlerContext } from './context'
 import { conflict, invalid, UserFacingError } from './errors'
 import { record, requiredId } from './input'
 import { handle } from './registry'
@@ -146,6 +149,25 @@ function tokenOf(req: unknown): string | null {
 const many = (n: number, one: string, more: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en-GB')} ${more}`)
 
 const clientIdOf = (req: unknown): number => requiredId(record(req).clientId, 'clientId', 'The client')
+
+/** Why a client's files can't be worked on from this PC, by where the place stands: what the person can do about it, and never the path, which staff are not told. */
+const NOT_READY_HERE: Record<NotReady, string> = {
+  unset: 'The client folders have no place yet. A partner chooses it in Settings → Client folders.',
+  unconnected: 'This PC isn’t connected to the client folders. A manager or a partner connects it in Settings → Client folders.',
+  unreachable: 'The client folders can’t be reached from this PC just now. Check that the drive is plugged in or the share is on, then try again.',
+  mismatch: 'The folder this PC is connected to isn’t the practice’s client folders. Settings → Client folders says why.'
+}
+
+/** What an action on a client's files needs of this PC: its path to the place, found ready just now, and the app's own data folder. Refused in words while the place is not ready here. */
+async function readyPlace(db: Db): Promise<AddDeps> {
+  const found = await locationState(db, { pcFolder: placePaths()?.pcFolder })
+  if (found.state !== 'ready') throw conflict(NOT_READY_HERE[found.state])
+  // A place is ready only through this PC's own folder, so the data folder's paths are set.
+  return { root: found.path, dataRoot: dataPaths().root }
+}
+
+/** Tells open screens that the records of these clients' files changed. */
+const filesChanged = (ctx: HandlerContext, clientIds: readonly number[]): void => ctx.emit('files.changed', { clientIds: [...new Set(clientIds)].sort((a, b) => a - b), at: ctx.now().toISOString() })
 
 /** The job that scans the client folders. */
 export const FILES_SCAN_JOB = 'files.scan'
@@ -541,5 +563,24 @@ export function registerFilesHandlers(): void {
     // Whether the person may see the client is settled before the place is looked at.
     assertClientAccess(ctx.db, actor, clientId)
     return listClientFiles(ctx.db, actor, clientId, { location: await locationState(ctx.db, { pcFolder: placePaths()?.pcFolder }) })
+  })
+
+  handle('files.add', async (req, ctx): Promise<AddFilesResult> => {
+    requireClientFolders()
+    const actor = ctx.requireActor()
+    const body = record(req)
+    // A path a screen sends is never read, looked at or kept: the files come only from the dialog shown here (04_TRD §5.8).
+    if (Object.prototype.hasOwnProperty.call(body, 'paths')) throw invalid('Files are added only through the file dialog: choose them there.', 'paths')
+    const target = { clientId: clientIdOf(req), subFolder: body.subFolder }
+    assertClientAccess(ctx.db, actor, target.clientId)
+    const deps = await readyPlace(ctx.db)
+    // An add of no files settles everything that would refuse the request, before the person is asked to choose any.
+    await addFiles(ctx.db, actor, target, [], 'app', deps, ctx.now())
+    const client = ctx.db.prepare('SELECT name FROM clients WHERE id = ?').pluck().get(target.clientId) as string
+    const chosen = await commsPlatform().chooseDocuments(`Add files for ${client}`)
+    if (!chosen) return { added: [], skipped: [], cancelled: true }
+    const result = await addFiles(ctx.db, actor, target, chosen, 'app', deps, ctx.now())
+    if (result.added.length > 0) filesChanged(ctx, [target.clientId])
+    return result
   })
 }

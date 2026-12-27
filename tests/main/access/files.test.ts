@@ -15,7 +15,9 @@
  * it and nothing of the client's.
  *
  * `files.list` (P11.34) names a client, and gives the client's files to
- * those who may see the client and to nobody else.
+ * those who may see the client and to nobody else. `files.add` (P11.36)
+ * names a client too, and copies the files chosen in the file dialog's
+ * stand-in into that client's folder.
  *
  * The tags' records are written as the scan and setTags() write them, and
  * need no file on a disk. The channels that name a client's files work on a
@@ -38,9 +40,11 @@ import { bindSession, clearSessionBindings } from '@main/ipc/context'
 import { clearHandlers } from '@main/ipc/registry'
 import { clearJobs } from '@main/jobs'
 import { clearClientChangeListeners, clearClientDeleteChecks } from '@main/records/clients'
+import { setCommsPlatform } from '@main/records/comms/platform'
 import { proveClientScoping, scopeKit, type ScopeKit } from '../../helpers/access'
 import { actorFor } from '../../helpers/db'
 import { createTestIpc, registerAllForTest } from '../../helpers/ipc'
+import { fakePlatform } from '../comms/helpers'
 
 let scratch = ''
 let pcFolder = ''
@@ -62,6 +66,7 @@ afterEach(() => {
   clearSessionBindings()
   clearClientChangeListeners()
   clearClientDeleteChecks()
+  setCommsPlatform(null)
   rmSync(scratch, { recursive: true, force: true })
 })
 
@@ -93,6 +98,14 @@ function diskFile(kit: ScopeKit, place: string, clientId: number, relPath: strin
   writeFileSync(onDisk, content)
   const fileName = relPath.slice(relPath.lastIndexOf('/') + 1)
   return Number(kit.db.prepare('INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes) VALUES (?, ?, ?, ?)').run(folder, relPath, fileName, Buffer.byteLength(content)).lastInsertRowid)
+}
+
+/** A made-up file outside the place, which the file dialog's stand-in will say the person chose. */
+function chooses(name: string): void {
+  const inbox = join(scratch, 'inbox')
+  mkdirSync(inbox, { recursive: true })
+  writeFileSync(join(inbox, name), 'made-up content of a chosen file')
+  fakePlatform().chosen = [join(inbox, name)]
 }
 
 /** A file's record in the client's folder, as a scan leaves it; the folder's record is made the first time. */
@@ -133,6 +146,14 @@ proveClientScoping({
   'files.list': {
     arrange: async (kit) => {
       diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
+      return { clientId: kit.clientId }
+    },
+    shows: 'refused'
+  },
+  'files.add': {
+    arrange: async (kit) => {
+      diskFile(kit, await readyPlace(kit), kit.clientId, 'Accounts/Accounts 2026.pdf')
+      chooses('Engagement letter.pdf')
       return { clientId: kit.clientId }
     },
     shows: 'refused'
