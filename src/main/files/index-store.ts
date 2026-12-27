@@ -12,10 +12,17 @@
  *   present --markSeen, markChanged, markMoved, setFingerprint--> present
  *   present, missing --setNote--> as it was
  *   missing --forget--> (none)
+ *   present, missing --markSealed--> sealed --markUnsealed--> present
+ *   (none)  --insertSealed--> sealed
  *
- * A sealed row is its stored document's (P11.44). Nothing here changes one
- * but followDocument(), which keeps its name and its note the same as that
- * document's. Nothing a scan writes deletes a row: a file that has gone
+ * A sealed row is its stored document's (08 §5.5). The file is in the
+ * encrypted store and no longer in the folder, so nothing a scan writes
+ * changes the row. markSealed() makes a record one when its file is moved
+ * into the store (seal.ts), keeping its tags, its note and who added it;
+ * followDocument() keeps its name and its note the same as the document's;
+ * markUnsealed() makes it a present file's again when the document is put
+ * back in the folder; and insertSealed() gives a record to a stored document
+ * that has none. Nothing a scan writes deletes a row: a file that has gone
  * keeps its record, its tags and who added it, until a person forgets it
  * (forget(), for a missing file only).
  *
@@ -66,6 +73,26 @@ export interface FileFacts {
   size: number
   modifiedAt: string | null
   fileId: string | null
+}
+
+/** A stored document, as the record of the file it holds says it. */
+export interface SealedAs {
+  /** The stored document the file became. */
+  documentId: number
+  /** The document's name: the file's own, or with a number where the client's documents already had that name. */
+  fileName: string
+  /** In bytes, of the file itself: what was sealed. */
+  size: number
+  /** The fingerprint of what was sealed; null for a document stored before the index knew of it. */
+  sha256: string | null
+}
+
+/** A stored document that has no record yet: what its record is to say beyond SealedAs. */
+export interface StoredDocument extends SealedAs {
+  note: string | null
+  /** Who stored it, and when (an instant): the record says it was added then. */
+  addedBy: number | null
+  addedAt: string
 }
 
 /** Why the index refused a place. */
@@ -152,6 +179,23 @@ export interface FileIndex {
   setNote(id: number, note: string | null, now: Date): boolean
   /** A sealed file's name and note, as its stored document now has them. */
   followDocument(id: number, fileName: string, note: string | null, now: Date): boolean
+  /**
+   * A file moved into the encrypted store: its record names the stored
+   * document it became and takes that document's name, with the size and
+   * the fingerprint that were sealed. The folders of its place stay, and the
+   * operating system's ID goes with the file. A record a scan has just
+   * called missing is taken too: the file is out of its folder while it is
+   * being sealed.
+   */
+  markSealed(id: number, sealed: SealedAs, now: Date): boolean
+  /** A sealed file put back in a folder: present again at the place it now has, with what a look at the new file gave, and no stored document. */
+  markUnsealed(id: number, place: FilePlace, facts: FileFacts, sha256: string | null, now: Date): boolean
+  /**
+   * A sealed record for a stored document that has none, in the folder of
+   * the document's client: at the top of the folder, since the file lies in
+   * no sub-folder. Gives the new record's id.
+   */
+  insertSealed(folderId: number, document: StoredDocument, source: ClientFileSource, now: Date): number
   /** Removes a missing file's record, and with it the tags it carried. The one way a record is deleted. */
   forget(id: number): boolean
 }
@@ -192,7 +236,22 @@ export function fileIndex(db: Db, by: number | null = null): FileIndex {
       `UPDATE client_files SET file_name = ?, rel_path = substr(rel_path, 1, length(rel_path) - length(file_name)) || ?, note = ?, updated_at = ?, updated_by = ?
        WHERE id = ? AND state = 'sealed'`
     ),
-    forget: db.prepare("DELETE FROM client_files WHERE id = ? AND state = 'missing'")
+    forget: db.prepare("DELETE FROM client_files WHERE id = ? AND state = 'missing'"),
+    // As follow: the place keeps its folders and takes the document's name, from the row as it was.
+    sealed: db.prepare(
+      `UPDATE client_files SET state = 'sealed', document_id = ?, missing_since = NULL, file_name = ?, rel_path = substr(rel_path, 1, length(rel_path) - length(file_name)) || ?,
+         size_bytes = ?, sha256 = ?, os_file_id = NULL, updated_at = ?, updated_by = ?
+       WHERE id = ? AND state IN ('present', 'missing')`
+    ),
+    unsealed: db.prepare(
+      `UPDATE client_files SET state = 'present', document_id = NULL, folder_id = ?, rel_path = ?, file_name = ?, size_bytes = ?, modified_at = ?, os_file_id = ?, sha256 = ?,
+         last_seen_at = ?, updated_at = ?, updated_by = ?
+       WHERE id = ? AND state = 'sealed'`
+    ),
+    insertSealed: db.prepare(
+      `INSERT INTO client_files (folder_id, rel_path, file_name, size_bytes, sha256, state, source, document_id, note, added_by, created_at, updated_at, created_by, updated_by)
+       VALUES (?, ?, ?, ?, ?, 'sealed', ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
   }
   const rows = (found: unknown[]): IndexedFile[] => (found as Kept[]).map(fromRow)
   const took = (result: { changes: number }): boolean => result.changes > 0
@@ -240,6 +299,19 @@ export function fileIndex(db: Db, by: number | null = null): FileIndex {
     },
     forget(id) {
       return took(write.forget.run(id))
+    },
+    markSealed(id, sealed, now) {
+      return took(placing(() => write.sealed.run(sealed.documentId, sealed.fileName, sealed.fileName, sealed.size, sealed.sha256, nowIso(now), by, id)))
+    },
+    markUnsealed(id, place, facts, sha256, now) {
+      const at = nowIso(now)
+      return took(placing(() => write.unsealed.run(place.folderId, place.relPath, fileNameOf(place.relPath), facts.size, facts.modifiedAt, facts.fileId, sha256, at, at, by, id)))
+    },
+    insertSealed(folderId, document, source, now) {
+      const stored = placing(() =>
+        write.insertSealed.run(folderId, document.fileName, document.fileName, document.size, document.sha256, source, document.documentId, document.note, document.addedBy, document.addedAt, nowIso(now), by, by)
+      )
+      return Number(stored.lastInsertRowid)
     }
   }
 }

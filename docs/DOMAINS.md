@@ -418,6 +418,10 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   and a missing file's record forgotten (`change.ts`); the index's writes for those (`index-store.ts`: `insertAdded()`, `setNote()`, `followDocument()`, `forget()`); and the scan asking the disk again before it believes its walk against a record written meanwhile (`scan.ts`, P11.43b).
   The channels, all client-scoped and proved in `tests/main/access/files.test.ts`: `files.list`, `files.open`, `files.show` and `files.openFolder` (reads), `files.add`, `files.makeFolder`, `files.update`, `files.move`, `files.tag` and `files.forget` (writes; the last for partners). Every change is audited on the client's history, and `files.changed` is sent for the clients whose lists changed.
   A file is named by its record and a folder by its client: no channel takes a path, and the one that adds files shows the file dialog itself.
+  Then the sealed store (P11.44 to P11.48a): a file sealed, which moves it from its folder into the comms domain's encrypted store, and unsealed, which a manager or a partner does to move it out again (`sealFiles()` and `unsealFiles()` in `seal.ts`). Each step is taken only when the one before it has held:
+  the plain file goes only after its encrypted copy has read back and the records are written, and the encrypted file goes only after the plain one has read back, has its name in the folder and is recorded. The index's writes for those are `markSealed()`, `markUnsealed()` and `insertSealed()`.
+  Every stored document is a sealed file of its client's: `reconcileSealed()` (`sealed-index.ts`) gives each its record, and each record its document's name and note, when a client's files are listed and at every full scan. Files are added sealed from the start by `addSealedFiles()` (`add.ts`), which is how an identity document is added.
+  The channels `files.seal` and `files.unseal` (writes; the second for managers and partners), and `files.add` with `sealAs`.
 - **Owns:** `src/shared/contracts/files.ts`, `src/shared/domain/files.ts`, `src/shared/files-and-messages.ts`
   (the switches of Phase 11), `src/main/files/**`, `src/main/ipc/files.ts`, migrations `1300`–`1399`
   (`src/main/db/migrations/1300_files/`), `src/renderer/src/screens/files/**` (the client file's
@@ -425,8 +429,8 @@ last task before the switch brings this entry in line with the code (P11.69 for 
   the Files list shown as a tab of Clients), `src/renderer/src/screens/settings/ClientFoldersSection.tsx` with
   `useClientFoldersSection.ts` and `ClientFoldersSectionView.tsx`, `src/renderer/src/lib/switches.ts`, the tests under `tests/*/files/` and `tests/main/access/files.test.ts`,
   `e2e/flows/client-files.mjs`.
-- **Uses, and does not own:** the comms domain's encrypted store, as the sealed store (`storeSealedFile` and
-  `releaseSealedFile` in `src/main/records/comms/documents.ts`; the `documents.*` channels still open, change
+- **Uses, and does not own:** the comms domain's encrypted store, as the sealed store (`storeSealedFile`,
+  `releaseSealedFile`, `syncFolder` and `GENERATED_ACTION` in `src/main/records/comms/documents.ts`; the `documents.*` channels still open, change
   and delete a sealed file); the backup domain's store and index, for the folders in a backup
   (`src/main/backup/client-folders.ts` is the backup domain's); the clients domain's change listener and
   delete check; this PC's folder (`src/main/app/paths.ts`).

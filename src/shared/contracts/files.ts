@@ -16,6 +16,7 @@
  * says so in its answer. The channels arrive task by task (docs/06_Plan.md,
  * block 11B); this file starts with the first.
  */
+import type { DocumentCategory } from '../domain/comms'
 import type { ClientFileSource, ClientFileState, FileScanCause, FileTagColour, FileTagKind } from '../domain/files'
 import type { ChannelSpec, ChannelTable } from '../ipc/spec'
 import type { PersonRef } from './clients'
@@ -286,8 +287,8 @@ export interface AddedFile {
   id: number
   /** The name it was given: its own, or with a number when the folder already had that name ('Letter (2).pdf'). */
   fileName: string
-  /** The sub-folder it went in, as the folder spells it. */
-  subFolder: string
+  /** The sub-folder it went in, as the folder spells it; null for a file added sealed, which lies in the encrypted store and in no folder. */
+  subFolder: string | null
   sizeBytes: number
   /** Where the same content was already filed; null when it was filed nowhere. Files added together are not each other's. */
   already: AlreadyFiled | null
@@ -340,6 +341,51 @@ export interface FilesTagged {
   put: number
   /** How many times a tag was taken off a file. */
   takenOff: number
+}
+
+/** A file that was sealed: moved from the client's folder into the encrypted store (08 §5.5). */
+export interface SealedFile {
+  id: number
+  /** The name its stored document has: the file's own, or with a number when the client's documents already had that name. */
+  fileName: string
+  /** The stored document it became. */
+  documentId: number
+  /** Said only when the plain copy could not be taken out of the folder after all: what is still there, by its name, and what to do. */
+  warning?: string
+}
+
+/** A file that was not sealed, and why, in words. It is where it was. */
+export interface FileNotSealed {
+  id: number
+  name: string
+  reason: string
+}
+
+/** What sealing came to. */
+export interface SealFilesResult {
+  sealed: SealedFile[]
+  notSealed: FileNotSealed[]
+}
+
+/** A file that was unsealed: a plain file in the client's folder again. */
+export interface UnsealedFile {
+  id: number
+  /** Its name in the folder: its document's, or with a number when that was taken there. */
+  fileName: string
+  subFolder: string
+}
+
+/** A file that was not unsealed, and why, in words. A sealed one is still sealed. */
+export interface FileNotUnsealed {
+  id: number
+  name: string
+  reason: string
+}
+
+/** What unsealing came to. */
+export interface UnsealFilesResult {
+  unsealed: UnsealedFile[]
+  notUnsealed: FileNotUnsealed[]
 }
 
 /** What opening a file came to. */
@@ -416,8 +462,15 @@ export interface FilesContract {
    * so is everything else that would refuse the request. `cancelled` is true
    * when the dialog was closed with nothing chosen. For anyone who may see
    * the client.
+   *
+   * With `sealAs`, a document category, the files are added sealed from the
+   * start (08 §5.5): each is encrypted straight into the app's own store
+   * and listed as a sealed file, and no plain copy is written to the
+   * client's folder at any moment, so no place has to be ready on this PC.
+   * `sealAs: 'identity'` is how an identity document is added. It goes with
+   * no `subFolder`: a sealed file lies in none.
    */
-  'files.add': ChannelSpec<{ clientId: number; subFolder?: string | null }, AddFilesResult>
+  'files.add': ChannelSpec<{ clientId: number; subFolder?: string | null; sealAs?: DocumentCategory | null }, AddFilesResult>
   /**
    * Opens a file in its own program, where it is, so what the person changes
    * is kept. A file of a type the app doesn't open (anything that could be
@@ -469,6 +522,26 @@ export interface FilesContract {
    * deletes no file from a client's folder.
    */
   'files.forget': ChannelSpec<{ id: number }, void>
+  /**
+   * Seals files (08 §5.5): each is encrypted into the app's own store as a
+   * document, and its plain file is taken out of the client's folder; at
+   * most 200 at a time. A sealed file opens only through the app, as a
+   * read-only copy. Each is stored under `category`, or, when none is
+   * named, under the category of the sub-folder it is in. A request that
+   * names a file of a client the person may not see is refused as a whole.
+   * A file that can't be sealed is listed with why, and is where it was.
+   * For anyone who may see the client.
+   */
+  'files.seal': ChannelSpec<{ ids: number[]; category?: DocumentCategory | null }, SealFilesResult>
+  /**
+   * Unseals files, for managers and partners: each is put back in the
+   * sub-folder named of its client's folder as a plain file, which anyone
+   * who can open the folder can read, and its stored document is removed;
+   * at most 200 at a time. An identity document stays sealed unless
+   * `confirmIdentity` is true. A file that can't be unsealed is listed with
+   * why, and is still sealed.
+   */
+  'files.unseal': ChannelSpec<{ ids: number[]; subFolder: string; confirmIdentity?: boolean | null }, UnsealFilesResult>
 }
 
 export const filesChannels = {
@@ -489,5 +562,7 @@ export const filesChannels = {
   'files.update': { kind: 'write' },
   'files.move': { kind: 'write' },
   'files.tag': { kind: 'write' },
-  'files.forget': { kind: 'write' }
+  'files.forget': { kind: 'write' },
+  'files.seal': { kind: 'write' },
+  'files.unseal': { kind: 'write' }
 } as const satisfies ChannelTable<FilesContract>

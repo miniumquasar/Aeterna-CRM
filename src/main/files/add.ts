@@ -28,6 +28,13 @@
  * carry on. The answer lists what was added, what was skipped and why, and
  * for each added file where the same content was already filed (08 §5.4).
  *
+ * addSealedFiles() adds files sealed from the start (08 §5.5): how an
+ * identity document is added. Each is looked at in the same way, then
+ * encrypted straight into the documents store (storeSealedFile()) and
+ * recorded as a sealed file of the client's, in one change with its
+ * document. No plain copy is written to the client's folder at any moment,
+ * so no place has to be ready on this PC.
+ *
  * Nothing says a path: not the answer, not the audit entry, and no fault's
  * own words are passed on, only its code.
  */
@@ -36,16 +43,19 @@ import { constants } from 'node:fs'
 import { chmod, copyFile, lstat, open, realpath, unlink } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import type { AddFilesResult, AddedFile, AlreadyFiled, FileSkipped } from '@shared/contracts/files'
-import { MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
+import { DOCUMENT_CATEGORIES, MAX_DOCUMENT_BYTES } from '@shared/domain/comms'
 import type { ClientFileSource } from '@shared/domain/files'
 import type { Actor } from '@shared/domain/roles'
 import { recordChange } from '../access/audit'
 import { assertClientAccess } from '../access/policy'
 import { hashFile } from '../backup/crypto'
 import type { Db } from '../db/connection'
-import { invalid } from '../ipc/errors'
-import { isInside, safeFileName } from '../records/comms/documents'
+import { nowIso } from '../db/sql'
+import { invalid, UserFacingError } from '../ipc/errors'
+import { oneOf } from '../ipc/input'
+import { isInside, safeFileName, storeSealedFile, type DocumentDeps, type StoredForSealing } from '../records/comms/documents'
 import { fileIdOf } from './file-id'
+import { ensureFolderRow } from './folders'
 import { fileIndex, type FileFacts } from './index-store'
 import { MOST_ELSEWHERE_NAMED, sameContentOf } from './listing'
 import { codeOf, REACH_LIMIT_MS, within } from './location'
@@ -96,6 +106,51 @@ const timeFor = (size: number): number => 60_000 + size / 1_000
 /** The first few of the client's files that already hold a content, for the notice. */
 type HereRow = { id: number; file_name: string; rel_path: string; state: string }
 
+/** A file a person gave, looked at where it is: its size, what its account may do with it and its real path; or why it is skipped. */
+async function lookAt(given: string, limitMs: number, dataRoot: string): Promise<{ size: number; mode: number; real: string } | { skip: string }> {
+  let size: number
+  let mode: number
+  let real: string
+  try {
+    const stats = await within(limitMs, () => lstat(given))
+    if (!stats.isFile()) return { skip: SKIPPED.notAFile }
+    size = stats.size
+    mode = stats.mode
+    real = await within(limitMs, () => realpath(given))
+  } catch {
+    return { skip: SKIPPED.notFound }
+  }
+  if (size > MAX_DOCUMENT_BYTES) return { skip: SKIPPED.tooLarge }
+  if (isInside(dataRoot, real)) return { skip: SKIPPED.appData }
+  return { size, mode, real }
+}
+
+/** A file just added, with its content's fingerprint. */
+type Added = Omit<AddedFile, 'already'> & { sha256: string }
+
+/** The files just added, each with where the same content was filed before it: one question for all of them. An empty file is no file's copy, so nothing is asked of its content. */
+function withAlreadyFiled(db: Db, actor: Actor, clientId: number, added: readonly Added[]): AddedFile[] {
+  const holders = sameContentOf(db, actor, clientId, added.flatMap((file) => (file.sizeBytes > 0 ? [file.sha256] : [])))
+  const mine = new Set(added.map((file) => file.id))
+  const namesOf = db.prepare('SELECT id, file_name, rel_path, state FROM client_files WHERE id IN (SELECT value FROM json_each(?))')
+  const alreadyFiled = (file: { id: number; sha256: string }): AlreadyFiled | null => {
+    const entry = holders.get(file.sha256)
+    if (!entry) return null
+    // Files added by this same request are no earlier filing of each other.
+    const before = entry.files.filter((other) => !mine.has(other))
+    if (before.length + entry.elsewhere.length + entry.elsewhereMore + entry.hidden === 0) return null
+    const first = before.slice(0, MOST_ELSEWHERE_NAMED)
+    const rows = new Map((namesOf.all(JSON.stringify(first)) as HereRow[]).map((row) => [row.id, row]))
+    const here = first.map((other) => {
+      // Each of these was read as a file of the client's a moment ago, with nothing waited for since.
+      const row = rows.get(other) as HereRow
+      return { id: row.id, fileName: row.file_name, subFolder: row.state === 'sealed' ? null : subFolderOf(row.rel_path) }
+    })
+    return { here, hereMore: before.length - here.length, elsewhere: entry.elsewhere, elsewhereMore: entry.elsewhereMore, hidden: entry.hidden }
+  }
+  return added.map(({ sha256, ...file }) => ({ ...file, already: alreadyFiled({ ...file, sha256 }) }))
+}
+
 /**
  * Copies the files at `sources` into the client's folder and records each.
  * `source` says where they came from: `app` for files a person chose.
@@ -118,7 +173,7 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
   const taken = await takenIn(db, place.folder.id, sub, deps)
 
   const index = fileIndex(db, actor.id)
-  const added: Array<Omit<AddedFile, 'already'> & { sha256: string }> = []
+  const added: Added[] = []
   const skipped: FileSkipped[] = []
 
   for (const given of sources) {
@@ -128,30 +183,12 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
       skip(SKIPPED.notKept)
       continue
     }
-    let size: number
-    let mode: number
-    let real: string
-    try {
-      const stats = await within(limitMs, () => lstat(given))
-      if (!stats.isFile()) {
-        skip(SKIPPED.notAFile)
-        continue
-      }
-      size = stats.size
-      mode = stats.mode
-      real = await within(limitMs, () => realpath(given))
-    } catch {
-      skip(SKIPPED.notFound)
+    const looked = await lookAt(given, limitMs, dataRoot)
+    if ('skip' in looked) {
+      skip(looked.skip)
       continue
     }
-    if (size > MAX_DOCUMENT_BYTES) {
-      skip(SKIPPED.tooLarge)
-      continue
-    }
-    if (isInside(dataRoot, real)) {
-      skip(SKIPPED.appData)
-      continue
-    }
+    const { size, mode, real } = looked
     if (isInside(place.dir, real)) {
       skip(SKIPPED.alreadyHere)
       continue
@@ -210,29 +247,84 @@ export async function addFiles(db: Db, actor: Actor, target: AddTarget, sources:
     added.push({ id, fileName, subFolder: sub.name, sizeBytes: facts.size, sha256 })
   }
 
-  // Where each added file's content was filed before it: one question for all of them. An empty file is no file's copy, so nothing is asked of its content.
-  const holders = sameContentOf(db, actor, target.clientId, added.flatMap((file) => (file.sizeBytes > 0 ? [file.sha256] : [])))
-  const mine = new Set(added.map((file) => file.id))
-  const namesOf = db.prepare('SELECT id, file_name, rel_path, state FROM client_files WHERE id IN (SELECT value FROM json_each(?))')
-  const alreadyFiled = (file: { id: number; sha256: string }): AlreadyFiled | null => {
-    const entry = holders.get(file.sha256)
-    if (!entry) return null
-    // Files added by this same request are no earlier filing of each other.
-    const before = entry.files.filter((other) => !mine.has(other))
-    if (before.length + entry.elsewhere.length + entry.elsewhereMore + entry.hidden === 0) return null
-    const first = before.slice(0, MOST_ELSEWHERE_NAMED)
-    const rows = new Map((namesOf.all(JSON.stringify(first)) as HereRow[]).map((row) => [row.id, row]))
-    const here = first.map((other) => {
-      // Each of these was read as a file of the client's a moment ago, with nothing waited for since.
-      const row = rows.get(other) as HereRow
-      return { id: row.id, fileName: row.file_name, subFolder: row.state === 'sealed' ? null : subFolderOf(row.rel_path) }
-    })
-    return { here, hereMore: before.length - here.length, elsewhere: entry.elsewhere, elsewhereMore: entry.elsewhereMore, hidden: entry.hidden }
+  return { added: withAlreadyFiled(db, actor, target.clientId, added), skipped, cancelled: false }
+}
+
+/** What adding a file sealed needs of this PC: the documents store's own folder and the app's data folder. No place has to be ready. */
+export type AddSealedDeps = Pick<DocumentDeps, 'documentsRoot' | 'dataRoot'> & Pick<PlaceDeps, 'limitMs'>
+
+/** A sealed file to add: a client, and the category its document is stored under, as a screen named it (checked here). */
+export interface AddSealedTarget {
+  clientId: number
+  sealAs: unknown
+}
+
+/**
+ * Stores the files at `sources` straight into the encrypted store, each as a
+ * document of the category named, and records each as a sealed file of the
+ * client's (08 §5.5): how an identity document is added. The file given is
+ * never moved or changed, and no plain copy of it is written to the client's
+ * folder at any moment. Refused as a whole, before any file is looked at,
+ * for a client the person may not see, a category that is not the
+ * documents', and more than MOST_FILES_ADDED files. A file that can't be
+ * stored is skipped with why, in the words adding and the store use, and
+ * leaves nothing in the store.
+ */
+export async function addSealedFiles(db: Db, actor: Actor, target: AddSealedTarget, sources: readonly string[], source: ClientFileSource, deps: AddSealedDeps, now: Date = new Date()): Promise<AddFilesResult> {
+  assertClientAccess(db, actor, target.clientId)
+  const category = oneOf(target.sealAs, DOCUMENT_CATEGORIES, 'sealAs', 'The category')
+  if (sources.length > MOST_FILES_ADDED) throw invalid(TOO_MANY_FILES)
+  const limitMs = deps.limitMs ?? REACH_LIMIT_MS
+  const dataRoot = await within(limitMs, () => realpath(deps.dataRoot)).catch(() => resolve(deps.dataRoot))
+
+  const index = fileIndex(db, actor.id)
+  const added: Added[] = []
+  const skipped: FileSkipped[] = []
+
+  for (const given of sources) {
+    const name = safeFileName(basename(given)).normalize('NFC')
+    const skip = (reason: string): void => void skipped.push({ name, reason })
+    if (!isKept(name)) {
+      skip(SKIPPED.notKept)
+      continue
+    }
+    const looked = await lookAt(given, limitMs, dataRoot)
+    if ('skip' in looked) {
+      skip(looked.skip)
+      continue
+    }
+
+    // Encrypted into the store and read back (the store's own step); nothing is recorded yet. It is read twice, so it is given twice a copy's time.
+    const storing = storeSealedFile(db, actor, { clientId: target.clientId, source: given, fileName: name }, deps)
+    let stored: StoredForSealing
+    try {
+      stored = await within(2 * timeFor(looked.size), () => storing)
+    } catch (err) {
+      // If it was not waited for any longer, whatever it stores is taken out again when it ends.
+      void storing.then((late) => late.discard()).catch(() => undefined)
+      skip(err instanceof UserFacingError ? err.message : notCopied(err))
+      continue
+    }
+
+    // The document's record and the file's own, sealed at the top of the client's folder, in one change with its audit entry.
+    let id: number
+    try {
+      id = db.transaction(() => {
+        const folder = ensureFolderRow(db, target.clientId, actor, now)
+        const documentId = stored.record(category, null, now)
+        const sealed = { documentId, fileName: stored.fileName, size: stored.sizeBytes, sha256: stored.sha256, note: null, addedBy: actor.id, addedAt: nowIso(now) }
+        const newId = index.insertSealed(folder.id, sealed, source, now)
+        const after = { fileName: stored.fileName, sealedAs: category, sizeBytes: stored.sizeBytes, source }
+        recordChange(db, actor, { action: 'files.add', entity: 'client_file', entityId: newId, clientId: target.clientId, summary: `Added the file ${stored.fileName} to the encrypted store`, after }, now)
+        return newId
+      })()
+    } catch {
+      stored.discard()
+      skip(SKIPPED.notRecorded)
+      continue
+    }
+    added.push({ id, fileName: stored.fileName, subFolder: null, sizeBytes: stored.sizeBytes, sha256: stored.sha256 })
   }
 
-  return {
-    added: added.map(({ sha256, ...file }) => ({ ...file, already: alreadyFiled({ ...file, sha256 }) })),
-    skipped,
-    cancelled: false
-  }
+  return { added: withAlreadyFiled(db, actor, target.clientId, added), skipped, cancelled: false }
 }

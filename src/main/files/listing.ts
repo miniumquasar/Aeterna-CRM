@@ -13,6 +13,11 @@
  * (index-store.ts) and the tags (tags.ts). So the answer is what the last
  * scan found, and it is the same whether or not this PC can reach the place.
  *
+ * The client's stored documents are sealed files of the client's. Before the
+ * list is read, each that has no record yet is given one, and each record
+ * whose document was renamed since takes its name (sealed-index.ts): the one
+ * thing a list writes, and nothing where the index already agrees.
+ *
  * The same content (sameContentOf()). Two files hold the same content when
  * their fingerprints are the same. Only a file that is there counts as
  * holding one: present in a folder, or sealed. A missing file's record still
@@ -43,6 +48,7 @@ import { opensDirectly } from '../records/comms/documents'
 import { folderOfClient, type ClientFolder } from './folders'
 import type { LocationState } from './location'
 import { foldName, SUB_FOLDERS, subFolderOf } from './names'
+import { reconcileSealed } from './sealed-index'
 
 /** The most files under other clients that one content's entry names; the rest are counted. */
 export const MOST_ELSEWHERE_NAMED = 10
@@ -51,6 +57,8 @@ export const MOST_ELSEWHERE_NAMED = 10
 export interface ListingDeps {
   /** Where the place stands on this PC, as the caller found it (locationState()). */
   location: LocationState
+  /** The time a stored document's record is written at, when one is made; now, when none is given. */
+  now?: Date
 }
 
 /** A file's record as the list reads it, with the name of the person who added it. */
@@ -150,9 +158,10 @@ function subFoldersOf(rows: readonly ListedRow[]): string[] {
   return [...listed, ...inOrder([...spellings.values()].flatMap((names) => [...names]))]
 }
 
-/** A client's files, for someone who may see the client. Reads the database only. */
+/** A client's files, for someone who may see the client. Reads the database only, once the client's stored documents each have their record. */
 export function listClientFiles(db: Db, actor: Actor, clientId: number, deps: ListingDeps): ClientFiles {
   assertClientAccess(db, actor, clientId)
+  reconcileSealed(db, clientId, deps.now)
   const location = deps.location.state
   const can = { forget: roleAtLeast(actor.role, 'partner') }
   const folder = folderOfClient(db, clientId)
